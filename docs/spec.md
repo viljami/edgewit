@@ -1,4 +1,4 @@
-# Edgewit — Product Specification (draft v0.2)
+# Edgewit — Product Specification (draft v0.3)
 
 > Status: **draft**. Items marked **[Q#]** are open questions, listed at the end.
 > This document is what every task definition is checked against. Changing it needs a human.
@@ -16,7 +16,13 @@ It is built for private networks (VPC, LAN, edge devices such as the Raspberry P
 
 ### OpenSearch is the source of truth
 
-- For every implemented endpoint, the request format, response fields, status codes and error `type` values follow the [OpenSearch documentation](https://docs.opensearch.org/latest/api-reference/). The reference version is the one CI tests against (currently **3.10.1**).
+- For every implemented endpoint, the request format, response fields, status codes and error `type` values follow the [OpenSearch documentation](https://docs.opensearch.org/latest/api-reference/) of **one reference version**: `OPENSEARCH_VERSION` in `.github/workflows/ci.yml`, currently **3.10.1**.
+- That reference version is used in three places, and CI keeps them equal:
+  1. CI's oracle runs exactly that OpenSearch image.
+  2. Task authors cite that version's documentation.
+  3. `GET /` reports it as `version.number`, with `distribution: "opensearch"`.
+- A compat test asserts that `GET /` reports `OPENSEARCH_VERSION`, against both the oracle and Edgewit. Bumping the reference version is a deliberate, human-made change: edit `ci.yml`, the oracle re-validates every compat test, and Edgewit's reported version must follow.
+- Why the reported version matters: clients such as Grafana's OpenSearch data source detect the version and distribution from `GET /`, and choose how to build queries from them.
 - An endpoint that is **not** implemented returns OpenSearch's error shape with status 400 or 405, and the type tells the client it is not supported. It never returns a silently different behavior.
 - **Proof:** compat tests (`crates/edgewit-e2e/tests/compat`) run in CI against real OpenSearch **and** against Edgewit. A compat test that fails on real OpenSearch is a wrong test.
 
@@ -61,8 +67,13 @@ An **operation** is an index, create, update or delete of one document. An opera
 ## 4. Data model (OpenSearch mappings subset)
 
 - An index is defined by an OpenSearch [create index](https://docs.opensearch.org/latest/api-reference/index-apis/create-index/) body: `settings` and `mappings`. The **same JSON** is used by `PUT /{index}` and by index definition files (§6).
-- Field types **[Q4]**: `text`, `keyword`, `long`, `integer`, `short`, `byte`, `double`, `float`, `boolean`, `date`, and `object` (flattened to dotted paths).
-- `mappings.dynamic` **[Q11]**: `strict` (reject unknown fields) and `false` (store unknown fields in `_source` but don't index them) are supported. For `true`, the OpenSearch default, the options are: support it by indexing unmapped fields into a tantivy JSON field, or return an error for it in v1.
+- Field types (v1): `keyword`, `long`, `integer`, `short`, `byte`, `double`, `float`, `boolean`, `date`, and `object` (flattened to dotted paths). **[Q4]** `text` comes with full-text search (milestone M8). Until then, creating a mapping with `text` returns 400 `mapper_parsing_exception`, saying the type is not supported yet.
+- **Mappings are always explicit.** `mappings.dynamic` supports:
+  - `strict`: a document with an unmapped field is rejected with 400 `strict_dynamic_mapping_exception`. **This is Edgewit's default when `dynamic` is omitted.**
+  - `false`: unmapped fields are kept in `_source` but not indexed.
+  - `true`: rejected at index creation with 400, saying it is not supported.
+- **Why not `dynamic: true`?** To support it, Edgewit would have to infer types, add them to the mapping as they appear, map strings to `text` plus a `.keyword` sub-field, and reject type conflicts later. tantivy schemas are fixed when an index is created, so all of that would sit on a JSON field with a side mapping. That is a lot of work, so it is not in v1.
+- **Documented divergence:** OpenSearch defaults to `dynamic: true`; Edgewit defaults to `strict`. Every behavior that remains is still an OpenSearch behavior: `strict` returns OpenSearch's own error. Nothing is silently dropped.
 - New fields may be added to the mapping of an existing index (`PUT /{index}/_mapping`). Changing the type of an existing field returns OpenSearch's `illegal_argument_exception`.
 - `_source` is always stored. `_update` needs it.
 - `_id`: given by the client, or generated (OpenSearch-style random id) when the client gives none.
@@ -91,11 +102,18 @@ An **operation** is an index, create, update or delete of one document. An opera
 
 **About partial updates:** OpenSearch has no `PATCH` method. Partial updates go through `POST /{index}/_update/{id}`, so Edgewit does the same.
 
-**Search (v1 subset) [Q6]:**
+**Missing index:** writing to an index that does not exist never creates it. The response is 404 `index_not_found_exception`; in `_bulk`, it is a per-item 404. This is OpenSearch's behavior with `action.auto_create_index: false`.
 
-- Queries: `match_all`, `match`, `match_phrase`, `term`, `terms`, `range`, `exists`, `bool` (`must`, `should`, `must_not`, `filter`), `query_string`.
-- Paging and sorting: `from`/`size`, `sort` (by field or `_score`), `_source` filtering, `track_total_hits`.
-- **Aggregations:** tantivy implements an Elasticsearch-compatible aggregation format. Pass the request through to it and adjust the response only where the oracle tests show differences. Covered: `terms`, `histogram`, `date_histogram`, `range`, `avg`, `min`, `max`, `sum`, `stats`, `value_count`, `percentiles`, `cardinality`, and nesting.
+**Search: structured data first, text later.** Numbers, dates, ranges, exact matches and aggregations come first.
+
+- **v1 queries** (numeric, date, boolean and keyword fields): `match_all`, `term` (equal), `terms`, `range` (`gt`, `gte`, `lt`, `lte`; date math like `now-7d` and `format`), `exists`, `ids`, and `bool` (`must`, `should`, `must_not`, `filter`).
+- **v1 paging and sorting:** `from`/`size`, `sort` (by field, `_doc` or `_score`), `_source` filtering, `track_total_hits`, `search_after`.
+- **v1 aggregations:** tantivy implements an Elasticsearch-compatible aggregation format. Pass the request through to it and adjust the response only where the oracle tests show differences.
+  - Bucket: `histogram`, `date_histogram`, `range`, `terms`.
+  - Metric: `avg`, `min`, `max`, `sum`, `stats`, `value_count`, `percentiles`, `cardinality`.
+  - Sub-aggregations (nesting).
+- **Post-v1 (M8):** full text — the `text` type, analyzers, `match`, `match_phrase`, `multi_match`, `prefix`, `wildcard`.
+- **Last (M9):** `query_string`.
 
 **HTTP:**
 
@@ -119,7 +137,10 @@ An **operation** is an index, create, update or delete of one document. An opera
   - Disabled by default.
   - When `auth.enabled = true`, every endpoint except `GET /` and `GET /_cluster/health` needs a valid token.
   - The token comes from `auth.token_file` or `EDGEWIT_AUTH_TOKEN`, never from the config file itself, and is compared in constant time.
-  - Accepted forms **[Q8]**: `Authorization: Bearer <token>`, and HTTP Basic with any user name and the token as password (most OpenSearch clients only offer Basic).
+  - Accepted forms:
+    - `Authorization: Bearer <token>`.
+    - HTTP Basic, as OpenSearch's security plugin accepts it. Most OpenSearch clients (Grafana, Fluent Bit, Vector) only offer Basic. The password must equal the token; the user name is set with `auth.basic_username` (default `edgewit`).
+  - A missing or wrong token returns 401 with `WWW-Authenticate`, as OpenSearch does.
   - With auth disabled on a non-loopback bind address, the server logs a startup warning.
 - **Index definition files:**
   - Each `{name}.json` in `index_definitions_dir` holds an OpenSearch create-index body. The index is created at startup if it is missing.
@@ -152,26 +173,43 @@ An **operation** is an index, create, update or delete of one document. An opera
   - semver on `v*` tags.
 - Nothing is published unless every gate passed.
 
-## 9. Later (after v1, each needs its own spec section)
+## 9. Milestones
+
+The product owner and lead dev cut tasks from these milestones, in this order. Each milestone ends with every gate green on both architectures.
+
+| M | Scope | Proof of done |
+|---|---|---|
+| M1 | Server skeleton: config file and environment variables, `GET /` (reports `OPENSEARCH_VERSION`), `GET /_cluster/health`, HTTP/1.1 + h2c, OpenSearch error shape | Compat tests green on the oracle and on both images |
+| M2 | Index lifecycle: create, delete, get and check an index; `_mapping`; `_cat/indices`; explicit mappings (§4); index name rules; persists across restarts | Compat + restart e2e |
+| M3 | Documents: `_doc`, `_create`, get, delete, `_update` (`doc`, `upsert`, `doc_as_upsert`); WAL + recovery (§3); refresh semantics; 404 on a missing index | Compat + **crash test** (§3) |
+| M4 | `_bulk`: streamed NDJSON, per-item results, backpressure | Compat + memory-bounded large-bulk e2e |
+| M5 | Search: structured queries, paging, sorting, `_count` | Compat |
+| M6 | Aggregations (§5 list) | Compat |
+| M7 | Auth (Bearer + Basic) and index definition files | Edgewit e2e |
+| **v1** | **M1–M7** | All gates; images published as `latest` once `factory` replaces `main` |
+| M8 | Full-text: the `text` type, analyzers, `match` family | Compat |
+| M9 | `query_string` | Compat |
+
+## 10. Later (each needs its own spec section)
 
 - Plugin system. Candidate extension points: analyzers/tokenizers, ingest transforms, auth providers. The mechanism gets decided in an ADR.
-- Retention and ILM-like rollover, snapshots, aliases, `_msearch`, `_delete_by_query`, a metrics endpoint.
+- `dynamic: true`, retention and ILM-like rollover, snapshots, aliases, `_msearch`, `_delete_by_query`, a metrics endpoint.
 
 ## Answered
 
 - **Q1:** arm64 only, no armv7.
 - **Q2:** no absolute size budget yet. Size is monitored, and growth over 10 % needs a human (C3).
 - **Q5:** partial updates through `POST /{index}/_update/{id}`, because OpenSearch has no `PATCH`.
+- **Q6:** numbers, dates, ranges, equality and aggregations come first (M5–M6). Text search follows in M8, after v1, and `query_string` comes last (M9).
 - **Q7:** OpenSearch compatibility is required for every endpoint that is implemented.
+- **Q8:** both Bearer and Basic auth are accepted.
+- **Q11:** mappings are always explicit. The default is `strict`, and `dynamic: true` is not supported (§4).
+- **Q12:** `GET /` reports the reference OpenSearch version, `OPENSEARCH_VERSION` (3.10.1), which is also the version the oracle runs and the version whose docs we follow.
+- **Q13:** writing to a missing index returns 404 `index_not_found_exception`. Indices are never created automatically.
 
 ## Open questions
 
 - **Q3:** what is the memory target? The old project used < 150 MB RSS at idle and under a steady ingest rate.
-- **Q4:** is this the right field type list? Are `ip`, `nested` or `geo_point` needed in v1?
-- **Q6:** is the query list in §5 right for v1? `query_string` is the most work; is it needed?
-- **Q8:** should both Bearer and Basic auth be accepted?
-- **Q9:** should the API be able to delete indices that come from definition files?
-- **Q10:** what are the performance targets on a Pi (ingest docs/sec, p95 search latency at N million docs)?
-- **Q11:** should `dynamic: true` (OpenSearch's default) be supported in v1, or rejected?
-- **Q12:** which `version.number` should `GET /` report? Some clients choose their protocol from it; reporting `3.10.1` maximizes compatibility.
-- **Q13:** should writes to a missing index auto-create it, as OpenSearch's `action.auto_create_index` does by default? Proposed: off by default, configurable.
+- **Q4:** are `ip`, `nested` or `geo_point` needed in v1? Proposed: no.
+- **Q9:** should the API be able to delete indices that come from definition files? Proposed: no, it returns 400.
+- **Q10:** what are the performance targets on a Pi (ingest docs/sec, p95 search latency at N million docs)? Proposed: measure after M6, then set them.

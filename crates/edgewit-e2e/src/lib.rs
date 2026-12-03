@@ -9,3 +9,13 @@
 pub fn base_url() -> String {
     std::env::var("EDGEWIT_URL").unwrap_or_else(|_| "http://localhost:9200".to_owned())
 }
+
+/// The OpenSearch version Edgewit is compatible with, from `OPENSEARCH_VERSION` (set by CI and `make`).
+/// `GET /` must report exactly this as `version.number`, on Edgewit and on the oracle.
+///
+/// # Panics
+/// If `OPENSEARCH_VERSION` is not set.
+#[must_use]
+pub fn opensearch_version() -> String {
+    std::env::var("OPENSEARCH_VERSION").expect("OPENSEARCH_VERSION must be set (CI and make set it)")
+}

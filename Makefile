@@ -1,7 +1,8 @@
 # Local shortcuts. CI runs the same scripts (.github/scripts/), so a green `make check` predicts green CI.
 .PHONY: check lint deny test image e2e oracle roles clean
 
-OPENSEARCH_VERSION ?= 3.10.1
+OPENSEARCH_VERSION ?= $(shell grep -m1 "OPENSEARCH_VERSION:" .github/workflows/ci.yml | cut -d '"' -f2)
+export OPENSEARCH_VERSION
 BASE ?= origin/factory
 
 check: lint deny test

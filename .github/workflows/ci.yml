@@ -28,6 +28,9 @@ env:
   CARGO_TERM_COLOR: always
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
+  # The OpenSearch version Edgewit is compatible with: the oracle runs it, and `GET /` must report it.
+  # Bump deliberately: change it here AND in the oracle service image below.
+  OPENSEARCH_VERSION: "3.10.1"
   SIZE_GROWTH_LIMIT_PERCENT: "10"
   SIZE_APPROVAL_LABEL: size-increase-approved
 
@@ -117,6 +120,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Oracle version matches OPENSEARCH_VERSION
+        run: |
+          actual=$(curl -fs http://localhost:9200 | jq -r .version.number)
+          [ "$actual" = "$OPENSEARCH_VERSION" ] || { echo "::error::oracle is $actual, OPENSEARCH_VERSION is $OPENSEARCH_VERSION"; exit 1; }
       - name: Compat tests against real OpenSearch
         env:
           EDGEWIT_URL: http://localhost:9200
