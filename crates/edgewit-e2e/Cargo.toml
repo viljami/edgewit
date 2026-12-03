@@ -1,0 +1,10 @@
+[package]
+name = "edgewit-e2e"
+description = "End-to-end tests run against a running server at EDGEWIT_URL (Edgewit or OpenSearch)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true

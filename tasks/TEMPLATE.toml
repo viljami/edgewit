@@ -1,0 +1,29 @@
+# Task definition. Written by the product owner (or the lead dev for subtasks).
+# Ready gate: every [[acceptance]] has a runnable `check`, and the human agreed to the task.
+# Copy to tasks/T-NNN.toml.
+
+id = "T-000"
+title = "Short imperative title"
+status = "draft"            # draft | needs-split | ready | in-progress | done
+parent = ""                 # id of the task this was split from, if any
+spec_refs = []              # e.g. ["spec §3 D1", "spec §5 bulk"]
+opensearch_refs = []        # OpenSearch doc URLs that define the behavior (source of truth)
+
+goal = """
+One paragraph: what changes for the user, and why.
+"""
+
+out_of_scope = [
+  # Things a reasonable person might assume are included, but are not.
+]
+
+[[acceptance]]
+id = "AC1"
+given = "an index `logs` with mapping {...}"
+when = "POST /logs/_update/1 with {\"doc\": {\"level\": \"warn\"}}"
+then = "200, result = \"updated\", GET /logs/_doc/1 returns level = warn and all other fields unchanged"
+check = "cargo test -p edgewit-e2e --test compat ac1_"   # must fail before the build and pass after
+
+[budget]
+max_builder_iterations = 5
+max_files_changed = 8

@@ -1,0 +1,49 @@
+{
+  "_comment": "Single source of truth for agent path permissions. Read by .github/scripts/roles.py (Claude Code PreToolUse hook AND CI). Patterns use fnmatch: '*' also matches '/'. '@tests' expands to test_paths. Human-owned.",
+  "protected": [
+    ".github/*",
+    ".claude/*",
+    "CLAUDE.md",
+    "docs/workflow.md",
+    "deny.toml",
+    "clippy.toml",
+    "rustfmt.toml",
+    "rust-toolchain.toml"
+  ],
+  "test_paths": [
+    "*/tests/*",
+    "*/tests.rs",
+    "crates/edgewit-e2e/*"
+  ],
+  "roles": {
+    "product-owner": {
+      "allow": ["tasks/*", "docs/spec.md"]
+    },
+    "lead-dev": {
+      "allow": ["tasks/*", "docs/architecture.md", "docs/adr/*"]
+    },
+    "test-writer": {
+      "allow": ["@tests"],
+      "declarations_only": ["crates/*/src/*.rs"]
+    },
+    "builder": {
+      "allow": [
+        "crates/*",
+        "Cargo.toml",
+        "Cargo.lock",
+        "Dockerfile",
+        "docker-entrypoint.sh",
+        ".dockerignore",
+        "docs/*",
+        "README.md"
+      ],
+      "deny": ["@tests", "docs/spec.md", "docs/architecture.md", "docs/adr/*"]
+    },
+    "red-team": {
+      "allow": []
+    },
+    "reviewer": {
+      "allow": []
+    }
+  }
+}

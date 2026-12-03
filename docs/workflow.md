@@ -1,52 +1,103 @@
-# Edgewit agent workflow ("the factory") — draft v0.1
+# Edgewit agent workflow ("the factory") — v0.2
 
-Roles build on the [superpowers](https://github.com/obra/superpowers) skills rather than reinventing them.
-Superpowers supplies the *process* (brainstorm → plan → TDD → review → verify). This repo adds a thin layer on top: **role boundaries** (who may edit what) and **CI gates** (proof that does not rely on any agent's own report).
+Roles build on the [superpowers](https://github.com/obra/superpowers) skills, which are enabled for this project in `.claude/settings.json`. Superpowers supplies the *process*: brainstorm, plan, TDD, review, verify. This repo adds two things on top:
+
+- **Role boundaries:** who may edit what. Enforced by a hook and by CI.
+- **CI gates:** proof that does not rely on what an agent says about its own work.
 
 ## Principles
 
-1. **Roles share artifacts, never context.** Each role starts fresh with only its inputs, listed below.
-2. **Proof comes from CI, not from agents.** A step is done when CI says so.
-3. **Restrictions are mechanical.** They are enforced by tool permissions, hooks, CODEOWNERS and CI, not only by prompts.
-4. **Agents never edit the rules.** `.github/`, `.claude/`, `CODEOWNERS`, `deny.toml`, `docs/workflow.md` and `CLAUDE.md` are owned by humans.
+1. **Roles share artifacts, never context.** Each role runs as its own Claude Code session and sees only its inputs.
+2. **Proof comes from CI.** A step is done when its gate is green.
+3. **Restrictions are mechanical.** Rules live in `.github/roles.json`, one file read by both the per-agent hook and the CI check.
+4. **Agents never edit the rules.** `.github/`, `.claude/`, `CLAUDE.md`, this file, `deny.toml`, `clippy.toml` and `rust-toolchain.toml` are human-owned.
 
 ## Pipeline
 
-| # | Step | Role | Superpowers skill | Input artifacts | Output artifact | Gate (proof) |
-|---|------|------|-------------------|-----------------|-----------------|--------------|
-| 1 | Shape | Product owner | `brainstorming` | Human request, `docs/spec.md` | `tasks/T-NNN.toml` with runnable acceptance checks | **Ready gate**: every criterion has a `check` command; human signs off |
-| 2 | Plan & split | Lead dev | `writing-plans` | Task file, spec, `docs/architecture.md` | Subtasks (each passes the Ready gate), ADR if needed | Each subtask: one acceptance cluster, ≤ ~8 files |
-| 3 | Specify tests | Test writer | `test-driven-development` (RED only) | Task file only | PR commit touching `tests/` and `*/tests.rs` only | **Red gate**: new tests fail on the base branch; CI records a hash of the test files |
-| 4 | Build | Builder | `test-driven-development` (GREEN/REFACTOR), `verification-before-completion` | Task file + locked tests | Commits touching non-test code only | **Green gate**: locked tests unchanged and passing; full suite, clippy pedantic and line limits pass |
-| 5 | Attack | Red team | `systematic-debugging` (adversarial) | Task file + diff + CI evidence | Findings → new failing tests (via the test writer) or "no findings" | Mutation score ≥ threshold on changed code |
-| 6 | Review | Reviewer | `requesting-code-review` | Task file + diff + CI evidence + red-team report | PR review: comment / approve / request a human | Comment-only until it has agreed with the human on 20 PRs in a row |
-| 7 | Finish | Human (later: reviewer) | `finishing-a-development-branch` | Approved PR | Merge into `factory` | Branch protection |
+| # | Step | Role (`.claude/agents/`) | Superpowers skill | Input | Output | Gate (proof) |
+|---|------|------|---|---|---|---|
+| 1 | Shape | `product-owner` | `brainstorming` | Human, spec, OpenSearch docs | `tasks/T-NNN.toml` | **Ready**: every criterion has a runnable `check`; the human agreed |
+| 2 | Split | `lead-dev` | `writing-plans` | Task, spec, architecture | Subtasks, ADRs | Each subtask passes Ready and fits its budget |
+| 3 | Specify | `test-writer` (RED) | `test-driven-development` | Task only | Draft PR with failing tests | **roles** (test paths only); **red-gate** (tests fail before implementation); **oracle** (compat tests pass on real OpenSearch) |
+| 4 | Build | `builder` | `test-driven-development` (GREEN), `verification-before-completion` | Task + PR branch | Implementation commits | **roles** (no test paths, tests locked first); **lint**, **deny**, **test** (amd64 + arm64), **image** (e2e on both architectures, size) |
+| 5 | Attack | `red-team` | `systematic-debugging` | Task, diff, CI | Findings as proposed tests, surviving mutants | Findings go back to step 3 |
+| 6 | Harden | `test-writer` (HARDEN) | `test-driven-development` | Task, diff, red-team report | Unit tests per module, tests for findings | All gates green |
+| 7 | Review | `reviewer` | `requesting-code-review` | Task, diff, CI, red-team report | PR review comment with a verdict | Comment-only, for now |
+| 8 | Merge | Human | `finishing-a-development-branch` | Approved PR | Squash-merge into `factory` | CODEOWNERS approval + all gates |
 
-Superpowers' `subagent-driven-development` already runs steps 4 and 6 as a fresh subagent per task, with a spec-compliance review followed by a code-quality review. We use it as the orchestrator and add steps 3 and 5 as separate roles.
+Each task runs on one branch and in one PR. The test writer opens the PR as a draft; the builder pushes to the same branch. CI requires every test-writer commit to come before the first builder commit, so the tests are locked when building starts.
+
+## Running a role
+
+Each role is a separate, fresh session started from the repo root, so no context is shared:
+
+```bash
+claude --agent product-owner            # interactive: shape a new task with you
+claude --agent lead-dev "Split tasks/T-007.toml"
+claude --agent test-writer "RED for tasks/T-007.toml"
+claude --agent builder "Build tasks/T-007.toml on PR #12"
+claude --agent red-team "Attack PR #12"
+claude --agent test-writer "HARDEN PR #12"
+claude --agent reviewer "Review PR #12"
+```
+
+Use a separate git worktree per task (`superpowers:using-git-worktrees`) when several tasks run at once. Later, a conductor script can chain these steps, and it will pass only artifacts between them.
 
 ## Escape hatches (structured give-up)
 
-Any role can stop with `status: blocked` in its output artifact. Each reason has a fixed route:
+Any role can stop by posting this on the PR, or telling the human in an interactive session:
+
+```
+status: blocked
+reason: <spec-ambiguous | test-suspect | too-big | env-or-infra | budget-exhausted>
+details: <what was tried, what is needed>
+```
 
 | Reason | Routed to |
 |---|---|
-| `spec-ambiguous` | Product owner (then the human) |
-| `test-suspect` (builder thinks a test is wrong) | Test writer + product owner. **The builder never edits the test.** |
+| `spec-ambiguous` | Product owner, then the human |
+| `test-suspect` | Test writer and product owner. **The builder never edits a test.** |
 | `too-big` | Lead dev, to split the task |
 | `env-or-infra` | Human |
-| `budget-exhausted` (iterations or tokens) | Human, with the attempt log attached |
+| `budget-exhausted` | Human, with the attempt log |
 
-## Enforcement (to build in Phase 0)
+**Superpowers overrides.** `subagent-driven-development` tells its orchestrator to make "rulings, not stalls" on ambiguity. Here, spec ambiguity is never ruled on by an agent: it goes back through the routes above.
 
-- One `.claude/agents/<role>.md` per role, with per-role `permissions.deny`. For example: builder `Edit(**/tests/**)`, `Edit(**/tests.rs)`; test writer may edit only test paths.
-- A CI job that fails a builder commit touching test paths, and any agent commit touching human-owned paths.
-- Separate GitHub bot identities per role, so CODEOWNERS and branch protection can tell them apart.
+## Enforcement layers
+
+| Layer | What it stops | Where |
+|---|---|---|
+| Per-agent `PreToolUse` hook | Edits outside the role's paths; commits without an `Agent-Role` trailer; force pushes, merges, label changes, `git config`, `--no-verify` | `.claude/agents/*.md` → `.github/scripts/roles.py hook` |
+| CI `roles` job | The same path rules for every commit in the PR, using the policy from the **base** branch, so a PR cannot loosen its own rules. Also: test-writer commits before builder commits | `.github/scripts/roles.py ci` |
+| CI `red-gate` | Tests that pass without any implementation | `ci.yml` |
+| CI `oracle` | Compat tests that do not describe real OpenSearch | `ci.yml` |
+| CI `lint` | Clippy pedantic, fmt, 500-line limit, lint suppressions (flags passed explicitly, so `Cargo.toml` cannot weaken them) | `.github/scripts/lint.sh` |
+| CI `image` size gate | More than 10 % growth without a maintainer's `size-increase-approved` label. The script checks that the label was applied by an admin or maintainer | `.github/scripts/size-gate.sh` |
+| CODEOWNERS + branch protection | Merging without a human | GitHub settings (below) |
+
+### Known gaps (to close as the factory matures)
+
+- **Bash can write files.** The hook cannot see file writes made by shell commands. The CI `roles` job is the backstop.
+- **Trailers are self-declared.** An agent commit without a trailer looks human to CI, and the hook blocks it at commit time, but CI cannot tell. Fix: give each role its own GitHub bot identity and check the commit author, not the trailer.
+- **Compile errors count as red.** A test that only fails to compile also passes the red gate. The reviewer checks that the failure was for the right reason.
+- **E2e tests have no red gate yet.** Instead, they are proven against real OpenSearch by the oracle job.
+- **Test dev-dependencies.** The test writer cannot edit crate `Cargo.toml` files, so a needed dev-dependency is a `env-or-infra` stop for now.
+
+## GitHub settings (human, one time)
+
+Apply these to both `factory` and `main`, under Settings → Rules → Rulesets:
+
+- Require a pull request before merging, with **1 approval** and **review from Code Owners**. Dismiss stale approvals when new commits are pushed.
+- Require status checks: `lint`, `deny`, `test (ubuntu-latest)`, `test (ubuntu-24.04-arm)`, `oracle`, `image (amd64, …)`, `image (arm64, …)`, `roles`. Add `red-gate` once the first task PR has created it.
+- Block force pushes and deletions. Require linear history (squash merge).
+- Create the label `size-increase-approved`.
+- Agent bot accounts, when added, get **Write** permission, never Maintain or Admin. That way they cannot approve size growth or change these settings.
 
 ## Rollout
 
-0. **CI on `factory`**: fmt, clippy pedantic, line limit, `cargo deny`, unit/integration tests, image build, e2e on native amd64 + arm64 runners.
-1. The human writes tasks and tests; one builder agent works against locked tests.
-2. Add the test writer role and the red gate.
-3. Add the product owner interview and the Ready gate.
-4. Add the red team and mutation testing.
-5. Add the reviewer in comment-only mode, then give it approval rights once it has earned them.
+0. **CI on `factory`, roles, CODEOWNERS.** ✅ This commit.
+1. The human writes tasks; the test writer and builder agents run against locked tests.
+2. Add the product owner interview with the Ready gate.
+3. Add the lead dev for splitting, and ADRs.
+4. Add the red team and HARDEN, with mutation testing.
+5. Reviewer: comment-only. After it has agreed with the human on 20 PRs in a row, grant approval: give its bot account review rights and narrow CODEOWNERS to the human-only paths.

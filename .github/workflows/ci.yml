@@ -1,0 +1,239 @@
+# Edgewit CI. Human-owned: agents may not modify anything under .github/.
+#
+# Gates (see docs/workflow.md):
+#   roles      agent commits stay inside their role's paths; tests locked before builder commits
+#   red-gate   the test-writer's tests fail before the implementation exists
+#   lint       fmt, clippy pedantic (tests included), 500-line limit, no lint suppressions
+#   deny       no jemalloc, licenses, advisories, sources
+#   test       unit + integration tests on native amd64 AND arm64
+#   oracle     OpenSearch-compat e2e tests pass against real OpenSearch (proves the tests are right)
+#   image      per-arch native image build, smoke + e2e against the image, size report / gate
+#   publish    multi-arch manifest to ghcr.io, only after every gate passed (never on PRs)
+name: CI
+
+on:
+  push:
+    branches: [main, factory]
+    tags: ["v*.*.*"]
+  pull_request:
+    branches: [main, factory]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+  SIZE_GROWTH_LIMIT_PERCENT: "10"
+  SIZE_APPROVAL_LABEL: size-increase-approved
+
+permissions:
+  contents: read
+
+jobs:
+  roles:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      red_commit: ${{ steps.check.outputs.red_commit }}
+    steps:
+      - name: Checkout policy (base branch)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.base_ref }}
+          path: policy
+      - name: Checkout pull request
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          fetch-depth: 0
+      - id: check
+        env:
+          ROLES_TARGET_REPO: pr
+        run: python3 policy/.github/scripts/roles.py ci "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
+
+  red-gate:
+    needs: roles
+    if: needs.roles.outputs.red_commit != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.roles.outputs.red_commit }}
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: New tests must fail before the implementation
+        run: |
+          if cargo test --workspace --exclude edgewit-e2e --locked; then
+            echo "::error::Red gate: the test-writer's tests pass with no implementation, so they do not test the new behavior."
+            exit 1
+          fi
+          echo "Red gate OK: tests fail at ${{ needs.roles.outputs.red_commit }} (tests only, no implementation)."
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - run: .github/scripts/lint.sh
+
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check bans licenses advisories sources
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - run: cargo test --workspace --exclude edgewit-e2e --locked
+
+  oracle:
+    runs-on: ubuntu-latest
+    services:
+      opensearch:
+        image: opensearchproject/opensearch:3.10.1
+        env:
+          discovery.type: single-node
+          DISABLE_SECURITY_PLUGIN: "true"
+          DISABLE_INSTALL_DEMO_CONFIG: "true"
+          OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+        ports: ["9200:9200"]
+        options: >-
+          --health-cmd "curl -fs http://localhost:9200/_cluster/health"
+          --health-interval 5s --health-timeout 5s --health-retries 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Compat tests against real OpenSearch
+        env:
+          EDGEWIT_URL: http://localhost:9200
+        run: cargo test -p edgewit-e2e --test compat --locked
+
+  image:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build image (native ${{ matrix.arch }})
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          load: true
+          tags: edgewit:ci
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,scope=${{ matrix.arch }},mode=max
+      - name: Smoke test
+        run: |
+          version=$(grep -m1 '^version = ' Cargo.toml | cut -d '"' -f2)
+          docker run --rm edgewit:ci --version | tee /dev/stderr | grep -qx "edgewit $version"
+      - name: End-to-end tests against the image
+        env:
+          EDGEWIT_URL: http://localhost:9200
+        run: |
+          docker run -d --name edgewit -p 9200:9200 --memory 1g edgewit:ci
+          cargo test -p edgewit-e2e --locked
+      - name: Container logs
+        if: always()
+        run: docker logs edgewit 2>&1 | tail -200 || true
+      - name: Image size
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          base_tag=${{ github.base_ref || github.ref_name }}
+          .github/scripts/size-gate.sh ${{ matrix.arch }} edgewit:ci "${REGISTRY}/${IMAGE_NAME}:${base_tag//\//-}"
+      - name: Push by digest
+        if: github.event_name != 'pull_request'
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.arch }}
+      - name: Export digest
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir -p /tmp/digests
+          digest="${{ steps.push.outputs.digest }}"
+          touch "/tmp/digests/${digest#sha256:}"
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.arch }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    if: github.event_name != 'pull_request'
+    needs: [lint, deny, test, oracle, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cargo version
+        id: cargo-version
+        run: echo "version=$(grep -m1 '^version = ' Cargo.toml | cut -d '"' -f2)" >>"$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/digests
+          pattern: digests-*
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=sha
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=${{ steps.cargo-version.outputs.version }},enable={{is_default_branch}}
+            type=raw,value=latest,enable={{is_default_branch}}
+      - name: Create and push multi-arch manifest
+        working-directory: /tmp/digests
+        run: |
+          docker buildx imagetools create \
+            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<<"$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf "${REGISTRY}/${IMAGE_NAME}@sha256:%s " *)

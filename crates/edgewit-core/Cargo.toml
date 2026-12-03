@@ -1,0 +1,11 @@
+[package]
+name = "edgewit-core"
+description = "Durable search and analytics engine over tantivy (library)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true

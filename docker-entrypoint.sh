@@ -1,10 +1,17 @@
 #!/bin/sh
 set -e
 
-# Ensure /data exists and is owned by the current user (edgewit)
-if [ ! -d /data ]; then
-  mkdir -p "/$EDGEWIT_DATA_DIR/indexes"
-  chown -R edgewit:edgewit "/$EDGEWIT_DATA_DIR" && chmod -R 0755 "/$EDGEWIT_DATA_DIR"
+# `docker run IMAGE --flag` is shorthand for `docker run IMAGE edgewit --flag`.
+if [ "${1#-}" != "$1" ]; then
+  set -- edgewit "$@"
 fi
 
-exec runuser -u edgewit -- "$@"
+# Started as root: make sure the data dir is writable, then drop privileges.
+if [ "$(id -u)" = "0" ]; then
+  data_dir="${EDGEWIT_DATA_DIR:-/data}"
+  mkdir -p "$data_dir"
+  chown edgewit:edgewit "$data_dir"
+  exec runuser -u edgewit -- "$@"
+fi
+
+exec "$@"

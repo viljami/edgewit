@@ -1,0 +1,14 @@
+# Every change needs a human code-owner review until the reviewer agent earns approval rights.
+# Protect this with branch protection: "Require review from Code Owners" on main and factory.
+*                   @viljami
+
+# Always human, even after the reviewer agent graduates (keep these lines then; narrow the line above).
+/.github/           @viljami
+/.claude/           @viljami
+/CLAUDE.md          @viljami
+/docs/workflow.md   @viljami
+/docs/spec.md       @viljami
+/deny.toml          @viljami
+/clippy.toml        @viljami
+/rust-toolchain.toml @viljami
+/Dockerfile         @viljami

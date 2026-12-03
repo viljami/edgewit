@@ -1,0 +1,14 @@
+[package]
+name = "edgewit"
+description = "OpenSearch-compatible HTTP server over edgewit-core."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+edgewit-core = { path = "../edgewit-core" }
+
+[lints]
+workspace = true

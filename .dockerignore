@@ -1,6 +1,8 @@
 target/
 .git/
-.gitignore
+.github/
+.claude/
+docs/
+tasks/
+data/
 **/*.rs.bk
-.vscode/
-.idea/
