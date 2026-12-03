@@ -31,9 +31,18 @@ fn is_management_enabled() -> bool {
 pub async fn create_index_handler(
     State(state): State<AppState>,
     Path(index): Path<String>,
-    Json(mut payload): Json<IndexDefinition>,
+    Json(payload): Json<IndexDefinition>,
 ) -> impl IntoResponse {
-    if !is_management_enabled() {
+    create_index_handler_with_management(state, index, payload, is_management_enabled()).await
+}
+
+async fn create_index_handler_with_management(
+    state: AppState,
+    index: String,
+    mut payload: IndexDefinition,
+    management_enabled: bool,
+) -> impl IntoResponse {
+    if !management_enabled {
         return (
             StatusCode::FORBIDDEN,
             Json(json!({"error": "Index management via API is disabled"})),
@@ -140,7 +149,15 @@ pub async fn delete_index_handler(
     State(state): State<AppState>,
     Path(index): Path<String>,
 ) -> impl IntoResponse {
-    if !is_management_enabled() {
+    delete_index_handler_with_management(state, index, is_management_enabled()).await
+}
+
+async fn delete_index_handler_with_management(
+    state: AppState,
+    index: String,
+    management_enabled: bool,
+) -> impl IntoResponse {
+    if !management_enabled {
         return (
             StatusCode::FORBIDDEN,
             Json(json!({"error": "Index management via API is disabled"})),
@@ -180,5 +197,161 @@ pub async fn delete_index_handler(
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({"error": format!("Internal error: {}", e)})),
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::index_manager::IndexManager;
+    use crate::registry::IndexRegistry;
+    use crate::schema::definition::{
+        CompressionOption, FieldDefinition, FieldType, PartitionStrategy, SchemaMode,
+    };
+    use axum::{body::to_bytes, response::IntoResponse};
+    use metrics_exporter_prometheus::PrometheusBuilder;
+    use std::collections::HashMap;
+    use std::path::PathBuf;
+    use tempfile::TempDir;
+    use tokio::sync::mpsc;
+
+    fn test_definition(name: &str) -> IndexDefinition {
+        let mut fields = HashMap::new();
+        fields.insert(
+            "timestamp".to_string(),
+            FieldDefinition {
+                field_type: FieldType::Datetime,
+                indexed: true,
+                stored: false,
+                fast: true,
+                optional: false,
+                default: None,
+            },
+        );
+        IndexDefinition {
+            name: name.to_string(),
+            description: None,
+            timestamp_field: "timestamp".to_string(),
+            mode: SchemaMode::Dynamic,
+            partition: PartitionStrategy::None,
+            retention: None,
+            compression: CompressionOption::Zstd,
+            fields,
+            settings: HashMap::new(),
+        }
+    }
+
+    fn test_state(data_dir: PathBuf, registry: IndexRegistry) -> AppState {
+        let (wal_sender, _wal_receiver) = mpsc::channel(1);
+        AppState {
+            wal_sender,
+            index_manager: IndexManager::new(data_dir.clone(), registry.clone(), 1),
+            prometheus_handle: PrometheusBuilder::new().build_recorder().handle(),
+            registry,
+            data_dir,
+        }
+    }
+
+    #[tokio::test]
+    async fn test_get_and_list_index_definitions() {
+        let temp_dir = TempDir::new().unwrap();
+        let registry = IndexRegistry::new();
+        registry.register(test_definition("logs")).unwrap();
+        let state = test_state(temp_dir.path().to_path_buf(), registry);
+
+        let response = get_index_handler(State(state.clone()), Path("logs".to_string()))
+            .await
+            .into_response();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let definition: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(definition["name"], "logs");
+        assert_eq!(definition["timestamp_field"], "timestamp");
+
+        let response = get_index_handler(State(state.clone()), Path("missing".to_string()))
+            .await
+            .into_response();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+        let response = list_indexes_handler(State(state)).await.into_response();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let definitions: Vec<serde_json::Value> = serde_json::from_slice(&body).unwrap();
+        assert_eq!(definitions.len(), 1);
+        assert_eq!(definitions[0]["name"], "logs");
+    }
+
+    #[tokio::test]
+    async fn test_create_and_delete_index_definition() {
+        let temp_dir = TempDir::new().unwrap();
+        let registry = IndexRegistry::new();
+        let state = test_state(temp_dir.path().to_path_buf(), registry.clone());
+
+        let response = create_index_handler_with_management(
+            state.clone(),
+            "logs".to_string(),
+            test_definition("payload-name"),
+            true,
+        )
+        .await
+        .into_response();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(registry.get("logs").is_some());
+        assert!(registry.get("payload-name").is_none());
+        let definition_path = temp_dir.path().join("indexes/logs.index.yaml");
+        assert!(definition_path.exists());
+        assert_eq!(
+            IndexDefinition::from_file(&definition_path).unwrap().name,
+            "logs"
+        );
+
+        let mut invalid_definition = test_definition("invalid");
+        invalid_definition.fields.clear();
+        invalid_definition.partition = PartitionStrategy::Daily;
+        let response = create_index_handler_with_management(
+            state.clone(),
+            "invalid".to_string(),
+            invalid_definition,
+            true,
+        )
+        .await
+        .into_response();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert!(registry.get("invalid").is_none());
+
+        let index_data_path = temp_dir.path().join("indexes/logs");
+        std::fs::create_dir_all(&index_data_path).unwrap();
+        std::fs::write(index_data_path.join("marker"), "index data").unwrap();
+
+        let response =
+            delete_index_handler_with_management(state.clone(), "logs".to_string(), true)
+                .await
+                .into_response();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(registry.get("logs").is_none());
+        assert!(!definition_path.exists());
+        assert!(!index_data_path.exists());
+
+        let response =
+            delete_index_handler_with_management(state.clone(), "missing".to_string(), true)
+                .await
+                .into_response();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+        let response = create_index_handler_with_management(
+            state.clone(),
+            "blocked".to_string(),
+            test_definition("blocked"),
+            false,
+        )
+        .await
+        .into_response();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert!(registry.get("blocked").is_none());
+
+        let response = delete_index_handler_with_management(state, "missing".to_string(), false)
+            .await
+            .into_response();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }
 }

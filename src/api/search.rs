@@ -386,4 +386,106 @@ mod tests {
         assert_eq!(res.hits.total.value, 0);
         assert!(res.hits.hits.is_empty());
     }
+
+    #[test]
+    fn test_extract_query_string_supported_dsl_and_precedence() {
+        let body = SearchRequestBody {
+            query: Some(json!({"match_all": {}})),
+            ..Default::default()
+        };
+        assert_eq!(
+            extract_query_string(
+                &SearchQueryParams {
+                    q: Some("message:from_url".to_string()),
+                    ..Default::default()
+                },
+                Some(&body)
+            ),
+            "message:from_url"
+        );
+        assert_eq!(
+            extract_query_string(&SearchQueryParams::default(), Some(&body)),
+            "*"
+        );
+
+        for (query, expected) in [
+            (
+                json!({"query_string": {"query": "message:boots"}}),
+                "message:boots",
+            ),
+            (json!({"match": {"message": "boots"}}), "message:boots"),
+            (
+                json!({"match": {"message": {"query": "boots"}}}),
+                "message:boots",
+            ),
+            (
+                json!({"bool": {"must": [
+                    {"match": {"level": "warn"}},
+                    {"match_phrase": {"message": "disk full"}},
+                    {"match": {"host": {"query": "edge-1"}}}
+                ]}}),
+                "level:warn AND message:\"disk full\" AND host:edge-1",
+            ),
+        ] {
+            let body = SearchRequestBody {
+                query: Some(query),
+                ..Default::default()
+            };
+            assert_eq!(
+                extract_query_string(&SearchQueryParams::default(), Some(&body)),
+                expected
+            );
+        }
+
+        let unsupported = SearchRequestBody {
+            query: Some(json!({"term": {"level": "warn"}})),
+            ..Default::default()
+        };
+        assert_eq!(
+            extract_query_string(&SearchQueryParams::default(), Some(&unsupported)),
+            "*"
+        );
+    }
+
+    #[test]
+    fn test_execute_search_invalid_query_returns_error() {
+        let mut schema_builder = Schema::builder();
+        let source_field = schema_builder.add_json_field("_source", STORED | TEXT);
+        let index = Index::create_in_ram(schema_builder.build());
+        let mut writer = index.writer(15_000_000).unwrap();
+        writer
+            .add_document(doc!(source_field => json!({"message": "hello"})))
+            .unwrap();
+        writer.commit().unwrap();
+        let reader = index.reader().unwrap();
+
+        let error = execute_search(&[reader], "message:(", None, 0, 10, None)
+            .expect_err("invalid query syntax should be rejected");
+        assert!(error.starts_with("Invalid query:"));
+    }
+
+    #[test]
+    fn test_execute_search_pagination_and_zero_size() {
+        let mut schema_builder = Schema::builder();
+        let source_field = schema_builder.add_json_field("_source", STORED | TEXT);
+        let index = Index::create_in_ram(schema_builder.build());
+        let mut writer = index.writer(15_000_000).unwrap();
+        for message in ["alpha", "bravo", "charlie"] {
+            writer
+                .add_document(doc!(source_field => json!({"message": message})))
+                .unwrap();
+        }
+        writer.commit().unwrap();
+        let reader = index.reader().unwrap();
+
+        let page = execute_search(&[reader.clone()], "*", None, 1, 1, None).unwrap();
+        assert_eq!(page.hits.total.value, 3);
+        assert_eq!(page.hits.hits.len(), 1);
+        assert!(page.hits.max_score.is_some());
+
+        let no_hits = execute_search(&[reader], "*", None, 0, 0, None).unwrap();
+        assert_eq!(no_hits.hits.total.value, 3);
+        assert!(no_hits.hits.hits.is_empty());
+        assert!(no_hits.hits.max_score.is_none());
+    }
 }

@@ -340,6 +340,19 @@ mod tests {
     use std::io::Read;
     use tempfile::TempDir;
 
+    fn encoded_frame(index: &str, payload: &[u8]) -> Vec<u8> {
+        let mut hasher = Hasher::new();
+        hasher.update(index.as_bytes());
+        hasher.update(payload);
+        let mut frame = Vec::new();
+        frame.extend_from_slice(&(index.len() as u16).to_le_bytes());
+        frame.extend_from_slice(index.as_bytes());
+        frame.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        frame.extend_from_slice(payload);
+        frame.extend_from_slice(&hasher.finalize().to_le_bytes());
+        frame
+    }
+
     async fn setup_wal() -> (TempDir, mpsc::Sender<WalRequest>) {
         let temp_dir = TempDir::new().unwrap();
         let (tx, rx) = mpsc::channel(100);
@@ -457,5 +470,36 @@ mod tests {
 
         // EOF check
         assert!(read_frame().is_none(), "Unexpected trailing data");
+    }
+
+    #[test]
+    fn test_wal_reader_reads_frames_and_eof() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("0000000000000000.wal");
+        let frame = encoded_frame("logs", b"payload");
+        std::fs::write(&path, &frame).unwrap();
+
+        let mut reader = WalReader::new(&path, 0).unwrap();
+        let (event, offset) = reader.next_frame().unwrap().unwrap();
+        assert_eq!(event.index, "logs");
+        assert_eq!(event.payload, b"payload");
+        assert_eq!(offset, frame.len() as u64);
+        assert_eq!(reader.current_offset, offset);
+        assert!(reader.next_frame().unwrap().is_none());
+    }
+
+    #[test]
+    fn test_wal_reader_rejects_truncated_frame() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("truncated.wal");
+        let mut frame = encoded_frame("logs", b"payload");
+        frame.pop();
+        std::fs::write(&path, frame).unwrap();
+
+        let mut reader = WalReader::new(&path, 0).unwrap();
+        assert_eq!(
+            reader.next_frame().unwrap_err().kind(),
+            std::io::ErrorKind::UnexpectedEof
+        );
     }
 }
