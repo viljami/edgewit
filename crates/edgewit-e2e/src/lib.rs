@@ -17,5 +17,6 @@ pub fn base_url() -> String {
 /// If `OPENSEARCH_VERSION` is not set.
 #[must_use]
 pub fn opensearch_version() -> String {
-    std::env::var("OPENSEARCH_VERSION").expect("OPENSEARCH_VERSION must be set (CI and make set it)")
+    std::env::var("OPENSEARCH_VERSION")
+        .expect("OPENSEARCH_VERSION must be set (CI and make set it)")
 }
