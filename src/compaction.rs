@@ -140,3 +140,47 @@ impl CompactionWorker {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tantivy::{Index, doc, schema::*};
+    use tempfile::TempDir;
+
+    #[tokio::test]
+    async fn test_compaction_merges_segments_and_preserves_documents() {
+        let temp_dir = TempDir::new().unwrap();
+        let index_path = temp_dir.path().join("indexes/logs");
+        std::fs::create_dir_all(&index_path).unwrap();
+
+        let mut schema_builder = Schema::builder();
+        let message = schema_builder.add_text_field("message", TEXT | STORED);
+        let index = Index::create_in_dir(&index_path, schema_builder.build()).unwrap();
+        let mut writer = index.writer(15_000_000).unwrap();
+        for value in ["first", "second", "third"] {
+            writer.add_document(doc!(message => value)).unwrap();
+            writer.commit().unwrap();
+        }
+        drop(writer);
+
+        let reader = index.reader().unwrap();
+        reader.reload().unwrap();
+        let initial_segment_count = reader.searcher().segment_readers().len();
+        assert!(
+            initial_segment_count >= 2,
+            "test requires multiple segments"
+        );
+
+        let worker = CompactionWorker {
+            data_dir: temp_dir.path().to_path_buf(),
+            interval: Duration::from_secs(60),
+            min_segments: 2,
+        };
+        worker.run_cycle().await.unwrap();
+
+        reader.reload().unwrap();
+        let searcher = reader.searcher();
+        assert_eq!(searcher.segment_readers().len(), 1);
+        assert_eq!(searcher.num_docs(), 3);
+    }
+}
