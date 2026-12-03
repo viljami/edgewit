@@ -1,4 +1,4 @@
-# Edgewit — Product Specification (draft v0.3)
+# Edgewit — Product Specification (draft v0.4)
 
 > Status: **draft**. Items marked **[Q#]** are open questions, listed at the end.
 > This document is what every task definition is checked against. Changing it needs a human.
@@ -34,6 +34,7 @@ It is built for private networks (VPC, LAN, edge devices such as the Raspberry P
 - Scripts (Painless), ingest pipelines, aliases, templates.
 - Plugins. They come after v1; see §9.
 - Changing a mapping after an index is created, beyond what §4 allows.
+- `ip`, `nested` and `geo_point` field types.
 
 ## 2. Hard constraints
 
@@ -42,7 +43,7 @@ It is built for private networks (VPC, LAN, edge devices such as the Raspberry P
 | C1 | No jemalloc, in any form. It crashes on 16K-page Raspberry Pi 5 kernels. Use the system allocator. | `cargo deny check bans` (`deny.toml`) |
 | C2 | Runs on `linux/amd64` and `linux/arm64` only. | Unit, integration and e2e tests run on native amd64 and arm64 runners against the image that is published |
 | C3 | The image size is monitored. A PR that grows the image more than 10 % needs a size investigation (by the reviewer) and a human maintainer's approval label. There is no absolute budget yet; optimizing comes after the system works. | `image` job, `size-gate.sh`; size is reported in the summary of every CI run |
-| C4 | Memory: stable on a 2 GB device **[Q3]**. | e2e runs under `--memory 1g` (to be tightened) |
+| C4 | Memory is measured and published, not yet limited (§8a). There is no hard target until the optimization milestone (M9). | e2e runs under `--memory 1g`; from M4, the memory benchmark runs on every `factory` push |
 | C5 | Every `.rs` file has 500 lines or fewer, tests included. One module per file. | `lint.sh` |
 | C6 | Clippy pedantic is clean on all targets, tests included. There are no lint suppressions, and no `unsafe`. | `lint.sh` |
 | C7 | Every endpoint that is implemented behaves as in OpenSearch. | `oracle` job plus e2e against the image |
@@ -67,7 +68,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 ## 4. Data model (OpenSearch mappings subset)
 
 - An index is defined by an OpenSearch [create index](https://docs.opensearch.org/latest/api-reference/index-apis/create-index/) body: `settings` and `mappings`. The **same JSON** is used by `PUT /{index}` and by index definition files (§6).
-- Field types (v1): `keyword`, `long`, `integer`, `short`, `byte`, `double`, `float`, `boolean`, `date`, and `object` (flattened to dotted paths). **[Q4]** `text` comes with full-text search (milestone M8). Until then, creating a mapping with `text` returns 400 `mapper_parsing_exception`, saying the type is not supported yet.
+- Field types (v1): `keyword`, `long`, `integer`, `short`, `byte`, `double`, `float`, `boolean`, `date`, and `object` (flattened to dotted paths). `text` comes with full-text search (milestone M8). Until then, creating a mapping with `text` returns 400 `mapper_parsing_exception`, saying the type is not supported yet.
 - **Mappings are always explicit.** `mappings.dynamic` supports:
   - `strict`: a document with an unmapped field is rejected with 400 `strict_dynamic_mapping_exception`. **This is Edgewit's default when `dynamic` is omitted.**
   - `false`: unmapped fields are kept in `_source` but not indexed.
@@ -84,7 +85,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 
 | Method & path | OpenSearch API |
 |---|---|
-| `GET /` | Cluster info (name, `version.number` **[Q12]**, tagline). Clients probe this. |
+| `GET /` | Cluster info (name, `version.number` = `OPENSEARCH_VERSION`, tagline). Clients probe this. |
 | `GET /_cluster/health` | Cluster health (`green`, or `red` while recovering) |
 | `PUT /{index}` · `DELETE /{index}` · `GET /{index}` · `HEAD /{index}` | Create, delete, get and check an index |
 | `PUT /{index}/_mapping` · `GET /{index}/_mapping` | Put mapping (add fields only), get mapping |
@@ -145,7 +146,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 - **Index definition files:**
   - Each `{name}.json` in `index_definitions_dir` holds an OpenSearch create-index body. The index is created at startup if it is missing.
   - If the existing mapping differs in a way the mapping rules don't allow, startup fails with a clear error. Fields that were added are applied.
-  - `DELETE` on an index defined by a file returns 400 **[Q9]**.
+  - `DELETE` on an index defined by a file returns 400.
 
 ## 7. Code and test rules
 
@@ -173,6 +174,21 @@ An **operation** is an index, create, update or delete of one document. An opera
   - semver on `v*` tags.
 - Nothing is published unless every gate passed.
 
+## 8a. Memory benchmark
+
+From M4 (when bulk ingestion exists), a benchmark documents memory use:
+
+- **Method:**
+  - Start the release image with a fresh data directory.
+  - Create one index with a fixed mapping (keyword, numeric and date fields).
+  - `_bulk`-insert a deterministic synthetic dataset in steps up to N documents (default 1M).
+  - After each step, record the container's RSS (from the cgroup) and the on-disk size.
+  - Also record idle RSS after the last commit.
+- **Output:**
+  - `bench/memory.csv` with columns `docs`, `rss_bytes`, `disk_bytes` and `arch`.
+  - A chart of memory used against documents inserted, for amd64 and arm64. It is rendered as a Mermaid `xychart` in the CI job summary and in `docs/benchmarks.md`, which GitHub renders.
+- **Gate:** none for now. The numbers are for humans to track, like image size (C3). Limits come in M9.
+
 ## 9. Milestones
 
 The product owner and lead dev cut tasks from these milestones, in this order. Each milestone ends with every gate green on both architectures.
@@ -182,13 +198,16 @@ The product owner and lead dev cut tasks from these milestones, in this order. E
 | M1 | Server skeleton: config file and environment variables, `GET /` (reports `OPENSEARCH_VERSION`), `GET /_cluster/health`, HTTP/1.1 + h2c, OpenSearch error shape | Compat tests green on the oracle and on both images |
 | M2 | Index lifecycle: create, delete, get and check an index; `_mapping`; `_cat/indices`; explicit mappings (§4); index name rules; persists across restarts | Compat + restart e2e |
 | M3 | Documents: `_doc`, `_create`, get, delete, `_update` (`doc`, `upsert`, `doc_as_upsert`); WAL + recovery (§3); refresh semantics; 404 on a missing index | Compat + **crash test** (§3) |
-| M4 | `_bulk`: streamed NDJSON, per-item results, backpressure | Compat + memory-bounded large-bulk e2e |
+| M4 | `_bulk`: streamed NDJSON, per-item results, backpressure; memory benchmark and chart (§8a) | Compat + large-bulk e2e; benchmark chart in every `factory` CI summary |
 | M5 | Search: structured queries, paging, sorting, `_count` | Compat |
 | M6 | Aggregations (§5 list) | Compat |
 | M7 | Auth (Bearer + Basic) and index definition files | Edgewit e2e |
 | **v1** | **M1–M7** | All gates; images published as `latest` once `factory` replaces `main` |
 | M8 | Full-text: the `text` type, analyzers, `match` family | Compat |
-| M9 | `query_string` | Compat |
+| M9 | **Optimization**: memory, image size and performance. Set hard targets from the benchmark data (Q3, Q10), then make them CI gates | Benchmarks meet the targets; targets enforced in CI |
+| M10 | `query_string` | Compat |
+
+Rule: **make it work first.** No optimization work before M9, unless a gate fails or a human asks for it. "Simplest correct" beats "fast".
 
 ## 10. Later (each needs its own spec section)
 
@@ -200,16 +219,18 @@ The product owner and lead dev cut tasks from these milestones, in this order. E
 - **Q1:** arm64 only, no armv7.
 - **Q2:** no absolute size budget yet. Size is monitored, and growth over 10 % needs a human (C3).
 - **Q5:** partial updates through `POST /{index}/_update/{id}`, because OpenSearch has no `PATCH`.
-- **Q6:** numbers, dates, ranges, equality and aggregations come first (M5–M6). Text search follows in M8, after v1, and `query_string` comes last (M9).
+- **Q6:** numbers, dates, ranges, equality and aggregations come first (M5–M6). Text search follows in M8, after v1, and `query_string` comes last (M10).
 - **Q7:** OpenSearch compatibility is required for every endpoint that is implemented.
 - **Q8:** both Bearer and Basic auth are accepted.
 - **Q11:** mappings are always explicit. The default is `strict`, and `dynamic: true` is not supported (§4).
 - **Q12:** `GET /` reports the reference OpenSearch version, `OPENSEARCH_VERSION` (3.10.1), which is also the version the oracle runs and the version whose docs we follow.
 - **Q13:** writing to a missing index returns 404 `index_not_found_exception`. Indices are never created automatically.
 
+- **Q3:** no hard memory target yet. Memory against documents is benchmarked and charted from M4 (§8a); targets are set in M9.
+- **Q4:** `ip`, `nested` and `geo_point` are not in v1.
+- **Q9:** indices from definition files cannot be deleted through the API; it returns 400.
+- **Q10:** performance targets are set in M9, after M8, from benchmark data.
+
 ## Open questions
 
-- **Q3:** what is the memory target? The old project used < 150 MB RSS at idle and under a steady ingest rate.
-- **Q4:** are `ip`, `nested` or `geo_point` needed in v1? Proposed: no.
-- **Q9:** should the API be able to delete indices that come from definition files? Proposed: no, it returns 400.
-- **Q10:** what are the performance targets on a Pi (ingest docs/sec, p95 search latency at N million docs)? Proposed: measure after M6, then set them.
+None. Add new ones here as **[Q#]**.
