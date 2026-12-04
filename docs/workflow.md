@@ -140,7 +140,7 @@ Do not `kill -9` the conductor: its agents keep running unattended. Use plain `k
 
 ### Conductor protocol
 
-When the prompt starts with `[conductor]`, a role ends its final message with one fenced block that the conductor parses. Without it, the conductor treats the run as `blocked` (`env-or-infra`).
+When the prompt starts with `[conductor]`, a role ends its final message with one fenced block that the conductor parses. Its body is a single JSON object, not YAML or `key: value` lines. Without it, the conductor treats the run as `blocked` (`env-or-infra`).
 
 ````
 ```conductor
