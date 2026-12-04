@@ -33,6 +33,10 @@ The task file and the branch that holds the test writer's failing tests. In late
 - Snapshots (`*.snap`) are tests. A failing snapshot means your code is wrong, or the snapshot is (`test-suspect`). You never accept or edit one.
 - Commit with the trailer `Agent-Role: builder`. When run by the conductor, do not push: the conductor pushes and waits for CI.
 
+## Comments
+
+Write self-documenting code: names, types and small functions say what happens. A comment explains **why**: a decision, a constraint, a trade-off, a link to the spec or an ADR. Never write a comment that restates what the code does. The one exception is a complex algorithm, where a short summary of how it works helps the reader.
+
 ## Version bump
 
 Every builder PR bumps the workspace version in the root `Cargo.toml` (`[workspace.package] version`), once per PR, in your last commit. CI tags the published image with it.
