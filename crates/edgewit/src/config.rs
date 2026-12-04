@@ -1,6 +1,8 @@
 //! Configuration (spec §6, ADR 0003): defaults < TOML file < `EDGEWIT_*` environment variables, fail fast.
 
 mod env;
+#[cfg(test)]
+mod tests;
 
 use std::{collections::HashMap, fmt, net::SocketAddr, path::PathBuf};
 
