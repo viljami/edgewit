@@ -122,6 +122,40 @@ async fn t001_ac20_invalid_value_fails_startup(
     assert_mentions(&stderr, culprits);
 }
 
+/// Spec §6: `writer_memory_mb` has a minimum of 15. Pins the boundary on both sides.
+#[rstest]
+#[case::at_minimum("15", Some(15))]
+#[case::below_minimum("14", None)]
+fn t001_ac20_writer_memory_mb_minimum_is_15(
+    temp_dir: TempDir,
+    #[case] value: &str,
+    #[case] accepted: Option<u64>,
+) {
+    let path = write_config(&temp_dir, &format!("writer_memory_mb = {value}\n"));
+    let args = [
+        "--config".to_owned(),
+        path.to_str().expect("utf-8 path").to_owned(),
+    ];
+    let data_dir = temp_dir
+        .path()
+        .to_str()
+        .expect("utf-8 temp path")
+        .to_owned();
+    let env = [("EDGEWIT_DATA_DIR".to_owned(), data_dir)];
+
+    let result = edgewit::config::load(args, env);
+
+    match (result, accepted) {
+        (Ok(config), Some(expected)) => assert_eq!(config.writer_memory_mb, expected),
+        (Err(err), None) => assert_mentions(&err.to_string(), &["writer_memory_mb", value]),
+        (Ok(config), None) => panic!(
+            "{value} should be rejected, got writer_memory_mb = {}",
+            config.writer_memory_mb
+        ),
+        (Err(err), Some(_)) => panic!("{value} should be accepted: {err}"),
+    }
+}
+
 #[tokio::test]
 async fn t001_ac21_missing_data_dir_fails_startup() {
     let stderr = startup_error(&[], &[]).await;
