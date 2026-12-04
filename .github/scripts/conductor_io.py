@@ -28,6 +28,9 @@ AGENT_TIMEOUT_SECONDS = int(os.environ.get("CONDUCTOR_AGENT_TIMEOUT_SECONDS", st
 # commands; the role hook (.github/scripts/roles.py) still blocks everything outside the role.
 # Run the conductor in a container or VM, not on a machine with secrets you care about.
 DEFAULT_CLAUDE_FLAGS = "--permission-mode acceptEdits --allowedTools=Bash,WebFetch,WebSearch,Skill,Agent"
+# Roles share artifacts, never context. Claude Code's auto memory keeps notes per working folder, and
+# every role and round of a task runs in the same worktree folder, so it must be off for agents.
+AGENT_ENV = {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
 USAGE_LIMIT = re.compile(r"usage limit|rate limit|credit balance|quota|overloaded", re.IGNORECASE)
 BLOCK = re.compile(r"```conductor\s*\n(.*?)```", re.DOTALL)
 
@@ -236,6 +239,17 @@ class Git:
     def remove_worktree(self, path: Path) -> None:
         run(["git", "worktree", "remove", "--force", str(path)], cwd=self.root, check=False)
 
+    def clean(self, path: Path) -> list[str]:
+        """Drop everything uncommitted in a worktree, so the next role sees only commits.
+
+        Ignored files (target/) stay, so builds remain cached. Returns what was dropped.
+        """
+        left = [line[3:] for line in self("status", "--porcelain", "--untracked-files=all", cwd=path).splitlines()]
+        if left:
+            self("reset", "--hard", "--quiet", "HEAD", cwd=path)
+            self("clean", "-fd", "--quiet", cwd=path)
+        return left
+
     def head(self, path: Path) -> str:
         return self("rev-parse", "HEAD", cwd=path).strip()
 
@@ -273,7 +287,8 @@ class Claude:
         errors = transcript.with_suffix(".stderr")
         with errors.open("w") as err_out:
             # Own session, so the agent keeps working through a first Ctrl-C ("stop after this item").
-            proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=err_out, text=True, start_new_session=True)
+            proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=err_out, text=True,
+                                    start_new_session=True, env={**os.environ, **AGENT_ENV})
         timer = threading.Timer(AGENT_TIMEOUT_SECONDS, kill_group, (proc,))
         timer.start()
         try:

@@ -467,6 +467,9 @@ class Conductor:
 
     # ---- helpers ------------------------------------------------------------------------
     def call(self, role: str, prompt: str, cwd: Path) -> dict:
+        if dropped := self.git.clean(cwd):
+            shown = ", ".join(dropped[:5]) + (f" and {len(dropped) - 5} more" if len(dropped) > 5 else "")
+            log(f"  dropped uncommitted files left in the worktree: {shown}")
         start = time.monotonic()
         result = self.agent(role, prompt, cwd)
         self.budget.spent += result.cost_usd

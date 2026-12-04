@@ -9,7 +9,7 @@ Roles build on the [superpowers](https://github.com/obra/superpowers) skills, wh
 ## Principles
 
 1. **Small PRs, small blast radius.** A unit of work is a subtask the lead dev split, never a whole product-owner task. One behavior, a few files, one sitting to review.
-2. **Roles share artifacts, never context.** Each role runs as its own Claude Code session and sees only its inputs.
+2. **Roles share artifacts, never context.** Each role runs as its own Claude Code session and sees only its inputs. Under the conductor, every agent run is a fresh `claude -p` process with Claude Code's auto memory off. Before each run, the worktree is reset to its last commit (ignored files such as `target/` stay), so uncommitted leftovers never reach the next role.
 3. **Proof comes from CI.** A step is done when its gate is green.
 4. **Nothing gets lost.** Anything outside a PR's scope becomes an inbox issue, not a bigger PR.
 5. **Restrictions are mechanical.** Path rules live in `.github/roles.json`, one file read by both the per-agent hook and the CI check.

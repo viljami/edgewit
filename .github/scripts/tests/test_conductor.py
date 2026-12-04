@@ -89,6 +89,7 @@ class FakeGit:
         self.specs = tasks
         self.heads: dict[Path, int] = {}
         self.bumped = True
+        self.cleaned: list[Path] = []
 
     def __call__(self, *args, cwd=None):
         return "main-sha\n" if args == ("rev-parse", "origin/main") else ""
@@ -115,6 +116,10 @@ class FakeGit:
 
     def version_bumped(self, path):
         return self.bumped
+
+    def clean(self, path):
+        self.cleaned.append(path)
+        return []
 
     def commit(self, path):
         self.heads[path] += 1
@@ -364,6 +369,17 @@ class StopTests(unittest.TestCase):
         cond, gh, agent = make({1: set()}, {}, {"product-owner": [("stop-now", False)]})
         cond.run()
         self.assertTrue(any("planning step `Plan: triage #1` stopped mid-way" in body for _, body in gh.comments))
+
+
+class IsolationTests(unittest.TestCase):
+    def test_every_agent_starts_from_a_clean_worktree(self):
+        cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1}}, {"reviewer": [(MERGE, False)]})
+        cond.run()
+        self.assertEqual(len(cond.git.cleaned), len(agent.calls))  # one clean before each of the 3 roles
+
+    def test_agents_run_with_auto_memory_off(self):
+        import conductor_io
+        self.assertEqual(conductor_io.AGENT_ENV["CLAUDE_CODE_DISABLE_AUTO_MEMORY"], "1")
 
 
 class ProgressTests(unittest.TestCase):
