@@ -64,7 +64,6 @@ jobs:
               - 'clippy.toml'
               - 'rustfmt.toml'
               - 'deny.toml'
-              - 'deny-dev.toml'
               - 'Dockerfile'
               - 'docker-entrypoint.sh'
               - '.dockerignore'
@@ -142,9 +141,7 @@ jobs:
         with:
           command: check bans licenses advisories sources
       - name: All code incl. tests (crates.io only)
-        uses: EmbarkStudios/cargo-deny-action@v2
-        with:
-          command: check --config deny-dev.toml sources
+        run: .github/scripts/check-sources.sh
 
   test:
     needs: changes

@@ -6,7 +6,6 @@
     "CLAUDE.md",
     "docs/workflow.md",
     "deny.toml",
-    "deny-dev.toml",
     "clippy.toml",
     "rustfmt.toml",
     "rust-toolchain.toml"

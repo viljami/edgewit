@@ -12,6 +12,7 @@ This is the `factory` branch: a clean rebuild of Edgewit. Read `docs/spec.md` (w
 - Stay inside your role's paths (`.github/roles.json`). Never modify human-owned files: `.github/`, `.claude/`, `CLAUDE.md`, `docs/workflow.md`, `deny.toml`, `clippy.toml`, `rust-toolchain.toml`.
 - Every agent commit carries the trailer `Agent-Role: <role>`.
 - **Never commit secrets**: tokens, passwords, private keys, certificates, `.env` files, cloud credentials, real connection strings. Secrets come from environment variables or files outside the repo at runtime (spec §6). Test and example values must be obviously fake (`test-token`, `changeme`). If you find a secret in the repo or in your diff, stop with `status: blocked` (`env-or-infra`) and tell the human; do not try to scrub history yourself.
+- **Security bar by code kind.** Shipped code (`edgewit-core`, `edgewit` `[dependencies]`) must pass every security gate. Test code and dev-dependencies are never released, so known advisories in them do not block. They still must: contain no secrets, come only from crates.io, and never weaken a test to make it pass. A test dependency may never become a regular dependency to dodge this.
 - Never claim a step is done without CI evidence. If you cannot finish, stop with `status: blocked` and a reason from `docs/workflow.md`.
 
 ## Style

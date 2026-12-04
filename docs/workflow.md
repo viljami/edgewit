@@ -75,6 +75,8 @@ details: <what was tried, what is needed>
 | `.gitignore` | Accidental `git add` of local secret files | `.gitignore` |
 | CI `red-gate` | Tests that pass without any implementation | `ci.yml` |
 | CI `oracle` | Compat tests that do not describe real OpenSearch | `ci.yml` |
+| CI `changes` (path filter) | Wasted builds. Rust, lint, deny, oracle and image jobs run only when Rust, build or CI files change. Docs-only changes run only `secrets` and `roles`. When unsure, everything runs: CI files, manual runs and tags | `ci.yml` |
+| CI `deny` | Shipped code: jemalloc, licenses, advisories. All code including tests: crates.io sources only. Dev-dependency advisories do not block, because tests are never released | `deny.toml`, `check-sources.sh` |
 | CI `lint` | Clippy pedantic, fmt, 500-line limit, lint suppressions (flags passed explicitly, so `Cargo.toml` cannot weaken them) | `.github/scripts/lint.sh` |
 | CI `image` size gate | More than 10 % growth without a maintainer's `size-increase-approved` label. The script checks that the label was applied by an admin or maintainer | `.github/scripts/size-gate.sh` |
 | CODEOWNERS + branch protection | Merging without a human | GitHub settings (below) |
@@ -97,6 +99,7 @@ Apply these to both `factory` and `main`, under Settings → Rules → Rulesets:
 - Create the label `size-increase-approved`.
 - Settings → Advanced Security: turn on **Secret scanning** and **Push protection**.
 - Require the status check `secrets` as well.
+- Required checks skipped by the path filter count as passed, so docs-only PRs can merge without a build.
 - **If a secret is ever committed:** rotate it first. A pushed secret is compromised even after the history is rewritten. Only then remove it from history.
 - Agent bot accounts, when added, get **Write** permission, never Maintain or Admin. That way they cannot approve size growth or change these settings.
 

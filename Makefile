@@ -12,7 +12,7 @@ lint:
 
 deny:
 	cargo deny check bans licenses advisories sources
-	cargo deny check --config deny-dev.toml sources
+	.github/scripts/check-sources.sh
 
 test:
 	cargo test --workspace --exclude edgewit-e2e --locked
