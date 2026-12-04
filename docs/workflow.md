@@ -120,6 +120,14 @@ make conductor-test                        # unit tests of the conductor and the
 
 The same lines go to `../edgewit-conductor/logs/conductor.log`, so you can `tail -f` it from another terminal or after reconnecting. Each agent run's full event stream is in `logs/<time>-<role>.jsonl`, and its stderr is next to it.
 
+**Stopping a run.** Press Ctrl-C (or send SIGTERM):
+
+- **Once:** the conductor finishes the current item, including its review and merge, then stops and posts the digest. Agents, `git` and `gh` keep running through it.
+- **Twice:** it stops now. It stops the agent and everything that agent started, puts the interrupted issue back to `state:ready` (the next run resumes its PR; unpushed commits are lost), and posts the digest. If a planning step was cut short, the digest says what to check: an open `plan/…` PR, or new unlabeled issues.
+- **Three times:** it exits immediately, with no digest.
+
+Do not `kill -9` the conductor: its agents keep running unattended. Use plain `kill`, which counts as one Ctrl-C.
+
 | Setting (environment) | Default | |
 |---|---|---|
 | `CONDUCTOR_MAX_ITEMS`, `CONDUCTOR_MAX_USD` | 5, 50 | Run budget. The conductor stops between items, never in the middle of one on purpose |
