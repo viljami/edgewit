@@ -8,7 +8,11 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+axum = { version = "0.8.9", default-features = false, = ["http2", "query", "json", "matched-path", "original-url", "tokio", "tower-log", "tracing"] }
 edgewit-core = { path = "../edgewit-core" }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+axum-test = "20.0.0"
