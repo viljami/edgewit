@@ -1,0 +1,77 @@
+# Spin-off from the PR #28 review (T-007). Test-only: pins behavior T-007 already implements.
+
+id = "T-30"
+issue = 30
+title = "Pin the structured 405 and strict query parameters on the /_edgewit routes"
+kind = "tests"
+parent = ""
+depends_on = ["T-007"]
+source = "#30"
+spec_refs = [
+  "spec §1 OpenSearch is the source of truth (documented divergence: structured errors for wrong methods)",
+  "spec §5 Edgewit-only endpoints (GET /_edgewit/openapi.json, GET /_edgewit/docs)",
+  "spec §9 M1 (OpenSearch error shape, /_edgewit/openapi.json and /_edgewit/docs)",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-health/", # source of the `contains unrecognized parameter` wording (T-004 AC11)
+]
+
+goal = """
+The three Edgewit-only routes, `/_edgewit/openapi.json`, `/_edgewit/docs` and `/_edgewit/docs/{file}`, already answer
+a wrong method with the T-003 structured 405 and an unknown query parameter with the T-004 structured 400. A manual
+check confirms it, but no test covers it: the existing AC15 and AC11 tests only target `/` and `/_cluster/health`.
+If someone removes the `only(...)` wrapper in `crates/edgewit/src/lib.rs` or a `params::check` call in
+`crates/edgewit/src/openapi.rs`, nothing fails. This task adds in-process tests that pin both errors on all three
+routes. No production code changes.
+"""
+
+prerequisites = [
+  "[info] T-007 (PR #28) must be merged first: it creates the routes and crates/edgewit/tests/http.rs, with the axum-test, rstest, tokio and serde_json dev-dependencies this task reuses.",
+]
+
+interfaces = [
+  "Consumes: `edgewit::app()` with T-007's routes; `error::method_not_allowed` (T-003) and `params::check` (T-004), through HTTP only.",
+  "Tests: add them to crates/edgewit/tests/http.rs (in-process, axum-test `TestServer::new(edgewit::app())`, same fixture as T-007's tests). Use rstest `#[case]` for the three routes. If the file would go over 500 lines, put the new tests in crates/edgewit/tests/edgewit_errors.rs instead and use that test target in the checks below.",
+  "Asset used as the {file} example: `swagger-ui.css`, which T-007's page references and AC26 proves exists.",
+]
+
+builder_notes = [
+  "Kind is `tests`: the tests are expected to pass against T-007's code at once. To show that they bite, the test writer checks locally that each one fails when the matching `only(...)` wrapper or `params::check` call is removed, and says so in the PR. Do not commit that change.",
+]
+
+review_focus = [
+  "Each route has its own case: a test that only hits one of the three routes does not pin the other two.",
+  "The asserts compare the whole JSON body, not only the status, so a fallback to axum's plain 405 or a 200 that ignores the parameter fails.",
+]
+
+out_of_scope = [
+  "Any production code change. If a test shows the behavior is missing or wrong, stop and file an inbox issue.",
+  "HEAD on the /_edgewit routes (axum's get() answers it; not specified).",
+  "`?pretty` and other allowed parameters on the /_edgewit routes.",
+  "The unknown-asset case (GET /_edgewit/docs/nope.js) and container e2e tests for these errors.",
+  "Re-testing `/` and `/_cluster/health` (T-003 AC15, T-004 AC11 and AC15).",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "the app router, in-process (axum-test)"
+when = "POST to each of /_edgewit/openapi.json, /_edgewit/docs and /_edgewit/docs/swagger-ui.css (one rstest case each); DELETE /_edgewit/openapi.json as a fourth case"
+then = """405, Content-Type starts with application/json, the Allow header is exactly "GET", and the body is exactly
+{"error": {"root_cause": [{"type": "method_not_allowed_exception", "reason": R}], "type": "method_not_allowed_exception", "reason": R}, "status": 405}
+with R = "Incorrect HTTP method for uri [<path>] and method [<METHOD>], allowed: [GET]", for example
+"Incorrect HTTP method for uri [/_edgewit/docs/swagger-ui.css] and method [POST], allowed: [GET]" """
+check = "cargo test -p edgewit --test http t030_ac1_"
+
+[[acceptance]]
+id = "AC2"
+given = "the app router, in-process (axum-test)"
+when = "GET each of /_edgewit/openapi.json?foo=1, /_edgewit/docs?foo=1 and /_edgewit/docs/swagger-ui.css?foo=1 (one rstest case each)"
+then = """400, Content-Type starts with application/json, and the body is exactly
+{"error": {"root_cause": [{"type": "illegal_argument_exception", "reason": R}], "type": "illegal_argument_exception", "reason": R}, "status": 400}
+with R = "request [<path without query>] contains unrecognized parameter: [foo]", for example
+"request [/_edgewit/docs] contains unrecognized parameter: [foo]" """
+check = "cargo test -p edgewit --test http t030_ac2_"
+
+[budget]
+max_builder_iterations = 2
+max_files_changed = 2
