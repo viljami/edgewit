@@ -145,6 +145,7 @@ jobs:
       - name: Run every test, without stopping at the first failure
         env:
           EDGEWIT_URL: http://localhost:9200
+          EDGEWIT_IMAGE: edgewit:red
         run: |
           docker run -d --name edgewit -p 9200:9200 edgewit:red || true
           set +e
@@ -277,6 +278,7 @@ jobs:
       - name: End-to-end tests against the image
         env:
           EDGEWIT_URL: http://localhost:9200
+          EDGEWIT_IMAGE: edgewit:ci
         run: |
           docker run -d --name edgewit -p 9200:9200 --memory 1g edgewit:ci
           cargo fetch --locked
