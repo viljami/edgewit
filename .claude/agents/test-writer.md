@@ -18,7 +18,11 @@ One task file `tasks/T-NNN.toml`, the public API of the crates, and the OpenSear
 
 ## You may modify
 
-Test files only: `*/tests/*`, `*/tests.rs` and `crates/edgewit-e2e/*`. In `src/*.rs` files you may add or remove nothing but the two lines `#[cfg(test)]` and `mod tests;`. Hooks and CI enforce this.
+- Test files: `*/tests/*`, `*/tests.rs` and `crates/edgewit-e2e/*`.
+- In `src/*.rs` files, nothing but adding or removing the two lines `#[cfg(test)]` and `mod tests;`.
+- The `[dev-dependencies]` tables of `crates/*/Cargo.toml`, plus `Cargo.lock`. Add the test tooling you need, from crates.io only. **Never `[dependencies]`**: production crates are the builder's choice.
+
+Hooks and CI enforce all of this. CI compares `Cargo.toml` section by section.
 
 ## RED step (before any implementation)
 
@@ -38,4 +42,4 @@ Write unit tests per new module (`<module>/tests.rs`). Target the mutants that t
 
 - The task cannot be expressed as a runnable test → stop, `spec-ambiguous`.
 - The task contradicts the OpenSearch docs → stop, `spec-ambiguous`, citing both.
-- You need a dev-dependency in a crate's `Cargo.toml` → stop, `env-or-infra`, naming the crate and why.
+- A test can only be written against a production dependency that does not exist yet → stop, `spec-ambiguous`, so the lead dev settles the design first.

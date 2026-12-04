@@ -73,6 +73,7 @@ details: <what was tried, what is needed>
 | CI `secrets` (gitleaks) | Secrets inside any file, in every pushed commit. Manual runs scan the full history | `ci.yml` |
 | GitHub push protection | Known secret formats rejected at `git push`, before they reach GitHub | GitHub settings (below) |
 | `.gitignore` | Accidental `git add` of local secret files | `.gitignore` |
+| CI `roles`: `Cargo.toml` sections | Test writer changes only `[dev-dependencies]`; builder changes everything except `[dev-dependencies]`. Compared table by table on every commit | `.github/roles.json`, `roles.py` |
 | CI `red-gate` | Tests that pass without any implementation | `ci.yml` |
 | CI `oracle` | Compat tests that do not describe real OpenSearch | `ci.yml` |
 | CI `changes` (path filter) | Wasted builds. Rust, lint, deny, oracle and image jobs run only when Rust, build or CI files change. Docs-only changes run only `secrets` and `roles`. When unsure, everything runs: CI files, manual runs and tags | `ci.yml` |
@@ -87,7 +88,9 @@ details: <what was tried, what is needed>
 - **Trailers are self-declared.** An agent commit without a trailer looks human to CI, and the hook blocks it at commit time, but CI cannot tell. Fix: give each role its own GitHub bot identity and check the commit author, not the trailer.
 - **Compile errors count as red.** A test that only fails to compile also passes the red gate. The reviewer checks that the failure was for the right reason.
 - **E2e tests have no red gate yet.** Instead, they are proven against real OpenSearch by the oracle job.
-- **Test dev-dependencies.** The test writer cannot edit crate `Cargo.toml` files, so a needed dev-dependency is a `env-or-infra` stop for now.
+- **Shared lockfile.** A test writer's dev-dependency can move a shared crate's version in `Cargo.lock`. The reviewer checks that shipped crate versions did not change.
+- **Workspace-inherited versions.** A dev-dependency declared `{ workspace = true }` gets its version from the root `Cargo.toml`, which the builder owns. Declare dev-dependency versions inline in the crate.
+- **The hook allows partial edits.** It cannot see which `Cargo.toml` table an edit touches; CI does.
 
 ## GitHub settings (human, one time)
 

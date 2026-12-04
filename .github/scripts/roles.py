@@ -16,6 +16,7 @@ import os
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 POLICY_ROOT = Path(__file__).resolve().parents[2]
@@ -47,7 +48,11 @@ def matches(path: str, patterns: list[str]) -> bool:
 
 
 def check_path(role: str, path: str) -> tuple[bool, str]:
-    """Return (allowed, how). `how` is 'full' or 'declarations' when allowed, else a reason."""
+    """Return (allowed, how).
+
+    `how` is 'full', 'declarations', 'dev-deps-only' or 'no-dev-deps' when allowed, else a reason.
+    The last three are partial permissions that CI checks on the actual diff.
+    """
     rules = CONFIG["roles"].get(role)
     if rules is None:
         return False, f"unknown role '{role}'"
@@ -57,10 +62,14 @@ def check_path(role: str, path: str) -> tuple[bool, str]:
         return False, f"'{path}' is human-owned (protected)"
     if matches(path, rules.get("deny", [])):
         return False, f"role '{role}' may not modify '{path}'"
+    if matches(path, rules.get("no_dev_dependencies", [])):
+        return True, "no-dev-deps"
     if matches(path, rules.get("allow", [])):
         return True, "full"
     if matches(path, rules.get("declarations_only", [])):
         return True, "declarations"
+    if matches(path, rules.get("dev_dependencies_only", [])):
+        return True, "dev-deps-only"
     return False, f"role '{role}' may not modify '{path}'"
 
 
@@ -75,9 +84,9 @@ def hook(role: str) -> None:
     if tool in EDIT_TOOLS:
         raw = args.get("file_path") or args.get("notebook_path") or ""
         target = Path(raw if os.path.isabs(raw) else REPO / raw).resolve()
-        if target.is_relative_to(Path("/tmp")):
-            return
         if not target.is_relative_to(REPO):
+            if target.is_relative_to(Path("/tmp")):
+                return  # scratch files outside the repository are fine
             block(f"'{raw}' is outside the repository")
         allowed, reason = check_path(role, target.relative_to(REPO).as_posix())
         if not allowed:
@@ -104,6 +113,31 @@ def declaration_only_change(commit: str, path: str) -> bool:
     return all(line in DECLARATION_LINES for line in changed)
 
 
+def dev_dependency_tables(manifest: dict) -> tuple[dict, dict]:
+    """Split a Cargo.toml into (its dev-dependency tables, everything else)."""
+    rest = {k: v for k, v in manifest.items() if k not in ("dev-dependencies", "dev_dependencies", "target")}
+    dev = {"dev-dependencies": manifest.get("dev-dependencies"), "dev_dependencies": manifest.get("dev_dependencies")}
+    for cfg, table in manifest.get("target", {}).items():
+        dev[f"target.{cfg}"] = {k: v for k, v in table.items() if k in ("dev-dependencies", "dev_dependencies")}
+        rest[f"target.{cfg}"] = {k: v for k, v in table.items() if k not in ("dev-dependencies", "dev_dependencies")}
+    return dev, rest
+
+
+def manifest_at(commit: str, path: str) -> dict:
+    try:
+        return tomllib.loads(git("show", f"{commit}:{path}"))
+    except subprocess.CalledProcessError:
+        return {}  # file does not exist at that commit
+
+
+def manifest_change_ok(commit: str, path: str, how: str) -> bool:
+    before_dev, before_rest = dev_dependency_tables(manifest_at(f"{commit}^", path))
+    after_dev, after_rest = dev_dependency_tables(manifest_at(commit, path))
+    if how == "dev-deps-only":
+        return before_rest == after_rest
+    return before_dev == after_dev
+
+
 def ci(base: str, head: str) -> None:
     errors: list[str] = []
     last_test_writer = None
@@ -125,6 +159,10 @@ def ci(base: str, head: str) -> None:
                 errors.append(f"{short} ({role}): {how}")
             elif how == "declarations" and not declaration_only_change(commit, path):
                 errors.append(f"{short} ({role}): '{path}' may only gain or lose '#[cfg(test)] mod tests;'")
+            elif how == "dev-deps-only" and not manifest_change_ok(commit, path, how):
+                errors.append(f"{short} ({role}): '{path}' may only change [dev-dependencies]")
+            elif how == "no-dev-deps" and not manifest_change_ok(commit, path, how):
+                errors.append(f"{short} ({role}): '{path}' must not change [dev-dependencies] (they shape the locked tests)")
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as handle:
             handle.write(f"red_commit={last_test_writer or ''}\n")

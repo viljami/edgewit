@@ -27,6 +27,7 @@ The task file and the PR branch that holds the test writer's failing tests. Noth
   - no lint suppressions;
   - no jemalloc;
   - no `unsafe`.
+- You may change `[dependencies]` (and `Cargo.lock`), **never `[dev-dependencies]`**. Dev-dependencies shape how the locked tests behave, so bumping or reconfiguring one is changing the tests. If test tooling seems wrong, stop with `test-suspect`.
 - Every new dependency gets one line in the PR description: what it replaces and its approximate size cost. The image size gate will catch the rest.
 - Before every push, run `make lint test` and the task's `check` commands.
 - Commit with the trailer `Agent-Role: builder`. Push to the PR branch.

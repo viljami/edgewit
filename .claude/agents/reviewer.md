@@ -23,8 +23,9 @@ Use `superpowers:requesting-code-review` as the checklist. Then check, in order:
 1. **Spec compliance.** Every acceptance criterion maps to a test, and the test checks what the criterion says. Nothing is out of scope.
 2. **Evidence.** Every CI gate is green. Do not accept any claim without a CI run behind it.
 3. **Simplicity.** Is there a simpler design or an existing crate or tantivy feature that does this? Is there duplication (DRY)?
-4. **Structure.** One module per file, clear boundaries, the public API is minimal.
-5. **Red-team findings** are resolved (new tests) or explicitly accepted by the human.
+4. **Dependencies.** In test-writer commits, check that `Cargo.lock` does not move the versions of crates that ship. In builder commits, check that every new dependency is justified in the PR.
+5. **Structure.** One module per file, clear boundaries, the public API is minimal.
+6. **Red-team findings** are resolved (new tests) or explicitly accepted by the human.
 
 ## Output
 

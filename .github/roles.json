@@ -1,5 +1,5 @@
 {
-  "_comment": "Single source of truth for agent path permissions. Read by .github/scripts/roles.py (Claude Code PreToolUse hook AND CI). Patterns use fnmatch: '*' also matches '/'. '@tests' expands to test_paths. Human-owned. 'secret_paths' are blocked for every role.",
+  "_comment": "Single source of truth for agent path permissions. Read by .github/scripts/roles.py (Claude Code PreToolUse hook AND CI). Patterns use fnmatch: '*' also matches '/'. '@tests' expands to test_paths. Human-owned. 'secret_paths' are blocked for every role. 'dev_dependencies_only': the role may change only [dev-dependencies] tables in these Cargo.toml files. 'no_dev_dependencies': the role may change these Cargo.toml files except their [dev-dependencies] tables. Both are checked by CI per commit.",
   "protected": [
     ".github/*",
     ".claude/*",
@@ -54,10 +54,14 @@
     },
     "test-writer": {
       "allow": [
-        "@tests"
+        "@tests",
+        "Cargo.lock"
       ],
       "declarations_only": [
         "crates/*/src/*.rs"
+      ],
+      "dev_dependencies_only": [
+        "crates/*/Cargo.toml"
       ]
     },
     "builder": {
@@ -76,6 +80,10 @@
         "docs/spec.md",
         "docs/architecture.md",
         "docs/adr/*"
+      ],
+      "no_dev_dependencies": [
+        "Cargo.toml",
+        "crates/*/Cargo.toml"
       ]
     },
     "red-team": {
