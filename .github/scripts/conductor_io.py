@@ -11,6 +11,8 @@ import os
 import re
 import shlex
 import subprocess
+import sys
+import threading
 import time
 import tomllib
 from dataclasses import dataclass, field
@@ -27,6 +29,45 @@ AGENT_TIMEOUT_SECONDS = int(os.environ.get("CONDUCTOR_AGENT_TIMEOUT_SECONDS", st
 DEFAULT_CLAUDE_FLAGS = "--permission-mode acceptEdits --allowedTools=Bash,WebFetch,WebSearch,Skill,Agent"
 USAGE_LIMIT = re.compile(r"usage limit|rate limit|credit balance|quota|overloaded", re.IGNORECASE)
 BLOCK = re.compile(r"```conductor\s*\n(.*?)```", re.DOTALL)
+
+
+LOG_FILE: Path | None = None  # set by conductor.py; every progress line is also appended here
+CI_PROGRESS_SECONDS = 5 * 60
+
+
+def log(message: str) -> None:
+    """One timestamped progress line on stderr (stdout is kept for the digest) and in the log file."""
+    line = f"{time.strftime('%H:%M:%S')} {message}"
+    print(line, file=sys.stderr, flush=True)
+    if LOG_FILE is not None:
+        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with LOG_FILE.open("a") as handle:
+            handle.write(line + "\n")
+
+
+def tool_summary(name: str, args: dict) -> str:
+    """A one-line view of an agent's tool call."""
+    detail = (args.get("command") or args.get("file_path") or args.get("pattern") or args.get("url")
+              or args.get("description") or args.get("skill") or args.get("query") or "")
+    detail = " ".join(str(detail).split())
+    return f"{name}: {detail[:110]}{'…' if len(detail) > 110 else ''}" if detail else name
+
+
+def parse_stream(lines, on_tool) -> dict | None:
+    """Read Claude's stream-json events: report each tool call, return the final result event."""
+    result = None
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("type") == "assistant":
+            for part in event.get("message", {}).get("content", []):
+                if part.get("type") == "tool_use":
+                    on_tool(tool_summary(part.get("name", "?"), part.get("input") or {}))
+        elif event.get("type") == "result":
+            result = event
+    return result
 
 
 class OutOfTokens(Exception):
@@ -137,13 +178,22 @@ class GitHub:
         return "\n".join(lines) or "- (no failing job found; see the ci-ok check)"
 
     def wait_ci(self, sha: str) -> tuple[str, str]:
-        deadline = time.monotonic() + CI_TIMEOUT_SECONDS
+        start = time.monotonic()
+        next_note = start + CI_PROGRESS_SECONDS
+        log(f"  CI: waiting for {CI_CHECK} on {sha[:8]}")
         while True:
             state, detail = self.ci_state(sha)
+            now = time.monotonic()
+            minutes = int((now - start) // 60)
             if state in ("success", "failure"):
+                log(f"  CI: {state} after {minutes} min {detail}")
                 return state, detail
-            if time.monotonic() > deadline:
+            if now - start > CI_TIMEOUT_SECONDS:
+                log(f"  CI: timed out after {minutes} min {detail}")
                 return "timeout", detail
+            if now >= next_note:
+                log(f"  CI: still {state} ({minutes} min) {detail}")
+                next_note = now + CI_PROGRESS_SECONDS
             time.sleep(CI_POLL_SECONDS)
 
 
@@ -207,20 +257,33 @@ class Claude:
     flags: list[str] = field(default_factory=lambda: shlex.split(os.environ.get("CONDUCTOR_CLAUDE_FLAGS", DEFAULT_CLAUDE_FLAGS)))
 
     def __call__(self, role: str, prompt: str, cwd: Path) -> AgentResult:
-        cmd = ["claude", "--agent", role, "--output-format", "json", *self.flags, "-p", f"[conductor] {prompt}"]
-        try:
-            proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=AGENT_TIMEOUT_SECONDS)
-        except subprocess.TimeoutExpired:
-            return AgentResult({"status": "blocked", "reason": "env-or-infra", "details": f"{role} timed out"}, 0.0, "")
+        cmd = ["claude", "--agent", role, "--output-format", "stream-json", "--verbose", *self.flags,
+               "-p", f"[conductor] {prompt}"]
         self.log_dir.mkdir(parents=True, exist_ok=True)
-        stamp = time.strftime("%Y%m%d-%H%M%S")
-        (self.log_dir / f"{stamp}-{role}.json").write_text(proc.stdout or proc.stderr)
+        transcript = self.log_dir / f"{time.strftime('%Y%m%d-%H%M%S')}-{role}.jsonl"
+        log(f"  {role}: started (transcript {transcript})")
+        errors = transcript.with_suffix(".stderr")
+        with errors.open("w") as err_out:
+            proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=err_out, text=True)
+        timer = threading.Timer(AGENT_TIMEOUT_SECONDS, proc.kill)
+        timer.start()
         try:
-            data = json.loads(proc.stdout)
-        except json.JSONDecodeError:
-            if USAGE_LIMIT.search(proc.stdout + proc.stderr):
-                raise OutOfTokens(proc.stderr.strip() or proc.stdout.strip()) from None
-            details = (proc.stderr or proc.stdout).strip()[-2000:]
+            with transcript.open("w") as out:
+                def lines():
+                    for line in proc.stdout:
+                        out.write(line)
+                        out.flush()
+                        yield line
+                data = parse_stream(lines(), lambda tool: log(f"    {role} › {tool}"))
+            proc.wait()
+            stderr = errors.read_text()
+        finally:
+            timer.cancel()
+        if data is None:
+            if USAGE_LIMIT.search(stderr):
+                raise OutOfTokens(stderr.strip()) from None
+            timed_out = proc.returncode is not None and proc.returncode < 0
+            details = f"{role} timed out" if timed_out else (stderr.strip()[-2000:] or "no result from the claude CLI")
             return AgentResult({"status": "blocked", "reason": "env-or-infra", "details": details}, 0.0, "")
         text = data.get("result", "") or ""
         if data.get("is_error") and USAGE_LIMIT.search(text):

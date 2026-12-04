@@ -12,7 +12,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import conductor as c  # noqa: E402
-from conductor_io import AgentResult, GitHubError, OutOfTokens, parse_block  # noqa: E402
+from conductor_io import AgentResult, GitHubError, OutOfTokens, parse_block, parse_stream, tool_summary  # noqa: E402
+
+LOG: list[str] = []
+c.log = LOG.append  # keep test output quiet, and let tests read the progress lines
 
 
 class FakeGitHub:
@@ -318,6 +321,38 @@ class LoopTests(unittest.TestCase):
         cond, gh, _ = make({}, {}, {})
         self.assertEqual(cond.run(), "queue empty")
         self.assertTrue(any("@human" in body and "What next?" in body for _, body in gh.comments))
+
+
+class ProgressTests(unittest.TestCase):
+    def test_a_build_reports_each_step_as_it_happens(self):
+        LOG.clear()
+        changes = ({"status": "done", "verdict": "changes", "changes": [{"owner": "builder", "item": "rename x"}]}, False)
+        cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1, "title": "Add x"}},
+                               {"reviewer": [changes, (MERGE, False)]})
+        cond.run()
+        text = "\n".join(LOG)
+        for expected in ("queue: inbox 0, ready 1", "build #1 T-1 (feature): Add x", "round 1: test-writer",
+                         "test-writer: done in 0 min, 1.00 USD", "PR opened: https://pr/task/T-1", "review 1: changes",
+                         "(builder) rename x", "round 2: builder", "review 2: merge", "merged https://pr/task/T-1",
+                         "stopping: queue empty"):
+            self.assertIn(expected, text)
+
+    def test_tool_calls_are_one_short_line(self):
+        self.assertEqual(tool_summary("Bash", {"command": "cargo test\n  -p edgewit"}), "Bash: cargo test -p edgewit")
+        self.assertEqual(tool_summary("Edit", {"file_path": "crates/a.rs", "old_string": "x"}), "Edit: crates/a.rs")
+        self.assertTrue(tool_summary("Bash", {"command": "x" * 300}).endswith("…"))
+        self.assertEqual(tool_summary("TodoWrite", {}), "TodoWrite")
+
+    def test_stream_reports_tools_and_returns_the_result(self):
+        lines = ['{"type":"system","subtype":"init"}',
+                 '{"type":"assistant","message":{"content":[{"type":"text","text":"hi"},'
+                 '{"type":"tool_use","name":"Bash","input":{"command":"make test"}}]}}',
+                 'not json',
+                 '{"type":"result","result":"done","total_cost_usd":0.5}']
+        seen: list[str] = []
+        result = parse_stream(lines, seen.append)
+        self.assertEqual(seen, ["Bash: make test"])
+        self.assertEqual(result["total_cost_usd"], 0.5)
 
 
 class HelperTests(unittest.TestCase):

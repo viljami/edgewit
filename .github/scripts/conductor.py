@@ -23,7 +23,8 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from conductor_io import Claude, Git, GitHub, GitHubError, OutOfTokens
+import conductor_io
+from conductor_io import Claude, Git, GitHub, GitHubError, OutOfTokens, log
 
 ROOT = Path(__file__).resolve().parents[2]
 READY, SPLIT, PROGRESS, HUMAN, EPIC = "state:ready", "state:needs-split", "state:in-progress", "state:needs-human", "state:epic"
@@ -125,6 +126,7 @@ class Conductor:
                     break
                 issues = self.gh.open_issues()
                 tasks = self.git.tasks()
+                self.log_queue(issues, tasks)
                 if inbox := [i for i in self.inbox(issues) if i["number"] not in self.triaged]:
                     self.triage(inbox)
                 elif item := self.next_ready(issues, tasks):
@@ -135,16 +137,27 @@ class Conductor:
                     break
         except OutOfTokens as err:
             reason = f"usage limit reached: {err}"
-            self.events.append("⏸️ the current item stopped mid-way; the next run resumes it")
+            self.note("⏸️ the current item stopped mid-way; the next run resumes it")
         except GitHubError as err:
             reason = f"stopped on a GitHub error: {err}"
+        log(f"stopping: {reason}")
         self.digest = self.post_digest(reason)
         return reason
+
+    def log_queue(self, issues: list[dict], tasks: dict[str, dict]) -> None:
+        open_numbers = {i["number"] for i in issues}
+        ready = [i for i in issues if READY in labels_of(i)]
+        waiting = sum(1 for i in ready if (t := task_for_issue(tasks, i["number"])) and not deps_done(t, tasks, open_numbers))
+        split, human = (sum(1 for i in issues if label in labels_of(i)) for label in (SPLIT, HUMAN))
+        log(f"queue: inbox {len(self.inbox(issues))}, ready {len(ready)} ({waiting} waiting on dependencies), "
+            f"needs-split {split}, needs-human {human} | items {self.budget.items}/{self.budget.max_items}, "
+            f"spent {self.budget.spent:.2f}/{self.budget.max_usd:.2f} USD")
 
     def recover_stale(self) -> None:
         """An in-progress issue at startup was interrupted. Send it back to ready; build() resumes its PR."""
         for issue in self.gh.open_issues():
             if PROGRESS in labels_of(issue):
+                log(f"resuming #{issue['number']}, interrupted in an earlier run")
                 self.gh.remove_label(issue["number"], PROGRESS)
                 self.gh.add_labels(issue["number"], [READY])
 
@@ -170,6 +183,7 @@ class Conductor:
     def build(self, issue: dict, task: dict) -> None:
         number, tid = issue["number"], task["id"]
         branch = f"task/{tid}"
+        log(f"build #{number} {tid} ({task.get('kind', 'feature')}): {task.get('title', '')}")
         self.set_state(number, PROGRESS)
         pr = self.gh.find_pr(branch)
         worktree = self.git.worktree(branch, existing=pr is not None)
@@ -183,13 +197,17 @@ class Conductor:
                     self.step(role, task, pr, round_no, requests, worktree)
                     if self.git.head(worktree) != self.git("rev-parse", "origin/main").strip():
                         self.git.push(worktree, branch)
-                        pr = pr or self.gh.create_pr(branch, f"{tid}: {task.get('title', '')}",
-                                                     f"Closes #{number}\n\nSpec: `{task['path']}`\n\nOpened by the conductor.")
+                        if pr is None:
+                            pr = self.gh.create_pr(branch, f"{tid}: {task.get('title', '')}",
+                                                   f"Closes #{number}\n\nSpec: `{task['path']}`\n\nOpened by the conductor.")
+                            log(f"  PR opened: {pr['html_url']}")
                 if pr is None:
                     raise Blocked(steps[-1] if steps else "conductor", "env-or-infra", "no commits, so there is no PR")
                 flow = FLOWS.get(task.get("kind", "feature"), FLOWS["feature"])
                 self.wait_green(task, pr, round_no, worktree, branch, last_role=(steps or flow)[-1])
                 verdict = self.review(task, pr, round_no, worktree)
+                log(f"  review {round_no}: {verdict['verdict']}" + "".join(
+                    f"\n      - ({r.get('owner')}) {r.get('item')}" for r in verdict.get("changes", [])))
                 if verdict["verdict"] == "merge" and "builder" in flow and not self.git.version_bumped(worktree):
                     verdict = {"verdict": "changes", "changes": [{"owner": "builder", "item":
                                "Bump the workspace version in the root Cargo.toml (\"Version bump\" in builder.md)."}]}
@@ -233,6 +251,7 @@ class Conductor:
             mine = [r["item"] for r in requests if r.get("owner") == role] or ["Make the new tests pass."]
             prompt = f"Round {round_no} on {where} for `{spec}`. Reviewer requests for you:\n" + "\n".join(f"- {m}" for m in mine)
         prompt += "\nThe branch is checked out here. Commit locally; the conductor pushes and opens the PR. " + PROTOCOL
+        log(f"  round {round_no}: {role}" + (" fixes red CI" if ci_failure else ""))
         block = self.call(role, prompt, cwd)
         if block.get("status") != "done":
             raise Blocked(role, block.get("reason", "env-or-infra"), block.get("details", ""))
@@ -277,7 +296,7 @@ class Conductor:
         self.gh.delete_branch(f"task/{task['id']}")
         self.gh.remove_label(number, PROGRESS)
         self.gh.close_issue(number)
-        self.events.append(f"✅ merged {pr['html_url']} ({task['id']}, {lines} lines)")
+        self.note(f"✅ merged {pr['html_url']} ({task['id']}, {lines} lines)")
         self.close_finished_epic(task)
 
     def close_finished_epic(self, task: dict) -> None:
@@ -291,7 +310,7 @@ class Conductor:
         if parent and parent.get("issue") in open_numbers and all(t.get("issue") not in open_numbers for t in siblings):
             self.gh.comment(parent["issue"], "All subtasks are merged. Closing the epic.")
             self.gh.close_issue(parent["issue"])
-            self.events.append(f"✅ closed epic #{parent['issue']}")
+            self.note(f"✅ closed epic #{parent['issue']}")
 
     def route_blocked(self, issue: dict, pr: dict | None, blocked: Blocked) -> None:
         number = issue["number"]
@@ -299,13 +318,13 @@ class Conductor:
             self.drop_pr(pr, "The task is too big; the lead dev splits it.")
             self.set_state(number, SPLIT)
             self.gh.comment(number, f"The {blocked.role} found this too big:\n\n{blocked.details}\n\nSent to the lead dev to split.")
-            self.events.append(f"✂️ #{number} too big, sent to the lead dev")
+            self.note(f"✂️ #{number} too big, sent to the lead dev")
         elif blocked.reason == "spec-ambiguous" and CLARIFIED not in labels_of(issue):
             self.drop_pr(pr, "The spec is unclear; the product owner clarifies it.")
             self.set_state(number, None)
             self.gh.add_labels(number, [CLARIFIED])
             self.gh.comment(number, f"The {blocked.role} found the spec unclear:\n\n{blocked.details}\n\nBack to triage.")
-            self.events.append(f"❓ #{number} unclear, back to triage")
+            self.note(f"❓ #{number} unclear, back to triage")
         else:
             where = f" on {pr['html_url']}" if pr else ""
             self.escalate(number, f"**can not finish**{where}. The {blocked.role} stopped with `{blocked.reason}`:\n\n{blocked.details}")
@@ -321,6 +340,7 @@ class Conductor:
         numbers = [i["number"] for i in inbox]
         self.triaged.update(numbers)
         refs = ", ".join(f"#{n}" for n in numbers)
+        log(f"triage {refs}")
         block, merged = self.plan("product-owner", f"triage-{numbers[0]}", f"Plan: triage {refs}",
                                   f"Triage inbox issues {refs} (mode: triage). " + PROTOCOL)
         if block is None:
@@ -338,11 +358,11 @@ class Conductor:
                     continue
                 self.set_state(number, READY if action == "ready" else SPLIT)
                 self.gh.add_labels(number, [prio])
-                self.events.append(f"📋 #{number} → {action} ({prio})")
+                self.note(f"📋 #{number} → {action} ({prio})")
             elif action == "close":
                 self.gh.comment(number, f"Closed by the product owner: {note}")
                 self.gh.close_issue(number, "not_planned")
-                self.events.append(f"🗑️ #{number} closed: {note}")
+                self.note(f"🗑️ #{number} closed: {note}")
             else:
                 self.escalate(number, f"the product owner needs you: {note}")
 
@@ -353,6 +373,7 @@ class Conductor:
             self.escalate(number, f"is labeled `{SPLIT}` but has no spec on main.")
             return
         prio = next((p for p in PRIORITIES if p in labels_of(issue)), "p1")
+        log(f"split #{number} {task['id']}: {task.get('title', '')}")
         block, merged = self.plan("lead-dev", f"split-{task['id']}", f"Plan: split {task['id']}",
                                   f"Split `{task['path']}` (issue #{number}). " + PROTOCOL, number)
         if block is None:
@@ -360,7 +381,7 @@ class Conductor:
         subtasks = [n for n in block.get("subtasks", []) if isinstance(n, int)]
         if not subtasks:
             self.set_state(number, READY)
-            self.events.append(f"📋 #{number} is small enough as it is → ready")
+            self.note(f"📋 #{number} is small enough as it is → ready")
             return
         if not merged:
             self.escalate(number, "the lead dev split it, but the plan PR did not merge.")
@@ -369,7 +390,7 @@ class Conductor:
             self.set_state(sub, READY)
             self.gh.add_labels(sub, [prio])
         self.set_state(number, EPIC)
-        self.events.append(f"✂️ #{number} split into " + ", ".join(f"#{n}" for n in subtasks))
+        self.note(f"✂️ #{number} split into " + ", ".join(f"#{n}" for n in subtasks))
 
     def plan(self, role: str, slug: str, title: str, prompt: str, issue: int | None = None) -> tuple[dict | None, bool]:
         """Run a planning role on its own branch; merge its tasks/docs PR when CI is green.
@@ -385,16 +406,17 @@ class Conductor:
                 if issue:
                     self.escalate(issue, message)
                 else:
-                    self.events.append(f"🙋 {title}: {message}")
+                    self.note(f"🙋 {title}: {message}")
                 return None, False
             if self.git.head(worktree) == self.git("rev-parse", "origin/main").strip():
                 return block, True  # nothing to commit, for example only closes
             self.git.push(worktree, branch)
             pr = self.gh.create_pr(branch, title, "Planning change by the conductor: task specs and docs only.")
+            log(f"  planning PR opened: {pr['html_url']}")
             state, _ = self.gh.wait_ci(self.git.head(worktree))
             if state != "success":
                 self.gh.comment(pr["number"], f"@{self.human} CI is `{state}` on this planning PR; left open for you.")
-                self.events.append(f"⚠️ planning PR {pr['html_url']} not green")
+                self.note(f"⚠️ planning PR {pr['html_url']} not green")
                 return block, False
             try:
                 self.gh.merge_pr(pr["number"], f"{title} (#{pr['number']})")
@@ -409,9 +431,18 @@ class Conductor:
 
     # ---- helpers ------------------------------------------------------------------------
     def call(self, role: str, prompt: str, cwd: Path) -> dict:
+        start = time.monotonic()
         result = self.agent(role, prompt, cwd)
         self.budget.spent += result.cost_usd
-        return result.block
+        block = result.block
+        outcome = block.get("status", "?") + (f" ({block.get('reason')})" if block.get("status") == "blocked" else "")
+        log(f"  {role}: {outcome} in {int(time.monotonic() - start) // 60} min, {result.cost_usd:.2f} USD")
+        return block
+
+    def note(self, event: str) -> None:
+        """Something the digest reports; also shown as it happens."""
+        self.events.append(event)
+        log(f"  {event}")
 
     def set_state(self, number: int, state: str | None) -> None:
         for other in STATES:
@@ -423,7 +454,7 @@ class Conductor:
     def escalate(self, number: int, message: str) -> None:
         self.set_state(number, HUMAN)
         self.gh.comment(number, f"@{self.human} {message}\n\nWhen it is resolved, remove `{HUMAN}` to send it back to triage.")
-        self.events.append(f"🙋 #{number} needs you")
+        self.note(f"🙋 #{number} needs you")
 
     def digest_issue(self) -> int:
         found = [i for i in self.gh.open_issues() if DIGEST in labels_of(i)]
@@ -517,6 +548,7 @@ def main() -> None:
     args = parser.parse_args()
 
     home = Path(os.environ.get("CONDUCTOR_HOME", ROOT.parent / f"{ROOT.name}-conductor"))
+    conductor_io.LOG_FILE = home / "logs" / "conductor.log"
     git = Git(ROOT, home / "worktrees")
     budget = Budget(getattr(args, "max_items", 0), getattr(args, "max_usd", 0.0))
     conductor = Conductor(GitHub(repo_slug(git)), git, Claude(home / "logs"), budget, human_from_codeowners())
