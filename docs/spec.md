@@ -1,4 +1,4 @@
-# Edgewit — Product Specification (draft v0.5)
+# Edgewit — Product Specification (draft v0.6)
 
 > Status: **draft**. Items marked **[Q#]** are open questions, listed at the end.
 > This document is what every task definition is checked against. Changing it needs a human.
@@ -80,7 +80,15 @@ An **operation** is an index, create, update or delete of one document. An opera
 - `_source` is always stored. `_update` needs it.
 - `_id`: given by the client, or generated (OpenSearch-style random id) when the client gives none.
 - `_version` and `_seq_no` / `_primary_term` are returned as in OpenSearch: `_version` counts per document, and `_seq_no` is a per-index counter.
-- Index names follow OpenSearch's rules: lowercase; none of `\ / * ? " < > | , #` or spaces; must not start with `-`, `_` or `+`; must not be `.` or `..`; at most 255 bytes.
+- Index names follow OpenSearch's rules: lowercase; none of `\ / * ? " < > | , # :` or spaces; must not start with `-`, `_` or `+`; must not be `.` or `..`; at most 255 bytes.
+- **Supported create-index body (everything else is rejected, never ignored).** Edgewit accepts a small subset and answers the rest with OpenSearch's own 400 error, so nothing is silently dropped:
+  - Top-level keys: `settings`, `mappings`. `aliases` is accepted only when empty (`{}`); a non-empty `aliases` returns 400 `illegal_argument_exception` (aliases are a non-goal); any other key returns OpenSearch's `parse_exception` ("unknown key [x] for create index").
+  - Settings, in the `index.`-prefixed, nested or plain form: `number_of_shards` (must be `1`), `number_of_replicas` (`0` or `1`, stored and reported; there are no replicas, so health stays `green`), `refresh_interval` (stored; it takes effect with documents, M3). Any other setting returns OpenSearch's `settings_exception` ("unknown setting [index.x] …").
+  - **Documented divergence (one shard):** `number_of_shards` other than `1` returns 400 `illegal_argument_exception`. OpenSearch accepts it.
+  - Mappings: `dynamic` at the root only; `properties`; per field `type`, `properties` (objects) and `format` (dates only). `format` accepts the built-in names `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `epoch_millis` and `epoch_second`, joined with `||`; custom patterns are rejected with 400. Any other field parameter returns OpenSearch's `mapper_parsing_exception` ("unknown parameter [x] on mapper [f] of type [t]").
+  - **Documented divergence (visible default):** because Edgewit's `dynamic` default differs from OpenSearch's, `GET /{index}` and `GET /{index}/_mapping` always show `"dynamic"` (`"strict"` when the client omitted it).
+- **Multi-target index paths** follow OpenSearch: `{index}` in `GET`, `HEAD` and `DELETE /{index}`, `GET`/`PUT /{index}/_mapping` and `GET /_cat/indices/{index}` takes a comma list, `*` wildcards and `_all`. A missing concrete name returns 404 `index_not_found_exception` (and nothing is changed); a wildcard that matches nothing is not an error. Wildcard and `_all` deletes are allowed, as with OpenSearch's default `action.destructive_requires_name: false`.
+- **Index metadata is durable like documents (D2):** an acknowledged create, delete or mapping change survives `kill -9` and power loss, and an interrupted one never leaves a partly created index behind.
 
 ## 5. API (OpenSearch subset, v1)
 
