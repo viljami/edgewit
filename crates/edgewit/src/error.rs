@@ -1,0 +1,79 @@
+//! OpenSearch's structured error shape (spec §5, ADR 0002) and the unknown-route and wrong-method fallbacks.
+//!
+//! Real OpenSearch answers unknown routes and wrong methods with a plain string. Edgewit uses the structured shape
+//! with OpenSearch's wording in `reason` (documented divergence, spec §1).
+
+use axum::{
+    http::{Method, StatusCode, Uri, header::ALLOW},
+    response::{IntoResponse, Response},
+};
+use serde_json::json;
+
+use crate::render;
+
+/// An error rendered as `{"error": {"root_cause": [{"type", "reason"}], "type", "reason"}, "status"}`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenSearchError {
+    status: StatusCode,
+    kind: &'static str,
+    reason: String,
+}
+
+impl OpenSearchError {
+    /// A 400 `illegal_argument_exception`.
+    #[must_use]
+    pub fn illegal_argument(reason: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::BAD_REQUEST,
+            kind: "illegal_argument_exception",
+            reason: reason.into(),
+        }
+    }
+
+    /// A 405 `method_not_allowed_exception`. The caller adds the `Allow` header.
+    #[must_use]
+    pub fn method_not_allowed(reason: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::METHOD_NOT_ALLOWED,
+            kind: "method_not_allowed_exception",
+            reason: reason.into(),
+        }
+    }
+}
+
+impl IntoResponse for OpenSearchError {
+    fn into_response(self) -> Response {
+        let cause = json!({ "type": self.kind, "reason": self.reason });
+        let body = json!({
+            "error": { "root_cause": [cause], "type": self.kind, "reason": self.reason },
+            "status": self.status.as_u16(),
+        });
+        (self.status, render::json(&body, false)).into_response()
+    }
+}
+
+/// The request URI as OpenSearch echoes it: path and query string, as received.
+fn path_and_query(uri: &Uri) -> &str {
+    uri.path_and_query()
+        .map_or("/", |path_and_query| path_and_query.as_str())
+}
+
+/// `Router::fallback`: no route matches the path.
+pub async fn no_handler(method: Method, uri: Uri) -> OpenSearchError {
+    OpenSearchError::illegal_argument(format!(
+        "no handler found for uri [{}] and method [{method}]",
+        path_and_query(&uri)
+    ))
+}
+
+/// The 405 for a route that only accepts `allowed`, with an `Allow` header. Both list the methods sorted.
+pub fn method_not_allowed(allowed: &[Method], method: &Method, uri: &Uri) -> Response {
+    let mut names: Vec<&str> = allowed.iter().map(Method::as_str).collect();
+    names.sort_unstable();
+    let list = names.join(", ");
+    let error = OpenSearchError::method_not_allowed(format!(
+        "Incorrect HTTP method for uri [{}] and method [{method}], allowed: [{list}]",
+        path_and_query(uri)
+    ));
+    ([(ALLOW, list)], error).into_response()
+}
