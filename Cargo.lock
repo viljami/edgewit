@@ -261,7 +261,11 @@ dependencies = [
  "serde_path_to_error",
  "tempfile",
  "tokio",
+<<<<<<< HEAD
  "toml",
+=======
+ "url",
+>>>>>>> cad8926 (T-007: RED tests for the OpenAPI document and offline API reference)
 ]
 
 [[package]]

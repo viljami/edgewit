@@ -2,4 +2,5 @@
 
 mod errors;
 mod health;
+mod openapi;
 mod root;
