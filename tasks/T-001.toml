@@ -1,0 +1,300 @@
+# M1: server skeleton. Written by the product owner. Too big for one PR: the lead dev splits it.
+
+id = "T-001"
+title = "Server skeleton: config, GET /, cluster health, HTTP/1.1 + h2c, structured errors, OpenAPI docs"
+status = "needs-split"
+parent = ""
+spec_refs = [
+  "spec §1 OpenSearch is the source of truth (incl. documented divergence: structured errors)",
+  "spec §5 HTTP",
+  "spec §5 Edgewit-only endpoints",
+  "spec §5 table: GET /, GET /_cluster/health",
+  "spec §6 Configuration (keys, defaults, env vars, fail fast)",
+  "spec §7 test layers",
+  "spec §9 M1",
+  "spec §10 Review (v2): bundled docs assets",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/cluster-api/info/",
+  "https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-health/",
+]
+
+goal = """
+Edgewit becomes a running server. OpenSearch clients (Grafana, curl, client libraries) can probe it on port 9200
+over HTTP/1.1 or h2c. `GET /` reports OpenSearch 3.10.1 (`OPENSEARCH_VERSION`) with `distribution: "opensearch"`,
+so clients pick the right query dialect. `GET /_cluster/health` reports `green`. Every error, including unknown
+routes and wrong methods, uses the structured OpenSearch error shape. The server is configured with a TOML file
+and `EDGEWIT_*` environment variables, and it fails fast at startup on any unknown, invalid or missing setting.
+It serves its own OpenAPI document and an offline-capable API reference page.
+"""
+
+# Human direction (from the interview). The lead dev turns these into an ADR; they are not acceptance criteria.
+human_direction = [
+  "HTTP framework: axum.",
+  "OpenAPI: generated from the axum route definitions with an axum OpenAPI library (e.g. utoipa or aide; the lead dev picks).",
+  "Integration tests: axum-test, in-process, in crates/edgewit/tests/.",
+  "E2e tests run against a local container of the image under test (make e2e locally; the image job in CI).",
+  "Docs page assets (JS/CSS) are bundled into the binary. Accepted image growth; review in v2 (spec §10).",
+  "Error responses are always structured, even where OpenSearch returns a plain string (spec §1 divergence).",
+]
+
+# Must be done by the human BEFORE the test writer starts (agents may not edit these files).
+prerequisites = [
+  "crates/edgewit-e2e/Cargo.toml [dev-dependencies]: reqwest (default-features = false, features = [\"json\", \"http2\"]), tokio (features = [\"macros\", \"rt-multi-thread\", \"net\", \"io-util\", \"process\"]), serde_json, h2 and http (for the multiplexing test, AC5).",
+  "crates/edgewit/Cargo.toml: axum (dependency) and axum-test, tokio, serde_json (dev-dependencies), so integration tests compile.",
+  "CI image job and `make e2e`: export EDGEWIT_IMAGE (edgewit:ci in CI, edgewit:local in make), so config e2e tests can start their own containers.",
+  "docker-compose.yaml: remove the stale EDGEWIT_PORT, GIT_COMMIT_HASH and BUILD_DATE variables (they now fail startup, AC19). Builder may do this instead.",
+  "Expect the size gate (C3) to need the size-increase-approved label: the bundled docs assets may grow the stub image by more than 10 %.",
+]
+
+# How the checks run.
+#  - compat: container at EDGEWIT_URL (make e2e), AND real OpenSearch (make oracle). Must pass on both.
+#  - edgewit e2e: container at EDGEWIT_URL; config tests start their own containers from EDGEWIT_IMAGE on free host ports.
+#  - integration: in-process (axum-test) or spawning the built binary (CARGO_BIN_EXE_edgewit) with a temp data dir.
+# Test function names start with the AC id in lower case (t001_ac1_...), so each check filters to its own tests.
+
+out_of_scope = [
+  "Index, document, search and every other §5 endpoint (M2+). In M1 `GET /logs` is an unknown route (400, AC14); in M2 it becomes get-index.",
+  "`/_cluster/health/{index}`, and `level=indices|shards|awareness_attributes` (need indices, M2+).",
+  "`red` status during recovery (M3). M1 is always green.",
+  "Health parameters other than wait_for_status, timeout, local, level=cluster, cluster_manager_timeout: they get 400 unrecognized parameter (AC11).",
+  "Global parameters `filter_path`, `human`, `error_trace`, `format`: 400 unrecognized parameter for now. Only `pretty` is supported.",
+  "Auth, the token, Basic/Bearer, the non-loopback startup warning (M7). The auth.* keys are only parsed and validated.",
+  "Index definition files (M7). index_definitions_dir is only parsed and validated.",
+  "Using data_dir, writer_memory_mb, limits.* beyond parsing and validation (M2–M4). limits.max_concurrent_streams may be wired to h2 if trivial, but it is not tested.",
+  "h2c via `Upgrade: h2c` (only prior knowledge is in the spec), TLS, HTTP/3.",
+  "Graceful shutdown semantics, metrics, CORS.",
+  "Hot reload of config.",
+  "Image size optimization (M9).",
+]
+
+# ---------- Cluster A: server, GET / and HEAD /, HTTP/1.1 + h2c ----------
+
+[[acceptance]]
+id = "AC1"
+given = "the server under test is running (Edgewit container, or real OpenSearch for the oracle)"
+when = "GET /"
+then = """200, Content-Type starts with application/json. Body has: name (string), cluster_name (string), cluster_uuid (string),
+tagline = "The OpenSearch Project: https://opensearch.org/", and version {distribution = "opensearch", number = OPENSEARCH_VERSION,
+build_type (string), build_hash (string), build_date (string), build_snapshot (bool), lucene_version (string),
+minimum_wire_compatibility_version (string), minimum_index_compatibility_version (string)}."""
+check = "cargo test -p edgewit-e2e --test compat t001_ac1_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC2"
+given = "the Edgewit container is running"
+when = "GET /"
+then = "name = \"edgewit\", cluster_name = \"edgewit\"; cluster_uuid, build_type, build_hash, build_date, lucene_version are non-empty strings; build_date parses as ISO 8601"
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac2_"
+
+[[acceptance]]
+id = "AC3"
+given = "the server under test is running"
+when = "HEAD /"
+then = "200 and an empty body"
+check = "cargo test -p edgewit-e2e --test compat t001_ac3_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC4"
+given = "the Edgewit container is running"
+when = "one raw TCP connection sends `GET / HTTP/1.1` with Host, reads the full response, then sends a second `GET / HTTP/1.1` on the SAME connection"
+then = "both responses are HTTP/1.1 200 (keep-alive works)"
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac4_"
+
+[[acceptance]]
+id = "AC5"
+given = "the Edgewit container is running"
+when = """the test opens ONE TCP connection, performs an HTTP/2 prior-knowledge handshake on it with the `h2` crate client,
+then opens 10 concurrent streams on that connection (5 × GET /, 5 × GET /_cluster/health) and sends all 10 requests before reading any response"""
+then = """all 10 responses arrive on that single connection, each is 200 with HTTP/2 as the version, and the bodies are the same
+as AC1 (GET /) and AC8 (health). The server's SETTINGS frame allows at least 10 concurrent streams (multiplexing works)"""
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac5_"
+
+[[acceptance]]
+id = "AC6"
+given = "the server under test is running"
+when = "GET /?pretty and GET /_cluster/health?pretty"
+then = "200; the body is valid JSON and spans more than one line; GET /?pretty has the same version.number, and the health response the same status, as the request without ?pretty"
+check = "cargo test -p edgewit-e2e --test compat t001_ac6_   # with make e2e AND make oracle"
+
+# ---------- Cluster B: GET /_cluster/health ----------
+
+[[acceptance]]
+id = "AC7"
+given = "the server under test is running"
+when = "GET /_cluster/health"
+then = """200, Content-Type starts with application/json. Body has: cluster_name (string), status ("green" or "yellow"), timed_out = false,
+number_of_nodes (int >= 1), number_of_data_nodes (int), discovered_cluster_manager (bool), discovered_master (bool),
+active_primary_shards, active_shards, relocating_shards, initializing_shards, unassigned_shards, delayed_unassigned_shards,
+number_of_pending_tasks, number_of_in_flight_fetch, task_max_waiting_in_queue_millis (all integers),
+active_shards_percent_as_number (number)."""
+check = "cargo test -p edgewit-e2e --test compat t001_ac7_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC8"
+given = "the Edgewit container is running with no indices"
+when = "GET /_cluster/health"
+then = """exactly: cluster_name = "edgewit", status = "green", timed_out = false, number_of_nodes = 1, number_of_data_nodes = 1,
+discovered_cluster_manager = true, discovered_master = true, every shard/task counter = 0, active_shards_percent_as_number = 100.0"""
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac8_"
+
+[[acceptance]]
+id = "AC9"
+given = "the server under test is running"
+when = "GET /_cluster/health?wait_for_status=yellow&timeout=5s"
+then = "200 within 6 s, timed_out = false, status is green or yellow"
+check = "cargo test -p edgewit-e2e --test compat t001_ac9_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC10"
+given = "the server under test is running"
+when = "GET /_cluster/health?local=true&level=cluster&cluster_manager_timeout=5s"
+then = "200 with the AC7 body"
+check = "cargo test -p edgewit-e2e --test compat t001_ac10_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC11"
+given = "the server under test is running"
+when = "GET /_cluster/health?foo=bar"
+then = """400, body {"error": {"root_cause": [{"type": "illegal_argument_exception", "reason": R}], "type": "illegal_argument_exception", "reason": R}, "status": 400}
+where R = "request [/_cluster/health] contains unrecognized parameter: [foo]" (this is OpenSearch's real structured response)"""
+check = "cargo test -p edgewit-e2e --test compat t001_ac11_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC12"
+given = "the server under test is running"
+when = "GET /_cluster/health?wait_for_status=purple"
+then = "400, structured error shape (error.type, error.reason, error.root_cause[0].type, status = 400); error.type = \"illegal_argument_exception\""
+check = "cargo test -p edgewit-e2e --test compat t001_ac12_   # with make e2e AND make oracle"
+
+# ---------- Cluster C: structured errors for unknown routes and wrong methods (documented divergence) ----------
+
+[[acceptance]]
+id = "AC13"
+given = "the Edgewit container is running"
+when = "GET /_nope/_nope/_nope/_nope"
+then = """400, Content-Type starts with application/json, body exactly
+{"error": {"root_cause": [{"type": "illegal_argument_exception", "reason": R}], "type": "illegal_argument_exception", "reason": R}, "status": 400}
+where R = "no handler found for uri [/_nope/_nope/_nope/_nope] and method [GET]" """
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac13_"
+
+[[acceptance]]
+id = "AC14"
+given = "the Edgewit container is running"
+when = "GET /logs?pretty (an index route that does not exist until M2) and POST /_nope/_nope/_nope/_nope"
+then = "both 400 with the AC13 shape; reasons are \"no handler found for uri [/logs?pretty] and method [GET]\" and \"no handler found for uri [/_nope/_nope/_nope/_nope] and method [POST]\" (uri includes the query string, as in OpenSearch)"
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac14_"
+
+[[acceptance]]
+id = "AC15"
+given = "the Edgewit container is running"
+when = "DELETE / ; and POST /_cluster/health"
+then = """405, Content-Type starts with application/json, an Allow header listing the allowed methods, and body
+{"error": {"root_cause": [{"type": "method_not_allowed_exception", "reason": R}], "type": "method_not_allowed_exception", "reason": R}, "status": 405}
+with R = "Incorrect HTTP method for uri [/] and method [DELETE], allowed: [GET, HEAD]" and
+"Incorrect HTTP method for uri [/_cluster/health] and method [POST], allowed: [GET]" respectively (allowed methods sorted alphabetically)"""
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac15_"
+
+# ---------- Cluster D: configuration (spec §6) ----------
+
+[[acceptance]]
+id = "AC16"
+given = "no config file, EDGEWIT_DATA_DIR set (the CI container)"
+when = "the server starts"
+then = "it listens on 0.0.0.0:9200 (defaults) and GET / returns 200; its log contains an info line \"listening on 0.0.0.0:9200\""
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac16_"
+
+[[acceptance]]
+id = "AC17"
+given = "a container from EDGEWIT_IMAGE with a mounted config file `bind = \"0.0.0.0:9300\"` passed by --config, port 9300 published"
+when = "GET / on port 9300"
+then = "200; nothing listens on 9200 in the container"
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac17_"
+
+[[acceptance]]
+id = "AC18"
+given = "the same config file as AC17 (bind 9300), passed by EDGEWIT_CONFIG instead of --config, plus EDGEWIT_BIND=0.0.0.0:9400"
+when = "GET / on port 9400"
+then = "200 (env overrides file; EDGEWIT_CONFIG works like --config)"
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac18_"
+
+[[acceptance]]
+id = "AC19"
+given = "the built binary started with a temp data_dir and, one case each: (a) config file key `writer_memroy_mb = 50`; (b) env EDGEWIT_PORT=9200; (c) `[log]` section with `colour = true`"
+when = "the binary starts"
+then = "it exits with code 1 within 5 s, and stderr contains the unknown key or variable name (writer_memroy_mb, EDGEWIT_PORT, log.colour)"
+check = "cargo test -p edgewit --test config t001_ac19_"
+
+[[acceptance]]
+id = "AC20"
+given = "the built binary with a temp data_dir and, one case each: bind = \"nope\"; writer_memory_mb = 10; writer_memory_mb = \"fifty\"; log.level = \"loud\"; limits.max_body_bytes = -1; auth.enabled = \"yes\"; EDGEWIT_LOG__LEVEL=loud"
+when = "the binary starts"
+then = "exit code 1 within 5 s; stderr names the key (or env var) and the rejected value"
+check = "cargo test -p edgewit --test config t001_ac20_"
+
+[[acceptance]]
+id = "AC21"
+given = "the built binary with no config file and no EDGEWIT_DATA_DIR (and no data_dir in a file)"
+when = "the binary starts"
+then = "exit code 1 within 5 s; stderr contains \"data_dir\""
+check = "cargo test -p edgewit --test config t001_ac21_"
+
+[[acceptance]]
+id = "AC22"
+given = "the built binary with --config pointing at (a) a path that does not exist, (b) a file containing `bind = ` (invalid TOML)"
+when = "the binary starts"
+then = "exit code 1 within 5 s; stderr contains the path"
+check = "cargo test -p edgewit --test config t001_ac22_"
+
+[[acceptance]]
+id = "AC23"
+given = """the built binary with a config file that sets EVERY key in spec §6 to its default value, explicitly
+(bind = 127.0.0.1:<free port> instead of 0.0.0.0:9200, data_dir = temp dir, auth.token_file omitted as it has no default)"""
+when = "the binary starts"
+then = "GET / on that port returns 200 within 5 s"
+check = "cargo test -p edgewit --test config t001_ac23_"
+
+[[acceptance]]
+id = "AC24"
+given = "the built binary with data_dir set and (a) log.level = \"info\", (b) EDGEWIT_LOG__LEVEL=warn"
+when = "the server has started and answered GET / once"
+then = "(a) output contains \"listening on 127.0.0.1:<port>\"; (b) it does not (info lines are filtered at warn)"
+check = "cargo test -p edgewit --test config t001_ac24_"
+
+# ---------- Cluster E: OpenAPI document and docs page ----------
+
+[[acceptance]]
+id = "AC25"
+given = "the app router, in-process (axum-test)"
+when = "GET /_edgewit/openapi.json"
+then = """200, Content-Type starts with application/json; body.openapi starts with "3.1"; the keys of body.paths are exactly
+{"/", "/_cluster/health", "/_edgewit/openapi.json", "/_edgewit/docs"}; "/" has get and head, "/_cluster/health" has get,
+the two /_edgewit paths have get; no other methods are listed"""
+check = "cargo test -p edgewit --test http t001_ac25_"
+
+[[acceptance]]
+id = "AC26"
+given = "the app router, in-process (axum-test)"
+when = "GET /_edgewit/docs, then GET for every src= and href= URL in the returned HTML that is a relative or root-relative path"
+then = """the page is 200 with Content-Type text/html; the HTML contains no src= or href= value starting with http://, https:// or //
+(works offline); it references /_edgewit/openapi.json; every referenced asset returns 200"""
+check = "cargo test -p edgewit --test http t001_ac26_"
+
+[[acceptance]]
+id = "AC27"
+given = "the Edgewit container is running"
+when = "GET /_edgewit/openapi.json and GET /_edgewit/docs"
+then = "both 200 with the Content-Types of AC25 and AC26 (served by the release image, not only in tests)"
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac27_"
+
+[budget]
+# Whole milestone. Each subtask from the lead dev gets its own budget (max 8 files).
+max_builder_iterations = 5
+max_files_changed = 8
+
+# Suggested split for the lead dev (one PR each, in this order):
+#   T-001a  server + GET/HEAD / + keep-alive + h2c ................. AC1–AC5, AC6 (GET / part)
+#   T-001b  structured errors: unknown route, 405 ................... AC13–AC15
+#   T-001c  GET /_cluster/health ..................................... AC6 (health part), AC7–AC12
+#   T-001d  configuration (file, env, fail fast) ..................... AC16–AC24
+#   T-001e  OpenAPI document + offline docs page ..................... AC25–AC27

@@ -1,4 +1,4 @@
-# Edgewit — Product Specification (draft v0.4)
+# Edgewit — Product Specification (draft v0.5)
 
 > Status: **draft**. Items marked **[Q#]** are open questions, listed at the end.
 > This document is what every task definition is checked against. Changing it needs a human.
@@ -24,6 +24,7 @@ It is built for private networks (VPC, LAN, edge devices such as the Raspberry P
 - A compat test asserts that `GET /` reports `OPENSEARCH_VERSION`, against both the oracle and Edgewit. Bumping the reference version is a deliberate, human-made change: edit `ci.yml`, the oracle re-validates every compat test, and Edgewit's reported version must follow.
 - Why the reported version matters: clients such as Grafana's OpenSearch data source detect the version and distribution from `GET /`, and choose how to build queries from them.
 - An endpoint that is **not** implemented returns OpenSearch's error shape with status 400 or 405, and the type tells the client it is not supported. It never returns a silently different behavior.
+- **Documented divergence (structured errors everywhere):** for an unknown route or a wrong method, real OpenSearch answers with a plain string (`{"error": "no handler found for uri [...] and method [...]"}`, or `{"error": "Incorrect HTTP method for uri [...] ...", "status": 405}`). Edgewit always answers with the structured shape from §5 and keeps OpenSearch's wording in `reason`. These cases are proven by Edgewit e2e tests, not compat tests.
 - **Proof:** compat tests (`crates/edgewit-e2e/tests/compat`) run in CI against real OpenSearch **and** against Edgewit. A compat test that fails on real OpenSearch is a wrong test.
 
 ### Non-goals (v1)
@@ -122,18 +123,41 @@ An **operation** is an index, create, update or delete of one document. An opera
 - `_bulk` request bodies are streamed with backpressure, so a large bulk never sits fully in memory.
 - Errors use OpenSearch's shape: `{"error": {"root_cause": [...], "type": "...", "reason": "..."}, "status": N}`.
 
+**Edgewit-only endpoints.** Paths under `/_edgewit/` can never be index names (they start with `_`), so they cannot collide with OpenSearch routes.
+
+| Method & path | What it is |
+|---|---|
+| `GET /_edgewit/openapi.json` | OpenAPI 3.1 document, generated at build time from the route definitions, so it lists exactly the endpoints that exist. |
+| `GET /_edgewit/docs` | Interactive API reference rendered from that document. Its JS and CSS are bundled into the binary, so it works without internet access. |
+
+When auth is enabled (M7), these endpoints need a token like every other endpoint.
+
 ## 6. Configuration
 
 - One TOML file, passed with `--config <path>` or `EDGEWIT_CONFIG`. Precedence: defaults < file < `EDGEWIT_*` environment variables.
-- Keys:
-  - `bind` (default `0.0.0.0:9200`)
-  - `data_dir`
-  - `index_definitions_dir`
-  - `writer_memory_mb` (per index; tantivy's minimum is 15)
-  - `limits.max_body_bytes`
-  - `limits.max_concurrent_streams`
-  - `log.level`
-  - `auth.*`
+- Keys and defaults:
+
+  | Key | Default |
+  |---|---|
+  | `bind` | `0.0.0.0:9200` |
+  | `data_dir` | **required**, no default |
+  | `index_definitions_dir` | unset: no definition files |
+  | `writer_memory_mb` (per index) | `50`; minimum `15` (tantivy's minimum) |
+  | `limits.max_body_bytes` | `104857600` (100 MB, OpenSearch's `http.max_content_length` default) |
+  | `limits.max_concurrent_streams` | `100` |
+  | `log.level` | `info`; one of `error`, `warn`, `info`, `debug`, `trace` |
+  | `auth.enabled` | `false` |
+  | `auth.token_file` | unset |
+  | `auth.basic_username` | `edgewit` |
+
+- Environment variables: `EDGEWIT_` + the key in upper case, with `__` for each nesting level (`EDGEWIT_BIND`, `EDGEWIT_LOG__LEVEL`, `EDGEWIT_LIMITS__MAX_BODY_BYTES`). `EDGEWIT_CONFIG` and `EDGEWIT_AUTH_TOKEN` are also recognized.
+- **Fail fast.** Startup exits with code 1 and an error that names the offending key, variable, value or path when:
+  - the config file has a key that is not listed above;
+  - an `EDGEWIT_*` environment variable is not recognized;
+  - a value has the wrong type or is invalid (for example `bind = "nope"`, `writer_memory_mb = 10`, `log.level = "loud"`);
+  - a required key (`data_dir`) is set by neither the file nor the environment;
+  - the config file given by `--config` or `EDGEWIT_CONFIG` cannot be read or parsed.
+- Keys with a default may be omitted. Setting a key to its default value is allowed.
 - **Auth:**
   - Disabled by default.
   - When `auth.enabled = true`, every endpoint except `GET /` and `GET /_cluster/health` needs a valid token.
@@ -195,7 +219,7 @@ The product owner and lead dev cut tasks from these milestones, in this order. E
 
 | M | Scope | Proof of done |
 |---|---|---|
-| M1 | Server skeleton: config file and environment variables, `GET /` (reports `OPENSEARCH_VERSION`), `GET /_cluster/health`, HTTP/1.1 + h2c, OpenSearch error shape | Compat tests green on the oracle and on both images |
+| M1 | Server skeleton: config file and environment variables, `GET /` (reports `OPENSEARCH_VERSION`), `GET /_cluster/health`, HTTP/1.1 + h2c, OpenSearch error shape, `/_edgewit/openapi.json` and `/_edgewit/docs` | Compat tests green on the oracle and on both images; Edgewit e2e and integration tests green |
 | M2 | Index lifecycle: create, delete, get and check an index; `_mapping`; `_cat/indices`; explicit mappings (§4); index name rules; persists across restarts | Compat + restart e2e |
 | M3 | Documents: `_doc`, `_create`, get, delete, `_update` (`doc`, `upsert`, `doc_as_upsert`); WAL + recovery (§3); refresh semantics; 404 on a missing index | Compat + **crash test** (§3) |
 | M4 | `_bulk`: streamed NDJSON, per-item results, backpressure; memory benchmark and chart (§8a) | Compat + large-bulk e2e; benchmark chart in every `factory` CI summary |
@@ -213,6 +237,7 @@ Rule: **make it work first.** No optimization work before M9, unless a gate fail
 
 - Plugin system. Candidate extension points: analyzers/tokenizers, ingest transforms, auth providers. The mechanism gets decided in an ADR.
 - `dynamic: true`, retention and ILM-like rollover, snapshots, aliases, `_msearch`, `_delete_by_query`, a metrics endpoint.
+- **Review (v2):** the bundled JS/CSS of `GET /_edgewit/docs` grows the image. Remove it, or replace it with a link to hosted API docs.
 
 ## Answered
 
