@@ -46,7 +46,7 @@ id = "AC1"
 given = "docs/adr/0003-configuration-and-logging.md on main after T-26"
 when = "the old rule is searched for"
 then = "the sentence 'parsed as a TOML value, or kept as a string if that fails' is gone"
-check = "! grep -q 'or kept as a string if that fails' docs/adr/0003-configuration-and-logging.md"
+check = "! tr -s '\\n ' ' ' < docs/adr/0003-configuration-and-logging.md | grep -q 'kept as a string if that fails'"
 
 [[acceptance]]
 id = "AC2"
