@@ -1,3 +1,22 @@
 /target
 data/
 Gemfile.lock
+
+# Secrets never go into the repo (see CLAUDE.md). Keep in sync with secret_paths in .github/roles.json.
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.tfvars
+*.token
+id_rsa*
+id_ed25519*
+id_ecdsa*
+.netrc
+.npmrc
+*credentials*.json
+*service-account*.json

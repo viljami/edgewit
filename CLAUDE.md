@@ -11,6 +11,7 @@ This is the `factory` branch: a clean rebuild of Edgewit. Read `docs/spec.md` (w
 - `#![forbid(unsafe_code)]`.
 - Stay inside your role's paths (`.github/roles.json`). Never modify human-owned files: `.github/`, `.claude/`, `CLAUDE.md`, `docs/workflow.md`, `deny.toml`, `clippy.toml`, `rust-toolchain.toml`.
 - Every agent commit carries the trailer `Agent-Role: <role>`.
+- **Never commit secrets**: tokens, passwords, private keys, certificates, `.env` files, cloud credentials, real connection strings. Secrets come from environment variables or files outside the repo at runtime (spec §6). Test and example values must be obviously fake (`test-token`, `changeme`). If you find a secret in the repo or in your diff, stop with `status: blocked` (`env-or-infra`) and tell the human; do not try to scrub history yourself.
 - Never claim a step is done without CI evidence. If you cannot finish, stop with `status: blocked` and a reason from `docs/workflow.md`.
 
 ## Style

@@ -51,6 +51,8 @@ def check_path(role: str, path: str) -> tuple[bool, str]:
     rules = CONFIG["roles"].get(role)
     if rules is None:
         return False, f"unknown role '{role}'"
+    if matches(path, CONFIG["secret_paths"]):
+        return False, f"'{path}' looks like a secret file; secrets never go into the repo"
     if matches(path, CONFIG["protected"]):
         return False, f"'{path}' is human-owned (protected)"
     if matches(path, rules.get("deny", [])):

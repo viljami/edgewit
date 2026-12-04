@@ -1,6 +1,7 @@
 # Edgewit CI. Human-owned: agents may not modify anything under .github/.
 #
 # Gates (see docs/workflow.md):
+#   secrets    gitleaks: no secrets in any commit (full history on manual runs)
 #   roles      agent commits stay inside their role's paths; tests locked before builder commits
 #   red-gate   the test-writer's tests fail before the implementation exists
 #   lint       fmt, clippy pedantic (tests included), 500-line limit, no lint suppressions
@@ -38,6 +39,17 @@ permissions:
   contents: read
 
 jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
+
   roles:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -206,7 +218,7 @@ jobs:
 
   publish:
     if: github.event_name != 'pull_request'
-    needs: [lint, deny, test, oracle, image]
+    needs: [secrets, lint, deny, test, oracle, image]
     runs-on: ubuntu-latest
     permissions:
       contents: read

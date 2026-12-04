@@ -1,5 +1,5 @@
 {
-  "_comment": "Single source of truth for agent path permissions. Read by .github/scripts/roles.py (Claude Code PreToolUse hook AND CI). Patterns use fnmatch: '*' also matches '/'. '@tests' expands to test_paths. Human-owned.",
+  "_comment": "Single source of truth for agent path permissions. Read by .github/scripts/roles.py (Claude Code PreToolUse hook AND CI). Patterns use fnmatch: '*' also matches '/'. '@tests' expands to test_paths. Human-owned. 'secret_paths' are blocked for every role.",
   "protected": [
     ".github/*",
     ".claude/*",
@@ -10,6 +10,29 @@
     "rustfmt.toml",
     "rust-toolchain.toml"
   ],
+  "secret_paths": [
+    ".env",
+    "*/.env",
+    ".env.*",
+    "*/.env.*",
+    "*.pem",
+    "*.key",
+    "*.p12",
+    "*.pfx",
+    "*.jks",
+    "*.keystore",
+    "*id_rsa*",
+    "*id_ed25519*",
+    "*id_ecdsa*",
+    "*.tfvars",
+    "*credentials*.json",
+    "*service-account*.json",
+    ".netrc",
+    "*/.netrc",
+    ".npmrc",
+    "*/.npmrc",
+    "*.token"
+  ],
   "test_paths": [
     "*/tests/*",
     "*/tests.rs",
@@ -17,14 +40,25 @@
   ],
   "roles": {
     "product-owner": {
-      "allow": ["tasks/*", "docs/spec.md"]
+      "allow": [
+        "tasks/*",
+        "docs/spec.md"
+      ]
     },
     "lead-dev": {
-      "allow": ["tasks/*", "docs/architecture.md", "docs/adr/*"]
+      "allow": [
+        "tasks/*",
+        "docs/architecture.md",
+        "docs/adr/*"
+      ]
     },
     "test-writer": {
-      "allow": ["@tests"],
-      "declarations_only": ["crates/*/src/*.rs"]
+      "allow": [
+        "@tests"
+      ],
+      "declarations_only": [
+        "crates/*/src/*.rs"
+      ]
     },
     "builder": {
       "allow": [
@@ -37,7 +71,12 @@
         "docs/*",
         "README.md"
       ],
-      "deny": ["@tests", "docs/spec.md", "docs/architecture.md", "docs/adr/*"]
+      "deny": [
+        "@tests",
+        "docs/spec.md",
+        "docs/architecture.md",
+        "docs/adr/*"
+      ]
     },
     "red-team": {
       "allow": []

@@ -69,6 +69,10 @@ details: <what was tried, what is needed>
 |---|---|---|
 | Per-agent `PreToolUse` hook | Edits outside the role's paths; commits without an `Agent-Role` trailer; force pushes, merges, label changes, `git config`, `--no-verify` | `.claude/agents/*.md` → `.github/scripts/roles.py hook` |
 | CI `roles` job | The same path rules for every commit in the PR, using the policy from the **base** branch, so a PR cannot loosen its own rules. Also: test-writer commits before builder commits | `.github/scripts/roles.py ci` |
+| Hook + CI `roles`: `secret_paths` | Any role creating secret-looking files: `.env*`, keys, certificates, cloud credentials | `.github/roles.json` |
+| CI `secrets` (gitleaks) | Secrets inside any file, in every pushed commit. Manual runs scan the full history | `ci.yml` |
+| GitHub push protection | Known secret formats rejected at `git push`, before they reach GitHub | GitHub settings (below) |
+| `.gitignore` | Accidental `git add` of local secret files | `.gitignore` |
 | CI `red-gate` | Tests that pass without any implementation | `ci.yml` |
 | CI `oracle` | Compat tests that do not describe real OpenSearch | `ci.yml` |
 | CI `lint` | Clippy pedantic, fmt, 500-line limit, lint suppressions (flags passed explicitly, so `Cargo.toml` cannot weaken them) | `.github/scripts/lint.sh` |
@@ -91,6 +95,9 @@ Apply these to both `factory` and `main`, under Settings → Rules → Rulesets:
 - Require status checks: `lint`, `deny`, `test (ubuntu-latest)`, `test (ubuntu-24.04-arm)`, `oracle`, `image (amd64, …)`, `image (arm64, …)`, `roles`. Add `red-gate` once the first task PR has created it.
 - Block force pushes and deletions. Require linear history (squash merge).
 - Create the label `size-increase-approved`.
+- Settings → Advanced Security: turn on **Secret scanning** and **Push protection**.
+- Require the status check `secrets` as well.
+- **If a secret is ever committed:** rotate it first. A pushed secret is compromised even after the history is rewritten. Only then remove it from history.
 - Agent bot accounts, when added, get **Write** permission, never Maintain or Admin. That way they cannot approve size growth or change these settings.
 
 ## Rollout
