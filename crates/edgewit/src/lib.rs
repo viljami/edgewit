@@ -4,6 +4,7 @@ pub mod config;
 pub mod error;
 pub mod health;
 pub mod info;
+pub mod logging;
 pub mod openapi;
 pub mod params;
 pub mod render;

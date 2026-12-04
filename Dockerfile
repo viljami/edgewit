@@ -13,8 +13,7 @@ RUN groupadd -r edgewit && useradd -r -g edgewit -s /usr/sbin/nologin edgewit \
     && mkdir -p /data && chown edgewit:edgewit /data
 COPY --from=builder /edgewit /usr/local/bin/edgewit
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-ENV RUST_LOG=info \
-    EDGEWIT_DATA_DIR=/data
+ENV EDGEWIT_DATA_DIR=/data
 # OpenSearch's default port, so existing clients work unchanged.
 EXPOSE 9200
 VOLUME ["/data"]
