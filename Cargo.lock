@@ -269,7 +269,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit"
-version = "2.0.0-alpha.4"
+version = "2.0.0-alpha.5"
 dependencies = [
  "axum",
  "axum-test",
@@ -291,11 +291,11 @@ dependencies = [
 
 [[package]]
 name = "edgewit-core"
-version = "2.0.0-alpha.4"
+version = "2.0.0-alpha.5"
 
 [[package]]
 name = "edgewit-e2e"
-version = "2.0.0-alpha.4"
+version = "2.0.0-alpha.5"
 dependencies = [
  "chrono",
  "h2",
