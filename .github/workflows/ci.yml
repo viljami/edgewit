@@ -18,10 +18,10 @@ name: CI
 
 on:
   push:
-    branches: [main, factory]
+    branches: [main]
     tags: ["v*.*.*"]
   pull_request:
-    branches: [main, factory]
+    branches: [main]
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
   workflow_dispatch:
 

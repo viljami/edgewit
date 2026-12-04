@@ -44,7 +44,7 @@ It is built for private networks (VPC, LAN, edge devices such as the Raspberry P
 | C1 | No jemalloc, in any form. It crashes on 16K-page Raspberry Pi 5 kernels. Use the system allocator. | `cargo deny check bans` (`deny.toml`) |
 | C2 | Runs on `linux/amd64` and `linux/arm64` only. | Unit, integration and e2e tests run on native amd64 and arm64 runners against the image that is published |
 | C3 | The image size is monitored. A PR that grows the image more than 10 % needs a size investigation (by the reviewer) and a human maintainer's approval label. There is no absolute budget yet; optimizing comes after the system works. | `image` job, `size-gate.sh`; size is reported in the summary of every CI run |
-| C4 | Memory is measured and published, not yet limited (§8a). There is no hard target until the optimization milestone (M9). | e2e runs under `--memory 1g`; from M4, the memory benchmark runs on every `factory` push |
+| C4 | Memory is measured and published, not yet limited (§8a). There is no hard target until the optimization milestone (M9). | e2e runs under `--memory 1g`; from M4, the memory benchmark runs on every `main` push |
 | C5 | Every `.rs` file has 500 lines or fewer, tests included. One module per file. | `lint.sh` |
 | C6 | Clippy pedantic is clean on all targets, tests included. There are no lint suppressions, and no `unsafe`. | `lint.sh` |
 | C7 | Every endpoint that is implemented behaves as in OpenSearch. | `oracle` job plus e2e against the image |
@@ -193,8 +193,7 @@ When auth is enabled (M7), these endpoints need a token like every other endpoin
 
 - Images go to `ghcr.io/viljami/edgewit` for `linux/amd64` and `linux/arm64`. Each architecture is built and tested natively, then combined into one multi-arch tag.
 - Tags:
-  - `factory` and `sha-…` on the factory branch;
-  - `latest` and the Cargo version on `main`;
+  - `main`, `latest`, the Cargo version and `sha-…` on `main`;
   - semver on `v*` tags.
 - Nothing is published unless every gate passed.
 
@@ -222,11 +221,11 @@ The product owner and lead dev cut tasks from these milestones, in this order. E
 | M1 | Server skeleton: config file and environment variables, `GET /` (reports `OPENSEARCH_VERSION`), `GET /_cluster/health`, HTTP/1.1 + h2c, OpenSearch error shape, `/_edgewit/openapi.json` and `/_edgewit/docs` | Compat tests green on the oracle and on both images; Edgewit e2e and integration tests green |
 | M2 | Index lifecycle: create, delete, get and check an index; `_mapping`; `_cat/indices`; explicit mappings (§4); index name rules; persists across restarts | Compat + restart e2e |
 | M3 | Documents: `_doc`, `_create`, get, delete, `_update` (`doc`, `upsert`, `doc_as_upsert`); WAL + recovery (§3); refresh semantics; 404 on a missing index | Compat + **crash test** (§3) |
-| M4 | `_bulk`: streamed NDJSON, per-item results, backpressure; memory benchmark and chart (§8a) | Compat + large-bulk e2e; benchmark chart in every `factory` CI summary |
+| M4 | `_bulk`: streamed NDJSON, per-item results, backpressure; memory benchmark and chart (§8a) | Compat + large-bulk e2e; benchmark chart in every `main` CI summary |
 | M5 | Search: structured queries, paging, sorting, `_count` | Compat |
 | M6 | Aggregations (§5 list) | Compat |
 | M7 | Auth (Bearer + Basic) and index definition files | Edgewit e2e |
-| **v1** | **M1–M7** | All gates; images published as `latest` once `factory` replaces `main` |
+| **v1** | **M1–M7** | All gates; images published as `latest` from `main` |
 | M8 | Full-text: the `text` type, analyzers, `match` family | Compat |
 | M9 | **Optimization**: memory, image size and performance. Set hard targets from the benchmark data (Q3, Q10), then make them CI gates | Benchmarks meet the targets; targets enforced in CI |
 | M10 | `query_string` | Compat |
