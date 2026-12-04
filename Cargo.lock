@@ -252,7 +252,10 @@ version = "2.0.0-alpha.1"
 dependencies = [
  "axum",
  "axum-test",
+ "chrono",
  "edgewit-core",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -263,6 +266,7 @@ version = "2.0.0-alpha.1"
 name = "edgewit-e2e"
 version = "2.0.0-alpha.1"
 dependencies = [
+ "chrono",
  "reqwest",
  "serde_json",
  "tokio",
