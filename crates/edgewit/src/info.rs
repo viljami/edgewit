@@ -20,7 +20,12 @@ const BUILD_DATE: &str = match option_env!("EDGEWIT_BUILD_DATE") {
 };
 
 /// Handles `GET /`. axum answers `HEAD /` with the same headers and no body.
-pub async fn root(Query(params): Query<Vec<(String, String)>>) -> Response {
+///
+/// # Errors
+///
+/// A 400 response when `?pretty` is not a boolean.
+pub async fn root(Query(params): Query<Vec<(String, String)>>) -> Result<Response, Response> {
+    let pretty = render::is_pretty(&params)?;
     let body = json!({
         "name": "edgewit",
         "cluster_name": "edgewit",
@@ -38,5 +43,5 @@ pub async fn root(Query(params): Query<Vec<(String, String)>>) -> Response {
         },
         "tagline": "The OpenSearch Project: https://opensearch.org/",
     });
-    render::json(&body, render::is_pretty(&params))
+    Ok(render::json(&body, pretty))
 }

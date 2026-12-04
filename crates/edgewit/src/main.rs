@@ -1,4 +1,4 @@
-//! Edgewit server binary: binds port 9200 and serves `edgewit::app()` (ADR 0001).
+//! Edgewit server binary: binds port 9200 and serves `edgewit::app()` with `edgewit::serve` (ADR 0001).
 
 use tokio::net::TcpListener;
 
@@ -12,5 +12,6 @@ async fn main() -> std::io::Result<()> {
         return Ok(());
     }
     let listener = TcpListener::bind(BIND_ADDRESS).await?;
-    axum::serve(listener, edgewit::app()).await
+    edgewit::serve(listener, edgewit::app()).await;
+    Ok(())
 }
