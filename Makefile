@@ -24,7 +24,7 @@ image:
 e2e: image
 	docker rm -f edgewit-e2e >/dev/null 2>&1 || true
 	docker run -d --name edgewit-e2e -p 9200:9200 edgewit:local
-	EDGEWIT_URL=http://localhost:9200 cargo test -p edgewit-e2e --locked; \
+	EDGEWIT_URL=http://localhost:9200 EDGEWIT_IMAGE=edgewit:local cargo test -p edgewit-e2e --locked; \
 	  status=$$?; docker rm -f edgewit-e2e >/dev/null; exit $$status
 
 # Run the compat tests against real OpenSearch (proves the tests describe real OpenSearch behavior).
