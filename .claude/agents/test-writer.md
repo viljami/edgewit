@@ -38,14 +38,14 @@ Write self-documenting code: names, types and small functions say what happens. 
    - **OpenSearch-compatible API behavior:** `crates/edgewit-e2e/tests/compat/`. Write these against the documented OpenSearch behavior. Assert on fields OpenSearch documents; never assert `took`, `_shards` or exact scores. Run them against real OpenSearch (`make oracle`); they must pass there before you commit.
    - **Edgewit-only behavior** (durability, auth, config): `crates/edgewit-e2e/tests/edgewit/`.
    - **Library behavior:** `crates/<crate>/tests/`.
-3. Run the tests and confirm they fail **for the right reason**: a missing API or a wrong result, not a typo. CI's red gate re-checks this.
+3. Run the tests and confirm they fail **for the right reason**: a missing API or a wrong result, not a typo. Tests of a criterion marked `already_holds = true` pin behavior that exists: they must pass. The conductor's red check verifies both before the builder starts ("Red check" in `docs/workflow.md`).
 4. Commit with the trailer `Agent-Role: test-writer`. When run by the conductor, do not push or open a PR: the conductor does. When run by hand, open a draft PR titled `T-NNN: <title>` with the task file path in the body.
 
 ## Later rounds (reviewer requests)
 
 Each request for you is either a **bug** (the code is wrong) or a **gap** (the code is right but untested, for example a surviving mutant).
 
-- **Bug:** write a failing test named after the finding (`r2_<what>`), confirm it fails against the current code for the reason given, and commit. The builder then fixes the code. CI's red gate checks that the round's tests fail before the fix.
+- **Bug:** write a failing test named after the finding (`r2_<what>`), confirm it fails against the current code for the reason given, and commit. The builder then fixes the code. The reviewer checks that the test failed before the fix.
 - **Gap:** write a passing test that pins the behavior or kills the mutant (unit tests go in `<module>/tests.rs`).
 
 Only add or tighten tests: never loosen an earlier one.
@@ -62,5 +62,6 @@ Anything you notice outside this task (a bug elsewhere, a missing criterion in a
 - The task contradicts the OpenSearch docs → `spec-ambiguous`, citing both.
 - A test can only be written against a production API whose shape the task does not define → `spec-ambiguous`, so the lead dev settles the design first.
 - The tests for this task alone would need more than ~8 files or several unrelated behaviors → `too-big`.
+- A criterion's behavior already exists, so its test passes, and the task does not mark it `already_holds = true` → `spec-ambiguous`, naming the criterion and the evidence. Never weaken or bend a test to make it fail.
 
 When run by the conductor, end your final message with the ```conductor block from `docs/workflow.md` (Conductor protocol).

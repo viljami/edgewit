@@ -1,12 +1,12 @@
-#!/usr/bin/env python3
-"""Red gate for one round: every test added in the round must FAIL before the round's fix.
+"""Red check: before the builder starts, the test writer's new tests must fail against the code they describe.
 
-Usage: red_gate.py <round-base> <red-commit> <cargo-test-log> <cargo-exit-code>
-
-Run from the PR checkout at <red-commit>, after `cargo test --workspace --no-fail-fast`.
-New tests are the test functions added between <round-base> and <red-commit> in test paths
-(.github/roles.json). Added functions that never show up in the test results are helpers or
-fixtures and are ignored. Human-owned.
+The conductor runs it after the first test-writer step of a feature (docs/workflow.md, "Red check"). At the test
+writer's last commit (new tests + the code from before the task) it builds the image and runs every test, e2e
+included, with --no-fail-fast. Each test function added since <base> must FAIL, except the tests of acceptance
+criteria the task marks `already_holds = true`: those pin behavior that exists already, so they must PASS.
+A test belongs to criterion AC17 when its name contains `ac17_` at the start or after `_` (`t001_ac17_...`).
+Added functions that never show up in the results are helpers or fixtures and are ignored.
+Human-owned.
 """
 
 from __future__ import annotations
@@ -14,57 +14,78 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-import sys
+from pathlib import Path
 
-from roles import matches, CONFIG  # same policy directory
+from roles import CONFIG, matches
 
 FN = re.compile(r"^\+\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+(\w+)")
 RESULT = re.compile(r"^test (\S+) \.\.\. (ok|FAILED|ignored)", re.MULTILINE)
+IMAGE, CONTAINER = "edgewit:red", "edgewit-red"
 
 
-def new_test_functions(base: str, red: str) -> set[str]:
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+
+
+def new_test_functions(cwd: Path, base: str, red: str) -> set[str]:
     names: set[str] = set()
-    files = subprocess.run(["git", "diff", "--name-only", base, red], check=True, capture_output=True, text=True).stdout
-    for path in files.split():
-        if not matches(path, CONFIG["test_paths"]) or not path.endswith(".rs"):
-            continue
-        diff = subprocess.run(["git", "diff", "-U0", base, red, "--", path], check=True, capture_output=True, text=True).stdout
-        names.update(m.group(1) for line in diff.splitlines() if (m := FN.match(line)))
+    for path in git(cwd, "diff", "--name-only", base, red).split():
+        if matches(path, CONFIG["test_paths"]) and path.endswith(".rs"):
+            diff = git(cwd, "diff", "-U0", base, red, "--", path)
+            names.update(m.group(1) for line in diff.splitlines() if (m := FN.match(line)))
     return names
 
 
-def main(base: str, red: str, log_path: str, exit_code: int) -> int:
-    log = open(log_path, encoding="utf-8", errors="replace").read()
+def already_holds(task: dict) -> list[str]:
+    """Lower-case ids of the criteria whose behavior exists before the task is built."""
+    return [a["id"].lower() for a in task.get("acceptance", []) if a.get("already_holds")]
+
+
+def judge(new: set[str], log: str, exit_code: int, held: list[str]) -> tuple[list[str], str]:
+    """Problems (empty when every new test behaves as required) and a Markdown table of the new tests."""
     results = RESULT.findall(log)
-    new = new_test_functions(base, red)
-    rows, errors = [], []
+    rows, problems = [], []
     for name in sorted(new):
-        pattern = re.compile(rf"(^|::){re.escape(name)}($|::)")
-        outcomes = {outcome for test, outcome in results if pattern.search(test)}
+        outcomes = {outcome for test, outcome in results if re.search(rf"(^|::){re.escape(name)}($|::)", test)}
         if not outcomes:
-            continue  # helper or fixture, not a test
-        verdict = "FAILED (good)" if outcomes == {"FAILED"} else "PASSED or ignored: catches nothing"
-        if outcomes != {"FAILED"}:
-            errors.append(name)
-        rows.append(f"| `{name}` | {', '.join(sorted(outcomes))} | {verdict} |")
-
-    lines = [f"### Red gate for round ending at {red[:8]}", "", "| new test | result | verdict |", "|---|---|---|", *rows]
-    if exit_code == 0:
-        errors.append("<all tests pass>")
-        lines.append("\nEvery test passes: this round's tests catch nothing.")
-    elif not results:
-        lines.append("\nNo test results: the tests do not compile against the code before this round "
-                     "(normal for round 1, where the API is new). Red, but not verified per test.")
-    elif not rows:
-        lines.append("\nNo new test functions found in this round; the suite fails, so the round is red.")
-    with open(os.environ.get("GITHUB_STEP_SUMMARY", "/dev/stdout"), "a", encoding="utf-8") as summary:
-        summary.write("\n".join(lines) + "\n")
-    for name in errors:
-        print(f"::error::Red gate: new test {name} does not fail before the fix at {red[:8]}.")
-    return 1 if errors else 0
+            continue
+        pins = any(re.search(rf"(^|_){re.escape(ac)}_", name) for ac in held)
+        good = outcomes == {"ok" if pins else "FAILED"}
+        if not good:
+            problems.append(f"`{name}` must pass: its criterion is marked `already_holds`" if pins
+                            else f"`{name}` passes before the implementation, so it catches nothing")
+        rows.append(f"| `{name}` | {'already holds' if pins else 'new'} | {', '.join(sorted(outcomes))} | {'✅' if good else '❌'} |")
+    lines = ["| new test | behavior | result | as required |", "|---|---|---|---|", *rows]
+    if not results:
+        if exit_code == 0:
+            problems.append("no test ran")
+        lines.append("\nNo test results: the tests do not compile against the code before the task "
+                     "(normal when the API is new). Red, but not verified per test.")
+    elif not rows and exit_code == 0:
+        problems.append("no new test found, and every test passes")
+    return problems, "\n".join(lines)
 
 
-if __name__ == "__main__":
-    if len(sys.argv) != 5:
-        sys.exit(__doc__)
-    sys.exit(main(sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])))
+def run_suite(cwd: Path) -> tuple[str, int]:
+    """Builds the image at the worktree's HEAD and runs every test against it. Returns the log and exit code."""
+    def sh(*cmd: str, env: dict | None = None) -> subprocess.CompletedProcess:
+        return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, env=env)
+
+    sh("docker", "rm", "-f", CONTAINER)
+    build = sh("docker", "build", "-t", IMAGE, ".")
+    if build.returncode == 0:
+        sh("docker", "run", "-d", "--name", CONTAINER, "-p", "9200:9200", IMAGE)
+    env = {**os.environ, "EDGEWIT_URL": "http://localhost:9200", "EDGEWIT_IMAGE": IMAGE}
+    try:
+        tests = sh("cargo", "test", "--workspace", "--locked", "--no-fail-fast", env=env)
+    finally:
+        sh("docker", "rm", "-f", CONTAINER)
+    image_note = "" if build.returncode == 0 else f"docker build failed:\n{build.stderr[-2000:]}\n"
+    return image_note + tests.stdout + tests.stderr, tests.returncode
+
+
+def check(cwd: Path, base: str, task: dict) -> tuple[list[str], str]:
+    """Runs the red check on the worktree's HEAD against the tests added since `base`."""
+    red = git(cwd, "rev-parse", "HEAD").strip()
+    log, exit_code = run_suite(cwd)
+    return judge(new_test_functions(cwd, base, red), log, exit_code, already_holds(task))

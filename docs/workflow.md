@@ -31,7 +31,7 @@ inbox issue ──► product owner (triage) ──► ready ──────�
 |---|------|------|---|---|---|---|
 | 1 | Triage | `product-owner` | `brainstorming` (interview only) | Inbox issues, spec, OpenSearch docs | Decisions; specs `tasks/T-<issue>.toml` | Every criterion has a runnable `check`; scope traces to the spec |
 | 2 | Split | `lead-dev` | `writing-plans` | Task, spec, architecture | One issue + spec per subtask; ADRs | Each subtask is small (see `lead-dev.md`) |
-| 3 | Specify | `test-writer` | `test-driven-development`, `rust-testing` | Task only | Failing tests | **roles** (test paths only); **red-gate**; **oracle** |
+| 3 | Specify | `test-writer` | `test-driven-development`, `rust-testing` | Task only | Failing tests | **roles** (test paths only); **red check** (conductor); **oracle** |
 | 4 | Build | `builder` | `test-driven-development` (GREEN), `verification-before-completion` | Task + branch | Implementation commits | **roles** (no test paths); **lint**, **deny**, **test** (amd64 + arm64), **image** (e2e, size) |
 | 5 | Review | `reviewer` | `requesting-code-review`, `systematic-debugging` | Task, diff, CI | Review comment; verdict | Comment-only; the conductor acts on the verdict |
 | 6 | Merge | conductor | — | Approved, green PR | Squash-merge into `main` | `ci-ok` + CODEOWNERS (see below) |
@@ -42,7 +42,7 @@ The reviewer also does what the red team used to: it attacks the PR (durability,
 
 **Rounds.** A PR is a sequence of rounds. Round 1 implements the task. When the reviewer asks for changes, each request goes to one owner: a missing or wrong test to the test writer (then the builder makes it pass), a code-only change straight to the builder. After **two** change rounds the conductor stops and asks the human: "can not finish".
 
-**Red gate, per round.** For each round, CI checks out the round's last test-writer commit: the new tests plus the code from before the round. It builds the image there and runs every test, e2e included, against it. Every test function added in the round must fail; otherwise that round's tests catch nothing. The full suite runs with `--no-fail-fast`, and the result table is in the CI job summary. Round 1 often does not compile yet, because the API is new. That counts as red, but it cannot be verified per test; the oracle covers the compat tests. Test-writer commits with no builder commit after them (pinning tests, killed mutants, `kind = "tests"`) have no red gate; they only have to be green. Builder commits that only change `//` comments or blank lines in `.rs` files fix nothing, so they do not end a round: pinning tests followed only by such a commit stay green-only.
+**Red check, before the builder.** Right after the test writer's first round, the conductor builds the image at the test writer's last commit (the new tests plus the code from before the task) and runs every test, e2e included, with `--no-fail-fast` (`.github/scripts/red_gate.py`). Every new test function must fail, except the tests of acceptance criteria the task marks `already_holds = true`: those pin behavior that exists already, so they must pass. A test belongs to a criterion by name (`ac17_` at the start or after `_`). Tests that do not compile count as red, but are not verified per test. If the check fails, the test writer gets the result table and one retry; if it still fails, the item goes to you (`test-suspect`). A test writer that finds a criterion's behavior already exists, while the task does not mark it `already_holds`, stops with `spec-ambiguous`: only the spec may exempt a test. The result table is posted on the PR. In later rounds the check runs too but only reports, because the reviewer may ask for gap tests that pass by design; the reviewer checks that bug tests failed. Tasks without a builder (`kind = "tests"`) have no red check; their tests only have to be green.
 
 Test conventions (rstest, insta snapshots, where an expected snapshot may come from) are in the project skill `.claude/skills/rust-testing/SKILL.md`. The test writer and the reviewer load it.
 
@@ -50,7 +50,7 @@ Task kinds decide the steps:
 
 | `kind` | Steps | Gates |
 |---|---|---|
-| `feature` | test writer, builder, reviewer | red gate per round |
+| `feature` | test writer, builder, reviewer | red check before the builder |
 | `refactor` | builder, reviewer | structural `check`; existing tests stay green |
 | `tests` | test writer, reviewer | green |
 | `docs` | lead dev, reviewer | green |
@@ -88,7 +88,7 @@ Any role that notices something outside its task (a bug elsewhere, a refactor, a
 `.github/scripts/conductor.py` (human-owned) runs the cycle until the queue is empty, the budget is spent, or every remaining item needs you:
 
 1. **Triage first.** If the inbox has issues, the product owner triages them all in one run (headless: it never waits for you). Its specs go to `main` in a small planning PR, which the conductor merges when CI is green. Triage runs before any build, so a small `p0` bug jumps the queue.
-2. **Build the next ready task**: highest priority, then lowest issue number, skipping tasks whose `depends_on` are not merged. Steps by `kind`; the conductor pushes, opens the PR (`Closes #N`), waits for `ci-ok`, and gives red CI back to the last role (up to `max_builder_iterations` times).
+2. **Build the next ready task**: highest priority, then lowest issue number, skipping tasks whose `depends_on` are not merged. Steps by `kind`; the conductor pushes, opens the PR (`Closes #N`), runs the red check between the test writer and the builder, waits for `ci-ok`, and gives red CI back to the last role (up to `max_builder_iterations` times).
 3. **Review.** `merge`: the conductor merges if the PR is not `high-risk` and changes at most **300** non-test lines (tests, specs, docs and `Cargo.lock` do not count); otherwise it asks you. `changes`: a new round, at most two. `human`: it asks you.
 4. **Split** the highest-priority `needs-split` task when nothing is ready. The lead dev opens one issue per subtask and writes their specs; the conductor marks them ready and the parent `state:epic`.
 5. **Stop** when there is nothing left to do, or before starting an item the budget may not cover. It then posts a digest in the "Conductor digest" issue and mentions you: what merged, what needs you, what it spent. That mention is your "what next?".
@@ -188,7 +188,7 @@ Any role can stop with `status: blocked` and one of these reasons:
 | Layer | What it stops | Where |
 |---|---|---|
 | Per-agent `PreToolUse` hook | Edits outside the role's paths; commits without an `Agent-Role` trailer; force pushes, merges, label and issue-state changes, labeled issues, GitHub API writes, `git config`, `--no-verify` | `.claude/agents/*.md` → `.github/scripts/roles.py hook` |
-| CI `roles` job | The same path rules for every commit in the PR, using the policy from the **base** branch, so a PR cannot loosen its own rules. Also: test-writer commits before builder commits | `.github/scripts/roles.py ci` |
+| CI `roles` job | The same path rules for every commit in the PR, using the policy from the **base** branch, so a PR cannot loosen its own rules | `.github/scripts/roles.py ci` |
 | Hook + CI `roles`: `secret_paths` | Any role creating secret-looking files: `.env*`, keys, certificates, cloud credentials | `.github/roles.json` |
 | CI `secrets` (gitleaks) | Secrets inside any file, in every pushed commit. Manual runs scan the full history | `ci.yml` |
 | GitHub push protection | Known secret formats rejected at `git push`, before they reach GitHub | GitHub settings (below) |
@@ -196,7 +196,7 @@ Any role can stop with `status: blocked` and one of these reasons:
 | CI `roles`: `Cargo.toml` sections | Test writer changes only `[dev-dependencies]`; builder changes everything except `[dev-dependencies]`. Compared table by table on every commit | `.github/roles.json`, `roles.py` |
 | Hook + CI: snapshots | `*.snap` and `snapshots/` are test paths (test writer only). Only the test writer may record or accept snapshots. CI runs `INSTA_UPDATE=no` and fails on committed pending snapshots | `roles.json`, `roles.py`, `lint.sh` |
 | Hook: command auto-approval | Per-role `auto_allow_commands` (builder: docker, nc) run without a prompt. Each part of a compound command must match; anything else gets the normal prompt. Dangerous docker and nc flags are blocked for every role | `roles.json`, `roles.py` |
-| CI `red-gate` | Per round: any **new test** that passes against the code from before the round (e2e included, against an image built at that commit; `--no-fail-fast`) | `ci.yml`, `roles.py`, `red_gate.py` |
+| Conductor red check | Round 1: any **new test** that passes against the code from before the task, or a test of an `already_holds` criterion that fails (e2e included, against an image built at that commit; `--no-fail-fast`) | `conductor.py`, `red_gate.py` |
 | CI `oracle` | Compat tests that do not describe real OpenSearch | `ci.yml` |
 | CI `changes` (path filter) | Wasted builds. Rust, lint, deny, oracle and image jobs run only when Rust, build or CI files change. Docs-only changes run only `secrets` and `roles`. When unsure, everything runs: CI files, manual runs and tags | `ci.yml` |
 | CI `deny` | Shipped code: jemalloc, licenses, advisories. All code including tests: crates.io sources only. Dev-dependency advisories do not block, because tests are never released | `deny.toml`, `check-sources.sh` |
@@ -212,8 +212,10 @@ Any role can stop with `status: blocked` and one of these reasons:
 - **Headless shell access.** The hook is the only thing between a headless agent and the shell. Run the conductor in a sandbox (see "Where to run it").
 - **Bash can write files.** The hook cannot see file writes made by shell commands. The CI `roles` job is the backstop.
 - **Trailers are self-declared.** An agent commit without a trailer looks human to CI, and the hook blocks it at commit time, but CI cannot tell. Fix: give each role its own GitHub bot identity and check the commit author, not the trailer.
-- **Compile errors count as red.** A test that only fails to compile also passes the red gate. The reviewer checks that the failure was for the right reason.
-- **Round 1 e2e tests fail trivially**, because there is no server yet. They are proven against real OpenSearch by the oracle job instead. From round 2, the red gate runs them against a real image.
+- **Compile errors count as red.** A test that only fails to compile also passes the red check. The reviewer checks that the failure was for the right reason.
+- **Round 1 e2e tests fail trivially** when there is no server yet. They are proven against real OpenSearch by the oracle job instead.
+- **The red check runs on the conductor's machine, not in CI.** A branch built by hand has no red check; its reviewer runs the new tests against `main` (`git checkout <last test-writer commit>`, `make e2e test`).
+- **Later rounds are not red-gated.** Bug and gap tests cannot be told apart, so the check only reports after round 1.
 - **A later round can edit earlier tests.** The test writer may change any test in any round. The reviewer checks that a round only adds or tightens tests.
 - **Shared lockfile.** A test writer's dev-dependency can move a shared crate's version in `Cargo.lock`. The reviewer checks that shipped crate versions did not change.
 - **Workspace-inherited versions.** A dev-dependency declared `{ workspace = true }` gets its version from the root `Cargo.toml`, which the builder owns. Declare dev-dependency versions inline in the crate.
