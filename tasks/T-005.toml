@@ -19,7 +19,7 @@ silently with a default.
 """
 
 prerequisites = [
-  "[open] crates/edgewit/Cargo.toml [dev-dependencies]: tokio (features [\"macros\", \"rt-multi-thread\", \"process\", \"net\", \"io-util\"]) and serde_json. This extends the T-001 item with `net` and `io-util`: AC23 sends GET / to the spawned binary, and crates/edgewit has no HTTP client dev-dependency.",
+  "[test-writer] crates/edgewit/Cargo.toml [dev-dependencies] (inline versions, crates.io only): tokio (features [\"macros\", \"rt-multi-thread\", \"process\", \"net\", \"io-util\"]) and serde_json. This extends the T-001 item with `net` and `io-util`: AC23 sends GET / to the spawned binary, and crates/edgewit has no HTTP client dev-dependency.",
   "[open] docker-compose.yaml: remove the stale EDGEWIT_PORT, GIT_COMMIT_HASH and BUILD_DATE variables; after this task they fail startup (AC19). No agent role may edit this file.",
 ]
 

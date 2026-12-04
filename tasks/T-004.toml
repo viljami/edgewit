@@ -20,8 +20,8 @@ connection (AC5), which needs both GET / and health.
 """
 
 prerequisites = [
-  "[open] crates/edgewit-e2e/Cargo.toml [dev-dependencies]: h2 and http (AC5: single-connection multiplexing).",
-  "[open] crates/edgewit-e2e/Cargo.toml [dev-dependencies]: tokio features \"net\" and \"io-util\" (shared with T-002).",
+  "[test-writer] crates/edgewit-e2e/Cargo.toml [dev-dependencies] (inline versions, crates.io only): h2 and http (AC5: single-connection multiplexing).",
+  "[test-writer] crates/edgewit-e2e/Cargo.toml [dev-dependencies] (inline versions, crates.io only): tokio features \"net\" and \"io-util\" (shared with T-002).",
 ]
 
 interfaces = [
