@@ -1,0 +1,99 @@
+# Parent task from the human's issue #23. The lead dev splits it: one subtask per test file (or small group of files).
+
+id = "T-23"
+issue = 23
+title = "Move existing tests to rstest + insta without weakening any assertion"
+kind = "tests"
+parent = ""
+depends_on = []
+source = "#23"
+spec_refs = [
+  "spec §7 Code and test rules (test layers, mutation)",
+  "spec §1 OpenSearch is the source of truth (compat tests run against the oracle)",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/cluster-api/info/",
+  "https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-health/",
+]
+
+goal = """
+Move the tests on `main` to the conventions in .claude/skills/rust-testing/SKILL.md: rstest fixtures and #[case]
+tables, insta snapshots for payload shape. Tests get shorter and cover the whole response shape, and no existing
+expectation is lost. Compat snapshots come from real OpenSearch, so the refactor also widens the compatibility proof
+for GET / and GET /_cluster/health. Test code only.
+"""
+
+prerequisites = [
+  "[test-writer] insta = { version = \"1\", features = [\"json\", \"redactions\"] } as an inline [dev-dependencies] entry in each crate that snapshots (rstest 0.26 is already there).",
+]
+
+interfaces = [
+  "Files in scope at split time (on main today): crates/edgewit-e2e/tests/compat/{root,health}.rs, crates/edgewit-e2e/tests/edgewit/{root,health,errors}.rs, crates/edgewit/tests/info.rs, crates/edgewit/src/render/tests.rs, crates/edgewit/src/serve/tests.rs; plus crates/edgewit/tests/config.rs and config unit tests if T-005 / T-24 have merged by then.",
+  "Shared redaction helper and e2e fixtures live in crates/edgewit-e2e/src/ (skill: 'Redact volatile fields with the shared settings helper'). The first e2e subtask creates them; the others depend on it.",
+]
+
+builder_notes = [
+  "No builder step: kind = tests (test writer, then reviewer). No version bump.",
+  "Lead dev: one subtask per test file or per crate, each with AC1–AC6 below; the subtask creating the shared redaction helper / fixtures comes first.",
+  "Anything found along the way (a bug, a missing behavior) is a new inbox issue, not part of the PR.",
+]
+
+review_focus = [
+  "Every old assertion is listed in the PR description with where it went (AC1).",
+  "Compat .snap files were recorded from the oracle, not from Edgewit (AC4).",
+  "A value named by an old assert_eq! is still asserted explicitly, not only inside a snapshot (skill: 'Assert the acceptance criterion explicitly').",
+]
+
+out_of_scope = [
+  "Production code changes under crates/*/src (other than test-module declarations), new behavior, new endpoints.",
+  "Tests added by tasks that are still open when the subtask starts.",
+  "Changing the conventions themselves (.claude/ is human-owned).",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "a subtask's test file(s) before and after the change"
+when = "the PR is reviewed"
+then = "every expected value asserted by the old tests is still asserted, explicitly or in a snapshot; the PR description lists each old assertion and where it now lives"
+check = "reviewer: diff of the touched test files against the PR description's assertion table; cargo test --workspace green"
+
+[[acceptance]]
+id = "AC2"
+given = "the touched test files"
+when = "counting test cases (each #[test]/#[tokio::test] function, each #[case] counted separately) before and after"
+then = "the count after is >= the count before; the PR description gives both numbers from `cargo test -p <crate> -- --list` for the touched test targets"
+check = "cargo test -p <crate> --test <target> -- --list | grep -c ': test$' (before and after)"
+
+[[acceptance]]
+id = "AC3"
+given = "the production files exercised by the touched tests"
+when = "cargo mutants on those files, before and after the change"
+then = "caught mutants after >= caught before; the PR description includes both numbers"
+check = "cargo mutants -p <crate> -f <file> ... (before and after)"
+
+[[acceptance]]
+id = "AC4"
+given = "every new or changed snapshot"
+when = "it is recorded"
+then = """compat snapshots (crates/edgewit-e2e/tests/compat) are recorded from real OpenSearch with
+`INSTA_UPDATE=always make oracle`; other snapshots characterize already-asserted behavior and AC1 names the old
+assertion that pins each; payloads under ~20 lines are inline (@r#\"…\"#)"""
+check = "make oracle (compat snapshots pass against OpenSearch 3.10.1) and cargo test --workspace (pass against Edgewit)"
+
+[[acceptance]]
+id = "AC5"
+given = "the touched test files"
+when = "reviewed against .claude/skills/rust-testing/SKILL.md"
+then = "shared setup is a fixture; repeated tests are #[case] tables named after acceptance ids; volatile fields (took, cluster_uuid, node names, version.build_*, timestamps) go through the shared redaction helper and no asserted field is redacted; no snapshot is over 100 lines"
+check = "find crates -name '*.snap' -exec wc -l {} + | awk '$1 > 105 && $2 != \"total\"' prints nothing; reviewer checklist from the skill"
+
+[[acceptance]]
+id = "AC6"
+given = "the PR"
+when = "CI runs"
+then = "ci-ok is green, including no pending (.snap.new, .pending-snap) and no unreferenced snapshots"
+check = "make lint test && cargo insta test --workspace --unreferenced=reject"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 12

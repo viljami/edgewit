@@ -1,0 +1,94 @@
+# Spin-off from the PR #21 review (T-005). Pins merged behavior with unit tests; no production code changes.
+
+id = "T-24"
+issue = 24
+title = "Unit tests for config defaults, precedence, EDGEWIT_CONFIG and ignored non-key variables"
+kind = "tests"
+parent = ""
+depends_on = ["T-005"]
+source = "#24"
+spec_refs = [
+  "spec §6 Configuration (precedence defaults < file < env; keys and defaults; EDGEWIT_CONFIG and EDGEWIT_AUTH_TOKEN)",
+  "spec §7 test layers (unit, mutation)",
+]
+opensearch_refs = [] # Edgewit-only configuration; no OpenSearch behavior involved.
+
+goal = """
+`cargo mutants --in-diff` on PR #21 left four mutants alive in the config module: the writer_memory_mb default,
+EDGEWIT_CONFIG lookup, the filter that skips EDGEWIT_CONFIG / EDGEWIT_AUTH_TOKEN / non-EDGEWIT variables, and the
+nested-key merge that keeps the file's sibling keys. So the spec §6 precedence rule and every default are untested.
+Add cheap unit tests on the pure `config::load(args, env)` (ADR 0003) that pin the current, correct behavior and kill
+those mutants. These tests must pass against `main` with no change under crates/edgewit/src other than the
+`#[cfg(test)] mod tests;` declaration.
+"""
+
+prerequisites = []
+
+interfaces = [
+  "Consumes: `edgewit::config::load`, `Config` and its nested structs (T-005), unchanged.",
+  "Adds crates/edgewit/src/config/tests.rs with `#[cfg(test)] mod tests;` declared in crates/edgewit/src/config.rs (if T-25 or T-26 created it first, append to it). Temp config files via the tempfile dev-dependency already used by crates/edgewit/tests/config.rs.",
+]
+
+builder_notes = [
+  "No builder step: kind = tests. If any AC fails against main, do not weaken it; stop and file an inbox issue with the observed result (a p0 bug in T-005).",
+  "Follow .claude/skills/rust-testing: rstest fixture for the temp dir / config file, #[case] tables named after the AC ids.",
+  "Pass env as explicit iterators; never read or set the real process environment.",
+]
+
+review_focus = [
+  "AC1 asserts every field of Config, not just writer_memory_mb.",
+  "AC5 output: the four mutants named in #24 are reported caught.",
+]
+
+out_of_scope = [
+  "Any production change under crates/edgewit/src (beyond the mod declaration).",
+  "Behavior changes for string-typed env values or empty data_dir (T-26) and secret redaction in errors (T-25).",
+  "Spawning the binary: these are unit tests of load().",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "no config file; env only EDGEWIT_DATA_DIR=/tmp/x"
+when = "config::load([], env)"
+then = """Ok, with every default from spec §6: bind 0.0.0.0:9200, data_dir /tmp/x, index_definitions_dir None,
+writer_memory_mb 50, limits.max_body_bytes 104857600, limits.max_concurrent_streams 100, log.level Info,
+auth.enabled false, auth.token_file None, auth.basic_username "edgewit\""""
+check = "cargo test -p edgewit --lib config::tests::t024_ac1_"
+
+[[acceptance]]
+id = "AC2"
+given = """a config file with `data_dir = \"/tmp/a\"` and `writer_memory_mb = 20`, and, one case each:
+(a) env EDGEWIT_CONFIG=<that path>, no args;
+(b) args --config <that path> and env EDGEWIT_CONFIG=<a second file with data_dir = \"/tmp/b\">"""
+when = "config::load(args, env)"
+then = "Ok; (a) data_dir /tmp/a and writer_memory_mb 20 (the file was read); (b) data_dir /tmp/a (--config wins over EDGEWIT_CONFIG)"
+check = "cargo test -p edgewit --lib config::tests::t024_ac2_"
+
+[[acceptance]]
+id = "AC3"
+given = "no config file; env EDGEWIT_DATA_DIR=/tmp/x plus EDGEWIT_AUTH_TOKEN=test-token, PATH=/usr/bin and HOME=/home/test"
+when = "config::load([], env)"
+then = "Ok (these variables are not unknown-variable errors), data_dir /tmp/x"
+check = "cargo test -p edgewit --lib config::tests::t024_ac3_"
+
+[[acceptance]]
+id = "AC4"
+given = """a config file with data_dir = \"/tmp/a\", writer_memory_mb = 20, [log] level = \"debug\",
+[limits] max_body_bytes = 1000 and max_concurrent_streams = 7; env EDGEWIT_LIMITS__MAX_CONCURRENT_STREAMS=9 and
+EDGEWIT_WRITER_MEMORY_MB=30"""
+when = "config::load([\"--config\", path], env)"
+then = """Ok; limits.max_concurrent_streams 9 and writer_memory_mb 30 (env over file); limits.max_body_bytes 1000
+(the file's sibling key is kept); log.level Debug (file over default); bind 0.0.0.0:9200 (default)"""
+check = "cargo test -p edgewit --lib config::tests::t024_ac4_"
+
+[[acceptance]]
+id = "AC5"
+given = "the tests of AC1–AC4 on main"
+when = "cargo mutants -p edgewit -f crates/edgewit/src/config.rs -f crates/edgewit/src/config/env.rs"
+then = """none of these is MISSED: default_writer_memory_mb -> 0 and -> 1; `==` -> `!=` in env::config_path;
+both `&&` -> `||` in env::apply's filter; delete `!` in env::set"""
+check = "cargo mutants -p edgewit -f crates/edgewit/src/config.rs -f crates/edgewit/src/config/env.rs"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 3
