@@ -1,11 +1,15 @@
 # Task definition. Written by the product owner (or the lead dev for subtasks).
-# Ready gate: every [[acceptance]] has a runnable `check`, and the human agreed to the task.
-# Copy to tasks/T-NNN.toml.
+# Ready gate: every [[acceptance]] has a runnable `check`, and the scope traces to docs/spec.md.
+# Name the file after its GitHub issue: tasks/T-<issue>.toml. State (ready, in progress, done)
+# lives in the issue's labels, set only by the conductor (docs/workflow.md).
 
 id = "T-000"
+issue = 0 # the GitHub issue number
 title = "Short imperative title"
-status = "draft" # draft | needs-split | ready | in-progress | done
+kind = "feature" # feature | refactor | tests | docs
 parent = "" # id of the task this was split from, if any
+depends_on = [] # ids of tasks that must be merged first
+source = "" # where it came from, e.g. "#12" or "spec §5"
 spec_refs = [] # e.g. ["spec §3 D1", "spec §5 bulk"]
 opensearch_refs = [
 ] # OpenSearch doc URLs that define the behavior (source of truth)
@@ -26,5 +30,5 @@ then = "200, result = \"updated\", GET /logs/_doc/1 returns level = warn and all
 check = "cargo test -p edgewit-e2e --test compat ac1_"                                                   # must fail before the build and pass after
 
 [budget]
-max_builder_iterations = 5
-max_files_changed = 8
+max_builder_iterations = 3 # CI fix attempts per round
+max_files_changed = 5

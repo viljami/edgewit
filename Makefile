@@ -1,5 +1,5 @@
 # Local shortcuts. CI runs the same scripts (.github/scripts/), so a green `make check` predicts green CI.
-.PHONY: check lint deny test image e2e oracle roles clean
+.PHONY: check lint deny test image e2e oracle roles clean conductor conductor-status conductor-test
 
 OPENSEARCH_VERSION ?= $(shell grep -m1 "OPENSEARCH_VERSION:" .github/workflows/ci.yml | cut -d '"' -f2)
 export OPENSEARCH_VERSION
@@ -43,3 +43,13 @@ roles:
 
 clean:
 	cargo clean
+
+# The conductor works the GitHub issue queue with the agent roles (docs/workflow.md, "The conductor").
+conductor:
+	python3 .github/scripts/conductor.py run
+
+conductor-status:
+	python3 .github/scripts/conductor.py status
+
+conductor-test:
+	python3 -m unittest discover -s .github/scripts/tests

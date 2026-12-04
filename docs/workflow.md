@@ -1,104 +1,165 @@
-# Edgewit agent workflow ("the factory") — v0.2
+# Edgewit agent workflow ("the factory") — v0.3
 
-Roles build on the [superpowers](https://github.com/obra/superpowers) skills, which are enabled for this project in `.claude/settings.json`. Superpowers supplies the *process*: brainstorm, plan, TDD, review, verify. This repo adds two things on top:
+Roles build on the [superpowers](https://github.com/obra/superpowers) skills, which are enabled for this project in `.claude/settings.json`. Superpowers supplies the *process*: brainstorm, plan, TDD, review, verify. This repo adds three things on top:
 
 - **Role boundaries:** who may edit what. Enforced by a hook and by CI.
 - **CI gates:** proof that does not rely on what an agent says about its own work.
+- **The conductor:** one script that runs the whole cycle over a GitHub issue queue, in small PRs.
 
 ## Principles
 
-1. **Roles share artifacts, never context.** Each role runs as its own Claude Code session and sees only its inputs.
-2. **Proof comes from CI.** A step is done when its gate is green.
-3. **Restrictions are mechanical.** Rules live in `.github/roles.json`, one file read by both the per-agent hook and the CI check.
-4. **Agents never edit the rules.** `.github/`, `.claude/`, `CLAUDE.md`, this file, `deny.toml`, `clippy.toml` and `rust-toolchain.toml` are human-owned.
+1. **Small PRs, small blast radius.** A unit of work is a subtask the lead dev split, never a whole product-owner task. One behavior, a few files, one sitting to review.
+2. **Roles share artifacts, never context.** Each role runs as its own Claude Code session and sees only its inputs.
+3. **Proof comes from CI.** A step is done when its gate is green.
+4. **Nothing gets lost.** Anything outside a PR's scope becomes an inbox issue, not a bigger PR.
+5. **Restrictions are mechanical.** Path rules live in `.github/roles.json`, one file read by both the per-agent hook and the CI check.
+6. **Agents never edit the rules.** `.github/`, `.claude/`, `CLAUDE.md`, this file, `deny.toml`, `clippy.toml` and `rust-toolchain.toml` are human-owned.
 
 ## Pipeline
 
+```
+inbox issue ──► product owner (triage) ──► ready ─────────────────────────────┐
+                        │                                                     ▼
+                        └─► needs-split ──► lead dev (split) ──► ready ──► test writer ──► builder ──► CI ──► reviewer
+                                                                              ▲                                 │
+                                                       changes (max 2 rounds) └─────────────────────────────────┤
+                                                                                                                ▼
+                                                                              merge (conductor) ◄── verdict: merge
+```
+
 | # | Step | Role (`.claude/agents/`) | Superpowers skill | Input | Output | Gate (proof) |
 |---|------|------|---|---|---|---|
-| 1 | Shape | `product-owner` | `brainstorming` | Human, spec, OpenSearch docs | `tasks/T-NNN.toml` | **Ready**: every criterion has a runnable `check`; the human agreed |
-| 2 | Split | `lead-dev` | `writing-plans` | Task, spec, architecture | Subtasks, ADRs | Each subtask passes Ready and fits its budget |
-| 3 | Specify | `test-writer` (RED) | `test-driven-development`, `rust-testing` | Task only | Draft PR with failing tests | **roles** (test paths only); **red-gate** (tests fail before implementation); **oracle** (compat tests pass on real OpenSearch) |
-| 4 | Build | `builder` | `test-driven-development` (GREEN), `verification-before-completion` | Task + PR branch | Implementation commits | **roles** (no test paths); **lint**, **deny**, **test** (amd64 + arm64), **image** (e2e on both architectures, size) |
-| 5 | Attack | `red-team` | `systematic-debugging` | Task, diff, CI | Findings as proposed tests, each labeled `fix` or `harden`, and surviving mutants | `fix` → another round of steps 3–4 in the same PR; `harden` → step 6; out of scope → new task |
-| 6 | Harden | `test-writer` (HARDEN) | `test-driven-development`, `rust-testing` | Task, diff, red-team report | Passing tests at the end of the PR (or a follow-up PR): unit tests per module, tests that kill surviving mutants | Must be green; no red gate |
-| 7 | Review | `reviewer` | `requesting-code-review` | Task, diff, CI, red-team report | PR review comment with a verdict | Comment-only, for now |
-| 8 | Merge | Human | `finishing-a-development-branch` | Approved PR | Squash-merge into `factory` | CODEOWNERS approval + all gates |
+| 1 | Triage | `product-owner` | `brainstorming` (interview only) | Inbox issues, spec, OpenSearch docs | Decisions; specs `tasks/T-<issue>.toml` | Every criterion has a runnable `check`; scope traces to the spec |
+| 2 | Split | `lead-dev` | `writing-plans` | Task, spec, architecture | One issue + spec per subtask; ADRs | Each subtask is small (see `lead-dev.md`) |
+| 3 | Specify | `test-writer` | `test-driven-development`, `rust-testing` | Task only | Failing tests | **roles** (test paths only); **red-gate**; **oracle** |
+| 4 | Build | `builder` | `test-driven-development` (GREEN), `verification-before-completion` | Task + branch | Implementation commits | **roles** (no test paths); **lint**, **deny**, **test** (amd64 + arm64), **image** (e2e, size) |
+| 5 | Review | `reviewer` | `requesting-code-review`, `systematic-debugging` | Task, diff, CI | Review comment; verdict | Comment-only; the conductor acts on the verdict |
+| 6 | Merge | conductor | — | Approved, green PR | Squash-merge into `main` | `ci-ok` + CODEOWNERS (see below) |
 
-Each task runs on one branch and in one PR. The test writer opens the PR as a draft; the builder pushes to the same branch.
+The reviewer also does what the red team used to: it attacks the PR (durability, OpenSearch divergence, input edges, resource limits, `cargo mutants --in-diff`) and turns confirmed findings into change requests or inbox issues.
 
-**Rounds.** A PR is a sequence of rounds: test-writer commits, then builder commits, repeated as needed. Round 1 implements the task. Each red-team `fix` finding starts a new round: the test writer adds failing tests, then the builder fixes the code. The builder can never touch test paths, so every round's tests are locked when it builds.
+**Rounds.** A PR is a sequence of rounds. Round 1 implements the task. When the reviewer asks for changes, each request goes to one owner: a missing or wrong test to the test writer (then the builder makes it pass), a code-only change straight to the builder. After **two** change rounds the conductor stops and asks the human: "can not finish".
 
-**Red gate, per round.** For each round, CI checks out the round's last test-writer commit: the new tests plus the code from before the round. It builds the image there and runs every test, e2e included, against it. At least one test must fail; otherwise that round's tests catch nothing.
-
-**Red gate per test.** In each round, every test function added in the round must FAIL at the round's last test-writer commit. The full suite runs with `--no-fail-fast`, so one failing binary cannot hide a new test that passes. The result table is in the CI job summary. Round 1 often does not compile yet, because the API is new. That counts as red, but it cannot be verified per test; the oracle covers the compat tests.
-
-**Harden.** Test-writer commits with no builder commit after them (at the end of a PR, or in a test-only PR) are hardening or refactoring. They have no red gate; they only have to be green.
+**Red gate, per round.** For each round, CI checks out the round's last test-writer commit: the new tests plus the code from before the round. It builds the image there and runs every test, e2e included, against it. Every test function added in the round must fail; otherwise that round's tests catch nothing. The full suite runs with `--no-fail-fast`, and the result table is in the CI job summary. Round 1 often does not compile yet, because the API is new. That counts as red, but it cannot be verified per test; the oracle covers the compat tests. Test-writer commits with no builder commit after them (pinning tests, killed mutants, `kind = "tests"`) have no red gate; they only have to be green.
 
 Test conventions (rstest, insta snapshots, where an expected snapshot may come from) are in the project skill `.claude/skills/rust-testing/SKILL.md`. The test writer and the reviewer load it.
 
-## Running a role
+Task kinds decide the steps:
 
-Each role is a separate, fresh session started from the repo root, so no context is shared:
+| `kind` | Steps | Gates |
+|---|---|---|
+| `feature` | test writer, builder, reviewer | red gate per round |
+| `refactor` | builder, reviewer | structural `check`; existing tests stay green |
+| `tests` | test writer, reviewer | green |
+| `docs` | lead dev, reviewer | green |
+
+## The queue: GitHub issues
+
+Every piece of work is a GitHub issue. Its **state** is its label; its **spec** is `tasks/T-<issue>.toml` on `main` (field `issue = N` links the two; older tasks keep their ids, such as `T-003`).
+
+| Label | Meaning | Set by |
+|---|---|---|
+| *(no state label)* | **Inbox**: new, unsorted | anyone; agents open these |
+| `state:ready` | Spec on `main`, small, may be built | conductor, after triage or split |
+| `state:needs-split` | Prioritized but too big | conductor, after triage or a `too-big` stop |
+| `state:in-progress` | The conductor is on it | conductor |
+| `state:needs-human` | Waiting for you. Answer in the issue, then **remove the label**: it goes back to triage | conductor |
+| `state:epic` | Split into subtasks; closed automatically when they are all merged | conductor |
+| `p0` / `p1` / `p2` | Priority: bugs and blockers first, then the current milestone, then improvements | conductor, from the product owner's decision |
+| `high-risk` | Never auto-merged | you or the conductor (reviewer's call) |
+| `po-clarified` | The product owner already tried to clarify it once; next time it goes to you | conductor |
+
+**Only the conductor changes labels, closes issues and merges.** The hook blocks agents from doing any of it.
+
+Issues fit parallel work: each task runs on its own branch (`task/<id>`) in its own worktree, the claim is a label, and new spec files never collide because they are named after their issue number. Today the conductor runs one item at a time; running several conductors in parallel needs only an atomic claim (an assignee check), not a new design.
+
+### Spin-off issues
+
+Any role that notices something outside its task (a bug elsewhere, a refactor, a missing test, a wrong doc) files an inbox issue instead of widening its PR:
+
+1. Search first: `gh issue list --state all --search "<keywords>"`. If it exists, add a comment there instead.
+2. `gh issue create --title "<what is wrong, in one line>" --body "<where (file:line), evidence, why it matters>\n\nFiled-By: <role> (PR #N)"`. **No labels**: the product owner triages.
+3. At most **3** new issues per run. Pick the ones that matter.
+
+## The conductor
+
+`.github/scripts/conductor.py` (human-owned) runs the cycle until the queue is empty, the budget is spent, or every remaining item needs you:
+
+1. **Triage first.** If the inbox has issues, the product owner triages them all in one run (headless: it never waits for you). Its specs go to `main` in a small planning PR, which the conductor merges when CI is green. Triage runs before any build, so a small `p0` bug jumps the queue.
+2. **Build the next ready task**: highest priority, then lowest issue number, skipping tasks whose `depends_on` are not merged. Steps by `kind`; the conductor pushes, opens the PR (`Closes #N`), waits for `ci-ok`, and gives red CI back to the last role (up to `max_builder_iterations` times).
+3. **Review.** `merge`: the conductor merges if the PR is not `high-risk` and changes at most **300** non-test lines (tests, specs, docs and `Cargo.lock` do not count); otherwise it asks you. `changes`: a new round, at most two. `human`: it asks you.
+4. **Split** the highest-priority `needs-split` task when nothing is ready. The lead dev opens one issue per subtask and writes their specs; the conductor marks them ready and the parent `state:epic`.
+5. **Stop** when there is nothing left to do, or before starting an item the budget may not cover. It then posts a digest in the "Conductor digest" issue and mentions you: what merged, what needs you, what it spent. That mention is your "what next?".
+
+Stops by agents are routed, not dropped: `too-big` → lead dev; `spec-ambiguous` → back to triage once, then you; `test-suspect`, `env-or-infra`, `budget-exhausted` → you. One stuck item never stops the queue: the conductor moves on to the next one. An item interrupted by a usage limit stays `state:in-progress`; the next run resumes its PR at the review step.
 
 ```bash
-claude --agent product-owner            # interactive: shape a new task with you
-claude --agent lead-dev "Split tasks/T-007.toml"
+make conductor-status                      # the queue and the next action; changes nothing
+make conductor                             # run (defaults: 5 items, 50 USD)
+python3 .github/scripts/conductor.py run --max-items 10 --max-usd 80
+make conductor-test                        # unit tests of the conductor and the hook
+```
+
+| Setting (environment) | Default | |
+|---|---|---|
+| `CONDUCTOR_MAX_ITEMS`, `CONDUCTOR_MAX_USD` | 5, 50 | Run budget. The conductor stops between items, never in the middle of one on purpose |
+| `CONDUCTOR_MAX_CHANGE_ROUNDS` | 2 | Review rounds before "can not finish" |
+| `CONDUCTOR_MAX_DIFF_LINES` | 300 | Size tripwire for auto-merge |
+| `CONDUCTOR_HOME` | `../edgewit-conductor` | Worktrees and agent transcripts (`logs/`) |
+| `CONDUCTOR_CLAUDE_FLAGS` | `--permission-mode acceptEdits --allowedTools=Bash,WebFetch,WebSearch,Skill,Agent` | How headless agents run |
+
+**Where to run it.** Headless agents cannot answer permission prompts, so they run with shell access; the role hook still blocks edits outside the role and the dangerous commands listed below. Run the conductor in a container, VM or devcontainer with a GitHub token for this repository only, not on a machine with other credentials. It needs `git`, `gh` (authenticated), `claude`, Rust, Docker and Python 3.11+.
+
+### Conductor protocol
+
+When the prompt starts with `[conductor]`, a role ends its final message with one fenced block that the conductor parses. Without it, the conductor treats the run as `blocked` (`env-or-infra`).
+
+````
+```conductor
+{"status": "done"}
+```
+````
+
+| Role | `status: done` adds |
+|---|---|
+| test writer, builder | nothing |
+| reviewer | `"verdict": "merge" \| "changes" \| "human"`, `"high_risk": bool`, `"changes": [{"owner": "test-writer" \| "builder" \| "lead-dev", "item": "..."}]`, `"details"` |
+| product owner (triage) | `"decisions": [{"issue": N, "action": "ready" \| "needs-split" \| "close" \| "needs-human", "priority": "p0" \| "p1" \| "p2", "note": "..."}]` |
+| lead dev (split) | `"subtasks": [N, ...]` in build order; empty when already small |
+
+To stop: `{"status": "blocked", "reason": "<reason>", "details": "<what was tried, what is needed>"}` with a reason from the table below.
+
+## Running a role by hand
+
+Each role still works as a separate, fresh session from the repo root:
+
+```bash
+claude --agent product-owner                       # interview: shape a new task with you
+claude --agent lead-dev "Split tasks/T-001.toml"
 claude --agent test-writer "RED for tasks/T-007.toml"
 claude --agent builder "Build tasks/T-007.toml on PR #12"
-claude --agent red-team "Attack PR #12"
-claude --agent test-writer "RED round 2 on PR #12: red-team fix findings F1, F2"
-claude --agent builder "Build round 2 on PR #12"
-claude --agent test-writer "HARDEN PR #12: red-team harden findings"
 claude --agent reviewer "Review PR #12"
 ```
 
-Use a separate git worktree per task (`superpowers:using-git-worktrees`) when several tasks run at once. Later, a conductor script can chain these steps, and it will pass only artifacts between them.
-
-## Follow-ups from review
-
-The reviewer ends every review with a **Follow-ups** table: number, blocking or not, owner role, item, suggested home. The table is how review feedback becomes work:
-
-| Item | What happens |
-|---|---|
-| Blocking, owner test writer or builder | A new round in the same PR |
-| Blocking, owner lead dev or product owner | A docs or task commit in the same PR (their paths only) |
-| Non-blocking | The product owner turns it into tasks: `claude --agent product-owner "Follow-ups from PR #N"` |
-
-Task kinds decide the pipeline for a task:
-
-| `kind` | Roles | Gates |
-|---|---|---|
-| `feature` | test writer (RED), then builder | red gate per round |
-| `refactor` | builder only | structural `check`; existing tests stay green |
-| `tests` | test writer only | green |
-| `docs` | lead dev or product owner | green |
-
 ## Escape hatches (structured give-up)
 
-Any role can stop by posting this on the PR, or telling the human in an interactive session:
-
-```
-status: blocked
-reason: <spec-ambiguous | test-suspect | too-big | env-or-infra | budget-exhausted>
-details: <what was tried, what is needed>
-```
+Any role can stop with `status: blocked` and one of these reasons:
 
 | Reason | Routed to |
 |---|---|
-| `spec-ambiguous` | Product owner, then the human |
-| `test-suspect` | Test writer and product owner. **The builder never edits a test.** |
+| `spec-ambiguous` | Product owner (back to triage), then the human |
+| `test-suspect` | The human, with the evidence. **The builder never edits a test.** |
 | `too-big` | Lead dev, to split the task |
 | `env-or-infra` | Human |
 | `budget-exhausted` | Human, with the attempt log |
 
-**Superpowers overrides.** `subagent-driven-development` tells its orchestrator to make "rulings, not stalls" on ambiguity. Here, spec ambiguity is never ruled on by an agent: it goes back through the routes above.
+**Superpowers overrides.** `subagent-driven-development` tells its orchestrator to make "rulings, not stalls" on ambiguity. Here, spec ambiguity is never ruled on by a builder or test writer: it goes back through the routes above. The product owner may decide in triage, within the spec.
 
 ## Enforcement layers
 
 | Layer | What it stops | Where |
 |---|---|---|
-| Per-agent `PreToolUse` hook | Edits outside the role's paths; commits without an `Agent-Role` trailer; force pushes, merges, label changes, `git config`, `--no-verify` | `.claude/agents/*.md` → `.github/scripts/roles.py hook` |
+| Per-agent `PreToolUse` hook | Edits outside the role's paths; commits without an `Agent-Role` trailer; force pushes, merges, label and issue-state changes, labeled issues, GitHub API writes, `git config`, `--no-verify` | `.claude/agents/*.md` → `.github/scripts/roles.py hook` |
 | CI `roles` job | The same path rules for every commit in the PR, using the policy from the **base** branch, so a PR cannot loosen its own rules. Also: test-writer commits before builder commits | `.github/scripts/roles.py ci` |
 | Hook + CI `roles`: `secret_paths` | Any role creating secret-looking files: `.env*`, keys, certificates, cloud credentials | `.github/roles.json` |
 | CI `secrets` (gitleaks) | Secrets inside any file, in every pushed commit. Manual runs scan the full history | `ci.yml` |
@@ -113,10 +174,14 @@ details: <what was tried, what is needed>
 | CI `deny` | Shipped code: jemalloc, licenses, advisories. All code including tests: crates.io sources only. Dev-dependency advisories do not block, because tests are never released | `deny.toml`, `check-sources.sh` |
 | CI `lint` | Clippy pedantic, fmt, 500-line limit, lint suppressions (flags passed explicitly, so `Cargo.toml` cannot weaken them) | `.github/scripts/lint.sh` |
 | CI `image` size gate | More than 10 % growth without a maintainer's `size-increase-approved` label. The script checks that the label was applied by an admin or maintainer | `.github/scripts/size-gate.sh` |
-| CODEOWNERS + branch protection | Merging without a human | GitHub settings (below) |
+| CODEOWNERS + branch protection | Merging without a human, for every PR that touches a human-owned path | `.github/CODEOWNERS`, GitHub settings (below) |
+| Conductor merge rules | Auto-merging `high-risk` PRs, PRs over the size tripwire, or PRs without a reviewer `merge` verdict and green `ci-ok` | `.github/scripts/conductor.py` |
+
 
 ### Known gaps (to close as the factory matures)
 
+- **One identity.** The conductor merges with your GitHub token, so its merges look like yours. Fix: a bot account with Write permission for the conductor.
+- **Headless shell access.** The hook is the only thing between a headless agent and the shell. Run the conductor in a sandbox (see "Where to run it").
 - **Bash can write files.** The hook cannot see file writes made by shell commands. The CI `roles` job is the backstop.
 - **Trailers are self-declared.** An agent commit without a trailer looks human to CI, and the hook blocks it at commit time, but CI cannot tell. Fix: give each role its own GitHub bot identity and check the commit author, not the trailer.
 - **Compile errors count as red.** A test that only fails to compile also passes the red gate. The reviewer checks that the failure was for the right reason.
@@ -128,12 +193,12 @@ details: <what was tried, what is needed>
 
 ## GitHub settings (human, one time)
 
-Apply these to both `factory` and `main`, under Settings → Rules → Rulesets:
+Apply these to `main`, under Settings → Rules → Rulesets:
 
-- Require a pull request before merging, with **1 approval** and **review from Code Owners**. Dismiss stale approvals when new commits are pushed.
+- Require a pull request before merging, with **0 required approvals** and **review from Code Owners**. With `.github/CODEOWNERS`, a PR that only touches agent-built paths (`crates/`, `tasks/`, `Cargo.lock`, `docs/architecture.md`, `docs/adr/`) merges without you; any PR touching another path needs your approval. Dismiss stale approvals when new commits are pushed.
 - Require **one** status check: `ci-ok`. It fails if any gate failed or was cancelled, and treats gates the path filter skipped as passed. Requiring the individual jobs does not work with path filtering: a skipped matrix job reports a different check name, so the requirement would wait forever.
 - Block force pushes and deletions. Require linear history (squash merge).
-- Create the label `size-increase-approved`.
+- Labels and issues: run `python3 .github/scripts/conductor.py setup` once. It creates the state and priority labels and the "Conductor digest" issue, opens an issue for every existing task, and opens a PR that links each spec to its issue. Pass `--done T-002 ...` for tasks that are already merged. Also create the label `size-increase-approved`.
 - Settings → Advanced Security: turn on **Secret scanning** and **Push protection**.
 - `ci-ok` covers `secrets` too, so docs-only PRs merge after the secret scan and role check, without a build.
 - **If a secret is ever committed:** rotate it first. A pushed secret is compromised even after the history is rewritten. Only then remove it from history.
@@ -141,9 +206,9 @@ Apply these to both `factory` and `main`, under Settings → Rules → Rulesets:
 
 ## Rollout
 
-0. **CI on `factory`, roles, CODEOWNERS.** ✅ This commit.
-1. The human writes tasks; the test writer and builder agents run against locked tests.
-2. Add the product owner interview with the Ready gate.
-3. Add the lead dev for splitting, and ADRs.
-4. Add the red team and HARDEN, with mutation testing.
-5. Reviewer: comment-only. After it has agreed with the human on 20 PRs in a row, grant approval: give its bot account review rights and narrow CODEOWNERS to the human-only paths.
+0. CI, roles, CODEOWNERS. ✅
+1. Test writer and builder against locked tests. ✅ (T-002)
+2. Product owner, lead dev, red team and reviewer by hand. ✅ (T-002; the red team is now part of the reviewer)
+3. **The conductor** (this version): issue queue, triage without the human, small PRs, auto-merge of agent-built paths.
+4. A bot identity for the conductor; then parallel conductors with an atomic claim.
+5. Reviewer approval rights: once the reviewer's verdict has matched yours on 20 PRs in a row, narrow CODEOWNERS further.

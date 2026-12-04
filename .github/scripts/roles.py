@@ -31,8 +31,14 @@ FORBIDDEN_COMMANDS = [
     (r"\bgit\s+push\b.*\s(--force|-f)\b", "force push"),
     (r"--no-verify\b", "skipping git hooks"),
     (r"\bgit\s+config\b", "changing git config"),
-    (r"\bgh\s+pr\s+merge\b", "merging pull requests"),
+    (r"\bgh\s+pr\s+(merge|close|reopen|ready)\b", "merging, closing or readying pull requests (the conductor does)"),
     (r"\bgh\s+(label\b|pr\s+edit\b.*--(add|remove)-label|api\b.*/labels)", "changing labels"),
+    # Agents may open inbox issues (`gh issue create` with a title and body) and comment, nothing more:
+    # issue state, labels and priority belong to the conductor and the product owner's decisions.
+    (r"\bgh\s+issue\s+(edit|close|reopen|delete|transfer|lock|unlock|pin|unpin|develop)\b", "changing issues (the conductor owns issue state)"),
+    (r"\bgh\s+issue\s+create\b.*\s(--label|-l|--assignee|-a|--milestone|-m|--project|-p)\b", "labels or assignment on new issues (inbox issues are plain)"),
+    (r"\bgh\s+api\b.*\s(-X|--method)[\s=]*(POST|PATCH|PUT|DELETE)\b", "writing through the GitHub API"),
+    (r"\bgh\s+api\b.*\s(-f|-F|--field|--raw-field|--input)\b", "writing through the GitHub API"),
     (r"\bdocker\b.*--privileged", "privileged containers"),
     (r"\bdocker\b.*(-v|--volume)[\s=]+/:", "mounting the host root into a container"),
     (r"docker\.sock", "exposing the docker socket"),

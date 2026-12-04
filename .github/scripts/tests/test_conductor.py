@@ -1,0 +1,314 @@
+"""Tests for the conductor's pipeline logic, with fake GitHub, git and agents.
+
+Run: python3 -m unittest discover -s .github/scripts/tests
+"""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import conductor as c  # noqa: E402
+from conductor_io import AgentResult, GitHubError, OutOfTokens, parse_block  # noqa: E402
+
+
+class FakeGitHub:
+    def __init__(self, issues: dict[int, set[str]], ci: list[str] | None = None, merge_error: str = "") -> None:
+        self.issues = {n: {"number": n, "title": f"issue {n}", "labels": set(ls), "open": True} for n, ls in issues.items()}
+        self.comments: list[tuple[int, str]] = []
+        self.prs: dict[str, dict] = {}
+        self.merged: list[int] = []
+        self.closed_prs: list[int] = []
+        self.ci = ci or []
+        self.merge_error = merge_error
+        self.files = [{"filename": "crates/edgewit/src/x.rs", "additions": 40, "deletions": 2}]
+
+    def _view(self, i: dict) -> dict:
+        return {"number": i["number"], "title": i["title"], "labels": [{"name": n} for n in sorted(i["labels"])]}
+
+    def open_issues(self):
+        return [self._view(i) for i in self.issues.values() if i["open"]]
+
+    def create_issue(self, title, body, labels):
+        n = max(self.issues, default=0) + 1
+        self.issues[n] = {"number": n, "title": title, "labels": set(labels), "open": True}
+        return n
+
+    def add_labels(self, n, labels):
+        self.issues[n]["labels"] |= set(labels)
+
+    def remove_label(self, n, label):
+        self.issues[n]["labels"].discard(label)
+
+    def comment(self, n, body):
+        self.comments.append((n, body))
+
+    def close_issue(self, n, reason="completed"):
+        self.issues[n]["open"] = False
+
+    def find_pr(self, branch):
+        return self.prs.get(branch)
+
+    def create_pr(self, branch, title, body):
+        pr = {"number": 100 + len(self.prs), "html_url": f"https://pr/{branch}", "head": {"ref": branch}}
+        self.prs[branch] = pr
+        return pr
+
+    def pr_files(self, n):
+        return self.files
+
+    def merge_pr(self, n, title):
+        if self.merge_error:
+            raise GitHubError(self.merge_error)
+        self.merged.append(n)
+
+    def close_pr(self, n):
+        self.closed_prs.append(n)
+
+    def delete_branch(self, branch):
+        pass
+
+    def wait_ci(self, sha):
+        return (self.ci.pop(0) if self.ci else "success"), "https://ci"
+
+    def failed_checks(self, sha):
+        return "- test: https://ci/test"
+
+
+class FakeGit:
+    def __init__(self, tasks: dict[str, dict]) -> None:
+        self.specs = tasks
+        self.heads: dict[Path, int] = {}
+
+    def __call__(self, *args, cwd=None):
+        return "main-sha\n" if args == ("rev-parse", "origin/main") else ""
+
+    def fetch(self):
+        pass
+
+    def tasks(self):
+        return {k: dict(v, path=f"tasks/{k}.toml") for k, v in self.specs.items()}
+
+    def worktree(self, branch, existing):
+        path = Path("/wt") / branch
+        self.heads[path] = 1 if existing else 0
+        return path
+
+    def remove_worktree(self, path):
+        pass
+
+    def head(self, path):
+        return "main-sha" if self.heads[path] == 0 else f"sha-{self.heads[path]}"
+
+    def push(self, path, branch):
+        pass
+
+    def commit(self, path):
+        self.heads[path] += 1
+
+
+class FakeAgent:
+    """Answers each role from a script: a list of (block, commits) per role, in call order."""
+
+    def __init__(self, git: FakeGit, script: dict[str, list]) -> None:
+        self.git, self.script, self.calls = git, script, []
+
+    def __call__(self, role, prompt, cwd):
+        self.calls.append((role, prompt))
+        answers = self.script.get(role, [])
+        block, commits = answers.pop(0) if answers else ({"status": "done"}, role != "reviewer")
+        if block == "out-of-tokens":
+            raise OutOfTokens("usage limit")
+        if commits:
+            self.git.commit(cwd)
+        return AgentResult(block, 1.0, "")
+
+
+DONE = {"status": "done"}
+MERGE = {"status": "done", "verdict": "merge"}
+
+
+def make(issues, tasks, script, **gh_kwargs):
+    gh, git = FakeGitHub(issues, **gh_kwargs), FakeGit(tasks)
+    agent = FakeAgent(git, script)
+    return c.Conductor(gh, git, agent, c.Budget(max_items=10, max_usd=100), "human"), gh, agent
+
+
+def roles(agent):
+    return [role for role, _ in agent.calls]
+
+
+class BuildTests(unittest.TestCase):
+    def test_feature_runs_test_writer_builder_reviewer_then_merges(self):
+        cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1}}, {"reviewer": [(MERGE, False)]})
+        cond.run()
+        self.assertEqual(roles(agent), ["test-writer", "builder", "reviewer"])
+        self.assertEqual(gh.merged, [100])
+        self.assertFalse(gh.issues[1]["open"])
+
+    def test_refactor_skips_the_test_writer(self):
+        cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1, "kind": "refactor"}},
+                               {"reviewer": [(MERGE, False)]})
+        cond.run()
+        self.assertEqual(roles(agent), ["builder", "reviewer"])
+
+    def test_two_change_rounds_then_can_not_finish(self):
+        changes = ({"status": "done", "verdict": "changes", "changes": [{"owner": "builder", "item": "x"}]}, False)
+        cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1}}, {"reviewer": [changes] * 3})
+        cond.run()
+        self.assertEqual(roles(agent), ["test-writer", "builder", "reviewer", "builder", "reviewer", "builder", "reviewer"])
+        self.assertIn(c.HUMAN, gh.issues[1]["labels"])
+        self.assertTrue(any("can not finish" in body for _, body in gh.comments))
+        self.assertEqual(gh.merged, [])
+
+    def test_test_writer_requests_start_the_round_at_the_test_writer(self):
+        changes = ({"status": "done", "verdict": "changes", "changes": [{"owner": "test-writer", "item": "edge"}]}, False)
+        cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1}}, {"reviewer": [changes, (MERGE, False)]})
+        cond.run()
+        self.assertEqual(roles(agent), ["test-writer", "builder", "reviewer", "test-writer", "builder", "reviewer"])
+        self.assertIn("- edge", agent.calls[3][1])
+
+    def test_red_ci_goes_back_to_the_builder_with_the_failing_jobs(self):
+        cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1}}, {"reviewer": [(MERGE, False)]},
+                               ci=["failure", "success"])
+        cond.run()
+        self.assertEqual(roles(agent), ["test-writer", "builder", "builder", "reviewer"])
+        self.assertIn("CI failed", agent.calls[2][1])
+
+    def test_ci_that_stays_red_escalates(self):
+        cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1, "budget": {"max_builder_iterations": 1}}},
+                               {}, ci=["failure", "failure"])
+        cond.run()
+        self.assertIn(c.HUMAN, gh.issues[1]["labels"])
+        self.assertNotIn("reviewer", roles(agent))
+
+    def test_too_big_goes_to_the_lead_dev(self):
+        blocked = ({"status": "blocked", "reason": "too-big", "details": "3 modules"}, False)
+        cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1}},
+                               {"builder": [blocked], "lead-dev": [({"status": "blocked", "reason": "x"}, False)]})
+        cond.run()
+        self.assertEqual(roles(agent)[:2], ["test-writer", "builder"])
+        self.assertIn("lead-dev", roles(agent))
+        self.assertEqual(gh.closed_prs, [100])
+
+    def test_unclear_spec_goes_back_to_triage_once(self):
+        blocked = ({"status": "blocked", "reason": "spec-ambiguous", "details": "which status?"}, False)
+        cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1}},
+                               {"test-writer": [blocked], "product-owner": [({"status": "done", "decisions": []}, False)]})
+        cond.run()
+        self.assertIn(c.CLARIFIED, gh.issues[1]["labels"])
+        self.assertIn("product-owner", roles(agent))
+
+    def test_oversized_diff_is_not_auto_merged(self):
+        cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1}}, {"reviewer": [(MERGE, False)]})
+        gh.files = [{"filename": "crates/edgewit/src/a.rs", "additions": 400, "deletions": 0},
+                    {"filename": "crates/edgewit/tests/a.rs", "additions": 900, "deletions": 0}]
+        cond.run()
+        self.assertEqual(gh.merged, [])
+        self.assertIn(c.HUMAN, gh.issues[1]["labels"])
+
+    def test_high_risk_is_not_auto_merged(self):
+        cond, gh, agent = make({1: {c.READY, c.HIGH_RISK}}, {"T-1": {"id": "T-1", "issue": 1}}, {"reviewer": [(MERGE, False)]})
+        cond.run()
+        self.assertEqual(gh.merged, [])
+
+    def test_refused_merge_escalates_instead_of_crashing(self):
+        cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1}}, {"reviewer": [(MERGE, False)]},
+                               merge_error="405 code owner review required")
+        cond.run()
+        self.assertIn(c.HUMAN, gh.issues[1]["labels"])
+
+    def test_dependencies_and_priority_pick_the_order(self):
+        tasks = {"T-1": {"id": "T-1", "issue": 1, "depends_on": ["T-2"]}, "T-2": {"id": "T-2", "issue": 2},
+                 "T-3": {"id": "T-3", "issue": 3}}
+        cond, gh, _ = make({1: {c.READY, "p0"}, 2: {c.READY, "p2"}, 3: {c.READY, "p1"}}, tasks, {})
+        issue, _ = cond.next_ready(gh.open_issues(), cond.git.tasks())
+        self.assertEqual(issue["number"], 3)  # #1 waits for T-2; #3 outranks #2
+
+    def test_interrupted_item_resumes_at_review(self):
+        cond, gh, agent = make({1: {c.PROGRESS}}, {"T-1": {"id": "T-1", "issue": 1}}, {"reviewer": [(MERGE, False)]})
+        gh.prs["task/T-1"] = {"number": 7, "html_url": "https://pr/7", "head": {"ref": "task/T-1"}}
+        cond.run()
+        self.assertEqual(roles(agent), ["reviewer"])
+        self.assertEqual(gh.merged, [7])
+
+    def test_epic_closes_with_its_last_subtask(self):
+        tasks = {"T-1": {"id": "T-1", "issue": 1}, "T-2": {"id": "T-2", "issue": 2, "parent": "T-1"}}
+        cond, gh, _ = make({1: {c.EPIC}, 2: {c.READY}}, tasks, {"reviewer": [(MERGE, False)]})
+        cond.run()
+        self.assertFalse(gh.issues[1]["open"])
+
+
+class LoopTests(unittest.TestCase):
+    def test_inbox_is_triaged_before_ready_work(self):
+        decisions = {"status": "done", "decisions": [{"issue": 2, "action": "close", "note": "duplicate of #1"}]}
+        cond, gh, agent = make({1: {c.READY}, 2: set()}, {"T-1": {"id": "T-1", "issue": 1}},
+                               {"product-owner": [(decisions, False)], "reviewer": [(MERGE, False)]})
+        cond.run()
+        self.assertEqual(roles(agent)[0], "product-owner")
+        self.assertFalse(gh.issues[2]["open"])
+        self.assertEqual(gh.merged, [100])
+
+    def test_triage_marks_ready_and_prioritizes(self):
+        decisions = {"status": "done", "decisions": [{"issue": 1, "action": "ready", "priority": "p0"}]}
+        cond, gh, agent = make({1: set()}, {"T-1": {"id": "T-1", "issue": 1}},
+                               {"product-owner": [(decisions, True)], "reviewer": [(MERGE, False)]})
+        cond.run()
+        self.assertEqual(gh.merged, [100, 101])  # the plan PR, then the task PR
+
+    def test_triage_question_goes_to_the_human(self):
+        decisions = {"status": "done", "decisions": [{"issue": 1, "action": "needs-human", "note": "which version?"}]}
+        cond, gh, _ = make({1: set()}, {}, {"product-owner": [(decisions, False)]})
+        cond.run()
+        self.assertIn(c.HUMAN, gh.issues[1]["labels"])
+        self.assertTrue(any("which version?" in body for _, body in gh.comments))
+
+    def test_split_labels_the_subtasks_and_makes_an_epic(self):
+        tasks = {"T-1": {"id": "T-1", "issue": 1}}
+        cond, gh, agent = make({1: {c.SPLIT, "p0"}, 2: {c.EPIC}, 3: {c.EPIC}}, tasks,
+                               {"lead-dev": [({"status": "done", "subtasks": [2, 3]}, True)]})
+        cond.budget.max_items = 0  # stop after planning
+        cond.split(gh.open_issues()[0], cond.git.tasks())
+        self.assertEqual(gh.issues[1]["labels"], {c.EPIC, "p0"})
+        self.assertTrue({c.READY, "p0"} <= gh.issues[2]["labels"])
+
+    def test_budget_stops_between_items(self):
+        tasks = {"T-1": {"id": "T-1", "issue": 1}, "T-2": {"id": "T-2", "issue": 2}}
+        cond, gh, agent = make({1: {c.READY}, 2: {c.READY}}, tasks, {"reviewer": [(MERGE, False)] * 2})
+        cond.budget.max_items = 1
+        reason = cond.run()
+        self.assertEqual(gh.merged, [100])
+        self.assertIn("item limit", reason)
+
+    def test_usage_limit_stops_cleanly_and_posts_a_digest(self):
+        cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1}}, {"test-writer": [("out-of-tokens", False)]})
+        reason = cond.run()
+        self.assertIn("usage limit", reason)
+        self.assertTrue(any("conductor run finished" in body for _, body in gh.comments))
+
+    def test_empty_queue_asks_the_human(self):
+        cond, gh, _ = make({}, {}, {})
+        self.assertEqual(cond.run(), "queue empty")
+        self.assertTrue(any("@human" in body and "What next?" in body for _, body in gh.comments))
+
+
+class HelperTests(unittest.TestCase):
+    def test_counted_lines_skip_tests_specs_docs_and_lockfile(self):
+        files = [{"filename": f, "additions": 10, "deletions": 0} for f in
+                 ["crates/edgewit/src/a.rs", "crates/edgewit/src/a/tests.rs", "crates/edgewit-e2e/tests/x.rs",
+                  "tasks/T-9.toml", "docs/adr/0005.md", "Cargo.lock"]]
+        self.assertEqual(c.counted_lines(files), 10)
+
+    def test_parse_block_takes_the_last_block(self):
+        text = 'x\n```conductor\n{"status": "blocked"}\n```\nthen\n```conductor\n{"status": "done"}\n```\n'
+        self.assertEqual(parse_block(text), {"status": "done"})
+
+    def test_missing_block_is_blocked(self):
+        self.assertEqual(parse_block("all done!")["status"], "blocked")
+
+
+if __name__ == "__main__":
+    unittest.main()

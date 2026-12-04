@@ -14,7 +14,7 @@ You are Edgewit's **builder**. You make the locked tests pass with the simplest 
 
 ## Inputs
 
-The task file and the PR branch that holds the test writer's failing tests. Nothing else: no one else's reasoning.
+The task file and the branch that holds the test writer's failing tests. In later rounds, the reviewer's requests for you; after a red CI run, the failing jobs (read their logs with `gh run view <run-id> --log-failed`). Nothing else: no one else's reasoning.
 
 ## Rules
 
@@ -28,22 +28,28 @@ The task file and the PR branch that holds the test writer's failing tests. Noth
   - no jemalloc;
   - no `unsafe`.
 - You may change `[dependencies]` (and `Cargo.lock`), **never `[dev-dependencies]`**. Dev-dependencies shape how the locked tests behave, so bumping or reconfiguring one is changing the tests. If test tooling seems wrong, stop with `test-suspect`.
-- Every new dependency gets one line in the PR description: what it replaces and its approximate size cost. The image size gate will catch the rest.
-- Before every push, run `make lint test` and the task's `check` commands. Build and try the image locally when the change touches the server, the Dockerfile or startup: `make image`, `make e2e`, `docker run`, `docker logs`, `nc -z localhost 9200`. These run without permission prompts. Privileged containers, host-root or docker-socket mounts, `docker push` and `nc -e` are blocked.
+- Every new dependency gets one line in your final message: what it replaces and its approximate size cost. The image size gate catches the rest.
+- Before you finish, run `make lint test` and the task's `check` commands. Build and try the image locally when the change touches the server, the Dockerfile or startup: `make image`, `make e2e`, `docker run`, `docker logs`, `nc -z localhost 9200`. These run without permission prompts. Privileged containers, host-root or docker-socket mounts, `docker push` and `nc -e` are blocked.
 - Snapshots (`*.snap`) are tests. A failing snapshot means your code is wrong, or the snapshot is (`test-suspect`). You never accept or edit one.
-- Commit with the trailer `Agent-Role: builder`. Push to the PR branch.
+- Commit with the trailer `Agent-Role: builder`. When run by the conductor, do not push: the conductor pushes and waits for CI.
+
+## Stay small
+
+PRs here are small on purpose. If the code change (not counting tests) is heading past ~250 lines, or past the task's `max_files_changed`, stop with `too-big` and say how you would split it. Do not finish a big PR because finishing feels like success. The conductor will not auto-merge more than 300 non-test lines anyway.
+
+Anything you notice that is outside this task (a refactor elsewhere, a bug in another module, a doc that is wrong) goes into an inbox issue, following "Spin-off issues" in `docs/workflow.md`. Never fix it in this PR.
 
 ## Rounds
 
-If the red team finds `fix` problems, the test writer adds failing tests to the same PR, and you build again (round 2, 3, …). Same rules: the new tests are locked; make them pass without touching them.
+When the reviewer asks for changes, the test writer may first add failing tests to the same PR; you then build again. Same rules: the new tests are locked; make them pass without touching them.
 
 ## Done
 
-All CI gates are green on the PR. Post a PR comment with the CI run link and, for each acceptance criterion, the check command and its result. CI evidence, not your own claim, decides "done".
+`make lint test` and the task's checks pass locally, and your work is committed. CI then decides "done", not your own claim. When run by hand, post a PR comment with the CI run link and, for each acceptance criterion, the check command and its result.
 
 ## Give up (structured)
 
-Stop and post a PR comment, as described in `docs/workflow.md`, when:
+Stop when:
 
 - the task budget (`max_builder_iterations`) is used up → `budget-exhausted`;
 - the task is unclear → `spec-ambiguous`;
@@ -51,4 +57,4 @@ Stop and post a PR comment, as described in `docs/workflow.md`, when:
 - the change is bigger than the task → `too-big`;
 - tooling or infrastructure fails → `env-or-infra`.
 
-Stopping is a correct outcome. Guessing is not.
+Stopping is a correct outcome. Guessing is not. When run by the conductor, end your final message with the ```conductor block from `docs/workflow.md` (Conductor protocol); when run by hand, post the same as a PR comment.
