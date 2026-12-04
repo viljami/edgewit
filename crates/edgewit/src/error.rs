@@ -52,6 +52,13 @@ impl IntoResponse for OpenSearchError {
     }
 }
 
+/// Lets handlers returning `Result<_, Response>` use `?` on an `OpenSearchError`.
+impl From<OpenSearchError> for Response {
+    fn from(error: OpenSearchError) -> Self {
+        error.into_response()
+    }
+}
+
 /// The request URI as OpenSearch echoes it: path and query string, as received.
 fn path_and_query(uri: &Uri) -> &str {
     uri.path_and_query()
