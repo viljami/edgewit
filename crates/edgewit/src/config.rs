@@ -143,6 +143,9 @@ pub fn load(
             let key = err.path().to_string();
             invalid(&table, &sources, &key, err.inner())
         })?;
+    if config.data_dir.as_os_str().is_empty() {
+        return Err(invalid(&table, &sources, "data_dir", "must not be empty"));
+    }
     if config.writer_memory_mb < MIN_WRITER_MEMORY_MB {
         return Err(invalid(
             &table,

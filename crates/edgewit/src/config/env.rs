@@ -11,6 +11,13 @@ const PREFIX: &str = "EDGEWIT_";
 const CONFIG: &str = "EDGEWIT_CONFIG";
 /// Read by auth (spec §6), never part of the config and never echoed.
 const AUTH_TOKEN: &str = "EDGEWIT_AUTH_TOKEN";
+/// The numeric and boolean keys; every other key in `KEYS` is a string or a path.
+const TOML_TYPED_KEYS: &[&str] = &[
+    "writer_memory_mb",
+    "limits.max_body_bytes",
+    "limits.max_concurrent_streams",
+    "auth.enabled",
+];
 
 /// The config file path from `EDGEWIT_CONFIG`.
 pub(super) fn config_path(env: &[(String, String)]) -> Option<String> {
@@ -38,11 +45,21 @@ pub(super) fn apply(
         if raw.is_empty() {
             return Err(ConfigError(format!("{name} is set but empty")));
         }
-        let value = raw.parse().unwrap_or_else(|_| Value::String(raw.clone()));
-        set(table, key, value);
+        set(table, key, parse(key, raw));
         sources.insert((*key).to_owned(), name.clone());
     }
     Ok(sources)
+}
+
+/// A variable's value for `key`. An env value is always text, so string and path keys take it verbatim
+/// (`EDGEWIT_AUTH__BASIC_USERNAME=123` is the user "123"); only numeric and boolean keys parse it as TOML, so a wrong
+/// type still fails deserialization with the key's error.
+fn parse(key: &str, raw: &str) -> Value {
+    TOML_TYPED_KEYS
+        .contains(&key)
+        .then(|| raw.parse().ok())
+        .flatten()
+        .unwrap_or_else(|| Value::String(raw.to_owned()))
 }
 
 /// The variable for a dotted key: `log.level` → `EDGEWIT_LOG__LEVEL`.
