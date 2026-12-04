@@ -43,6 +43,8 @@ human_direction = [
 
 # Must be done by the HUMAN before the test writer starts. The test writer may not edit Cargo.toml
 # (docs/workflow.md, known gaps: dev-dependencies come from a human for now). Status as of f0599ba.
+# Superseded by bd5023d: the test writer now owns [dev-dependencies] and Cargo.lock. The subtasks mark those items
+# [test-writer]; only the CI/Makefile (EDGEWIT_IMAGE) and docker-compose.yaml items still need the human.
 # Done when: `cargo test --workspace --exclude edgewit-e2e --locked` and `cargo build -p edgewit-e2e --tests --locked` succeed.
 prerequisites = [
   "[done ≤322df87] crates/edgewit/Cargo.toml: fix invalid TOML on the axum line (lead dev checked 2026-12-04: the manifest parses).",

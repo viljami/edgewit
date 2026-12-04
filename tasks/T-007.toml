@@ -18,7 +18,7 @@ without internet access.
 """
 
 prerequisites = [
-  "[open] T-005's crates/edgewit dev-dependencies: tokio and serde_json (AC25, AC26 in-process tests).",
+  "[test-writer] T-005's crates/edgewit dev-dependencies, if T-005 has not merged yet: tokio and serde_json (AC25, AC26 in-process tests).",
   "[info] Expect the size gate (C3) to need the size-increase-approved label: the bundled docs assets may grow the image by more than 10 %.",
 ]
 

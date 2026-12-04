@@ -18,9 +18,9 @@ port when nothing is set.
 """
 
 prerequisites = [
-  "[open] crates/edgewit-e2e/Cargo.toml [dev-dependencies]: tokio feature \"process\" (AC16–AC18 start containers).",
+  "[test-writer] crates/edgewit-e2e/Cargo.toml [dev-dependencies] (inline versions, crates.io only): tokio feature \"process\" (AC16–AC18 start containers).",
   "[open] CI image job and `make e2e`: export EDGEWIT_IMAGE (edgewit:ci in CI, edgewit:local in make), so these tests can start their own containers.",
-  "[open] T-005's crates/edgewit dev-dependencies (AC24 spawns the binary).",
+  "[test-writer] T-005's crates/edgewit dev-dependencies, if T-005 has not merged yet (AC24 spawns the binary).",
 ]
 
 interfaces = [

@@ -20,10 +20,10 @@ connections are kept alive, and `?pretty` formats the JSON. The listener also ac
 comes with T-004, because it needs the health endpoint.
 """
 
-# Human prerequisite. The T-001 items "invalid axum TOML" and "regenerate Cargo.lock" are done as of 322df87
+# Prerequisites: [test-writer] items are the test writer's own setup (roles change bd5023d); [open] items need the human. The T-001 items "invalid axum TOML" and "regenerate Cargo.lock" are done as of 322df87
 # (lead dev checked on 2026-12-04: `cargo metadata --locked` resolves; Cargo.lock has h2, http, hyper).
 prerequisites = [
-  "[open] crates/edgewit-e2e/Cargo.toml [dev-dependencies]: tokio features add \"net\" and \"io-util\" (AC4: raw TCP keep-alive test).",
+  "[test-writer] crates/edgewit-e2e/Cargo.toml [dev-dependencies] (inline versions, crates.io only): tokio features add \"net\" and \"io-util\" (AC4: raw TCP keep-alive test).",
 ]
 
 # Names later subtasks rely on (ADR 0001). Bodies are the builder's.
