@@ -101,3 +101,19 @@ async fn ac6_root_pretty_is_multiline_json_with_same_version() {
     assert_eq!(pretty["version"]["number"], OPENSEARCH_VERSION);
     assert_eq!(pretty["version"]["number"], plain["version"]["number"]);
 }
+
+/// F2: like OpenSearch's `Booleans.parseBoolean`, `pretty` accepts only empty, `true` or `false` (case-sensitive).
+#[rstest::rstest]
+#[case::yes("yes")]
+#[case::upper_true("TRUE")]
+#[case::one("1")]
+#[tokio::test]
+async fn f2_root_pretty_rejects_non_boolean_value(#[case] value: &str) {
+    let response = server().get(&format!("/?pretty={value}")).await;
+
+    assert_eq!(
+        response.status_code(),
+        StatusCode::BAD_REQUEST,
+        "?pretty={value}"
+    );
+}
