@@ -1,0 +1,75 @@
+# Spin-off from the PR #15 review (T-003 review_focus). Pins merged behavior; no production code changes.
+
+id = "T-17"
+issue = 17
+title = "Pin the unknown-route 400 for encoded/quoted URIs and HEAD in e2e tests"
+kind = "tests"
+parent = ""
+depends_on = ["T-003"]
+source = "#17"
+spec_refs = [
+  "spec §1 OpenSearch is the source of truth (documented divergence: structured errors)",
+  "spec §5 HTTP (error shape)",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/cluster-api/info/",
+]
+
+goal = """
+T-003 shipped the structured 400 for unknown routes, and its reviewer verified by hand that the URI is echoed in
+`reason` exactly as received (no percent-decoding, quotes and backslashes JSON-escaped) and that HEAD on an unknown
+route answers 400 with no body. No test pins either, so a regression when T-004 builds on the same fallbacks would go
+unnoticed. Add Edgewit e2e tests that lock this behavior in. Behavior is already correct: these tests must pass
+against current `main` without any change under crates/edgewit/src.
+"""
+
+prerequisites = []
+
+interfaces = [
+  "Consumes: the router fallback and `OpenSearchError` from T-003 (crates/edgewit/src/error.rs), unchanged.",
+  "Adds tests to crates/edgewit-e2e/tests/edgewit/errors.rs, reusing its `error_body` / `assert_error` helpers.",
+]
+
+builder_notes = [
+  "No builder step: kind = tests. If any AC fails against main, do not weaken it; stop and file an inbox issue with the observed response (that is a p0 bug in T-003).",
+  "AC2 cannot use reqwest: the url crate percent-encodes `\"` and turns `\\` into `/`. Send the request line over a raw tokio TcpStream (tokio `net` and `io-util` are already dev-dependencies) to the host:port of `base_url()`, with `Connection: close`, and parse the status line, headers and body by hand.",
+]
+
+review_focus = [
+  "AC1 and AC2 compare the whole body with `error_body(...)`, not a substring of `reason`.",
+  "AC2 really sends the raw bytes `\"` and `\\` on the wire (check the request string), not their percent-encoded forms.",
+]
+
+out_of_scope = [
+  "Any change under crates/edgewit/src (behavior is already correct).",
+  "Raw spaces in the request line: they are invalid HTTP/1.1 and are covered only as %20.",
+  "HEAD on a known route with a wrong method (405), and parameter errors: T-004.",
+  "Compat tests against real OpenSearch: this is a documented divergence (spec §1), so Edgewit e2e only.",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "the Edgewit container is running"
+when = "GET /a%20b%22c%5C (sent with reqwest; the path is already percent-encoded, so it goes on the wire unchanged)"
+then = """400, Content-Type starts with application/json, body exactly the T-003 AC13 shape with type
+illegal_argument_exception and reason "no handler found for uri [/a%20b%22c%5C] and method [GET]" (not decoded)"""
+check = "cargo test -p edgewit-e2e --test edgewit t017_ac1_"
+
+[[acceptance]]
+id = "AC2"
+given = "the Edgewit container is running"
+when = "the raw request line `GET /a\"b\\c HTTP/1.1` (one literal double quote, one literal backslash) with Host and Connection: close headers, over a plain TCP socket"
+then = """400, Content-Type starts with application/json, the body parses as JSON and equals the AC13 shape with
+reason "no handler found for uri [/a\"b\\c] and method [GET]" (the quote and backslash appear as received, JSON-escaped in the body)"""
+check = "cargo test -p edgewit-e2e --test edgewit t017_ac2_"
+
+[[acceptance]]
+id = "AC3"
+given = "the Edgewit container is running"
+when = "HEAD /_nope"
+then = "400 (not 200, not a dropped connection), Content-Type starts with application/json, and the response body is empty (0 bytes read)"
+check = "cargo test -p edgewit-e2e --test edgewit t017_ac3_"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 2
