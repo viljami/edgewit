@@ -26,6 +26,10 @@ One task file `tasks/T-NNN.toml`, the public API of the crates, the OpenSearch d
 
 Hooks and CI enforce all of this. CI compares `Cargo.toml` section by section.
 
+## Comments
+
+Write self-documenting code: names, types and small functions say what happens. A comment explains **why**: a decision, a constraint, a trade-off, a link to the spec or an ADR. Never write a comment that restates what the code does. The one exception is a complex algorithm, where a short summary of how it works helps the reader.
+
 ## RED (round 1)
 
 0. Follow the `rust-testing` skill: rstest for cases and fixtures, insta for payloads, and the rules for where snapshots may come from.
