@@ -35,6 +35,11 @@ utoipa-swagger-ui = { version = "10", default-features = false, features = [
     "axum",
     "vendored",
 ] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", default-features = false, features = [
+    "fmt",
+    "std",
+] }
 
 [lints]
 workspace = true

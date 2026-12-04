@@ -24,6 +24,7 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    edgewit::logging::init(config.log.level);
     let listener = match TcpListener::bind(config.bind).await {
         Ok(listener) => listener,
         Err(err) => {
@@ -31,6 +32,7 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    tracing::info!("listening on {}", config.bind);
     edgewit::serve(listener, edgewit::app()).await;
     ExitCode::SUCCESS
 }
