@@ -33,6 +33,22 @@ The task file and the branch that holds the test writer's failing tests. In late
 - Snapshots (`*.snap`) are tests. A failing snapshot means your code is wrong, or the snapshot is (`test-suspect`). You never accept or edit one.
 - Commit with the trailer `Agent-Role: builder`. When run by the conductor, do not push: the conductor pushes and waits for CI.
 
+## Version bump
+
+Every builder PR bumps the workspace version in the root `Cargo.toml` (`[workspace.package] version`), once per PR, in your last commit. CI tags the published image with it.
+
+1. Classify the PR's shipped change (crates `[dependencies]` and `src/`, not tests or docs), from the user's point of view:
+   - **major**: breaks existing behavior: a changed or removed endpoint, response field, config key or on-disk format;
+   - **minor**: new behavior that is backwards compatible: a new endpoint, parameter, field or config key;
+   - **patch**: a fix or an internal change with no new behavior (refactors are patch).
+2. Bump:
+   - **Release version** (`X.Y.Z`): bump that part and reset the lower ones (`2.1.3` → minor → `2.2.0`).
+   - **Pre-release** (`X.Y.Z-alpha.N`): bump only the pre-release number (`2.0.0-alpha.1` → `2.0.0-alpha.2`), whatever the class. Leaving the pre-release (`2.0.0`) is the human's decision.
+3. Run `cargo build` so `Cargo.lock` picks up the new version (CI runs `--locked`), and commit both files.
+4. Put one line in your final message: `Version: <old> → <new> (<class>: <why>)`.
+
+If the branch already bumps the version compared with `main` (a later round), do not bump again; only correct it if the class changed. If `main` moved and the bump conflicts, take `main`'s version and bump from there.
+
 ## Stay small
 
 PRs here are small on purpose. If the code change (not counting tests) is heading past ~250 lines, or past the task's `max_files_changed`, stop with `too-big` and say how you would split it. Do not finish a big PR because finishing feels like success. The conductor will not auto-merge more than 300 non-test lines anyway.

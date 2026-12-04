@@ -183,6 +183,13 @@ class Git:
     def head(self, path: Path) -> str:
         return self("rev-parse", "HEAD", cwd=path).strip()
 
+    def version(self, toml_text: str) -> str:
+        return tomllib.loads(toml_text).get("workspace", {}).get("package", {}).get("version", "")
+
+    def version_bumped(self, path: Path) -> bool:
+        """True if the worktree's workspace version differs from origin/main's."""
+        return self.version((path / "Cargo.toml").read_text()) != self.version(self("show", "origin/main:Cargo.toml"))
+
     def push(self, path: Path, branch: str) -> None:
         self("push", "-u", "origin", branch, cwd=path)
 

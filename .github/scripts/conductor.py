@@ -190,6 +190,9 @@ class Conductor:
                 flow = FLOWS.get(task.get("kind", "feature"), FLOWS["feature"])
                 self.wait_green(task, pr, round_no, worktree, branch, last_role=(steps or flow)[-1])
                 verdict = self.review(task, pr, round_no, worktree)
+                if verdict["verdict"] == "merge" and "builder" in flow and not self.git.version_bumped(worktree):
+                    verdict = {"verdict": "changes", "changes": [{"owner": "builder", "item":
+                               "Bump the workspace version in the root Cargo.toml (\"Version bump\" in builder.md)."}]}
                 if verdict["verdict"] == "merge":
                     self.merge(issue, task, pr, high_risk=bool(verdict.get("high_risk")))
                     return

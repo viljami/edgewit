@@ -82,6 +82,7 @@ class FakeGit:
     def __init__(self, tasks: dict[str, dict]) -> None:
         self.specs = tasks
         self.heads: dict[Path, int] = {}
+        self.bumped = True
 
     def __call__(self, *args, cwd=None):
         return "main-sha\n" if args == ("rev-parse", "origin/main") else ""
@@ -105,6 +106,9 @@ class FakeGit:
 
     def push(self, path, branch):
         pass
+
+    def version_bumped(self, path):
+        return self.bumped
 
     def commit(self, path):
         self.heads[path] += 1
@@ -220,6 +224,27 @@ class BuildTests(unittest.TestCase):
                                merge_error="405 code owner review required")
         cond.run()
         self.assertIn(c.HUMAN, gh.issues[1]["labels"])
+
+    def test_missing_version_bump_goes_back_to_the_builder(self):
+        cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1}}, {"reviewer": [(MERGE, False)] * 2})
+        cond.git.bumped = False
+        original = agent.__call__
+
+        def bump_on_builder_round_2(role, prompt, cwd):
+            if role == "builder" and "Bump the workspace version" in prompt:
+                cond.git.bumped = True
+            return original(role, prompt, cwd)
+
+        cond.agent = bump_on_builder_round_2
+        cond.run()
+        self.assertEqual(roles(agent), ["test-writer", "builder", "reviewer", "builder", "reviewer"])
+        self.assertEqual(gh.merged, [100])
+
+    def test_tests_only_task_needs_no_version_bump(self):
+        cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1, "kind": "tests"}}, {"reviewer": [(MERGE, False)]})
+        cond.git.bumped = False
+        cond.run()
+        self.assertEqual(gh.merged, [100])
 
     def test_dependencies_and_priority_pick_the_order(self):
         tasks = {"T-1": {"id": "T-1", "issue": 1, "depends_on": ["T-2"]}, "T-2": {"id": "T-2", "issue": 2},

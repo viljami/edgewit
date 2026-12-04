@@ -38,6 +38,8 @@ inbox issue ──► product owner (triage) ──► ready ──────�
 
 The reviewer also does what the red team used to: it attacks the PR (durability, OpenSearch divergence, input edges, resource limits, `cargo mutants --in-diff`) and turns confirmed findings into change requests or inbox issues.
 
+**Versions.** Every PR with builder commits bumps the workspace version in the root `Cargo.toml` once, semver style: major for breaking changes, minor for new compatible behavior, patch for fixes and refactors. While the version is a pre-release (`2.0.0-alpha.N`), only `N` goes up; leaving the pre-release is your call. The reviewer checks the class, and the conductor sends a PR without a bump back to the builder.
+
 **Rounds.** A PR is a sequence of rounds. Round 1 implements the task. When the reviewer asks for changes, each request goes to one owner: a missing or wrong test to the test writer (then the builder makes it pass), a code-only change straight to the builder. After **two** change rounds the conductor stops and asks the human: "can not finish".
 
 **Red gate, per round.** For each round, CI checks out the round's last test-writer commit: the new tests plus the code from before the round. It builds the image there and runs every test, e2e included, against it. Every test function added in the round must fail; otherwise that round's tests catch nothing. The full suite runs with `--no-fail-fast`, and the result table is in the CI job summary. Round 1 often does not compile yet, because the API is new. That counts as red, but it cannot be verified per test; the oracle covers the compat tests. Test-writer commits with no builder commit after them (pinning tests, killed mutants, `kind = "tests"`) have no red gate; they only have to be green.
@@ -195,7 +197,7 @@ Any role can stop with `status: blocked` and one of these reasons:
 
 Apply these to `main`, under Settings → Rules → Rulesets:
 
-- Require a pull request before merging, with **0 required approvals** and **review from Code Owners**. With `.github/CODEOWNERS`, a PR that only touches agent-built paths (`crates/`, `tasks/`, `Cargo.lock`, `docs/architecture.md`, `docs/adr/`) merges without you; any PR touching another path needs your approval. Dismiss stale approvals when new commits are pushed.
+- Require a pull request before merging, with **0 required approvals** and **review from Code Owners**. With `.github/CODEOWNERS`, a PR that only touches agent-built paths (`crates/`, `tasks/`, `Cargo.toml`, `Cargo.lock`, `docs/architecture.md`, `docs/adr/`) merges without you; any PR touching another path needs your approval. Dismiss stale approvals when new commits are pushed.
 - Require **one** status check: `ci-ok`. It fails if any gate failed or was cancelled, and treats gates the path filter skipped as passed. Requiring the individual jobs does not work with path filtering: a skipped matrix job reports a different check name, so the requirement would wait forever.
 - Block force pushes and deletions. Require linear history (squash merge).
 - Labels and issues: run `python3 .github/scripts/conductor.py setup` once. It creates the state and priority labels and the "Conductor digest" issue, opens an issue for every existing task, and opens a PR that links each spec to its issue. Pass `--done T-002 ...` for tasks that are already merged. Also create the label `size-increase-approved`.
