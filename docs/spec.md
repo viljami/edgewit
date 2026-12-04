@@ -185,7 +185,7 @@ When auth is enabled (M7), these endpoints need a token like every other endpoin
   | Compat e2e | `crates/edgewit-e2e/tests/compat` | real OpenSearch (oracle) **and** the Edgewit image, amd64 + arm64 |
   | Edgewit e2e | `crates/edgewit-e2e/tests/edgewit` | the Edgewit image: durability, auth, config |
   | Crash | in Edgewit e2e | the §3 proof |
-  | Mutation | `cargo mutants --in-diff` | changed code (red-team step) |
+  | Mutation | `cargo mutants --in-diff` | changed code (reviewer step) |
 
 - Prefer the simplest design that passes the acceptance tests. Before writing something new, reuse tantivy features (aggregations, query parsing).
 

@@ -102,9 +102,6 @@
         "nc"
       ]
     },
-    "red-team": {
-      "allow": []
-    },
     "reviewer": {
       "allow": []
     }
