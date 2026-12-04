@@ -1,0 +1,126 @@
+# Split from T-001 by the lead dev. Design: docs/architecture.md, ADR 0001, ADR 0002. AC ids and test prefixes are T-001's.
+
+id = "T-004"
+title = "GET /_cluster/health, strict query parameters, h2c multiplexing proof"
+status = "ready"
+parent = "T-001"
+depends_on = ["T-003"]
+spec_refs = [
+  "spec §5 table: GET /_cluster/health",
+  "spec §5 HTTP (h2c)",
+  "spec §1 OpenSearch is the source of truth",
+]
+opensearch_refs = ["https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-health/"]
+
+goal = """
+Clients and load balancers check Edgewit's health with OpenSearch's `GET /_cluster/health`, which reports a single-node
+`green` cluster. Its documented M1 parameters work. Anything else is rejected with OpenSearch's exact `unrecognized
+parameter` error, so a client never gets a silently different behavior. This task also proves h2c multiplexing on one
+connection (AC5), which needs both GET / and health.
+"""
+
+prerequisites = [
+  "[open] crates/edgewit-e2e/Cargo.toml [dev-dependencies]: h2 and http (AC5: single-connection multiplexing).",
+  "[open] crates/edgewit-e2e/Cargo.toml [dev-dependencies]: tokio features \"net\" and \"io-util\" (shared with T-002).",
+]
+
+interfaces = [
+  "Consumes: `edgewit::app()` and the render helper (T-002); `OpenSearchError` (T-003).",
+  "Produces: crates/edgewit/src/params.rs: a per-route allow-list check, used by GET / and /_cluster/health. `pretty` is allowed everywhere. Any other name not on the list returns OpenSearchError 400 `request [<path>] contains unrecognized parameter: [<name>]`.",
+  "Produces: crates/edgewit/src/health.rs: the GET /_cluster/health handler.",
+]
+
+builder_notes = [
+  "Allowed health parameters: wait_for_status (green|yellow|red), timeout, local, level (only `cluster` in M1), cluster_manager_timeout, pretty. M1 is always green, so wait_for_status returns at once.",
+  "Global parameters filter_path, human, error_trace, format are unrecognized for now (T-001 out_of_scope).",
+  "The 405 for POST /_cluster/health must say `allowed: [GET]` (AC15 below), although axum's get() also answers HEAD.",
+]
+
+review_focus = [
+  "Invalid values for timeout (`timeout=abc`), local (`local=maybe`) and level (`level=indices`) give 400 with the structured shape, not 200 or 500.",
+  "A parameter given twice, or with an empty value, does not panic.",
+  "`wait_for_status=red` on a green cluster returns at once with status green.",
+]
+
+out_of_scope = [
+  "`/_cluster/health/{index}`, level=indices|shards|awareness_attributes, `red` status (T-001 out_of_scope).",
+  "Wiring limits.max_concurrent_streams to h2 (ADR 0001).",
+  "Every T-001 out_of_scope item.",
+]
+
+[[acceptance]]
+id = "AC5"
+given = "the Edgewit container is running"
+when = """the test opens ONE TCP connection, performs an HTTP/2 prior-knowledge handshake on it with the `h2` crate client,
+then opens 10 concurrent streams on that connection (5 × GET /, 5 × GET /_cluster/health) and sends all 10 requests before reading any response"""
+then = """all 10 responses arrive on that single connection, each is 200 with HTTP/2 as the version, and the bodies are the same
+as AC1 (GET /) and AC8 (health). The server's SETTINGS frame allows at least 10 concurrent streams (multiplexing works)"""
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac5_"
+
+[[acceptance]]
+id = "AC6"
+given = "the server under test is running"
+when = "GET /_cluster/health?pretty"
+then = "200; the body is valid JSON and spans more than one line; it has the same status as GET /_cluster/health without ?pretty"
+check = "cargo test -p edgewit-e2e --test compat t001_ac6_health   # with make e2e AND make oracle. The GET / half of AC6 is in T-002."
+
+[[acceptance]]
+id = "AC7"
+given = "the server under test is running"
+when = "GET /_cluster/health"
+then = """200, Content-Type starts with application/json. Body has: cluster_name (string), status ("green" or "yellow"), timed_out = false,
+number_of_nodes (int >= 1), number_of_data_nodes (int), discovered_cluster_manager (bool), discovered_master (bool),
+active_primary_shards, active_shards, relocating_shards, initializing_shards, unassigned_shards, delayed_unassigned_shards,
+number_of_pending_tasks, number_of_in_flight_fetch, task_max_waiting_in_queue_millis (all integers),
+active_shards_percent_as_number (number)."""
+check = "cargo test -p edgewit-e2e --test compat t001_ac7_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC8"
+given = "the Edgewit container is running with no indices"
+when = "GET /_cluster/health"
+then = """exactly: cluster_name = "edgewit", status = "green", timed_out = false, number_of_nodes = 1, number_of_data_nodes = 1,
+discovered_cluster_manager = true, discovered_master = true, every shard/task counter = 0, active_shards_percent_as_number = 100.0"""
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac8_"
+
+[[acceptance]]
+id = "AC9"
+given = "the server under test is running"
+when = "GET /_cluster/health?wait_for_status=yellow&timeout=5s"
+then = "200 within 6 s, timed_out = false, status is green or yellow"
+check = "cargo test -p edgewit-e2e --test compat t001_ac9_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC10"
+given = "the server under test is running"
+when = "GET /_cluster/health?local=true&level=cluster&cluster_manager_timeout=5s"
+then = "200 with the AC7 body"
+check = "cargo test -p edgewit-e2e --test compat t001_ac10_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC11"
+given = "the server under test is running"
+when = "GET /_cluster/health?foo=bar"
+then = """400, body {"error": {"root_cause": [{"type": "illegal_argument_exception", "reason": R}], "type": "illegal_argument_exception", "reason": R}, "status": 400}
+where R = "request [/_cluster/health] contains unrecognized parameter: [foo]" (this is OpenSearch's real structured response)"""
+check = "cargo test -p edgewit-e2e --test compat t001_ac11_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC12"
+given = "the server under test is running"
+when = "GET /_cluster/health?wait_for_status=purple"
+then = "400, structured error shape (error.type, error.reason, error.root_cause[0].type, status = 400); error.type = \"illegal_argument_exception\""
+check = "cargo test -p edgewit-e2e --test compat t001_ac12_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC15"
+given = "the Edgewit container is running"
+when = "POST /_cluster/health"
+then = """405, Content-Type starts with application/json, an Allow header listing the allowed methods, and body
+{"error": {"root_cause": [{"type": "method_not_allowed_exception", "reason": R}], "type": "method_not_allowed_exception", "reason": R}, "status": 405}
+with R = "Incorrect HTTP method for uri [/_cluster/health] and method [POST], allowed: [GET]". The DELETE / half of AC15 is in T-003."""
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac15_health"
+
+[budget]
+max_builder_iterations = 5
+max_files_changed = 8

@@ -1,0 +1,47 @@
+# Edgewit architecture
+
+Owned by the lead dev. Describes how the code is laid out and why; decisions are recorded in `docs/adr/`.
+What we build is in `docs/spec.md`.
+
+## Crates
+
+| Crate | Role |
+|---|---|
+| `edgewit-core` | Library: indices, durable writes, search. No HTTP. (Empty until M2.) |
+| `edgewit` | Library + binary. The library exposes `app()`, the axum router; the binary loads config, starts logging and serves it. |
+| `edgewit-e2e` | Tests only, against a running container (`EDGEWIT_URL`) or real OpenSearch (oracle). |
+
+## `crates/edgewit` modules (M1 target)
+
+One module per file, 500 lines or fewer; unit tests in `src/<module>/tests.rs`.
+
+| Module | Responsibility | Introduced by |
+|---|---|---|
+| `lib.rs` | `pub fn app() -> axum::Router`: every route plus the fallbacks | T-002 |
+| `main.rs` | Startup: `--version`, config, logging, bind, `axum::serve` | T-002, then T-005/T-006 |
+| `info` | `GET`/`HEAD /`; `OPENSEARCH_VERSION` and build metadata | T-002 |
+| `render` | JSON responses, `?pretty` | T-002 |
+| `error` | `OpenSearchError` (spec §5 error shape), unknown-route and 405 fallbacks | T-003 |
+| `params` | Per-route query parameter allow lists, `unrecognized parameter` errors | T-004 |
+| `health` | `GET /_cluster/health` | T-004 |
+| `config` (+ `config/env`) | `Config`, `load(args, env)`: file, env, defaults, fail-fast validation | T-005 |
+| `logging` | tracing subscriber from `log.level` | T-006 |
+| `openapi` | utoipa document, `/_edgewit/openapi.json`, `/_edgewit/docs` | T-007 |
+
+## Request path
+
+`axum::serve` (HTTP/1.1 + h2c on one listener) → `app()` router → handler → `render` (JSON, `?pretty`) or
+`OpenSearchError`. Unmatched paths and methods go to the router fallbacks in `error`, which also return
+`OpenSearchError`. Nothing returns a plain-text or empty error body.
+
+## Startup path
+
+`main` → `--version` short-circuit → `config::load(args, env)` (errors: stderr, exit 1) → `logging::init(level)` →
+bind `config.bind` → log `listening on <addr>` at info → serve.
+
+## Decisions
+
+- [0001](adr/0001-http-stack-and-crate-layout.md) HTTP stack and crate layout
+- [0002](adr/0002-errors-and-parameters.md) Structured errors and query parameters
+- [0003](adr/0003-configuration-and-logging.md) Configuration and logging
+- [0004](adr/0004-openapi-and-docs-page.md) OpenAPI document and docs page

@@ -1,0 +1,94 @@
+# Split from T-001 by the lead dev. Design: docs/architecture.md, ADR 0001. AC ids and test prefixes are T-001's.
+
+id = "T-002"
+title = "Server: listen on 9200, GET / and HEAD /, HTTP/1.1 keep-alive, ?pretty"
+status = "ready"
+parent = "T-001"
+depends_on = []
+spec_refs = [
+  "spec §1 OpenSearch is the source of truth (GET / reports OPENSEARCH_VERSION)",
+  "spec §5 HTTP",
+  "spec §5 table: GET /",
+  "spec §9 M1",
+]
+opensearch_refs = ["https://docs.opensearch.org/3.10/api-reference/cluster-api/info/"]
+
+goal = """
+Edgewit becomes a running server. Clients probing port 9200 over HTTP/1.1 get OpenSearch's cluster info from `GET /`,
+reporting OpenSearch 3.10.1 with `distribution: "opensearch"`, so they pick the right query dialect. `HEAD /` works,
+connections are kept alive, and `?pretty` formats the JSON. The listener also accepts h2c (ADR 0001); the proof (AC5)
+comes with T-004, because it needs the health endpoint.
+"""
+
+# Human prerequisite. The T-001 items "invalid axum TOML" and "regenerate Cargo.lock" are done as of 322df87
+# (lead dev checked on 2026-12-04: `cargo metadata --locked` resolves; Cargo.lock has h2, http, hyper).
+prerequisites = [
+  "[open] crates/edgewit-e2e/Cargo.toml [dev-dependencies]: tokio features add \"net\" and \"io-util\" (AC4: raw TCP keep-alive test).",
+]
+
+# Names later subtasks rely on (ADR 0001). Bodies are the builder's.
+interfaces = [
+  "crates/edgewit/src/lib.rs: `pub fn app() -> axum::Router` with every route. main.rs and the integration tests use it.",
+  "crates/edgewit/src/info.rs: `pub const OPENSEARCH_VERSION: &str = \"3.10.1\"`; the GET/HEAD / handler.",
+  "crates/edgewit/src/render.rs: one helper that turns a serde_json::Value into a 200 application/json response, multi-line when `pretty` is set.",
+  "crates/edgewit/src/main.rs: `--version`/`-V` still prints `edgewit <version>` and exits 0 (CI image job). Otherwise it binds 0.0.0.0:9200 (hard-coded until T-005) and serves `app()` with axum::serve.",
+]
+
+builder_notes = [
+  "Add the axum feature `http1` (keep `http2`). Add tokio (rt-multi-thread, macros, net) as a runtime dependency.",
+  "build_hash and build_date: `option_env!` with non-empty fallbacks; build_date must be ISO 8601 (AC2). No build.rs (ADR 0001).",
+]
+
+review_focus = [
+  "`docker run edgewit:ci --version` must still print `edgewit <version>` and exit 0, or the CI image job fails before e2e runs.",
+  "A malformed or half-sent HTTP request must not crash the server or stall other connections.",
+]
+
+out_of_scope = [
+  "Structured errors for unknown routes and wrong methods (T-003). Until then axum's defaults are acceptable.",
+  "Rejecting unknown query parameters (T-004).",
+  "Config file, env vars, logging (T-005, T-006). The bind address is hard-coded to 0.0.0.0:9200 here.",
+  "Every T-001 out_of_scope item.",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "the server under test is running (Edgewit container, or real OpenSearch for the oracle)"
+when = "GET /"
+then = """200, Content-Type starts with application/json. Body has: name (string), cluster_name (string), cluster_uuid (string),
+tagline = "The OpenSearch Project: https://opensearch.org/", and version {distribution = "opensearch", number = OPENSEARCH_VERSION,
+build_type (string), build_hash (string), build_date (string), build_snapshot (bool), lucene_version (string),
+minimum_wire_compatibility_version (string), minimum_index_compatibility_version (string)}."""
+check = "cargo test -p edgewit-e2e --test compat t001_ac1_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC2"
+given = "the Edgewit container is running"
+when = "GET /"
+then = "name = \"edgewit\", cluster_name = \"edgewit\"; cluster_uuid, build_type, build_hash, build_date, lucene_version are non-empty strings; build_date parses as ISO 8601"
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac2_"
+
+[[acceptance]]
+id = "AC3"
+given = "the server under test is running"
+when = "HEAD /"
+then = "200 and an empty body"
+check = "cargo test -p edgewit-e2e --test compat t001_ac3_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC4"
+given = "the Edgewit container is running"
+when = "one raw TCP connection sends `GET / HTTP/1.1` with Host, reads the full response, then sends a second `GET / HTTP/1.1` on the SAME connection"
+then = "both responses are HTTP/1.1 200 (keep-alive works)"
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac4_"
+
+[[acceptance]]
+id = "AC6"
+given = "the server under test is running"
+when = "GET /?pretty"
+then = "200; the body is valid JSON and spans more than one line; it has the same version.number as GET / without ?pretty"
+check = "cargo test -p edgewit-e2e --test compat t001_ac6_root   # with make e2e AND make oracle. The health half of AC6 is in T-004."
+
+[budget]
+max_builder_iterations = 5
+max_files_changed = 8

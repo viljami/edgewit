@@ -1,0 +1,89 @@
+# Split from T-001 by the lead dev. Design: docs/architecture.md, ADR 0003. AC ids and test prefixes are T-001's.
+
+id = "T-005"
+title = "Configuration: TOML file, EDGEWIT_* env vars, defaults, fail fast"
+status = "ready"
+parent = "T-001"
+depends_on = ["T-002"]
+spec_refs = [
+  "spec §6 Configuration (keys, defaults, env vars, fail fast)",
+  "spec §7 test layers (integration)",
+]
+opensearch_refs = []
+
+goal = """
+Operators configure Edgewit with one TOML file (`--config` or `EDGEWIT_CONFIG`) and `EDGEWIT_*` environment variables,
+with the precedence defaults < file < env. An unknown key or variable, an invalid value, a missing `data_dir`, or an
+unreadable config file stops startup with exit code 1 and an error that names the culprit, so a typo never runs
+silently with a default.
+"""
+
+prerequisites = [
+  "[open] crates/edgewit/Cargo.toml [dev-dependencies]: tokio (features [\"macros\", \"rt-multi-thread\", \"process\", \"net\", \"io-util\"]) and serde_json. This extends the T-001 item with `net` and `io-util`: AC23 sends GET / to the spawned binary, and crates/edgewit has no HTTP client dev-dependency.",
+  "[open] docker-compose.yaml: remove the stale EDGEWIT_PORT, GIT_COMMIT_HASH and BUILD_DATE variables; after this task they fail startup (AC19). No agent role may edit this file.",
+]
+
+interfaces = [
+  "Consumes: `edgewit::app()` (T-002).",
+  "Produces: crates/edgewit/src/config.rs: `pub struct Config` with every spec §6 key (nested `log`, `limits`, `auth`), and `pub fn load(args: impl IntoIterator<Item = String>, env: impl IntoIterator<Item = (String, String)>) -> Result<Config, ConfigError>`. `ConfigError`'s Display is the message printed on stderr. The env-var mapping lives in crates/edgewit/src/config/env.rs.",
+  "Produces: main.rs binds `config.bind` instead of the hard-coded address. T-006 reads `config.log.level` and `config.bind`.",
+]
+
+builder_notes = [
+  "Merge the file table and the env overrides into one TOML table, then deserialize once with deny_unknown_fields (ADR 0003). Errors name the dotted key and the value.",
+  "`--version`/`-V` exits 0 before config is loaded (the CI image job runs it without data_dir).",
+  "auth.*, index_definitions_dir, writer_memory_mb and limits.* are parsed and validated only (T-001 out_of_scope).",
+]
+
+review_focus = [
+  "EDGEWIT_AUTH_TOKEN and the contents of auth.token_file never appear in an error or log line (CLAUDE.md: no secrets).",
+  "An empty env value (`EDGEWIT_BIND=`) fails fast naming the variable, without a panic.",
+  "An unknown CLI argument, or `--config` with no path, exits 1 with a message, without a panic.",
+  "`--config` and EDGEWIT_CONFIG both set: --config wins, the same way on every run.",
+]
+
+out_of_scope = [
+  "Logging and the `listening on` line (T-006).",
+  "Container-level config tests (T-006).",
+  "Hot reload. Every T-001 out_of_scope item.",
+]
+
+[[acceptance]]
+id = "AC19"
+given = "the built binary started with a temp data_dir and, one case each: (a) config file key `writer_memroy_mb = 50`; (b) env EDGEWIT_PORT=9200; (c) `[log]` section with `colour = true`"
+when = "the binary starts"
+then = "it exits with code 1 within 5 s, and stderr contains the unknown key or variable name (writer_memroy_mb, EDGEWIT_PORT, log.colour)"
+check = "cargo test -p edgewit --test config t001_ac19_"
+
+[[acceptance]]
+id = "AC20"
+given = "the built binary with a temp data_dir and, one case each: bind = \"nope\"; writer_memory_mb = 10; writer_memory_mb = \"fifty\"; log.level = \"loud\"; limits.max_body_bytes = -1; auth.enabled = \"yes\"; EDGEWIT_LOG__LEVEL=loud"
+when = "the binary starts"
+then = "exit code 1 within 5 s; stderr names the key (or env var) and the rejected value"
+check = "cargo test -p edgewit --test config t001_ac20_"
+
+[[acceptance]]
+id = "AC21"
+given = "the built binary with no config file and no EDGEWIT_DATA_DIR (and no data_dir in a file)"
+when = "the binary starts"
+then = "exit code 1 within 5 s; stderr contains \"data_dir\""
+check = "cargo test -p edgewit --test config t001_ac21_"
+
+[[acceptance]]
+id = "AC22"
+given = "the built binary with --config pointing at (a) a path that does not exist, (b) a file containing `bind = ` (invalid TOML)"
+when = "the binary starts"
+then = "exit code 1 within 5 s; stderr contains the path"
+check = "cargo test -p edgewit --test config t001_ac22_"
+
+[[acceptance]]
+id = "AC23"
+given = """the built binary with a config file that sets EVERY key in spec §6 to its default value, explicitly
+(bind = 127.0.0.1:<free port> instead of 0.0.0.0:9200, data_dir = temp dir, auth.token_file omitted as it has no default)"""
+when = "the binary starts"
+then = "GET / on that port returns 200 within 5 s"
+check = "cargo test -p edgewit --test config t001_ac23_"
+
+[budget]
+max_builder_iterations = 5
+max_files_changed = 8

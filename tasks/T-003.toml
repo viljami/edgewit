@@ -1,0 +1,70 @@
+# Split from T-001 by the lead dev. Design: docs/architecture.md, ADR 0002. AC ids and test prefixes are T-001's.
+
+id = "T-003"
+title = "Structured OpenSearch errors for unknown routes (400) and wrong methods (405)"
+status = "ready"
+parent = "T-001"
+depends_on = ["T-002"]
+spec_refs = [
+  "spec §1 OpenSearch is the source of truth (documented divergence: structured errors)",
+  "spec §5 HTTP (error shape)",
+]
+opensearch_refs = ["https://docs.opensearch.org/3.10/api-reference/cluster-api/info/"]
+
+goal = """
+Every error Edgewit returns uses OpenSearch's structured error shape. That includes unknown routes and wrong methods,
+where real OpenSearch answers with a plain string (documented divergence, spec §1). Clients always get one parseable
+shape, with OpenSearch's wording in `reason`.
+"""
+
+prerequisites = []
+
+interfaces = [
+  "Consumes: `edgewit::app()` (T-002).",
+  "Produces: crates/edgewit/src/error.rs: `pub struct OpenSearchError` (status, error type, reason) implementing axum `IntoResponse` with the spec §5 shape, and constructors for 400 `illegal_argument_exception` and 405 `method_not_allowed_exception`. T-004 uses it for parameter errors.",
+  "Produces: the router fallbacks (`Router::fallback`, `Router::method_not_allowed_fallback`), wired in `app()`.",
+]
+
+builder_notes = [
+  "Build the allowed-method list (reason and Allow header) from the methods each route declares, not from axum's own Allow header. axum's get() also answers HEAD, yet T-004 needs `allowed: [GET]` for /_cluster/health.",
+  "AC15 here covers only DELETE /. Its POST /_cluster/health half is in T-004, where that route is created.",
+]
+
+review_focus = [
+  "Paths with percent-encoding, spaces or quotes are echoed in `reason` as received, and the body stays valid JSON.",
+  "HEAD on an unknown route returns 400 with no body, not a crash or a 200.",
+]
+
+out_of_scope = [
+  "Unrecognized query parameters and invalid parameter values (T-004).",
+  "Every T-001 out_of_scope item.",
+]
+
+[[acceptance]]
+id = "AC13"
+given = "the Edgewit container is running"
+when = "GET /_nope/_nope/_nope/_nope"
+then = """400, Content-Type starts with application/json, body exactly
+{"error": {"root_cause": [{"type": "illegal_argument_exception", "reason": R}], "type": "illegal_argument_exception", "reason": R}, "status": 400}
+where R = "no handler found for uri [/_nope/_nope/_nope/_nope] and method [GET]" """
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac13_"
+
+[[acceptance]]
+id = "AC14"
+given = "the Edgewit container is running"
+when = "GET /logs?pretty (an index route that does not exist until M2) and POST /_nope/_nope/_nope/_nope"
+then = "both 400 with the AC13 shape; reasons are \"no handler found for uri [/logs?pretty] and method [GET]\" and \"no handler found for uri [/_nope/_nope/_nope/_nope] and method [POST]\" (uri includes the query string, as in OpenSearch)"
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac14_"
+
+[[acceptance]]
+id = "AC15"
+given = "the Edgewit container is running"
+when = "DELETE /"
+then = """405, Content-Type starts with application/json, an Allow header listing the allowed methods, and body
+{"error": {"root_cause": [{"type": "method_not_allowed_exception", "reason": R}], "type": "method_not_allowed_exception", "reason": R}, "status": 405}
+with R = "Incorrect HTTP method for uri [/] and method [DELETE], allowed: [GET, HEAD]" (allowed methods sorted alphabetically)"""
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac15_root"
+
+[budget]
+max_builder_iterations = 5
+max_files_changed = 8

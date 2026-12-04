@@ -4,6 +4,9 @@ id = "T-001"
 title = "Server skeleton: config, GET /, cluster health, HTTP/1.1 + h2c, structured errors, OpenAPI docs"
 status = "needs-split"
 parent = ""
+# Split by the lead dev (docs/architecture.md, ADRs 0001–0004). Order: T-002 → T-003 → T-004 → T-007; T-002 → T-005 → T-006.
+# The parent is done when all six are done. AC5 moved to T-004 (it needs /_cluster/health); AC6 and AC15 are split by route.
+subtasks = ["T-002", "T-003", "T-004", "T-005", "T-006", "T-007"]
 spec_refs = [
   "spec §1 OpenSearch is the source of truth (incl. documented divergence: structured errors)",
   "spec §5 HTTP",
@@ -42,8 +45,8 @@ human_direction = [
 # (docs/workflow.md, known gaps: dev-dependencies come from a human for now). Status as of f0599ba.
 # Done when: `cargo test --workspace --exclude edgewit-e2e --locked` and `cargo build -p edgewit-e2e --tests --locked` succeed.
 prerequisites = [
-  "[open] crates/edgewit/Cargo.toml: fix invalid TOML on the axum line (`default-features = false, = [...]` is missing the `features` key). Nothing builds until this is fixed.",
-  "[open] Regenerate Cargo.lock after the fixes (CI builds with --locked; the committed lockfile has no h2/http entries).",
+  "[done ≤322df87] crates/edgewit/Cargo.toml: fix invalid TOML on the axum line (lead dev checked 2026-12-04: the manifest parses).",
+  "[done ≤322df87] Regenerate Cargo.lock (lead dev checked 2026-12-04: `cargo metadata --locked` resolves; h2, http, hyper are locked).",
   "[done f0599ba] crates/edgewit-e2e/Cargo.toml [dev-dependencies]: reqwest (default-features = false, features = [\"json\", \"http2\"]), serde_json.",
   "[open] crates/edgewit-e2e/Cargo.toml [dev-dependencies]: tokio needs features [\"macros\", \"rt-multi-thread\", \"net\", \"io-util\", \"process\"] (committed: macros, rt-multi-thread only). Needed by AC4 (raw TCP), AC5 (h2 over a tokio TcpStream), AC17/AC18 (starting containers).",
   "[open] crates/edgewit-e2e/Cargo.toml [dev-dependencies]: h2 and http, for the single-connection multiplexing test (AC5). Not in the committed manifest or lockfile.",

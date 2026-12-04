@@ -1,0 +1,81 @@
+# Split from T-001 by the lead dev. Design: docs/architecture.md, ADR 0003. AC ids and test prefixes are T-001's.
+
+id = "T-006"
+title = "Logging from log.level, and config in the container image"
+status = "ready"
+parent = "T-001"
+depends_on = ["T-005"]
+spec_refs = [
+  "spec §6 Configuration (log.level, EDGEWIT_CONFIG, precedence)",
+  "spec §7 test layers (Edgewit e2e: config)",
+]
+opensearch_refs = []
+
+goal = """
+Operators see in the log where Edgewit listens, and set verbosity with `log.level` or `EDGEWIT_LOG__LEVEL`. The
+released image honours the config file and environment the same way the binary does, and uses OpenSearch's default
+port when nothing is set.
+"""
+
+prerequisites = [
+  "[open] crates/edgewit-e2e/Cargo.toml [dev-dependencies]: tokio feature \"process\" (AC16–AC18 start containers).",
+  "[open] CI image job and `make e2e`: export EDGEWIT_IMAGE (edgewit:ci in CI, edgewit:local in make), so these tests can start their own containers.",
+  "[open] T-005's crates/edgewit dev-dependencies (AC24 spawns the binary).",
+]
+
+interfaces = [
+  "Consumes: `config::load`, `Config.log.level`, `Config.bind` (T-005).",
+  "Produces: crates/edgewit/src/logging.rs: one init function that takes the configured level. Logs go to stderr; RUST_LOG is not read (ADR 0003).",
+]
+
+builder_notes = [
+  "Remove `RUST_LOG=info` from the Dockerfile (ADR 0003: log.level is the only level setting).",
+  "Log `listening on <bind>` at info after the listener is bound.",
+]
+
+test_notes = [
+  "AC16: the CI container is named `edgewit` and the make one `edgewit-e2e`. Start a container from EDGEWIT_IMAGE with default settings instead of depending on either name; it is the same configuration.",
+]
+
+review_focus = [
+  "Bind address already in use: exit 1 with a message naming the address, without a panic.",
+  "Config errors still reach stderr even though logging is not initialised yet.",
+]
+
+out_of_scope = [
+  "Log format (JSON or text), log files, rotation.",
+  "The non-loopback auth warning (M7).",
+  "Every T-001 out_of_scope item.",
+]
+
+[[acceptance]]
+id = "AC16"
+given = "no config file, EDGEWIT_DATA_DIR set (the CI container)"
+when = "the server starts"
+then = "it listens on 0.0.0.0:9200 (defaults) and GET / returns 200; its log contains an info line \"listening on 0.0.0.0:9200\""
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac16_"
+
+[[acceptance]]
+id = "AC17"
+given = "a container from EDGEWIT_IMAGE with a mounted config file `bind = \"0.0.0.0:9300\"` passed by --config, port 9300 published"
+when = "GET / on port 9300"
+then = "200; nothing listens on 9200 in the container"
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac17_"
+
+[[acceptance]]
+id = "AC18"
+given = "the same config file as AC17 (bind 9300), passed by EDGEWIT_CONFIG instead of --config, plus EDGEWIT_BIND=0.0.0.0:9400"
+when = "GET / on port 9400"
+then = "200 (env overrides file; EDGEWIT_CONFIG works like --config)"
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac18_"
+
+[[acceptance]]
+id = "AC24"
+given = "the built binary with data_dir set and (a) log.level = \"info\", (b) EDGEWIT_LOG__LEVEL=warn"
+when = "the server has started and answered GET / once"
+then = "(a) output contains \"listening on 127.0.0.1:<port>\"; (b) it does not (info lines are filtered at warn)"
+check = "cargo test -p edgewit --test config t001_ac24_"
+
+[budget]
+max_builder_iterations = 5
+max_files_changed = 8

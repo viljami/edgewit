@@ -1,0 +1,73 @@
+# Split from T-001 by the lead dev. Design: docs/architecture.md, ADR 0004. AC ids and test prefixes are T-001's.
+
+id = "T-007"
+title = "OpenAPI document and offline API reference page"
+status = "ready"
+parent = "T-001"
+depends_on = ["T-004"]
+spec_refs = [
+  "spec §5 Edgewit-only endpoints",
+  "spec §10 Review (v2): bundled docs assets",
+]
+opensearch_refs = []
+
+goal = """
+Edgewit describes itself. `GET /_edgewit/openapi.json` is an OpenAPI 3.1 document generated from the route
+definitions, so it lists exactly the endpoints that exist. `GET /_edgewit/docs` is an interactive reference that works
+without internet access.
+"""
+
+prerequisites = [
+  "[open] T-005's crates/edgewit dev-dependencies: tokio and serde_json (AC25, AC26 in-process tests).",
+  "[info] Expect the size gate (C3) to need the size-increase-approved label: the bundled docs assets may grow the image by more than 10 %.",
+]
+
+interfaces = [
+  "Consumes: `edgewit::app()` and the routes of T-002 and T-004.",
+  "Produces: crates/edgewit/src/openapi.rs: the utoipa document and the two /_edgewit routes. Routes in app() are registered through utoipa_axum's OpenApiRouter (ADR 0004).",
+]
+
+builder_notes = [
+  "utoipa-swagger-ui with the `vendored` feature only. Without it, its build script downloads from GitHub (ADR 0004).",
+  "GET /_edgewit/docs must answer 200 itself (AC26), not redirect to /_edgewit/docs/.",
+  "List HEAD / explicitly in the document (AC25).",
+]
+
+review_focus = [
+  "The new /_edgewit routes also get the structured 405 (T-003) and reject unknown query parameters (T-004).",
+  "Asset routes under /_edgewit/docs/ do not appear in the openapi.json paths (AC25 wants exactly four).",
+]
+
+out_of_scope = [
+  "Auth on these endpoints (M7).",
+  "Removing or replacing the bundled assets (spec §10, v2).",
+  "Every T-001 out_of_scope item.",
+]
+
+[[acceptance]]
+id = "AC25"
+given = "the app router, in-process (axum-test)"
+when = "GET /_edgewit/openapi.json"
+then = """200, Content-Type starts with application/json; body.openapi starts with "3.1"; the keys of body.paths are exactly
+{"/", "/_cluster/health", "/_edgewit/openapi.json", "/_edgewit/docs"}; "/" has get and head, "/_cluster/health" has get,
+the two /_edgewit paths have get; no other methods are listed"""
+check = "cargo test -p edgewit --test http t001_ac25_"
+
+[[acceptance]]
+id = "AC26"
+given = "the app router, in-process (axum-test)"
+when = "GET /_edgewit/docs, then GET for every src= and href= URL in the returned HTML that is a relative or root-relative path"
+then = """the page is 200 with Content-Type text/html; the HTML contains no src= or href= value starting with http://, https:// or //
+(works offline); it references /_edgewit/openapi.json; every referenced asset returns 200"""
+check = "cargo test -p edgewit --test http t001_ac26_"
+
+[[acceptance]]
+id = "AC27"
+given = "the Edgewit container is running"
+when = "GET /_edgewit/openapi.json and GET /_edgewit/docs"
+then = "both 200 with the Content-Types of AC25 and AC26 (served by the release image, not only in tests)"
+check = "cargo test -p edgewit-e2e --test edgewit t001_ac27_"
+
+[budget]
+max_builder_iterations = 5
+max_files_changed = 8
