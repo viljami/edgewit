@@ -23,4 +23,4 @@ edgewit-core = { path = "../edgewit-core" }
 workspace = true
 
 [dev-dependencies]
-axum-test = "20.0.0"
+axum-test = "21.1.0"
