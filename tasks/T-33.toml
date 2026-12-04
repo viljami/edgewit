@@ -1,0 +1,67 @@
+# Spin-off from PR #32 (T-26). ADR 0003 must describe env-value parsing as the code does after T-26.
+
+id = "T-33"
+issue = 33
+title = "ADR 0003: the key's type decides how an EDGEWIT_* value is parsed; empty data_dir is rejected"
+kind = "docs"
+parent = ""
+depends_on = ["T-26"]
+source = "#33"
+spec_refs = [
+  "spec §6 Configuration (keys, env vars: EDGEWIT_ + key, fail fast: a value has the wrong type or is invalid; data_dir required)",
+]
+opensearch_refs = [] # Edgewit-only configuration; no OpenSearch behavior involved.
+
+goal = """
+docs/adr/0003-configuration-and-logging.md says each `EDGEWIT_*` value "is parsed as a TOML value, or kept as a
+string if that fails". T-26 (PR #32) changed that: the key's type decides. String and path keys take the variable's
+text verbatim; only numeric and boolean keys parse it as TOML. T-26 also rejects an empty data_dir. Agents read ADRs
+as the design of record, so the ADR must match the code (crates/edgewit/src/config/env.rs `parse` and `apply`,
+crates/edgewit/src/config.rs `load`) once T-26 is merged. Docs only; no code or test changes.
+"""
+
+prerequisites = ["T-26 (PR #32) merged into main; the lead dev reads env.rs and config.rs on main and documents what they do."]
+
+interfaces = [
+  "Edits only docs/adr/0003-configuration-and-logging.md (lead-dev owned). Amend the Layering bullet and the semantic-checks bullet in place; keep Status accepted and add a one-line note that T-26 amended it.",
+]
+
+builder_notes = [
+  "If the merged code differs from this task's lists (for example, a key was added to or removed from the TOML-parsed set), document the code and say so in the PR description; do not change code.",
+]
+
+review_focus = [
+  "Each key named in the ADR matches the key sets in crates/edgewit/src/config/env.rs on main.",
+  "Nothing else in the ADR changed meaning.",
+]
+
+out_of_scope = [
+  "Any change to crates/ (code or tests).",
+  "docs/architecture.md or other ADRs.",
+  "Documenting secret redaction in error messages (T-25).",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "docs/adr/0003-configuration-and-logging.md on main after T-26"
+when = "the old rule is searched for"
+then = "the sentence 'parsed as a TOML value, or kept as a string if that fails' is gone"
+check = "! tr -s '\\n ' ' ' < docs/adr/0003-configuration-and-logging.md | grep -q 'kept as a string if that fails'"
+
+[[acceptance]]
+id = "AC2"
+given = "the amended ADR"
+when = "a reader looks up how an env value becomes a config value"
+then = "the Layering bullet says the key's type decides: string and path keys (bind, data_dir, index_definitions_dir, log.level, auth.token_file, auth.basic_username) take the text verbatim; numeric and boolean keys (writer_memory_mb, limits.max_body_bytes, limits.max_concurrent_streams, auth.enabled) parse it as TOML, so a wrong type is still a type error naming the variable"
+check = "f=docs/adr/0003-configuration-and-logging.md; grep -qi 'verbatim' $f && for k in bind data_dir index_definitions_dir log.level auth.token_file auth.basic_username writer_memory_mb limits.max_body_bytes limits.max_concurrent_streams auth.enabled; do grep -q \"$k\" $f || { echo missing $k; exit 1; }; done"
+
+[[acceptance]]
+id = "AC3"
+given = "the amended ADR"
+when = "a reader looks up which empty values fail"
+then = "it says an EDGEWIT_* variable set to the empty string is an error naming the variable, and that data_dir = \"\" in the file fails like a missing data_dir"
+check = "f=docs/adr/0003-configuration-and-logging.md; grep -qi 'empty' $f && grep -q 'data_dir' $f && grep -q 'T-26' $f"
+
+[budget]
+max_builder_iterations = 2
+max_files_changed = 1
