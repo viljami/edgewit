@@ -35,3 +35,6 @@ pub async fn serve(listener: TcpListener, app: Router) {
         });
     }
 }
+
+#[cfg(test)]
+mod tests;

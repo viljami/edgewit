@@ -117,3 +117,25 @@ async fn f2_root_pretty_rejects_non_boolean_value(#[case] value: &str) {
         "?pretty={value}"
     );
 }
+
+/// F3: `?pretty=true` gives multi-line JSON and `?pretty=false` compact JSON. When `pretty` repeats, the last
+/// value wins. (No case for an absent `pretty`: OpenSearch pretty-prints `GET /` by default; that gap is reported.)
+#[rstest::rstest]
+#[case::f3b_true("?pretty=true", true)]
+#[case::f3c_false("?pretty=false", false)]
+#[case::last_false_wins("?pretty=true&pretty=false", false)]
+#[case::last_true_wins("?pretty=false&pretty=true", true)]
+#[tokio::test]
+async fn f3_root_pretty_value_sets_layout(#[case] query: &str, #[case] multiline: bool) {
+    let response = server().get(&format!("/{query}")).await;
+    assert_eq!(response.status_code(), StatusCode::OK, "/{query}");
+    let text = response.text();
+    let body: Value = serde_json::from_str(&text).unwrap();
+
+    assert_eq!(
+        text.trim_end().contains('\n'),
+        multiline,
+        "/{query} body: {text}"
+    );
+    assert_eq!(body["version"]["number"], OPENSEARCH_VERSION);
+}
