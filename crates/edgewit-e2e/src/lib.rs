@@ -20,3 +20,13 @@ pub fn opensearch_version() -> String {
     std::env::var("OPENSEARCH_VERSION")
         .expect("OPENSEARCH_VERSION must be set (CI and make set it)")
 }
+
+/// The Edgewit image that config tests start their own containers from, from `EDGEWIT_IMAGE`
+/// (`edgewit:ci` in CI, `edgewit:local` in `make e2e`).
+///
+/// # Panics
+/// If `EDGEWIT_IMAGE` is not set.
+#[must_use]
+pub fn edgewit_image() -> String {
+    std::env::var("EDGEWIT_IMAGE").expect("EDGEWIT_IMAGE must be set (CI and make set it)")
+}

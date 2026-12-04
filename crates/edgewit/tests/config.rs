@@ -228,23 +228,77 @@ async fn t001_ac23_every_key_set_to_its_default_starts(temp_dir: TempDir) {
     let path = write_config(&temp_dir, &config);
     let mut child = spawn(&["--config", path.to_str().expect("utf-8 path")], &[]);
 
+    let status = wait_for_root(&mut child, port).await;
+
+    assert!(
+        status.starts_with("HTTP/1.1 200"),
+        "GET / status line was {status:?}"
+    );
+}
+
+/// Polls `GET /` on `port` until the server answers, and returns the status line.
+async fn wait_for_root(child: &mut Child, port: u16) -> String {
     let started = Instant::now();
-    let status = loop {
+    loop {
         if let Some(exit) = child.try_wait().expect("poll edgewit") {
             panic!("edgewit exited early with {exit}");
         }
         if let Some(status) = get_root_status(port).await {
-            break status;
+            return status;
         }
         assert!(
             started.elapsed() < DEADLINE,
             "GET / on port {port} did not answer within {DEADLINE:?}"
         );
         sleep(Duration::from_millis(50)).await;
-    };
+    }
+}
 
+/// Starts the server on a free port with `log` as the file's `[log]` table and `env` set, waits for one `GET /`,
+/// stops it and returns its bind address and stderr.
+async fn stderr_after_first_request(
+    dir: &TempDir,
+    log: &str,
+    env: &[(&str, &str)],
+) -> (String, String) {
+    let bind = format!("127.0.0.1:{}", free_port().await);
+    let config = format!(
+        "bind = \"{bind}\"\ndata_dir = {data_dir}\n\n[log]\n{log}",
+        data_dir = toml_path(dir),
+    );
+    let path = write_config(dir, &config);
+    let port = bind
+        .rsplit_once(':')
+        .and_then(|(_, port)| port.parse().ok())
+        .expect("port");
+    let mut child = spawn(&["--config", path.to_str().expect("utf-8 path")], env);
+
+    let status = wait_for_root(&mut child, port).await;
     assert!(
         status.starts_with("HTTP/1.1 200"),
         "GET / status line was {status:?}"
+    );
+    child.start_kill().expect("stop edgewit");
+    let output = child.wait_with_output().await.expect("wait for edgewit");
+    (bind, String::from_utf8_lossy(&output.stderr).into_owned())
+}
+
+/// (a) and (b) share one test: the warn run only proves filtering because the info run, with the same setup, does
+/// log the line.
+#[rstest]
+#[tokio::test]
+async fn t001_ac24_log_level_filters_the_listening_line(
+    #[from(temp_dir)] info_dir: TempDir,
+    #[from(temp_dir)] warn_dir: TempDir,
+) {
+    let (bind, info_stderr) =
+        stderr_after_first_request(&info_dir, "level = \"info\"\n", &[]).await;
+    assert_mentions(&info_stderr, &[&format!("listening on {bind}")]);
+
+    let (_, warn_stderr) =
+        stderr_after_first_request(&warn_dir, "", &[("EDGEWIT_LOG__LEVEL", "warn")]).await;
+    assert!(
+        !warn_stderr.contains("listening on"),
+        "info line logged at EDGEWIT_LOG__LEVEL=warn: {warn_stderr}"
     );
 }
