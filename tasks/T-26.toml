@@ -1,0 +1,79 @@
+# Spin-off from the PR #21 review (T-005). Fixes a false rejection and a fail-fast gap in spec §6 configuration.
+
+id = "T-26"
+issue = 26
+title = "Config: keep env values of string keys as strings; reject an empty data_dir"
+kind = "feature"
+parent = ""
+depends_on = ["T-005"]
+source = "#26"
+spec_refs = [
+  "spec §6 Configuration (keys, env vars: EDGEWIT_ + key, fail fast: a value has the wrong type or is invalid; data_dir required)",
+]
+opensearch_refs = [] # Edgewit-only configuration; no OpenSearch behavior involved.
+
+goal = """
+An environment variable is always a string, so for a spec §6 key whose value is a string or a path, the variable's
+text is the value: `EDGEWIT_AUTH__BASIC_USERNAME=123` sets the Basic user name "123", and `EDGEWIT_DATA_DIR=1` sets
+the data directory "1". Today `config::load` parses every env value as TOML first, so these valid values are
+rejected as integers or booleans. Numeric and boolean keys keep the current behavior (parse as TOML, so
+`EDGEWIT_WRITER_MEMORY_MB=fifty` is still a type error). Also, `data_dir = ""` in the file is accepted today although
+spec §6 makes data_dir required; an empty data_dir now fails fast like a missing one, from the file or the env.
+"""
+
+prerequisites = []
+
+interfaces = [
+  "Changes crates/edgewit/src/config/env.rs `apply` (how a raw env value becomes a TOML value) and the semantic checks in crates/edgewit/src/config.rs `load`. `config::load`'s signature and `Config`'s fields are unchanged.",
+  "String-typed keys (value used verbatim from the env): bind, data_dir, index_definitions_dir, log.level, auth.token_file, auth.basic_username. TOML-parsed keys (unchanged behavior): writer_memory_mb, limits.max_body_bytes, limits.max_concurrent_streams, auth.enabled.",
+  "Tests: unit tests in crates/edgewit/src/config/tests.rs, calling `config::load` with iterators (no process, no real environment). If the file does not exist yet, the test writer creates it and declares `#[cfg(test)] mod tests;` in config.rs (T-24 and T-25 use the same file).",
+]
+
+builder_notes = [
+  "ADR 0003 says each env value is 'parsed as a TOML value, or kept as a string if that fails'. This task refines it: the key's type decides. The ADR is the lead dev's; the builder does not edit docs/adr/. Leave a one-line note in the PR description that ADR 0003 needs this amendment, and file an inbox issue for the lead dev if it is not amended in the same round.",
+  "Keep one validation path (ADR 0003): still merge into one table and deserialize once.",
+]
+
+review_focus = [
+  "Numeric and boolean keys still reject non-numbers from the env (T-005 AC20 `EDGEWIT_LOG__LEVEL=loud`, writer_memory_mb = \"fifty\" style cases still pass).",
+  "The empty-data_dir error names data_dir (and the variable when it came from the env), without a panic.",
+]
+
+out_of_scope = [
+  "Empty values for keys other than data_dir in the file (for example basic_username = \"\"): spec §6 does not define them invalid.",
+  "Rejecting a data_dir that does not exist or is not writable: that belongs with the storage milestones.",
+  "Changing how the config file's own values are parsed: TOML types in the file are already explicit.",
+  "Error-message redaction of secrets (T-25).",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "no config file; env, one case each: (a) EDGEWIT_DATA_DIR=/tmp/x, EDGEWIT_AUTH__BASIC_USERNAME=123; (b) the same with EDGEWIT_AUTH__BASIC_USERNAME=true; (c) EDGEWIT_DATA_DIR=1"
+when = "config::load([], env)"
+then = "Ok; (a) auth.basic_username == \"123\"; (b) auth.basic_username == \"true\"; (c) data_dir == PathBuf::from(\"1\")"
+check = "cargo test -p edgewit --lib config::tests::t026_ac1_"
+
+[[acceptance]]
+id = "AC2"
+given = "no config file; EDGEWIT_DATA_DIR=/tmp/x and, one case each: EDGEWIT_LOG__LEVEL=1; EDGEWIT_BIND=123"
+when = "config::load([], env)"
+then = "Err; the message contains the variable name (EDGEWIT_LOG__LEVEL, EDGEWIT_BIND) and the rejected value (1, 123): string keys still go through the normal validation"
+check = "cargo test -p edgewit --lib config::tests::t026_ac2_"
+
+[[acceptance]]
+id = "AC3"
+given = "no config file; EDGEWIT_DATA_DIR=/tmp/x and, one case each: EDGEWIT_WRITER_MEMORY_MB=fifty; EDGEWIT_AUTH__ENABLED=yes; EDGEWIT_LIMITS__MAX_BODY_BYTES=lots"
+when = "config::load([], env)"
+then = "Err; the message contains the variable name and the rejected value (numeric and boolean keys still reject non-numbers and non-booleans)"
+check = "cargo test -p edgewit --lib config::tests::t026_ac3_"
+
+[[acceptance]]
+id = "AC4"
+given = "one case each: (a) a config file containing only `data_dir = \"\"` passed with --config; (b) no file, env EDGEWIT_DATA_DIR= (empty)"
+when = "config::load(args, env)"
+then = "Err; the message contains \"data_dir\" ((a)) or \"EDGEWIT_DATA_DIR\" ((b)). No panic."
+check = "cargo test -p edgewit --lib config::tests::t026_ac4_"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 4
