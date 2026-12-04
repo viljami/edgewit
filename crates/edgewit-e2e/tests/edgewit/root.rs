@@ -109,3 +109,29 @@ async fn t001_ac4_http1_keep_alive_serves_two_requests_on_one_connection() {
         );
     }
 }
+
+/// F1: a request whose headers never finish must not hold its connection forever (the task's review focus: no stalls).
+/// Within 40 s (hyper's 30 s header-read timeout plus slack) the server closes the connection or answers 408.
+#[tokio::test]
+async fn f1_half_sent_request_is_closed() {
+    let authority = authority();
+    let mut stream = TcpStream::connect(&authority).await.unwrap();
+    stream
+        .write_all(format!("GET / HTTP/1.1\r\nHost: {authority}\r\n").as_bytes())
+        .await
+        .unwrap();
+
+    let mut received = Vec::new();
+    let Ok(read) = timeout(Duration::from_secs(40), stream.read_to_end(&mut received)).await else {
+        panic!("connection still open 40 s after a half-sent request");
+    };
+
+    // EOF or a reset both mean the server closed the connection; any bytes it sent first must be a 408.
+    if read.is_ok() && !received.is_empty() {
+        let text = String::from_utf8_lossy(&received);
+        assert!(
+            text.starts_with("HTTP/1.1 408"),
+            "unexpected response to a half-sent request: {text:?}"
+        );
+    }
+}

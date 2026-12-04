@@ -86,3 +86,22 @@ async fn t001_ac6_root_pretty_is_multiline_json_with_same_version() {
     assert!(plain["version"]["number"].is_string());
     assert_eq!(pretty["version"]["number"], plain["version"]["number"]);
 }
+
+/// F2: OpenSearch parses `pretty` with `Booleans.parseBoolean`: only an empty value, `true` or `false` are allowed,
+/// case-sensitive; anything else is a 400. The error body shape is T-003/T-004's.
+#[rstest::rstest]
+#[case::yes("yes")]
+#[case::upper_true("TRUE")]
+#[case::one("1")]
+#[tokio::test]
+async fn f2_root_pretty_rejects_non_boolean_value(#[case] value: &str) {
+    let response = reqwest::get(format!("{}/?pretty={value}", base_url()))
+        .await
+        .unwrap();
+
+    assert_eq!(
+        response.status(),
+        StatusCode::BAD_REQUEST,
+        "?pretty={value}"
+    );
+}
