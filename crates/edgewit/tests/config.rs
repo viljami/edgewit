@@ -1,0 +1,216 @@
+//! Configuration of the built binary (spec §6, ADR 0003): TOML file, `EDGEWIT_*` env vars, defaults, fail fast.
+//!
+//! Each test spawns the real binary with a cleared environment, so stray `EDGEWIT_*` variables on the host never
+//! leak in.
+
+use std::{path::PathBuf, process::Stdio, time::Duration};
+
+use rstest::{fixture, rstest};
+use tempfile::TempDir;
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::{TcpListener, TcpStream},
+    process::{Child, Command},
+    time::{Instant, sleep, timeout},
+};
+
+/// How long the binary has to exit or to serve (the criteria's "within 5 s").
+const DEADLINE: Duration = Duration::from_secs(5);
+
+/// A temporary directory used both as `data_dir` and to hold the config file.
+#[fixture]
+fn temp_dir() -> TempDir {
+    tempfile::tempdir().expect("create temp dir")
+}
+
+/// The directory as a TOML literal string.
+fn toml_path(dir: &TempDir) -> String {
+    format!("'{}'", dir.path().display())
+}
+
+/// Writes `contents` to `edgewit.toml` in `dir` and returns its path.
+fn write_config(dir: &TempDir, contents: &str) -> PathBuf {
+    let path = dir.path().join("edgewit.toml");
+    std::fs::write(&path, contents).expect("write config file");
+    path
+}
+
+/// Spawns the binary with exactly `args` and `env`.
+fn spawn(args: &[&str], env: &[(&str, &str)]) -> Child {
+    Command::new(env!("CARGO_BIN_EXE_edgewit"))
+        .args(args)
+        .env_clear()
+        .envs(env.iter().copied())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .expect("spawn edgewit binary")
+}
+
+/// Runs the binary and expects it to exit with code 1 within the deadline. Returns its stderr.
+async fn startup_error(args: &[&str], env: &[(&str, &str)]) -> String {
+    let child = spawn(args, env);
+    let output = timeout(DEADLINE, child.wait_with_output())
+        .await
+        .unwrap_or_else(|_| {
+            panic!("edgewit did not exit within {DEADLINE:?} (args {args:?}, env {env:?})")
+        })
+        .expect("wait for edgewit");
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert_eq!(
+        output.status.code(),
+        Some(1),
+        "exit status {:?}, stderr: {stderr}",
+        output.status
+    );
+    stderr
+}
+
+/// Runs the binary with `contents` as its `--config` file and a `data_dir` set by `EDGEWIT_DATA_DIR`.
+async fn startup_error_with_file(dir: &TempDir, contents: &str, env: &[(&str, &str)]) -> String {
+    let path = write_config(dir, contents);
+    let data_dir = dir.path().to_str().expect("utf-8 temp path");
+    let mut env = env.to_vec();
+    env.push(("EDGEWIT_DATA_DIR", data_dir));
+    startup_error(&["--config", path.to_str().expect("utf-8 path")], &env).await
+}
+
+fn assert_mentions(stderr: &str, needles: &[&str]) {
+    for needle in needles {
+        assert!(
+            stderr.contains(needle),
+            "stderr should contain {needle:?}, was: {stderr}"
+        );
+    }
+}
+
+#[rstest]
+#[case::file_key("writer_memroy_mb = 50\n", &[], "writer_memroy_mb")]
+#[case::env_var("", &[("EDGEWIT_PORT", "9200")], "EDGEWIT_PORT")]
+#[case::nested_key("[log]\ncolour = true\n", &[], "log.colour")]
+#[tokio::test]
+async fn t001_ac19_unknown_key_or_variable_fails_startup(
+    temp_dir: TempDir,
+    #[case] contents: &str,
+    #[case] env: &[(&str, &str)],
+    #[case] culprit: &str,
+) {
+    let stderr = startup_error_with_file(&temp_dir, contents, env).await;
+
+    assert_mentions(&stderr, &[culprit]);
+}
+
+#[rstest]
+#[case::bind("bind = \"nope\"\n", &[], &["bind", "nope"])]
+#[case::writer_memory_below_minimum("writer_memory_mb = 10\n", &[], &["writer_memory_mb", "10"])]
+#[case::writer_memory_wrong_type("writer_memory_mb = \"fifty\"\n", &[], &["writer_memory_mb", "fifty"])]
+#[case::log_level("[log]\nlevel = \"loud\"\n", &[], &["log.level", "loud"])]
+#[case::max_body_bytes("[limits]\nmax_body_bytes = -1\n", &[], &["limits.max_body_bytes", "-1"])]
+#[case::auth_enabled("[auth]\nenabled = \"yes\"\n", &[], &["auth.enabled", "yes"])]
+#[case::env_log_level("", &[("EDGEWIT_LOG__LEVEL", "loud")], &["EDGEWIT_LOG__LEVEL", "loud"])]
+#[tokio::test]
+async fn t001_ac20_invalid_value_fails_startup(
+    temp_dir: TempDir,
+    #[case] contents: &str,
+    #[case] env: &[(&str, &str)],
+    #[case] culprits: &[&str],
+) {
+    let stderr = startup_error_with_file(&temp_dir, contents, env).await;
+
+    assert_mentions(&stderr, culprits);
+}
+
+#[tokio::test]
+async fn t001_ac21_missing_data_dir_fails_startup() {
+    let stderr = startup_error(&[], &[]).await;
+
+    assert_mentions(&stderr, &["data_dir"]);
+}
+
+#[rstest]
+#[case::missing_file(None)]
+#[case::invalid_toml(Some("bind = \n"))]
+#[tokio::test]
+async fn t001_ac22_unreadable_config_file_fails_startup(
+    temp_dir: TempDir,
+    #[case] contents: Option<&str>,
+) {
+    let path = match contents {
+        Some(contents) => write_config(&temp_dir, contents),
+        None => temp_dir.path().join("does-not-exist.toml"),
+    };
+    let path = path.to_str().expect("utf-8 path");
+    let data_dir = temp_dir.path().to_str().expect("utf-8 temp path");
+
+    let stderr = startup_error(&["--config", path], &[("EDGEWIT_DATA_DIR", data_dir)]).await;
+
+    assert_mentions(&stderr, &[path]);
+}
+
+/// A loopback port that is free right now.
+async fn free_port() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind ephemeral port");
+    listener.local_addr().expect("local addr").port()
+}
+
+/// The status line of `GET /` on `port`, or `None` while nothing answers.
+async fn get_root_status(port: u16) -> Option<String> {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).await.ok()?;
+    stream
+        .write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        .await
+        .ok()?;
+    let mut response = Vec::new();
+    stream.read_to_end(&mut response).await.ok()?;
+    let response = String::from_utf8_lossy(&response);
+    response.lines().next().map(str::to_owned)
+}
+
+#[rstest]
+#[tokio::test]
+async fn t001_ac23_every_key_set_to_its_default_starts(temp_dir: TempDir) {
+    let port = free_port().await;
+    let config = format!(
+        "bind = \"127.0.0.1:{port}\"\n\
+         data_dir = {data_dir}\n\
+         writer_memory_mb = 50\n\
+         \n\
+         [limits]\n\
+         max_body_bytes = 104857600\n\
+         max_concurrent_streams = 100\n\
+         \n\
+         [log]\n\
+         level = \"info\"\n\
+         \n\
+         [auth]\n\
+         enabled = false\n\
+         basic_username = \"edgewit\"\n",
+        data_dir = toml_path(&temp_dir),
+    );
+    let path = write_config(&temp_dir, &config);
+    let mut child = spawn(&["--config", path.to_str().expect("utf-8 path")], &[]);
+
+    let started = Instant::now();
+    let status = loop {
+        if let Some(exit) = child.try_wait().expect("poll edgewit") {
+            panic!("edgewit exited early with {exit}");
+        }
+        if let Some(status) = get_root_status(port).await {
+            break status;
+        }
+        assert!(
+            started.elapsed() < DEADLINE,
+            "GET / on port {port} did not answer within {DEADLINE:?}"
+        );
+        sleep(Duration::from_millis(50)).await;
+    };
+
+    assert!(
+        status.starts_with("HTTP/1.1 200"),
+        "GET / status line was {status:?}"
+    );
+}
