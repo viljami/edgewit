@@ -41,7 +41,7 @@ insta = { version = "1", features = ["json", "redactions"] }
 | **RED** (before implementation) | **Recorded from real OpenSearch:** `INSTA_UPDATE=always make oracle`, then read every new `.snap` and commit it. The same snapshot must then match Edgewit: that *is* the compatibility proof. | **Written by hand** from the spec or task (inline snapshot or explicit asserts). **Never** recorded from Edgewit's output: that tests nothing. |
 | **HARDEN** (follow-up PR, code already green) | Same as RED. | Recording from Edgewit is allowed: these are characterization tests. Read each snapshot before committing it. |
 
-- Commit only `.snap` files. Pending `.snap.new` or `.pending-snap` files fail CI.
+- Commit only `.snap` files. Pending `.snap.new` or `.pending-snap` files fail CI (`lint` job). So does a `.snap` file that no test uses any more (`cargo insta test --unreferenced=reject` in the `test` and `image` jobs): delete it when you rename or remove its test.
 - CI runs with `INSTA_UPDATE=no`: it never writes or accepts snapshots.
 - Only the test writer may record or accept snapshots. For anyone else, a failing snapshot is a test failure like any other. The builder treats a wrong-looking snapshot as `test-suspect` and never edits it.
 
