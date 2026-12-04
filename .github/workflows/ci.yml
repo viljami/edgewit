@@ -161,6 +161,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions-rust-lang/setup-rust-toolchain@v1
       - run: .github/scripts/lint.sh
+      - name: No pending snapshots
+        run: .github/scripts/check-snapshots.sh
 
   deny:
     needs: changes
@@ -186,7 +188,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions-rust-lang/setup-rust-toolchain@v1
-      - run: cargo test --workspace --exclude edgewit-e2e --locked
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-insta
+      - run: cargo fetch --locked
+      # Same tests as `cargo test`, plus: a snapshot file no test uses any more fails the job.
+      - run: cargo insta test --workspace --exclude edgewit-e2e --check --unreferenced=reject
 
   oracle:
     needs: changes
@@ -235,6 +242,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-insta
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -269,7 +279,8 @@ jobs:
           EDGEWIT_URL: http://localhost:9200
         run: |
           docker run -d --name edgewit -p 9200:9200 --memory 1g edgewit:ci
-          cargo test -p edgewit-e2e --locked
+          cargo fetch --locked
+          cargo insta test -p edgewit-e2e --check --unreferenced=reject
       - name: Container logs
         if: always()
         run: docker logs edgewit 2>&1 | tail -200 || true
