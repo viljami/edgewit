@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import conductor_io
+import red_gate
 from conductor_io import Claude, Git, GitHub, GitHubError, OutOfTokens, StopNow, log
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -45,6 +46,8 @@ LABELS = {
 }
 MAX_CHANGE_ROUNDS = int(os.environ.get("CONDUCTOR_MAX_CHANGE_ROUNDS", "2"))
 MAX_DIFF_LINES = int(os.environ.get("CONDUCTOR_MAX_DIFF_LINES", "300"))
+# How often the test writer may retry after a failed red check before the item goes to the human.
+RED_RETRIES = int(os.environ.get("CONDUCTOR_RED_RETRIES", "1"))
 # Lines that do not count towards the size tripwire: tests, specs, docs and the lockfile.
 NOT_COUNTED = ["*/tests/*", "*/tests.rs", "crates/edgewit-e2e/*", "*.snap", "*/snapshots/*", "tasks/*", "docs/*", "Cargo.lock"]
 FLOWS = {"feature": ["test-writer", "builder"], "refactor": ["builder"], "tests": ["test-writer"], "docs": ["lead-dev"]}
@@ -111,8 +114,10 @@ def deps_done(task: dict, tasks: dict[str, dict], open_numbers: set[int]) -> boo
 
 
 class Conductor:
-    def __init__(self, gh: GitHub, git: Git, agent: Claude, budget: Budget, human: str) -> None:
+    def __init__(self, gh: GitHub, git: Git, agent: Claude, budget: Budget, human: str,
+                 red_check=red_gate.check) -> None:
         self.gh, self.git, self.agent, self.budget, self.human = gh, git, agent, budget, human
+        self.red_check = red_check
         self.events: list[str] = []
         self.triaged: set[int] = set()
         self.stop_requested = False
@@ -226,13 +231,19 @@ class Conductor:
             round_no = 1
             while True:
                 for role in steps:
+                    base = self.git.head(worktree)
                     self.step(role, task, pr, round_no, requests, worktree)
+                    report = ""
+                    if role == "test-writer" and "builder" in steps:
+                        report = self.red(task, pr, round_no, worktree, base)
                     if self.git.head(worktree) != self.git("rev-parse", "origin/main").strip():
                         self.git.push(worktree, branch)
                         if pr is None:
                             pr = self.gh.create_pr(branch, f"{tid}: {task.get('title', '')}",
                                                    f"Closes #{number}\n\nSpec: `{task['path']}`\n\nOpened by the conductor.")
                             log(f"  PR opened: {pr['html_url']}")
+                    if report and pr:
+                        self.gh.comment(pr["number"], report)
                 if pr is None:
                     raise Blocked(steps[-1] if steps else "conductor", "env-or-infra", "no commits, so there is no PR")
                 flow = FLOWS.get(task.get("kind", "feature"), FLOWS["feature"])
@@ -272,12 +283,40 @@ class Conductor:
             return flow  # new tests, then (for features) the builder makes them pass
         return [r for r in flow if r != "test-writer"] or flow
 
+    def red(self, task: dict, pr: dict | None, round_no: int, cwd: Path, base: str) -> str:
+        """Red check after a test-writer step; returns the report for the PR.
+
+        Round 1 is enforced: the test writer retries, then the item goes to the human. In later rounds the
+        reviewer may ask for gap tests, which pass by design, so the report only informs the reviewer.
+        """
+        for attempt in range(RED_RETRIES + 1):
+            if self.git.head(cwd) == base:
+                return ""
+            problems, table = self.red_check(cwd, base, task)
+            head = f"Red check at {self.git.head(cwd)[:8]}, round {round_no}"
+            if not problems:
+                log("  red check: ok")
+                return f"✅ {head}: every new test behaves as required before the implementation.\n\n{table}"
+            details = "\n".join(f"- {p}" for p in problems)
+            log(f"  red check: {len(problems)} problem(s)")
+            if round_no > 1:
+                return f"ℹ️ {head} (not enforced after round 1; reviewer: check that bug tests fail):\n{details}\n\n{table}"
+            if attempt < RED_RETRIES:
+                self.step("test-writer", task, pr, round_no, [], cwd, red_failure=f"{details}\n\n{table}")
+        raise Blocked("test-writer", "test-suspect", f"The red check still fails after {RED_RETRIES} retries:\n{details}\n\n{table}")
+
     def step(self, role: str, task: dict, pr: dict | None, round_no: int, requests: list[dict], cwd: Path,
-             ci_failure: str = "") -> None:
+             ci_failure: str = "", red_failure: str = "") -> None:
         spec = task["path"]
         where = f"PR #{pr['number']}" if pr else f"branch task/{task['id']} (no PR yet)"
         if ci_failure:
             prompt = f"CI failed on {where} for `{spec}`. Failing jobs:\n{ci_failure}\nFix it."
+        elif red_failure:
+            prompt = (f"The red check failed on {where} for `{spec}`. Against the code before this task, every new test "
+                      f"must fail, except tests of criteria marked `already_holds = true`, which must pass:\n{red_failure}\n"
+                      "Make each test check its criterion so it fails for the right reason. If a criterion's behavior "
+                      "exists already and the task does not mark it `already_holds`, stop with `status: blocked`, "
+                      "reason `spec-ambiguous`, naming the criterion and the evidence.")
         elif round_no == 1:
             verb = {"test-writer": "RED for", "builder": "Build", "lead-dev": "Write the docs for"}[role]
             prompt = f"{verb} `{spec}` on {where}."
@@ -285,7 +324,7 @@ class Conductor:
             mine = [r["item"] for r in requests if r.get("owner") == role] or ["Make the new tests pass."]
             prompt = f"Round {round_no} on {where} for `{spec}`. Reviewer requests for you:\n" + "\n".join(f"- {m}" for m in mine)
         prompt += "\nThe branch is checked out here. Commit locally; the conductor pushes and opens the PR. " + PROTOCOL
-        log(f"  round {round_no}: {role}" + (" fixes red CI" if ci_failure else ""))
+        log(f"  round {round_no}: {role}" + (" fixes red CI" if ci_failure else " fixes the red check" if red_failure else ""))
         block = self.call(role, prompt, cwd)
         if block.get("status") != "done":
             raise Blocked(role, block.get("reason", "env-or-infra"), block.get("details", ""))

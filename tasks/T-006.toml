@@ -61,6 +61,7 @@ given = "a container from EDGEWIT_IMAGE with a mounted config file `bind = \"0.0
 when = "GET / on port 9300"
 then = "200; nothing listens on 9200 in the container"
 check = "cargo test -p edgewit-e2e --test edgewit t001_ac17_"
+already_holds = true # the image honoured the config before T-006 (T-001)
 
 [[acceptance]]
 id = "AC18"
@@ -68,6 +69,7 @@ given = "the same config file as AC17 (bind 9300), passed by EDGEWIT_CONFIG inst
 when = "GET / on port 9400"
 then = "200 (env overrides file; EDGEWIT_CONFIG works like --config)"
 check = "cargo test -p edgewit-e2e --test edgewit t001_ac18_"
+already_holds = true # the image honoured the config before T-006 (T-001)
 
 [[acceptance]]
 id = "AC24"

@@ -24,7 +24,7 @@ Each subtask must pass all of these. Line counts are a tripwire, not the goal: t
 - It can be described in **one sentence without "and"**.
 - It changes **one behavior** (one acceptance cluster).
 - It likely touches **5 files or fewer** in one module or layer, and well under **~200 lines of non-test code**.
-- It has 1–4 acceptance criteria, each with a runnable `check`.
+- It has 1–4 acceptance criteria, each with a runnable `check`. Mark a criterion `already_holds = true` when its behavior exists before the subtask (its tests must pass from the start).
 - It leaves `main` green on its own.
 
 When in doubt, split further. Two tiny PRs are cheaper than one PR that needs three review rounds.

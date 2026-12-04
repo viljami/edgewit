@@ -2,8 +2,8 @@
 #
 # Gates (see docs/workflow.md):
 #   secrets    gitleaks: no secrets in any commit (full history on manual runs)
-#   roles      agent commits stay inside their role's paths; finds the test/build rounds
-#   red-gate   per round: EACH new test of the round fails before its implementation (e2e included)
+#   roles      agent commits stay inside their role's paths
+#   (The red check, that new tests fail before their implementation, runs in the conductor: red_gate.py.)
 #   lint       fmt, clippy pedantic (tests included), 500-line limit, no lint suppressions
 #   deny       shipped code: no jemalloc, licenses, advisories; all code incl. tests: crates.io only
 #
@@ -89,8 +89,6 @@ jobs:
   roles:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    outputs:
-      rounds: ${{ steps.check.outputs.rounds }}
     steps:
       - name: Checkout policy (base branch)
         uses: actions/checkout@v4
@@ -103,56 +101,10 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           path: pr
           fetch-depth: 0
-      - id: check
+      - name: Role boundaries
         env:
           ROLES_TARGET_REPO: pr
         run: python3 policy/.github/scripts/roles.py ci "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
-
-  red-gate:
-    # One job per round (see roles.py). At the round's last test-writer commit (new tests + the
-    # code from before the round), the image is built and every test runs, e2e included.
-    # Each test added in the round must FAIL there (red_gate.py). Round 1 often does not compile
-    # yet (new API): that counts as red but cannot be checked per test; the oracle proves compat tests.
-    needs: [changes, roles]
-    if: needs.changes.outputs.rust == 'true' && startsWith(needs.roles.outputs.rounds, '[{')
-    name: red-gate (${{ matrix.round.name }})
-    strategy:
-      fail-fast: false
-      matrix:
-        round: ${{ fromJSON(needs.roles.outputs.rounds || '[{"name":"none"}]') }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout the round's last test-writer commit
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ matrix.round.red }}
-          fetch-depth: 0
-      - name: Checkout policy (base branch)
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.base_ref }}
-          path: .policy
-          sparse-checkout: .github
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
-      - uses: docker/setup-buildx-action@v3
-      - name: Build the image at this commit
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          load: true
-          tags: edgewit:red
-          cache-from: type=gha,scope=amd64
-      - name: Run every test, without stopping at the first failure
-        env:
-          EDGEWIT_URL: http://localhost:9200
-          EDGEWIT_IMAGE: edgewit:red
-        run: |
-          docker run -d --name edgewit -p 9200:9200 edgewit:red || true
-          set +e
-          cargo test --workspace --locked --no-fail-fast 2>&1 | tee /tmp/red.log
-          echo "${PIPESTATUS[0]}" > /tmp/red.exit
-      - name: Each new test of this round must fail
-        run: python3 .policy/.github/scripts/red_gate.py "${{ matrix.round.base }}" "${{ matrix.round.red }}" /tmp/red.log "$(cat /tmp/red.exit)"
 
   lint:
     needs: changes
@@ -362,7 +314,7 @@ jobs:
   # gates skipped by the path filter count as passed. Branch protection requires only this check.
   ci-ok:
     if: always()
-    needs: [changes, secrets, roles, red-gate, lint, deny, test, oracle, image, publish]
+    needs: [changes, secrets, roles, lint, deny, test, oracle, image, publish]
     runs-on: ubuntu-latest
     steps:
       - name: All gates passed or were skipped as irrelevant

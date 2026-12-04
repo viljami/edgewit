@@ -151,10 +151,21 @@ DONE = {"status": "done"}
 MERGE = {"status": "done", "verdict": "merge"}
 
 
-def make(issues, tasks, script, **gh_kwargs):
+class FakeRedCheck:
+    """Answers each red check from a list of problem lists (empty: the round is red as required)."""
+
+    def __init__(self, answers: list[list[str]] | None = None) -> None:
+        self.answers, self.calls = answers or [], []
+
+    def __call__(self, cwd, base, task):
+        self.calls.append((base, task["id"]))
+        return (self.answers.pop(0) if self.answers else []), "| table |"
+
+
+def make(issues, tasks, script, red=None, **gh_kwargs):
     gh, git = FakeGitHub(issues, **gh_kwargs), FakeGit(tasks)
     agent = FakeAgent(git, script)
-    return c.Conductor(gh, git, agent, c.Budget(max_items=10, max_usd=100), "human"), gh, agent
+    return c.Conductor(gh, git, agent, c.Budget(max_items=10, max_usd=100), "human", red_check=red or FakeRedCheck()), gh, agent
 
 
 def roles(agent):
@@ -281,6 +292,59 @@ class BuildTests(unittest.TestCase):
         cond, gh, _ = make({1: {c.EPIC}, 2: {c.READY}}, tasks, {"reviewer": [(MERGE, False)]})
         cond.run()
         self.assertFalse(gh.issues[1]["open"])
+
+
+class RedCheckTests(unittest.TestCase):
+    TASKS = {"T-1": {"id": "T-1", "issue": 1}}
+
+    def test_red_check_runs_after_the_test_writer_and_reports_on_the_pr(self):
+        red = FakeRedCheck()
+        cond, gh, agent = make({1: {c.READY}}, self.TASKS, {"reviewer": [(MERGE, False)]}, red=red)
+        cond.run()
+        self.assertEqual(red.calls, [("main-sha", "T-1")])  # the tests added since the commit before the step
+        self.assertTrue(any(n == 100 and body.startswith("✅ Red check") for n, body in gh.comments))
+        self.assertEqual(gh.merged, [100])
+
+    def test_failed_red_check_goes_back_to_the_test_writer_before_the_builder(self):
+        red = FakeRedCheck([["`ac1_x` passes before the implementation, so it catches nothing"], []])
+        cond, gh, agent = make({1: {c.READY}}, self.TASKS, {"reviewer": [(MERGE, False)]}, red=red)
+        cond.run()
+        self.assertEqual(roles(agent), ["test-writer", "test-writer", "builder", "reviewer"])
+        self.assertIn("red check failed", agent.calls[1][1])
+        self.assertIn("ac1_x", agent.calls[1][1])
+        self.assertEqual(gh.merged, [100])
+
+    def test_red_check_that_stays_failed_goes_to_the_human_without_building(self):
+        red = FakeRedCheck([["`ac1_x` passes"]] * (c.RED_RETRIES + 1))
+        cond, gh, agent = make({1: {c.READY}}, self.TASKS, {}, red=red)
+        cond.run()
+        self.assertNotIn("builder", roles(agent))
+        self.assertIn(c.HUMAN, gh.issues[1]["labels"])
+        self.assertTrue(any("test-suspect" in body and "ac1_x" in body for _, body in gh.comments))
+
+    def test_test_writer_that_finds_existing_behavior_sends_the_spec_back_to_triage(self):
+        red = FakeRedCheck([["`ac1_x` passes"]])
+        blocked = ({"status": "blocked", "reason": "spec-ambiguous", "details": "AC1 already holds"}, False)
+        cond, gh, agent = make({1: {c.READY}}, self.TASKS, {"test-writer": [(DONE, True), blocked]}, red=red)
+        cond.run()
+        self.assertNotIn("builder", roles(agent))
+        self.assertIn(c.CLARIFIED, gh.issues[1]["labels"])
+
+    def test_later_rounds_report_without_blocking(self):
+        changes = ({"status": "done", "verdict": "changes", "changes": [{"owner": "test-writer", "item": "gap"}]}, False)
+        red = FakeRedCheck([[], ["`r2_gap` passes before the implementation, so it catches nothing"]])
+        cond, gh, agent = make({1: {c.READY}}, self.TASKS, {"reviewer": [changes, (MERGE, False)]}, red=red)
+        cond.run()
+        self.assertEqual(roles(agent), ["test-writer", "builder", "reviewer", "test-writer", "builder", "reviewer"])
+        self.assertTrue(any(body.startswith("ℹ️ Red check") and "r2_gap" in body for _, body in gh.comments))
+        self.assertEqual(gh.merged, [100])
+
+    def test_tasks_without_a_builder_have_no_red_check(self):
+        red = FakeRedCheck()
+        cond, _, _ = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1, "kind": "tests"}},
+                          {"reviewer": [(MERGE, False)]}, red=red)
+        cond.run()
+        self.assertEqual(red.calls, [])
 
 
 class LoopTests(unittest.TestCase):

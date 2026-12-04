@@ -141,20 +141,6 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=REPO, check=True, capture_output=True, text=True).stdout
 
 
-def comment_only_commit(commit: str) -> bool:
-    """True when every changed line of the commit is a blank line or a `//` comment in a .rs file."""
-    for path in git("diff", "--name-only", f"{commit}^", commit).split():
-        if not path.endswith(".rs"):
-            return False
-        for line in git("diff", "-U0", f"{commit}^", commit, "--", path).splitlines():
-            if line.startswith(("+++", "---")) or not line.startswith(("+", "-")):
-                continue
-            body = line[1:].strip()
-            if body and not body.startswith("//"):
-                return False
-    return True
-
-
 def declaration_only_change(commit: str, path: str) -> bool:
     diff = git("diff", "-U0", f"{commit}^", commit, "--", path)
     changed = [line[1:].strip() for line in diff.splitlines()
@@ -189,13 +175,6 @@ def manifest_change_ok(commit: str, path: str, how: str) -> bool:
 
 def ci(base: str, head: str) -> None:
     errors: list[str] = []
-    # A PR is a sequence of rounds: test-writer commits, then builder commits, repeated.
-    # Every round that a builder follows is red-gated: at its last test-writer commit, each test
-    # added since the commit before the round's first test-writer commit must fail.
-    # Test-writer commits with no builder after them (HARDEN) only have to be green.
-    # Builder commits that only change comments fix nothing, so they do not close a round.
-    rounds: list[dict[str, str]] = []
-    round_start = round_tests = None
     for commit in git("rev-list", "--reverse", "--no-merges", f"{base}..{head}").split():
         short = commit[:8]
         # Read "Agent-Role:" from any line of the message, not only git's trailer block: a blank
@@ -207,12 +186,6 @@ def ci(base: str, head: str) -> None:
         if not roles:
             continue
         role = roles.pop()
-        if role == "test-writer":
-            round_start = round_start or commit
-            round_tests = commit
-        elif role == "builder" and round_tests and not comment_only_commit(commit):
-            rounds.append({"base": f"{round_start}^", "red": round_tests, "name": round_tests[:8]})
-            round_start = round_tests = None
         for path in git("diff", "--name-only", f"{commit}^", commit).split():
             allowed, how = check_path(role, path)
             if not allowed:
@@ -223,9 +196,6 @@ def ci(base: str, head: str) -> None:
                 errors.append(f"{short} ({role}): '{path}' may only change [dev-dependencies]")
             elif how == "no-dev-deps" and not manifest_change_ok(commit, path, how):
                 errors.append(f"{short} ({role}): '{path}' must not change [dev-dependencies] (they shape the locked tests)")
-    if output := os.environ.get("GITHUB_OUTPUT"):
-        with open(output, "a", encoding="utf-8") as handle:
-            handle.write(f"rounds={json.dumps(rounds)}\n")
     for error in errors:
         print(f"::error::{error}")
     if errors:

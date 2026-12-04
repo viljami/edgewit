@@ -28,6 +28,7 @@ given = "an index `logs` with mapping {...}"
 when = "POST /logs/_update/1 with {\"doc\": {\"level\": \"warn\"}}"
 then = "200, result = \"updated\", GET /logs/_doc/1 returns level = warn and all other fields unchanged"
 check = "cargo test -p edgewit-e2e --test compat ac1_"                                                   # must fail before the build and pass after
+# already_holds = true # only when the behavior exists before this task: its tests must then PASS before the build
 
 [budget]
 max_builder_iterations = 3 # CI fix attempts per round
