@@ -170,10 +170,11 @@ def manifest_change_ok(commit: str, path: str, how: str) -> bool:
 def ci(base: str, head: str) -> None:
     errors: list[str] = []
     # A PR is a sequence of rounds: test-writer commits, then builder commits, repeated.
-    # The last test-writer commit of every round that a builder follows must be red.
+    # Every round that a builder follows is red-gated: at its last test-writer commit, each test
+    # added since the commit before the round's first test-writer commit must fail.
     # Test-writer commits with no builder after them (HARDEN) only have to be green.
-    red_commits: list[str] = []
-    round_tests = None
+    rounds: list[dict[str, str]] = []
+    round_start = round_tests = None
     for commit in git("rev-list", "--reverse", "--no-merges", f"{base}..{head}").split():
         short = commit[:8]
         # Read "Agent-Role:" from any line of the message, not only git's trailer block: a blank
@@ -186,10 +187,11 @@ def ci(base: str, head: str) -> None:
             continue
         role = roles.pop()
         if role == "test-writer":
+            round_start = round_start or commit
             round_tests = commit
         elif role == "builder" and round_tests:
-            red_commits.append(round_tests)
-            round_tests = None
+            rounds.append({"base": f"{round_start}^", "red": round_tests, "name": round_tests[:8]})
+            round_start = round_tests = None
         for path in git("diff", "--name-only", f"{commit}^", commit).split():
             allowed, how = check_path(role, path)
             if not allowed:
@@ -202,7 +204,7 @@ def ci(base: str, head: str) -> None:
                 errors.append(f"{short} ({role}): '{path}' must not change [dev-dependencies] (they shape the locked tests)")
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as handle:
-            handle.write(f"red_commits={json.dumps(red_commits)}\n")
+            handle.write(f"rounds={json.dumps(rounds)}\n")
     for error in errors:
         print(f"::error::{error}")
     if errors:

@@ -31,6 +31,8 @@ Each task runs on one branch and in one PR. The test writer opens the PR as a dr
 
 **Red gate, per round.** For each round, CI checks out the round's last test-writer commit: the new tests plus the code from before the round. It builds the image there and runs every test, e2e included, against it. At least one test must fail; otherwise that round's tests catch nothing.
 
+**Red gate per test.** In each round, every test function added in the round must FAIL at the round's last test-writer commit. The full suite runs with `--no-fail-fast`, so one failing binary cannot hide a new test that passes. The result table is in the CI job summary. Round 1 often does not compile yet, because the API is new. That counts as red, but it cannot be verified per test; the oracle covers the compat tests.
+
 **Harden.** Test-writer commits with no builder commit after them (at the end of a PR, or in a test-only PR) are hardening or refactoring. They have no red gate; they only have to be green.
 
 Test conventions (rstest, insta snapshots, where an expected snapshot may come from) are in the project skill `.claude/skills/rust-testing/SKILL.md`. The test writer and the reviewer load it.
@@ -52,6 +54,25 @@ claude --agent reviewer "Review PR #12"
 ```
 
 Use a separate git worktree per task (`superpowers:using-git-worktrees`) when several tasks run at once. Later, a conductor script can chain these steps, and it will pass only artifacts between them.
+
+## Follow-ups from review
+
+The reviewer ends every review with a **Follow-ups** table: number, blocking or not, owner role, item, suggested home. The table is how review feedback becomes work:
+
+| Item | What happens |
+|---|---|
+| Blocking, owner test writer or builder | A new round in the same PR |
+| Blocking, owner lead dev or product owner | A docs or task commit in the same PR (their paths only) |
+| Non-blocking | The product owner turns it into tasks: `claude --agent product-owner "Follow-ups from PR #N"` |
+
+Task kinds decide the pipeline for a task:
+
+| `kind` | Roles | Gates |
+|---|---|---|
+| `feature` | test writer (RED), then builder | red gate per round |
+| `refactor` | builder only | structural `check`; existing tests stay green |
+| `tests` | test writer only | green |
+| `docs` | lead dev or product owner | green |
 
 ## Escape hatches (structured give-up)
 
@@ -86,7 +107,7 @@ details: <what was tried, what is needed>
 | CI `roles`: `Cargo.toml` sections | Test writer changes only `[dev-dependencies]`; builder changes everything except `[dev-dependencies]`. Compared table by table on every commit | `.github/roles.json`, `roles.py` |
 | Hook + CI: snapshots | `*.snap` and `snapshots/` are test paths (test writer only). Only the test writer may record or accept snapshots. CI runs `INSTA_UPDATE=no` and fails on committed pending snapshots | `roles.json`, `roles.py`, `lint.sh` |
 | Hook: command auto-approval | Per-role `auto_allow_commands` (builder: docker, nc) run without a prompt. Each part of a compound command must match; anything else gets the normal prompt. Dangerous docker and nc flags are blocked for every role | `roles.json`, `roles.py` |
-| CI `red-gate` | Per round: tests that pass against the code from before the round (e2e included, against an image built at that commit) | `ci.yml`, `roles.py` |
+| CI `red-gate` | Per round: any **new test** that passes against the code from before the round (e2e included, against an image built at that commit; `--no-fail-fast`) | `ci.yml`, `roles.py`, `red_gate.py` |
 | CI `oracle` | Compat tests that do not describe real OpenSearch | `ci.yml` |
 | CI `changes` (path filter) | Wasted builds. Rust, lint, deny, oracle and image jobs run only when Rust, build or CI files change. Docs-only changes run only `secrets` and `roles`. When unsure, everything runs: CI files, manual runs and tags | `ci.yml` |
 | CI `deny` | Shipped code: jemalloc, licenses, advisories. All code including tests: crates.io sources only. Dev-dependency advisories do not block, because tests are never released | `deny.toml`, `check-sources.sh` |

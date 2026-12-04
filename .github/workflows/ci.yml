@@ -3,7 +3,7 @@
 # Gates (see docs/workflow.md):
 #   secrets    gitleaks: no secrets in any commit (full history on manual runs)
 #   roles      agent commits stay inside their role's paths; finds the test/build rounds
-#   red-gate   per round: the round's new tests fail before its implementation (e2e included)
+#   red-gate   per round: EACH new test of the round fails before its implementation (e2e included)
 #   lint       fmt, clippy pedantic (tests included), 500-line limit, no lint suppressions
 #   deny       shipped code: no jemalloc, licenses, advisories; all code incl. tests: crates.io only
 #
@@ -90,7 +90,7 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     outputs:
-      red_commits: ${{ steps.check.outputs.red_commits }}
+      rounds: ${{ steps.check.outputs.rounds }}
     steps:
       - name: Checkout policy (base branch)
         uses: actions/checkout@v4
@@ -109,21 +109,30 @@ jobs:
         run: python3 policy/.github/scripts/roles.py ci "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
 
   red-gate:
-    # One job per round (see roles.py): at the round's last test-writer commit, the tests must
-    # fail against the code from before that round. The image is built at that commit, so e2e
-    # tests count too. Round 1 has no server yet, so its e2e tests are also proven by the oracle.
+    # One job per round (see roles.py). At the round's last test-writer commit (new tests + the
+    # code from before the round), the image is built and every test runs, e2e included.
+    # Each test added in the round must FAIL there (red_gate.py). Round 1 often does not compile
+    # yet (new API): that counts as red but cannot be checked per test; the oracle proves compat tests.
     needs: [changes, roles]
-    # Runs only when the roles job found at least one round (a non-empty JSON list of commits).
-    if: needs.changes.outputs.rust == 'true' && startsWith(needs.roles.outputs.red_commits, '["')
+    if: needs.changes.outputs.rust == 'true' && startsWith(needs.roles.outputs.rounds, '[{')
+    name: red-gate (${{ matrix.round.name }})
     strategy:
       fail-fast: false
       matrix:
-        commit: ${{ fromJSON(needs.roles.outputs.red_commits || '["none"]') }}
+        round: ${{ fromJSON(needs.roles.outputs.rounds || '[{"name":"none"}]') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout the round's last test-writer commit
+        uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.commit }}
+          ref: ${{ matrix.round.red }}
+          fetch-depth: 0
+      - name: Checkout policy (base branch)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.base_ref }}
+          path: .policy
+          sparse-checkout: .github
       - uses: actions-rust-lang/setup-rust-toolchain@v1
       - uses: docker/setup-buildx-action@v3
       - name: Build the image at this commit
@@ -133,16 +142,16 @@ jobs:
           load: true
           tags: edgewit:red
           cache-from: type=gha,scope=amd64
-      - name: Tests of this round must fail against the code before it
+      - name: Run every test, without stopping at the first failure
         env:
           EDGEWIT_URL: http://localhost:9200
         run: |
           docker run -d --name edgewit -p 9200:9200 edgewit:red || true
-          if cargo test --workspace --locked; then
-            echo "::error::Red gate: every test passes at ${{ matrix.commit }}, so this round's new tests catch nothing."
-            exit 1
-          fi
-          echo "Red gate OK: tests fail at ${{ matrix.commit }}, before this round's implementation."
+          set +e
+          cargo test --workspace --locked --no-fail-fast 2>&1 | tee /tmp/red.log
+          echo "${PIPESTATUS[0]}" > /tmp/red.exit
+      - name: Each new test of this round must fail
+        run: python3 .policy/.github/scripts/red_gate.py "${{ matrix.round.base }}" "${{ matrix.round.red }}" /tmp/red.log "$(cat /tmp/red.exit)"
 
   lint:
     needs: changes
@@ -232,11 +241,21 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build metadata
+        id: build-meta
+        run: |
+          {
+            echo "args<<EOF"
+            echo "EDGEWIT_BUILD_HASH=$(git rev-parse HEAD)"
+            echo "EDGEWIT_BUILD_DATE=$(git log -1 --format=%cI)"
+            echo "EOF"
+          } >>"$GITHUB_OUTPUT"
       - name: Build image (native ${{ matrix.arch }})
         uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/${{ matrix.arch }}
+          build-args: ${{ steps.build-meta.outputs.args }}
           load: true
           tags: edgewit:ci
           cache-from: type=gha,scope=${{ matrix.arch }}
@@ -269,6 +288,7 @@ jobs:
           context: .
           platforms: linux/${{ matrix.arch }}
           outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
+          build-args: ${{ steps.build-meta.outputs.args }}
           cache-from: type=gha,scope=${{ matrix.arch }}
       - name: Export digest
         if: github.event_name != 'pull_request'

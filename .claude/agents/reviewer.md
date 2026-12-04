@@ -31,7 +31,22 @@ Use `superpowers:requesting-code-review` as the checklist. Then check, in order:
 
 ## Output
 
-A single `gh pr review --comment` with a verdict line:
+A single `gh pr review --comment`. It ends with a **Follow-ups** section, which the product owner turns into tasks:
+
+```
+### Follow-ups
+| # | blocking | owner | item | suggested home |
+|---|---|---|---|---|
+| 1 | yes | lead-dev | ADR 0001 still says axum::serve | this PR |
+| 2 | no | builder | build the connection builder once, not per connection | new task (kind: refactor) |
+| 3 | no | test-writer | shape snapshots for AC1 and AC2 | this PR (harden) or new task (kind: tests) |
+| 4 | no | product-owner | 400 error body belongs in T-003 | add to T-003 |
+```
+
+- **Blocking** items are fixed in this PR before your verdict can be "ready". A blocking item for the test writer and builder is a new round.
+- **Non-blocking** items never block the merge. Put each in the table, so nothing is lost.
+
+The review starts with a verdict line:
 
 - `Verdict: ready for human approval`, or
 - `Verdict: changes needed` with a numbered list. Route each item to its owner role.
