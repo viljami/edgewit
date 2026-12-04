@@ -31,9 +31,9 @@ One module per file, 500 lines or fewer; unit tests in `src/<module>/tests.rs`.
 
 ## Request path
 
-`serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `app()` router → handler → `render` (JSON, `?pretty`) or
-`OpenSearchError`. Unmatched paths and methods go to the router fallbacks in `error`, which also return
-`OpenSearchError`. Nothing returns a plain-text or empty error body.
+`serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `app()` router →
+handler → `render` (JSON, `?pretty`) or `OpenSearchError`. Unmatched paths and methods go to the router fallbacks in
+`error`, which also return `OpenSearchError`. Nothing returns a plain-text or empty error body.
 
 ## Startup path
 
