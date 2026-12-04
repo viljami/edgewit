@@ -425,6 +425,11 @@ class HelperTests(unittest.TestCase):
         text = 'x\n```conductor\n{"status": "blocked"}\n```\nthen\n```conductor\n{"status": "done"}\n```\n'
         self.assertEqual(parse_block(text), {"status": "done"})
 
+    def test_yaml_block_is_blocked_and_quoted(self):
+        result = parse_block("```conductor\nstatus: done\nreason: none\n```\n")
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn("status: done", result["details"])
+
     def test_missing_block_is_blocked(self):
         self.assertEqual(parse_block("all done!")["status"], "blocked")
 

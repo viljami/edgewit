@@ -341,7 +341,8 @@ def parse_block(text: str) -> dict:
     try:
         block = json.loads(blocks[-1])
     except json.JSONDecodeError as err:
-        return {"status": "blocked", "reason": "env-or-infra", "details": f"unreadable ```conductor block: {err}"}
+        return {"status": "blocked", "reason": "env-or-infra",
+                "details": f"unreadable ```conductor block (it must be JSON): {err}. It began: {blocks[-1][:200]!r}"}
     if not isinstance(block, dict):
         return {"status": "blocked", "reason": "env-or-infra", "details": "the ```conductor block is not a JSON object"}
     return block
