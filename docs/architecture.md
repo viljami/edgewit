@@ -8,7 +8,7 @@ What we build is in `docs/spec.md`.
 | Crate | Role |
 |---|---|
 | `edgewit-core` | Library: indices, durable writes, search. No HTTP. (Empty until M2.) |
-| `edgewit` | Library + binary. The library exposes `app()`, the axum router; the binary loads config, starts logging and serves it. |
+| `edgewit` | Library + binary. The library exposes `app()`, the axum router, and `serve()`, the hyper-util accept loop; the binary loads config, starts logging and calls `serve(listener, app())`. |
 | `edgewit-e2e` | Tests only, against a running container (`EDGEWIT_URL`) or real OpenSearch (oracle). |
 
 ## `crates/edgewit` modules (M1 target)
@@ -18,7 +18,8 @@ One module per file, 500 lines or fewer; unit tests in `src/<module>/tests.rs`.
 | Module | Responsibility | Introduced by |
 |---|---|---|
 | `lib.rs` | `pub fn app() -> axum::Router`: every route plus the fallbacks | T-002 |
-| `main.rs` | Startup: `--version`, config, logging, bind, `axum::serve` | T-002, then T-005/T-006 |
+| `main.rs` | Startup: `--version`, config, logging, bind, `serve` | T-002, then T-005/T-006 |
+| `serve` | Accept loop: hyper-util auto builder (HTTP/1.1 + h2c) with `TokioTimer`, so hyper's header-read timeout runs | T-002 |
 | `info` | `GET`/`HEAD /`; `OPENSEARCH_VERSION` and build metadata | T-002 |
 | `render` | JSON responses, `?pretty` | T-002 |
 | `error` | `OpenSearchError` (spec §5 error shape), unknown-route and 405 fallbacks | T-003 |
@@ -30,7 +31,7 @@ One module per file, 500 lines or fewer; unit tests in `src/<module>/tests.rs`.
 
 ## Request path
 
-`axum::serve` (HTTP/1.1 + h2c on one listener) → `app()` router → handler → `render` (JSON, `?pretty`) or
+`serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `app()` router → handler → `render` (JSON, `?pretty`) or
 `OpenSearchError`. Unmatched paths and methods go to the router fallbacks in `error`, which also return
 `OpenSearchError`. Nothing returns a plain-text or empty error body.
 
