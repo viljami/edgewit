@@ -18,16 +18,20 @@ Roles build on the [superpowers](https://github.com/obra/superpowers) skills, wh
 |---|------|------|---|---|---|---|
 | 1 | Shape | `product-owner` | `brainstorming` | Human, spec, OpenSearch docs | `tasks/T-NNN.toml` | **Ready**: every criterion has a runnable `check`; the human agreed |
 | 2 | Split | `lead-dev` | `writing-plans` | Task, spec, architecture | Subtasks, ADRs | Each subtask passes Ready and fits its budget |
-| 3 | Specify | `test-writer` (RED) | `test-driven-development` | Task only | Draft PR with failing tests | **roles** (test paths only); **red-gate** (tests fail before implementation); **oracle** (compat tests pass on real OpenSearch) |
-| 4 | Build | `builder` | `test-driven-development` (GREEN), `verification-before-completion` | Task + PR branch | Implementation commits | **roles** (no test paths, tests locked first); **lint**, **deny**, **test** (amd64 + arm64), **image** (e2e on both architectures, size) |
-| 5 | Attack | `red-team` | `systematic-debugging` | Task, diff, CI | Findings as proposed tests, surviving mutants | A real bug becomes a new task (back to step 1) |
-| 6 | Harden | `test-writer` (HARDEN) | `test-driven-development`, `rust-testing` | Merged task, red-team report | **Follow-up test-only PR**: unit tests per module, tests that kill surviving mutants | Test-only PRs must be green (no red gate) |
+| 3 | Specify | `test-writer` (RED) | `test-driven-development`, `rust-testing` | Task only | Draft PR with failing tests | **roles** (test paths only); **red-gate** (tests fail before implementation); **oracle** (compat tests pass on real OpenSearch) |
+| 4 | Build | `builder` | `test-driven-development` (GREEN), `verification-before-completion` | Task + PR branch | Implementation commits | **roles** (no test paths); **lint**, **deny**, **test** (amd64 + arm64), **image** (e2e on both architectures, size) |
+| 5 | Attack | `red-team` | `systematic-debugging` | Task, diff, CI | Findings as proposed tests, each labeled `fix` or `harden`, and surviving mutants | `fix` → another round of steps 3–4 in the same PR; `harden` → step 6; out of scope → new task |
+| 6 | Harden | `test-writer` (HARDEN) | `test-driven-development`, `rust-testing` | Task, diff, red-team report | Passing tests at the end of the PR (or a follow-up PR): unit tests per module, tests that kill surviving mutants | Must be green; no red gate |
 | 7 | Review | `reviewer` | `requesting-code-review` | Task, diff, CI, red-team report | PR review comment with a verdict | Comment-only, for now |
 | 8 | Merge | Human | `finishing-a-development-branch` | Approved PR | Squash-merge into `factory` | CODEOWNERS approval + all gates |
 
-Each task runs on one branch and in one PR. The test writer opens the PR as a draft; the builder pushes to the same branch. CI requires every test-writer commit to come before the first builder commit, so the tests are locked when building starts.
+Each task runs on one branch and in one PR. The test writer opens the PR as a draft; the builder pushes to the same branch.
 
-The red gate applies to PRs that contain builder commits: there, the tests must fail at the last test-writer commit. **Test-only PRs** (HARDEN, test refactors) have no implementation to be red against, so they only have to be green.
+**Rounds.** A PR is a sequence of rounds: test-writer commits, then builder commits, repeated as needed. Round 1 implements the task. Each red-team `fix` finding starts a new round: the test writer adds failing tests, then the builder fixes the code. The builder can never touch test paths, so every round's tests are locked when it builds.
+
+**Red gate, per round.** For each round, CI checks out the round's last test-writer commit: the new tests plus the code from before the round. It builds the image there and runs every test, e2e included, against it. At least one test must fail; otherwise that round's tests catch nothing.
+
+**Harden.** Test-writer commits with no builder commit after them (at the end of a PR, or in a test-only PR) are hardening or refactoring. They have no red gate; they only have to be green.
 
 Test conventions (rstest, insta snapshots, where an expected snapshot may come from) are in the project skill `.claude/skills/rust-testing/SKILL.md`. The test writer and the reviewer load it.
 
@@ -41,7 +45,9 @@ claude --agent lead-dev "Split tasks/T-007.toml"
 claude --agent test-writer "RED for tasks/T-007.toml"
 claude --agent builder "Build tasks/T-007.toml on PR #12"
 claude --agent red-team "Attack PR #12"
-claude --agent test-writer "HARDEN PR #12"
+claude --agent test-writer "RED round 2 on PR #12: red-team fix findings F1, F2"
+claude --agent builder "Build round 2 on PR #12"
+claude --agent test-writer "HARDEN PR #12: red-team harden findings"
 claude --agent reviewer "Review PR #12"
 ```
 
@@ -80,7 +86,7 @@ details: <what was tried, what is needed>
 | CI `roles`: `Cargo.toml` sections | Test writer changes only `[dev-dependencies]`; builder changes everything except `[dev-dependencies]`. Compared table by table on every commit | `.github/roles.json`, `roles.py` |
 | Hook + CI: snapshots | `*.snap` and `snapshots/` are test paths (test writer only). Only the test writer may record or accept snapshots. CI runs `INSTA_UPDATE=no` and fails on committed pending snapshots | `roles.json`, `roles.py`, `lint.sh` |
 | Hook: command auto-approval | Per-role `auto_allow_commands` (builder: docker, nc) run without a prompt. Each part of a compound command must match; anything else gets the normal prompt. Dangerous docker and nc flags are blocked for every role | `roles.json`, `roles.py` |
-| CI `red-gate` | Tests that pass without any implementation | `ci.yml` |
+| CI `red-gate` | Per round: tests that pass against the code from before the round (e2e included, against an image built at that commit) | `ci.yml`, `roles.py` |
 | CI `oracle` | Compat tests that do not describe real OpenSearch | `ci.yml` |
 | CI `changes` (path filter) | Wasted builds. Rust, lint, deny, oracle and image jobs run only when Rust, build or CI files change. Docs-only changes run only `secrets` and `roles`. When unsure, everything runs: CI files, manual runs and tags | `ci.yml` |
 | CI `deny` | Shipped code: jemalloc, licenses, advisories. All code including tests: crates.io sources only. Dev-dependency advisories do not block, because tests are never released | `deny.toml`, `check-sources.sh` |
@@ -93,7 +99,8 @@ details: <what was tried, what is needed>
 - **Bash can write files.** The hook cannot see file writes made by shell commands. The CI `roles` job is the backstop.
 - **Trailers are self-declared.** An agent commit without a trailer looks human to CI, and the hook blocks it at commit time, but CI cannot tell. Fix: give each role its own GitHub bot identity and check the commit author, not the trailer.
 - **Compile errors count as red.** A test that only fails to compile also passes the red gate. The reviewer checks that the failure was for the right reason.
-- **E2e tests have no red gate yet.** Instead, they are proven against real OpenSearch by the oracle job.
+- **Round 1 e2e tests fail trivially**, because there is no server yet. They are proven against real OpenSearch by the oracle job instead. From round 2, the red gate runs them against a real image.
+- **A later round can edit earlier tests.** The test writer may change any test in any round. The reviewer checks that a round only adds or tightens tests.
 - **Shared lockfile.** A test writer's dev-dependency can move a shared crate's version in `Cargo.lock`. The reviewer checks that shipped crate versions did not change.
 - **Workspace-inherited versions.** A dev-dependency declared `{ workspace = true }` gets its version from the root `Cargo.toml`, which the builder owns. Declare dev-dependency versions inline in the crate.
 - **The hook allows partial edits.** It cannot see which `Cargo.toml` table an edit touches; CI does.

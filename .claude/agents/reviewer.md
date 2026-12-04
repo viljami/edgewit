@@ -27,7 +27,7 @@ Use `superpowers:requesting-code-review` as the checklist. Then check, in order:
 3. **Simplicity.** Is there a simpler design or an existing crate or tantivy feature that does this? Is there duplication (DRY)?
 4. **Dependencies.** In test-writer commits, check that `Cargo.lock` does not move the versions of crates that ship. In builder commits, check that every new dependency is justified in the PR.
 5. **Structure.** One module per file, clear boundaries, the public API is minimal.
-6. **Red-team findings** are resolved (new tests) or explicitly accepted by the human.
+6. **Red-team findings:** every `fix` finding has a round (tests + fix), every `harden` finding has passing tests, and every `out-of-scope` finding has a task, or the human explicitly accepted it. Later rounds only add or tighten tests.
 
 ## Output
 

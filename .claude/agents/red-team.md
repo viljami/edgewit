@@ -31,6 +31,11 @@ Use `superpowers:systematic-debugging` to confirm each finding is real before yo
 One PR comment:
 
 - `Red team: no findings` with the commands you ran; **or**
-- each finding as a proposed failing test (`given`, `when`, `then`, where the test belongs, and evidence). These go to the test writer, not the builder.
+- each finding as a proposed test (`given`, `when`, `then`, where the test belongs, and evidence), labeled:
+  - `fix`: the code breaks the task, its review focus, the spec or OpenSearch behavior. The test will fail today. This starts a new round in the same PR.
+  - `harden`: the code is right, but the tests miss it (for example, surviving mutants). The test will pass today.
+  - `out-of-scope`: real, but not this task's job. This becomes a new task.
+
+All findings go to the test writer, never to the builder.
 
 You cannot commit. Do not paste exploit code into issues outside this PR.

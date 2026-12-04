@@ -2,8 +2,8 @@
 #
 # Gates (see docs/workflow.md):
 #   secrets    gitleaks: no secrets in any commit (full history on manual runs)
-#   roles      agent commits stay inside their role's paths; tests locked before builder commits
-#   red-gate   the test-writer's tests fail before the implementation exists
+#   roles      agent commits stay inside their role's paths; finds the test/build rounds
+#   red-gate   per round: the round's new tests fail before its implementation (e2e included)
 #   lint       fmt, clippy pedantic (tests included), 500-line limit, no lint suppressions
 #   deny       shipped code: no jemalloc, licenses, advisories; all code incl. tests: crates.io only
 #
@@ -90,7 +90,7 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     outputs:
-      red_commit: ${{ steps.check.outputs.red_commit }}
+      red_commits: ${{ steps.check.outputs.red_commits }}
     steps:
       - name: Checkout policy (base branch)
         uses: actions/checkout@v4
@@ -109,21 +109,40 @@ jobs:
         run: python3 policy/.github/scripts/roles.py ci "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
 
   red-gate:
+    # One job per round (see roles.py): at the round's last test-writer commit, the tests must
+    # fail against the code from before that round. The image is built at that commit, so e2e
+    # tests count too. Round 1 has no server yet, so its e2e tests are also proven by the oracle.
     needs: [changes, roles]
-    if: needs.changes.outputs.rust == 'true' && needs.roles.outputs.red_commit != ''
+    # Runs only when the roles job found at least one round (a non-empty JSON list of commits).
+    if: needs.changes.outputs.rust == 'true' && startsWith(needs.roles.outputs.red_commits, '["')
+    strategy:
+      fail-fast: false
+      matrix:
+        commit: ${{ fromJSON(needs.roles.outputs.red_commits || '["none"]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.roles.outputs.red_commit }}
+          ref: ${{ matrix.commit }}
       - uses: actions-rust-lang/setup-rust-toolchain@v1
-      - name: New tests must fail before the implementation
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the image at this commit
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: edgewit:red
+          cache-from: type=gha,scope=amd64
+      - name: Tests of this round must fail against the code before it
+        env:
+          EDGEWIT_URL: http://localhost:9200
         run: |
-          if cargo test --workspace --exclude edgewit-e2e --locked; then
-            echo "::error::Red gate: the test-writer's tests pass with no implementation, so they do not test the new behavior."
+          docker run -d --name edgewit -p 9200:9200 edgewit:red || true
+          if cargo test --workspace --locked; then
+            echo "::error::Red gate: every test passes at ${{ matrix.commit }}, so this round's new tests catch nothing."
             exit 1
           fi
-          echo "Red gate OK: tests fail at ${{ needs.roles.outputs.red_commit }} (tests only, no implementation)."
+          echo "Red gate OK: tests fail at ${{ matrix.commit }}, before this round's implementation."
 
   lint:
     needs: changes

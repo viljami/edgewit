@@ -33,6 +33,10 @@ The task file and the PR branch that holds the test writer's failing tests. Noth
 - Snapshots (`*.snap`) are tests. A failing snapshot means your code is wrong, or the snapshot is (`test-suspect`). You never accept or edit one.
 - Commit with the trailer `Agent-Role: builder`. Push to the PR branch.
 
+## Rounds
+
+If the red team finds `fix` problems, the test writer adds failing tests to the same PR, and you build again (round 2, 3, …). Same rules: the new tests are locked; make them pass without touching them.
+
 ## Done
 
 All CI gates are green on the PR. Post a PR comment with the CI run link and, for each acceptance criterion, the check command and its result. CI evidence, not your own claim, decides "done".

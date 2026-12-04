@@ -44,6 +44,7 @@ FORBIDDEN_COMMANDS = [
 # Writing or force-passing snapshots changes test expectations: only roles with
 # "may_record_snapshots" (the test writer) may do it.
 SNAPSHOT_WRITE = re.compile(r"\bINSTA_(UPDATE=(always|unseen|new)|FORCE_PASS)|\bcargo\s+insta\s+(accept|review)\b|--accept\b")
+AGENT_ROLE_LINE = re.compile(r"^Agent-Role:\s*(\S+)\s*$", re.MULTILINE)
 SHELL_SPLIT = re.compile(r"\s*(?:&&|\|\||;|\||\n)\s*")
 
 
@@ -168,19 +169,27 @@ def manifest_change_ok(commit: str, path: str, how: str) -> bool:
 
 def ci(base: str, head: str) -> None:
     errors: list[str] = []
-    last_test_writer = None
-    builder_seen = False
+    # A PR is a sequence of rounds: test-writer commits, then builder commits, repeated.
+    # The last test-writer commit of every round that a builder follows must be red.
+    # Test-writer commits with no builder after them (HARDEN) only have to be green.
+    red_commits: list[str] = []
+    round_tests = None
     for commit in git("rev-list", "--reverse", "--no-merges", f"{base}..{head}").split():
-        role = git("log", "-1", "--format=%(trailers:key=Agent-Role,valueonly)", commit).strip()
-        if not role:
-            continue
         short = commit[:8]
-        if role == "builder":
-            builder_seen = True
+        # Read "Agent-Role:" from any line of the message, not only git's trailer block: a blank
+        # line before other trailers would otherwise hide the role and make the commit look human.
+        roles = set(AGENT_ROLE_LINE.findall(git("log", "-1", "--format=%B", commit)))
+        if len(roles) > 1:
+            errors.append(f"{short}: more than one Agent-Role ({', '.join(sorted(roles))})")
+            continue
+        if not roles:
+            continue
+        role = roles.pop()
         if role == "test-writer":
-            if builder_seen:
-                errors.append(f"{short}: test-writer commit after builder commits (tests must be locked first)")
-            last_test_writer = commit
+            round_tests = commit
+        elif role == "builder" and round_tests:
+            red_commits.append(round_tests)
+            round_tests = None
         for path in git("diff", "--name-only", f"{commit}^", commit).split():
             allowed, how = check_path(role, path)
             if not allowed:
@@ -193,10 +202,7 @@ def ci(base: str, head: str) -> None:
                 errors.append(f"{short} ({role}): '{path}' must not change [dev-dependencies] (they shape the locked tests)")
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as handle:
-            # Test-only PRs (test refactors, HARDEN) have no implementation to be red against:
-            # they must simply be green. The red gate applies once a builder has committed.
-            red = last_test_writer if (last_test_writer and builder_seen) else ""
-            handle.write(f"red_commit={red}\n")
+            handle.write(f"red_commits={json.dumps(red_commits)}\n")
     for error in errors:
         print(f"::error::{error}")
     if errors:

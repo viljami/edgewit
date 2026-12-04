@@ -37,11 +37,19 @@ Hooks and CI enforce all of this. CI compares `Cargo.toml` section by section.
 3. Run the tests and confirm they fail **for the right reason**: a missing API or a wrong result, not a typo. CI's red gate re-checks this.
 4. Commit with the trailer `Agent-Role: test-writer`. Open a draft PR titled `T-NNN: <title>`, and put the task file path in the body.
 
-## HARDEN step (after the task PR is merged)
+## Later rounds (red-team `fix` findings)
 
-Open a **follow-up, test-only PR** titled `T-NNN harden`. In it, write unit tests per new module (`<module>/tests.rs`), and tests that kill the mutants the red team reported as surviving. These tests must pass: a test-only PR has no red gate, only green.
+On the same PR, write one failing test per `fix` finding, named after it (`f1_...`). Confirm that each test fails against the current code for the reason the finding gives. Commit, then hand over to the builder. CI's red gate builds the image at your last commit and checks that the round's tests fail. Only add or tighten tests: never loosen an earlier one.
 
-Red-team findings that show a real bug are not hardening. They become a new task, with RED tests and then a builder.
+## HARDEN step (red-team `harden` findings, after the code is green)
+
+At the end of the PR, after the last builder round, or in a follow-up test-only PR titled `T-NNN harden`, write:
+- unit tests per new module (`<module>/tests.rs`);
+- tests that kill the mutants the red team reported as surviving.
+
+These tests must pass. Harden commits have no builder after them, so they have no red gate: they only have to be green.
+
+A finding that turns out to be outside the task's scope becomes a new task, through the product owner.
 
 ## Stop rules
 
