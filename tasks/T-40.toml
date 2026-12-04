@@ -1,0 +1,379 @@
+# M2: index lifecycle. Written by the product owner (interview, 2026-12-04). Too big for one PR: the lead dev splits it.
+
+id = "T-40"
+issue = 40
+title = "Index lifecycle: create, delete, get, check, _mapping, _cat/indices, restart-safe metadata"
+kind = "feature"
+parent = ""
+depends_on = ["T-001"]
+source = "spec §9 M2"
+spec_refs = [
+  "spec §1 OpenSearch is the source of truth",
+  "spec §3 D2 (applied to index metadata, see §4 'Index metadata is durable')",
+  "spec §4 Data model: field types, explicit mappings, dynamic, adding fields, index names",
+  "spec §4 Supported create-index body (v0.6)",
+  "spec §4 Multi-target index paths (v0.6)",
+  "spec §4 Index metadata is durable like documents (v0.6)",
+  "spec §5 table: PUT/DELETE/GET/HEAD /{index}, PUT/GET /{index}/_mapping, GET /_cat/indices",
+  "spec §5 Edgewit-only endpoints (openapi.json lists exactly the routes that exist)",
+  "spec §6 data_dir",
+  "spec §9 M2",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/delete-index/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/get-index/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/exists/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/put-mapping/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/get-mapping/",
+  "https://docs.opensearch.org/3.10/api-reference/cat/cat-indices/",
+  "https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-health/",
+]
+
+goal = """
+Edgewit gets indices. A client can create an index with an explicit OpenSearch mapping, read it back, check that it
+exists, add fields to its mapping, list indices with `_cat/indices`, and delete it — by exact name, comma list,
+wildcard or `_all`, exactly as OpenSearch does. Anything in a create body that Edgewit does not support is rejected with
+OpenSearch's own 400 error, never silently ignored. Index metadata lives in `data_dir` and is durable: an acknowledged
+create, delete or mapping change survives `kill -9`, and an interrupted one never leaves a broken index. No documents
+yet (M3).
+"""
+
+# Human direction (from the interview). Not acceptance criteria; the lead dev records the design in an ADR.
+human_direction = [
+  "Create body: accept a small, listed subset (spec §4 v0.6) and reject everything else with OpenSearch's 400. Never store-and-ignore.",
+  "Multi-target paths: full OpenSearch behavior (comma lists, *, _all), including DELETE, because OpenSearch 3.10.1 defaults action.destructive_requires_name to false (verified on the oracle: GET /_cluster/settings?include_defaults=true). M5 search reuses the same index resolver.",
+  "Durability: index metadata gets the same kill -9 promise as documents (spec §3 D2). Fsync before acknowledging; an interrupted create never leaves a partial index.",
+]
+
+# Facts verified by the product owner on opensearchproject/opensearch:3.10.1 (2026-12-04). Exact reasons below come from it.
+oracle_notes = [
+  "The oracle has its own system indices (.plugins-ml-config, top_queries-*). Compat tests must only assert on indices they created, use a unique name prefix per test (e.g. t040-ac5-<random>-), clean up by exact name, and NEVER call DELETE /_all or DELETE /* against EDGEWIT_URL or the oracle.",
+  "GET /{index} settings values are strings: number_of_shards \"1\", number_of_replicas \"0\", creation_date (epoch ms), uuid (22 chars, URL-safe base64), provided_name, version.created \"137317927\", replication.type \"DOCUMENT\"; refresh_interval only when given.",
+  "GET mappings drop an explicit \"type\": \"object\" (only \"properties\" remains), render dynamic as a string (false -> \"false\"), and show a date \"format\" only when it was given.",
+  "A date format equal to the default (strict_date_optional_time||epoch_millis) is not shown by GET; any other format is.",
+  "A dotted field name in a mapping ({\"a.b\":{\"type\":\"keyword\"}}) is returned expanded as objects: {\"a\":{\"properties\":{\"b\":{\"type\":\"keyword\"}}}}.",
+  "HEAD /{pattern} that matches nothing is 200 (not 404); HEAD with an unknown query parameter is 400 with an empty body.",
+  "A new index with number_of_replicas 0 is green on the oracle; with the default (1) it is yellow. Compat tests create indices with number_of_replicas 0.",
+]
+
+# How the checks run (as in T-001).
+#  - compat: against the Edgewit container at EDGEWIT_URL (make e2e) AND real OpenSearch (make oracle). Must pass on both.
+#  - edgewit e2e: Edgewit-only behavior (documented divergences, restart, crash, destructive deletes). Tests that restart,
+#    kill or DELETE /_all start their OWN container from EDGEWIT_IMAGE with their own data volume; never the shared one.
+#  - integration: in-process (axum-test) in crates/edgewit/tests/.
+# Test function names start with t040_<ac id>_ so each check filters to its own tests.
+
+out_of_scope = [
+  "Documents, _doc/_bulk/_search, docs.count other than \"0\", refresh_interval taking effect (M3+).",
+  "Index definition files and DELETE returning 400 for file-defined indices (M7).",
+  "Aliases, templates, close/open, _settings endpoints, _stats, shrink/split/clone, hidden indices.",
+  "Wildcard matching of dot-prefixed index names (e.g. whether * matches .foo). Not tested in M2.",
+  "Query parameters other than those in AC30–AC31: ignore_unavailable, allow_no_indices, expand_wildcards, flat_settings, include_defaults, local, bytes, s, health, ... return 400 unrecognized parameter (same rule as M1).",
+  "Whether PUT /{pattern}/_mapping is all-or-nothing when one matched index conflicts. Not tested in M2.",
+  "_cat/indices row order, `help`, unknown column names in h, and formats other than text and json.",
+  "GET /_cluster/health/{index} and level=indices|shards.",
+  "D3 'red while recovering' for index metadata: loading metadata at startup happens before the listener binds.",
+  "Disk-full and permission errors on data_dir beyond startup failing with exit 1.",
+]
+
+# ---------- Cluster A: create index ----------
+
+[[acceptance]]
+id = "AC1"
+given = "the server under test is running"
+when = '''PUT /{name} with {"settings":{"number_of_replicas":0},"mappings":{"dynamic":"strict","properties":{"ts":{"type":"date"},"lvl":{"type":"keyword"},"n":{"type":"long"},"i":{"type":"integer"},"s":{"type":"short"},"b":{"type":"byte"},"d":{"type":"double"},"f":{"type":"float"},"ok":{"type":"boolean"},"o":{"type":"object","properties":{"x":{"type":"keyword"}}}}}}'''
+then = '''200, body exactly {"acknowledged":true,"shards_acknowledged":true,"index":"{name}"}'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac1_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC2"
+given = "the server under test is running"
+when = '''PUT /{name} three times with settings in the three accepted forms: {"settings":{"number_of_shards":1,"number_of_replicas":0}}, {"settings":{"index":{"number_of_shards":"1","number_of_replicas":"0"}}}, {"settings":{"index.number_of_replicas":0,"index.refresh_interval":"5s"}} (one index each)'''
+then = '''each is 200 acknowledged; GET /{name} shows settings.index.number_of_shards = "1" and number_of_replicas = "0"; the third also shows refresh_interval = "5s"'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac2_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC3"
+given = "an index {name} already exists"
+when = "PUT /{name} with no body"
+then = '''400, error.type = "resource_already_exists_exception", error.reason = "index [{name}/{uuid}] already exists" where {uuid} is the index's uuid from GET /{name}; error.index = "{name}"'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac3_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC4"
+given = "the server under test is running"
+when = '''PUT /{name} with, one case each: (a) {"settings":{"foo":1}}; (b) {"mappings":{"properties":{"f":{"type":"keyword","bogus":1}}}}; (c) {"mappings":{"properties":{"f":{"type":"nope"}}}}; (d) {"foo":{}}; (e) {"settings":{"number_of_shards":0}}; (f) the body `{not json`; (g) {"mappings":{"dynamic":"maybe"}}'''
+then = '''all 400 with the structured error shape, and the index does not exist afterwards (HEAD 404). error.type and reason:
+(a) settings_exception, reason starts with "unknown setting [index.foo]";
+(b) mapper_parsing_exception, root_cause[0].reason = "unknown parameter [bogus] on mapper [f] of type [keyword]";
+(c) mapper_parsing_exception, root_cause[0].reason = "No handler for type [nope] declared on field [f]";
+(d) parse_exception, reason = "unknown key [foo] for create index";
+(e) illegal_argument_exception, reason = "Failed to parse value [0] for setting [index.number_of_shards] must be >= 1";
+(f) parse_exception; (g) mapper_parsing_exception'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac4_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC5"
+given = "the Edgewit container is running (documented divergences, spec §4 v0.6)"
+when = '''PUT /{name} with, one case each: (a) {"settings":{"number_of_shards":2}}; (b) {"mappings":{"dynamic":true}}; (c) {"mappings":{"properties":{"msg":{"type":"text"}}}}; (d) {"mappings":{"properties":{"addr":{"type":"ip"}}}} and the same for nested and geo_point; (e) {"mappings":{"properties":{"d":{"type":"date","format":"yyyy-MM-dd"}}}}; (f) {"aliases":{"a":{}}}; (g) {"mappings":{"properties":{"o":{"dynamic":"false","properties":{"x":{"type":"long"}}}}}}; (h) {"settings":{"number_of_replicas":2}}'''
+then = '''all 400, structured shape, index not created. Exact error.type and error.reason:
+(a) illegal_argument_exception, "Edgewit supports exactly one shard per index: [index.number_of_shards] must be 1, got [2]";
+(b) mapper_parsing_exception, "dynamic [true] is not supported by Edgewit; use [strict] or [false]";
+(c) mapper_parsing_exception, "type [text] on field [msg] is not supported by Edgewit yet";
+(d) mapper_parsing_exception, "type [ip] on field [addr] is not supported by Edgewit" (and [nested], [geo_point]);
+(e) mapper_parsing_exception, "date format [yyyy-MM-dd] on field [d] is not supported by Edgewit";
+(f) illegal_argument_exception, "aliases are not supported by Edgewit";
+(g) mapper_parsing_exception, "unknown parameter [dynamic] on mapper [o] of type [object]";
+(h) illegal_argument_exception, "Edgewit supports [index.number_of_replicas] 0 or 1, got [2]"'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac5_"
+
+[[acceptance]]
+id = "AC6"
+given = "the Edgewit container is running"
+when = '''PUT /{name} with (a) no body; (b) {"aliases":{}}; (c) {"settings":{"number_of_replicas":1}}; (d) {"mappings":{"properties":{"t":{"type":"date","format":"strict_date_optional_time||epoch_millis"},"u":{"type":"date","format":"epoch_second"}}}}; (e) {"mappings":{"dynamic":false}}'''
+then = '''all 200 acknowledged. GET /{name}: (a) mappings = {"dynamic":"strict"}, settings.index.number_of_replicas = "1" (OpenSearch's default); (b) aliases = {}; (c) number_of_replicas = "1"; (d) t is exactly {"type":"date"} (a format equal to the default is not shown, as in OpenSearch) and u is {"type":"date","format":"epoch_second"}; (e) mappings.dynamic = "false"'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac6_"
+
+[[acceptance]]
+id = "AC32"
+given = "the server under test is running"
+when = '''PUT /{name} with {"settings":{"number_of_replicas":0},"mappings":{"properties":{"a.b":{"type":"keyword"},"a.c":{"type":"long"}}}}, then GET /{name}/_mapping'''
+then = '''200; properties deep-equal {"a":{"properties":{"b":{"type":"keyword"},"c":{"type":"long"}}}}'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac32_   # with make e2e AND make oracle"
+
+# ---------- Cluster B: index names ----------
+
+[[acceptance]]
+id = "AC7"
+given = "the server under test is running"
+when = '''PUT with each invalid name (percent-encoded in the path where needed): Logs, _x, -x, +x, a,b, a*, a?b, a"b, a<b, a>b, a|b, a\b, a b, a#b, a:b, ., .., 256 × "a", and 128 × "é" (256 bytes)'''
+then = '''each 400, error.type = "invalid_index_name_exception", error.index = the name. Exact reasons where verified:
+"Invalid index name [Logs], must be lowercase"; "Invalid index name [_x], must not start with '_', '-', or '+'";
+"Invalid index name [a,b], must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?]" (same text for a*, a?b, a"b, a<b, a>b, a|b, a\b, a b);
+"Invalid index name [-x], must not start with '_', '-', or '+'" (same for +x); "Invalid index name [a#b], must not contain '#'";
+"Invalid index name [a:b], must not contain ':'"; "Invalid index name [.], must not be '.' or '..'" (same for ..);
+for both 256-byte names the reason ends with "index name is too long, (256 > 255)"'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac7_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC8"
+given = "the server under test is running"
+when = "PUT with valid edge-case names: 255 × \"a\", 127 × \"é\" followed by \"a\" (255 bytes), `a-b_c.d`, `a+b`, `1x`"
+then = "each 200 acknowledged; HEAD on each returns 200"
+check = "cargo test -p edgewit-e2e --test compat t040_ac8_   # with make e2e AND make oracle"
+
+# ---------- Cluster C: get and check ----------
+
+[[acceptance]]
+id = "AC9"
+given = "the AC1 index {name} exists"
+when = "GET /{name}"
+then = '''200, body has exactly one key {name} whose value has keys aliases ({}), mappings, settings.
+mappings deep-equals {"dynamic":"strict","properties":{"ts":{"type":"date"},"lvl":{"type":"keyword"},"n":{"type":"long"},"i":{"type":"integer"},"s":{"type":"short"},"b":{"type":"byte"},"d":{"type":"double"},"f":{"type":"float"},"ok":{"type":"boolean"},"o":{"properties":{"x":{"type":"keyword"}}}}}.
+settings.index has string values: number_of_shards "1", number_of_replicas "0", provided_name "{name}", creation_date (digits, within 60 s of now), uuid (matches ^[A-Za-z0-9_-]{22}$), version.created (digits), replication.type "DOCUMENT"'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac9_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC10"
+given = "the Edgewit container is running and an index {name} exists"
+when = "GET /{name}"
+then = '''settings.index.version.created = "137317927" (the oracle's value for 3.10.1); the uuid differs between two indices; creation_date does not change between two GETs'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac10_"
+
+[[acceptance]]
+id = "AC11"
+given = "indices {p}-a and {p}-b exist (unique prefix {p}); {p}-missing does not"
+when = "GET /{p}-a,{p}-b ; GET /{p}-* ; GET /{p}-zzz* ; GET /{p}-a,{p}-missing ; GET /{p}-missing"
+then = '''200 with exactly keys {p}-a and {p}-b ; 200 with exactly keys {p}-a and {p}-b ; 200 with body {} ;
+404 index_not_found_exception reason "no such index [{p}-missing]", error.index = "{p}-missing" ; the same 404'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac11_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC12"
+given = "index {p}-a exists; {p}-missing does not"
+when = "HEAD /{p}-a ; HEAD /{p}-missing ; HEAD /{p}-a,{p}-missing ; HEAD /{p}-* ; HEAD /{p}-zzz*"
+then = "200 empty body ; 404 empty body ; 404 ; 200 ; 200 (verified on the oracle: a wildcard that matches nothing is not missing)"
+check = "cargo test -p edgewit-e2e --test compat t040_ac12_   # with make e2e AND make oracle"
+
+# ---------- Cluster D: mappings ----------
+
+[[acceptance]]
+id = "AC13"
+given = "index {name} created with mappings {\"properties\":{\"lvl\":{\"type\":\"keyword\"},\"ts\":{\"type\":\"date\"},\"o\":{\"properties\":{\"x\":{\"type\":\"long\"}}}}} and number_of_replicas 0"
+when = '''PUT /{name}/_mapping with {"properties":{"host":{"type":"keyword"},"o":{"properties":{"y":{"type":"boolean"}}}}}; then GET /{name}/_mapping'''
+then = '''PUT 200 {"acknowledged":true}; GET 200 {"{name}":{"mappings":{...}}} whose properties deep-equal lvl keyword, ts date, host keyword, o.properties {x long, y boolean}'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac13_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC14"
+given = "the AC13 index {name}"
+when = '''PUT /{name}/_mapping with, one case each: (a) {"properties":{"lvl":{"type":"long"}}}; (b) {"properties":{"ts":{"type":"date","format":"epoch_millis"}}}; (c) {"foo":1}; (d) {"properties":{"lvl":{"type":"keyword"}}}; (e) {"dynamic":false}; (f) {"properties":{"o":{"type":"keyword"}}}; (g) {"properties":{"lvl":{"properties":{"x":{"type":"long"}}}}}'''
+then = '''(a) 400 illegal_argument_exception, reason "mapper [lvl] cannot be changed from type [keyword] to [long]";
+(b) 400 illegal_argument_exception, reason contains "Cannot update parameter [format]";
+(c) 400 mapper_parsing_exception, reason starts with "Root mapping definition has unsupported parameters";
+(d) 200 acknowledged, mapping unchanged; (e) 200 acknowledged, GET /{name}/_mapping shows "dynamic":"false";
+(f) 400 illegal_argument_exception, reason "can't merge a non object mapping [o] with an object mapping";
+(g) 400 illegal_argument_exception, reason "can't merge a non object mapping [lvl] with an object mapping".
+After (a)–(c), (f) and (g) the mapping is unchanged'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac14_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC15"
+given = "indices {p}-a and {p}-b exist with different mappings; {p}-missing does not"
+when = '''GET /{p}-*/_mapping ; GET /{p}-a,{p}-b/_mapping ; GET /{p}-zzz*/_mapping ; GET /{p}-missing/_mapping ; PUT /{p}-*/_mapping {"properties":{"z":{"type":"short"}}} ; PUT /{p}-missing/_mapping with the same body'''
+then = '''200 with exactly keys {p}-a, {p}-b, each {"mappings":{...}} ; same ; 200 {} ; 404 index_not_found_exception ;
+200 acknowledged, and both indices now have z short ; 404 index_not_found_exception'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac15_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC16"
+given = "the Edgewit container is running and index {name} exists with default dynamic"
+when = '''GET /{name}/_mapping ; PUT /{name}/_mapping {"dynamic":true} ; PUT /{name}/_mapping {"properties":{"m":{"type":"text"}}} ; PUT /{name}/_mapping {"properties":{"q":{"type":"keyword","index":false}}}'''
+then = '''mappings.dynamic = "strict" ; 400 mapper_parsing_exception "dynamic [true] is not supported by Edgewit; use [strict] or [false]" ;
+400 mapper_parsing_exception "type [text] on field [m] is not supported by Edgewit yet" ;
+400 mapper_parsing_exception, root_cause[0].reason "unknown parameter [index] on mapper [q] of type [keyword]"; the mapping is unchanged after the three 400s'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac16_"
+
+# ---------- Cluster E: delete ----------
+
+[[acceptance]]
+id = "AC17"
+given = "indices {p}-a, {p}-b, {p}-c exist; {p}-missing does not"
+when = "DELETE /{p}-a ; DELETE /{p}-b,{p}-missing ; DELETE /{p}-zzz* ; DELETE /{p}-missing ; DELETE /{p}-* "
+then = '''200 {"acknowledged":true} and HEAD /{p}-a is 404 ; 404 index_not_found_exception and {p}-b still exists ; 200 acknowledged ;
+404 index_not_found_exception ; 200 acknowledged and HEAD on {p}-b and {p}-c is 404'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac17_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC18"
+given = "index {name} was created with mapping M1, then deleted"
+when = "PUT /{name} with a different mapping M2, then GET /{name}"
+then = "200; the mapping is exactly M2 (nothing of M1 remains) and the uuid differs from the first index's uuid"
+check = "cargo test -p edgewit-e2e --test compat t040_ac18_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC19"
+given = "an Edgewit container of its own (from EDGEWIT_IMAGE, own data volume) with indices a, b, c"
+when = "DELETE /_all, then GET /_cat/indices?format=json; recreate a, b, then DELETE /* and GET /_cat/indices?format=json"
+then = "both DELETEs 200 {\"acknowledged\":true}; both listings are []"
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac19_"
+
+# ---------- Cluster F: _cat/indices ----------
+
+[[acceptance]]
+id = "AC20"
+given = "index {name} exists with number_of_replicas 0"
+when = "GET /_cat/indices/{name}?format=json"
+then = '''200, a JSON array with one object whose keys are exactly health, status, index, uuid, pri, rep, docs.count, docs.deleted, store.size, pri.store.size; all values are strings:
+health "green", status "open", index "{name}", uuid = the uuid from GET /{name}, pri "1", rep "0", docs.count "0", docs.deleted "0", store.size and pri.store.size match ^\d+(\.\d+)?(b|kb|mb|gb|tb|pb)$'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac20_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC21"
+given = "indices {p}-a and {p}-b exist; {p}-missing does not"
+when = "GET /_cat/indices/{p}-*?format=json ; GET /_cat/indices/{p}-zzz*?format=json ; GET /_cat/indices/{p}-missing?format=json ; GET /_cat/indices?format=json&h=index,health ; GET /_cat/indices?format=json"
+then = '''2 rows ({p}-a, {p}-b) ; [] ; 404 index_not_found_exception ; every row has exactly the keys index and health ;
+the rows include {p}-a and {p}-b (other indices may exist; do not assert the total)'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac21_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC22"
+given = "index {name} exists"
+when = "GET /_cat/indices/{name} (text, no params) ; GET /_cat/indices/{name}?v ; GET /_cat/indices/{name}?v&h=index,pri"
+then = '''200, Content-Type starts with text/plain, each line ends with \n:
+one line whose whitespace-separated fields are green open {name} <uuid> 1 0 0 0 <size> <size> ;
+two lines, the first's fields exactly health status index uuid pri rep docs.count docs.deleted store.size pri.store.size, the second as before ;
+two lines: "index pri" header fields, then {name} 1'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac22_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC23"
+given = "an Edgewit container of its own with indices a (number_of_replicas 0), b (number_of_replicas 1), c (no settings)"
+when = "GET /_cat/indices?format=json ; GET /_cat/indices?format=yaml ; GET /_cat/indices?s=index"
+then = '''exactly three rows a, b, c; all health "green"; rep "0", "1", "1" ;
+400 illegal_argument_exception, reason "Edgewit supports format [text] and [json] for _cat APIs, got [yaml]" ;
+400 illegal_argument_exception, reason "request [/_cat/indices] contains unrecognized parameter: [s]"'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac23_"
+
+# ---------- Cluster G: cluster health counts indices ----------
+
+[[acceptance]]
+id = "AC24"
+given = "an Edgewit container of its own with indices a, b (number_of_replicas 1), c"
+when = "GET /_cluster/health ; then DELETE /c and GET /_cluster/health"
+then = '''status "green", active_primary_shards 3, active_shards 3, unassigned_shards 0, active_shards_percent_as_number 100.0 ;
+then active_primary_shards 2, active_shards 2, status "green"'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac24_"
+
+# ---------- Cluster H: durability across restarts (spec §4 v0.6, §3 D2) ----------
+
+[[acceptance]]
+id = "AC25"
+given = "an Edgewit container of its own with a named data volume; indices a (the AC1 mapping) and b were created, a got a field added via PUT /a/_mapping, b was deleted, c was created with refresh_interval 5s; the uuid and creation_date of a and c were recorded"
+when = "(1) docker stop + docker start; (2) separately, docker kill --signal KILL immediately after the last acknowledged response, then docker start"
+then = "in both cases, within 30 s GET / is 200; GET /a returns the full mapping including the added field, the same uuid and creation_date; GET /c shows refresh_interval \"5s\"; HEAD /b is 404; GET /_cat/indices?format=json lists exactly a and c"
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac25_"
+
+[[acceptance]]
+id = "AC26"
+given = "an Edgewit container of its own with a named data volume"
+when = '''20 iterations: a client loop sequentially creates crash-<iter>-<k> (k = 0, 1, ...) with a fixed 3-field mapping, adds a field via _mapping to every 2nd acknowledged index, and deletes every 3rd acknowledged index, recording each acknowledged operation and the one in flight; after a random delay of 50–1500 ms the container gets docker kill --signal KILL, then docker start'''
+then = '''after every restart, within 30 s GET / is 200 (startup never fails on leftovers) and:
+every acknowledged-created, not acknowledged-deleted index exists with exactly its acknowledged mapping;
+every acknowledged-deleted index returns 404;
+every index in GET /_cat/indices?format=json returns 200 on GET /{index} with a complete mapping (no partial index);
+the in-flight index, if present, has either its mapping before or after the in-flight operation'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac26_"
+
+[[acceptance]]
+id = "AC27"
+given = "the built binary with data_dir pointing at (a) a path that is a regular file, (b) a directory without write permission"
+when = "the binary starts"
+then = "exit code 1 within 5 s; stderr contains the data_dir path"
+check = "cargo test -p edgewit --test config t040_ac27_"
+
+# ---------- Cluster I: OpenAPI and query parameters ----------
+
+[[acceptance]]
+id = "AC28"
+given = "the app router, in-process (axum-test)"
+when = "GET /_edgewit/openapi.json"
+then = '''the keys of body.paths are exactly {"/", "/_cluster/health", "/_edgewit/openapi.json", "/_edgewit/docs", "/{index}", "/{index}/_mapping", "/_cat/indices", "/_cat/indices/{index}"};
+"/{index}" has exactly get, head, put, delete; "/{index}/_mapping" exactly get, put; both _cat paths exactly get. (Replaces the path set asserted by t001_ac25.)'''
+check = "cargo test -p edgewit --test http t040_ac28_"
+
+[[acceptance]]
+id = "AC29"
+given = "the server under test is running"
+when = "PUT /{name}?timeout=30s&cluster_manager_timeout=30s&wait_for_active_shards=1 with {\"settings\":{\"number_of_replicas\":0}} ; DELETE /{name}?timeout=30s&cluster_manager_timeout=30s ; GET /{name}?pretty after recreating it"
+then = "200 acknowledged ; 200 acknowledged ; 200 with a multi-line JSON body"
+check = "cargo test -p edgewit-e2e --test compat t040_ac29_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC30"
+given = "the server under test is running and index {name} exists"
+when = "GET /{name}?foo=bar"
+then = '''400, error.type = "illegal_argument_exception", reason = "request [/{name}] contains unrecognized parameter: [foo]"'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac30_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC31"
+given = "the Edgewit container is running and index {name} exists"
+when = "PUT /{p}-new?foo=1 ; DELETE /{name}?foo=1 ; HEAD /{name}?foo=1 ; GET /{name}/_mapping?foo=1 ; PUT /{name}/_mapping?foo=1 with a valid body ; GET /_cat/indices?foo=1"
+then = "each is 400 illegal_argument_exception \"request [<path>] contains unrecognized parameter: [foo]\" (HEAD: 400, empty body); nothing was created, deleted or changed"
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac31_"
+
+[budget]
+# Whole milestone. Each subtask from the lead dev gets its own budget.
+max_builder_iterations = 5
+max_files_changed = 8
+
+# Suggested split for the lead dev (one PR each); the lead dev decides.
+#   a  core index catalog in data_dir: durable create/delete/get, names, body validation (no HTTP) ... unit + integration
+#   b  PUT/GET/HEAD/DELETE /{index}, exact names ........................ AC1–AC10, AC18, AC29–AC32 (single-name parts)
+#   c  index resolver: comma lists, wildcards, _all ....................... AC11, AC12, AC17, AC19
+#   d  _mapping get/put ................................................. AC13–AC16
+#   e  _cat/indices and health counts ..................................... AC20–AC24
+#   f  restart and crash proof, data_dir startup errors .................. AC25–AC27
+#   g  OpenAPI path set ................................................. AC28 (may fold into b–e)
