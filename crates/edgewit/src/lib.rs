@@ -2,6 +2,9 @@
 
 pub mod info;
 pub mod render;
+mod serve;
+
+pub use serve::serve;
 
 use axum::{Router, routing::get};
 
