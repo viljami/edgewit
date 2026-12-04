@@ -9,6 +9,9 @@
 /crates/
 /tasks/
 /Cargo.lock
+# Root Cargo.toml too: the builder bumps the version in every PR. New shipped dependencies are
+# still guarded: the reviewer marks them high-risk, and high-risk PRs are never auto-merged.
+/Cargo.toml
 /docs/architecture.md
 /docs/adr/
 
@@ -18,7 +21,6 @@
 /CLAUDE.md          @viljami
 /docs/workflow.md   @viljami
 /docs/spec.md       @viljami
-/Cargo.toml         @viljami
 /deny.toml          @viljami
 /clippy.toml        @viljami
 /rust-toolchain.toml @viljami

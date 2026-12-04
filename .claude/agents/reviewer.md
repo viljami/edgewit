@@ -28,6 +28,7 @@ Use `superpowers:requesting-code-review` as the checklist. Then check, in order:
 4. **Dependencies.** Test-writer commits must not move the versions of shipped crates in `Cargo.lock`. Every new builder dependency is justified in the PR.
 5. **Structure.** One module per file, clear boundaries, a minimal public API.
 6. **Rounds.** Later rounds only add or tighten tests, never loosen one.
+7. **Version.** A PR with builder commits bumps the root `Cargo.toml` version exactly once, with the right class (see "Version bump" in `builder.md`). A wrong class is a blocking item for the builder; a `major` bump on a release version makes the PR `high_risk`.
 
 ## 2. Attack
 
