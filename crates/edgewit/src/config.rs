@@ -134,6 +134,8 @@ pub fn load(
         None => Table::new(),
     };
     let sources = env::apply(&env, &mut table)?;
+    // `toml::de::Error` keeps the key path private (only in its `Display`); `serde_path_to_error` exposes it so the
+    // error can name the env var and value. Already in the tree through axum, so it adds no crate.
     let config: Config =
         serde_path_to_error::deserialize(Value::Table(table.clone())).map_err(|err| {
             let key = err.path().to_string();
