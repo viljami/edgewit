@@ -45,3 +45,6 @@ fn bad_request(reason: &str) -> Response {
     });
     (StatusCode::BAD_REQUEST, json(&body, false)).into_response()
 }
+
+#[cfg(test)]
+mod tests;
