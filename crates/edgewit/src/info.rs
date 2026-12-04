@@ -1,10 +1,10 @@
 //! `GET /` and `HEAD /`: OpenSearch's cluster information API.
 //! <https://docs.opensearch.org/3.10/api-reference/cluster-api/info/>
 
-use axum::{extract::Query, response::Response};
+use axum::{extract::Query, http::Uri, response::Response};
 use serde_json::json;
 
-use crate::render;
+use crate::{params, render};
 
 /// The OpenSearch version Edgewit is compatible with and reports (spec §1).
 pub const OPENSEARCH_VERSION: &str = "3.10.1";
@@ -23,9 +23,13 @@ const BUILD_DATE: &str = match option_env!("EDGEWIT_BUILD_DATE") {
 ///
 /// # Errors
 ///
-/// A 400 response when `?pretty` is not a boolean.
-pub async fn root(Query(params): Query<Vec<(String, String)>>) -> Result<Response, Response> {
-    let pretty = render::is_pretty(&params)?;
+/// A 400 response for an unrecognized parameter or when `?pretty` is not a boolean.
+pub async fn root(
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    params::check(&uri, &query, &[])?;
+    let pretty = render::is_pretty(&query)?;
     let body = json!({
         "name": "edgewit",
         "cluster_name": "edgewit",

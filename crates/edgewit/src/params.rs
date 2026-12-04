@@ -1,0 +1,65 @@
+//! Strict query parameters: each route accepts only its documented parameters, like OpenSearch.
+
+use axum::http::Uri;
+
+use crate::error::OpenSearchError;
+
+/// Accepted on every route.
+const GLOBAL: &[&str] = &["pretty"];
+
+/// The value of the last `name` in the query, as OpenSearch reads repeated parameters.
+#[must_use]
+pub fn last<'a>(params: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    params
+        .iter()
+        .rev()
+        .find(|(key, _)| key == name)
+        .map(|(_, value)| value.as_str())
+}
+
+/// The last `name` as a boolean, like OpenSearch's `paramAsBoolean`: empty means `true`, and anything other than
+/// `true` or `false` (case-sensitive) is an error.
+///
+/// # Errors
+///
+/// A 400 when the value is not a boolean.
+pub fn boolean(params: &[(String, String)], name: &str) -> Result<Option<bool>, OpenSearchError> {
+    last(params, name)
+        .map(|value| match value {
+            "" | "true" => Ok(true),
+            "false" => Ok(false),
+            _ => Err(OpenSearchError::illegal_argument(format!(
+                "Failed to parse value [{value}] as only [true] or [false] are allowed."
+            ))),
+        })
+        .transpose()
+}
+
+/// Rejects any parameter that is neither global nor in `allowed`, with OpenSearch's wording.
+///
+/// # Errors
+///
+/// A 400 naming every unrecognized parameter, sorted.
+pub fn check(
+    uri: &Uri,
+    params: &[(String, String)],
+    allowed: &[&str],
+) -> Result<(), OpenSearchError> {
+    let mut unknown: Vec<&str> = params
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .filter(|name| !GLOBAL.contains(name) && !allowed.contains(name))
+        .collect();
+    if unknown.is_empty() {
+        return Ok(());
+    }
+    unknown.sort_unstable();
+    unknown.dedup();
+    let plural = if unknown.len() > 1 { "s" } else { "" };
+    let names: Vec<String> = unknown.iter().map(|name| format!("[{name}]")).collect();
+    Err(OpenSearchError::illegal_argument(format!(
+        "request [{}] contains unrecognized parameter{plural}: {}",
+        uri.path(),
+        names.join(", ")
+    )))
+}

@@ -6,7 +6,7 @@ use axum::{
 };
 use serde_json::Value;
 
-use crate::error::OpenSearchError;
+use crate::params;
 
 /// Whether the query asks for pretty output. Like OpenSearch's `paramAsBoolean`, an empty value means `true`
 /// and anything other than `true` or `false` (case-sensitive) is a 400. The last `pretty` wins, as in OpenSearch.
@@ -15,17 +15,7 @@ use crate::error::OpenSearchError;
 ///
 /// A 400 response when `pretty` has a non-boolean value.
 pub fn is_pretty(params: &[(String, String)]) -> Result<bool, Response> {
-    match params.iter().rev().find(|(name, _)| name == "pretty") {
-        None => Ok(false),
-        Some((_, value)) => match value.as_str() {
-            "" | "true" => Ok(true),
-            "false" => Ok(false),
-            _ => Err(OpenSearchError::illegal_argument(format!(
-                "Failed to parse value [{value}] as only [true] or [false] are allowed."
-            ))
-            .into_response()),
-        },
-    }
+    Ok(params::boolean(params, "pretty")?.unwrap_or(false))
 }
 
 /// A 200 `application/json` response with `value` as the body, multi-line when `pretty` is set.

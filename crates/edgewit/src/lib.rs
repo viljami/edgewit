@@ -1,7 +1,9 @@
 //! Edgewit HTTP server: the axum router shared by the binary and the integration tests (ADR 0001).
 
 pub mod error;
+pub mod health;
 pub mod info;
+pub mod params;
 pub mod render;
 mod serve;
 
@@ -18,6 +20,7 @@ use axum::{
 pub fn app() -> Router {
     Router::new()
         .route("/", methods(&[Method::GET, Method::HEAD], info::root))
+        .route("/_cluster/health", methods(&[Method::GET], health::health))
         .fallback(error::no_handler)
 }
 
