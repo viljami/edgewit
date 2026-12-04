@@ -1,8 +1,8 @@
 # Split from T-001 by the lead dev. Design: docs/architecture.md, ADR 0003. AC ids and test prefixes are T-001's.
 
 id = "T-005"
+issue = 11
 title = "Configuration: TOML file, EDGEWIT_* env vars, defaults, fail fast"
-status = "ready"
 parent = "T-001"
 depends_on = ["T-002"]
 spec_refs = [

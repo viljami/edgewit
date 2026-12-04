@@ -1,8 +1,8 @@
 # Split from T-001 by the lead dev. Design: docs/architecture.md, ADR 0003. AC ids and test prefixes are T-001's.
 
 id = "T-006"
+issue = 12
 title = "Logging from log.level, and config in the container image"
-status = "ready"
 parent = "T-001"
 depends_on = ["T-005"]
 spec_refs = [

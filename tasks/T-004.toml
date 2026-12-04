@@ -1,8 +1,8 @@
 # Split from T-001 by the lead dev. Design: docs/architecture.md, ADR 0001, ADR 0002. AC ids and test prefixes are T-001's.
 
 id = "T-004"
+issue = 10
 title = "GET /_cluster/health, strict query parameters, h2c multiplexing proof"
-status = "ready"
 parent = "T-001"
 depends_on = ["T-003"]
 spec_refs = [

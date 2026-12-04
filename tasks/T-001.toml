@@ -1,8 +1,8 @@
 # M1: server skeleton. Written by the product owner. Too big for one PR: the lead dev splits it.
 
 id = "T-001"
+issue = 7
 title = "Server skeleton: config, GET /, cluster health, HTTP/1.1 + h2c, structured errors, OpenAPI docs"
-status = "needs-split"
 parent = ""
 # Split by the lead dev (docs/architecture.md, ADRs 0001–0004). Order: T-002 → T-003 → T-004 → T-007; T-002 → T-005 → T-006.
 # The parent is done when all six are done. AC5 moved to T-004 (it needs /_cluster/health); AC6 and AC15 are split by route.
