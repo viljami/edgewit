@@ -102,6 +102,24 @@ python3 .github/scripts/conductor.py run --max-items 10 --max-usd 80
 make conductor-test                        # unit tests of the conductor and the hook
 ```
 
+**Following a run.** The conductor prints timestamped progress on stderr as it works, and the final digest on stdout:
+
+```
+17:20:01 queue: inbox 0, ready 3 (1 waiting on dependencies), needs-split 0, needs-human 0 | items 0/5, spent 0.00/50.00 USD
+17:20:02 build #12 T-003 (feature): Return OpenSearch errors for unknown indices
+17:20:02   round 1: test-writer
+17:20:02   test-writer: started (transcript ../edgewit-conductor/logs/20261204-172002-test-writer.jsonl)
+17:20:09     test-writer › Read: tasks/T-003.toml
+17:24:40     test-writer › Bash: cargo test -p edgewit-e2e --test compat ac1_
+17:31:15   test-writer: done in 11 min, 1.84 USD
+17:31:16   PR opened: https://github.com/viljami/edgewit/pull/14
+17:52:03   CI: still pending (20 min) https://github.com/…
+17:58:40   review 1: merge
+17:58:45   ✅ merged https://github.com/viljami/edgewit/pull/14 (T-003, 86 lines)
+```
+
+The same lines go to `../edgewit-conductor/logs/conductor.log`, so you can `tail -f` it from another terminal or after reconnecting. Each agent run's full event stream is in `logs/<time>-<role>.jsonl`, and its stderr is next to it.
+
 | Setting (environment) | Default | |
 |---|---|---|
 | `CONDUCTOR_MAX_ITEMS`, `CONDUCTOR_MAX_USD` | 5, 50 | Run budget. The conductor stops between items, never in the middle of one on purpose |
