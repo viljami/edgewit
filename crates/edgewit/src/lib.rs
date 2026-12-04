@@ -4,6 +4,7 @@ pub mod config;
 pub mod error;
 pub mod health;
 pub mod info;
+pub mod openapi;
 pub mod params;
 pub mod render;
 mod serve;
@@ -12,34 +13,49 @@ pub use serve::serve;
 
 use axum::{
     Router,
-    handler::Handler,
     http::{Method, Uri},
-    routing::{MethodFilter, MethodRouter},
+    routing::{MethodRouter, get},
+};
+use utoipa::OpenApi;
+use utoipa_axum::{
+    router::{OpenApiRouter, UtoipaMethodRouter},
+    routes,
 };
 
 /// The router with every route Edgewit serves, and the structured-error fallbacks (ADR 0002).
 pub fn app() -> Router {
-    Router::new()
-        .route("/", methods(&[Method::GET, Method::HEAD], info::root))
-        .route("/_cluster/health", methods(&[Method::GET], health::health))
+    Router::from(documented_routes())
+        .route(
+            "/_edgewit/docs/{*file}",
+            only(&[Method::GET], get(openapi::asset)),
+        )
         .fallback(error::no_handler)
 }
 
-/// `handler` for each of `allowed`, and a 405 listing exactly `allowed` for any other method. The list comes from
-/// here, not from axum's `Allow` header, which adds `HEAD` to every `GET` route.
-fn methods<H, T>(allowed: &'static [Method], handler: H) -> MethodRouter
-where
-    H: Handler<T, ()>,
-    T: 'static,
-{
-    let filter = allowed
-        .iter()
-        .map(|method| MethodFilter::try_from(method.clone()).expect("a standard HTTP method"))
-        .reduce(MethodFilter::or)
-        .expect("at least one method");
-    MethodRouter::new()
-        .on(filter, handler)
-        .fallback(move |method: Method, uri: Uri| async move {
-            error::method_not_allowed(allowed, &method, &uri)
-        })
+/// The routes listed in the `OpenAPI` document (ADR 0004). Each `allowed` list matches its handler's `#[utoipa::path]`.
+fn documented_routes() -> OpenApiRouter {
+    OpenApiRouter::with_openapi(openapi::ApiDoc::openapi())
+        .routes(documented(
+            &[Method::GET, Method::HEAD],
+            routes!(info::root),
+        ))
+        .routes(documented(&[Method::GET], routes!(health::health)))
+        .routes(documented(&[Method::GET], routes!(openapi::document)))
+        .routes(documented(&[Method::GET], routes!(openapi::docs)))
+}
+
+/// A documented route that answers any method but `allowed` with the structured 405.
+fn documented(
+    allowed: &'static [Method],
+    (schemas, paths, router): UtoipaMethodRouter,
+) -> UtoipaMethodRouter {
+    (schemas, paths, only(allowed, router))
+}
+
+/// `router`, with a 405 listing exactly `allowed` for any other method. The list comes from here, not from axum's
+/// `Allow` header, which adds `HEAD` to every `GET` route.
+fn only(allowed: &'static [Method], router: MethodRouter) -> MethodRouter {
+    router.fallback(move |method: Method, uri: Uri| async move {
+        error::method_not_allowed(allowed, &method, &uri)
+    })
 }

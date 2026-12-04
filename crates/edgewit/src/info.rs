@@ -24,6 +24,11 @@ const BUILD_DATE: &str = match option_env!("EDGEWIT_BUILD_DATE") {
 /// # Errors
 ///
 /// A 400 response for an unrecognized parameter or when `?pretty` is not a boolean.
+#[utoipa::path(
+    method(get, head),
+    path = "/",
+    responses((status = 200, description = "Cluster information.", content_type = "application/json"))
+)]
 pub async fn root(
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,

@@ -23,6 +23,11 @@ const TIME_UNITS: &[&str] = &["nanos", "micros", "ms", "s", "m", "h", "d"];
 /// # Errors
 ///
 /// A 400 for an unrecognized parameter or an invalid value.
+#[utoipa::path(
+    get,
+    path = "/_cluster/health",
+    responses((status = 200, description = "Cluster health.", content_type = "application/json"))
+)]
 pub async fn health(
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
