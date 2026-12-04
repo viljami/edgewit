@@ -1,8 +1,8 @@
 # Split from T-001 by the lead dev. Design: docs/architecture.md, ADR 0004. AC ids and test prefixes are T-001's.
 
 id = "T-007"
+issue = 13
 title = "OpenAPI document and offline API reference page"
-status = "ready"
 parent = "T-001"
 depends_on = ["T-004"]
 spec_refs = [

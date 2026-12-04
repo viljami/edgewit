@@ -1,8 +1,8 @@
 # Split from T-001 by the lead dev. Design: docs/architecture.md, ADR 0002. AC ids and test prefixes are T-001's.
 
 id = "T-003"
+issue = 9
 title = "Structured OpenSearch errors for unknown routes (400) and wrong methods (405)"
-status = "ready"
 parent = "T-001"
 depends_on = ["T-002"]
 spec_refs = [

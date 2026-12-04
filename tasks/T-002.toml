@@ -1,8 +1,8 @@
 # Split from T-001 by the lead dev. Design: docs/architecture.md, ADR 0001. AC ids and test prefixes are T-001's.
 
 id = "T-002"
+issue = 8
 title = "Server: listen on 9200, GET / and HEAD /, HTTP/1.1 keep-alive, ?pretty"
-status = "ready"
 parent = "T-001"
 depends_on = []
 spec_refs = [
