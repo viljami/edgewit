@@ -38,13 +38,25 @@ human_direction = [
   "Error responses are always structured, even where OpenSearch returns a plain string (spec §1 divergence).",
 ]
 
-# Must be done by the human BEFORE the test writer starts (agents may not edit these files).
+# Must be done by the HUMAN before the test writer starts. The test writer may not edit Cargo.toml
+# (docs/workflow.md, known gaps: dev-dependencies come from a human for now). Status as of f0599ba.
+# Done when: `cargo test --workspace --exclude edgewit-e2e --locked` and `cargo build -p edgewit-e2e --tests --locked` succeed.
 prerequisites = [
-  "crates/edgewit-e2e/Cargo.toml [dev-dependencies]: reqwest (default-features = false, features = [\"json\", \"http2\"]), tokio (features = [\"macros\", \"rt-multi-thread\", \"net\", \"io-util\", \"process\"]), serde_json, h2 and http (for the multiplexing test, AC5).",
-  "crates/edgewit/Cargo.toml: axum (dependency) and axum-test, tokio, serde_json (dev-dependencies), so integration tests compile.",
-  "CI image job and `make e2e`: export EDGEWIT_IMAGE (edgewit:ci in CI, edgewit:local in make), so config e2e tests can start their own containers.",
-  "docker-compose.yaml: remove the stale EDGEWIT_PORT, GIT_COMMIT_HASH and BUILD_DATE variables (they now fail startup, AC19). Builder may do this instead.",
-  "Expect the size gate (C3) to need the size-increase-approved label: the bundled docs assets may grow the stub image by more than 10 %.",
+  "[open] crates/edgewit/Cargo.toml: fix invalid TOML on the axum line (`default-features = false, = [...]` is missing the `features` key). Nothing builds until this is fixed.",
+  "[open] Regenerate Cargo.lock after the fixes (CI builds with --locked; the committed lockfile has no h2/http entries).",
+  "[done f0599ba] crates/edgewit-e2e/Cargo.toml [dev-dependencies]: reqwest (default-features = false, features = [\"json\", \"http2\"]), serde_json.",
+  "[open] crates/edgewit-e2e/Cargo.toml [dev-dependencies]: tokio needs features [\"macros\", \"rt-multi-thread\", \"net\", \"io-util\", \"process\"] (committed: macros, rt-multi-thread only). Needed by AC4 (raw TCP), AC5 (h2 over a tokio TcpStream), AC17/AC18 (starting containers).",
+  "[open] crates/edgewit-e2e/Cargo.toml [dev-dependencies]: h2 and http, for the single-connection multiplexing test (AC5). Not in the committed manifest or lockfile.",
+  "[done f0599ba] crates/edgewit/Cargo.toml [dev-dependencies]: axum-test.",
+  "[open] crates/edgewit/Cargo.toml [dev-dependencies]: tokio (features [\"macros\", \"rt-multi-thread\", \"process\"]) and serde_json, for the integration tests (AC19–AC26).",
+  "[open] CI image job and `make e2e`: export EDGEWIT_IMAGE (edgewit:ci in CI, edgewit:local in make), so config e2e tests can start their own containers.",
+  "[open] docker-compose.yaml: remove the stale EDGEWIT_PORT, GIT_COMMIT_HASH and BUILD_DATE variables (they now fail startup, AC19). No agent role may edit this file.",
+  "[info] Expect the size gate (C3) to need the size-increase-approved label: the bundled docs assets may grow the stub image by more than 10 %.",
+]
+
+# For the BUILDER (owns runtime dependencies in crates/*/Cargo.toml; not a human prerequisite).
+builder_notes = [
+  "axum was added by the human in f0599ba with default-features = false. Its feature list has no `http1`, so HTTP/1.1 (AC1–AC4) will not work until the builder adds it. The builder owns the final axum feature set and any other runtime dependencies (OpenAPI library, tracing, config parsing).",
 ]
 
 # How the checks run.
