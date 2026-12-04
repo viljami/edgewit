@@ -4,15 +4,11 @@
 
 id = "T-000"
 title = "Short imperative title"
-status = "draft"            # draft | needs-split | ready | in-progress | done
-kind = "feature"            # feature  : test writer (RED) then builder; red-gated
-                            # refactor : builder only; no behavior change, existing tests stay green
-                            # tests    : test writer only (snapshots, hardening); must be green
-                            # docs     : lead dev or product owner only
-source = ""                 # where it came from, e.g. "PR #3 review, follow-up 2"
-parent = ""                 # id of the task this was split from, if any
-spec_refs = []              # e.g. ["spec §3 D1", "spec §5 bulk"]
-opensearch_refs = []        # OpenSearch doc URLs that define the behavior (source of truth)
+status = "draft" # draft | needs-split | ready | in-progress | done
+parent = "" # id of the task this was split from, if any
+spec_refs = [] # e.g. ["spec §3 D1", "spec §5 bulk"]
+opensearch_refs = [
+] # OpenSearch doc URLs that define the behavior (source of truth)
 
 goal = """
 One paragraph: what changes for the user, and why.
@@ -27,9 +23,7 @@ id = "AC1"
 given = "an index `logs` with mapping {...}"
 when = "POST /logs/_update/1 with {\"doc\": {\"level\": \"warn\"}}"
 then = "200, result = \"updated\", GET /logs/_doc/1 returns level = warn and all other fields unchanged"
-check = "cargo test -p edgewit-e2e --test compat ac1_"   # feature: must fail before the build and pass after
-# refactor: a structural check that fails before and passes after, e.g.
-#   check = "! grep -n 'pub mod info' crates/edgewit/src/lib.rs"   (plus: all existing tests stay green)
+check = "cargo test -p edgewit-e2e --test compat ac1_"                                                   # must fail before the build and pass after
 
 [budget]
 max_builder_iterations = 5

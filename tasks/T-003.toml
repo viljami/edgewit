@@ -9,7 +9,9 @@ spec_refs = [
   "spec §1 OpenSearch is the source of truth (documented divergence: structured errors)",
   "spec §5 HTTP (error shape)",
 ]
-opensearch_refs = ["https://docs.opensearch.org/3.10/api-reference/cluster-api/info/"]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/cluster-api/info/",
+]
 
 goal = """
 Every error Edgewit returns uses OpenSearch's structured error shape. That includes unknown routes and wrong methods,

@@ -11,7 +11,9 @@ spec_refs = [
   "spec §5 table: GET /",
   "spec §9 M1",
 ]
-opensearch_refs = ["https://docs.opensearch.org/3.10/api-reference/cluster-api/info/"]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/cluster-api/info/",
+]
 
 goal = """
 Edgewit becomes a running server. Clients probing port 9200 over HTTP/1.1 get OpenSearch's cluster info from `GET /`,

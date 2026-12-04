@@ -10,7 +10,9 @@ spec_refs = [
   "spec §5 HTTP (h2c)",
   "spec §1 OpenSearch is the source of truth",
 ]
-opensearch_refs = ["https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-health/"]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-health/",
+]
 
 goal = """
 Clients and load balancers check Edgewit's health with OpenSearch's `GET /_cluster/health`, which reports a single-node

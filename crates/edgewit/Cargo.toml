@@ -9,13 +9,13 @@ rust-version.workspace = true
 
 [dependencies]
 axum = { version = "0.8.9", default-features = false, features = [
-    "http2",
-    "query",
-    "json",
-    "matched-path",
-    "tokio",
-    "tower-log",
-    "tracing",
+  "http2",
+  "query",
+  "json",
+  "matched-path",
+  "tokio",
+  "tower-log",
+  "tracing",
 ] }
 edgewit-core = { path = "../edgewit-core" }
 
