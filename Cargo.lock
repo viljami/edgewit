@@ -269,6 +269,8 @@ name = "edgewit-e2e"
 version = "2.0.0-alpha.2"
 dependencies = [
  "chrono",
+ "h2",
+ "http",
  "reqwest",
  "rstest",
  "serde_json",

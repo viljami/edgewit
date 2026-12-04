@@ -95,3 +95,26 @@ async fn t001_ac15_root_wrong_method_is_structured_405() {
     )
     .await;
 }
+
+#[tokio::test]
+async fn t001_ac15_health_wrong_method_is_structured_405() {
+    let response = send(Method::POST, "/_cluster/health").await;
+
+    let allow = response
+        .headers()
+        .get(header::ALLOW)
+        .expect("405 must carry an Allow header")
+        .to_str()
+        .unwrap();
+    let allowed: Vec<&str> = allow.split(',').map(str::trim).collect();
+    assert_eq!(allowed, ["GET"], "Allow header {allow:?}");
+
+    let reason =
+        "Incorrect HTTP method for uri [/_cluster/health] and method [POST], allowed: [GET]";
+    assert_error(
+        response,
+        405,
+        &error_body("method_not_allowed_exception", reason, 405),
+    )
+    .await;
+}
