@@ -1,17 +1,36 @@
-//! Edgewit server binary: binds port 9200 and serves `edgewit::app()` with `edgewit::serve` (ADR 0001).
+//! Edgewit server binary: loads the configuration, binds `config.bind` and serves `edgewit::app()` (ADR 0001, 0003).
+
+use std::process::ExitCode;
 
 use tokio::net::TcpListener;
 
-/// Hard-coded until configuration arrives (T-005).
-const BIND_ADDRESS: &str = "0.0.0.0:9200";
-
 #[tokio::main]
-async fn main() -> std::io::Result<()> {
-    if std::env::args().any(|arg| arg == "--version" || arg == "-V") {
+async fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|arg| arg == "--version" || arg == "-V") {
         println!("edgewit {}", edgewit_core::VERSION);
-        return Ok(());
+        return ExitCode::SUCCESS;
     }
-    let listener = TcpListener::bind(BIND_ADDRESS).await?;
+    let env = std::env::vars_os().map(|(name, value)| {
+        (
+            name.to_string_lossy().into_owned(),
+            value.to_string_lossy().into_owned(),
+        )
+    });
+    let config = match edgewit::config::load(args, env) {
+        Ok(config) => config,
+        Err(err) => {
+            eprintln!("edgewit: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let listener = match TcpListener::bind(config.bind).await {
+        Ok(listener) => listener,
+        Err(err) => {
+            eprintln!("edgewit: cannot bind {}: {err}", config.bind);
+            return ExitCode::FAILURE;
+        }
+    };
     edgewit::serve(listener, edgewit::app()).await;
-    Ok(())
+    ExitCode::SUCCESS
 }

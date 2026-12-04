@@ -1,0 +1,202 @@
+//! Configuration (spec §6, ADR 0003): defaults < TOML file < `EDGEWIT_*` environment variables, fail fast.
+
+mod env;
+
+use std::{collections::HashMap, fmt, net::SocketAddr, path::PathBuf};
+
+use serde::Deserialize;
+use toml::{Table, Value};
+
+/// Every spec §6 key, dotted. The environment may set only these.
+const KEYS: &[&str] = &[
+    "bind",
+    "data_dir",
+    "index_definitions_dir",
+    "writer_memory_mb",
+    "limits.max_body_bytes",
+    "limits.max_concurrent_streams",
+    "log.level",
+    "auth.enabled",
+    "auth.token_file",
+    "auth.basic_username",
+];
+
+/// tantivy's minimum writer memory budget.
+const MIN_WRITER_MEMORY_MB: u64 = 15;
+
+/// The validated configuration.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Config {
+    #[serde(default = "default_bind")]
+    pub bind: SocketAddr,
+    pub data_dir: PathBuf,
+    pub index_definitions_dir: Option<PathBuf>,
+    #[serde(default = "default_writer_memory_mb")]
+    pub writer_memory_mb: u64,
+    #[serde(default)]
+    pub limits: Limits,
+    #[serde(default)]
+    pub log: Log,
+    #[serde(default)]
+    pub auth: Auth,
+}
+
+/// `limits.*`.
+#[derive(Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Limits {
+    pub max_body_bytes: u64,
+    pub max_concurrent_streams: u32,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            max_body_bytes: 104_857_600,
+            max_concurrent_streams: 100,
+        }
+    }
+}
+
+/// `log.*`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Log {
+    pub level: Level,
+}
+
+/// `log.level`.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Level {
+    Error,
+    Warn,
+    #[default]
+    Info,
+    Debug,
+    Trace,
+}
+
+/// `auth.*`. The token itself is never part of the config (spec §6).
+#[derive(Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Auth {
+    pub enabled: bool,
+    pub token_file: Option<PathBuf>,
+    pub basic_username: String,
+}
+
+impl Default for Auth {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            token_file: None,
+            basic_username: "edgewit".to_owned(),
+        }
+    }
+}
+
+fn default_bind() -> SocketAddr {
+    SocketAddr::from(([0, 0, 0, 0], 9200))
+}
+
+fn default_writer_memory_mb() -> u64 {
+    50
+}
+
+/// Why the configuration was rejected. Its `Display` is the message printed on stderr.
+#[derive(Debug)]
+pub struct ConfigError(String);
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
+/// Loads the configuration from the CLI `args` (without the program name) and the environment `env`.
+///
+/// # Errors
+///
+/// A bad argument, an unreadable or invalid config file, an unknown key or `EDGEWIT_*` variable, an invalid value,
+/// or a missing `data_dir`.
+pub fn load(
+    args: impl IntoIterator<Item = String>,
+    env: impl IntoIterator<Item = (String, String)>,
+) -> Result<Config, ConfigError> {
+    let env: Vec<(String, String)> = env.into_iter().collect();
+    let path = config_path(args)?.or_else(|| env::config_path(&env));
+    let mut table = match path {
+        Some(path) => read_file(&path)?,
+        None => Table::new(),
+    };
+    let sources = env::apply(&env, &mut table)?;
+    let config: Config =
+        serde_path_to_error::deserialize(Value::Table(table.clone())).map_err(|err| {
+            let key = err.path().to_string();
+            invalid(&table, &sources, &key, err.inner())
+        })?;
+    if config.writer_memory_mb < MIN_WRITER_MEMORY_MB {
+        return Err(invalid(
+            &table,
+            &sources,
+            "writer_memory_mb",
+            format!("must be at least {MIN_WRITER_MEMORY_MB}"),
+        ));
+    }
+    Ok(config)
+}
+
+/// The `--config` path, if given. Any other argument is an error.
+fn config_path(args: impl IntoIterator<Item = String>) -> Result<Option<String>, ConfigError> {
+    let mut args = args.into_iter();
+    let mut path = None;
+    while let Some(arg) = args.next() {
+        if arg != "--config" {
+            return Err(ConfigError(format!("unknown argument: {arg}")));
+        }
+        let value = args
+            .next()
+            .ok_or_else(|| ConfigError("--config needs a path".to_owned()))?;
+        path = Some(value);
+    }
+    Ok(path)
+}
+
+fn read_file(path: &str) -> Result<Table, ConfigError> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|err| ConfigError(format!("cannot read config file {path}: {err}")))?;
+    text.parse()
+        .map_err(|err| ConfigError(format!("cannot parse config file {path}: {err}")))
+}
+
+/// An error naming the dotted `key`, the env var that set it (if any) and the rejected value.
+fn invalid(
+    table: &Table,
+    sources: &HashMap<String, String>,
+    key: &str,
+    reason: impl fmt::Display,
+) -> ConfigError {
+    if key == "." {
+        return ConfigError(format!("invalid config: {reason}"));
+    }
+    let source = sources
+        .get(key)
+        .map_or_else(String::new, |var| format!(" (from {var})"));
+    let value = lookup(table, key).map_or_else(String::new, |value| format!(" = {value}"));
+    ConfigError(format!("invalid config: {key}{source}{value}: {reason}"))
+}
+
+/// The value at the dotted `key` in `table`.
+fn lookup<'a>(table: &'a Table, key: &str) -> Option<&'a Value> {
+    let (head, rest) = key.split_once('.').unwrap_or((key, ""));
+    let value = table.get(head)?;
+    if rest.is_empty() {
+        Some(value)
+    } else {
+        lookup(value.as_table()?, rest)
+    }
+}
