@@ -1,13 +1,16 @@
-//! Edgewit server binary. Bootstrap only: real server arrives through the task pipeline.
+//! Edgewit server binary: binds port 9200 and serves `edgewit::app()` (ADR 0001).
 
-fn main() {
+use tokio::net::TcpListener;
+
+/// Hard-coded until configuration arrives (T-005).
+const BIND_ADDRESS: &str = "0.0.0.0:9200";
+
+#[tokio::main]
+async fn main() -> std::io::Result<()> {
     if std::env::args().any(|arg| arg == "--version" || arg == "-V") {
         println!("edgewit {}", edgewit_core::VERSION);
-        return;
+        return Ok(());
     }
-    eprintln!(
-        "edgewit {}: server not implemented yet",
-        edgewit_core::VERSION
-    );
-    std::process::exit(1);
+    let listener = TcpListener::bind(BIND_ADDRESS).await?;
+    axum::serve(listener, edgewit::app()).await
 }
