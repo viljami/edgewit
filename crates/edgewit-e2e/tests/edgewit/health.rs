@@ -1,0 +1,115 @@
+//! `GET /_cluster/health` as Edgewit reports it, and h2c multiplexing on one connection.
+
+use std::time::Duration;
+
+use edgewit_e2e::base_url;
+use serde_json::{Value, json};
+use tokio::net::TcpStream;
+use tokio::time::timeout;
+
+use crate::root::authority;
+
+/// The exact health body of a single-node Edgewit with no indices (AC8).
+fn expected_health() -> Value {
+    json!({
+        "cluster_name": "edgewit",
+        "status": "green",
+        "timed_out": false,
+        "number_of_nodes": 1,
+        "number_of_data_nodes": 1,
+        "discovered_cluster_manager": true,
+        "discovered_master": true,
+        "active_primary_shards": 0,
+        "active_shards": 0,
+        "relocating_shards": 0,
+        "initializing_shards": 0,
+        "unassigned_shards": 0,
+        "delayed_unassigned_shards": 0,
+        "number_of_pending_tasks": 0,
+        "number_of_in_flight_fetch": 0,
+        "task_max_waiting_in_queue_millis": 0,
+        "active_shards_percent_as_number": 100.0,
+    })
+}
+
+#[tokio::test]
+async fn t001_ac8_health_reports_single_green_node() {
+    let response = reqwest::get(format!("{}/_cluster/health", base_url()))
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), reqwest::StatusCode::OK);
+    let body: Value = response.json().await.unwrap();
+    assert_eq!(body, expected_health());
+}
+
+/// Sends 5 × `GET /` and 5 × `GET /_cluster/health` as concurrent streams on one h2c connection before reading
+/// any response. Returns `(path, status, version, body)` per stream.
+async fn multiplexed_responses() -> (Vec<(&'static str, u16, http::Version, Value)>, usize) {
+    let tcp = TcpStream::connect(authority()).await.unwrap();
+    let (client, connection) = h2::client::handshake(tcp).await.unwrap();
+    tokio::spawn(async move {
+        connection.await.ok();
+    });
+
+    let mut pending = Vec::new();
+    for path in ["/", "/_cluster/health"].repeat(5) {
+        let request = http::Request::get(format!("{}{path}", base_url()))
+            .body(())
+            .unwrap();
+        let mut sender = client.clone().ready().await.unwrap();
+        let (response, _) = sender.send_request(request, true).unwrap();
+        pending.push((path, response));
+    }
+
+    let mut responses = Vec::new();
+    for (path, response) in pending {
+        let response = response.await.unwrap();
+        let status = response.status().as_u16();
+        let version = response.version();
+        let mut body = response.into_body();
+        let mut bytes = Vec::new();
+        while let Some(chunk) = body.data().await {
+            let chunk = chunk.unwrap();
+            body.flow_control().release_capacity(chunk.len()).unwrap();
+            bytes.extend_from_slice(&chunk);
+        }
+        responses.push((
+            path,
+            status,
+            version,
+            serde_json::from_slice(&bytes).unwrap(),
+        ));
+    }
+    (responses, client.current_max_send_streams())
+}
+
+#[tokio::test]
+async fn t001_ac5_h2c_multiplexes_ten_streams_on_one_connection() {
+    let root: Value = reqwest::get(format!("{}/", base_url()))
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+
+    let (responses, max_streams) = timeout(Duration::from_secs(10), multiplexed_responses())
+        .await
+        .expect("h2c responses timed out");
+
+    assert_eq!(responses.len(), 10);
+    for (path, status, version, body) in responses {
+        assert_eq!(status, 200, "{path}");
+        assert_eq!(version, http::Version::HTTP_2, "{path}");
+        let expected = if path == "/" {
+            &root
+        } else {
+            &expected_health()
+        };
+        assert_eq!(&body, expected, "{path}");
+    }
+    assert!(
+        max_streams >= 10,
+        "server allows only {max_streams} concurrent streams"
+    );
+}

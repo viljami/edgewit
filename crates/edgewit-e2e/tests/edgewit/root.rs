@@ -40,7 +40,7 @@ async fn t001_ac2_get_root_identifies_edgewit() {
 }
 
 /// Host and port of `EDGEWIT_URL`, e.g. `localhost:9200`.
-fn authority() -> String {
+pub(crate) fn authority() -> String {
     let url = base_url();
     let rest = url.split_once("://").map_or(url.as_str(), |(_, rest)| rest);
     rest.split('/').next().unwrap().to_owned()
