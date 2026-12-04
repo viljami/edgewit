@@ -20,6 +20,12 @@ while IFS= read -r file; do
   fi
 done < <(git ls-files '*.rs')
 
+# Snapshots are accepted locally and committed as .snap files; pending ones must not be committed.
+if git ls-files | grep -E '\.(snap\.new|pending-snap)$'; then
+  echo "::error::Pending insta snapshots committed (above). Record and review them as docs/testing.md describes."
+  status=1
+fi
+
 # Lint suppressions need a human decision, not an agent's.
 if git grep -nE '(allow|expect)\((clippy::|unsafe_code|warnings)' -- '*.rs'; then
   echo "::error::Lint suppressions found (above). Fix the code instead, or ask a human to change the policy."

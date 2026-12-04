@@ -20,12 +20,16 @@ Roles build on the [superpowers](https://github.com/obra/superpowers) skills, wh
 | 2 | Split | `lead-dev` | `writing-plans` | Task, spec, architecture | Subtasks, ADRs | Each subtask passes Ready and fits its budget |
 | 3 | Specify | `test-writer` (RED) | `test-driven-development` | Task only | Draft PR with failing tests | **roles** (test paths only); **red-gate** (tests fail before implementation); **oracle** (compat tests pass on real OpenSearch) |
 | 4 | Build | `builder` | `test-driven-development` (GREEN), `verification-before-completion` | Task + PR branch | Implementation commits | **roles** (no test paths, tests locked first); **lint**, **deny**, **test** (amd64 + arm64), **image** (e2e on both architectures, size) |
-| 5 | Attack | `red-team` | `systematic-debugging` | Task, diff, CI | Findings as proposed tests, surviving mutants | Findings go back to step 3 |
-| 6 | Harden | `test-writer` (HARDEN) | `test-driven-development` | Task, diff, red-team report | Unit tests per module, tests for findings | All gates green |
+| 5 | Attack | `red-team` | `systematic-debugging` | Task, diff, CI | Findings as proposed tests, surviving mutants | A real bug becomes a new task (back to step 1) |
+| 6 | Harden | `test-writer` (HARDEN) | `test-driven-development`, `rust-testing` | Merged task, red-team report | **Follow-up test-only PR**: unit tests per module, tests that kill surviving mutants | Test-only PRs must be green (no red gate) |
 | 7 | Review | `reviewer` | `requesting-code-review` | Task, diff, CI, red-team report | PR review comment with a verdict | Comment-only, for now |
 | 8 | Merge | Human | `finishing-a-development-branch` | Approved PR | Squash-merge into `factory` | CODEOWNERS approval + all gates |
 
 Each task runs on one branch and in one PR. The test writer opens the PR as a draft; the builder pushes to the same branch. CI requires every test-writer commit to come before the first builder commit, so the tests are locked when building starts.
+
+The red gate applies to PRs that contain builder commits: there, the tests must fail at the last test-writer commit. **Test-only PRs** (HARDEN, test refactors) have no implementation to be red against, so they only have to be green.
+
+Test conventions (rstest, insta snapshots, where an expected snapshot may come from) are in the project skill `.claude/skills/rust-testing/SKILL.md`. The test writer and the reviewer load it.
 
 ## Running a role
 
@@ -74,6 +78,8 @@ details: <what was tried, what is needed>
 | GitHub push protection | Known secret formats rejected at `git push`, before they reach GitHub | GitHub settings (below) |
 | `.gitignore` | Accidental `git add` of local secret files | `.gitignore` |
 | CI `roles`: `Cargo.toml` sections | Test writer changes only `[dev-dependencies]`; builder changes everything except `[dev-dependencies]`. Compared table by table on every commit | `.github/roles.json`, `roles.py` |
+| Hook + CI: snapshots | `*.snap` and `snapshots/` are test paths (test writer only). Only the test writer may record or accept snapshots. CI runs `INSTA_UPDATE=no` and fails on committed pending snapshots | `roles.json`, `roles.py`, `lint.sh` |
+| Hook: command auto-approval | Per-role `auto_allow_commands` (builder: docker, nc) run without a prompt. Each part of a compound command must match; anything else gets the normal prompt. Dangerous docker and nc flags are blocked for every role | `roles.json`, `roles.py` |
 | CI `red-gate` | Tests that pass without any implementation | `ci.yml` |
 | CI `oracle` | Compat tests that do not describe real OpenSearch | `ci.yml` |
 | CI `changes` (path filter) | Wasted builds. Rust, lint, deny, oracle and image jobs run only when Rust, build or CI files change. Docs-only changes run only `secrets` and `roles`. When unsure, everything runs: CI files, manual runs and tags | `ci.yml` |

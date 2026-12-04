@@ -33,7 +33,18 @@ FORBIDDEN_COMMANDS = [
     (r"\bgit\s+config\b", "changing git config"),
     (r"\bgh\s+pr\s+merge\b", "merging pull requests"),
     (r"\bgh\s+(label\b|pr\s+edit\b.*--(add|remove)-label|api\b.*/labels)", "changing labels"),
+    (r"\bdocker\b.*--privileged", "privileged containers"),
+    (r"\bdocker\b.*(-v|--volume)[\s=]+/:", "mounting the host root into a container"),
+    (r"docker\.sock", "exposing the docker socket"),
+    (r"\bdocker\b.*--(pid|ipc|uts|userns)[\s=]+host", "sharing host namespaces"),
+    (r"\bdocker\b.*--(cap-add|device)\b", "extra container capabilities or devices"),
+    (r"\bdocker\s+(push|login)\b", "pushing images or registry logins (CI publishes)"),
+    (r"\bnc\b.*\s-[a-zA-Z]*[ec]\b", "nc with command execution"),
 ]
+# Writing or force-passing snapshots changes test expectations: only roles with
+# "may_record_snapshots" (the test writer) may do it.
+SNAPSHOT_WRITE = re.compile(r"\bINSTA_(UPDATE=(always|unseen|new)|FORCE_PASS)|\bcargo\s+insta\s+(accept|review)\b|--accept\b")
+SHELL_SPLIT = re.compile(r"\s*(?:&&|\|\||;|\||\n)\s*")
 
 
 def expand(patterns: list[str]) -> list[str]:
@@ -96,10 +107,27 @@ def hook(role: str) -> None:
         for pattern, what in FORBIDDEN_COMMANDS:
             if re.search(pattern, command):
                 block(what)
+        if SNAPSHOT_WRITE.search(command) and not CONFIG["roles"][role].get("may_record_snapshots"):
+            block(f"role '{role}' may not write or accept snapshots (they are test expectations)")
         if re.search(r"\bgit\s+(commit|push)\b", command) and not CONFIG["roles"][role].get("allow"):
             block(f"role '{role}' does not commit; report through the PR instead")
         if re.search(r"\bgit\s+commit\b", command) and f"Agent-Role: {role}" not in command:
             block(f"commit message must include the trailer 'Agent-Role: {role}'")
+        if auto_allowed(role, command):
+            print(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "allow",
+                "permissionDecisionReason": f"allowed for role '{role}' by .github/roles.json",
+            }}))
+
+
+def auto_allowed(role: str, command: str) -> bool:
+    """True if every segment of the command starts with one of the role's auto-allowed commands."""
+    prefixes = CONFIG["roles"][role].get("auto_allow_commands", [])
+    if not prefixes or "$(" in command or "`" in command:
+        return False
+    segments = [s for s in SHELL_SPLIT.split(command.strip()) if s]
+    return all(any(s == p or s.startswith(p + " ") for p in prefixes) for s in segments)
 
 
 def git(*args: str) -> str:
@@ -165,7 +193,10 @@ def ci(base: str, head: str) -> None:
                 errors.append(f"{short} ({role}): '{path}' must not change [dev-dependencies] (they shape the locked tests)")
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as handle:
-            handle.write(f"red_commit={last_test_writer or ''}\n")
+            # Test-only PRs (test refactors, HARDEN) have no implementation to be red against:
+            # they must simply be green. The red gate applies once a builder has committed.
+            red = last_test_writer if (last_test_writer and builder_seen) else ""
+            handle.write(f"red_commit={red}\n")
     for error in errors:
         print(f"::error::{error}")
     if errors:

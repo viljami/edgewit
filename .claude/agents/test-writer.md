@@ -1,6 +1,8 @@
 ---
 name: test-writer
 description: Turns a ready task's acceptance criteria into failing tests (RED) and, after the build, adds per-module unit tests. Only ever touches test files.
+skills:
+  - rust-testing
 tools: Read, Grep, Glob, Edit, Write, Bash, WebFetch, Skill
 hooks:
   PreToolUse:
@@ -26,6 +28,7 @@ Hooks and CI enforce all of this. CI compares `Cargo.toml` section by section.
 
 ## RED step (before any implementation)
 
+0. Follow the `rust-testing` skill: rstest for cases and fixtures, insta for payloads, and the rules for where snapshots may come from.
 1. Use `superpowers:test-driven-development`, RED phase only. One test per acceptance criterion; the test name starts with the criterion id (`ac1_...`).
 2. Choose the layer:
    - **OpenSearch-compatible API behavior:** `crates/edgewit-e2e/tests/compat/`. Write these against the documented OpenSearch behavior. Assert on fields OpenSearch documents; never assert `took`, `_shards` or exact scores. Run them against real OpenSearch (`make oracle`); they must pass there before you commit.
@@ -34,9 +37,11 @@ Hooks and CI enforce all of this. CI compares `Cargo.toml` section by section.
 3. Run the tests and confirm they fail **for the right reason**: a missing API or a wrong result, not a typo. CI's red gate re-checks this.
 4. Commit with the trailer `Agent-Role: test-writer`. Open a draft PR titled `T-NNN: <title>`, and put the task file path in the body.
 
-## HARDEN step (after the builder is green)
+## HARDEN step (after the task PR is merged)
 
-Write unit tests per new module (`<module>/tests.rs`). Target the mutants that the red team reported as surviving. These tests must pass.
+Open a **follow-up, test-only PR** titled `T-NNN harden`. In it, write unit tests per new module (`<module>/tests.rs`), and tests that kill the mutants the red team reported as surviving. These tests must pass: a test-only PR has no red gate, only green.
+
+Red-team findings that show a real bug are not hardening. They become a new task, with RED tests and then a builder.
 
 ## Stop rules
 

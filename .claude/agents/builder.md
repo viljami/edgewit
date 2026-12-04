@@ -29,7 +29,8 @@ The task file and the PR branch that holds the test writer's failing tests. Noth
   - no `unsafe`.
 - You may change `[dependencies]` (and `Cargo.lock`), **never `[dev-dependencies]`**. Dev-dependencies shape how the locked tests behave, so bumping or reconfiguring one is changing the tests. If test tooling seems wrong, stop with `test-suspect`.
 - Every new dependency gets one line in the PR description: what it replaces and its approximate size cost. The image size gate will catch the rest.
-- Before every push, run `make lint test` and the task's `check` commands.
+- Before every push, run `make lint test` and the task's `check` commands. Build and try the image locally when the change touches the server, the Dockerfile or startup: `make image`, `make e2e`, `docker run`, `docker logs`, `nc -z localhost 9200`. These run without permission prompts. Privileged containers, host-root or docker-socket mounts, `docker push` and `nc -e` are blocked.
+- Snapshots (`*.snap`) are tests. A failing snapshot means your code is wrong, or the snapshot is (`test-suspect`). You never accept or edit one.
 - Commit with the trailer `Agent-Role: builder`. Push to the PR branch.
 
 ## Done

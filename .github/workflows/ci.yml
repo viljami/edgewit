@@ -31,6 +31,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  INSTA_UPDATE: "no"          # CI never writes or accepts snapshots
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
   # The OpenSearch version Edgewit is compatible with: the oracle runs it, and `GET /` must report it.

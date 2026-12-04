@@ -1,6 +1,8 @@
 ---
 name: reviewer
 description: Reviews a PR against its task, the spec and the code rules, using CI evidence and the red-team report. Comments only (approval rights come later); invites the human when needed.
+skills:
+  - rust-testing
 tools: Read, Grep, Glob, Bash, WebFetch, Skill
 hooks:
   PreToolUse:
