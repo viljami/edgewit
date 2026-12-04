@@ -113,16 +113,29 @@ fn is_local_path(url: &str) -> bool {
         && Url::parse(url) == Err(url::ParseError::RelativeUrlWithoutBase)
 }
 
+/// The media type an asset path's extension calls for, if the test knows it.
+fn expected_content_type(path: &str) -> Option<&'static str> {
+    let extension = std::path::Path::new(path)
+        .extension()?
+        .to_str()?
+        .to_ascii_lowercase();
+    match extension.as_str() {
+        "js" => Some("javascript"),
+        "css" => Some("text/css"),
+        _ => None,
+    }
+}
+
 #[rstest]
 #[tokio::test]
 async fn t001_ac26_docs_page_works_offline(server: TestServer) {
     let page = server.get(DOCS_PATH).await;
 
     assert_eq!(page.status_code(), StatusCode::OK, "GET {DOCS_PATH}");
-    let content_type = content_type(&page);
+    let page_type = content_type(&page);
     assert!(
-        content_type.starts_with("text/html"),
-        "Content-Type was {content_type:?}"
+        page_type.starts_with("text/html"),
+        "Content-Type was {page_type:?}"
     );
     let html = page.text();
     let urls = referenced_urls(&html);
@@ -152,6 +165,17 @@ async fn t001_ac26_docs_page_works_offline(server: TestServer) {
             StatusCode::OK,
             "asset {url} (resolved to {target})"
         );
+        assert!(
+            !asset.as_bytes().is_empty(),
+            "asset {url} has an empty body"
+        );
+        let asset_type = content_type(&asset);
+        if let Some(expected) = expected_content_type(resolved.path()) {
+            assert!(
+                asset_type.contains(expected),
+                "asset {url} has Content-Type {asset_type:?}, expected {expected}"
+            );
+        }
         references_openapi |= String::from_utf8_lossy(asset.as_bytes()).contains(OPENAPI_PATH);
     }
     // The spec URL may sit in the HTML or in a script it loads (Swagger UI's initializer).
