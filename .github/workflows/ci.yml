@@ -55,6 +55,9 @@ jobs:
       - id: filter
         uses: dorny/paths-filter@v3
         with:
+          # Push: compare with the commit before the push on this branch (not the default branch).
+          # Pull request: compares with the PR base automatically (this input is ignored).
+          base: ${{ github.ref_name }}
           filters: |
             rust:
               - 'crates/**'
