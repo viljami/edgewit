@@ -1,6 +1,6 @@
 # Edgewit — rules for every agent
 
-This is the `factory` branch: a clean rebuild of Edgewit. Read `docs/spec.md` (what we build) and `docs/workflow.md` (how we build it, and your role's limits).
+Edgewit is being rebuilt from scratch on `main`. Read `docs/spec.md` (what we build) and `docs/workflow.md` (how we build it, and your role's limits).
 
 ## Non-negotiable
 

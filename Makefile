@@ -3,7 +3,7 @@
 
 OPENSEARCH_VERSION ?= $(shell grep -m1 "OPENSEARCH_VERSION:" .github/workflows/ci.yml | cut -d '"' -f2)
 export OPENSEARCH_VERSION
-BASE ?= origin/factory
+BASE ?= origin/main
 
 check: lint deny test
 

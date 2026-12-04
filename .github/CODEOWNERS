@@ -1,5 +1,5 @@
 # Every change needs a human code-owner review until the reviewer agent earns approval rights.
-# Protect this with branch protection: "Require review from Code Owners" on main and factory.
+# Protect this with branch protection: "Require review from Code Owners" on main.
 *                   @viljami
 
 # Always human, even after the reviewer agent graduates (keep these lines then; narrow the line above).
