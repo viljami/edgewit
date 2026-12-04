@@ -5,7 +5,11 @@
 #   roles      agent commits stay inside their role's paths; tests locked before builder commits
 #   red-gate   the test-writer's tests fail before the implementation exists
 #   lint       fmt, clippy pedantic (tests included), 500-line limit, no lint suppressions
-#   deny       no jemalloc, licenses, advisories, sources
+#   deny       shipped code: no jemalloc, licenses, advisories; all code incl. tests: crates.io only
+#
+# Path filtering: the `changes` job decides whether the Rust/image jobs run. Jobs skipped by `if:`
+# report "skipped", which satisfies required status checks. When unsure, it runs everything:
+# CI files themselves, manual runs and release tags always build.
 #   test       unit + integration tests on native amd64 AND arm64
 #   oracle     OpenSearch-compat e2e tests pass against real OpenSearch (proves the tests are right)
 #   image      per-arch native image build, smoke + e2e against the image, size report / gate
@@ -39,6 +43,35 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      rust: ${{ steps.filter.outputs.rust == 'true' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            rust:
+              - 'crates/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+              - 'clippy.toml'
+              - 'rustfmt.toml'
+              - 'deny.toml'
+              - 'deny-dev.toml'
+              - 'Dockerfile'
+              - 'docker-entrypoint.sh'
+              - '.dockerignore'
+              - 'Makefile'
+              - '.github/workflows/**'
+              - '.github/scripts/**'
+
   secrets:
     runs-on: ubuntu-latest
     steps:
@@ -73,8 +106,8 @@ jobs:
         run: python3 policy/.github/scripts/roles.py ci "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
 
   red-gate:
-    needs: roles
-    if: needs.roles.outputs.red_commit != ''
+    needs: [changes, roles]
+    if: needs.changes.outputs.rust == 'true' && needs.roles.outputs.red_commit != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -90,6 +123,8 @@ jobs:
           echo "Red gate OK: tests fail at ${{ needs.roles.outputs.red_commit }} (tests only, no implementation)."
 
   lint:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -97,14 +132,23 @@ jobs:
       - run: .github/scripts/lint.sh
 
   deny:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      - name: Shipped code (no jemalloc, licenses, advisories, sources)
+        uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check bans licenses advisories sources
+      - name: All code incl. tests (crates.io only)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check --config deny-dev.toml sources
 
   test:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -116,6 +160,8 @@ jobs:
       - run: cargo test --workspace --exclude edgewit-e2e --locked
 
   oracle:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     services:
       opensearch:
@@ -142,6 +188,8 @@ jobs:
         run: cargo test -p edgewit-e2e --test compat --locked
 
   image:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -217,8 +265,8 @@ jobs:
           retention-days: 1
 
   publish:
-    if: github.event_name != 'pull_request'
-    needs: [secrets, lint, deny, test, oracle, image]
+    needs: [changes, secrets, lint, deny, test, oracle, image]
+    if: github.event_name != 'pull_request' && needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

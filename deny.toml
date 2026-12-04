@@ -1,7 +1,12 @@
-# cargo-deny policy. Human-owned.
+# cargo-deny policy for SHIPPED code. Human-owned.
+# Dev-dependencies and the test-only edgewit-e2e crate are never built into the image, so
+# advisories, licenses and bans do not apply to them. Their sources are still checked
+# (supply chain) by deny-dev.toml.
 
 [graph]
 all-features = true
+exclude-dev = true
+exclude = ["edgewit-e2e"]
 
 [advisories]
 version = 2
