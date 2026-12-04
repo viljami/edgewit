@@ -3,7 +3,7 @@
 //! Each test spawns the real binary with a cleared environment, so stray `EDGEWIT_*` variables on the host never
 //! leak in.
 
-use std::{path::PathBuf, process::Stdio, time::Duration};
+use std::{collections::BTreeSet, path::PathBuf, process::Stdio, sync::Mutex, time::Duration};
 
 use rstest::{fixture, rstest};
 use tempfile::TempDir;
@@ -183,12 +183,24 @@ async fn t001_ac22_unreadable_config_file_fails_startup(
     assert_mentions(&stderr, &[path]);
 }
 
-/// A loopback port that is free right now.
+/// Ports this test binary has handed out. The kernel may give a released port to the next `bind(0)`, and two
+/// servers started on one port would answer each other's `GET /`.
+static HANDED_OUT: Mutex<BTreeSet<u16>> = Mutex::new(BTreeSet::new());
+
+/// How often `start_server` tries a new port when something else took the previous one before the child bound it.
+const BIND_ATTEMPTS: usize = 3;
+
+/// A loopback port that is free right now and that no other test in this binary has been given.
 async fn free_port() -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind ephemeral port");
-    listener.local_addr().expect("local addr").port()
+    loop {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind ephemeral port");
+        let port = listener.local_addr().expect("local addr").port();
+        if HANDED_OUT.lock().expect("port registry").insert(port) {
+            return port;
+        }
+    }
 }
 
 /// The status line of `GET /` on `port`, or `None` while nothing answers.
@@ -204,13 +216,65 @@ async fn get_root_status(port: u16) -> Option<String> {
     response.lines().next().map(str::to_owned)
 }
 
+/// Polls `GET /` on `port` until the server answers, and returns the status line. If the child exits first, returns
+/// its stderr as the error.
+async fn wait_for_root(child: &mut Child, port: u16) -> Result<String, String> {
+    let started = Instant::now();
+    loop {
+        if child.try_wait().expect("poll edgewit").is_some() {
+            let mut stderr = String::new();
+            if let Some(mut pipe) = child.stderr.take() {
+                pipe.read_to_string(&mut stderr)
+                    .await
+                    .expect("read edgewit stderr");
+            }
+            return Err(stderr);
+        }
+        if let Some(status) = get_root_status(port).await {
+            return Ok(status);
+        }
+        assert!(
+            started.elapsed() < DEADLINE,
+            "GET / on port {port} did not answer within {DEADLINE:?}"
+        );
+        sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// A running server that has answered `GET /` with 200.
+struct Server {
+    child: Child,
+    bind: String,
+}
+
+/// Spawns the binary on a free port with `config` (a TOML document without `bind`) written to `dir` and `env` set,
+/// and waits until it answers `GET /` with 200. A port taken before the child could bind it is retried on another.
+async fn start_server(dir: &TempDir, config: &str, env: &[(&str, &str)]) -> Server {
+    for _ in 0..BIND_ATTEMPTS {
+        let port = free_port().await;
+        let bind = format!("127.0.0.1:{port}");
+        let path = write_config(dir, &format!("bind = \"{bind}\"\n{config}"));
+        let mut child = spawn(&["--config", path.to_str().expect("utf-8 path")], env);
+        match wait_for_root(&mut child, port).await {
+            Ok(status) => {
+                assert!(
+                    status.starts_with("HTTP/1.1 200"),
+                    "GET / status line was {status:?}"
+                );
+                return Server { child, bind };
+            }
+            Err(stderr) if stderr.contains("cannot bind") => {}
+            Err(stderr) => panic!("edgewit exited early: {stderr}"),
+        }
+    }
+    panic!("edgewit could not bind a free port in {BIND_ATTEMPTS} attempts");
+}
+
 #[rstest]
 #[tokio::test]
 async fn t001_ac23_every_key_set_to_its_default_starts(temp_dir: TempDir) {
-    let port = free_port().await;
     let config = format!(
-        "bind = \"127.0.0.1:{port}\"\n\
-         data_dir = {data_dir}\n\
+        "data_dir = {data_dir}\n\
          writer_memory_mb = 50\n\
          \n\
          [limits]\n\
@@ -225,33 +289,8 @@ async fn t001_ac23_every_key_set_to_its_default_starts(temp_dir: TempDir) {
          basic_username = \"edgewit\"\n",
         data_dir = toml_path(&temp_dir),
     );
-    let path = write_config(&temp_dir, &config);
-    let mut child = spawn(&["--config", path.to_str().expect("utf-8 path")], &[]);
 
-    let status = wait_for_root(&mut child, port).await;
-
-    assert!(
-        status.starts_with("HTTP/1.1 200"),
-        "GET / status line was {status:?}"
-    );
-}
-
-/// Polls `GET /` on `port` until the server answers, and returns the status line.
-async fn wait_for_root(child: &mut Child, port: u16) -> String {
-    let started = Instant::now();
-    loop {
-        if let Some(exit) = child.try_wait().expect("poll edgewit") {
-            panic!("edgewit exited early with {exit}");
-        }
-        if let Some(status) = get_root_status(port).await {
-            return status;
-        }
-        assert!(
-            started.elapsed() < DEADLINE,
-            "GET / on port {port} did not answer within {DEADLINE:?}"
-        );
-        sleep(Duration::from_millis(50)).await;
-    }
+    start_server(&temp_dir, &config, &[]).await;
 }
 
 /// Starts the server on a free port with `log` as the file's `[log]` table and `env` set, waits for one `GET /`,
@@ -261,23 +300,11 @@ async fn stderr_after_first_request(
     log: &str,
     env: &[(&str, &str)],
 ) -> (String, String) {
-    let bind = format!("127.0.0.1:{}", free_port().await);
     let config = format!(
-        "bind = \"{bind}\"\ndata_dir = {data_dir}\n\n[log]\n{log}",
-        data_dir = toml_path(dir),
+        "data_dir = {data_dir}\n\n[log]\n{log}",
+        data_dir = toml_path(dir)
     );
-    let path = write_config(dir, &config);
-    let port = bind
-        .rsplit_once(':')
-        .and_then(|(_, port)| port.parse().ok())
-        .expect("port");
-    let mut child = spawn(&["--config", path.to_str().expect("utf-8 path")], env);
-
-    let status = wait_for_root(&mut child, port).await;
-    assert!(
-        status.starts_with("HTTP/1.1 200"),
-        "GET / status line was {status:?}"
-    );
+    let Server { mut child, bind } = start_server(dir, &config, env).await;
     child.start_kill().expect("stop edgewit");
     let output = child.wait_with_output().await.expect("wait for edgewit");
     (bind, String::from_utf8_lossy(&output.stderr).into_owned())
