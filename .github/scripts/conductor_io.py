@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import threading
@@ -70,6 +71,10 @@ def parse_stream(lines, on_tool) -> dict | None:
     return result
 
 
+class StopNow(Exception):
+    """The human asked a second time to stop: stop at once, wherever the conductor is."""
+
+
 class OutOfTokens(Exception):
     """The Claude CLI refused to run because a usage limit was reached. Stop cleanly."""
 
@@ -79,7 +84,8 @@ class GitHubError(Exception):
 
 
 def run(cmd: list[str], cwd: Path | None = None, stdin: str | None = None, check: bool = True) -> str:
-    proc = subprocess.run(cmd, cwd=cwd, input=stdin, capture_output=True, text=True)
+    # Own session: a Ctrl-C in the terminal reaches only the conductor, which decides what stops.
+    proc = subprocess.run(cmd, cwd=cwd, input=stdin, capture_output=True, text=True, start_new_session=True)
     if check and proc.returncode != 0:
         raise GitHubError(f"{shlex.join(cmd)} failed ({proc.returncode}): {proc.stderr.strip() or proc.stdout.strip()}")
     return proc.stdout
@@ -241,7 +247,9 @@ class Git:
         return self.version((path / "Cargo.toml").read_text()) != self.version(self("show", "origin/main:Cargo.toml"))
 
     def push(self, path: Path, branch: str) -> None:
-        self("push", "-u", "origin", branch, cwd=path)
+        # The lease overwrites only what the last fetch saw, such as a branch pushed by an interrupted
+        # run that never got its PR; a push by anyone else since then makes this fail instead.
+        self("push", "--force-with-lease", "-u", "origin", branch, cwd=path)
 
 
 @dataclass
@@ -264,8 +272,9 @@ class Claude:
         log(f"  {role}: started (transcript {transcript})")
         errors = transcript.with_suffix(".stderr")
         with errors.open("w") as err_out:
-            proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=err_out, text=True)
-        timer = threading.Timer(AGENT_TIMEOUT_SECONDS, proc.kill)
+            # Own session, so the agent keeps working through a first Ctrl-C ("stop after this item").
+            proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=err_out, text=True, start_new_session=True)
+        timer = threading.Timer(AGENT_TIMEOUT_SECONDS, kill_group, (proc,))
         timer.start()
         try:
             with transcript.open("w") as out:
@@ -277,6 +286,10 @@ class Claude:
                 data = parse_stream(lines(), lambda tool: log(f"    {role} › {tool}"))
             proc.wait()
             stderr = errors.read_text()
+        except BaseException:
+            kill_group(proc)  # stopping now: the agent and everything it started (cargo, docker, …)
+            log(f"  {role}: stopped")
+            raise
         finally:
             timer.cancel()
         if data is None:
@@ -289,6 +302,20 @@ class Claude:
         if data.get("is_error") and USAGE_LIMIT.search(text):
             raise OutOfTokens(text)
         return AgentResult(parse_block(text), float(data.get("total_cost_usd") or 0.0), text)
+
+
+def kill_group(proc: subprocess.Popen) -> None:
+    """Stop a process and its children: TERM, then KILL after 10 seconds."""
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(proc.pid, sig)
+        except (ProcessLookupError, PermissionError):
+            return
+        try:
+            proc.wait(timeout=10)
+            return
+        except subprocess.TimeoutExpired:
+            continue
 
 
 def parse_block(text: str) -> dict:

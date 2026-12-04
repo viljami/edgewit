@@ -18,13 +18,14 @@ import argparse
 import fnmatch
 import os
 import re
+import signal
 import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import conductor_io
-from conductor_io import Claude, Git, GitHub, GitHubError, OutOfTokens, log
+from conductor_io import Claude, Git, GitHub, GitHubError, OutOfTokens, StopNow, log
 
 ROOT = Path(__file__).resolve().parents[2]
 READY, SPLIT, PROGRESS, HUMAN, EPIC = "state:ready", "state:needs-split", "state:in-progress", "state:needs-human", "state:epic"
@@ -113,6 +114,19 @@ class Conductor:
         self.gh, self.git, self.agent, self.budget, self.human = gh, git, agent, budget, human
         self.events: list[str] = []
         self.triaged: set[int] = set()
+        self.stop_requested = False
+        self.current: str | None = None  # what is running now, for the digest if it is cut short
+        self.current_issue: int | None = None
+
+    def request_stop(self, signum: int, _frame: object) -> None:
+        """Ctrl-C or SIGTERM. First time: stop after the current item. Second time: stop now."""
+        if not self.stop_requested:
+            self.stop_requested = True
+            log("stop requested: finishing the current item, then stopping. Ctrl-C again to stop now.")
+            return
+        signal.signal(signal.SIGINT, signal.default_int_handler)  # a third Ctrl-C exits at once
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        raise StopNow(signal.Signals(signum).name)
 
     # ---- the loop -------------------------------------------------------------------------
     def run(self) -> str:
@@ -121,6 +135,9 @@ class Conductor:
             self.recover_stale()
             while True:
                 self.git.fetch()
+                if self.stop_requested:
+                    reason = "stopped by you, between items"
+                    break
                 if stop := self.budget.why_stop():
                     reason = stop
                     break
@@ -140,9 +157,22 @@ class Conductor:
             self.note("⏸️ the current item stopped mid-way; the next run resumes it")
         except GitHubError as err:
             reason = f"stopped on a GitHub error: {err}"
+        except StopNow:
+            reason = "stopped by you, mid-item"
+            self.cut_short()
         log(f"stopping: {reason}")
         self.digest = self.post_digest(reason)
         return reason
+
+    def cut_short(self) -> None:
+        """Report what a stop-now interrupted, and send an interrupted build straight back to ready."""
+        if self.current_issue is not None:
+            self.set_state(self.current_issue, READY)
+            self.note(f"⏸️ {self.current} stopped mid-way; back to ready, the next run resumes its PR"
+                      " (unpushed commits are lost)")
+        elif self.current is not None:
+            self.note(f"⏸️ {self.current} stopped mid-way: close its open `plan/…` PR, if any, and check for"
+                      " unlabeled issues it created just now (the next run triages them)")
 
     def log_queue(self, issues: list[dict], tasks: dict[str, dict]) -> None:
         open_numbers = {i["number"] for i in issues}
@@ -184,6 +214,7 @@ class Conductor:
         number, tid = issue["number"], task["id"]
         branch = f"task/{tid}"
         log(f"build #{number} {tid} ({task.get('kind', 'feature')}): {task.get('title', '')}")
+        self.current, self.current_issue = f"#{number} {tid}", number
         self.set_state(number, PROGRESS)
         pr = self.gh.find_pr(branch)
         worktree = self.git.worktree(branch, existing=pr is not None)
@@ -227,6 +258,8 @@ class Conductor:
         except Blocked as blocked:
             self.route_blocked(issue, pr, blocked)
         finally:
+            if not isinstance(sys.exc_info()[1], StopNow):  # keep it for cut_short()
+                self.current = self.current_issue = None
             self.git.remove_worktree(worktree)
             self.budget.items += 1
             self.budget.item_costs.append(self.budget.spent - start_spent)
@@ -399,6 +432,7 @@ class Conductor:
         """
         branch = f"plan/{slug}-{time.strftime('%Y%m%d%H%M%S')}"
         worktree = self.git.worktree(branch, existing=False)
+        self.current = f"planning step `{title}`"
         try:
             block = self.call(role, prompt, worktree)
             if block.get("status") != "done":
@@ -427,6 +461,8 @@ class Conductor:
             self.git.fetch()
             return block, True
         finally:
+            if not isinstance(sys.exc_info()[1], StopNow):
+                self.current = None
             self.git.remove_worktree(worktree)
 
     # ---- helpers ------------------------------------------------------------------------
@@ -553,6 +589,8 @@ def main() -> None:
     budget = Budget(getattr(args, "max_items", 0), getattr(args, "max_usd", 0.0))
     conductor = Conductor(GitHub(repo_slug(git)), git, Claude(home / "logs"), budget, human_from_codeowners())
     if args.command == "run":
+        signal.signal(signal.SIGINT, conductor.request_stop)
+        signal.signal(signal.SIGTERM, conductor.request_stop)
         conductor.run()
         print(conductor.digest)
     elif args.command == "status":

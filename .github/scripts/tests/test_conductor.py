@@ -12,7 +12,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import conductor as c  # noqa: E402
-from conductor_io import AgentResult, GitHubError, OutOfTokens, parse_block, parse_stream, tool_summary  # noqa: E402
+import signal  # noqa: E402
+
+from conductor_io import (AgentResult, GitHubError, OutOfTokens, StopNow, parse_block, parse_stream,  # noqa: E402
+                          tool_summary)
 
 LOG: list[str] = []
 c.log = LOG.append  # keep test output quiet, and let tests read the progress lines
@@ -129,6 +132,11 @@ class FakeAgent:
         block, commits = answers.pop(0) if answers else ({"status": "done"}, role != "reviewer")
         if block == "out-of-tokens":
             raise OutOfTokens("usage limit")
+        if block == "stop-now":
+            raise StopNow("SIGINT")
+        if block == "ctrl-c":
+            self.on_ctrl_c()
+            block = {"status": "done"}
         if commits:
             self.git.commit(cwd)
         return AgentResult(block, 1.0, "")
@@ -321,6 +329,41 @@ class LoopTests(unittest.TestCase):
         cond, gh, _ = make({}, {}, {})
         self.assertEqual(cond.run(), "queue empty")
         self.assertTrue(any("@human" in body and "What next?" in body for _, body in gh.comments))
+
+
+class StopTests(unittest.TestCase):
+    def tearDown(self):
+        signal.signal(signal.SIGINT, signal.default_int_handler)
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+
+    def test_first_ctrl_c_finishes_the_item_then_stops(self):
+        tasks = {"T-1": {"id": "T-1", "issue": 1}, "T-2": {"id": "T-2", "issue": 2}}
+        cond, gh, agent = make({1: {c.READY}, 2: {c.READY}}, tasks,
+                               {"builder": [("ctrl-c", True)], "reviewer": [(MERGE, False)] * 2})
+        agent.on_ctrl_c = lambda: cond.request_stop(signal.SIGINT, None)
+        reason = cond.run()
+        self.assertEqual(reason, "stopped by you, between items")
+        self.assertEqual(gh.merged, [100])  # #1 finished, #2 never started
+        self.assertIn(c.READY, gh.issues[2]["labels"])
+        self.assertTrue(any("stopped by you" in body for _, body in gh.comments))
+
+    def test_second_ctrl_c_stops_at_once(self):
+        cond, *_ = make({}, {}, {})
+        cond.request_stop(signal.SIGINT, None)
+        with self.assertRaises(StopNow):
+            cond.request_stop(signal.SIGINT, None)
+
+    def test_stop_now_mid_build_sends_the_item_back_to_ready(self):
+        cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1}}, {"builder": [("stop-now", False)]})
+        reason = cond.run()
+        self.assertEqual(reason, "stopped by you, mid-item")
+        self.assertEqual(gh.issues[1]["labels"], {c.READY})
+        self.assertTrue(any("#1 T-1 stopped mid-way" in body for _, body in gh.comments))
+
+    def test_stop_now_mid_planning_says_what_to_check(self):
+        cond, gh, agent = make({1: set()}, {}, {"product-owner": [("stop-now", False)]})
+        cond.run()
+        self.assertTrue(any("planning step `Plan: triage #1` stopped mid-way" in body for _, body in gh.comments))
 
 
 class ProgressTests(unittest.TestCase):
