@@ -94,12 +94,11 @@ details: <what was tried, what is needed>
 Apply these to both `factory` and `main`, under Settings → Rules → Rulesets:
 
 - Require a pull request before merging, with **1 approval** and **review from Code Owners**. Dismiss stale approvals when new commits are pushed.
-- Require status checks: `lint`, `deny`, `test (ubuntu-latest)`, `test (ubuntu-24.04-arm)`, `oracle`, `image (amd64, …)`, `image (arm64, …)`, `roles`. Add `red-gate` once the first task PR has created it.
+- Require **one** status check: `ci-ok`. It fails if any gate failed or was cancelled, and treats gates the path filter skipped as passed. Requiring the individual jobs does not work with path filtering: a skipped matrix job reports a different check name, so the requirement would wait forever.
 - Block force pushes and deletions. Require linear history (squash merge).
 - Create the label `size-increase-approved`.
 - Settings → Advanced Security: turn on **Secret scanning** and **Push protection**.
-- Require the status check `secrets` as well.
-- Required checks skipped by the path filter count as passed, so docs-only PRs can merge without a build.
+- `ci-ok` covers `secrets` too, so docs-only PRs merge after the secret scan and role check, without a build.
 - **If a secret is ever committed:** rotate it first. A pushed secret is compromised even after the history is rewritten. Only then remove it from history.
 - Agent bot accounts, when added, get **Write** permission, never Maintain or Admin. That way they cannot approve size growth or change these settings.
 

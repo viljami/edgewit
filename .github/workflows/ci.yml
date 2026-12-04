@@ -304,3 +304,16 @@ jobs:
           docker buildx imagetools create \
             $(jq -cr '.tags | map("-t " + .) | join(" ")' <<<"$DOCKER_METADATA_OUTPUT_JSON") \
             $(printf "${REGISTRY}/${IMAGE_NAME}@sha256:%s " *)
+
+  # The single required status check. It always runs and fails if any gate failed or was cancelled;
+  # gates skipped by the path filter count as passed. Branch protection requires only this check.
+  ci-ok:
+    if: always()
+    needs: [changes, secrets, roles, red-gate, lint, deny, test, oracle, image, publish]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All gates passed or were skipped as irrelevant
+        run: |
+          echo '${{ toJSON(needs) }}' | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }} && exit 1 || exit 0
+
