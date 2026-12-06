@@ -1,0 +1,71 @@
+# Bug in merged behavior (T-51/T-57), found by the reviewer of PR #97 against the 3.10.1 oracle.
+# p0: DELETE (T-59) reuses Catalog::resolve, so without this fix `DELETE /a,_all` would delete every index.
+
+id = "T-98"
+issue = 98
+title = "_all inside a comma list is an invalid index name (400), not every index"
+kind = "feature"
+parent = ""
+depends_on = []
+source = "#98"
+spec_refs = [
+  "spec §4 Multi-target index paths (v0.6)",
+  "spec §4 Index names: must not start with `_`",
+  "spec §1 OpenSearch is the source of truth",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/get-index/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/exists/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/",
+]
+
+goal = """
+In OpenSearch, `_all` means "every index" only when it is the whole `{index}` expression. As one part of a comma list
+(`a,_all`, `_all,a`) it is a concrete name, and a name starting with `_` is invalid: OpenSearch 3.10.1 answers
+400 `invalid_index_name_exception` "Invalid index name [_all], must not start with '_'." Edgewit today treats it as
+every index and answers 200. Fix it in the shared resolver so GET, HEAD and the coming DELETE (T-59) all reject it,
+and `DELETE /a,_all` can never delete every index.
+"""
+
+interfaces = [
+  "edgewit-core `Catalog::resolve`: `_all` matches every index only when it is the whole expression. In a comma list with more than one part, a part starting with `_` returns IndexError type `invalid_index_name_exception`, reason `Invalid index name [<part>], must not start with '_'.`",
+  "crates/edgewit `indices::get`: that error is a 400 in OpenSearch's error shape. `indices::head`: that error is a 400 with an empty body (a missing name stays 404).",
+]
+
+builder_notes = [
+  "T-58 (name validation on create) may add the same `invalid_index_name_exception` error type to edgewit-core; whichever lands second reuses the first one's constructor, no copy.",
+  "Unit-test the resolver in edgewit-core: `a,_all`, `_all,a`, `_all` alone (every index), `*` inside a list (still a glob).",
+]
+
+out_of_scope = [
+  "Which error wins when a list has both a missing name and a `_` part (`missing,_all`): not pinned.",
+  "Validating other invalid characters in GET/HEAD/DELETE path names (T-58 covers create only).",
+  "`index_uuid` in the error body (#89).",
+  "DELETE /{index} itself (T-59); it inherits the fix through the resolver.",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "index {p}-a exists (unique prefix {p})"
+when = "GET /{p}-a,_all ; GET /_all,{p}-a"
+then = "each: 400, error.type = \"invalid_index_name_exception\", error.reason = \"Invalid index name [_all], must not start with '_'.\", status = 400 (as on the 3.10.1 oracle)"
+check = "cargo test -p edgewit-e2e --test compat t098_ac1_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC2"
+given = "index {p}-a exists"
+when = "HEAD /{p}-a,_all ; HEAD /_all,{p}-a"
+then = "each: 400 with an empty body (as on the oracle)"
+check = "cargo test -p edgewit-e2e --test compat t098_ac2_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC3"
+given = "index {p}-a exists"
+when = "GET /_all ; HEAD /_all"
+then = "200 with {p}-a among the keys ; 200 empty body (pins that `_all` alone still means every index)"
+check = "cargo test -p edgewit-e2e --test compat t098_ac3_   # with make e2e AND make oracle"
+already_holds = true
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 5
