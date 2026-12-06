@@ -183,7 +183,7 @@ When auth is enabled (M7), these endpoints need a token like every other endpoin
 
 ## 7. Code and test rules
 
-- A Cargo workspace with three crates: `crates/edgewit-core`, `crates/edgewit` and `crates/edgewit-e2e` (tests only).
+- A Cargo workspace with three crates: `crates/edgewit-core`, `crates/edgewit` and `crates/edgewit-e2e` (tests only). Small test-only helper crates `crates/edgewit-testkit-*` hold test code shared by more than one crate; shipped crates use them from `[dev-dependencies]` only (CLAUDE.md, PR #93).
 - One module per file, 500 lines or fewer. Unit tests go in a sibling `<module>/tests.rs`, declared with `#[cfg(test)] mod tests;`.
 - Test layers:
 
