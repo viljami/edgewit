@@ -1,0 +1,51 @@
+# Task from inbox issue #45 (filed by the reviewer on PR #44). Test-only.
+
+id = "T-45"
+issue = 45
+title = "Compat health test: redact status in the snapshot, keep the explicit green|yellow check"
+kind = "tests"
+parent = ""
+depends_on = []
+source = "#45"
+spec_refs = [
+  "spec §1 Proof: a compat test that fails on real OpenSearch is a wrong test",
+  "spec §5 table: GET /_cluster/health",
+  "spec §7 test layers (compat e2e vs Edgewit e2e)",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-health/",
+]
+
+goal = """
+`t001_health_has_documented_fields` (crates/edgewit-e2e/tests/compat/health.rs) asserts status is "green" or
+"yellow" (T-001 AC7/AC9/AC10), but its inline snapshot pins "green", so the looser check is dead code. OpenSearch
+documents yellow for a single node with unassigned replicas; if the oracle ever reports yellow, the compat test
+fails although Edgewit and OpenSearch agree. Decision: the compat test allows both, as the T-001 criteria say.
+Edgewit's exact "green" stays pinned where it belongs, in the Edgewit e2e test t001_ac8 (crates/edgewit-e2e/tests/edgewit/health.rs).
+"""
+
+out_of_scope = [
+  "Any change to Edgewit's health behavior (it stays green, spec §4 / T-001 AC8).",
+  "number_of_data_nodes = 1 and number_of_nodes in the compat snapshot: a single node on both servers, unchanged.",
+  "Any other test file.",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "crates/edgewit-e2e/tests/compat/health.rs"
+when = "the compat health snapshot for t001_health_has_documented_fields is read"
+then = """the snapshot shows "status": "[string]" (status is redacted through the shared `redacting` helper), and the
+explicit assertion that status is "green" or "yellow" is still in the test"""
+check = "grep -q '\"status\": \"\\[string\\]\"' crates/edgewit-e2e/tests/compat/health.rs && ! grep -q '\"status\": \"green\"' crates/edgewit-e2e/tests/compat/health.rs && grep -q 'Some(\"green\" | \"yellow\")' crates/edgewit-e2e/tests/compat/health.rs"
+
+[[acceptance]]
+id = "AC2"
+given = "the changed compat test and the unchanged Edgewit e2e test t001_ac8"
+when = "make oracle, make e2e"
+then = "every compat health test passes on real OpenSearch 3.10.1 and on Edgewit; t001_ac8 still asserts status = \"green\" exactly"
+check = "cargo test -p edgewit-e2e --test compat t001_   # with make e2e AND make oracle; and cargo test -p edgewit-e2e --test edgewit t001_ac8_"
+already_holds = true
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 1

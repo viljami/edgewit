@@ -1,0 +1,56 @@
+# Task from inbox issue #43 (filed by the test writer on T-23). Bug in merged behavior (T-001 GET /).
+
+id = "T-43"
+issue = 43
+title = "GET / reports OpenSearch 3.10.1's minimum wire and index compatibility versions"
+kind = "feature"
+parent = ""
+depends_on = []
+source = "#43"
+spec_refs = [
+  "spec §1 OpenSearch is the source of truth (response fields follow the reference version 3.10.1)",
+  "spec §1 Why the reported version matters (clients read GET / to choose behavior)",
+  "spec §5 table: GET /",
+  "spec §9 M1 (GET /)",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/cluster-api/info/",
+]
+
+goal = """
+`GET /` claims to be OpenSearch 3.10.1 but reports `minimum_wire_compatibility_version` and
+`minimum_index_compatibility_version` as "3.10.1". Real OpenSearch 3.10.1 (the CI oracle) reports "2.19.0" and
+"2.0.0". Clients and tools that read these fields to decide compatibility see a different server than the one
+Edgewit claims to be. Report the oracle's values, and stop redacting these two fields in the tests so the compat
+suite proves they match. (The docs page's example response is from an older version; for the values, the oracle
+running OPENSEARCH_VERSION is the proof, spec §1.)
+"""
+
+out_of_scope = [
+  "`version.lucene_version`: Edgewit has no Lucene and reports \"none\"; it stays redacted. Changing it needs its own issue.",
+  "`build_type`, `build_hash`, `build_date`, `cluster_uuid`: deployment values, stay redacted.",
+  "Deriving the two values from OPENSEARCH_VERSION automatically. They are constants for 3.10.1; a reference-version bump is a human change and the oracle re-validates them (spec §1).",
+  "Any other endpoint.",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "a running server (real OpenSearch 3.10.1 via make oracle, and Edgewit via make e2e)"
+when = "GET /"
+then = """200; version.minimum_wire_compatibility_version = "2.19.0" and version.minimum_index_compatibility_version = "2.0.0",
+asserted explicitly. Both fields are removed from the compat test's redaction list (DEPLOYMENT_FIELDS in
+crates/edgewit-e2e/tests/compat/root.rs), so the snapshot pins the literal values"""
+check = "cargo test -p edgewit-e2e --test compat t43_ac1_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC2"
+given = "the in-process Edgewit server (crates/edgewit/tests/info.rs)"
+when = "GET /"
+then = """200; version.minimum_wire_compatibility_version = "2.19.0" and version.minimum_index_compatibility_version = "2.0.0",
+asserted explicitly and pinned in the inline snapshot (no longer redacted by any_string); version.number is still "3.10.1"
+"""
+check = "cargo test -p edgewit --test info t43_ac2_"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 4
