@@ -1,6 +1,7 @@
-//! `PUT /{index}` and `GET /{index}`: errors for one exact name, and multi-target paths (comma lists, wildcards).
+//! `PUT /{index}`, `GET /{index}` and `HEAD /{index}`: errors for one exact name, and multi-target paths (comma lists, wildcards).
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/>
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/get-index/>
+//! <https://docs.opensearch.org/3.10/api-reference/index-apis/exists/>
 //!
 //! Only the error fields the task specifies are asserted: OpenSearch also sends `index_uuid` and `resource.*`, which
 //! Edgewit does not promise yet, so a whole-body snapshot would over-specify.
@@ -15,6 +16,7 @@ use crate::{
     index::{delete_index_quietly, put_index, unique_name},
     response::{assert_json_content_type, get},
 };
+use edgewit_e2e::base_url;
 
 /// With the default of one replica the single-node oracle turns yellow, which other compat tests would see.
 fn green_settings() -> Value {
@@ -152,4 +154,35 @@ async fn t040_ac11_get_comma_list_with_missing_name_is_index_not_found() {
         &missing,
         404,
     );
+}
+
+async fn head(path: &str) -> Response {
+    reqwest::Client::new()
+        .head(format!("{}{path}", base_url()))
+        .send()
+        .await
+        .unwrap()
+}
+
+/// A wildcard that matches nothing is 200, not 404: verified on the oracle (task T-57).
+#[rstest]
+#[case::existing("{p}-a", StatusCode::OK)]
+#[case::missing("{p}-missing", StatusCode::NOT_FOUND)]
+#[case::comma_list_with_missing("{p}-a,{p}-missing", StatusCode::NOT_FOUND)]
+#[case::wildcard("{p}-*", StatusCode::OK)]
+#[case::wildcard_matching_nothing("{p}-zzz*", StatusCode::OK)]
+#[tokio::test]
+async fn t040_ac12_head_reports_whether_targets_exist(
+    #[case] expression: &str,
+    #[case] expected: StatusCode,
+) {
+    let prefix = indices_a_and_b().await;
+
+    let response = head(&format!("/{}", expression.replace("{p}", &prefix))).await;
+
+    let status = response.status();
+    let body = response.bytes().await.unwrap();
+    delete_a_and_b(&prefix).await;
+    assert_eq!(status, expected);
+    assert!(body.is_empty(), "HEAD body was {body:?}");
 }
