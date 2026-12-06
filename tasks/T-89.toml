@@ -1,0 +1,73 @@
+# Spin-off from T-50 (test writer). OpenSearch 3.10.1 oracle output quoted in #89.
+
+id = "T-89"
+issue = 89
+title = "Index errors carry OpenSearch's index_uuid, resource.type and resource.id"
+kind = "feature"
+parent = ""
+depends_on = ["T-50"]
+source = "#89"
+spec_refs = [
+  "spec §1 OpenSearch is the source of truth (response fields)",
+  "spec §5 HTTP: errors use OpenSearch's shape",
+  "spec §5 table: PUT/GET /{index}",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/get-index/",
+  "https://opensearch.org/blog/error-logs/error-log-index_not_found_exception-the-missing-index/",
+]
+
+goal = """
+Index errors from PUT /{index} and GET /{index} have exactly the fields real OpenSearch 3.10.1 sends, so clients that
+read `index_uuid` or `resource.id` / `resource.type` find them. Today (after T-50) `error` and `root_cause[0]` carry
+only `type`, `reason` and `index`. OpenSearch (oracle, verified in #89) adds:
+- `index_not_found_exception` (GET /missing): `"index_uuid":"_na_"`, `"resource.type":"index_or_alias"`,
+  `"resource.id":"<name>"`;
+- `resource_already_exists_exception` (PUT of an existing name): `"index_uuid":"<the index's uuid>"`.
+The field names contain a literal dot (`resource.type` is one key, not a nested object). The same fields appear in
+`error` and in `error.root_cause[0]`. Errors without an index (for example illegal_argument_exception from an
+unknown route) keep their current shape.
+"""
+
+interfaces = [
+  "edgewit-core error::IndexError carries what the renderer needs: the index uuid (or none) and the resource type/id for not-found. `already_exists` takes the existing index's uuid; `not_found` sets index_uuid \"_na_\", resource.type \"index_or_alias\", resource.id = name.",
+  "crates/edgewit error::OpenSearchError renders those optional fields in `error` and `root_cause[0]` when set, and omits them when not set.",
+]
+
+review_focus = [
+  "The key `resource.type` is a flat key with a dot, not {\"resource\":{\"type\":...}}.",
+  "PUT twice reports the uuid of the index that exists (the one GET returns), not a freshly generated one.",
+]
+
+out_of_scope = [
+  "Multi-target and wildcard GET errors (T-51), HEAD (T-57), DELETE (T-59), invalid index names (T-58): their tasks pin their own error fields.",
+  "Fields of i_o_exception and of errors with no index (illegal_argument_exception, method_not_allowed_exception).",
+  "Key order inside the JSON object (JSON objects are unordered; tests compare parsed values).",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "the server under test is running; {p}-missing does not exist"
+when = "GET /{p}-missing"
+then = '''404; error and error.root_cause[0] each have exactly the keys {type, reason, index, index_uuid, resource.type, resource.id} (error also has root_cause); values: type "index_not_found_exception", reason "no such index [{p}-missing]", index "{p}-missing", index_uuid "_na_", resource.type "index_or_alias", resource.id "{p}-missing"; root_cause has length 1'''
+check = "cargo test -p edgewit-e2e --test compat t089_ac1_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC2"
+given = "the server under test is running; an index {name} exists and GET /{name} reports settings.index.uuid = {uuid}"
+when = "PUT /{name} with no body"
+then = '''400; error and error.root_cause[0] each have exactly the keys {type, reason, index, index_uuid} (error also has root_cause); values: type "resource_already_exists_exception", reason "index [{name}/{uuid}] already exists", index "{name}", index_uuid "{uuid}"; root_cause has length 1'''
+check = "cargo test -p edgewit-e2e --test compat t089_ac2_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC3"
+given = "the Edgewit server is running"
+when = "GET /_no_such_route/x/y (unknown route)"
+then = '''400 illegal_argument_exception; error and error.root_cause[0] have exactly the keys {type, reason} (error also has root_cause): no index, index_uuid, resource.type or resource.id'''
+check = "cargo test -p edgewit --test http t089_ac3_"
+already_holds = true
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 6
