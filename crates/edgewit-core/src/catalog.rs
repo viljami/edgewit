@@ -1,7 +1,7 @@
 //! Durable index metadata: one `catalog.json` in `data_dir`, replaced atomically on every change (ADR 0005).
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs::{self, File},
     io::{self, Write},
     path::{Path, PathBuf},
@@ -108,6 +108,32 @@ impl Catalog {
         self.lock().values().cloned().collect()
     }
 
+    /// Resolves a multi-target `{index}` expression to existing names, sorted and without duplicates (ADR 0005):
+    /// parts split on `,`; `_all` and `*` match every index; a part with `*` is a glob that may match nothing.
+    ///
+    /// # Errors
+    ///
+    /// `index_not_found_exception` for the first part that is neither a glob nor an existing name.
+    pub fn resolve(&self, expr: &str) -> Result<Vec<String>, IndexError> {
+        let indices = self.lock();
+        let mut names = BTreeSet::new();
+        for part in expr.split(',') {
+            if part == "_all" || part.contains('*') {
+                names.extend(
+                    indices
+                        .keys()
+                        .filter(|name| glob_matches(part, name))
+                        .cloned(),
+                );
+            } else if indices.contains_key(part) {
+                names.insert(part.to_owned());
+            } else {
+                return Err(IndexError::not_found(part));
+            }
+        }
+        Ok(names.into_iter().collect())
+    }
+
     /// Deletes all `names` in one commit, or none of them.
     ///
     /// # Errors
@@ -156,6 +182,29 @@ impl Catalog {
         *indices = next;
         Ok(())
     }
+}
+
+/// Whether `name` matches `pattern`, where each `*` matches any run of characters. `_all` matches everything.
+fn glob_matches(pattern: &str, name: &str) -> bool {
+    if pattern == "_all" {
+        return true;
+    }
+    let mut segments = pattern.split('*');
+    let first = segments.next().unwrap_or_default();
+    let Some(mut rest) = name.strip_prefix(first) else {
+        return false;
+    };
+    let mut segments: Vec<&str> = segments.collect();
+    let Some(last) = segments.pop() else {
+        return rest.is_empty();
+    };
+    for segment in segments {
+        match rest.find(segment) {
+            Some(at) => rest = &rest[at + segment.len()..],
+            None => return false,
+        }
+    }
+    rest.ends_with(last)
 }
 
 fn load(path: &Path) -> io::Result<Indices> {
