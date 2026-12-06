@@ -2,3 +2,6 @@
 
 /// Crate version, shared by the server binary.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+pub mod catalog;
+pub mod error;

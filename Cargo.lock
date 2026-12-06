@@ -317,6 +317,8 @@ name = "edgewit-core"
 version = "2.0.0-alpha.8"
 dependencies = [
  "rstest",
+ "serde",
+ "serde_json",
  "tempfile",
 ]
 

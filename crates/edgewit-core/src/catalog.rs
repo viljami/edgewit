@@ -1,0 +1,159 @@
+//! Durable index metadata: one `catalog.json` in `data_dir`, replaced atomically on every change (ADR 0005).
+
+use std::{
+    collections::BTreeMap,
+    fs::{self, File},
+    io::{self, Write},
+    path::{Path, PathBuf},
+    sync::{Mutex, MutexGuard},
+};
+
+use serde::{Deserialize, Serialize};
+
+use crate::error::IndexError;
+
+const CATALOG_FILE: &str = "catalog.json";
+const CATALOG_TMP: &str = "catalog.json.tmp";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IndexMeta {
+    pub name: String,
+    pub uuid: String,
+    /// Epoch milliseconds.
+    pub creation_date: u64,
+}
+
+/// The on-disk format. Internal: it may change until the catalog is released.
+#[derive(Default, Serialize, Deserialize)]
+struct CatalogFile {
+    indices: Vec<IndexMeta>,
+}
+
+type Indices = BTreeMap<String, IndexMeta>;
+
+#[derive(Debug)]
+pub struct Catalog {
+    dir: PathBuf,
+    /// Held through the fsync of a change, so changes are serialized and memory never runs ahead of disk.
+    indices: Mutex<Indices>,
+}
+
+impl Catalog {
+    /// Creates `data_dir` if missing, loads `catalog.json` if present and writes it back, which proves
+    /// `data_dir` is a writable directory. A `catalog.json.tmp` left by a crash is never read.
+    ///
+    /// # Errors
+    ///
+    /// Any I/O or parse failure, with a message naming the path.
+    pub fn open(data_dir: &Path) -> io::Result<Self> {
+        let context =
+            |err: io::Error| io::Error::new(err.kind(), format!("{}: {err}", data_dir.display()));
+        fs::create_dir_all(data_dir).map_err(context)?;
+        let indices = load(&data_dir.join(CATALOG_FILE)).map_err(context)?;
+        commit(data_dir, &indices).map_err(context)?;
+        Ok(Self {
+            dir: data_dir.to_owned(),
+            indices: Mutex::new(indices),
+        })
+    }
+
+    /// # Errors
+    ///
+    /// `resource_already_exists_exception` when the name exists (nothing is written), or `io_exception`.
+    pub fn create(&self, meta: IndexMeta) -> Result<(), IndexError> {
+        let mut indices = self.lock();
+        if indices.contains_key(&meta.name) {
+            return Err(IndexError::already_exists(&meta.name));
+        }
+        let mut next = indices.clone();
+        next.insert(meta.name.clone(), meta);
+        self.replace(&mut indices, next)
+    }
+
+    #[must_use]
+    pub fn get(&self, name: &str) -> Option<IndexMeta> {
+        self.lock().get(name).cloned()
+    }
+
+    /// All indices, sorted by name.
+    #[must_use]
+    pub fn list(&self) -> Vec<IndexMeta> {
+        self.lock().values().cloned().collect()
+    }
+
+    /// Deletes all `names` in one commit, or none of them.
+    ///
+    /// # Errors
+    ///
+    /// `index_not_found_exception` for the first missing name, or `io_exception`.
+    pub fn delete(&self, names: &[String]) -> Result<(), IndexError> {
+        let mut indices = self.lock();
+        let mut next = indices.clone();
+        for name in names {
+            next.remove(name)
+                .ok_or_else(|| IndexError::not_found(name))?;
+        }
+        self.replace(&mut indices, next)
+    }
+
+    /// Applies `change` to every named index in one commit, or to none of them.
+    ///
+    /// # Errors
+    ///
+    /// `index_not_found_exception` for the first missing name, the first error `change` returns, or `io_exception`.
+    pub fn update(
+        &self,
+        names: &[String],
+        change: impl Fn(&mut IndexMeta) -> Result<(), IndexError>,
+    ) -> Result<(), IndexError> {
+        let mut indices = self.lock();
+        let mut next = indices.clone();
+        for name in names {
+            change(
+                next.get_mut(name)
+                    .ok_or_else(|| IndexError::not_found(name))?,
+            )?;
+        }
+        self.replace(&mut indices, next)
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Indices> {
+        // A panic while holding the lock cannot leave memory ahead of disk: `replace` swaps only after the commit.
+        self.indices
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn replace(&self, indices: &mut Indices, next: Indices) -> Result<(), IndexError> {
+        commit(&self.dir, &next)?;
+        *indices = next;
+        Ok(())
+    }
+}
+
+fn load(path: &Path) -> io::Result<Indices> {
+    let file: CatalogFile = match fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes)?,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => CatalogFile::default(),
+        Err(err) => return Err(err),
+    };
+    Ok(file
+        .indices
+        .into_iter()
+        .map(|meta| (meta.name.clone(), meta))
+        .collect())
+}
+
+/// Write tmp, fsync it, rename over `catalog.json`, fsync `dir`: a crash leaves the old or the new file, and the
+/// rename itself is durable only once the directory is synced.
+fn commit(dir: &Path, indices: &Indices) -> io::Result<()> {
+    let file = CatalogFile {
+        indices: indices.values().cloned().collect(),
+    };
+    let tmp = dir.join(CATALOG_TMP);
+    let mut out = File::create(&tmp)?;
+    out.write_all(&serde_json::to_vec(&file)?)?;
+    out.sync_all()?;
+    fs::rename(&tmp, dir.join(CATALOG_FILE))?;
+    File::open(dir)?.sync_all()
+}
