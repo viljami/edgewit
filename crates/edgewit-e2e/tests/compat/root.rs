@@ -13,7 +13,8 @@ use crate::{
 };
 
 /// Fields whose value depends on the deployment or the engine build, not on the API: node and cluster identity,
-/// build metadata, and the Lucene and wire/index compatibility versions (Edgewit has no Lucene and reports its own).
+/// build metadata, and the Lucene version (Edgewit has no Lucene). The wire and index compatibility versions are
+/// not here: clients read them to decide compatibility, so they must match the reference version (T-43).
 const DEPLOYMENT_FIELDS: &[&str] = &[
     ".name",
     ".cluster_name",
@@ -22,8 +23,6 @@ const DEPLOYMENT_FIELDS: &[&str] = &[
     ".version.build_hash",
     ".version.build_date",
     ".version.lucene_version",
-    ".version.minimum_wire_compatibility_version",
-    ".version.minimum_index_compatibility_version",
 ];
 
 const ERROR_REASONS: &[&str] = &[".error.reason", ".error.root_cause[].reason"];
@@ -66,13 +65,30 @@ async fn t001_ac1_get_root_returns_opensearch_cluster_info() {
                 "build_type": "[string]",
                 "distribution": "opensearch",
                 "lucene_version": "[string]",
-                "minimum_index_compatibility_version": "[string]",
-                "minimum_wire_compatibility_version": "[string]",
+                "minimum_index_compatibility_version": "2.0.0",
+                "minimum_wire_compatibility_version": "2.19.0",
                 "number": "3.10.1"
               }
             }
         "#);
     });
+}
+
+/// The values real OpenSearch 3.10.1 reports (the oracle, spec §1); the docs' example response is older.
+#[tokio::test]
+async fn t43_ac1_get_root_reports_reference_compatibility_versions() {
+    let response = get("/").await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let body: Value = response.json().await.unwrap();
+    assert_eq!(
+        body["version"]["minimum_wire_compatibility_version"],
+        "2.19.0"
+    );
+    assert_eq!(
+        body["version"]["minimum_index_compatibility_version"],
+        "2.0.0"
+    );
 }
 
 #[tokio::test]
