@@ -96,14 +96,14 @@ pub async fn get(
 ///
 /// # Errors
 ///
-/// A 400 for an unrecognized parameter; a 404 when a concrete name does not exist.
+/// A 400 for an unrecognized parameter or a non-boolean `?pretty`; a 404 when a concrete name does not exist.
 #[utoipa::path(
     head,
     path = "/{index}",
     params(("index" = String, Path, description = "A comma list of index names, `*` wildcards or `_all`.")),
     responses(
-        (status = 200, description = "Every concrete name in the expression exists."),
-        (status = 400, description = "An unrecognized parameter."),
+        (status = 200, description = "Every concrete name in the expression exists.", content_type = "application/json"),
+        (status = 400, description = "An unrecognized parameter or a non-boolean `pretty`."),
         (status = 404, description = "A concrete name does not exist."),
     )
 )]
@@ -112,23 +112,24 @@ pub async fn head(
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
-) -> Result<StatusCode, Response> {
+) -> Result<Response, Response> {
     let path = uri.path();
     if reject_path(&Method::HEAD, path).is_err()
         || (path.starts_with("/_") && index != "_all")
         || params::check(&uri, &query, &[]).is_err()
+        || render::is_pretty(&query).is_err()
     {
-        return Err(bodiless_error(StatusCode::BAD_REQUEST));
+        return Err(bodiless(StatusCode::BAD_REQUEST, "application/json"));
     }
     blocking(move || catalog.resolve(&index))
         .await
-        .map(|_| StatusCode::OK)
-        .map_err(|_| bodiless_error(StatusCode::NOT_FOUND))
+        .map(|_| bodiless(StatusCode::OK, "application/json; charset=UTF-8"))
+        .map_err(|_| bodiless(StatusCode::NOT_FOUND, "application/json"))
 }
 
-/// HEAD errors keep the JSON content type of their GET counterparts, without the body.
-fn bodiless_error(status: StatusCode) -> Response {
-    (status, [(header::CONTENT_TYPE, "application/json")]).into_response()
+/// HEAD answers keep the content type OpenSearch 3.10.1 sends for each status, without the body.
+fn bodiless(status: StatusCode, content_type: &'static str) -> Response {
+    (status, [(header::CONTENT_TYPE, content_type)]).into_response()
 }
 
 fn reject_path(method: &Method, path: &str) -> Result<(), Response> {
