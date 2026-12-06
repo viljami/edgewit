@@ -1,6 +1,8 @@
-//! Edgewit server binary: loads the configuration, binds `config.bind` and serves `edgewit::app()` (ADR 0001, 0003).
+//! Edgewit server binary: loads the configuration, binds `config.bind` and serves `edgewit::app(catalog)` (ADR 0001, 0003).
 
-use std::process::ExitCode;
+use std::{process::ExitCode, sync::Arc};
+
+use edgewit_core::catalog::Catalog;
 
 use tokio::net::TcpListener;
 
@@ -25,6 +27,14 @@ async fn main() -> ExitCode {
         }
     };
     edgewit::logging::init(config.log.level);
+    // Before bind, so a server that cannot persist metadata never accepts a request (ADR 0005).
+    let catalog = match Catalog::open(&config.data_dir) {
+        Ok(catalog) => Arc::new(catalog),
+        Err(err) => {
+            eprintln!("edgewit: cannot open data_dir: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
     let listener = match TcpListener::bind(config.bind).await {
         Ok(listener) => listener,
         Err(err) => {
@@ -33,6 +43,6 @@ async fn main() -> ExitCode {
         }
     };
     tracing::info!("listening on {}", config.bind);
-    edgewit::serve(listener, edgewit::app(), edgewit::shutdown::signal()).await;
+    edgewit::serve(listener, edgewit::app(catalog), edgewit::shutdown::signal()).await;
     ExitCode::SUCCESS
 }

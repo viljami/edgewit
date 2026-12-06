@@ -7,6 +7,7 @@ use axum::{
     http::{Method, StatusCode, Uri, header::ALLOW},
     response::{IntoResponse, Response},
 };
+use edgewit_core::error::{ErrorKind, IndexError};
 use serde_json::json;
 
 use crate::render;
@@ -49,6 +50,23 @@ impl IntoResponse for OpenSearchError {
             "status": self.status.as_u16(),
         });
         (self.status, render::json(&body, false)).into_response()
+    }
+}
+
+/// ADR 0005 maps every kind but `index_not_found_exception` to 400. A failed commit is the server's fault, not the
+/// client's, so Edgewit answers it with 500 (a deliberate improvement on OpenSearch, decided by the human).
+impl From<IndexError> for OpenSearchError {
+    fn from(error: IndexError) -> Self {
+        let status = match error.kind {
+            ErrorKind::IndexNotFoundException => StatusCode::NOT_FOUND,
+            ErrorKind::IoException => StatusCode::INTERNAL_SERVER_ERROR,
+            ErrorKind::ResourceAlreadyExistsException => StatusCode::BAD_REQUEST,
+        };
+        Self {
+            status,
+            kind: error.kind.as_str(),
+            reason: error.reason,
+        }
     }
 }
 
