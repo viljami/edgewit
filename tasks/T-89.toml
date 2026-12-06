@@ -65,7 +65,7 @@ id = "AC3"
 given = "the Edgewit server is running"
 when = "GET /_no_such_route/x/y (unknown route)"
 then = '''400 illegal_argument_exception; error and error.root_cause[0] have exactly the keys {type, reason} (error also has root_cause): no index, index_uuid, resource.type or resource.id'''
-check = "cargo test -p edgewit --test http t089_ac3_"
+check = "cargo test -p edgewit --test errors t089_ac3_"
 already_holds = true
 
 [budget]
