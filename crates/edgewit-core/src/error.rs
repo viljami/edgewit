@@ -5,7 +5,7 @@
 pub enum ErrorKind {
     IndexNotFoundException,
     ResourceAlreadyExistsException,
-    /// The catalog could not be committed to disk; OpenSearch reports `java.io.IOException` as `io_exception`.
+    /// The catalog could not be committed to disk; OpenSearch reports `java.io.IOException` as `i_o_exception`.
     IoException,
 }
 
@@ -16,7 +16,7 @@ impl ErrorKind {
         match self {
             Self::IndexNotFoundException => "index_not_found_exception",
             Self::ResourceAlreadyExistsException => "resource_already_exists_exception",
-            Self::IoException => "io_exception",
+            Self::IoException => "i_o_exception",
         }
     }
 }

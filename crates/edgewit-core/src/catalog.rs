@@ -59,7 +59,7 @@ impl Catalog {
 
     /// # Errors
     ///
-    /// `resource_already_exists_exception` when the name exists (nothing is written), or `io_exception`.
+    /// `resource_already_exists_exception` when the name exists (nothing is written), or `i_o_exception`.
     pub fn create(&self, meta: IndexMeta) -> Result<(), IndexError> {
         let mut indices = self.lock();
         if indices.contains_key(&meta.name) {
@@ -85,7 +85,7 @@ impl Catalog {
     ///
     /// # Errors
     ///
-    /// `index_not_found_exception` for the first missing name, or `io_exception`.
+    /// `index_not_found_exception` for the first missing name, or `i_o_exception`.
     pub fn delete(&self, names: &[String]) -> Result<(), IndexError> {
         let mut indices = self.lock();
         let mut next = indices.clone();
@@ -100,7 +100,7 @@ impl Catalog {
     ///
     /// # Errors
     ///
-    /// `index_not_found_exception` for the first missing name, the first error `change` returns, or `io_exception`.
+    /// `index_not_found_exception` for the first missing name, the first error `change` returns, or `i_o_exception`.
     pub fn update(
         &self,
         names: &[String],
