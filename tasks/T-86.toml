@@ -31,6 +31,7 @@ quietly fall into the wrong status.
 interfaces = [
   "edgewit-core `error`: `ErrorKind::IoException.as_str()` returns \"i_o_exception\" (was \"io_exception\"). The variant name stays.",
   "crates/edgewit `error`: `impl From<IndexError> for OpenSearchError` keeps its exhaustive match (404 / 500 / 400). Its comment must say this matches OpenSearch, not that it is a divergence.",
+  "edgewit-core doc comments that name the type (`error.rs` on the variant, `catalog.rs` on create/delete/update) say `i_o_exception`; `grep -rn '\\bio_exception' crates/` finds nothing.",
 ]
 
 prerequisites = [
@@ -66,4 +67,4 @@ check = "cargo test -p edgewit --test errors t086_ac2_"
 
 [budget]
 max_builder_iterations = 2
-max_files_changed = 4 # core error.rs, edgewit error.rs, tests/errors.rs, ADR 0005
+max_files_changed = 5 # core error.rs, core catalog.rs (doc comments), edgewit error.rs, tests/errors.rs, ADR 0005
