@@ -1,0 +1,66 @@
+# Task from issue #79 (reviewer spin-off on PR #78). Test-only: T-74's graceful shutdown says h2 gets GOAWAY,
+# but its acceptance tests only drive HTTP/1.1.
+
+id = "T-79"
+issue = 79
+title = "Test graceful shutdown of h2c connections (idle and in flight)"
+kind = "tests"
+parent = ""
+depends_on = ["T-74"]
+source = "#79"
+spec_refs = [
+  "spec §2 C8 (graceful shutdown: closes idle connections, lets requests in flight finish for up to 5 s)",
+  "spec §5 one port serves HTTP/1.1 and h2c (prior knowledge)",
+  "spec §9 M1 (HTTP/1.1 + h2c; graceful shutdown)",
+]
+opensearch_refs = [
+] # process and transport behavior, not an OpenSearch endpoint: no OpenSearch reference applies
+
+goal = """
+T-74 makes `edgewit::serve(listener, app, shutdown)` drain on shutdown: HTTP/1.1 connections close once idle, h2
+connections get GOAWAY, and `serve` returns when every connection is closed or 5 s after the trigger. Its tests
+(crates/edgewit/tests/shutdown.rs, AC1–AC4) only use HTTP/1.1. Edgewit also speaks h2c on the same port (ADR 0001),
+and the h2 path relies on hyper-util's auto connection doing the right thing on `graceful_shutdown`. This task adds
+integration tests that pin it for h2c: an idle h2c connection is closed at once (so it cannot hold `serve` for the
+full 5 s), and an h2c stream in flight still gets its full response. Test code only; the behavior is expected to
+hold once T-74 is merged.
+"""
+
+out_of_scope = [
+  "Any change to `serve.rs`, `shutdown.rs` or other shipped code. If a test shows the behavior does not hold, stop with `status: blocked` and file an inbox issue with the evidence; do not weaken the test.",
+  "The 5 s drain limit for a hung h2 stream: same timer as T-74 AC3, not repeated here.",
+  "h2 over TLS (ALPN), HTTP/1.1 Upgrade to h2c: Edgewit serves only h2c with prior knowledge.",
+  "Checking GOAWAY frame details (last-stream-id, error code) beyond the connection being closed by the server.",
+  "Container (e2e) tests; these are in-process integration tests on `serve`.",
+]
+
+interfaces = [
+  "Tests go in crates/edgewit/tests/shutdown.rs (added by T-74), reusing its `Running` helper and `slow_app()` router; move shared helpers to crates/edgewit/tests/common/ only if the file would pass 500 lines.",
+  "h2c client: the `h2` crate (`h2::client::handshake` over a `tokio::net::TcpStream`, as in crates/edgewit-e2e/tests/edgewit/health.rs) as a [dev-dependencies] entry of crates/edgewit. It is already in the tree through hyper, so no new crate. hyper's own `client::conn::http2` is an acceptable alternative; the test writer decides.",
+  "\"Connection closed\" means the client's h2 connection future (the one returned next to `SendRequest` by the handshake, driven on a spawned task) completes, with Ok or a GOAWAY / EOF error, and no stream is left open.",
+]
+
+builder_notes = [
+  "No builder step: kind = tests (test writer, then reviewer). No version bump.",
+  "Both ACs have already_holds = true: they must PASS once T-74 is on main. A failure is a bug in T-74's behavior, reported as an inbox issue, not fixed here.",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "`edgewit::serve(listener, edgewit::app(), trigger)` running in-process on 127.0.0.1:0, and a client holding one h2c (prior knowledge) connection that already got a complete 200 for `GET /` on one stream and has no stream open"
+when = "the test resolves the trigger"
+then = "the server closes that idle h2c connection: the client's connection future completes within 1 s of the trigger; and `serve` completes within 1 s of the trigger (not after the 5 s drain limit)"
+check = "cargo test -p edgewit --test shutdown t79_ac1_"
+already_holds = true
+
+[[acceptance]]
+id = "AC2"
+given = "`serve` running in-process with T-74's test router whose `GET /slow` sleeps 1 s and then returns 200 with body `done`, and a client with one h2c (prior knowledge) connection"
+when = "the client sends `GET /slow` on a stream and the test resolves the trigger 200 ms later"
+then = "that stream gets the full response: status 200 and body `done`; the client's connection future then completes; and `serve` completes after that response is received and within 2 s of the trigger"
+check = "cargo test -p edgewit --test shutdown t79_ac2_"
+already_holds = true
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 3
