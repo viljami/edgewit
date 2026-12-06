@@ -1,0 +1,62 @@
+# Bug in merged behavior (T-57), found by the reviewer of PR #97 against the 3.10.1 oracle.
+
+id = "T-99"
+issue = 99
+title = "HEAD /{index}: 200 sends application/json and ?pretty=<non-boolean> is a 400"
+kind = "feature"
+parent = ""
+depends_on = []
+source = "#99"
+spec_refs = [
+  "spec §1 OpenSearch is the source of truth",
+  "spec §5 table: HEAD /{index}",
+  "spec §2 C7",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/exists/",
+  "https://docs.opensearch.org/3.10/api-reference/common-parameters/",
+]
+
+goal = """
+`HEAD /{index}` matches OpenSearch 3.10.1 in two places where it differs today: a 200 carries the header
+`Content-Type: application/json; charset=UTF-8` (Edgewit sends none), and `pretty` is validated as a boolean like
+`GET /{index}` does (`render::is_pretty`), so `?pretty=bogus` is a 400 with an empty body instead of a 200.
+Clients that check the HEAD Content-Type or rely on parameter validation then see OpenSearch's behavior.
+"""
+
+interfaces = [
+  "crates/edgewit `indices::head`: validates `pretty` with the same boolean rule as GET (`\"\"`, `true`, `false`; anything else is 400 with an empty body); a 200 has an empty body and `Content-Type: application/json; charset=UTF-8`.",
+]
+
+out_of_scope = [
+  "The Content-Type of HEAD 400/404 answers (they already send application/json; not reported as a difference).",
+  "`_all` inside a comma list (#98, T-98).",
+  "Other HEAD routes (HEAD /{index}/_doc/{id} comes with M3).",
+  "Query parameters other than pretty (expand_wildcards, ignore_unavailable, allow_no_indices, local, ...): still 400 as today.",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "index {p}-a exists (unique prefix {p})"
+when = "HEAD /{p}-a"
+then = "200, empty body, header Content-Type is exactly `application/json; charset=UTF-8` (as on the 3.10.1 oracle)"
+check = "cargo test -p edgewit-e2e --test compat t099_ac1_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC2"
+given = "index {p}-a exists"
+when = "HEAD /{p}-a?pretty=bogus"
+then = "400, empty body (as on the oracle)"
+check = "cargo test -p edgewit-e2e --test compat t099_ac2_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC3"
+given = "index {p}-a exists"
+when = "HEAD /{p}-a?pretty ; HEAD /{p}-a?pretty=true ; HEAD /{p}-a?pretty=false"
+then = "200 with an empty body for each (pins that valid boolean values stay accepted)"
+check = "cargo test -p edgewit-e2e --test compat t099_ac3_   # with make e2e AND make oracle"
+already_holds = true
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 3
