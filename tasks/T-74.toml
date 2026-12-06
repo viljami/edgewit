@@ -17,8 +17,8 @@ opensearch_refs = [
 ] # process behavior, not an OpenSearch endpoint: no OpenSearch reference applies
 
 goal = """
-Today `edgewit` installs no signal handler. In the image it runs as PID 1 (`docker-entrypoint.sh` uses `exec`),
-and Linux ignores SIGTERM for PID 1 without a handler: `docker stop` hangs for 10 s and then SIGKILLs, and Ctrl-C
+Today `edgewit` installs no signal handler, and in the image PID 1 is `runuser`, not edgewit (see the entrypoint
+item below): `docker stop` does not get a clean exit 0 from edgewit, and Ctrl-C
 on a local run kills it mid-request. That makes local runs look broken. After this task, on SIGTERM or SIGINT
 Edgewit logs `shutting down`, stops accepting connections, closes idle keep-alive connections, lets requests in
 flight finish for up to 5 s, and exits 0.
@@ -32,6 +32,11 @@ Design (agreed with the human; keep `serve.rs` small):
   closed or 5 s (a `const` in `serve.rs`) after the trigger, whichever comes first. hyper-util's
   `server::graceful::GracefulShutdown` (feature `server-graceful`) is the expected tool; the builder decides.
 - `main.rs` passes `edgewit::shutdown::signal()` and returns `ExitCode::SUCCESS` when `serve` returns.
+- `docker-entrypoint.sh`: when started as root it drops privileges with `exec runuser -u edgewit -- "$@"`, so
+  `runuser` stays PID 1, forwards SIGTERM and exits 143 whatever edgewit returns (found by the builder, issue #74).
+  Replace it with a tool that execs into the command, so edgewit itself is PID 1 as user `edgewit`: `setpriv
+  --reuid=edgewit --regid=edgewit --init-groups` (util-linux, already in debian:bookworm-slim, no new package) is
+  the expected tool; the builder decides. The data-dir `chown` and the non-root branch stay as they are.
 """
 
 out_of_scope = [
@@ -40,7 +45,7 @@ out_of_scope = [
   "A second signal forcing an immediate exit. The 5 s limit bounds the wait.",
   "SIGHUP, config reload, or any other signal.",
   "Changing `GET /_cluster/health` during the drain.",
-  "Changes to `docker-entrypoint.sh` or the Dockerfile (exec already makes edgewit PID 1; a handler is all it needs).",
+  "Dockerfile changes, and any `docker-entrypoint.sh` change beyond the privilege-drop line (no new packages).",
 ]
 
 [[acceptance]]
@@ -85,6 +90,13 @@ when = "`docker kill --signal=SIGINT <container>`"
 then = "the container exits within 3 s with State.ExitCode = 0, and `docker logs` contains `shutting down`"
 check = "cargo test -p edgewit-e2e --test edgewit t74_ac6_   # with make e2e"
 
+[[acceptance]]
+id = "AC7"
+given = "a container started from `EDGEWIT_IMAGE` with default settings (as root, the image default) that answers `GET /` with 200"
+when = "the test runs `docker exec <container> cat /proc/1/comm /proc/1/status`"
+then = "`/proc/1/comm` is `edgewit`, and the `Uid:` and `Gid:` lines of `/proc/1/status` show no 0 in any field (real, effective, saved, fs): PID 1 is edgewit itself, running as the unprivileged `edgewit` user"
+check = "cargo test -p edgewit-e2e --test edgewit t74_ac7_   # with make e2e"
+
 [budget]
 max_builder_iterations = 3
-max_files_changed = 6
+max_files_changed = 7
