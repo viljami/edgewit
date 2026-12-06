@@ -47,6 +47,7 @@ workspace = true
 [dev-dependencies]
 axum-test = "21.1.0"
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }
+insta = { version = "1", features = ["json", "redactions"] }
 rstest = "0.26"
 serde_json = "1"
 tempfile = "3.27.0"

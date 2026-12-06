@@ -1,0 +1,17 @@
+---
+source: crates/edgewit-e2e/tests/compat/health.rs
+expression: body
+---
+{
+  "error": {
+    "reason": "request [/_cluster/health] contains unrecognized parameter: [foo]",
+    "root_cause": [
+      {
+        "reason": "request [/_cluster/health] contains unrecognized parameter: [foo]",
+        "type": "illegal_argument_exception"
+      }
+    ],
+    "type": "illegal_argument_exception"
+  },
+  "status": 400
+}

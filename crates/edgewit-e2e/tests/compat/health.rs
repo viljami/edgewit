@@ -3,64 +3,42 @@
 
 use std::time::Duration;
 
-use edgewit_e2e::base_url;
-use reqwest::{Response, StatusCode, header::CONTENT_TYPE};
-use serde_json::{Value, json};
+use insta::assert_json_snapshot;
+use reqwest::{Response, StatusCode};
+use rstest::rstest;
+use serde_json::Value;
+
+use crate::{
+    response::{assert_json_content_type, get},
+    snapshot::redacting,
+};
+
+/// The cluster name is the deployment's; the shard and task counters follow the cluster's state (OpenSearch
+/// creates system indices, Edgewit has none at start).
+const CLUSTER_STATE_FIELDS: &[&str] = &[
+    ".cluster_name",
+    ".active_primary_shards",
+    ".active_shards",
+    ".relocating_shards",
+    ".initializing_shards",
+    ".unassigned_shards",
+    ".delayed_unassigned_shards",
+    ".number_of_pending_tasks",
+    ".number_of_in_flight_fetch",
+    ".task_max_waiting_in_queue_millis",
+    ".active_shards_percent_as_number",
+];
+
+/// OpenSearch and Edgewit word an invalid `wait_for_status` differently; the type and status are what clients use.
+const ERROR_REASONS: &[&str] = &[".error.reason", ".error.root_cause[].reason"];
 
 async fn get_health(query: &str) -> Response {
-    reqwest::get(format!("{}/_cluster/health{query}", base_url()))
-        .await
-        .unwrap()
+    get(&format!("/_cluster/health{query}")).await
 }
 
-/// Asserts 200, a JSON content type and the documented health body fields with their types (AC7).
-async fn assert_health_body(response: Response) -> Value {
-    assert_eq!(response.status(), StatusCode::OK);
-    let content_type = response.headers()[CONTENT_TYPE]
-        .to_str()
-        .unwrap()
-        .to_owned();
-    assert!(
-        content_type.starts_with("application/json"),
-        "Content-Type was {content_type}"
-    );
-    let body: Value = response.json().await.unwrap();
-
-    assert!(body["cluster_name"].is_string(), "cluster_name in {body}");
-    assert!(
-        matches!(body["status"].as_str(), Some("green" | "yellow")),
-        "status in {body}"
-    );
-    assert_eq!(body["timed_out"], false);
-    assert!(
-        body["number_of_nodes"].as_i64().is_some_and(|n| n >= 1),
-        "number_of_nodes in {body}"
-    );
-    for field in ["discovered_cluster_manager", "discovered_master"] {
-        assert!(body[field].is_boolean(), "{field} must be a bool in {body}");
-    }
-    for field in [
-        "number_of_data_nodes",
-        "active_primary_shards",
-        "active_shards",
-        "relocating_shards",
-        "initializing_shards",
-        "unassigned_shards",
-        "delayed_unassigned_shards",
-        "number_of_pending_tasks",
-        "number_of_in_flight_fetch",
-        "task_max_waiting_in_queue_millis",
-    ] {
-        assert!(
-            body[field].is_i64() || body[field].is_u64(),
-            "{field} must be an integer in {body}"
-        );
-    }
-    assert!(
-        body["active_shards_percent_as_number"].is_number(),
-        "active_shards_percent_as_number must be a number in {body}"
-    );
-    body
+async fn bad_request_body(response: Response) -> Value {
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    response.json().await.unwrap()
 }
 
 #[tokio::test]
@@ -80,49 +58,45 @@ async fn t001_ac6_health_pretty_is_multiline_json_with_same_status() {
     assert_eq!(pretty["status"], plain["status"]);
 }
 
+/// AC7 (no parameters), AC9 (`wait_for_status` returns within its timeout) and AC10 (the documented parameters are
+/// accepted) all answer with the documented health body.
+#[rstest]
+#[case::t001_ac7_no_parameters("")]
+#[case::t001_ac9_wait_for_status_yellow_within_timeout("?wait_for_status=yellow&timeout=5s")]
+#[case::t001_ac10_documented_parameters("?local=true&level=cluster&cluster_manager_timeout=5s")]
 #[tokio::test]
-async fn t001_ac7_health_has_documented_fields() {
-    assert_health_body(get_health("").await).await;
-}
+async fn t001_health_has_documented_fields(#[case] query: &str) {
+    let response = tokio::time::timeout(Duration::from_secs(6), get_health(query))
+        .await
+        .expect("no response within 6 s");
 
-#[tokio::test]
-async fn t001_ac9_wait_for_status_yellow_returns_within_timeout() {
-    let response = tokio::time::timeout(
-        Duration::from_secs(6),
-        get_health("?wait_for_status=yellow&timeout=5s"),
-    )
-    .await
-    .expect("no response within 6 s");
-
-    let body = assert_health_body(response).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_json_content_type(&response);
+    let body: Value = response.json().await.unwrap();
+    assert!(
+        matches!(body["status"].as_str(), Some("green" | "yellow")),
+        "status in {body}"
+    );
     assert_eq!(body["timed_out"], false);
-}
-
-#[tokio::test]
-async fn t001_ac10_documented_parameters_are_accepted() {
-    let response = get_health("?local=true&level=cluster&cluster_manager_timeout=5s").await;
-
-    assert_health_body(response).await;
+    assert!(
+        body["number_of_nodes"].as_i64().is_some_and(|n| n >= 1),
+        "number_of_nodes in {body}"
+    );
+    redacting(CLUSTER_STATE_FIELDS)
+        .bind(|| assert_json_snapshot!("t001_health_has_documented_fields", body));
 }
 
 #[tokio::test]
 async fn t001_ac11_unrecognized_parameter_is_structured_400() {
-    let response = get_health("?foo=bar").await;
+    let body = bad_request_body(get_health("?foo=bar").await).await;
 
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let reason = "request [/_cluster/health] contains unrecognized parameter: [foo]";
-    let body: Value = response.json().await.unwrap();
     assert_eq!(
-        body,
-        json!({
-            "error": {
-                "root_cause": [{"type": "illegal_argument_exception", "reason": reason}],
-                "type": "illegal_argument_exception",
-                "reason": reason,
-            },
-            "status": 400,
-        })
+        body["error"]["reason"],
+        "request [/_cluster/health] contains unrecognized parameter: [foo]"
     );
+    assert_eq!(body["error"]["type"], "illegal_argument_exception");
+    assert_eq!(body["status"], 400);
+    assert_json_snapshot!("t001_ac11_unrecognized_parameter", body);
 }
 
 #[tokio::test]
@@ -130,18 +104,10 @@ async fn t001_ac12_invalid_wait_for_status_is_structured_400() {
     // The route exists, so the 400 below comes from the value, not from an unknown route.
     assert_eq!(get_health("").await.status(), StatusCode::OK);
 
-    let response = get_health("?wait_for_status=purple").await;
+    let body = bad_request_body(get_health("?wait_for_status=purple").await).await;
 
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let body: Value = response.json().await.unwrap();
     assert_eq!(body["status"], 400);
     assert_eq!(body["error"]["type"], "illegal_argument_exception");
-    assert!(
-        body["error"]["reason"].is_string(),
-        "error.reason in {body}"
-    );
-    assert!(
-        body["error"]["root_cause"][0]["type"].is_string(),
-        "error.root_cause[0].type in {body}"
-    );
+    redacting(ERROR_REASONS)
+        .bind(|| assert_json_snapshot!("t001_ac12_invalid_wait_for_status", body));
 }

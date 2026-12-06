@@ -1,0 +1,21 @@
+---
+source: crates/edgewit-e2e/tests/compat/root.rs
+expression: body
+---
+{
+  "cluster_name": "[string]",
+  "cluster_uuid": "[string]",
+  "name": "[string]",
+  "tagline": "The OpenSearch Project: https://opensearch.org/",
+  "version": {
+    "build_date": "[string]",
+    "build_hash": "[string]",
+    "build_snapshot": false,
+    "build_type": "[string]",
+    "distribution": "opensearch",
+    "lucene_version": "[string]",
+    "minimum_index_compatibility_version": "[string]",
+    "minimum_wire_compatibility_version": "[string]",
+    "number": "3.10.1"
+  }
+}
