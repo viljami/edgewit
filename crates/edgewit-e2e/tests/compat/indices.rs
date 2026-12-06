@@ -260,3 +260,93 @@ async fn t099_ac3_head_with_boolean_pretty_is_200_without_body(#[case] query: &s
     delete_index_quietly(&name).await;
     assert_eq!((status, body_len), (200, 0), "(status, body length)");
 }
+
+/// Creates `{prefix}-a` under a fresh unique prefix and returns the prefix.
+async fn prefix_with_index_a(test: &str) -> String {
+    let prefix = unique_name(test);
+    assert_eq!(
+        put_index(&format!("{prefix}-a"), Some(&green_settings()))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    prefix
+}
+
+/// `_all` means every index only as the whole expression; inside a comma list it is a concrete name, and names must
+/// not start with `_`. Only `type`, `reason` and `status` are asserted: the task does not pin the other error fields.
+#[rstest]
+#[case::all_last("{p}-a,_all")]
+#[case::all_first("_all,{p}-a")]
+#[tokio::test]
+async fn t098_ac1_get_all_inside_comma_list_is_invalid_index_name(#[case] expression: &str) {
+    let prefix = prefix_with_index_a("t098-ac1").await;
+
+    let response = get(&format!("/{}", expression.replace("{p}", &prefix))).await;
+
+    let status = response.status();
+    assert_json_content_type(&response);
+    let body: Value = response.json().await.unwrap();
+    delete_index_quietly(&format!("{prefix}-a")).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(body["status"], 400, "{body}");
+    for (what, error) in [
+        ("error", &body["error"]),
+        ("root_cause[0]", &body["error"]["root_cause"][0]),
+    ] {
+        assert_eq!(
+            error["type"], "invalid_index_name_exception",
+            "{what} in {body}"
+        );
+        assert_eq!(
+            error["reason"], "Invalid index name [_all], must not start with '_'.",
+            "{what} in {body}"
+        );
+    }
+}
+
+/// One test for both expressions, not one rstest case each: before T-98 Edgewit already answered 400 to every HEAD
+/// path starting with `_` (`_foo,x` too), so an `_all,{p}-a` case alone would pin that accident as if it were new.
+#[tokio::test]
+async fn t098_ac2_head_all_inside_comma_list_is_bad_request() {
+    let prefix = prefix_with_index_a("t098-ac2").await;
+    let mut seen = Vec::new();
+    for expression in ["{p}-a,_all", "_all,{p}-a"] {
+        let response = head(&format!("/{}", expression.replace("{p}", &prefix))).await;
+        let status = response.status();
+        let body = response.bytes().await.unwrap();
+        seen.push((expression, status.as_u16(), body.len()));
+    }
+    delete_index_quietly(&format!("{prefix}-a")).await;
+
+    assert_eq!(
+        seen,
+        [("{p}-a,_all", 400, 0), ("_all,{p}-a", 400, 0)],
+        "(expression, status, body length)"
+    );
+}
+
+#[tokio::test]
+async fn t098_ac3_all_alone_still_means_every_index() {
+    let prefix = prefix_with_index_a("t098-ac3").await;
+    let name = format!("{prefix}-a");
+
+    let got = get("/_all").await;
+    let got_status = got.status();
+    let got_body: Value = got.json().await.unwrap();
+    let headed = head("/_all").await;
+    let head_status = headed.status();
+    let head_body = headed.bytes().await.unwrap();
+    delete_index_quietly(&name).await;
+
+    assert_eq!(got_status, StatusCode::OK, "{got_body}");
+    assert!(
+        index_names(&got_body).contains(&name),
+        "{name} not in {got_body}"
+    );
+    assert_eq!(
+        (head_status, head_body.len()),
+        (StatusCode::OK, 0),
+        "HEAD (status, body length)"
+    );
+}
