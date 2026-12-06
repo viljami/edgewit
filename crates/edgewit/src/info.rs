@@ -9,6 +9,10 @@ use crate::{params, render};
 /// The OpenSearch version Edgewit is compatible with and reports (spec §1).
 pub const OPENSEARCH_VERSION: &str = "3.10.1";
 
+/// What OpenSearch 3.10.1 itself reports; the compat oracle re-validates these on a version bump (spec §1).
+const MINIMUM_WIRE_COMPATIBILITY_VERSION: &str = "2.19.0";
+const MINIMUM_INDEX_COMPATIBILITY_VERSION: &str = "2.0.0";
+
 const BUILD_HASH: &str = match option_env!("EDGEWIT_BUILD_HASH") {
     Some(hash) => hash,
     None => "unknown",
@@ -47,8 +51,8 @@ pub async fn root(
             "build_date": BUILD_DATE,
             "build_snapshot": false,
             "lucene_version": "none",
-            "minimum_wire_compatibility_version": OPENSEARCH_VERSION,
-            "minimum_index_compatibility_version": OPENSEARCH_VERSION,
+            "minimum_wire_compatibility_version": MINIMUM_WIRE_COMPATIBILITY_VERSION,
+            "minimum_index_compatibility_version": MINIMUM_INDEX_COMPATIBILITY_VERSION,
         },
         "tagline": "The OpenSearch Project: https://opensearch.org/",
     });
