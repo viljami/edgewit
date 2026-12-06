@@ -164,25 +164,36 @@ async fn head(path: &str) -> Response {
         .unwrap()
 }
 
-/// A wildcard that matches nothing is 200, not 404: verified on the oracle (task T-57).
-#[rstest]
-#[case::existing("{p}-a", StatusCode::OK)]
-#[case::missing("{p}-missing", StatusCode::NOT_FOUND)]
-#[case::comma_list_with_missing("{p}-a,{p}-missing", StatusCode::NOT_FOUND)]
-#[case::wildcard("{p}-*", StatusCode::OK)]
-#[case::wildcard_matching_nothing("{p}-zzz*", StatusCode::OK)]
+/// One test for the whole criterion, not one rstest case per expression: the single-name cases held before T-57, so
+/// separate cases would pin old behavior as if it were new. A wildcard that matches nothing is 200, not 404: verified
+/// on the oracle (task T-57).
 #[tokio::test]
-async fn t040_ac12_head_reports_whether_targets_exist(
-    #[case] expression: &str,
-    #[case] expected: StatusCode,
-) {
+async fn t040_ac12_head_reports_whether_targets_exist() {
     let prefix = indices_a_and_b().await;
-
-    let response = head(&format!("/{}", expression.replace("{p}", &prefix))).await;
-
-    let status = response.status();
-    let body = response.bytes().await.unwrap();
+    let mut seen = Vec::new();
+    for expression in [
+        "{p}-a",
+        "{p}-missing",
+        "{p}-a,{p}-missing",
+        "{p}-*",
+        "{p}-zzz*",
+    ] {
+        let response = head(&format!("/{}", expression.replace("{p}", &prefix))).await;
+        let status = response.status();
+        let body = response.bytes().await.unwrap();
+        seen.push((expression, status.as_u16(), body.len()));
+    }
     delete_a_and_b(&prefix).await;
-    assert_eq!(status, expected);
-    assert!(body.is_empty(), "HEAD body was {body:?}");
+
+    assert_eq!(
+        seen,
+        [
+            ("{p}-a", 200, 0),
+            ("{p}-missing", 404, 0),
+            ("{p}-a,{p}-missing", 404, 0),
+            ("{p}-*", 200, 0),
+            ("{p}-zzz*", 200, 0),
+        ],
+        "(expression, status, body length)"
+    );
 }
