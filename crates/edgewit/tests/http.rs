@@ -1,12 +1,12 @@
-//! `GET /_edgewit/openapi.json` and `GET /_edgewit/docs` served in-process by `edgewit::app()` (T-007, ADR 0004).
+//! `GET /_edgewit/openapi.json` and `GET /_edgewit/docs` served in-process by `edgewit::app(catalog)` (T-007, ADR 0004).
 
 mod common;
 
 use std::collections::BTreeSet;
 
 use axum::http::{StatusCode, header::CONTENT_TYPE};
-use axum_test::{TestResponse, TestServer};
-use common::server;
+use axum_test::TestResponse;
+use common::{AppServer, server};
 use rstest::rstest;
 use serde_json::Value;
 use url::Url;
@@ -38,7 +38,7 @@ fn methods_of(path_item: &Value) -> BTreeSet<&str> {
 
 #[rstest]
 #[tokio::test]
-async fn t001_ac25_openapi_lists_exactly_the_routes(server: TestServer) {
+async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
     let response = server.get(OPENAPI_PATH).await;
 
     assert_eq!(response.status_code(), StatusCode::OK);
@@ -126,7 +126,7 @@ fn expected_content_type(path: &str) -> Option<&'static str> {
 
 #[rstest]
 #[tokio::test]
-async fn t001_ac26_docs_page_works_offline(server: TestServer) {
+async fn t001_ac26_docs_page_works_offline(server: AppServer) {
     let page = server.get(DOCS_PATH).await;
 
     assert_eq!(page.status_code(), StatusCode::OK, "GET {DOCS_PATH}");

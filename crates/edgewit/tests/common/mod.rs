@@ -1,10 +1,32 @@
 //! Fixtures shared by the integration tests.
 
-use axum_test::TestServer;
-use rstest::fixture;
+use std::{ops::Deref, sync::Arc};
 
-/// `edgewit::app()` served in-process.
+use axum_test::TestServer;
+use edgewit_core::catalog::Catalog;
+use rstest::fixture;
+use tempfile::TempDir;
+
+/// `edgewit::app(catalog)` served in-process, with its catalog in a temp dir that lives as long as the server.
+pub struct AppServer {
+    server: TestServer,
+    _data_dir: TempDir,
+}
+
+impl Deref for AppServer {
+    type Target = TestServer;
+
+    fn deref(&self) -> &TestServer {
+        &self.server
+    }
+}
+
 #[fixture]
-pub fn server() -> TestServer {
-    TestServer::new(edgewit::app())
+pub fn server() -> AppServer {
+    let data_dir = tempfile::tempdir().expect("create temp data_dir");
+    let catalog = Catalog::open(data_dir.path()).expect("open catalog in temp data_dir");
+    AppServer {
+        server: TestServer::new(edgewit::app(Arc::new(catalog))),
+        _data_dir: data_dir,
+    }
 }

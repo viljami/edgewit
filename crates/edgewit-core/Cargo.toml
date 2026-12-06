@@ -9,3 +9,7 @@ rust-version.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+rstest = "0.26"
+tempfile = "3.27.0"
