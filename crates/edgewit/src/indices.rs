@@ -5,9 +5,11 @@
 use std::sync::Arc;
 
 use axum::{
+    Json,
+    body::Body,
     extract::{Path, Query, State},
-    http::Uri,
-    response::Response,
+    http::{Method, StatusCode, Uri},
+    response::{IntoResponse, Response},
 };
 use edgewit_core::{
     catalog::{Catalog, IndexMeta},
@@ -15,7 +17,10 @@ use edgewit_core::{
 };
 use serde_json::{Map, json};
 
-use crate::{error::OpenSearchError, params, render};
+use crate::{
+    error::{self, OpenSearchError},
+    params, render,
+};
 
 /// Accepted and ignored (ADR 0002): a single node has no shards to wait for.
 const CREATE_PARAMS: &[&str] = &[
@@ -65,6 +70,12 @@ pub async fn get(
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
+    let path = uri.path();
+
+    if path.contains('%') || path.contains('\'') || path.contains('"') {
+        return Err(error::no_handler_sync(&Method::GET, &uri).into());
+    }
+
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
     let meta = blocking(move || {
@@ -73,8 +84,47 @@ pub async fn get(
             .ok_or_else(|| IndexError::not_found(&index))
     })
     .await?;
+
     let body = Map::from_iter([(meta.name.clone(), edgewit_core::render::index(&meta))]);
     Ok(render::json(&body.into(), pretty))
+}
+
+/// Handles `GET /{index}`.
+///
+/// # Errors
+///
+/// A 400 for an unrecognized parameter or a non-boolean `?pretty`; a 404 when the index does not exist.
+#[utoipa::path(
+    head,
+    path = "/{index}",
+    params(("index" = String, Path, description = "The name of the index.")),
+    responses((status = 200, description = "The index's aliases, mappings and settings.", content_type = "application/json"))
+)]
+pub async fn head(
+    State(catalog): State<Arc<Catalog>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    let path = uri.path();
+
+    if path.contains('%') || path.contains('\'') || path.contains('"') {
+        return Err(error::no_handler_sync(&Method::HEAD, &uri).into());
+    }
+
+    params::check(&uri, &query, &[])?;
+    if blocking(move || {
+        catalog
+            .get(&index)
+            .ok_or_else(|| IndexError::not_found(&index))
+    })
+    .await
+    .is_ok()
+    {
+        Ok(Body::empty().into_response())
+    } else {
+        Err((StatusCode::BAD_REQUEST, Json("")).into_response())
+    }
 }
 
 /// Runs a catalog call off the runtime threads, since a change holds the catalog lock through an fsync (ADR 0005).
