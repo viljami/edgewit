@@ -1,0 +1,39 @@
+# Split from T-40 by the lead dev. Design: ADR 0005. AC ids and test prefixes are T-40's.
+
+id = "T-56"
+issue = 56
+title = "Dotted field names in a mapping expand into objects"
+kind = "feature"
+parent = "T-40"
+depends_on = ["T-55"]
+source = "#40"
+spec_refs = [
+  "spec §4 Data model: object (flattened to dotted paths)",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/get-mapping/",
+]
+
+goal = """
+A mapping field named with dots (`"a.b"`) is stored as nested objects, as OpenSearch does, so GET returns
+`{"a":{"properties":{"b":...}}}` and dotted and nested spellings of the same field mean the same thing.
+"""
+
+interfaces = [
+  "edgewit-core `mapping`: parse expands `a.b` into object `a` with property `b`, merging siblings (`a.b` and `a.c` share `a`).",
+]
+
+out_of_scope = [
+  "Conflicts between a dotted name and an existing non-object field (T-60 covers merge conflicts for _mapping).",
+]
+
+[[acceptance]]
+id = "AC32"
+given = "the server under test is running"
+when = '''PUT /{name} with {"settings":{"number_of_replicas":0},"mappings":{"properties":{"a.b":{"type":"keyword"},"a.c":{"type":"long"}}}}, then GET /{name}'''
+then = '''200; mappings.properties deep-equal {"a":{"properties":{"b":{"type":"keyword"},"c":{"type":"long"}}}}'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac32_   # with make e2e AND make oracle"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 4

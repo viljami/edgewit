@@ -1,0 +1,52 @@
+# Split from T-40 by the lead dev. Design: ADR 0005. AC ids and test prefixes are T-40's (only the cases listed here).
+
+id = "T-54"
+issue = 54
+title = "PUT /{index} enforces Edgewit's documented dynamic and field-type divergences"
+kind = "feature"
+parent = "T-40"
+depends_on = ["T-53"]
+source = "#40"
+spec_refs = [
+  "spec §4 Mappings are always explicit: dynamic strict | false | true rejected",
+  "spec §4 Field types (v1): text until M8",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/",
+]
+
+goal = """
+Root `dynamic: false` is accepted and stored (GET shows `"false"`). `dynamic: true` and the OpenSearch field types
+Edgewit does not support are rejected with Edgewit's documented messages (spec §4), so a client learns exactly why,
+instead of a generic "No handler" error.
+"""
+
+interfaces = [
+  "edgewit-core `mapping`: dynamic accepts strict and false (JSON boolean or string). true → mapper_parsing_exception \"dynamic [true] is not supported by Edgewit; use [strict] or [false]\". `text` → \"type [text] on field [f] is not supported by Edgewit yet\". Any other real OpenSearch type Edgewit does not support (at least ip, nested, geo_point) → \"type [t] on field [f] is not supported by Edgewit\". Truly unknown types keep \"No handler for type ...\".",
+]
+
+out_of_scope = [
+  "dynamic on non-root objects (stays an unknown parameter, T-53).",
+  "Date format (T-55).",
+]
+
+[[acceptance]]
+id = "AC5"
+given = "the Edgewit container is running (cases (b), (c), (d))"
+when = '''PUT /{name} with, one case each: (b) {"mappings":{"dynamic":true}}; (c) {"mappings":{"properties":{"msg":{"type":"text"}}}}; (d) {"mappings":{"properties":{"addr":{"type":"ip"}}}} and the same for nested and geo_point'''
+then = '''all 400, structured shape, index not created. Exact error.type and error.reason:
+(b) mapper_parsing_exception, "dynamic [true] is not supported by Edgewit; use [strict] or [false]";
+(c) mapper_parsing_exception, "type [text] on field [msg] is not supported by Edgewit yet";
+(d) mapper_parsing_exception, "type [ip] on field [addr] is not supported by Edgewit" (and [nested], [geo_point])'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac5_"
+
+[[acceptance]]
+id = "AC6"
+given = "the Edgewit container is running (case (e))"
+when = '''PUT /{name} with {"mappings":{"dynamic":false}}'''
+then = '''200 acknowledged; GET /{name} shows mappings.dynamic = "false"'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac6_"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 5

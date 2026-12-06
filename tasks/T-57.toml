@@ -1,0 +1,44 @@
+# Split from T-40 by the lead dev. Design: ADR 0005 (Resolver). AC ids and test prefixes are T-40's.
+
+id = "T-57"
+issue = 57
+title = "HEAD /{index} reports whether the targeted indices exist"
+kind = "feature"
+parent = "T-40"
+depends_on = ["T-51"]
+source = "#40"
+spec_refs = [
+  "spec §4 Multi-target index paths (v0.6)",
+  "spec §5 table: HEAD /{index}",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/exists/",
+]
+
+goal = """
+`HEAD /{index}` answers 200 or 404 with an empty body, using the same resolver as GET: a missing concrete name is 404,
+a wildcard that matches nothing is 200 (verified on the oracle).
+"""
+
+interfaces = [
+  "crates/edgewit `indices`: a HEAD handler for `/{index}` (documented in OpenAPI), query parameters: pretty only. Unknown parameter: 400 with an empty body.",
+]
+
+prerequisites = [
+  "[test-writer] Update the expected path set of the OpenAPI path-set test (t001_ac25): \"/{index}\" now has exactly get, head, put.",
+]
+
+out_of_scope = [
+  "DELETE (T-59).",
+]
+
+[[acceptance]]
+id = "AC12"
+given = "index {p}-a exists; {p}-missing does not"
+when = "HEAD /{p}-a ; HEAD /{p}-missing ; HEAD /{p}-a,{p}-missing ; HEAD /{p}-* ; HEAD /{p}-zzz*"
+then = "200 empty body ; 404 empty body ; 404 ; 200 ; 200 (verified on the oracle: a wildcard that matches nothing is not missing)"
+check = "cargo test -p edgewit-e2e --test compat t040_ac12_   # with make e2e AND make oracle"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 5

@@ -1,0 +1,72 @@
+# Split from T-40 by the lead dev. Design: ADR 0005. AC ids and test prefixes are T-40's (only the cases listed here).
+
+id = "T-53"
+issue = 53
+title = "PUT /{index} accepts explicit mappings with the supported field types"
+kind = "feature"
+parent = "T-40"
+depends_on = ["T-52"]
+source = "#40"
+spec_refs = [
+  "spec §4 Data model: field types, explicit mappings",
+  "spec §4 Supported create-index body (v0.6): mappings",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/get-index/",
+]
+
+goal = """
+The create body's `mappings` is parsed into Edgewit's typed mapping model and shown by `GET /{index}` in OpenSearch's
+shape. Fields may be keyword, long, integer, short, byte, double, float, boolean, date or object (with `properties`);
+`dynamic` is `strict` or absent. Unknown types and unknown field parameters get OpenSearch's own
+`mapper_parsing_exception`, and no index is created.
+"""
+
+interfaces = [
+  "edgewit-core `mapping` module: `Mappings` (dynamic + properties, ADR 0005) with `parse` from OpenSearch JSON and `render` to OpenSearch's GET shape (no \"type\":\"object\", dynamic as a string, always present). T-54–T-56 and T-60 extend it.",
+  "Parse rules: root keys `dynamic` and `properties` (any other root key: mapper_parsing_exception \"Root mapping definition has unsupported parameters: ...\"); per field `type` and, for objects, `properties`; any other parameter: \"unknown parameter [x] on mapper [f] of type [t]\"; unknown type: \"No handler for type [t] declared on field [f]\"; a field with `properties` and no `type` is an object.",
+  "`dynamic` accepts only \"strict\" here; any other value is a mapper_parsing_exception (T-54 adds false and the Edgewit message for true).",
+]
+
+out_of_scope = [
+  "dynamic false/true and Edgewit's messages for text, ip, nested, geo_point (T-54). Until then they fall under the generic rules above.",
+  "Date `format` (T-55): until then it is an unknown parameter on date. Dotted field names (T-56).",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "the server under test is running"
+when = '''PUT /{name} with {"settings":{"number_of_replicas":0},"mappings":{"dynamic":"strict","properties":{"ts":{"type":"date"},"lvl":{"type":"keyword"},"n":{"type":"long"},"i":{"type":"integer"},"s":{"type":"short"},"b":{"type":"byte"},"d":{"type":"double"},"f":{"type":"float"},"ok":{"type":"boolean"},"o":{"type":"object","properties":{"x":{"type":"keyword"}}}}}}'''
+then = '''200, body exactly {"acknowledged":true,"shards_acknowledged":true,"index":"{name}"}'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac1_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC9"
+given = "the AC1 index {name} exists"
+when = "GET /{name}"
+then = '''200, body has exactly one key {name} whose value has keys aliases ({}), mappings, settings.
+mappings deep-equals {"dynamic":"strict","properties":{"ts":{"type":"date"},"lvl":{"type":"keyword"},"n":{"type":"long"},"i":{"type":"integer"},"s":{"type":"short"},"b":{"type":"byte"},"d":{"type":"double"},"f":{"type":"float"},"ok":{"type":"boolean"},"o":{"properties":{"x":{"type":"keyword"}}}}}.
+settings.index has string values: number_of_shards "1", number_of_replicas "0", provided_name "{name}", creation_date (digits, within 60 s of now), uuid (matches ^[A-Za-z0-9_-]{22}$), version.created (digits), replication.type "DOCUMENT"'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac9_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC4"
+given = "the server under test is running (mapping cases (b), (c), (g))"
+when = '''PUT /{name} with, one case each: (b) {"mappings":{"properties":{"f":{"type":"keyword","bogus":1}}}}; (c) {"mappings":{"properties":{"f":{"type":"nope"}}}}; (g) {"mappings":{"dynamic":"maybe"}}'''
+then = '''all 400 with the structured error shape, and the index does not exist afterwards (GET 404):
+(b) mapper_parsing_exception, root_cause[0].reason = "unknown parameter [bogus] on mapper [f] of type [keyword]";
+(c) mapper_parsing_exception, root_cause[0].reason = "No handler for type [nope] declared on field [f]";
+(g) mapper_parsing_exception'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac4_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC5"
+given = "the Edgewit container is running (case (g))"
+when = '''PUT /{name} with {"mappings":{"properties":{"o":{"dynamic":"false","properties":{"x":{"type":"long"}}}}}}'''
+then = '''400, structured shape, index not created: mapper_parsing_exception, "unknown parameter [dynamic] on mapper [o] of type [object]"'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac5_"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 6

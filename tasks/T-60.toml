@@ -1,0 +1,81 @@
+# Split from T-40 by the lead dev. Design: ADR 0005. AC ids and test prefixes are T-40's.
+
+id = "T-60"
+issue = 60
+title = "The /{index}/_mapping endpoint reads mappings or adds fields"
+kind = "feature"
+parent = "T-40"
+depends_on = ["T-59", "T-56"]
+source = "#40"
+spec_refs = [
+  "spec §4 New fields may be added (PUT /{index}/_mapping); changing a type returns illegal_argument_exception",
+  "spec §4 Multi-target index paths (v0.6)",
+  "spec §4 Index metadata is durable like documents (v0.6)",
+  "spec §5 table: PUT/GET /{index}/_mapping",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/put-mapping/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/get-mapping/",
+]
+
+goal = """
+`GET /{index}/_mapping` returns each resolved index's mappings. `PUT /{index}/_mapping` parses the body with the
+create-index mapping rules and merges it into every resolved index: new fields are added (also inside objects),
+identical fields are a no-op, root `dynamic` may change between strict and false, and any conflict gets OpenSearch's
+error with nothing changed. The change is committed to the catalog before the 200.
+"""
+
+interfaces = [
+  "crates/edgewit `mappings` module: GET and PUT handlers for `/{index}/_mapping` (documented in OpenAPI). Query parameters: pretty only.",
+  "edgewit-core `mapping`: `Mappings::merge(&mut self, update: Mappings) -> Result<(), IndexError>` (or equivalent), applied through `Catalog::update` so a multi-target PUT is one commit.",
+  "Merge errors (illegal_argument_exception): type change \"mapper [f] cannot be changed from type [a] to [b]\"; date format change: reason contains \"Cannot update parameter [format]\"; object vs non-object in either direction: \"can't merge a non object mapping [f] with an object mapping\".",
+]
+
+prerequisites = [
+  "[test-writer] Update the expected path set of the OpenAPI path-set test (t001_ac25): add \"/{index}/_mapping\" with exactly get, put.",
+]
+
+out_of_scope = [
+  "Whether a multi-target PUT is all-or-nothing when one index conflicts (not tested in M2; one commit is still required).",
+]
+
+[[acceptance]]
+id = "AC13"
+given = "index {name} created with mappings {\"properties\":{\"lvl\":{\"type\":\"keyword\"},\"ts\":{\"type\":\"date\"},\"o\":{\"properties\":{\"x\":{\"type\":\"long\"}}}}} and number_of_replicas 0"
+when = '''PUT /{name}/_mapping with {"properties":{"host":{"type":"keyword"},"o":{"properties":{"y":{"type":"boolean"}}}}}; then GET /{name}/_mapping'''
+then = '''PUT 200 {"acknowledged":true}; GET 200 {"{name}":{"mappings":{...}}} whose properties deep-equal lvl keyword, ts date, host keyword, o.properties {x long, y boolean}'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac13_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC14"
+given = "the AC13 index {name}"
+when = '''PUT /{name}/_mapping with, one case each: (a) {"properties":{"lvl":{"type":"long"}}}; (b) {"properties":{"ts":{"type":"date","format":"epoch_millis"}}}; (c) {"foo":1}; (d) {"properties":{"lvl":{"type":"keyword"}}}; (e) {"dynamic":false}; (f) {"properties":{"o":{"type":"keyword"}}}; (g) {"properties":{"lvl":{"properties":{"x":{"type":"long"}}}}}'''
+then = '''(a) 400 illegal_argument_exception, reason "mapper [lvl] cannot be changed from type [keyword] to [long]";
+(b) 400 illegal_argument_exception, reason contains "Cannot update parameter [format]";
+(c) 400 mapper_parsing_exception, reason starts with "Root mapping definition has unsupported parameters";
+(d) 200 acknowledged, mapping unchanged; (e) 200 acknowledged, GET /{name}/_mapping shows "dynamic":"false";
+(f) 400 illegal_argument_exception, reason "can't merge a non object mapping [o] with an object mapping";
+(g) 400 illegal_argument_exception, reason "can't merge a non object mapping [lvl] with an object mapping".
+After (a)–(c), (f) and (g) the mapping is unchanged'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac14_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC15"
+given = "indices {p}-a and {p}-b exist with different mappings; {p}-missing does not"
+when = '''GET /{p}-*/_mapping ; GET /{p}-a,{p}-b/_mapping ; GET /{p}-zzz*/_mapping ; GET /{p}-missing/_mapping ; PUT /{p}-*/_mapping {"properties":{"z":{"type":"short"}}} ; PUT /{p}-missing/_mapping with the same body'''
+then = '''200 with exactly keys {p}-a, {p}-b, each {"mappings":{...}} ; same ; 200 {} ; 404 index_not_found_exception ;
+200 acknowledged, and both indices now have z short ; 404 index_not_found_exception'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac15_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC16"
+given = "the Edgewit container is running and index {name} exists with default dynamic"
+when = '''GET /{name}/_mapping ; PUT /{name}/_mapping {"dynamic":true} ; PUT /{name}/_mapping {"properties":{"m":{"type":"text"}}} ; PUT /{name}/_mapping {"properties":{"q":{"type":"keyword","index":false}}}'''
+then = '''mappings.dynamic = "strict" ; 400 mapper_parsing_exception "dynamic [true] is not supported by Edgewit; use [strict] or [false]" ;
+400 mapper_parsing_exception "type [text] on field [m] is not supported by Edgewit yet" ;
+400 mapper_parsing_exception, root_cause[0].reason "unknown parameter [index] on mapper [q] of type [keyword]"; the mapping is unchanged after the three 400s'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac16_"
+
+[budget]
+max_builder_iterations = 4
+max_files_changed = 8

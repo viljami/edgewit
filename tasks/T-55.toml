@@ -1,0 +1,48 @@
+# Split from T-40 by the lead dev. Design: ADR 0005. AC ids and test prefixes are T-40's (only the cases listed here).
+
+id = "T-55"
+issue = 55
+title = "Date fields accept the built-in OpenSearch date formats"
+kind = "feature"
+parent = "T-40"
+depends_on = ["T-54"]
+source = "#40"
+spec_refs = [
+  "spec §4 Supported create-index body (v0.6): format (dates only), built-in names joined with ||",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/get-index/",
+]
+
+goal = """
+A `date` field may carry `format`: the built-in names `strict_date_optional_time`, `date_optional_time`,
+`strict_date_time`, `epoch_millis` and `epoch_second`, joined with `||`. GET shows the format only when it differs
+from OpenSearch's default (`strict_date_optional_time||epoch_millis`), as OpenSearch does. Custom patterns get 400.
+"""
+
+interfaces = [
+  "edgewit-core `mapping`: the date field keeps an optional format string; render omits it when it equals \"strict_date_optional_time||epoch_millis\". `format` on any non-date type stays an unknown parameter.",
+]
+
+out_of_scope = [
+  "Parsing dates with the format (M3).",
+]
+
+[[acceptance]]
+id = "AC5"
+given = "the Edgewit container is running (case (e))"
+when = '''PUT /{name} with {"mappings":{"properties":{"d":{"type":"date","format":"yyyy-MM-dd"}}}}'''
+then = '''400, structured shape, index not created: mapper_parsing_exception, "date format [yyyy-MM-dd] on field [d] is not supported by Edgewit"'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac5_"
+
+[[acceptance]]
+id = "AC6"
+given = "the Edgewit container is running (case (d))"
+when = '''PUT /{name} with {"mappings":{"properties":{"t":{"type":"date","format":"strict_date_optional_time||epoch_millis"},"u":{"type":"date","format":"epoch_second"}}}}'''
+then = '''200 acknowledged. GET /{name}: t is exactly {"type":"date"} (a format equal to the default is not shown, as in OpenSearch) and u is {"type":"date","format":"epoch_second"}'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac6_"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 5
