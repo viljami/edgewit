@@ -3,44 +3,27 @@
 use std::time::Duration;
 
 use edgewit_e2e::base_url;
-use serde_json::{Value, json};
+use insta::assert_json_snapshot;
+use reqwest::StatusCode;
+use serde_json::Value;
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 
-use crate::root::authority;
+use crate::{response::get, root::authority};
 
 /// The exact health body of a single-node Edgewit with no indices (AC8).
-fn expected_health() -> Value {
-    json!({
-        "cluster_name": "edgewit",
-        "status": "green",
-        "timed_out": false,
-        "number_of_nodes": 1,
-        "number_of_data_nodes": 1,
-        "discovered_cluster_manager": true,
-        "discovered_master": true,
-        "active_primary_shards": 0,
-        "active_shards": 0,
-        "relocating_shards": 0,
-        "initializing_shards": 0,
-        "unassigned_shards": 0,
-        "delayed_unassigned_shards": 0,
-        "number_of_pending_tasks": 0,
-        "number_of_in_flight_fetch": 0,
-        "task_max_waiting_in_queue_millis": 0,
-        "active_shards_percent_as_number": 100.0,
-    })
-}
+const SINGLE_GREEN_NODE: &str = "t001_ac8_single_green_node";
 
 #[tokio::test]
 async fn t001_ac8_health_reports_single_green_node() {
-    let response = reqwest::get(format!("{}/_cluster/health", base_url()))
-        .await
-        .unwrap();
+    let response = get("/_cluster/health").await;
 
-    assert_eq!(response.status(), reqwest::StatusCode::OK);
+    assert_eq!(response.status(), StatusCode::OK);
     let body: Value = response.json().await.unwrap();
-    assert_eq!(body, expected_health());
+    assert_eq!(body["cluster_name"], "edgewit");
+    assert_eq!(body["status"], "green");
+    assert_eq!(body["number_of_nodes"], 1);
+    assert_json_snapshot!(SINGLE_GREEN_NODE, body);
 }
 
 /// Sends 5 × `GET /` and 5 × `GET /_cluster/health` as concurrent streams on one h2c connection before reading
@@ -86,12 +69,7 @@ async fn multiplexed_responses() -> (Vec<(&'static str, u16, http::Version, Valu
 
 #[tokio::test]
 async fn t001_ac5_h2c_multiplexes_ten_streams_on_one_connection() {
-    let root: Value = reqwest::get(format!("{}/", base_url()))
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let root: Value = get("/").await.json().await.unwrap();
 
     let (responses, max_streams) = timeout(Duration::from_secs(10), multiplexed_responses())
         .await
@@ -101,12 +79,11 @@ async fn t001_ac5_h2c_multiplexes_ten_streams_on_one_connection() {
     for (path, status, version, body) in responses {
         assert_eq!(status, 200, "{path}");
         assert_eq!(version, http::Version::HTTP_2, "{path}");
-        let expected = if path == "/" {
-            &root
+        if path == "/" {
+            assert_eq!(body, root, "{path}");
         } else {
-            &expected_health()
-        };
-        assert_eq!(&body, expected, "{path}");
+            assert_json_snapshot!(SINGLE_GREEN_NODE, body);
+        }
     }
     assert!(
         max_streams >= 10,

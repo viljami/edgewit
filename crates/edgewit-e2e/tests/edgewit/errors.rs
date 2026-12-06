@@ -8,6 +8,8 @@ use reqwest::{Method, Response, header};
 use rstest::rstest;
 use serde_json::{Value, json};
 
+use crate::response::assert_json_content_type;
+
 /// The spec §5 error body for `error_type` and `reason` with HTTP `status`.
 fn error_body(error_type: &str, reason: &str, status: u16) -> Value {
     json!({
@@ -31,24 +33,24 @@ async fn send(method: Method, path_and_query: &str) -> Response {
 /// Asserts status, a JSON content type and the exact body.
 async fn assert_error(response: Response, status: u16, expected: &Value) {
     assert_eq!(response.status().as_u16(), status);
-    let content_type = response
-        .headers()
-        .get(header::CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .unwrap_or_default()
-        .to_owned();
-    assert!(
-        content_type.starts_with("application/json"),
-        "Content-Type {content_type:?} does not start with application/json"
-    );
+    assert_json_content_type(&response);
     let body: Value = response.json().await.unwrap();
     assert_eq!(&body, expected);
 }
 
-/// Asserts the 400 `illegal_argument_exception` for an unknown route.
-async fn assert_no_handler(method: Method, path_and_query: &str) {
+#[rstest]
+#[case::t001_ac13_get_unknown_route(Method::GET, "/_nope/_nope/_nope/_nope")]
+#[case::t001_ac14_index_route_with_query(Method::GET, "/logs?pretty")]
+#[case::t001_ac14_post_unknown_route(Method::POST, "/_nope/_nope/_nope/_nope")]
+#[tokio::test]
+async fn t001_unknown_route_is_structured_400_with_uri_and_method(
+    #[case] method: Method,
+    #[case] path_and_query: &str,
+) {
     let reason = format!("no handler found for uri [{path_and_query}] and method [{method}]");
+
     let response = send(method, path_and_query).await;
+
     assert_error(
         response,
         400,
@@ -57,48 +59,21 @@ async fn assert_no_handler(method: Method, path_and_query: &str) {
     .await;
 }
 
-#[tokio::test]
-async fn t001_ac13_unknown_route_is_structured_400() {
-    assert_no_handler(Method::GET, "/_nope/_nope/_nope/_nope").await;
-}
-
 #[rstest]
-#[case::index_route_with_query(Method::GET, "/logs?pretty")]
-#[case::post_unknown_route(Method::POST, "/_nope/_nope/_nope/_nope")]
+#[case::root(Method::DELETE, "/", &["GET", "HEAD"])]
+#[case::health(Method::POST, "/_cluster/health", &["GET"])]
 #[tokio::test]
-async fn t001_ac14_unknown_route_reason_has_uri_and_method(
+async fn t001_ac15_wrong_method_is_structured_405(
     #[case] method: Method,
-    #[case] path_and_query: &str,
+    #[case] path: &str,
+    #[case] allowed: &[&str],
 ) {
-    assert_no_handler(method, path_and_query).await;
-}
+    let reason = format!(
+        "Incorrect HTTP method for uri [{path}] and method [{method}], allowed: [{}]",
+        allowed.join(", ")
+    );
 
-#[tokio::test]
-async fn t001_ac15_root_wrong_method_is_structured_405() {
-    let response = send(Method::DELETE, "/").await;
-
-    let allow = response
-        .headers()
-        .get(header::ALLOW)
-        .expect("405 must carry an Allow header")
-        .to_str()
-        .unwrap();
-    let mut allowed: Vec<&str> = allow.split(',').map(str::trim).collect();
-    allowed.sort_unstable();
-    assert_eq!(allowed, ["GET", "HEAD"], "Allow header {allow:?}");
-
-    let reason = "Incorrect HTTP method for uri [/] and method [DELETE], allowed: [GET, HEAD]";
-    assert_error(
-        response,
-        405,
-        &error_body("method_not_allowed_exception", reason, 405),
-    )
-    .await;
-}
-
-#[tokio::test]
-async fn t001_ac15_health_wrong_method_is_structured_405() {
-    let response = send(Method::POST, "/_cluster/health").await;
+    let response = send(method, path).await;
 
     let allow = response
         .headers()
@@ -106,15 +81,13 @@ async fn t001_ac15_health_wrong_method_is_structured_405() {
         .expect("405 must carry an Allow header")
         .to_str()
         .unwrap();
-    let allowed: Vec<&str> = allow.split(',').map(str::trim).collect();
-    assert_eq!(allowed, ["GET"], "Allow header {allow:?}");
-
-    let reason =
-        "Incorrect HTTP method for uri [/_cluster/health] and method [POST], allowed: [GET]";
+    let mut listed: Vec<&str> = allow.split(',').map(str::trim).collect();
+    listed.sort_unstable();
+    assert_eq!(listed, allowed, "Allow header {allow:?}");
     assert_error(
         response,
         405,
-        &error_body("method_not_allowed_exception", reason, 405),
+        &error_body("method_not_allowed_exception", &reason, 405),
     )
     .await;
 }
