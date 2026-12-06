@@ -47,7 +47,7 @@ interfaces = [
 builder_notes = [
   "No builder step: kind = tests (test writer, then reviewer). No version bump.",
   "All ACs have already_holds = true: the server behavior exists; the tests must pass. There is no red check for kind = tests.",
-  "AC4's self-test needs a peer that keeps the connection open: a `tokio::net::TcpListener` on 127.0.0.1:0 inside the test that answers with a fixed response and never closes. It does not need the Edgewit image, put AC3 and AC4 tests in a new crates/edgewit-e2e/tests/edgewit/raw_http.rs (a test module of the Edgewit e2e binary, not inside the shared helper file), so they run with that suite.",
+  "AC4's self-test needs a peer that keeps the connection open: a `tokio::net::TcpListener` on 127.0.0.1:0 inside the test that answers with a fixed response and never closes. It does not need the Edgewit image. Put AC3 and AC4 tests in a new crates/edgewit-e2e/tests/edgewit/raw_http.rs (a test module of the Edgewit e2e binary, not inside the shared helper file), so they run with that suite.",
 ]
 
 [[acceptance]]
