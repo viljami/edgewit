@@ -1,10 +1,9 @@
-//! `GET /` and `HEAD /` served in-process by `edgewit::app()` (ADR 0001).
+//! `GET /` and `HEAD /` served in-process by `edgewit::app(catalog)` (ADR 0001).
 
 mod common;
 
 use axum::http::{Method, StatusCode, header::CONTENT_TYPE};
-use axum_test::TestServer;
-use common::server;
+use common::{AppServer, server};
 use insta::{assert_json_snapshot, dynamic_redaction, internals::Redaction};
 use rstest::rstest;
 use serde_json::Value;
@@ -22,7 +21,7 @@ fn any_string() -> Redaction {
 
 #[rstest]
 #[tokio::test]
-async fn ac1_get_root_returns_opensearch_cluster_info(server: TestServer) {
+async fn ac1_get_root_returns_opensearch_cluster_info(server: AppServer) {
     let response = server.get("/").await;
 
     assert_eq!(response.status_code(), StatusCode::OK);
@@ -72,7 +71,7 @@ async fn ac1_get_root_returns_opensearch_cluster_info(server: TestServer) {
 /// OpenSearch 3.10.1's values, as the oracle reports them (spec §1, T-43 AC1).
 #[rstest]
 #[tokio::test]
-async fn t43_ac2_get_root_reports_reference_compatibility_versions(server: TestServer) {
+async fn t43_ac2_get_root_reports_reference_compatibility_versions(server: AppServer) {
     let response = server.get("/").await;
 
     assert_eq!(response.status_code(), StatusCode::OK);
@@ -107,7 +106,7 @@ async fn t43_ac2_get_root_reports_reference_compatibility_versions(server: TestS
 
 #[rstest]
 #[tokio::test]
-async fn ac2_get_root_identifies_edgewit(server: TestServer) {
+async fn ac2_get_root_identifies_edgewit(server: AppServer) {
     let body: Value = server.get("/").await.json();
 
     assert_eq!(body["name"], "edgewit");
@@ -134,7 +133,7 @@ async fn ac2_get_root_identifies_edgewit(server: TestServer) {
 
 #[rstest]
 #[tokio::test]
-async fn ac3_head_root_returns_200_with_empty_body(server: TestServer) {
+async fn ac3_head_root_returns_200_with_empty_body(server: AppServer) {
     let response = server.method(Method::HEAD, "/").await;
 
     assert_eq!(response.status_code(), StatusCode::OK);
@@ -143,7 +142,7 @@ async fn ac3_head_root_returns_200_with_empty_body(server: TestServer) {
 
 #[rstest]
 #[tokio::test]
-async fn ac6_root_pretty_is_multiline_json_with_same_version(server: TestServer) {
+async fn ac6_root_pretty_is_multiline_json_with_same_version(server: AppServer) {
     let plain: Value = server.get("/").await.json();
 
     let response = server.get("/?pretty").await;
@@ -165,7 +164,7 @@ async fn ac6_root_pretty_is_multiline_json_with_same_version(server: TestServer)
 #[case::upper_true("TRUE")]
 #[case::one("1")]
 #[tokio::test]
-async fn f2_root_pretty_rejects_non_boolean_value(server: TestServer, #[case] value: &str) {
+async fn f2_root_pretty_rejects_non_boolean_value(server: AppServer, #[case] value: &str) {
     let response = server.get(&format!("/?pretty={value}")).await;
 
     assert_eq!(
@@ -184,7 +183,7 @@ async fn f2_root_pretty_rejects_non_boolean_value(server: TestServer, #[case] va
 #[case::last_true_wins("?pretty=false&pretty=true", true)]
 #[tokio::test]
 async fn f3_root_pretty_value_sets_layout(
-    server: TestServer,
+    server: AppServer,
     #[case] query: &str,
     #[case] multiline: bool,
 ) {

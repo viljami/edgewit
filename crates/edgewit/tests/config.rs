@@ -3,7 +3,10 @@
 //! Each test spawns the real binary with a cleared environment, so stray `EDGEWIT_*` variables on the host never
 //! leak in.
 
-use std::{collections::BTreeSet, path::PathBuf, process::Stdio, sync::Mutex, time::Duration};
+use std::{
+    collections::BTreeSet, fs::Permissions, os::unix::fs::PermissionsExt, path::PathBuf,
+    process::Stdio, sync::Mutex, time::Duration,
+};
 
 use rstest::{fixture, rstest};
 use tempfile::TempDir;
@@ -179,6 +182,52 @@ async fn t001_ac22_unreadable_config_file_fails_startup(
     let data_dir = temp_dir.path().to_str().expect("utf-8 temp path");
 
     let stderr = startup_error(&["--config", path], &[("EDGEWIT_DATA_DIR", data_dir)]).await;
+
+    assert_mentions(&stderr, &[path]);
+}
+
+/// A `data_dir` the catalog cannot live in (ADR 0005: `Catalog::open` proves it is a writable directory).
+enum UnusableDataDir {
+    RegularFile,
+    ReadOnlyDirectory,
+}
+
+impl UnusableDataDir {
+    fn create_in(&self, dir: &TempDir) -> PathBuf {
+        match self {
+            Self::RegularFile => {
+                let path = dir.path().join("data-file");
+                std::fs::write(&path, "not a directory").expect("write regular file");
+                path
+            }
+            Self::ReadOnlyDirectory => {
+                let path = dir.path().join("read-only");
+                std::fs::create_dir(&path).expect("create directory");
+                std::fs::set_permissions(&path, Permissions::from_mode(0o555))
+                    .expect("make directory read-only");
+                path
+            }
+        }
+    }
+}
+
+/// Port 0 keeps a binary that wrongly starts from fighting other tests over a port before the deadline fails it.
+#[rstest]
+#[case::regular_file(UnusableDataDir::RegularFile)]
+#[case::read_only_directory(UnusableDataDir::ReadOnlyDirectory)]
+#[tokio::test]
+async fn t040_ac27_unusable_data_dir_fails_startup(
+    temp_dir: TempDir,
+    #[case] data_dir: UnusableDataDir,
+) {
+    let path = data_dir.create_in(&temp_dir);
+    let path = path.to_str().expect("utf-8 temp path");
+
+    let stderr = startup_error(
+        &[],
+        &[("EDGEWIT_DATA_DIR", path), ("EDGEWIT_BIND", "127.0.0.1:0")],
+    )
+    .await;
 
     assert_mentions(&stderr, &[path]);
 }
