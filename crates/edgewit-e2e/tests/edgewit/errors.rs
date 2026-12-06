@@ -11,6 +11,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
 use crate::response::assert_json_content_type;
+use crate::root::authority;
 
 /// The spec §5 error body for `error_type` and `reason` with HTTP `status`.
 fn error_body(error_type: &str, reason: &str, status: u16) -> Value {
@@ -139,12 +140,8 @@ impl RawResponse {
 /// Sends `request_line` byte for byte, bypassing reqwest: the url crate would percent-encode `"` and turn `\`
 /// into `/`, so the server would never see the raw bytes under test.
 async fn send_raw(request_line: &str) -> RawResponse {
-    let base = base_url();
-    let authority = base
-        .split_once("://")
-        .map_or(base.as_str(), |(_, rest)| rest)
-        .trim_end_matches('/');
-    let mut stream = TcpStream::connect(authority).await.unwrap();
+    let authority = authority();
+    let mut stream = TcpStream::connect(&authority).await.unwrap();
     let request = format!("{request_line}\r\nHost: {authority}\r\nConnection: close\r\n\r\n");
     stream.write_all(request.as_bytes()).await.unwrap();
     let mut raw = Vec::new();
