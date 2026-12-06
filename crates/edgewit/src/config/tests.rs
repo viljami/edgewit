@@ -91,3 +91,69 @@ fn t026_ac4_empty_data_dir_in_env_is_rejected() {
 
     assert_mentions(&err.to_string(), &["EDGEWIT_DATA_DIR"]);
 }
+
+const SECRET: &str = "test-secret-value";
+
+fn load_text(text: &str) -> (String, ConfigError) {
+    let dir = tempfile::tempdir().expect("create temp dir");
+    let path = dir.path().join("edgewit.toml");
+    std::fs::write(&path, text).expect("write config file");
+    let err = load_file(&path).expect_err("config file is invalid");
+    (path.to_str().expect("utf-8 path").to_owned(), err)
+}
+
+fn assert_hides_secret(message: &str) {
+    assert!(
+        !message.contains(SECRET),
+        "error must not echo the secret, was: {message}"
+    );
+}
+
+#[rstest]
+#[case::auth_token(
+    "data_dir = \"/tmp/x\"\n[auth]\ntoken = \"test-secret-value\"\n",
+    "auth.token"
+)]
+#[case::top_level_token("data_dir = \"/tmp/x\"\ntoken = \"test-secret-value\"\n", "token")]
+#[case::limits_password(
+    "data_dir = \"/tmp/x\"\n[limits]\npassword = \"test-secret-value\"\n",
+    "limits.password"
+)]
+fn t025_ac1_unknown_key_error_names_key_without_value(#[case] text: &str, #[case] key: &str) {
+    let (_, err) = load_text(text);
+    let message = err.to_string();
+
+    assert_mentions(&message, &[key]);
+    assert_hides_secret(&message);
+}
+
+#[test]
+fn t025_ac2_parse_error_names_path_and_line_without_source_text() {
+    let (path, err) = load_text("data_dir = \"/tmp/x\"\n[auth]\ntoken = \"test-secret-value\n");
+    let message = err.to_string();
+
+    assert_mentions(&message, &[&path]);
+    // The random temp dir name may contain a "3", so look for the line number outside the path.
+    assert_mentions(&message.replace(&path, ""), &["3"]);
+    assert_hides_secret(&message);
+}
+
+#[test]
+fn t025_ac3_unknown_env_var_error_names_var_without_value() {
+    let err = load_env(&[
+        ("EDGEWIT_DATA_DIR", "/tmp/x"),
+        ("EDGEWIT_AUTH__TOKEN", SECRET),
+    ])
+    .expect_err("EDGEWIT_AUTH__TOKEN is not a config variable");
+    let message = err.to_string();
+
+    assert_mentions(&message, &["EDGEWIT_AUTH__TOKEN"]);
+    assert_hides_secret(&message);
+}
+
+#[test]
+fn t025_ac4_known_key_error_still_names_rejected_value() {
+    let (_, err) = load_text("data_dir = \"/tmp/x\"\n[auth]\nenabled = \"yes\"\n");
+
+    assert_mentions(&err.to_string(), &["auth.enabled", "yes"]);
+}
