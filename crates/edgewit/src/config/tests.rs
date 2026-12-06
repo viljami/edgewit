@@ -1,8 +1,9 @@
 use std::path::{Path, PathBuf};
 
-use rstest::rstest;
+use rstest::{fixture, rstest};
+use tempfile::TempDir;
 
-use super::{Config, ConfigError, load};
+use super::{Config, ConfigError, Level, load};
 
 fn env(vars: &[(&str, &str)]) -> Vec<(String, String)> {
     vars.iter()
@@ -156,4 +157,104 @@ fn t025_ac4_known_key_error_still_names_rejected_value() {
     let (_, err) = load_text("data_dir = \"/tmp/x\"\n[auth]\nenabled = \"yes\"\n");
 
     assert_mentions(&err.to_string(), &["auth.enabled", "yes"]);
+}
+
+/// A temporary directory that holds config files for one test.
+#[fixture]
+fn config_dir() -> TempDir {
+    tempfile::tempdir().expect("create temp dir")
+}
+
+fn write_file(dir: &TempDir, name: &str, text: &str) -> String {
+    let path = dir.path().join(name);
+    std::fs::write(&path, text).expect("write config file");
+    path.to_str().expect("utf-8 path").to_owned()
+}
+
+#[test]
+fn t024_ac1_defaults_fill_every_unset_key() {
+    let config =
+        load_env(&[("EDGEWIT_DATA_DIR", "/tmp/x")]).expect("data_dir is the only required key");
+
+    assert_eq!(config.bind, "0.0.0.0:9200".parse().expect("socket address"));
+    assert_eq!(config.data_dir, PathBuf::from("/tmp/x"));
+    assert_eq!(config.index_definitions_dir, None);
+    assert_eq!(config.writer_memory_mb, 50);
+    assert_eq!(config.limits.max_body_bytes, 104_857_600);
+    assert_eq!(config.limits.max_concurrent_streams, 100);
+    assert_eq!(config.log.level, Level::Info);
+    assert!(!config.auth.enabled);
+    assert_eq!(config.auth.token_file, None);
+    assert_eq!(config.auth.basic_username, "edgewit");
+}
+
+#[rstest]
+fn t024_ac2_edgewit_config_names_the_file(config_dir: TempDir) {
+    let path = write_file(
+        &config_dir,
+        "a.toml",
+        "data_dir = \"/tmp/a\"\nwriter_memory_mb = 20\n",
+    );
+
+    let config = load_env(&[("EDGEWIT_CONFIG", &path)]).expect("the file sets data_dir");
+
+    assert_eq!(config.data_dir, PathBuf::from("/tmp/a"));
+    assert_eq!(config.writer_memory_mb, 20);
+}
+
+#[rstest]
+fn t024_ac2_config_arg_wins_over_edgewit_config(config_dir: TempDir) {
+    let arg_path = write_file(
+        &config_dir,
+        "a.toml",
+        "data_dir = \"/tmp/a\"\nwriter_memory_mb = 20\n",
+    );
+    let env_path = write_file(&config_dir, "b.toml", "data_dir = \"/tmp/b\"\n");
+
+    let config = load(
+        ["--config".to_owned(), arg_path],
+        env(&[("EDGEWIT_CONFIG", &env_path)]),
+    )
+    .expect("both files are valid");
+
+    assert_eq!(config.data_dir, PathBuf::from("/tmp/a"));
+}
+
+#[test]
+fn t024_ac3_auth_token_and_non_edgewit_vars_are_ignored() {
+    let config = load_env(&[
+        ("EDGEWIT_DATA_DIR", "/tmp/x"),
+        ("EDGEWIT_AUTH_TOKEN", "test-token"),
+        ("PATH", "/usr/bin"),
+        ("HOME", "/home/test"),
+    ])
+    .unwrap_or_else(|err| panic!("these variables are not config keys: {err}"));
+
+    assert_eq!(config.data_dir, PathBuf::from("/tmp/x"));
+}
+
+#[rstest]
+fn t024_ac4_env_over_file_over_defaults_keeping_file_siblings(config_dir: TempDir) {
+    let path = write_file(
+        &config_dir,
+        "edgewit.toml",
+        "data_dir = \"/tmp/a\"\nwriter_memory_mb = 20\n\
+         [log]\nlevel = \"debug\"\n\
+         [limits]\nmax_body_bytes = 1000\nmax_concurrent_streams = 7\n",
+    );
+
+    let config = load(
+        ["--config".to_owned(), path],
+        env(&[
+            ("EDGEWIT_LIMITS__MAX_CONCURRENT_STREAMS", "9"),
+            ("EDGEWIT_WRITER_MEMORY_MB", "30"),
+        ]),
+    )
+    .expect("file and env are valid");
+
+    assert_eq!(config.limits.max_concurrent_streams, 9);
+    assert_eq!(config.writer_memory_mb, 30);
+    assert_eq!(config.limits.max_body_bytes, 1000);
+    assert_eq!(config.log.level, Level::Debug);
+    assert_eq!(config.bind, "0.0.0.0:9200".parse().expect("socket address"));
 }
