@@ -1,6 +1,7 @@
-//! `PUT /{index}` and `GET /{index}`: errors for one exact name, and multi-target paths (comma lists, wildcards).
+//! `PUT /{index}`, `GET /{index}` and `HEAD /{index}`: errors for one exact name, and multi-target paths (comma lists, wildcards).
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/>
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/get-index/>
+//! <https://docs.opensearch.org/3.10/api-reference/index-apis/exists/>
 //!
 //! Only the error fields the task specifies are asserted: OpenSearch also sends `index_uuid` and `resource.*`, which
 //! Edgewit does not promise yet, so a whole-body snapshot would over-specify.
@@ -15,6 +16,7 @@ use crate::{
     index::{delete_index_quietly, put_index, unique_name},
     response::{assert_json_content_type, get},
 };
+use edgewit_e2e::base_url;
 
 /// With the default of one replica the single-node oracle turns yellow, which other compat tests would see.
 fn green_settings() -> Value {
@@ -151,5 +153,49 @@ async fn t040_ac11_get_comma_list_with_missing_name_is_index_not_found() {
         &format!("no such index [{missing}]"),
         &missing,
         404,
+    );
+}
+
+async fn head(path: &str) -> Response {
+    reqwest::Client::new()
+        .head(format!("{}{path}", base_url()))
+        .send()
+        .await
+        .unwrap()
+}
+
+/// One test for the whole criterion, not one rstest case per expression: the single-name cases held before T-57, so
+/// separate cases would pin old behavior as if it were new. A wildcard that matches nothing is 200, not 404: verified
+/// on the oracle (task T-57).
+#[tokio::test]
+async fn t040_ac12_head_reports_whether_targets_exist() {
+    let prefix = indices_a_and_b().await;
+    let mut seen = Vec::new();
+    for expression in [
+        "{p}-a",
+        "{p}-missing",
+        "{p}-a,{p}-missing",
+        "{p}-*",
+        "{p}-zzz*",
+        "_all",
+    ] {
+        let response = head(&format!("/{}", expression.replace("{p}", &prefix))).await;
+        let status = response.status();
+        let body = response.bytes().await.unwrap();
+        seen.push((expression, status.as_u16(), body.len()));
+    }
+    delete_a_and_b(&prefix).await;
+
+    assert_eq!(
+        seen,
+        [
+            ("{p}-a", 200, 0),
+            ("{p}-missing", 404, 0),
+            ("{p}-a,{p}-missing", 404, 0),
+            ("{p}-*", 200, 0),
+            ("{p}-zzz*", 200, 0),
+            ("_all", 200, 0),
+        ],
+        "(expression, status, body length)"
     );
 }
