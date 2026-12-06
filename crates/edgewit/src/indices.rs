@@ -1,14 +1,13 @@
-//! `PUT /{index}` for one exact name and `GET /{index}` for a multi-target expression (ADR 0005).
+//! `PUT /{index}` for one exact name, `GET /{index}` and `HEAD /{index}` for a multi-target expression (ADR 0005).
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/>
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/get-index/>
+//! <https://docs.opensearch.org/3.10/api-reference/index-apis/exists/>
 
 use std::sync::Arc;
 
 use axum::{
-    Json,
-    body::Body,
     extract::{Path, Query, State},
-    http::{Method, StatusCode, Uri},
+    http::{Method, StatusCode, Uri, header},
     response::{IntoResponse, Response},
 };
 use edgewit_core::{
@@ -92,45 +91,44 @@ pub async fn get(
     Ok(render::json(&body.into(), pretty))
 }
 
-/// Handles `HEAD /{index}`.
+/// Handles `HEAD /{index}` with the same resolver as GET: a wildcard that matches nothing is not missing.
+/// Every answer has an empty body, errors included.
 ///
 /// # Errors
 ///
-/// A 400 for an unrecognized parameter; a 404 when the index does not exist.
+/// A 400 for an unrecognized parameter; a 404 when a concrete name does not exist.
 #[utoipa::path(
     head,
     path = "/{index}",
-    params(("index" = String, Path, description = "The name of the index.")),
-    responses((status = 200, description = "The index's aliases, mappings and settings.", content_type = "application/json"))
+    params(("index" = String, Path, description = "A comma list of index names, `*` wildcards or `_all`.")),
+    responses(
+        (status = 200, description = "Every concrete name in the expression exists."),
+        (status = 400, description = "An unrecognized parameter."),
+        (status = 404, description = "A concrete name does not exist."),
+    )
 )]
 pub async fn head(
     State(catalog): State<Arc<Catalog>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
-) -> Result<Response, Response> {
+) -> Result<StatusCode, Response> {
     let path = uri.path();
-
-    reject_path(&Method::HEAD, path)
-        .map_err(|_| (StatusCode::BAD_REQUEST, Json("")).into_response())?;
-
-    if path.starts_with("/_") {
-        return Err((StatusCode::BAD_REQUEST, Json("")).into_response());
-    }
-
-    params::check(&uri, &query, &[])?;
-    if blocking(move || {
-        catalog
-            .get(&index)
-            .ok_or_else(|| IndexError::not_found(&index))
-    })
-    .await
-    .is_ok()
+    if reject_path(&Method::HEAD, path).is_err()
+        || path.starts_with("/_")
+        || params::check(&uri, &query, &[]).is_err()
     {
-        Ok(Body::empty().into_response())
-    } else {
-        Err((StatusCode::NOT_FOUND, Json("")).into_response())
+        return Err(bodiless_error(StatusCode::BAD_REQUEST));
     }
+    blocking(move || catalog.resolve(&index))
+        .await
+        .map(|_| StatusCode::OK)
+        .map_err(|_| bodiless_error(StatusCode::NOT_FOUND))
+}
+
+/// HEAD errors keep the JSON content type of their GET counterparts, without the body.
+fn bodiless_error(status: StatusCode) -> Response {
+    (status, [(header::CONTENT_TYPE, "application/json")]).into_response()
 }
 
 fn reject_path(method: &Method, path: &str) -> Result<(), Response> {
