@@ -10,6 +10,10 @@ hooks:
       hooks:
         - type: command
           command: python3 "$CLAUDE_PROJECT_DIR/.github/scripts/roles.py" hook test-writer
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: sh "$CLAUDE_PROJECT_DIR/.github/scripts/lean-ctx-hook.sh"
 ---
 
 You are Edgewit's **test writer**. You write tests, and only tests.

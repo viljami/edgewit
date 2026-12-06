@@ -5,7 +5,10 @@ Run: python3 -m unittest discover -s .github/scripts/tests
 
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -371,6 +374,36 @@ class LoopTests(unittest.TestCase):
         self.assertIn(c.HUMAN, gh.issues[1]["labels"])
         self.assertTrue(any("which version?" in body for _, body in gh.comments))
 
+    def test_needs_split_is_split_before_ready_work(self):
+        tasks = {"T-1": {"id": "T-1", "issue": 1}, "T-2": {"id": "T-2", "issue": 2}}
+        cond, gh, agent = make({1: {c.READY, "p0"}, 2: {c.SPLIT, "p2"}}, tasks,
+                               {"lead-dev": [({"status": "done", "subtasks": []}, False)],
+                                "reviewer": [(MERGE, False)] * 2})
+        cond.run()
+        self.assertEqual(roles(agent)[0], "lead-dev")
+        self.assertEqual(gh.merged, [100, 101])
+
+    def test_triage_then_split_then_build(self):
+        decisions = {"status": "done", "decisions": [{"issue": 1, "action": "needs-split", "priority": "p1"},
+                                                     {"issue": 2, "action": "ready", "priority": "p0"}]}
+        tasks = {"T-1": {"id": "T-1", "issue": 1}, "T-2": {"id": "T-2", "issue": 2}}
+        cond, _, agent = make({1: set(), 2: set()}, tasks,
+                               {"product-owner": [(decisions, False)],
+                                "lead-dev": [({"status": "done", "subtasks": []}, False)],
+                                "reviewer": [(MERGE, False)] * 2})
+        cond.run()
+        self.assertEqual(roles(agent)[:3], ["product-owner", "lead-dev", "test-writer"])
+
+    def test_status_names_split_as_next_before_ready_work(self):
+        import contextlib
+        import io
+        tasks = {"T-1": {"id": "T-1", "issue": 1}, "T-2": {"id": "T-2", "issue": 2}}
+        cond, *_ = make({1: {c.READY}, 2: {c.SPLIT}}, tasks, {})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            c.status(cond)
+        self.assertIn("Next: split #2", out.getvalue())
+
     def test_split_labels_the_subtasks_and_makes_an_epic(self):
         tasks = {"T-1": {"id": "T-1", "issue": 1}}
         cond, gh, agent = make({1: {c.SPLIT, "p0"}, 2: {c.EPIC}, 3: {c.EPIC}}, tasks,
@@ -444,6 +477,55 @@ class IsolationTests(unittest.TestCase):
     def test_agents_run_with_auto_memory_off(self):
         import conductor_io
         self.assertEqual(conductor_io.AGENT_ENV["CLAUDE_CODE_DISABLE_AUTO_MEMORY"], "1")
+
+
+class LeanCtxTests(unittest.TestCase):
+    HOOK = Path(__file__).resolve().parents[1] / "lean-ctx-hook.sh"
+    AGENTS = Path(__file__).resolve().parents[3] / ".claude" / "agents"
+
+    def test_auto_uses_lean_ctx_only_when_installed(self):
+        import conductor_io
+        self.assertTrue(conductor_io.lean_ctx_enabled("auto", "/usr/bin/lean-ctx"))
+        self.assertFalse(conductor_io.lean_ctx_enabled("auto", None))
+        self.assertFalse(conductor_io.lean_ctx_enabled("off", "/usr/bin/lean-ctx"))
+
+    def test_on_without_lean_ctx_is_an_error(self):
+        import conductor_io
+        with self.assertRaises(SystemExit):
+            conductor_io.lean_ctx_enabled("on", None)
+
+    def test_agents_get_the_switch_only_when_enabled(self):
+        import conductor_io
+        on, off = conductor_io.agent_env(True), conductor_io.agent_env(False)
+        self.assertEqual(on["CONDUCTOR_LEAN_CTX"], "1")
+        self.assertNotIn("CONDUCTOR_LEAN_CTX", off)
+        self.assertEqual(off, conductor_io.AGENT_ENV)
+        self.assertEqual(on["CLAUDE_CODE_DISABLE_AUTO_MEMORY"], "1")
+
+    def run_hook(self, env: dict) -> subprocess.CompletedProcess:
+        return subprocess.run(["/bin/sh", str(self.HOOK)], input='{"tool_name": "Bash"}', capture_output=True,
+                              text=True, env=env, check=False)
+
+    def test_hook_does_nothing_outside_the_conductor(self):
+        result = self.run_hook({"PATH": os.environ["PATH"]})
+        self.assertEqual((result.returncode, result.stdout), (0, ""))
+
+    def test_hook_hands_the_tool_call_to_lean_ctx_under_the_conductor(self):
+        with tempfile.TemporaryDirectory() as bin_dir:
+            fake = Path(bin_dir) / "lean-ctx"
+            fake.write_text('#!/bin/sh\necho "args: $*"\ncat\n')
+            fake.chmod(0o755)
+            result = self.run_hook({"PATH": f"{bin_dir}:{os.environ['PATH']}", "CONDUCTOR_LEAN_CTX": "1"})
+        self.assertEqual(result.stdout, 'args: hook rewrite\n{"tool_name": "Bash"}')
+
+    def test_hook_does_nothing_when_lean_ctx_is_missing(self):
+        result = self.run_hook({"PATH": "/nonexistent", "CONDUCTOR_LEAN_CTX": "1"})
+        self.assertEqual((result.returncode, result.stdout), (0, ""))
+
+    def test_every_agent_runs_the_hook_on_bash(self):
+        for agent in sorted(self.AGENTS.glob("*.md")):
+            with self.subTest(agent=agent.name):
+                self.assertIn('.github/scripts/lean-ctx-hook.sh"', agent.read_text())
 
 
 class ProgressTests(unittest.TestCase):

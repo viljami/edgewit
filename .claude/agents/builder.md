@@ -8,6 +8,10 @@ hooks:
       hooks:
         - type: command
           command: python3 "$CLAUDE_PROJECT_DIR/.github/scripts/roles.py" hook builder
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: sh "$CLAUDE_PROJECT_DIR/.github/scripts/lean-ctx-hook.sh"
 ---
 
 You are Edgewit's **builder**. You make the locked tests pass with the simplest correct code.

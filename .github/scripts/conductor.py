@@ -18,6 +18,7 @@ import argparse
 import fnmatch
 import os
 import re
+import shutil
 import signal
 import sys
 import time
@@ -150,12 +151,14 @@ class Conductor:
                 issues = self.gh.open_issues()
                 tasks = self.git.tasks()
                 self.log_queue(issues, tasks)
+                # Planning before building: what triage or a `too-big` stop sends to the lead dev is split
+                # right away, so its subtasks compete for the next build by priority with the rest.
                 if inbox := [i for i in self.inbox(issues) if i["number"] not in self.triaged]:
                     self.triage(inbox)
-                elif item := self.next_ready(issues, tasks):
-                    self.build(*item)
                 elif split := self.next_split(issues):
                     self.split(split, tasks)
+                elif item := self.next_ready(issues, tasks):
+                    self.build(*item)
                 else:
                     break
         except OutOfTokens as err:
@@ -576,9 +579,15 @@ def status(conductor: Conductor) -> None:
         for i in sorted(group, key=priority_rank):
             task = task_for_issue(tasks, i["number"])
             print(f"  #{i['number']} {i['title']}" + (f"  [{task['path']}]" if task else ""))
-    item = conductor.next_ready(issues, tasks) if not conductor.inbox(issues) else None
-    print("Next:", "triage the inbox" if conductor.inbox(issues) else
-          f"build #{item[0]['number']}" if item else "split" if conductor.next_split(issues) else "nothing; ask the human")
+    if conductor.inbox(issues):
+        upcoming = "triage the inbox"
+    elif split := conductor.next_split(issues):
+        upcoming = f"split #{split['number']}"
+    elif item := conductor.next_ready(issues, tasks):
+        upcoming = f"build #{item[0]['number']}"
+    else:
+        upcoming = "nothing; ask the human"
+    print("Next:", upcoming)
 
 
 def setup(conductor: Conductor, done: list[str]) -> None:
@@ -630,8 +639,12 @@ def main() -> None:
     conductor_io.LOG_FILE = home / "logs" / "conductor.log"
     git = Git(ROOT, home / "worktrees")
     budget = Budget(getattr(args, "max_items", 0), getattr(args, "max_usd", 0.0))
-    conductor = Conductor(GitHub(repo_slug(git)), git, Claude(home / "logs"), budget, human_from_codeowners())
+    lean_ctx = conductor_io.lean_ctx_enabled(os.environ.get("CONDUCTOR_LEAN_CTX", "auto"), shutil.which("lean-ctx"))
+    agent = Claude(home / "logs", lean_ctx=lean_ctx)
+    conductor = Conductor(GitHub(repo_slug(git)), git, agent, budget, human_from_codeowners())
     if args.command == "run":
+        log("lean-ctx: on, agents' shell output is compressed" if lean_ctx
+            else "lean-ctx: off (install it to compress agents' shell output, see docs/workflow.md)")
         signal.signal(signal.SIGINT, conductor.request_stop)
         signal.signal(signal.SIGTERM, conductor.request_stop)
         conductor.run()

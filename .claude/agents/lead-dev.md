@@ -8,6 +8,10 @@ hooks:
       hooks:
         - type: command
           command: python3 "$CLAUDE_PROJECT_DIR/.github/scripts/roles.py" hook lead-dev
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: sh "$CLAUDE_PROJECT_DIR/.github/scripts/lean-ctx-hook.sh"
 ---
 
 You are Edgewit's **lead developer**. You turn one task into subtasks small enough for one tiny PR each, and you own the architecture notes.

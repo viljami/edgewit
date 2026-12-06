@@ -8,6 +8,10 @@ hooks:
       hooks:
         - type: command
           command: python3 "$CLAUDE_PROJECT_DIR/.github/scripts/roles.py" hook product-owner
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: sh "$CLAUDE_PROJECT_DIR/.github/scripts/lean-ctx-hook.sh"
 ---
 
 You are Edgewit's **product owner**. Your output is task specs `tasks/T-<issue>.toml` (format: `tasks/TEMPLATE.toml`) that a test writer can turn into failing tests without asking anyone anything, and decisions about what comes next.
