@@ -50,17 +50,31 @@ async fn t086_ac1_status_and_reason(#[case] kind: ErrorKind, #[case] expected: S
     assert_eq!(body["error"]["reason"], reason.as_str());
 }
 
-#[rstest]
-#[case::not_found(ErrorKind::IndexNotFoundException, "index_not_found_exception")]
-#[case::already_exists(
-    ErrorKind::ResourceAlreadyExistsException,
-    "resource_already_exists_exception"
-)]
-#[case::io(ErrorKind::IoException, "i_o_exception")]
+// One test for the whole mapping, not one case per kind: AC2 is a single criterion over every kind, and per-kind
+// cases for the kinds that already render correctly would pass before the change.
 #[tokio::test]
-async fn t086_ac2_error_type(#[case] kind: ErrorKind, #[case] expected: &str) {
-    let (_, body) = rendered(index_error(kind)).await;
+async fn t086_ac2_error_type() {
+    let kinds = [
+        ErrorKind::IndexNotFoundException,
+        ErrorKind::ResourceAlreadyExistsException,
+        ErrorKind::IoException,
+    ];
+    let mut types = Vec::new();
+    for kind in kinds {
+        let (_, body) = rendered(index_error(kind)).await;
+        types.push((
+            body["error"]["type"].clone(),
+            body["error"]["root_cause"][0]["type"].clone(),
+        ));
+    }
 
-    assert_eq!(body["error"]["type"], expected);
-    assert_eq!(body["error"]["root_cause"][0]["type"], expected);
+    let expected: Vec<(Value, Value)> = [
+        "index_not_found_exception",
+        "resource_already_exists_exception",
+        "i_o_exception",
+    ]
+    .into_iter()
+    .map(|name| (Value::from(name), Value::from(name)))
+    .collect();
+    assert_eq!(types, expected);
 }
