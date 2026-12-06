@@ -1,0 +1,95 @@
+# Task from issue #82 (reviewer spin-off on PR #81). Test-only: two hand-written HTTP/1.1 response readers live in
+# the Edgewit e2e suite, and errors.rs reads with no timeout, so a keep-alive regression hangs CI instead of failing.
+
+id = "T-82"
+issue = 82
+title = "Share one raw-socket HTTP/1.1 helper with a timeout across the e2e suites"
+kind = "tests"
+parent = ""
+depends_on = []
+source = "#82"
+spec_refs = [
+  "spec §7 Code and test rules (test layers: Edgewit e2e in crates/edgewit-e2e/tests/edgewit; one module per file, 500 lines or fewer)",
+  "spec §9 M1 (HTTP/1.1 + h2c; OpenSearch error shape): the behavior the moved tests pin",
+  "CLAUDE.md Style: shared code is not copied (DRY)",
+]
+opensearch_refs = [
+] # test infrastructure only; no endpoint behavior changes, so no OpenSearch reference applies
+
+goal = """
+The Edgewit e2e suite has two hand-written HTTP/1.1 response readers: `read_response` in
+crates/edgewit-e2e/tests/edgewit/root.rs (Content-Length and chunked, callers wrap it in `tokio::time::timeout`) and
+`send_raw` / `parse_raw_response` in crates/edgewit-e2e/tests/edgewit/errors.rs (reads to EOF with no timeout,
+relying on `Connection: close`). If the server ever ignores `Connection: close`, the errors.rs tests hang until the
+CI job is killed instead of failing with a clear message. More raw-socket tests will follow. This task moves raw
+HTTP/1.1 exchange into one shared helper module, crates/edgewit-e2e/tests/common/raw_http.rs, that reads one
+response (status, headers, body) with a bounded wait and supports Content-Length, chunked and close-delimited
+bodies, and makes root.rs and errors.rs use it. The tests' assertions stay the same; they must stay green.
+"""
+
+out_of_scope = [
+  "Any change to shipped code (crates/edgewit, crates/edgewit-core). If a moved test fails, stop with `status: blocked` and file an inbox issue with the evidence; do not weaken the test.",
+  "Changing what any existing test asserts (status codes, bodies, headers, test names). Only how bytes are sent and read changes.",
+  "`f1_half_sent_request_is_closed` in root.rs: it deliberately reads to EOF to detect that the server closes the connection; it may keep its own `read_to_end` under its own 40 s timeout.",
+  "The h2c tests in edgewit/health.rs: they use the `h2` crate, not a raw HTTP/1.1 reader.",
+  "A new crate under crates/: the helper is a test module included with `#[path]` like common/response.rs; a crates/edgewit-testkit-* crate only if a second package needs it.",
+  "Using the helper from the compat suite: allowed (it lives in common/) but no compat test is required to change.",
+]
+
+interfaces = [
+  "New file crates/edgewit-e2e/tests/common/raw_http.rs, declared in crates/edgewit-e2e/tests/edgewit/main.rs as `#[path = \"../common/raw_http.rs\"] mod raw_http;` (as response.rs and snapshot.rs are).",
+  "It provides at least: a `RawResponse` (status: u16, headers as lowercased name + trimmed value pairs, body bytes after de-chunking) with a `header(name)` lookup; a function that reads exactly one response from a buffered TCP reader, so a keep-alive connection can read a second one; and a `send_raw`-style function that connects to `authority()`, writes the given request bytes unchanged and returns the parsed response. Exact names and signatures are the test writer's call.",
+  "Body framing, in HTTP/1.1 order: `Transfer-Encoding: chunked` → read chunks until the 0-size chunk and its trailing CRLF; else `Content-Length: N` → read exactly N bytes; else read until EOF. A response to HEAD has no body whatever its headers say (the caller says the request was HEAD, or the helper derives it from the request line).",
+  "Every read in the helper is bounded: the whole exchange (connect, write, read one response) panics with a message naming the request line if it takes longer than 10 s (the bound root.rs already uses). No caller has to remember to wrap it.",
+  "`authority()` moves with the helper (or the helper imports it); root.rs and errors.rs no longer define their own reader or parser.",
+]
+
+builder_notes = [
+  "No builder step: kind = tests (test writer, then reviewer). No version bump.",
+  "All ACs have already_holds = true: the server behavior exists; the tests must pass. There is no red check for kind = tests.",
+  "AC4's self-test needs a peer that keeps the connection open: a `tokio::net::TcpListener` on 127.0.0.1:0 inside the test that answers with a fixed response and never closes. It does not need the Edgewit image. Put AC3 and AC4 tests in a new crates/edgewit-e2e/tests/edgewit/raw_http.rs (a test module of the Edgewit e2e binary, not inside the shared helper file), so they run with that suite.",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "the Edgewit e2e suite after this task"
+when = "searching crates/edgewit-e2e/tests/edgewit for hand-written response parsing"
+then = "root.rs and errors.rs define no response reader or parser of their own (no `fn read_response`, `fn parse_raw_response` or `fn send_raw` outside crates/edgewit-e2e/tests/common/raw_http.rs), and the only `read_to_end` left in tests/edgewit is the one in `f1_half_sent_request_is_closed`"
+check = "! grep -rnE 'fn (read_response|parse_raw_response|send_raw)\\b' crates/edgewit-e2e/tests/edgewit && grep -nE 'fn ' crates/edgewit-e2e/tests/common/raw_http.rs && [ \"$(grep -rn 'read_to_end' crates/edgewit-e2e/tests/edgewit | wc -l)\" -le 1 ]"
+already_holds = true
+
+[[acceptance]]
+id = "AC2"
+given = "the Edgewit image under test and the shared helper"
+when = "running the existing raw-socket tests: `t001_ac4_http1_keep_alive_serves_two_requests_on_one_connection` (two `GET /` on one keep-alive connection), `t017_ac2_raw_quote_and_backslash_are_echoed_as_received` and `t017_ac3_head_unknown_route_is_400_without_body`"
+then = "all three pass with their current assertions unchanged (two `HTTP/1.1 200` on one connection; 400 with the exact spec §5 error body echoing `/a\"b\\c`; HEAD 400 with a JSON content type and an empty body), now reading through the shared helper"
+check = "cargo test -p edgewit-e2e --test edgewit -- t001_ac4_ t017_ac2_ t017_ac3_"
+already_holds = true
+
+[[acceptance]]
+id = "AC3"
+given = "an in-test TCP listener on 127.0.0.1:0 that answers each case with fixed bytes: (a) `Content-Length: 5` and body `hello`, then a second response on the same connection; (b) `Transfer-Encoding: chunked` with chunks `hel` and `lo` (one chunk header carrying an extension `;x=1`); (c) no length header, body `hello`, then the peer closes"
+when = "the helper reads the response(s)"
+then = "(a) status and body `hello`, and the second response is read intact from the same connection; (b) body `hello` with the chunk framing removed; (c) body `hello` read up to EOF. Header names come back lowercased."
+check = "cargo test -p edgewit-e2e --test edgewit t082_ac3_"
+already_holds = true
+
+[[acceptance]]
+id = "AC4"
+given = "an in-test TCP listener that sends a response head with `Content-Length: 10`, then only 3 body bytes, and keeps the connection open without closing it"
+when = "the helper sends a request and reads the response"
+then = "the call panics within 12 s with a message containing `timed out` and the request line, instead of hanging (the test asserts the panic with `#[should_panic(expected = \"timed out\")]` or by catching the task's join error, and measures that it ended in under 12 s)"
+check = "cargo test -p edgewit-e2e --test edgewit t082_ac4_"
+already_holds = true
+
+[[acceptance]]
+id = "AC5"
+given = "the changed test files"
+when = "running the repo gates"
+then = "`make lint` passes (fmt, clippy pedantic with tests, no suppressions) and every file under crates/edgewit-e2e/tests is 500 lines or fewer"
+check = "make lint"
+already_holds = true
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 5
