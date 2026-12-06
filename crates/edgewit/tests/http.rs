@@ -61,11 +61,12 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
     let listed: BTreeSet<&str> = paths.keys().map(String::as_str).collect();
     assert_eq!(
         listed,
-        BTreeSet::from(["/", "/_cluster/health", OPENAPI_PATH, DOCS_PATH])
+        BTreeSet::from(["/", "/_cluster/health", "/{index}", OPENAPI_PATH, DOCS_PATH])
     );
     for (path, expected) in [
         ("/", &["get", "head"][..]),
         ("/_cluster/health", &["get"][..]),
+        ("/{index}", &["get", "put"][..]),
         (OPENAPI_PATH, &["get"][..]),
         (DOCS_PATH, &["get"][..]),
     ] {

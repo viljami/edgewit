@@ -2,6 +2,8 @@
 //!
 //! Snapshots here characterize Edgewit's own behavior that the tests already asserted before they used insta.
 
+#[path = "../common/index.rs"]
+mod index;
 #[path = "../common/response.rs"]
 mod response;
 #[path = "../common/snapshot.rs"]
@@ -11,6 +13,7 @@ mod config;
 mod container;
 mod errors;
 mod health;
+mod indices;
 mod openapi;
 mod root;
 mod shutdown;

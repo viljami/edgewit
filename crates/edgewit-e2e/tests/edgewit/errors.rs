@@ -43,7 +43,8 @@ async fn assert_error(response: Response, status: u16, expected: &Value) {
 
 #[rstest]
 #[case::t001_ac13_get_unknown_route(Method::GET, "/_nope/_nope/_nope/_nope")]
-#[case::t001_ac14_index_route_with_query(Method::GET, "/logs?pretty")]
+// `/logs` itself is an index route since T-50; one more segment keeps it unknown.
+#[case::t001_ac14_index_route_with_query(Method::GET, "/logs/_nope?pretty")]
 #[case::t001_ac14_post_unknown_route(Method::POST, "/_nope/_nope/_nope/_nope")]
 #[tokio::test]
 async fn t001_unknown_route_is_structured_400_with_uri_and_method(
