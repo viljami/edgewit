@@ -42,6 +42,7 @@ out_of_scope = [
   "Hiding values of known keys: auth.token_file and auth.basic_username are not secrets.",
   "Redacting the value when a known table key has the wrong type (for example `auth = \"x\"`).",
   "Logging (T-006).",
+  "The `secrets` crate (issue #25 comment, 2026-12-04). It keeps a secret in locked, guarded memory (libsodium mlock/mprotect). This task never holds the token: the value that leaks is text inside a toml/serde error, which no wrapper type can reach, and Edgewit does not read the token until M7 (auth). The product owner proposes it for M7's token storage (triage note on #25); adding it is a shipped C dependency, so the human decides that there.",
 ]
 
 [[acceptance]]
@@ -67,6 +68,7 @@ given = "no config file; env EDGEWIT_DATA_DIR=/tmp/x, EDGEWIT_AUTH__TOKEN=test-s
 when = "config::load([], env)"
 then = "Err; the message contains \"EDGEWIT_AUTH__TOKEN\" and does NOT contain \"test-secret-value\""
 check = "cargo test -p edgewit --lib config::tests::t025_ac3_"
+already_holds = true # env.rs already reports "unknown environment variable: <name>" without the value (T-26)
 
 [[acceptance]]
 id = "AC4"
@@ -74,6 +76,7 @@ given = "a config file with `data_dir = \"/tmp/x\"` and `[auth]` `enabled = \"ye
 when = "config::load([\"--config\", path], [])"
 then = "Err; the message still contains auth.enabled and \"yes\" (known keys keep naming the rejected value, spec §6)"
 check = "cargo test -p edgewit --lib config::tests::t025_ac4_"
+already_holds = true # invalid() already appends ` = <value>` for known keys (T-005 AC20)
 
 [budget]
 max_builder_iterations = 3
