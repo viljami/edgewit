@@ -1,0 +1,73 @@
+//! Multi-target resolution (ADR 0005, T-51): the glob matcher and `Catalog::resolve`.
+
+use rstest::{fixture, rstest};
+use tempfile::TempDir;
+
+use super::{Catalog, IndexMeta, glob_matches};
+use crate::error::ErrorKind;
+
+#[rstest]
+#[case::bare_star("*", "logs", true)]
+#[case::bare_star_matches_empty("*", "", true)]
+#[case::all("_all", "logs", true)]
+#[case::leading_star("*-a", "logs-a", true)]
+#[case::leading_star_miss("*-a", "logs-b", false)]
+#[case::trailing_star("logs-*", "logs-a", true)]
+#[case::trailing_star_miss("logs-*", "metrics-a", false)]
+#[case::trailing_star_matches_empty("logs-*", "logs-", true)]
+#[case::middle_star("lo*-a", "logs-a", true)]
+#[case::middle_star_miss("lo*-a", "logs-b", false)]
+#[case::several_stars("a*b*c", "axxbyyc", true)]
+#[case::several_stars_adjacent("a*b*c", "abc", true)]
+#[case::several_stars_wrong_order("a*b*c", "acb", false)]
+#[case::prefix_and_suffix_overlap("a*a", "a", false)]
+#[case::prefix_and_suffix_overlap_needs_two("a*a", "aa", true)]
+#[case::longer_prefix_overlap("ab*b", "ab", false)]
+#[case::middle_segment_consumed_before_suffix("*b*b", "ab", false)]
+#[case::middle_segment_then_suffix("*b*b", "abb", true)]
+#[case::no_star_exact("logs", "logs", true)]
+#[case::no_star_longer_name("logs", "logs-a", false)]
+fn glob_matches_star_runs(#[case] pattern: &str, #[case] name: &str, #[case] expected: bool) {
+    assert_eq!(
+        glob_matches(pattern, name),
+        expected,
+        "glob_matches({pattern:?}, {name:?})"
+    );
+}
+
+/// The catalog lives in the returned `TempDir`, so the directory must outlive the catalog.
+#[fixture]
+fn catalog_with_a_b_c() -> (TempDir, Catalog) {
+    let dir = tempfile::tempdir().expect("create temp data_dir");
+    let catalog = Catalog::open(dir.path()).expect("open catalog");
+    for name in ["c", "a", "b"] {
+        catalog
+            .create(IndexMeta::new(name).expect("new index meta"))
+            .expect("create index");
+    }
+    (dir, catalog)
+}
+
+#[rstest]
+#[case::all("_all", &["a", "b", "c"])]
+#[case::bare_star("*", &["a", "b", "c"])]
+#[case::glob_matching_nothing("zzz*", &[])]
+#[case::sorted_and_deduplicated("b,a,a*", &["a", "b"])]
+#[case::all_with_duplicates("c,_all", &["a", "b", "c"])]
+fn resolve_returns_sorted_unique_names(
+    catalog_with_a_b_c: (TempDir, Catalog),
+    #[case] expr: &str,
+    #[case] expected: &[&str],
+) {
+    let (_dir, catalog) = catalog_with_a_b_c;
+    assert_eq!(catalog.resolve(expr).expect("resolve"), expected);
+}
+
+#[rstest]
+fn resolve_reports_the_first_missing_concrete_name(catalog_with_a_b_c: (TempDir, Catalog)) {
+    let (_dir, catalog) = catalog_with_a_b_c;
+    let err = catalog.resolve("a,x,y").expect_err("x is missing");
+    assert_eq!(err.kind, ErrorKind::IndexNotFoundException);
+    assert_eq!(err.index.as_deref(), Some("x"));
+    assert_eq!(err.reason, "no such index [x]");
+}

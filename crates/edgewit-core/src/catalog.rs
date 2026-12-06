@@ -233,3 +233,6 @@ fn commit(dir: &Path, indices: &Indices) -> io::Result<()> {
     fs::rename(&tmp, dir.join(CATALOG_FILE))?;
     File::open(dir)?.sync_all()
 }
+
+#[cfg(test)]
+mod tests;
