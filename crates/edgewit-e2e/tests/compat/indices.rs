@@ -177,6 +177,7 @@ async fn t040_ac12_head_reports_whether_targets_exist() {
         "{p}-a,{p}-missing",
         "{p}-*",
         "{p}-zzz*",
+        "_all",
     ] {
         let response = head(&format!("/{}", expression.replace("{p}", &prefix))).await;
         let status = response.status();
@@ -193,6 +194,7 @@ async fn t040_ac12_head_reports_whether_targets_exist() {
             ("{p}-a,{p}-missing", 404, 0),
             ("{p}-*", 200, 0),
             ("{p}-zzz*", 200, 0),
+            ("_all", 200, 0),
         ],
         "(expression, status, body length)"
     );
