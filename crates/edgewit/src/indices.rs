@@ -1,4 +1,4 @@
-//! `PUT /{index}` and `GET /{index}` for one exact name (ADR 0005).
+//! `PUT /{index}` for one exact name and `GET /{index}` for a multi-target expression (ADR 0005).
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/>
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/get-index/>
 
@@ -57,12 +57,12 @@ pub async fn create(
 ///
 /// # Errors
 ///
-/// A 400 for an unrecognized parameter or a non-boolean `?pretty`; a 404 when the index does not exist.
+/// A 400 for an unrecognized parameter or a non-boolean `?pretty`; a 404 when a concrete name does not exist.
 #[utoipa::path(
     get,
     path = "/{index}",
-    params(("index" = String, Path, description = "The name of the index.")),
-    responses((status = 200, description = "The index's aliases, mappings and settings.", content_type = "application/json"))
+    params(("index" = String, Path, description = "A comma list of index names, `*` wildcards or `_all`.")),
+    responses((status = 200, description = "The indices' aliases, mappings and settings.", content_type = "application/json"))
 )]
 pub async fn get(
     State(catalog): State<Arc<Catalog>>,
@@ -76,14 +76,19 @@ pub async fn get(
 
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
-    let meta = blocking(move || {
-        catalog
-            .get(&index)
-            .ok_or_else(|| IndexError::not_found(&index))
+    let indices = blocking(move || {
+        let names = catalog.resolve(&index)?;
+        Ok(names
+            .iter()
+            .filter_map(|name| catalog.get(name))
+            .collect::<Vec<_>>())
     })
     .await?;
 
-    let body = Map::from_iter([(meta.name.clone(), edgewit_core::render::index(&meta))]);
+    let body: Map<_, _> = indices
+        .iter()
+        .map(|meta| (meta.name.clone(), edgewit_core::render::index(meta)))
+        .collect();
     Ok(render::json(&body.into(), pretty))
 }
 
