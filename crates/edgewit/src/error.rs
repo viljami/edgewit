@@ -53,8 +53,8 @@ impl IntoResponse for OpenSearchError {
     }
 }
 
-/// ADR 0005 maps every kind but `index_not_found_exception` to 400. A failed commit is the server's fault, not the
-/// client's, so Edgewit answers it with 500 (a deliberate improvement on OpenSearch, decided by the human).
+/// Statuses follow OpenSearch (ADR 0005): `i_o_exception` is 500, as OpenSearch answers any exception it does not
+/// classify, such as `java.io.IOException`. No `_` arm, so a new kind does not compile until it gets a status.
 impl From<IndexError> for OpenSearchError {
     fn from(error: IndexError) -> Self {
         let status = match error.kind {
