@@ -11,7 +11,7 @@ if [ "$(id -u)" = "0" ]; then
   data_dir="${EDGEWIT_DATA_DIR:-/data}"
   mkdir -p "$data_dir"
   chown edgewit:edgewit "$data_dir"
-  exec runuser -u edgewit -- "$@"
+  exec setpriv --reuid=edgewit --regid=edgewit --init-groups -- "$@"
 fi
 
 exec "$@"

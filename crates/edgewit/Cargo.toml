@@ -21,13 +21,20 @@ axum = { version = "0.8.9", default-features = false, features = [
 edgewit-core = { path = "../edgewit-core" }
 hyper-util = { version = "0.1.21", features = [
     "server-auto",
+    "server-graceful",
     "service",
     "tokio",
 ] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1"
 serde_path_to_error = "0.1.20"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net"] }
+tokio = { version = "1", features = [
+    "rt-multi-thread",
+    "macros",
+    "net",
+    "signal",
+    "time",
+] }
 toml = "1.2.3"
 utoipa = "6"
 utoipa-axum = "0.3"

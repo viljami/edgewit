@@ -9,6 +9,7 @@ pub mod openapi;
 pub mod params;
 pub mod render;
 mod serve;
+pub mod shutdown;
 
 pub use serve::serve;
 
