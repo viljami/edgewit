@@ -1,0 +1,69 @@
+# From #86 (filed by the builder on PR #85). Decision by the human; the PO checked it against OpenSearch 3.10.1.
+# Finding: the 500 is not a divergence. OpenSearch answers any exception it does not classify (java.io.IOException
+# included) with 500 (ExceptionsHelper.status), and names it by underscore-casing the class name:
+# "IOException" -> "i_o_exception" (OpenSearchException.getExceptionName). Edgewit currently says "io_exception".
+
+id = "T-86"
+issue = 86
+title = "A failed catalog commit answers 500 i_o_exception, like OpenSearch"
+kind = "feature"
+parent = ""
+depends_on = ["T-49"]
+source = "#86"
+spec_refs = [
+  "spec §1 OpenSearch is the source of truth (status codes and error type values)",
+  "spec §3 D2 (a change is acknowledged only after it is committed)",
+  "spec §5 error shape",
+]
+opensearch_refs = [
+  "https://github.com/opensearch-project/OpenSearch/blob/3.10.1/libs/core/src/main/java/org/opensearch/ExceptionsHelper.java", # status(): unclassified exceptions -> 500
+  "https://github.com/opensearch-project/OpenSearch/blob/3.10.1/libs/core/src/main/java/org/opensearch/OpenSearchException.java", # getExceptionName(): toUnderscoreCase("IOException") = "i_o_exception"
+]
+
+goal = """
+When the catalog cannot commit a change to disk, the client must learn that the server failed, not that its request
+was wrong. Edgewit answers 500 with `error.type = "i_o_exception"`, which is what OpenSearch itself answers for a
+`java.io.IOException`. The other index error kinds keep ADR 0005's mapping: `index_not_found_exception` is 404 and
+`resource_already_exists_exception` is 400. A test pins the status and type of every kind, so a new kind cannot
+quietly fall into the wrong status.
+"""
+
+interfaces = [
+  "edgewit-core `error`: `ErrorKind::IoException.as_str()` returns \"i_o_exception\" (was \"io_exception\"). The variant name stays.",
+  "crates/edgewit `error`: `impl From<IndexError> for OpenSearchError` keeps its exhaustive match (404 / 500 / 400). Its comment must say this matches OpenSearch, not that it is a divergence.",
+]
+
+prerequisites = [
+  "[lead-dev] ADR 0005, Decision > Errors: list `i_o_exception` among the kinds and say `edgewit` maps it to 500 (OpenSearch's status for an unclassified exception such as java.io.IOException); 404 for `index_not_found_exception`, 400 for the rest.",
+]
+
+review_focus = [
+  "The match in From<IndexError> stays exhaustive (no `_ =>` arm), so a new ErrorKind fails to compile until it gets a status.",
+  "No spec §1 divergence entry is added: this is OpenSearch's own behavior.",
+]
+
+out_of_scope = [
+  "Producing a real disk failure over HTTP (no index routes until T-50; a full-disk e2e test is not planned).",
+  "`error.index` and `index_uuid` in the body (T-50).",
+  "Error kinds added by later tasks (T-52, T-58, ...): each of those tasks pins its own kind's status.",
+  "Retry or recovery after a failed commit.",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "an IndexError of each kind: IndexNotFoundException, ResourceAlreadyExistsException, IoException (reason \"disk full\")"
+when = "it is converted to OpenSearchError and rendered as a response"
+then = "status 404, 400 and 500 in that order; the body's `status` field equals the HTTP status; `error.reason` equals the IndexError's reason"
+check = "cargo test -p edgewit --test errors t086_ac1_"
+already_holds = true
+
+[[acceptance]]
+id = "AC2"
+given = "an IndexError of each kind, as in AC1"
+when = "it is converted to OpenSearchError and rendered as a response"
+then = "`error.type` and `error.root_cause[0].type` are \"index_not_found_exception\", \"resource_already_exists_exception\" and \"i_o_exception\""
+check = "cargo test -p edgewit --test errors t086_ac2_"
+
+[budget]
+max_builder_iterations = 2
+max_files_changed = 4 # core error.rs, edgewit error.rs, tests/errors.rs, ADR 0005
