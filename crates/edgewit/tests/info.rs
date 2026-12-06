@@ -48,8 +48,6 @@ async fn ac1_get_root_returns_opensearch_cluster_info(server: TestServer) {
         ".version.build_hash" => any_string(),
         ".version.build_date" => any_string(),
         ".version.lucene_version" => any_string(),
-        ".version.minimum_wire_compatibility_version" => any_string(),
-        ".version.minimum_index_compatibility_version" => any_string(),
     }, @r#"
     {
       "cluster_name": "edgewit",
@@ -63,10 +61,46 @@ async fn ac1_get_root_returns_opensearch_cluster_info(server: TestServer) {
         "build_type": "[string]",
         "distribution": "opensearch",
         "lucene_version": "[string]",
-        "minimum_index_compatibility_version": "[string]",
-        "minimum_wire_compatibility_version": "[string]",
+        "minimum_index_compatibility_version": "2.0.0",
+        "minimum_wire_compatibility_version": "2.19.0",
         "number": "3.10.1"
       }
+    }
+    "#);
+}
+
+/// OpenSearch 3.10.1's values, as the oracle reports them (spec §1, T-43 AC1).
+#[rstest]
+#[tokio::test]
+async fn t43_ac2_get_root_reports_reference_compatibility_versions(server: TestServer) {
+    let response = server.get("/").await;
+
+    assert_eq!(response.status_code(), StatusCode::OK);
+    let body: Value = response.json();
+    assert_eq!(
+        body["version"]["minimum_wire_compatibility_version"],
+        "2.19.0"
+    );
+    assert_eq!(
+        body["version"]["minimum_index_compatibility_version"],
+        "2.0.0"
+    );
+    assert_json_snapshot!(body["version"], {
+        ".build_type" => any_string(),
+        ".build_hash" => any_string(),
+        ".build_date" => any_string(),
+        ".lucene_version" => any_string(),
+    }, @r#"
+    {
+      "build_date": "[string]",
+      "build_hash": "[string]",
+      "build_snapshot": false,
+      "build_type": "[string]",
+      "distribution": "opensearch",
+      "lucene_version": "[string]",
+      "minimum_index_compatibility_version": "2.0.0",
+      "minimum_wire_compatibility_version": "2.19.0",
+      "number": "3.10.1"
     }
     "#);
 }
