@@ -1,0 +1,76 @@
+# Spin-off from the PR #44 review. Unblocked by the human in #46: PR #93 allows test helper crates
+# (crates/edgewit-testkit-*) with their own [dependencies]. Test-only move; no production code changes.
+
+id = "T-46"
+issue = 46
+title = "One shared snapshot redaction helper in crates/edgewit-testkit-snapshot"
+kind = "tests"
+parent = ""
+depends_on = []
+source = "#46"
+spec_refs = [
+  "spec §7 Code and test rules (workspace crates, test-only helper crates)",
+  "spec §7 test layers (integration, compat e2e, Edgewit e2e)",
+]
+opensearch_refs = [] # Test tooling only; no OpenSearch behavior changes.
+
+goal = """
+Two helpers do the same snapshot redaction: `redacting` in crates/edgewit-e2e/tests/common/snapshot.rs (replaces a
+scalar with its JSON type, e.g. "[string]") and `any_string` in crates/edgewit/tests/info.rs (asserts a string,
+replaces it with "[string]"). They were copied because insta was a dev-dependency nobody could share. PR #93 now
+allows test helper crates. Move `redacting` (and its private `json_type`) into a new helper crate
+`crates/edgewit-testkit-snapshot`, use it from both crates' tests, and delete both old copies. Every existing
+snapshot stays byte-for-byte the same, so the tests prove exactly what they proved before.
+"""
+
+prerequisites = []
+
+interfaces = [
+  "New crate crates/edgewit-testkit-snapshot (lib name edgewit_testkit_snapshot): manifest header copied from crates/edgewit-e2e/Cargo.toml (*.workspace = true, publish = false, [lints] workspace = true, one-line description); [dependencies] insta = { version = \"1\", features = [\"json\", \"redactions\"] }. Public API: `pub fn redacting(selectors: &[&str]) -> insta::Settings`, same behavior as today's tests/common/snapshot.rs version.",
+  "crates/edgewit-e2e and crates/edgewit list edgewit-testkit-snapshot = { path = \"../edgewit-testkit-snapshot\" } under [dev-dependencies] only.",
+  "crates/edgewit-e2e/tests/common/snapshot.rs is deleted (and its `mod snapshot` declarations); its callers (tests/compat/root.rs, tests/compat/health.rs, tests/edgewit/root.rs, tests/edgewit/indices.rs) import edgewit_testkit_snapshot::redacting.",
+  "crates/edgewit/tests/info.rs drops `any_string` and wraps its two assert_json_snapshot! calls in redacting(&[...]).bind(|| ...) with the same selectors.",
+]
+
+builder_notes = [
+  "No builder step: kind = tests. The test writer does the whole move (helper crates and dev-dependencies are test paths).",
+  "If an existing snapshot would change, stop: that means the helper's behavior changed. Do not re-record any snapshot.",
+]
+
+review_focus = [
+  "No inline snapshot text in info.rs and no .snap file changes in this PR (git diff shows only moved/rewritten helper code and imports).",
+  "edgewit and edgewit-e2e reach edgewit-testkit-snapshot only through [dev-dependencies].",
+  "A non-string value at an info.rs selector still fails the test (it renders as \"[bool]\"/\"[integer]\" and breaks the inline snapshot), so dropping any_string's assert loses nothing.",
+]
+
+out_of_scope = [
+  "Any other shared test helper (server fixtures, response helpers in tests/common): a separate spin-off if wanted.",
+  "Any change under crates/*/src or to any snapshot content.",
+  "Updating the rust-testing skill text ('shared settings helper in edgewit-e2e'): human-owned (.claude/), a note for the human.",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "the workspace on main"
+when = "searching all .rs files under crates/ for the redaction helper definitions"
+then = "exactly one definition remains: `pub fn redacting` in crates/edgewit-testkit-snapshot/src/lib.rs; no `fn any_string` and no crates/edgewit-e2e/tests/common/snapshot.rs exist"
+check = '''test "$(grep -rln --include=*.rs -E 'fn (redacting|any_string)\b' crates)" = "crates/edgewit-testkit-snapshot/src/lib.rs" && test ! -e crates/edgewit-e2e/tests/common/snapshot.rs'''
+
+[[acceptance]]
+id = "AC2"
+given = "the workspace on main"
+when = "listing dependency edges of the shipped crate edgewit and of edgewit-e2e"
+then = "edgewit-testkit-snapshot appears as a dev-dependency of both edgewit and edgewit-e2e, and never in edgewit's normal or build dependency tree"
+check = '''cargo tree -p edgewit -e normal,build | (! grep -q edgewit-testkit) && cargo tree -p edgewit -e dev --depth 1 | grep -q edgewit-testkit-snapshot && cargo tree -p edgewit-e2e -e dev --depth 1 | grep -q edgewit-testkit-snapshot'''
+
+[[acceptance]]
+id = "AC3"
+given = "the redaction helper has moved"
+when = "running the info integration tests and the e2e suites"
+then = "all pass with the inline snapshots in info.rs and every .snap file under crates/edgewit-e2e unchanged from main before this task"
+check = "cargo test -p edgewit --test info && cargo test -p edgewit-e2e --no-run   # plus make e2e AND make oracle, with INSTA_UPDATE=no"
+already_holds = true
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 10
