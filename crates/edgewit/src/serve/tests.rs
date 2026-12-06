@@ -1,3 +1,6 @@
+use std::sync::Arc;
+
+use edgewit_core::catalog::Catalog;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -9,7 +12,9 @@ use super::serve;
 async fn serve_answers_http1_requests_on_the_listener() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
-    tokio::spawn(serve(listener, crate::app(), std::future::pending()));
+    let data_dir = tempfile::tempdir().unwrap();
+    let catalog = Catalog::open(data_dir.path()).unwrap();
+    tokio::spawn(serve(listener, crate::app(Arc::new(catalog))));
 
     let mut stream = TcpStream::connect(addr).await.unwrap();
     stream
