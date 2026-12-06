@@ -173,6 +173,9 @@ class GitHub:
     def create_pr(self, branch: str, title: str, body: str) -> dict:
         return self.api("POST", "pulls", {"title": title, "head": branch, "base": "main", "body": body})
 
+    def pr(self, number: int) -> dict:
+        return self.api("GET", f"pulls/{number}")
+
     def pr_files(self, number: int) -> list[dict]:
         return self.api("GET", f"pulls/{number}/files?per_page=100", paginate=True)
 

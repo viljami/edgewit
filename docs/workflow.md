@@ -73,6 +73,8 @@ Every piece of work is a GitHub issue. Its **state** is its label; its **spec** 
 
 **Only the conductor changes labels, closes issues and merges.** The hook blocks agents from doing any of it.
 
+**A merged PR marks its issues done**, whoever merged it. After every merge into `main`, the `Issues on merge` workflow (`.github/workflows/issues-on-merge.yml`, running `conductor.py merged <PR>`) takes each issue the PR body closes (`Closes #N`, `Fixes #N`, `Resolves #N`), closes it, removes its `state:*` label, and closes its epic when that was the last open subtask. So a PR you merge by hand, such as a `high-risk` one or one over the size tripwire, ends the same way as one the conductor merged. Write `Closes #N` in your own PRs to get this.
+
 Issues fit parallel work: each task runs on its own branch (`task/<id>`) in its own worktree, the claim is a label, and new spec files never collide because they are named after their issue number. Today the conductor runs one item at a time; running several conductors in parallel needs only an atomic claim (an assignee check), not a new design.
 
 ### Spin-off issues
