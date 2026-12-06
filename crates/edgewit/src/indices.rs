@@ -72,9 +72,7 @@ pub async fn get(
 ) -> Result<Response, Response> {
     let path = uri.path();
 
-    if path.contains('%') || path.contains('\'') || path.contains('"') {
-        return Err(error::no_handler_sync(&Method::GET, &uri).into());
-    }
+    reject_path(&Method::GET, path)?;
 
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
@@ -89,11 +87,11 @@ pub async fn get(
     Ok(render::json(&body.into(), pretty))
 }
 
-/// Handles `GET /{index}`.
+/// Handles `HEAD /{index}`.
 ///
 /// # Errors
 ///
-/// A 400 for an unrecognized parameter or a non-boolean `?pretty`; a 404 when the index does not exist.
+/// A 400 for an unrecognized parameter; a 404 when the index does not exist.
 #[utoipa::path(
     head,
     path = "/{index}",
@@ -108,8 +106,11 @@ pub async fn head(
 ) -> Result<Response, Response> {
     let path = uri.path();
 
-    if path.contains('%') || path.contains('\'') || path.contains('"') {
-        return Err(error::no_handler_sync(&Method::HEAD, &uri).into());
+    reject_path(&Method::HEAD, path)
+        .map_err(|_| (StatusCode::BAD_REQUEST, Json("")).into_response())?;
+
+    if path.starts_with("/_") {
+        return Err((StatusCode::BAD_REQUEST, Json("")).into_response());
     }
 
     params::check(&uri, &query, &[])?;
@@ -123,7 +124,19 @@ pub async fn head(
     {
         Ok(Body::empty().into_response())
     } else {
-        Err((StatusCode::BAD_REQUEST, Json("")).into_response())
+        Err((StatusCode::NOT_FOUND, Json("")).into_response())
+    }
+}
+
+fn reject_path(method: &Method, path: &str) -> Result<(), Response> {
+    if path.contains('%') || path.contains('\'') || path.contains('"') {
+        Err(error::no_handler_sync(
+            method,
+            &Uri::builder().path_and_query(path).build().unwrap(),
+        )
+        .into())
+    } else {
+        Ok(())
     }
 }
 
