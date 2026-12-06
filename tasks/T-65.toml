@@ -1,0 +1,67 @@
+# Split from T-40 by the lead dev. Design: ADR 0005. AC ids and test prefixes are T-40's. Tests only: the durability
+# comes from T-49's atomic catalog commit; these tests prove it end to end.
+
+id = "T-65"
+issue = 65
+title = "Tests prove index metadata survives restart or kill -9"
+kind = "tests"
+parent = "T-40"
+depends_on = ["T-62", "T-63"]
+source = "#40"
+spec_refs = [
+  "spec §3 D2 (applied to index metadata)",
+  "spec §4 Index metadata is durable like documents (v0.6)",
+]
+opensearch_refs = []
+
+goal = """
+Prove the M2 durability promise from the outside: after a clean restart or a `kill -9` at a random moment, every
+acknowledged create, delete and mapping change is there, and no index is ever half created. Also lists the result of
+destructive deletes through `_cat/indices` (the listing half of T-40 AC19, which T-59 checked with GET).
+"""
+
+prerequisites = [
+  "[test-writer] Every test here starts its own container from EDGEWIT_IMAGE with its own named data volume, and removes both afterwards.",
+]
+
+review_focus = [
+  "A failure here is a durability bug: stop with test-suspect or open an inbox issue with the evidence; never weaken the test.",
+  "AC26 must record the in-flight operation and accept both its before and after state, and nothing else.",
+]
+
+out_of_scope = [
+  "Power-loss simulation beyond docker kill --signal KILL.",
+  "Documents (M3).",
+]
+
+[[acceptance]]
+id = "AC25"
+given = "an Edgewit container of its own with a named data volume; indices a (the AC1 mapping) and b were created, a got a field added via PUT /a/_mapping, b was deleted, c was created with refresh_interval 5s; the uuid and creation_date of a and c were recorded"
+when = "(1) docker stop + docker start; (2) separately, docker kill --signal KILL immediately after the last acknowledged response, then docker start"
+then = "in both cases, within 30 s GET / is 200; GET /a returns the full mapping including the added field, the same uuid and creation_date; GET /c shows refresh_interval \"5s\"; HEAD /b is 404; GET /_cat/indices?format=json lists exactly a and c"
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac25_"
+already_holds = true
+
+[[acceptance]]
+id = "AC26"
+given = "an Edgewit container of its own with a named data volume"
+when = '''20 iterations: a client loop sequentially creates crash-<iter>-<k> (k = 0, 1, ...) with a fixed 3-field mapping, adds a field via _mapping to every 2nd acknowledged index, and deletes every 3rd acknowledged index, recording each acknowledged operation and the one in flight; after a random delay of 50–1500 ms the container gets docker kill --signal KILL, then docker start'''
+then = '''after every restart, within 30 s GET / is 200 (startup never fails on leftovers) and:
+every acknowledged-created, not acknowledged-deleted index exists with exactly its acknowledged mapping;
+every acknowledged-deleted index returns 404;
+every index in GET /_cat/indices?format=json returns 200 on GET /{index} with a complete mapping (no partial index);
+the in-flight index, if present, has either its mapping before or after the in-flight operation'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac26_"
+already_holds = true
+
+[[acceptance]]
+id = "AC19"
+given = "an Edgewit container of its own (from EDGEWIT_IMAGE, own data volume) with indices a, b, c"
+when = "DELETE /_all, then GET /_cat/indices?format=json; recreate a, b, then DELETE /* and GET /_cat/indices?format=json"
+then = "both DELETEs 200 {\"acknowledged\":true}; both listings are []"
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac19_"
+already_holds = true
+
+[budget]
+max_builder_iterations = 2
+max_files_changed = 4

@@ -1,0 +1,62 @@
+# Split from T-40 by the lead dev. Design: ADR 0005. AC ids and test prefixes are T-40's.
+
+id = "T-59"
+issue = 59
+title = "DELETE /{index} durably deletes the resolved indices"
+kind = "feature"
+parent = "T-40"
+depends_on = ["T-57", "T-53"]
+source = "#40"
+spec_refs = [
+  "spec §4 Multi-target index paths (v0.6): wildcard and _all deletes allowed",
+  "spec §4 Index metadata is durable like documents (v0.6)",
+  "spec §5 table: DELETE /{index}",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/delete-index/",
+]
+
+goal = """
+`DELETE /{index}` removes every index the resolver returns in one catalog commit, then answers
+`{"acknowledged":true}`. A missing concrete name is 404 and deletes nothing; a wildcard or `_all` may delete
+everything, as with OpenSearch's default `action.destructive_requires_name: false`. A recreated name is a fresh index.
+"""
+
+interfaces = [
+  "crates/edgewit `indices`: a DELETE handler for `/{index}` (documented in OpenAPI). Query parameters: pretty, timeout, cluster_manager_timeout (accepted and ignored).",
+]
+
+prerequisites = [
+  "[test-writer] Update the expected path set of the OpenAPI path-set test (t001_ac25): \"/{index}\" now has exactly get, head, put, delete.",
+  "[test-writer] AC19 starts its own container from EDGEWIT_IMAGE with its own data volume; never DELETE /_all or /* against EDGEWIT_URL or the oracle.",
+]
+
+out_of_scope = [
+  "Deleting per-index data (M3), file-defined indices (M7).",
+]
+
+[[acceptance]]
+id = "AC17"
+given = "indices {p}-a, {p}-b, {p}-c exist; {p}-missing does not"
+when = "DELETE /{p}-a ; DELETE /{p}-b,{p}-missing ; DELETE /{p}-zzz* ; DELETE /{p}-missing ; DELETE /{p}-* "
+then = '''200 {"acknowledged":true} and HEAD /{p}-a is 404 ; 404 index_not_found_exception and {p}-b still exists ; 200 acknowledged ;
+404 index_not_found_exception ; 200 acknowledged and HEAD on {p}-b and {p}-c is 404'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac17_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC18"
+given = "index {name} was created with mapping M1, then deleted"
+when = "PUT /{name} with a different mapping M2, then GET /{name}"
+then = "200; the mapping is exactly M2 (nothing of M1 remains) and the uuid differs from the first index's uuid"
+check = "cargo test -p edgewit-e2e --test compat t040_ac18_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC19"
+given = "an Edgewit container of its own (from EDGEWIT_IMAGE, own data volume) with indices a, b, c"
+when = "DELETE /_all, then GET /a, /b, /c; recreate a, b, then DELETE /* and GET /a, /b"
+then = "both DELETEs 200 {\"acknowledged\":true}; every GET afterwards is 404 index_not_found_exception (T-61 lists via _cat; not needed here)"
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac19_"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 6

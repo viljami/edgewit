@@ -1,0 +1,79 @@
+# Split from T-40 by the lead dev. Design: ADR 0005. AC ids and test prefixes are T-40's (only the cases listed here).
+
+id = "T-50"
+issue = 50
+title = "PUT /{index} creates an empty index that GET /{index} returns"
+kind = "feature"
+parent = "T-40"
+depends_on = ["T-49"]
+source = "#40"
+spec_refs = [
+  "spec §1 OpenSearch is the source of truth",
+  "spec §4 Mappings are always explicit (default dynamic strict, visible default)",
+  "spec §5 table: PUT/GET /{index}",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/get-index/",
+]
+
+goal = """
+A client can create an index with `PUT /{index}` and read it back with `GET /{index}` for one exact name. The index
+has no fields yet (`mappings` = `{"dynamic":"strict"}`), OpenSearch's settings shape, and is committed to the catalog
+before the 200. Creating it twice gives OpenSearch's `resource_already_exists_exception`; a missing name gives 404
+`index_not_found_exception`. The request body is not read yet (T-52 validates it).
+"""
+
+interfaces = [
+  "crates/edgewit `indices` module: the PUT and GET handlers for `/{index}`, documented in the OpenAPI document.",
+  "Query parameters (ADR 0002): PUT /{index} accepts pretty, timeout, cluster_manager_timeout, wait_for_active_shards; GET /{index} accepts pretty only. Values are accepted and ignored (T-64 proves this).",
+  "edgewit-core: IndexMeta gains settings (`number_of_replicas`, default 1) and a mappings value whose rendering is `{\"dynamic\":\"strict\"}` for now; one core function renders an index as OpenSearch's GET body value (aliases {}, mappings, settings.index with string values: number_of_shards \"1\", number_of_replicas, provided_name, creation_date, uuid, version.created \"137317927\", replication.type \"DOCUMENT\").",
+  "OpenSearchError (crates/edgewit/src/error.rs) gains an optional `index` field rendered as `error.index` (and in root_cause[0]) when set.",
+  "uuid: 16 random bytes, URL-safe base64 without padding (22 chars), from crates.io crates only (e.g. getrandom + base64).",
+]
+
+prerequisites = [
+  "[test-writer] Update the expected path set of the existing OpenAPI path-set test (t001_ac25 in crates/edgewit/tests/http.rs): add \"/{index}\" with exactly get, put.",
+]
+
+review_focus = [
+  "Two concurrent PUTs of the same new name: exactly one 200, the other resource_already_exists_exception.",
+  "The 200 is sent only after the catalog commit returned.",
+]
+
+out_of_scope = [
+  "Reading the request body (T-52 settings, T-53 mappings). Until then any body is ignored.",
+  "Multi-target GET (T-51), HEAD (T-57), DELETE (T-59), name validation (T-58).",
+]
+
+[[acceptance]]
+id = "AC3"
+given = "an index {name} already exists"
+when = "PUT /{name} with no body"
+then = '''400, error.type = "resource_already_exists_exception", error.reason = "index [{name}/{uuid}] already exists" where {uuid} is the index's uuid from GET /{name}; error.index = "{name}"'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac3_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC6"
+given = "the Edgewit container is running (case (a) only; T-52 adds (b), (c))"
+when = "PUT /{name} with no body"
+then = '''200 {"acknowledged":true,"shards_acknowledged":true,"index":"{name}"}. GET /{name}: mappings = {"dynamic":"strict"}, aliases = {}, settings.index.number_of_replicas = "1" (OpenSearch's default), number_of_shards = "1"'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac6_"
+
+[[acceptance]]
+id = "AC10"
+given = "the Edgewit container is running and an index {name} exists"
+when = "GET /{name}"
+then = '''settings.index.version.created = "137317927" (the oracle's value for 3.10.1); provided_name = "{name}"; replication.type = "DOCUMENT"; uuid matches ^[A-Za-z0-9_-]{22}$; the uuid differs between two indices; creation_date (digits, within 60 s of now) does not change between two GETs'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac10_"
+
+[[acceptance]]
+id = "AC11"
+given = "the server under test is running; {p}-missing does not exist (single-name case only; T-51 adds multi-target)"
+when = "GET /{p}-missing"
+then = '''404, error.type = "index_not_found_exception", reason "no such index [{p}-missing]", error.index = "{p}-missing"'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac11_   # with make e2e AND make oracle"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 8

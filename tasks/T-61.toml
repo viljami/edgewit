@@ -1,0 +1,75 @@
+# Split from T-40 by the lead dev. Design: ADR 0005. AC ids and test prefixes are T-40's.
+
+id = "T-61"
+issue = 61
+title = "GET /_cat/indices lists indices as JSON"
+kind = "feature"
+parent = "T-40"
+depends_on = ["T-60"]
+source = "#40"
+spec_refs = [
+  "spec §5 table: GET /_cat/indices (?format=json supported)",
+  "spec §4 Multi-target index paths (v0.6)",
+  "spec §5 Edgewit-only endpoints (openapi.json lists exactly the routes that exist)",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/cat/cat-indices/",
+]
+
+goal = """
+`GET /_cat/indices` and `GET /_cat/indices/{index}` with `?format=json` list indices as OpenSearch does: one object
+per index with string values, every index green with one primary, `h` selecting columns. Formats other than text and
+json are rejected with Edgewit's documented message. With this, the OpenAPI document lists exactly M2's routes.
+"""
+
+interfaces = [
+  "crates/edgewit `cat` module: GET handlers for `/_cat/indices` and `/_cat/indices/{index}` (documented in OpenAPI). Query parameters: pretty, format, v, h. Columns in order: health, status, index, uuid, pri, rep, docs.count, docs.deleted, store.size, pri.store.size. health \"green\", status \"open\", pri \"1\", docs \"0\", sizes like \"0b\" until M3.",
+  "`format` other than text or json: 400 illegal_argument_exception \"Edgewit supports format [text] and [json] for _cat APIs, got [<f>]\".",
+]
+
+prerequisites = [
+  "[test-writer] Replace t001_ac25 (crates/edgewit/tests/http.rs) with t040_ac28, which asserts the final path set below.",
+  "[test-writer] AC23 starts its own container from EDGEWIT_IMAGE with its own data volume.",
+]
+
+out_of_scope = [
+  "The text format and `v` (T-62). Until then a request without format=json may answer with any 200 body.",
+  "Row order, `help`, unknown column names in h, `s`, `bytes`, `health` filters (rejected as unrecognized parameters).",
+]
+
+[[acceptance]]
+id = "AC20"
+given = "index {name} exists with number_of_replicas 0"
+when = "GET /_cat/indices/{name}?format=json"
+then = '''200, a JSON array with one object whose keys are exactly health, status, index, uuid, pri, rep, docs.count, docs.deleted, store.size, pri.store.size; all values are strings:
+health "green", status "open", index "{name}", uuid = the uuid from GET /{name}, pri "1", rep "0", docs.count "0", docs.deleted "0", store.size and pri.store.size match ^\d+(\.\d+)?(b|kb|mb|gb|tb|pb)$'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac20_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC21"
+given = "indices {p}-a and {p}-b exist; {p}-missing does not"
+when = "GET /_cat/indices/{p}-*?format=json ; GET /_cat/indices/{p}-zzz*?format=json ; GET /_cat/indices/{p}-missing?format=json ; GET /_cat/indices?format=json&h=index,health ; GET /_cat/indices?format=json"
+then = '''2 rows ({p}-a, {p}-b) ; [] ; 404 index_not_found_exception ; every row has exactly the keys index and health ;
+the rows include {p}-a and {p}-b (other indices may exist; do not assert the total)'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac21_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC23"
+given = "an Edgewit container of its own with indices a (number_of_replicas 0), b (number_of_replicas 1), c (no settings)"
+when = "GET /_cat/indices?format=json ; GET /_cat/indices?format=yaml ; GET /_cat/indices?s=index"
+then = '''exactly three rows a, b, c; all health "green"; rep "0", "1", "1" ;
+400 illegal_argument_exception, reason "Edgewit supports format [text] and [json] for _cat APIs, got [yaml]" ;
+400 illegal_argument_exception, reason "request [/_cat/indices] contains unrecognized parameter: [s]"'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac23_"
+
+[[acceptance]]
+id = "AC28"
+given = "the app router, in-process (axum-test)"
+when = "GET /_edgewit/openapi.json"
+then = '''the keys of body.paths are exactly {"/", "/_cluster/health", "/_edgewit/openapi.json", "/_edgewit/docs", "/{index}", "/{index}/_mapping", "/_cat/indices", "/_cat/indices/{index}"};
+"/{index}" has exactly get, head, put, delete; "/{index}/_mapping" exactly get, put; both _cat paths exactly get. (Replaces the path set asserted by t001_ac25.)'''
+check = "cargo test -p edgewit --test http t040_ac28_"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 7

@@ -29,6 +29,21 @@ One module per file, 500 lines or fewer; unit tests in `src/<module>/tests.rs`.
 | `logging` | tracing subscriber from `log.level` | T-006 |
 | `openapi` | utoipa document, `/_edgewit/openapi.json`, `/_edgewit/docs` | T-007 |
 
+## Index lifecycle (M2 target, ADR 0005)
+
+`edgewit-core` modules (one per file, unit tests in sibling `tests.rs`):
+
+| Module | Responsibility | Introduced by |
+|---|---|---|
+| `catalog` | `Catalog`: open `data_dir`, durable create/delete/mapping update via atomic `catalog.json` replace, `resolve` | T-40 split |
+| `error` | `IndexError { kind, reason, index }` | T-40 split |
+| `settings` | Create-body top-level keys, settings, aliases; rendering of `settings.index` | T-40 split |
+| `mapping` | `Mappings` model, parsing, rendering, adding fields | T-40 split |
+| `name` | Index name rules | T-40 split |
+
+`crates/edgewit` adds `indices` (`/{index}`), `mappings` (`/{index}/_mapping`) and `cat` (`/_cat/indices`). The router
+gets `Arc<Catalog>` as axum state: `app(catalog)`. `health` counts one active primary shard per index.
+
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `app()` router →
@@ -38,7 +53,7 @@ handler → `render` (JSON, `?pretty`) or `OpenSearchError`. Unmatched paths and
 ## Startup path
 
 `main` → `--version` short-circuit → `config::load(args, env)` (errors: stderr, exit 1) → `logging::init(level)` →
-bind `config.bind` → log `listening on <addr>` at info → serve.
+`Catalog::open(data_dir)` (errors: stderr, exit 1) → bind `config.bind` → log `listening on <addr>` at info → serve.
 
 ## Decisions
 
@@ -46,3 +61,4 @@ bind `config.bind` → log `listening on <addr>` at info → serve.
 - [0002](adr/0002-errors-and-parameters.md) Structured errors and query parameters
 - [0003](adr/0003-configuration-and-logging.md) Configuration and logging
 - [0004](adr/0004-openapi-and-docs-page.md) OpenAPI document and docs page
+- [0005](adr/0005-index-catalog.md) Index catalog: durable metadata, create-body model, index resolver

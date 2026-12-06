@@ -1,0 +1,42 @@
+# Split from T-40 by the lead dev. Design: ADR 0005. AC ids and test prefixes are T-40's.
+
+id = "T-62"
+issue = 62
+title = "GET /_cat/indices renders OpenSearch's text table"
+kind = "feature"
+parent = "T-40"
+depends_on = ["T-61"]
+source = "#40"
+spec_refs = [
+  "spec §5 table: GET /_cat/indices",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/cat/cat-indices/",
+]
+
+goal = """
+Without `format` (or with `format=text`), `_cat/indices` answers OpenSearch's plain-text table: one line per index,
+columns aligned with spaces, a header line with `v`, and `h` selecting columns, as people and scripts using curl expect.
+"""
+
+interfaces = [
+  "crates/edgewit `cat`: the text renderer reuses T-61's rows and column selection; Content-Type text/plain; charset=UTF-8; every line ends with \\n.",
+]
+
+out_of_scope = [
+  "Exact column widths beyond whitespace separation (tests split on whitespace).",
+]
+
+[[acceptance]]
+id = "AC22"
+given = "index {name} exists"
+when = "GET /_cat/indices/{name} (text, no params) ; GET /_cat/indices/{name}?v ; GET /_cat/indices/{name}?v&h=index,pri"
+then = '''200, Content-Type starts with text/plain, each line ends with \n:
+one line whose whitespace-separated fields are green open {name} <uuid> 1 0 0 0 <size> <size> ;
+two lines, the first's fields exactly health status index uuid pri rep docs.count docs.deleted store.size pri.store.size, the second as before ;
+two lines: "index pri" header fields, then {name} 1'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac22_   # with make e2e AND make oracle"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 4

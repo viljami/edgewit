@@ -1,0 +1,72 @@
+# Split from T-40 by the lead dev. Design: ADR 0005. AC ids and test prefixes are T-40's (only the cases listed here).
+
+id = "T-52"
+issue = 52
+title = "PUT /{index} validates the settings and aliases of the create body"
+kind = "feature"
+parent = "T-40"
+depends_on = ["T-50"]
+source = "#40"
+spec_refs = [
+  "spec §4 Supported create-index body (v0.6): top-level keys, settings, one-shard divergence",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/",
+]
+
+goal = """
+`PUT /{index}` reads its body. Top-level `settings` and `aliases` are parsed as spec §4 lists: `number_of_shards`
+(must be 1), `number_of_replicas` (0 or 1) and `refresh_interval` (stored), in the plain, `index.`-prefixed or nested
+form; `aliases` only when empty. Everything else gets OpenSearch's own 400 and no index is created. `mappings` is still
+an unknown key until T-53.
+"""
+
+interfaces = [
+  "edgewit-core `settings` module: parses the create body's top-level keys, `settings` and `aliases` into IndexMeta settings; renders settings.index (refresh_interval only when given). Errors are IndexError (ADR 0005).",
+  "Numbers may be JSON numbers or strings (\"1\"), as OpenSearch accepts both.",
+]
+
+out_of_scope = [
+  "`mappings` in the body: T-53. Until then it is rejected like any unknown key.",
+  "refresh_interval taking effect (M3); validating its value beyond storing the string.",
+]
+
+[[acceptance]]
+id = "AC2"
+given = "the server under test is running"
+when = '''PUT /{name} three times with settings in the three accepted forms: {"settings":{"number_of_shards":1,"number_of_replicas":0}}, {"settings":{"index":{"number_of_shards":"1","number_of_replicas":"0"}}}, {"settings":{"index.number_of_replicas":0,"index.refresh_interval":"5s"}} (one index each)'''
+then = '''each is 200 acknowledged; GET /{name} shows settings.index.number_of_shards = "1" and number_of_replicas = "0"; the third also shows refresh_interval = "5s"'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac2_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC4"
+given = "the server under test is running (cases (a), (d), (e), (f); T-53 adds the mapping cases)"
+when = '''PUT /{name} with, one case each: (a) {"settings":{"foo":1}}; (d) {"foo":{}}; (e) {"settings":{"number_of_shards":0}}; (f) the body `{not json`'''
+then = '''all 400 with the structured error shape, and the index does not exist afterwards (GET 404):
+(a) settings_exception, reason starts with "unknown setting [index.foo]";
+(d) parse_exception, reason = "unknown key [foo] for create index";
+(e) illegal_argument_exception, reason = "Failed to parse value [0] for setting [index.number_of_shards] must be >= 1";
+(f) parse_exception'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac4_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC5"
+given = "the Edgewit container is running (cases (a), (f), (h); T-53–T-55 add the rest)"
+when = '''PUT /{name} with, one case each: (a) {"settings":{"number_of_shards":2}}; (f) {"aliases":{"a":{}}}; (h) {"settings":{"number_of_replicas":2}}'''
+then = '''all 400, structured shape, index not created. Exact error.type and error.reason:
+(a) illegal_argument_exception, "Edgewit supports exactly one shard per index: [index.number_of_shards] must be 1, got [2]";
+(f) illegal_argument_exception, "aliases are not supported by Edgewit";
+(h) illegal_argument_exception, "Edgewit supports [index.number_of_replicas] 0 or 1, got [2]"'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac5_"
+
+[[acceptance]]
+id = "AC6"
+given = "the Edgewit container is running (cases (b), (c); they already hold because T-50 ignores the body)"
+when = '''PUT /{name} with (b) {"aliases":{}}; (c) {"settings":{"number_of_replicas":1}}'''
+then = '''both 200 acknowledged. GET /{name}: (b) aliases = {}; (c) number_of_replicas = "1"'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac6_"
+already_holds = true
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 6

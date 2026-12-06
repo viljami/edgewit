@@ -1,0 +1,59 @@
+# Split from T-40 by the lead dev. AC ids and test prefixes are T-40's. Tests only: the behavior comes with T-50–T-62.
+
+id = "T-64"
+issue = 64
+title = "Tests prove the index routes' query parameters match OpenSearch"
+kind = "tests"
+parent = "T-40"
+depends_on = ["T-62"]
+source = "#40"
+spec_refs = [
+  "spec §1 OpenSearch is the source of truth",
+  "spec §5 table: index routes",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/delete-index/",
+]
+
+goal = """
+Pin the query parameters of every M2 route: PUT and DELETE accept OpenSearch's timeout parameters, `?pretty` works,
+and any unknown parameter is OpenSearch's 400 with nothing created, deleted or changed. The route subtasks set the
+allow lists (ADR 0002); this task proves them on Edgewit and the oracle.
+"""
+
+review_focus = [
+  "If a test here fails, the allow list of a route subtask is wrong: that is a bug for a new inbox issue, never a weakened test.",
+]
+
+out_of_scope = [
+  "Every parameter not named here (T-40 out_of_scope).",
+]
+
+[[acceptance]]
+id = "AC29"
+given = "the server under test is running"
+when = "PUT /{name}?timeout=30s&cluster_manager_timeout=30s&wait_for_active_shards=1 with {\"settings\":{\"number_of_replicas\":0}} ; DELETE /{name}?timeout=30s&cluster_manager_timeout=30s ; GET /{name}?pretty after recreating it"
+then = "200 acknowledged ; 200 acknowledged ; 200 with a multi-line JSON body"
+check = "cargo test -p edgewit-e2e --test compat t040_ac29_   # with make e2e AND make oracle"
+already_holds = true
+
+[[acceptance]]
+id = "AC30"
+given = "the server under test is running and index {name} exists"
+when = "GET /{name}?foo=bar"
+then = '''400, error.type = "illegal_argument_exception", reason = "request [/{name}] contains unrecognized parameter: [foo]"'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac30_   # with make e2e AND make oracle"
+already_holds = true
+
+[[acceptance]]
+id = "AC31"
+given = "the Edgewit container is running and index {name} exists"
+when = "PUT /{p}-new?foo=1 ; DELETE /{name}?foo=1 ; HEAD /{name}?foo=1 ; GET /{name}/_mapping?foo=1 ; PUT /{name}/_mapping?foo=1 with a valid body ; GET /_cat/indices?foo=1"
+then = "each is 400 illegal_argument_exception \"request [<path>] contains unrecognized parameter: [foo]\" (HEAD: 400, empty body); nothing was created, deleted or changed"
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac31_"
+already_holds = true
+
+[budget]
+max_builder_iterations = 2
+max_files_changed = 4

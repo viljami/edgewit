@@ -1,0 +1,46 @@
+# Split from T-40 by the lead dev. Design: ADR 0005 (Resolver). AC ids and test prefixes are T-40's.
+
+id = "T-51"
+issue = 51
+title = "GET /{index} resolves comma lists, wildcards, _all"
+kind = "feature"
+parent = "T-40"
+depends_on = ["T-50"]
+source = "#40"
+spec_refs = [
+  "spec §4 Multi-target index paths (v0.6)",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/get-index/",
+]
+
+goal = """
+`GET /{index}` takes OpenSearch's multi-target syntax: a comma list, `*` wildcards and `_all`. A missing concrete name
+is a 404; a wildcard that matches nothing is not an error. The resolver lives in the catalog so HEAD, DELETE,
+`_mapping`, `_cat/indices` and later search reuse it.
+"""
+
+interfaces = [
+  "edgewit-core: `Catalog::resolve(&self, expr: &str) -> Result<Vec<String>, IndexError>` (ADR 0005): split on `,`; `_all` and `*` match every index; a part containing `*` is a glob; any other part must exist, else index_not_found_exception for the first missing name. Result sorted, no duplicates.",
+]
+
+builder_notes = [
+  "Unit-test the glob matching in edgewit-core (`*` at start, middle, end, several `*`).",
+]
+
+out_of_scope = [
+  "Wildcard matching of dot-prefixed names, `-` exclusions, expand_wildcards / ignore_unavailable / allow_no_indices.",
+  "HEAD, DELETE, _mapping, _cat (their own subtasks).",
+]
+
+[[acceptance]]
+id = "AC11"
+given = "indices {p}-a and {p}-b exist (unique prefix {p}); {p}-missing does not"
+when = "GET /{p}-a,{p}-b ; GET /{p}-* ; GET /{p}-zzz* ; GET /{p}-a,{p}-missing"
+then = '''200 with exactly keys {p}-a and {p}-b ; 200 with exactly keys {p}-a and {p}-b ; 200 with body {} ;
+404 index_not_found_exception reason "no such index [{p}-missing]", error.index = "{p}-missing". (GET /{p}-missing alone already has its test from T-50.)'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac11_   # with make e2e AND make oracle"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 5

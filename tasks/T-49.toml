@@ -1,0 +1,72 @@
+# Split from T-40 by the lead dev. Design: ADR 0005, docs/architecture.md. AC ids are T-40's; AC33–AC34 are new (core only).
+
+id = "T-49"
+issue = 49
+title = "Store index metadata durably in data_dir, opened at startup"
+kind = "feature"
+parent = "T-40"
+depends_on = []
+source = "#40"
+spec_refs = [
+  "spec §3 D2",
+  "spec §4 Index metadata is durable like documents (v0.6)",
+  "spec §6 data_dir",
+]
+opensearch_refs = []
+
+goal = """
+Edgewit gets a durable home for index metadata. At startup the server opens its catalog in `data_dir` before it
+binds, and refuses to start (exit 1, path on stderr) when `data_dir` is not a writable directory. The catalog commits
+every change with an atomic, fsync'd file replace (ADR 0005), so a crash leaves the last committed state. No HTTP
+routes yet: T-50 adds them.
+"""
+
+# Names later subtasks rely on (ADR 0005). Bodies are the builder's.
+interfaces = [
+  "edgewit-core `catalog`: `Catalog::open(data_dir: &Path) -> std::io::Result<Catalog>`; `create(&self, meta: IndexMeta) -> Result<(), IndexError>` (resource_already_exists_exception when the name exists, nothing written); `get(&self, name: &str) -> Option<IndexMeta>`; `list(&self) -> Vec<IndexMeta>` sorted by name; `delete(&self, names: &[String]) -> Result<(), IndexError>`; `update(&self, names: &[String], change: impl Fn(&mut IndexMeta) -> Result<(), IndexError>) -> Result<(), IndexError>` (all or nothing, one commit). Every change commits before it returns.",
+  "edgewit-core `catalog`: `IndexMeta { name, uuid, creation_date }` for now; later subtasks add settings and mappings. The catalog.json format is internal and may change between T-40 subtasks (nothing is released; no migration).",
+  "edgewit-core `error`: `IndexError { kind, reason, index: Option<String> }` with `kind` an enum of OpenSearch error types (ADR 0005).",
+  "crates/edgewit: `pub fn app(catalog: Arc<Catalog>) -> Router` (axum state). `main` opens the catalog after logging::init and before bind.",
+]
+
+prerequisites = [
+  "[test-writer] Every in-process test that calls `app()` now calls `app(catalog)` with a catalog in a temp dir; put the helper in crates/edgewit/tests/common/mod.rs.",
+  "[test-writer] Existing binary tests (crates/edgewit/tests/config.rs) and e2e config tests that start the binary or a container must give it a writable data_dir (temp dir, or the image's /data), or they now exit 1.",
+]
+
+review_focus = [
+  "The commit order: write tmp, fsync tmp, rename, fsync data_dir. A rename without the directory fsync is not durable.",
+  "A leftover catalog.json.tmp must never be loaded and never stop startup.",
+  "The image's EDGEWIT_DATA_DIR=/data is owned by the container user, so make e2e still starts.",
+]
+
+out_of_scope = [
+  "HTTP index routes (T-50 onward), name validation (T-58), the resolver (T-51).",
+  "Per-index data directories (M3).",
+  "Every T-40 out_of_scope item.",
+]
+
+[[acceptance]]
+id = "AC27"
+given = "the built binary with data_dir pointing at (a) a path that is a regular file, (b) a directory without write permission"
+when = "the binary starts"
+then = "exit code 1 within 5 s; stderr contains the data_dir path"
+check = "cargo test -p edgewit --test config t040_ac27_"
+
+[[acceptance]]
+id = "AC33"
+given = "an empty temp directory"
+when = "Catalog::open, create two indices, drop the catalog, open again; then delete one, drop, open again"
+then = "after the first reopen both indices are listed with the same name, uuid and creation_date; after the second only the other one is listed; a missing data_dir is created by open"
+check = "cargo test -p edgewit-core t040_ac33_"
+
+[[acceptance]]
+id = "AC34"
+given = "a data_dir holding a committed catalog with one index, plus a catalog.json.tmp containing garbage (a crash during a write)"
+when = "Catalog::open"
+then = "open succeeds and lists exactly the committed index; creating the same name again returns resource_already_exists_exception and changes nothing"
+check = "cargo test -p edgewit-core t040_ac34_"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 10 # app() signature change touches several test files

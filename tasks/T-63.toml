@@ -1,0 +1,45 @@
+# Split from T-40 by the lead dev. Design: ADR 0005. AC ids and test prefixes are T-40's.
+
+id = "T-63"
+issue = 63
+title = "Cluster health counts one active primary shard per index"
+kind = "feature"
+parent = "T-40"
+depends_on = ["T-59"]
+source = "#40"
+spec_refs = [
+  "spec §4 Supported create-index body: number_of_replicas stored and reported; no replicas, so health stays green",
+  "spec §5 table: GET /_cluster/health",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-health/",
+]
+
+goal = """
+`GET /_cluster/health` reflects the catalog: every index counts as one active primary shard and one active shard,
+nothing is unassigned (Edgewit has no replicas, whatever `number_of_replicas` says), so status stays green.
+"""
+
+interfaces = [
+  "crates/edgewit `health`: reads the catalog from axum state; active_primary_shards = active_shards = number of indices; unassigned_shards 0; active_shards_percent_as_number 100.0.",
+]
+
+prerequisites = [
+  "[test-writer] AC24 starts its own container from EDGEWIT_IMAGE with its own data volume.",
+]
+
+out_of_scope = [
+  "GET /_cluster/health/{index}, level=indices|shards, red while recovering (D3).",
+]
+
+[[acceptance]]
+id = "AC24"
+given = "an Edgewit container of its own with indices a, b (number_of_replicas 1), c"
+when = "GET /_cluster/health ; then DELETE /c and GET /_cluster/health"
+then = '''status "green", active_primary_shards 3, active_shards 3, unassigned_shards 0, active_shards_percent_as_number 100.0 ;
+then active_primary_shards 2, active_shards 2, status "green"'''
+check = "cargo test -p edgewit-e2e --test edgewit t040_ac24_"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 4

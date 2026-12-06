@@ -1,0 +1,53 @@
+# Split from T-40 by the lead dev. Design: ADR 0005. AC ids and test prefixes are T-40's.
+
+id = "T-58"
+issue = 58
+title = "Invalid index names are rejected with invalid_index_name_exception"
+kind = "feature"
+parent = "T-40"
+depends_on = ["T-57"]
+source = "#40"
+spec_refs = [
+  "spec §4 Index names follow OpenSearch's rules",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/",
+]
+
+goal = """
+`PUT /{index}` checks the name against OpenSearch's rules before anything else and answers an invalid one with
+OpenSearch's exact `invalid_index_name_exception`. Valid edge-case names (255 bytes, multi-byte, `.`, `-`, `_`, `+`
+inside, leading digit) keep working.
+"""
+
+interfaces = [
+  "edgewit-core `name` module: `validate(name: &str) -> Result<(), IndexError>`, checked in OpenSearch's order (the exact reasons are in AC7). Length is in UTF-8 bytes.",
+]
+
+out_of_scope = [
+  "Validating names in GET/HEAD/DELETE/_mapping paths (those resolve or 404).",
+]
+
+[[acceptance]]
+id = "AC7"
+given = "the server under test is running"
+when = '''PUT with each invalid name (percent-encoded in the path where needed): Logs, _x, -x, +x, a,b, a*, a?b, a"b, a<b, a>b, a|b, a\b, a b, a#b, a:b, ., .., 256 × "a", and 128 × "é" (256 bytes)'''
+then = '''each 400, error.type = "invalid_index_name_exception", error.index = the name. Exact reasons where verified:
+"Invalid index name [Logs], must be lowercase"; "Invalid index name [_x], must not start with '_', '-', or '+'";
+"Invalid index name [a,b], must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?]" (same text for a*, a?b, a"b, a<b, a>b, a|b, a\b, a b);
+"Invalid index name [-x], must not start with '_', '-', or '+'" (same for +x); "Invalid index name [a#b], must not contain '#'";
+"Invalid index name [a:b], must not contain ':'"; "Invalid index name [.], must not be '.' or '..'" (same for ..);
+for both 256-byte names the reason ends with "index name is too long, (256 > 255)"'''
+check = "cargo test -p edgewit-e2e --test compat t040_ac7_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC8"
+given = "the server under test is running"
+when = "PUT with valid edge-case names: 255 × \"a\", 127 × \"é\" followed by \"a\" (255 bytes), `a-b_c.d`, `a+b`, `1x`"
+then = "each 200 acknowledged; HEAD on each returns 200"
+check = "cargo test -p edgewit-e2e --test compat t040_ac8_   # with make e2e AND make oracle"
+already_holds = true # T-50 accepts every name; this pins that validation does not reject them
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 5
