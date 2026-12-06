@@ -14,7 +14,11 @@ async fn serve_answers_http1_requests_on_the_listener() {
     let addr = listener.local_addr().unwrap();
     let data_dir = tempfile::tempdir().unwrap();
     let catalog = Catalog::open(data_dir.path()).unwrap();
-    tokio::spawn(serve(listener, crate::app(Arc::new(catalog))));
+    tokio::spawn(serve(
+        listener,
+        crate::app(Arc::new(catalog)),
+        std::future::pending(),
+    ));
 
     let mut stream = TcpStream::connect(addr).await.unwrap();
     stream

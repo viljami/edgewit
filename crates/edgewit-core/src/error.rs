@@ -9,6 +9,18 @@ pub enum ErrorKind {
     IoException,
 }
 
+impl ErrorKind {
+    /// The error type as OpenSearch spells it in `error.type`.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::IndexNotFoundException => "index_not_found_exception",
+            Self::ResourceAlreadyExistsException => "resource_already_exists_exception",
+            Self::IoException => "io_exception",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IndexError {
     pub kind: ErrorKind,
