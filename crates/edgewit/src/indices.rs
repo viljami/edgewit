@@ -115,7 +115,7 @@ pub async fn head(
 ) -> Result<StatusCode, Response> {
     let path = uri.path();
     if reject_path(&Method::HEAD, path).is_err()
-        || path.starts_with("/_")
+        || (path.starts_with("/_") && index != "_all")
         || params::check(&uri, &query, &[]).is_err()
     {
         return Err(bodiless_error(StatusCode::BAD_REQUEST));
