@@ -289,7 +289,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit"
-version = "2.0.0-alpha.10"
+version = "2.0.0-alpha.11"
 dependencies = [
  "axum",
  "axum-test",
@@ -314,8 +314,10 @@ dependencies = [
 
 [[package]]
 name = "edgewit-core"
-version = "2.0.0-alpha.10"
+version = "2.0.0-alpha.11"
 dependencies = [
+ "base64 0.22.1",
+ "getrandom 0.4.3",
  "rstest",
  "serde",
  "serde_json",
@@ -324,7 +326,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-e2e"
-version = "2.0.0-alpha.10"
+version = "2.0.0-alpha.11"
 dependencies = [
  "chrono",
  "h2",
