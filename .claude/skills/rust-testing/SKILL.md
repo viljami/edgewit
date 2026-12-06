@@ -24,8 +24,12 @@ insta = { version = "1", features = ["json", "redactions"] }
   #[tokio::test]
   async fn ac2_range_bounds(#[case] op: &str, #[case] bound: i64, #[case] hits: u64) { … }
   ```
-- **Fixtures** for setup: a running target, an index with a mapping, a temporary data dir. Shared fixtures live in `crates/edgewit-e2e/src/` (e2e) or in a `tests/common/` module (integration). Fixtures are named for what they give you (`index_with_numbers`), not how they build it.
-- Do not repeat a setup in several tests; turn it into a fixture. Do not turn a single assertion into a case table.
+- **Fixtures** for setup: a running target, an index with a mapping, a temporary data dir. Fixtures are named for what they give you (`index_with_numbers`), not how they build it. Where a fixture lives depends on who uses it:
+  - one test file: in that file;
+  - one crate's integration tests: a `tests/common/` module;
+  - e2e only: `crates/edgewit-e2e/src/`;
+  - **more than one crate:** a test helper crate, `crates/edgewit-testkit-<purpose>/`, used from `[dev-dependencies]` only. Reuse or extend an existing helper crate before creating one; keep each one small and single-purpose. You may create these crates: see "Shared test helpers" in the test writer's instructions.
+- Do not repeat a setup in several tests; turn it into a fixture. Do not copy a fixture or helper into a second crate; move it into a helper crate. Do not turn a single assertion into a case table.
 
 ## insta
 
@@ -50,3 +54,4 @@ insta = { version = "1", features = ["json", "redactions"] }
 - Every snapshot diff is a test change. Is it explained by the task, and for compat tests, was it recorded from the oracle?
 - Is a criterion's value asserted explicitly, or does it hide inside a large snapshot?
 - Is there boilerplate that should be a fixture or a `#[case]` table?
+- Is a helper copied between crates where a shared helper crate (new or existing) would do? Does a shipped crate depend on a helper crate outside `[dev-dependencies]`?

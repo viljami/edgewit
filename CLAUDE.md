@@ -19,3 +19,4 @@ Edgewit is being rebuilt from scratch on `main`. Read `docs/spec.md` (what we bu
 ## Style
 
 - Simplest solution that passes the acceptance tests. DRY. No speculative abstractions.
+- Shared code goes into small, single-purpose crates (packages, libraries) instead of being copied. The builder and the test writer may create them under `crates/` (test-only helpers: `crates/edgewit-testkit-*`); see their agent files.
