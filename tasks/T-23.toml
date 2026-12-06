@@ -1,4 +1,4 @@
-# Parent task from the human's issue #23. The lead dev splits it: one subtask per test file (or small group of files).
+# Task from the human's issue #23. One task, one PR: the human asked for "one big refactor and cleanup" (issue #23 comment, 2026-12-04), so it is NOT split.
 
 id = "T-23"
 issue = 23
@@ -28,13 +28,14 @@ prerequisites = [
 ]
 
 interfaces = [
-  "Files in scope at split time (on main today): crates/edgewit-e2e/tests/compat/{root,health}.rs, crates/edgewit-e2e/tests/edgewit/{root,health,errors}.rs, crates/edgewit/tests/info.rs, crates/edgewit/src/render/tests.rs, crates/edgewit/src/serve/tests.rs; plus crates/edgewit/tests/config.rs and config unit tests if T-005 / T-24 have merged by then.",
-  "Shared redaction helper and e2e fixtures live in crates/edgewit-e2e/src/ (skill: 'Redact volatile fields with the shared settings helper'). The first e2e subtask creates them; the others depend on it.",
+  "Files in scope (on main at triage, 2026-12-06, 15 files, ~1700 lines): crates/edgewit-e2e/tests/compat/{main,root,health}.rs, crates/edgewit-e2e/tests/edgewit/{main,root,health,errors,config,openapi}.rs, crates/edgewit/tests/{config,info,http}.rs, crates/edgewit/src/config/tests.rs, crates/edgewit/src/render/tests.rs, crates/edgewit/src/serve/tests.rs. Test files added on main after triage (for example by T-24 or T-25) are in scope too if they are on main when the task starts.",
+  "Shared redaction helper and e2e fixtures live in crates/edgewit-e2e/src/ (skill: 'Redact volatile fields with the shared settings helper'). Integration-test fixtures shared by several files in crates/edgewit/tests go in crates/edgewit/tests/common/.",
+  "Commit one test file (or one tightly coupled group) at a time, so the reviewer can check AC1 per commit.",
 ]
 
 builder_notes = [
   "No builder step: kind = tests (test writer, then reviewer). No version bump.",
-  "Lead dev: one subtask per test file or per crate, each with AC1–AC6 below; the subtask creating the shared redaction helper / fixtures comes first.",
+  "Not split (human direction on #23). AC1–AC6 apply to the whole PR; the PR description has one AC1 table, AC2 counts and AC3 mutant numbers per test target.",
   "Anything found along the way (a bug, a missing behavior) is a new inbox issue, not part of the PR.",
 ]
 
@@ -48,6 +49,8 @@ out_of_scope = [
   "Production code changes under crates/*/src (other than test-module declarations), new behavior, new endpoints.",
   "Tests added by tasks that are still open when the subtask starts.",
   "Changing the conventions themselves (.claude/ is human-owned).",
+  "Splitting into subtasks (human direction on #23).",
+  "Cleanup outside test code (crates/*/src non-test modules, docs, CI). \"Cleanup\" in the #23 comment means test code only.",
 ]
 
 [[acceptance]]
@@ -96,4 +99,4 @@ check = "make lint test && cargo insta test --workspace --unreferenced=reject"
 
 [budget]
 max_builder_iterations = 3
-max_files_changed = 12
+max_files_changed = 40 # 15 test files, fixtures/helpers, 2 Cargo.toml, Cargo.lock and the e2e .snap files
