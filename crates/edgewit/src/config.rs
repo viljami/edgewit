@@ -176,11 +176,30 @@ fn config_path(args: impl IntoIterator<Item = String>) -> Result<Option<String>,
 fn read_file(path: &str) -> Result<Table, ConfigError> {
     let text = std::fs::read_to_string(path)
         .map_err(|err| ConfigError(format!("cannot read config file {path}: {err}")))?;
-    text.parse()
-        .map_err(|err| ConfigError(format!("cannot parse config file {path}: {err}")))
+    // The parser's `Display` quotes the offending source line, which may hold a secret put in the file by mistake.
+    text.parse().map_err(|err: toml::de::Error| {
+        let (line, column) = err
+            .span()
+            .map_or((0, 0), |span| line_column(&text, span.start));
+        ConfigError(format!(
+            "cannot parse config file {path}: line {line}, column {column}: {}",
+            err.message()
+        ))
+    })
 }
 
-/// An error naming the dotted `key`, the env var that set it (if any) and the rejected value.
+/// The 1-based line and column of the byte `offset` in `text`.
+fn line_column(text: &str, offset: usize) -> (usize, usize) {
+    let before = &text[..offset];
+    let line_start = before.rfind('\n').map_or(0, |i| i + 1);
+    (
+        before.matches('\n').count() + 1,
+        before[line_start..].chars().count() + 1,
+    )
+}
+
+/// An error naming the dotted `key`, the env var that set it (if any) and, for a spec §6 key, the rejected value.
+/// An unknown key's value is never echoed: it is most likely a secret put in the config by mistake (issue #25).
 fn invalid(
     table: &Table,
     sources: &HashMap<String, String>,
@@ -193,7 +212,9 @@ fn invalid(
     let source = sources
         .get(key)
         .map_or_else(String::new, |var| format!(" (from {var})"));
-    let value = lookup(table, key).map_or_else(String::new, |value| format!(" = {value}"));
+    let value = lookup(table, key)
+        .filter(|_| KEYS.contains(&key))
+        .map_or_else(String::new, |value| format!(" = {value}"));
     ConfigError(format!("invalid config: {key}{source}{value}: {reason}"))
 }
 
