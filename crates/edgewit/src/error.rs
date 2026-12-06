@@ -95,10 +95,18 @@ fn path_and_query(uri: &Uri) -> &str {
 
 /// `Router::fallback`: no route matches the path.
 pub async fn no_handler(method: Method, uri: Uri) -> OpenSearchError {
-    OpenSearchError::illegal_argument(format!(
-        "no handler found for uri [{}] and method [{method}]",
-        path_and_query(&uri)
-    ))
+    no_handler_sync(&method, &uri)
+}
+
+pub fn no_handler_sync(method: &Method, uri: &Uri) -> OpenSearchError {
+    if let &Method::HEAD = method {
+        OpenSearchError::illegal_argument("")
+    } else {
+        OpenSearchError::illegal_argument(format!(
+            "no handler found for uri [{}] and method [{method}]",
+            path_and_query(uri)
+        ))
+    }
 }
 
 /// The 405 for a route that only accepts `allowed`, with an `Allow` header. Both list the methods sorted.
