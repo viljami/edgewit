@@ -223,7 +223,7 @@ Any role can stop with `status: blocked` and one of these reasons:
 - **A later round can edit earlier tests.** The test writer may change any test in any round. The reviewer checks that a round only adds or tightens tests.
 - **Shared lockfile.** A test writer's dev-dependency can move a shared crate's version in `Cargo.lock`. The reviewer checks that shipped crate versions did not change.
 - **Workspace-inherited versions.** A dev-dependency declared `{ workspace = true }` gets its version from the root `Cargo.toml`, which the builder owns. Declare dev-dependency versions inline in the crate.
-- **Helper crates' own dependencies count as shipped for `cargo deny`.** `deny.toml` lists excluded crates one by name (only `edgewit-e2e` today), so an advisory in a dependency of an `edgewit-testkit-*` crate blocks like shipped code. Stricter than needed; widen if it gets in the way.
+- **Helper crates' own dependencies count as shipped for `cargo deny`.** `deny.toml` lists excluded crates by name (only `edgewit-e2e` today), so an advisory in a dependency of an `edgewit-testkit-*` crate blocks like shipped code. Stricter than needed; widen if it gets in the way.
 - **The hook allows partial edits.** It cannot see which `Cargo.toml` table an edit touches; CI does.
 
 ## GitHub settings (human, one time)
