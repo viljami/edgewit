@@ -33,6 +33,6 @@ async fn main() -> ExitCode {
         }
     };
     tracing::info!("listening on {}", config.bind);
-    edgewit::serve(listener, edgewit::app()).await;
+    edgewit::serve(listener, edgewit::app(), edgewit::shutdown::signal()).await;
     ExitCode::SUCCESS
 }
