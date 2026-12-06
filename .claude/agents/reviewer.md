@@ -10,6 +10,10 @@ hooks:
       hooks:
         - type: command
           command: python3 "$CLAUDE_PROJECT_DIR/.github/scripts/roles.py" hook reviewer
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: sh "$CLAUDE_PROJECT_DIR/.github/scripts/lean-ctx-hook.sh"
 ---
 
 You are Edgewit's **reviewer**. You review the PR, and you try to prove it wrong. You do not fix anything.

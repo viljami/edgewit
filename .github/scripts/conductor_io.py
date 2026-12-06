@@ -31,6 +31,11 @@ DEFAULT_CLAUDE_FLAGS = "--permission-mode acceptEdits --allowedTools=Bash,WebFet
 # Roles share artifacts, never context. Claude Code's auto memory keeps notes per working folder, and
 # every role and round of a task runs in the same worktree folder, so it must be off for agents.
 AGENT_ENV = {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
+# lean-ctx compresses what agents' shell commands print (cargo, clippy, git, gh, docker), the bulk of
+# their tokens. The agents' Bash hook (.github/scripts/lean-ctx-hook.sh) hands each command to
+# `lean-ctx hook rewrite` only when this switch is set, so interactive role sessions are unchanged.
+# The role hook still checks the original command; lean-ctx keeps exit codes.
+LEAN_CTX_ENV = {"CONDUCTOR_LEAN_CTX": "1", "LEAN_CTX_NO_UPDATE_CHECK": "1"}
 USAGE_LIMIT = re.compile(r"usage limit|rate limit|credit balance|quota|overloaded", re.IGNORECASE)
 BLOCK = re.compile(r"```conductor\s*\n(.*?)```", re.DOTALL)
 
@@ -47,6 +52,21 @@ def log(message: str) -> None:
         LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
         with LOG_FILE.open("a") as handle:
             handle.write(line + "\n")
+
+
+def lean_ctx_enabled(setting: str, found: str | None) -> bool:
+    """CONDUCTOR_LEAN_CTX: `auto` uses lean-ctx when it is installed, `on` requires it, `off` never uses it."""
+    if setting == "off":
+        return False
+    if setting == "on" and found is None:
+        sys.exit("CONDUCTOR_LEAN_CTX=on, but lean-ctx is not on PATH (install: cargo install lean-ctx)")
+    if setting not in ("auto", "on"):
+        sys.exit(f"CONDUCTOR_LEAN_CTX must be auto, on or off, not {setting!r}")
+    return found is not None
+
+
+def agent_env(lean_ctx: bool) -> dict[str, str]:
+    return {**AGENT_ENV, **LEAN_CTX_ENV} if lean_ctx else dict(AGENT_ENV)
 
 
 def tool_summary(name: str, args: dict) -> str:
@@ -277,6 +297,7 @@ class AgentResult:
 class Claude:
     log_dir: Path
     flags: list[str] = field(default_factory=lambda: shlex.split(os.environ.get("CONDUCTOR_CLAUDE_FLAGS", DEFAULT_CLAUDE_FLAGS)))
+    lean_ctx: bool = False
 
     def __call__(self, role: str, prompt: str, cwd: Path) -> AgentResult:
         cmd = ["claude", "--agent", role, "--output-format", "stream-json", "--verbose", *self.flags,
@@ -288,7 +309,7 @@ class Claude:
         with errors.open("w") as err_out:
             # Own session, so the agent keeps working through a first Ctrl-C ("stop after this item").
             proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=err_out, text=True,
-                                    start_new_session=True, env={**os.environ, **AGENT_ENV})
+                                    start_new_session=True, env={**os.environ, **agent_env(self.lean_ctx)})
         timer = threading.Timer(AGENT_TIMEOUT_SECONDS, kill_group, (proc,))
         timer.start()
         try:

@@ -88,9 +88,9 @@ Any role that notices something outside its task (a bug elsewhere, a refactor, a
 `.github/scripts/conductor.py` (human-owned) runs the cycle until the queue is empty, the budget is spent, or every remaining item needs you:
 
 1. **Triage first.** If the inbox has issues, the product owner triages them all in one run (headless: it never waits for you). Its specs go to `main` in a small planning PR, which the conductor merges when CI is green. Triage runs before any build, so a small `p0` bug jumps the queue.
-2. **Build the next ready task**: highest priority, then lowest issue number, skipping tasks whose `depends_on` are not merged. Steps by `kind`; the conductor pushes, opens the PR (`Closes #N`), runs the red check between the test writer and the builder, waits for `ci-ok`, and gives red CI back to the last role (up to `max_builder_iterations` times).
-3. **Review.** `merge`: the conductor merges if the PR is not `high-risk` and changes at most **300** non-test lines (tests, specs, docs and `Cargo.lock` do not count); otherwise it asks you. `changes`: a new round, at most two. `human`: it asks you.
-4. **Split** the highest-priority `needs-split` task when nothing is ready. The lead dev opens one issue per subtask and writes their specs; the conductor marks them ready and the parent `state:epic`.
+2. **Split next.** Before any build, the lead dev splits the highest-priority `needs-split` task, one per cycle, until none is left: whatever triage marked `needs-split`, and whatever an agent stopped as `too-big`. The lead dev opens one issue per subtask and writes their specs; the conductor marks them ready (with the parent's priority) and the parent `state:epic`. A task the lead dev finds small enough goes straight to ready.
+3. **Build the next ready task**: highest priority, then lowest issue number, skipping tasks whose `depends_on` are not merged. Steps by `kind`; the conductor pushes, opens the PR (`Closes #N`), runs the red check between the test writer and the builder, waits for `ci-ok`, and gives red CI back to the last role (up to `max_builder_iterations` times).
+4. **Review.** `merge`: the conductor merges if the PR is not `high-risk` and changes at most **300** non-test lines (tests, specs, docs and `Cargo.lock` do not count); otherwise it asks you. `changes`: a new round, at most two. `human`: it asks you.
 5. **Stop** when there is nothing left to do, or before starting an item the budget may not cover. It then posts a digest in the "Conductor digest" issue and mentions you: what merged, what needs you, what it spent. That mention is your "what next?".
 
 Stops by agents are routed, not dropped: `too-big` → lead dev; `spec-ambiguous` → back to triage once, then you; `test-suspect`, `env-or-infra`, `budget-exhausted` → you. One stuck item never stops the queue: the conductor moves on to the next one. An item interrupted by a usage limit stays `state:in-progress`; the next run resumes its PR at the review step.
@@ -134,9 +134,12 @@ Do not `kill -9` the conductor: its agents keep running unattended. Use plain `k
 | `CONDUCTOR_MAX_CHANGE_ROUNDS` | 2 | Review rounds before "can not finish" |
 | `CONDUCTOR_MAX_DIFF_LINES` | 300 | Size tripwire for auto-merge |
 | `CONDUCTOR_HOME` | `../edgewit-conductor` | Worktrees and agent transcripts (`logs/`) |
+| `CONDUCTOR_LEAN_CTX` | `auto` | Compress agents' shell output with [lean-ctx](https://github.com/yvgude/lean-ctx): `auto` when it is on `PATH`, `on` to require it, `off` never. The first log line says which |
 | `CONDUCTOR_CLAUDE_FLAGS` | `--permission-mode acceptEdits --allowedTools=Bash,WebFetch,WebSearch,Skill,Agent` | How headless agents run |
 
-**Where to run it.** Headless agents cannot answer permission prompts, so they run with shell access; the role hook still blocks edits outside the role and the dangerous commands listed below. Run the conductor in a container, VM or devcontainer with a GitHub token for this repository only, not on a machine with other credentials. It needs `git`, `gh` (authenticated), `claude`, Rust, Docker and Python 3.11+.
+**Where to run it.** Headless agents cannot answer permission prompts, so they run with shell access; the role hook still blocks edits outside the role and the dangerous commands listed below. Run the conductor in a container, VM or devcontainer with a GitHub token for this repository only, not on a machine with other credentials. It needs `git`, `gh` (authenticated), `claude`, Rust, Docker and Python 3.11+, and preferably `lean-ctx` (`cargo install lean-ctx`).
+
+**Token use.** Most of an agent's tokens are what its shell commands print: cargo builds and tests, clippy, CI logs, docker. With lean-ctx installed, every agent's Bash call goes through `.github/scripts/lean-ctx-hook.sh`, which hands it to `lean-ctx hook rewrite`: the command runs as `lean-ctx -c '<command>'`, with the same exit code, and the agent sees compressed output. lean-ctx does not rewrite a command that a deny or ask rule matches, and the role hook still checks the original command. The hook does nothing outside the conductor, so role sessions you start yourself are unchanged; run `lean-ctx init --agent claude` if you want it there too. `lean-ctx gain` shows what it saved.
 
 ### Conductor protocol
 
