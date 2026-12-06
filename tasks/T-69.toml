@@ -1,0 +1,62 @@
+# Spin-off from the PR #67 review (T-25): `cargo mutants --in-diff` leaves 4 mutants alive in `line_column`.
+
+id = "T-69"
+issue = 69
+title = "Pin the line and column that config parse errors report"
+kind = "tests"
+parent = ""
+depends_on = ["T-25"]
+source = "#69"
+spec_refs = [
+  "spec §6 Fail fast (the error names the offending key, variable, value or path)",
+]
+opensearch_refs = [] # Edgewit-only configuration; no OpenSearch behavior involved.
+
+goal = """
+Since T-25, a TOML parse error names the path, the line and the column, and never quotes the source text. Only the
+line number is tested (T-25 AC2), so `cargo mutants` leaves 4 mutants alive in `line_column`
+(crates/edgewit/src/config.rs): `+ 1` changed to `-` or `*` in the line-start offset (`map_or(0, |i| i + 1)`) and
+in the column (`chars().count() + 1`). An operator who gets a wrong column looks in the wrong place. This task adds
+unit tests that pin the exact (line, column) for fixed offsets, including a column after a multibyte character
+(the column counts chars, not bytes) and column 1. The code already behaves this way: no production change.
+"""
+
+prerequisites = []
+
+interfaces = [
+  "`line_column(text: &str, offset: usize) -> (usize, usize)` is private in crates/edgewit/src/config.rs. Tests live in the child module crates/edgewit/src/config/tests.rs and call it as `super::line_column`.",
+  "`offset` is a byte offset into `text` at a char boundary; the result is the 1-based (line, column), the column counted in chars.",
+]
+
+builder_notes = [
+  "Tests only. If a test fails, the test is wrong or the code has a bug: stop and report, do not change config.rs inside this task.",
+]
+
+review_focus = [
+  "`cargo mutants --in-diff` (or `cargo mutants -f crates/edgewit/src/config.rs -F line_column`) reports no surviving mutant in `line_column`.",
+  "Each case asserts the full (line, column) tuple, not just one part.",
+]
+
+out_of_scope = [
+  "Pinning the column that toml reports for a given syntax error through `config::load` (the span is the parser's choice and may change between toml versions).",
+  "Changing the error message format or `line_column` itself.",
+  "Errors with no span (they report line 0, column 0); not reported by mutation testing.",
+]
+
+[[acceptance]]
+id = "AC1"
+given = """text and byte offset, one rstest case each (\\n is a newline, offsets counted in bytes; é is 2 bytes):
+(a) text \"x\", offset 0;
+(b) text \"a = 1\\nx\", offset 6 (the `x`, first char of line 2);
+(c) text \"a = 1\\nbb = 2\", offset 10 (the space after `=` on line 2);
+(d) text \"a = 1\\nb = \\\"é\\\" !\", offset 15 (the `!`; 8 chars but 9 bytes precede it on line 2)"""
+when = "line_column(text, offset)"
+then = """returns exactly (a) (1, 1); (b) (2, 1); (c) (2, 5); (d) (2, 9).
+Each surviving mutant gives a different result: line start `i - 1` gives (b) 3, (c) 7, (d) 11; line start `i * 1` gives (b) 2, (c) 6, (d) 10;
+column `- 1` panics (debug overflow) in (a)/(b) and gives (c) 3, (d) 7; column `* 1` gives (a)/(b) 0, (c) 4, (d) 8. A byte-counting column would give (d) (2, 10)."""
+check = "cargo test -p edgewit --lib config::tests::t069_ac1_"
+already_holds = true # line_column is correct today; the tests only pin it
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 1
