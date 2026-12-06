@@ -49,6 +49,20 @@ We value DRY, pragmatic code and small reusable crates (packages, libraries). Wh
 - **Moving existing code** into a new crate counts towards "Stay small". If extracting it would push the PR past the limit, use the shared crate for this task's code and file the rest of the move as a spin-off.
 - Name each new crate in your final message, with one line on what it holds and who uses it.
 
+## Secrets never reach a log
+
+A secret is any value that grants access: an auth token, a password, a private key, a credential in a connection string, the contents of a secret file. No secret may ever be printed: not in logs, traces, metrics labels, error messages, HTTP responses, panic messages or debug output. This holds at every log level, debug and trace included, and in tests' output too.
+
+- **Wrap secrets in a secret type at the edge.** Read the secret (from an environment variable or a file, spec §6) straight into a dedicated secret type, before it is stored, passed on or put in any struct. Never hold it as a plain string. Use a well-known library for this before writing your own, for example the `secrecy` crate (`SecretString`) in Rust. If you must write one, it is a small shared crate (see "Shared code").
+- **The secret type prints as redacted.** Its debug and display forms (`Debug`/`Display`, `toString`, `__repr__`, `String()`) print a fixed marker such as `[REDACTED]`, never the value, its length or a prefix. It does not serialize (to JSON, TOML or the like) unless a field is explicitly marked to, and it never converts to a plain string implicitly. Where the library supports it, the value is wiped from memory when dropped.
+- **Expose only at the point of use.** Reading the plain value takes an explicit, greppable call (`expose_secret()` in `secrecy`), made only where the value is used: comparing a token, building an auth header. Never expose it to format, log or store it, or to pass it to code that might.
+- **Compare in constant time.** Checking a submitted token against the configured one uses a constant-time comparison (for example `subtle` or `constant_time_eq` in Rust), so timing does not leak the value.
+- **Errors name the secret, not its value.** An error about a secret says which one and what went wrong ("`auth.token_file`: file is empty", "`EDGEWIT_AUTH_TOKEN` is not valid UTF-8"), never the value or the text around it. The same goes for parse errors of any input that may hold a secret: do not echo the offending source text or value.
+- **Derived debug output counts.** A struct that holds a secret type is safe to derive `Debug` on only because the field redacts itself. Never print a struct, request, header map, environment or config wholesale if it might hold a raw secret, such as an `Authorization` header: redact those fields first.
+- **No secrets in panics or asserts.** `unwrap`/`expect` messages, `assert!` messages and the like must not include a secret.
+
+Before you finish, search your diff for every place a secret is exposed or formatted, and check each one against these rules. If a locked test expects a secret in output, stop with `test-suspect`.
+
 ## Comments
 
 Write self-documenting code: names, types and small functions say what happens. A comment explains **why**: a decision, a constraint, a trade-off, a link to the spec or an ADR. Never write a comment that restates what the code does. The one exception is a complex algorithm, where a short summary of how it works helps the reader.
