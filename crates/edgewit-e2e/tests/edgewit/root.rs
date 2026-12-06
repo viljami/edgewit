@@ -47,7 +47,27 @@ async fn t001_ac2_get_root_identifies_edgewit() {
         chrono::DateTime::parse_from_rfc3339(build_date).is_ok(),
         "build_date {build_date} is not an ISO 8601 date-time"
     );
-    redacting(UNPINNED_FIELDS).bind(|| assert_json_snapshot!("t001_ac2_edgewit_identity", body));
+    redacting(UNPINNED_FIELDS).bind(|| {
+        assert_json_snapshot!(body, @r#"
+            {
+              "cluster_name": "edgewit",
+              "cluster_uuid": "[string]",
+              "name": "edgewit",
+              "tagline": "The OpenSearch Project: https://opensearch.org/",
+              "version": {
+                "build_date": "[string]",
+                "build_hash": "[string]",
+                "build_snapshot": false,
+                "build_type": "[string]",
+                "distribution": "opensearch",
+                "lucene_version": "[string]",
+                "minimum_index_compatibility_version": "[string]",
+                "minimum_wire_compatibility_version": "[string]",
+                "number": "3.10.1"
+              }
+            }
+        "#);
+    });
 }
 
 /// Host and port of `EDGEWIT_URL`, e.g. `localhost:9200`.

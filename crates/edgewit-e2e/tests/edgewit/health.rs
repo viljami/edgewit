@@ -12,7 +12,32 @@ use tokio::time::timeout;
 use crate::{response::get, root::authority};
 
 /// The exact health body of a single-node Edgewit with no indices (AC8).
-const SINGLE_GREEN_NODE: &str = "t001_ac8_single_green_node";
+fn assert_single_green_node(body: &Value) {
+    // Several cases or calls share this inline snapshot, which insta rejects unless allowed.
+    insta::allow_duplicates! {
+        assert_json_snapshot!(body, @r#"
+            {
+              "active_primary_shards": 0,
+              "active_shards": 0,
+              "active_shards_percent_as_number": 100.0,
+              "cluster_name": "edgewit",
+              "delayed_unassigned_shards": 0,
+              "discovered_cluster_manager": true,
+              "discovered_master": true,
+              "initializing_shards": 0,
+              "number_of_data_nodes": 1,
+              "number_of_in_flight_fetch": 0,
+              "number_of_nodes": 1,
+              "number_of_pending_tasks": 0,
+              "relocating_shards": 0,
+              "status": "green",
+              "task_max_waiting_in_queue_millis": 0,
+              "timed_out": false,
+              "unassigned_shards": 0
+            }
+        "#);
+    }
+}
 
 #[tokio::test]
 async fn t001_ac8_health_reports_single_green_node() {
@@ -23,7 +48,7 @@ async fn t001_ac8_health_reports_single_green_node() {
     assert_eq!(body["cluster_name"], "edgewit");
     assert_eq!(body["status"], "green");
     assert_eq!(body["number_of_nodes"], 1);
-    assert_json_snapshot!(SINGLE_GREEN_NODE, body);
+    assert_single_green_node(&body);
 }
 
 /// Sends 5 × `GET /` and 5 × `GET /_cluster/health` as concurrent streams on one h2c connection before reading
@@ -82,7 +107,7 @@ async fn t001_ac5_h2c_multiplexes_ten_streams_on_one_connection() {
         if path == "/" {
             assert_eq!(body, root, "{path}");
         } else {
-            assert_json_snapshot!(SINGLE_GREEN_NODE, body);
+            assert_single_green_node(&body);
         }
     }
     assert!(

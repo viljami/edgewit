@@ -26,6 +26,8 @@ const DEPLOYMENT_FIELDS: &[&str] = &[
     ".version.minimum_index_compatibility_version",
 ];
 
+const ERROR_REASONS: &[&str] = &[".error.reason", ".error.root_cause[].reason"];
+
 /// The body of `GET /{query}` as text, after checking for a 200.
 async fn root_text(query: &str) -> String {
     let response = get(&format!("/{query}")).await;
@@ -50,7 +52,27 @@ async fn t001_ac1_get_root_returns_opensearch_cluster_info() {
         body["version"]["build_snapshot"].is_boolean(),
         "version.build_snapshot must be a bool in {body}"
     );
-    redacting(DEPLOYMENT_FIELDS).bind(|| assert_json_snapshot!("t001_ac1_cluster_info", body));
+    redacting(DEPLOYMENT_FIELDS).bind(|| {
+        assert_json_snapshot!(body, @r#"
+            {
+              "cluster_name": "[string]",
+              "cluster_uuid": "[string]",
+              "name": "[string]",
+              "tagline": "The OpenSearch Project: https://opensearch.org/",
+              "version": {
+                "build_date": "[string]",
+                "build_hash": "[string]",
+                "build_snapshot": false,
+                "build_type": "[string]",
+                "distribution": "opensearch",
+                "lucene_version": "[string]",
+                "minimum_index_compatibility_version": "[string]",
+                "minimum_wire_compatibility_version": "[string]",
+                "number": "3.10.1"
+              }
+            }
+        "#);
+    });
 }
 
 #[tokio::test]
@@ -96,8 +118,34 @@ async fn f2_root_pretty_rejects_non_boolean_value(#[case] value: &str) {
         "?pretty={value}"
     );
     let body: Value = response.json().await.unwrap();
-    insta::with_settings!({ snapshot_suffix => value }, {
-        assert_json_snapshot!("f2_root_pretty_rejects_non_boolean_value", body);
+    assert_eq!(
+        body["error"]["reason"],
+        format!("Failed to parse value [{value}] as only [true] or [false] are allowed.")
+    );
+    assert_eq!(
+        body["error"]["root_cause"][0]["reason"],
+        body["error"]["reason"]
+    );
+    // The reason echoes the case's value, so it is pinned above and redacted to share one inline snapshot.
+    redacting(ERROR_REASONS).bind(|| {
+        // Several cases or calls share this inline snapshot, which insta rejects unless allowed.
+        insta::allow_duplicates! {
+            assert_json_snapshot!(body, @r#"
+                {
+                  "error": {
+                    "reason": "[string]",
+                    "root_cause": [
+                      {
+                        "reason": "[string]",
+                        "type": "illegal_argument_exception"
+                      }
+                    ],
+                    "type": "illegal_argument_exception"
+                  },
+                  "status": 400
+                }
+            "#);
+        }
     });
 }
 

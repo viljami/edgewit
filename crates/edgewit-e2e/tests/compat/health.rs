@@ -82,8 +82,32 @@ async fn t001_health_has_documented_fields(#[case] query: &str) {
         body["number_of_nodes"].as_i64().is_some_and(|n| n >= 1),
         "number_of_nodes in {body}"
     );
-    redacting(CLUSTER_STATE_FIELDS)
-        .bind(|| assert_json_snapshot!("t001_health_has_documented_fields", body));
+    redacting(CLUSTER_STATE_FIELDS).bind(|| {
+        // Several cases or calls share this inline snapshot, which insta rejects unless allowed.
+        insta::allow_duplicates! {
+            assert_json_snapshot!(body, @r#"
+                {
+                  "active_primary_shards": "[integer]",
+                  "active_shards": "[integer]",
+                  "active_shards_percent_as_number": "[float]",
+                  "cluster_name": "[string]",
+                  "delayed_unassigned_shards": "[integer]",
+                  "discovered_cluster_manager": true,
+                  "discovered_master": true,
+                  "initializing_shards": "[integer]",
+                  "number_of_data_nodes": 1,
+                  "number_of_in_flight_fetch": "[integer]",
+                  "number_of_nodes": 1,
+                  "number_of_pending_tasks": "[integer]",
+                  "relocating_shards": "[integer]",
+                  "status": "green",
+                  "task_max_waiting_in_queue_millis": "[integer]",
+                  "timed_out": false,
+                  "unassigned_shards": "[integer]"
+                }
+            "#);
+        }
+    });
 }
 
 #[tokio::test]
@@ -96,7 +120,21 @@ async fn t001_ac11_unrecognized_parameter_is_structured_400() {
     );
     assert_eq!(body["error"]["type"], "illegal_argument_exception");
     assert_eq!(body["status"], 400);
-    assert_json_snapshot!("t001_ac11_unrecognized_parameter", body);
+    assert_json_snapshot!(body, @r#"
+        {
+          "error": {
+            "reason": "request [/_cluster/health] contains unrecognized parameter: [foo]",
+            "root_cause": [
+              {
+                "reason": "request [/_cluster/health] contains unrecognized parameter: [foo]",
+                "type": "illegal_argument_exception"
+              }
+            ],
+            "type": "illegal_argument_exception"
+          },
+          "status": 400
+        }
+    "#);
 }
 
 #[tokio::test]
@@ -108,6 +146,21 @@ async fn t001_ac12_invalid_wait_for_status_is_structured_400() {
 
     assert_eq!(body["status"], 400);
     assert_eq!(body["error"]["type"], "illegal_argument_exception");
-    redacting(ERROR_REASONS)
-        .bind(|| assert_json_snapshot!("t001_ac12_invalid_wait_for_status", body));
+    redacting(ERROR_REASONS).bind(|| {
+        assert_json_snapshot!(body, @r#"
+            {
+              "error": {
+                "reason": "[string]",
+                "root_cause": [
+                  {
+                    "reason": "[string]",
+                    "type": "illegal_argument_exception"
+                  }
+                ],
+                "type": "illegal_argument_exception"
+              },
+              "status": 400
+            }
+        "#);
+    });
 }
