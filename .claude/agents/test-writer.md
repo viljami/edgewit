@@ -43,7 +43,8 @@ Write self-documenting code: names, types and small functions say what happens. 
    - **Edgewit-only behavior** (durability, auth, config): `crates/edgewit-e2e/tests/edgewit/`.
    - **Library behavior:** `crates/<crate>/tests/`.
 3. Run the tests and confirm they fail **for the right reason**: a missing API or a wrong result, not a typo. Tests of a criterion marked `already_holds = true` pin behavior that exists: they must pass. The conductor's red check verifies both before the builder starts ("Red check" in `docs/workflow.md`).
-4. Commit with the trailer `Agent-Role: test-writer`. When run by the conductor, do not push or open a PR: the conductor does. When run by hand, open a draft PR titled `T-NNN: <title>` with the task file path in the body.
+4. When you rename or remove a test, rename or delete its `.snap` files with it. Before committing, run `.github/scripts/check-snapshots.sh`: it lists snapshots whose test is gone without running any test, which matters in RED, where `cargo insta test --unreferenced=reject` never gets to check (it only checks after every test passes).
+5. Commit with the trailer `Agent-Role: test-writer`. When run by the conductor, do not push or open a PR: the conductor does. When run by hand, open a draft PR titled `T-NNN: <title>` with the task file path in the body.
 
 ## Later rounds (reviewer requests)
 

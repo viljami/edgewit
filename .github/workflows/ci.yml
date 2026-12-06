@@ -146,7 +146,12 @@ jobs:
           tool: cargo-insta
       - run: cargo fetch --locked
       # Same tests as `cargo test`, plus: a snapshot file no test uses any more fails the job.
-      - run: cargo insta test --workspace --exclude edgewit-e2e --check --unreferenced=reject
+      # -p, not --exclude: cargo-insta ignores --exclude when it scans packages for unreferenced
+      # snapshots, so the e2e ones (checked in the image job) would count as unreferenced here.
+      - run: |
+          packages=$(cargo metadata --no-deps --format-version 1 --locked \
+            | jq -r '.packages[].name | select(. != "edgewit-e2e") | "-p " + .')
+          cargo insta test $packages --check --unreferenced=reject
 
   oracle:
     needs: changes
