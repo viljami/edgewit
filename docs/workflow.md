@@ -197,6 +197,7 @@ Any role can stop with `status: blocked` and one of these reasons:
 | GitHub push protection | Known secret formats rejected at `git push`, before they reach GitHub | GitHub settings (below) |
 | `.gitignore` | Accidental `git add` of local secret files | `.gitignore` |
 | CI `roles`: `Cargo.toml` sections | Test writer changes only `[dev-dependencies]`; builder changes everything except `[dev-dependencies]`. Compared table by table on every commit | `.github/roles.json`, `roles.py` |
+| Hook + CI `roles`: helper crates | Both roles may add crates under `crates/` (the workspace members are a glob). `crates/edgewit-testkit-*` are test paths: test writer only, manifest included. No crate outside the test paths may list a test crate under `[dependencies]` or `[build-dependencies]` | `.github/roles.json`, `roles.py` |
 | Hook + CI: snapshots | `*.snap` and `snapshots/` are test paths (test writer only). Only the test writer may record or accept snapshots. CI runs `INSTA_UPDATE=no` and fails on committed pending snapshots | `roles.json`, `roles.py`, `lint.sh` |
 | Hook: command auto-approval | Per-role `auto_allow_commands` (builder: docker, nc) run without a prompt. Each part of a compound command must match; anything else gets the normal prompt. Dangerous docker and nc flags are blocked for every role | `roles.json`, `roles.py` |
 | Conductor red check | Round 1: any **new test** that passes against the code from before the task, or a test of an `already_holds` criterion that fails (e2e included, against an image built at that commit; `--no-fail-fast`) | `conductor.py`, `red_gate.py` |
@@ -222,6 +223,7 @@ Any role can stop with `status: blocked` and one of these reasons:
 - **A later round can edit earlier tests.** The test writer may change any test in any round. The reviewer checks that a round only adds or tightens tests.
 - **Shared lockfile.** A test writer's dev-dependency can move a shared crate's version in `Cargo.lock`. The reviewer checks that shipped crate versions did not change.
 - **Workspace-inherited versions.** A dev-dependency declared `{ workspace = true }` gets its version from the root `Cargo.toml`, which the builder owns. Declare dev-dependency versions inline in the crate.
+- **Helper crates' own dependencies count as shipped for `cargo deny`.** `deny.toml` lists excluded crates one by name (only `edgewit-e2e` today), so an advisory in a dependency of an `edgewit-testkit-*` crate blocks like shipped code. Stricter than needed; widen if it gets in the way.
 - **The hook allows partial edits.** It cannot see which `Cargo.toml` table an edit touches; CI does.
 
 ## GitHub settings (human, one time)

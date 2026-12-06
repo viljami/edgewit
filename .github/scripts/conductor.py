@@ -50,7 +50,7 @@ MAX_DIFF_LINES = int(os.environ.get("CONDUCTOR_MAX_DIFF_LINES", "300"))
 # How often the test writer may retry after a failed red check before the item goes to the human.
 RED_RETRIES = int(os.environ.get("CONDUCTOR_RED_RETRIES", "1"))
 # Lines that do not count towards the size tripwire: tests, specs, docs and the lockfile.
-NOT_COUNTED = ["*/tests/*", "*/tests.rs", "crates/edgewit-e2e/*", "*.snap", "*/snapshots/*", "tasks/*", "docs/*", "Cargo.lock"]
+NOT_COUNTED = ["*/tests/*", "*/tests.rs", "crates/edgewit-e2e/*", "crates/edgewit-testkit-*", "*.snap", "*/snapshots/*", "tasks/*", "docs/*", "Cargo.lock"]
 FLOWS = {"feature": ["test-writer", "builder"], "refactor": ["builder"], "tests": ["test-writer"], "docs": ["lead-dev"]}
 PROTOCOL = ("End your final message with the ```conductor block described in docs/workflow.md (Conductor protocol). "
             'Its body is one JSON object, e.g. {"status": "done"}; never YAML or `key: value` lines.')

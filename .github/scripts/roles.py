@@ -13,6 +13,7 @@ from __future__ import annotations
 import fnmatch
 import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -155,7 +156,8 @@ def dev_dependency_tables(manifest: dict) -> tuple[dict, dict]:
     for cfg, table in manifest.get("target", {}).items():
         dev[f"target.{cfg}"] = {k: v for k, v in table.items() if k in ("dev-dependencies", "dev_dependencies")}
         rest[f"target.{cfg}"] = {k: v for k, v in table.items() if k not in ("dev-dependencies", "dev_dependencies")}
-    return dev, rest
+    # An empty table is no change: a new crate's manifest may carry an empty [dev-dependencies].
+    return {k: v for k, v in dev.items() if v}, rest
 
 
 def manifest_at(commit: str, path: str) -> dict:
@@ -171,6 +173,35 @@ def manifest_change_ok(commit: str, path: str, how: str) -> bool:
     if how == "dev-deps-only":
         return before_rest == after_rest
     return before_dev == after_dev
+
+
+SHIPPED_DEPENDENCY_TABLES = ("dependencies", "build-dependencies", "build_dependencies")
+
+
+def shipped_dependencies(manifest: dict) -> dict:
+    """Every dependency that is built into the crate itself (not its tests), target tables included."""
+    tables = [manifest] + list(manifest.get("target", {}).values())
+    return {name: spec for table in tables for key in SHIPPED_DEPENDENCY_TABLES for name, spec in table.get(key, {}).items()}
+
+
+def test_crates_in_shipped_dependencies(commit: str, path: str) -> list[str]:
+    """Test-only crates (test paths such as edgewit-testkit-*) that `path` lists outside [dev-dependencies].
+
+    Test crates skip the security gates for shipped code, so a regular dependency on one would ship
+    unchecked code. `{ workspace = true }` is resolved through the root [workspace.dependencies].
+    """
+    if matches(path, CONFIG["test_paths"]):
+        return []  # a test crate may depend on another test crate
+    workspace = manifest_at(commit, "Cargo.toml").get("workspace", {}).get("dependencies", {})
+    found = []
+    for name, spec in shipped_dependencies(manifest_at(commit, path)).items():
+        base = posixpath.dirname(path)
+        if isinstance(spec, dict) and spec.get("workspace"):
+            spec, base = workspace.get(name, {}), ""
+        dep_path = spec.get("path") if isinstance(spec, dict) else None
+        if dep_path and matches(posixpath.normpath(posixpath.join(base, dep_path, "Cargo.toml")), CONFIG["test_paths"]):
+            found.append(name)
+    return found
 
 
 def ci(base: str, head: str) -> None:
@@ -196,6 +227,9 @@ def ci(base: str, head: str) -> None:
                 errors.append(f"{short} ({role}): '{path}' may only change [dev-dependencies]")
             elif how == "no-dev-deps" and not manifest_change_ok(commit, path, how):
                 errors.append(f"{short} ({role}): '{path}' must not change [dev-dependencies] (they shape the locked tests)")
+            if allowed and posixpath.basename(path) == "Cargo.toml":
+                for name in test_crates_in_shipped_dependencies(commit, path):
+                    errors.append(f"{short} ({role}): '{path}' lists test-only crate '{name}' outside [dev-dependencies]")
     for error in errors:
         print(f"::error::{error}")
     if errors:

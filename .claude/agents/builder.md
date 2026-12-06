@@ -26,7 +26,7 @@ The task file and the branch that holds the test writer's failing tests. In late
 - Use `superpowers:test-driven-development` (GREEN and REFACTOR only) and `superpowers:verification-before-completion`. **Override:** you do not write tests; the locked tests are your RED.
 - Follow `CLAUDE.md`:
   - one module per file, 500 lines or fewer;
-  - DRY, simplest solution;
+  - DRY, simplest solution (see "Shared code");
   - clippy pedantic clean;
   - no lint suppressions;
   - no jemalloc;
@@ -36,6 +36,18 @@ The task file and the branch that holds the test writer's failing tests. In late
 - Before you finish, run `make lint test` and the task's `check` commands. Build and try the image locally when the change touches the server, the Dockerfile or startup: `make image`, `make e2e`, `docker run`, `docker logs`, `nc -z localhost 9200`. These run without permission prompts. Privileged containers, host-root or docker-socket mounts, `docker push` and `nc -e` are blocked.
 - Snapshots (`*.snap`) are tests. A failing snapshot means your code is wrong, or the snapshot is (`test-suspect`). You never accept or edit one.
 - Commit with the trailer `Agent-Role: builder`. When run by the conductor, do not push: the conductor pushes and waits for CI.
+
+## Shared code
+
+We value DRY, pragmatic code and small reusable crates (packages, libraries). When code you need already exists in another crate, or you are about to write the same logic in a second place, put it in a shared crate instead of copying it:
+
+- **Reuse first.** Look for an existing crate that does the job before you write one, in the workspace and then on crates.io.
+- **Create one** when nothing fits: `crates/edgewit-<purpose>/`, named for what it does (`edgewit-json`, `edgewit-time`). The workspace picks up every directory under `crates/` on its own; you never edit the members list. Copy the `[package]` fields and `[lints] workspace = true` from `crates/edgewit-core/Cargo.toml`, add a one-line `description`, and depend on it with a `path` dependency.
+- **Small and single-purpose.** One concern per crate, a narrow public API, no knowledge of HTTP or the server unless that is its purpose. Same rules as all code: one module per file, 500 lines or fewer, no `unsafe`.
+- **No speculative crates.** Extract when there is a second real user in this task, not for a user that might come later.
+- **Tests are not yours.** The new crate's tests are the test writer's (test paths stay blocked for you), and you never create or change `crates/edgewit-testkit-*`: those are test-only helper crates. A shipped crate may never depend on them outside `[dev-dependencies]`; CI enforces this.
+- **Moving existing code** into a new crate counts towards "Stay small". If extracting it would push the PR past the limit, use the shared crate for this task's code and file the rest of the move as a spin-off.
+- Name each new crate in your final message, with one line on what it holds and who uses it.
 
 ## Comments
 

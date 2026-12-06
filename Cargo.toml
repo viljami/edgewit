@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/edgewit-core", "crates/edgewit", "crates/edgewit-e2e"]
+# A glob, so the builder and the test writer can add a crate without touching this file.
+members = ["crates/*"]
 
 [workspace.package]
 version = "2.0.0-alpha.5"

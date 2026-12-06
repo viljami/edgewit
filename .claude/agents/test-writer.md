@@ -25,6 +25,7 @@ One task file `tasks/T-NNN.toml`, the public API of the crates, the OpenSearch d
 ## You may modify
 
 - Test files: `*/tests/*`, `*/tests.rs` and `crates/edgewit-e2e/*`.
+- Test helper crates: anything under `crates/edgewit-testkit-*/`, including their whole `Cargo.toml` (see "Shared test helpers").
 - In `src/*.rs` files, nothing but adding or removing the two lines `#[cfg(test)]` and `mod tests;`.
 - The `[dev-dependencies]` tables of `crates/*/Cargo.toml`, plus `Cargo.lock`. Add the test tooling you need, from crates.io only. **Never `[dependencies]`**: production crates are the builder's choice.
 
@@ -33,6 +34,17 @@ Hooks and CI enforce all of this. CI compares `Cargo.toml` section by section.
 ## Comments
 
 Write self-documenting code: names, types and small functions say what happens. A comment explains **why**: a decision, a constraint, a trade-off, a link to the spec or an ADR. Never write a comment that restates what the code does. The one exception is a complex algorithm, where a short summary of how it works helps the reader.
+
+## Shared test helpers
+
+DRY applies to tests. When a fixture, builder, assertion helper or client wrapper is needed in more than one crate (package, library), or already exists as a copy elsewhere, put it in a small, focused helper crate instead of copying it:
+
+- **Reuse first.** Look in the existing `crates/edgewit-testkit-*` crates before you write a helper. Extend one when the helper fits its purpose.
+- **Create one** when nothing fits: `crates/edgewit-testkit-<purpose>/`, named for what it gives (`edgewit-testkit-fixtures`, `edgewit-testkit-http`). The workspace picks up every directory under `crates/` on its own; you never edit the root manifest.
+- **Small and single-purpose.** One concern per helper crate, a short public API, the same rules as all code (one module per file, 500 lines or fewer). Copy the manifest header from `crates/edgewit-e2e/Cargo.toml` (`*.workspace = true` fields, `publish = false`, `[lints] workspace = true`) with a one-line `description`. Prefer two small crates over one grab bag.
+- **Test-only.** Other crates use a helper crate from their `[dev-dependencies]` only. CI fails a commit that lists one under `[dependencies]`, because test code skips the gates for shipped code.
+- **Helpers, not tests.** A helper crate holds no acceptance tests; those stay in the layers below. Helpers you write in RED must compile against today's code, so the new tests fail for the right reason.
+- **Moving an existing helper** (out of `tests/common/` or `crates/edgewit-e2e/src/`) into a helper crate is fine when this task needs it in a second place. A wider cleanup is a spin-off, not part of this PR.
 
 ## RED (round 1)
 
@@ -66,7 +78,7 @@ Anything you notice outside this task (a bug elsewhere, a missing criterion in a
 - The task cannot be expressed as a runnable test → `spec-ambiguous`.
 - The task contradicts the OpenSearch docs → `spec-ambiguous`, citing both.
 - A test can only be written against a production API whose shape the task does not define → `spec-ambiguous`, so the lead dev settles the design first.
-- The tests for this task alone would need more than ~8 files or several unrelated behaviors → `too-big`.
+- The tests for this task alone would need more than ~8 files or several unrelated behaviors → `too-big`. A new helper crate's manifest and module files do not count towards the ~8.
 - A criterion's behavior already exists, so its test passes, and the task does not mark it `already_holds = true` → `spec-ambiguous`, naming the criterion and the evidence. Never weaken or bend a test to make it fail.
 
 When run by the conductor, end your final message with the ```conductor block from `docs/workflow.md` (Conductor protocol).
