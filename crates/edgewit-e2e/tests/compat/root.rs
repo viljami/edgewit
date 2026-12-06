@@ -2,43 +2,46 @@
 //! <https://docs.opensearch.org/3.10/api-reference/cluster-api/info/>
 
 use edgewit_e2e::{base_url, opensearch_version};
-use reqwest::{StatusCode, header::CONTENT_TYPE};
+use insta::assert_json_snapshot;
+use reqwest::StatusCode;
+use rstest::rstest;
 use serde_json::Value;
 
-fn assert_string(body: &Value, pointer: &str) {
-    assert!(
-        body.pointer(pointer).is_some_and(Value::is_string),
-        "{pointer} must be a string in {body}"
-    );
+use crate::{
+    response::{assert_json_content_type, get},
+    snapshot::redacting,
+};
+
+/// Fields whose value depends on the deployment or the engine build, not on the API: node and cluster identity,
+/// build metadata, and the Lucene and wire/index compatibility versions (Edgewit has no Lucene and reports its own).
+const DEPLOYMENT_FIELDS: &[&str] = &[
+    ".name",
+    ".cluster_name",
+    ".cluster_uuid",
+    ".version.build_type",
+    ".version.build_hash",
+    ".version.build_date",
+    ".version.lucene_version",
+    ".version.minimum_wire_compatibility_version",
+    ".version.minimum_index_compatibility_version",
+];
+
+const ERROR_REASONS: &[&str] = &[".error.reason", ".error.root_cause[].reason"];
+
+/// The body of `GET /{query}` as text, after checking for a 200.
+async fn root_text(query: &str) -> String {
+    let response = get(&format!("/{query}")).await;
+    assert_eq!(response.status(), StatusCode::OK, "/{query}");
+    response.text().await.unwrap()
 }
 
 #[tokio::test]
 async fn t001_ac1_get_root_returns_opensearch_cluster_info() {
-    let response = reqwest::get(format!("{}/", base_url())).await.unwrap();
+    let response = get("/").await;
 
     assert_eq!(response.status(), StatusCode::OK);
-    let content_type = response.headers()[CONTENT_TYPE]
-        .to_str()
-        .unwrap()
-        .to_owned();
-    assert!(
-        content_type.starts_with("application/json"),
-        "Content-Type was {content_type}"
-    );
+    assert_json_content_type(&response);
     let body: Value = response.json().await.unwrap();
-    for pointer in [
-        "/name",
-        "/cluster_name",
-        "/cluster_uuid",
-        "/version/build_type",
-        "/version/build_hash",
-        "/version/build_date",
-        "/version/lucene_version",
-        "/version/minimum_wire_compatibility_version",
-        "/version/minimum_index_compatibility_version",
-    ] {
-        assert_string(&body, pointer);
-    }
     assert_eq!(
         body["tagline"],
         "The OpenSearch Project: https://opensearch.org/"
@@ -49,6 +52,27 @@ async fn t001_ac1_get_root_returns_opensearch_cluster_info() {
         body["version"]["build_snapshot"].is_boolean(),
         "version.build_snapshot must be a bool in {body}"
     );
+    redacting(DEPLOYMENT_FIELDS).bind(|| {
+        assert_json_snapshot!(body, @r#"
+            {
+              "cluster_name": "[string]",
+              "cluster_uuid": "[string]",
+              "name": "[string]",
+              "tagline": "The OpenSearch Project: https://opensearch.org/",
+              "version": {
+                "build_date": "[string]",
+                "build_hash": "[string]",
+                "build_snapshot": false,
+                "build_type": "[string]",
+                "distribution": "opensearch",
+                "lucene_version": "[string]",
+                "minimum_index_compatibility_version": "[string]",
+                "minimum_wire_compatibility_version": "[string]",
+                "number": "3.10.1"
+              }
+            }
+        "#);
+    });
 }
 
 #[tokio::test]
@@ -65,18 +89,9 @@ async fn t001_ac3_head_root_returns_200_with_empty_body() {
 
 #[tokio::test]
 async fn t001_ac6_root_pretty_is_multiline_json_with_same_version() {
-    let plain: Value = reqwest::get(format!("{}/", base_url()))
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let plain: Value = serde_json::from_str(&root_text("").await).unwrap();
 
-    let response = reqwest::get(format!("{}/?pretty", base_url()))
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    let text = response.text().await.unwrap();
+    let text = root_text("?pretty").await;
     let pretty: Value = serde_json::from_str(&text).unwrap();
 
     assert!(
@@ -89,37 +104,61 @@ async fn t001_ac6_root_pretty_is_multiline_json_with_same_version() {
 
 /// F2: OpenSearch parses `pretty` with `Booleans.parseBoolean`: only an empty value, `true` or `false` are allowed,
 /// case-sensitive; anything else is a 400. The error body shape is T-003/T-004's.
-#[rstest::rstest]
+#[rstest]
 #[case::yes("yes")]
 #[case::upper_true("TRUE")]
 #[case::one("1")]
 #[tokio::test]
 async fn f2_root_pretty_rejects_non_boolean_value(#[case] value: &str) {
-    let response = reqwest::get(format!("{}/?pretty={value}", base_url()))
-        .await
-        .unwrap();
+    let response = get(&format!("/?pretty={value}")).await;
 
     assert_eq!(
         response.status(),
         StatusCode::BAD_REQUEST,
         "?pretty={value}"
     );
+    let body: Value = response.json().await.unwrap();
+    assert_eq!(
+        body["error"]["reason"],
+        format!("Failed to parse value [{value}] as only [true] or [false] are allowed.")
+    );
+    assert_eq!(
+        body["error"]["root_cause"][0]["reason"],
+        body["error"]["reason"]
+    );
+    // The reason echoes the case's value, so it is pinned above and redacted to share one inline snapshot.
+    redacting(ERROR_REASONS).bind(|| {
+        // Several cases or calls share this inline snapshot, which insta rejects unless allowed.
+        insta::allow_duplicates! {
+            assert_json_snapshot!(body, @r#"
+                {
+                  "error": {
+                    "reason": "[string]",
+                    "root_cause": [
+                      {
+                        "reason": "[string]",
+                        "type": "illegal_argument_exception"
+                      }
+                    ],
+                    "type": "illegal_argument_exception"
+                  },
+                  "status": 400
+                }
+            "#);
+        }
+    });
 }
 
 /// F3: `?pretty=true` gives multi-line JSON and `?pretty=false` compact JSON. When `pretty` repeats, the last
 /// value wins. (No case for an absent `pretty`: OpenSearch pretty-prints `GET /` by default; that gap is reported.)
-#[rstest::rstest]
+#[rstest]
 #[case::f3b_true("?pretty=true", true)]
 #[case::f3c_false("?pretty=false", false)]
 #[case::last_false_wins("?pretty=true&pretty=false", false)]
 #[case::last_true_wins("?pretty=false&pretty=true", true)]
 #[tokio::test]
 async fn f3_root_pretty_value_sets_layout(#[case] query: &str, #[case] multiline: bool) {
-    let response = reqwest::get(format!("{}/{query}", base_url()))
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::OK, "/{query}");
-    let text = response.text().await.unwrap();
+    let text = root_text(query).await;
     let body: Value = serde_json::from_str(&text).unwrap();
 
     assert_eq!(

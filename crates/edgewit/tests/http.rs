@@ -1,10 +1,13 @@
 //! `GET /_edgewit/openapi.json` and `GET /_edgewit/docs` served in-process by `edgewit::app()` (T-007, ADR 0004).
 
+mod common;
+
 use std::collections::BTreeSet;
 
 use axum::http::{StatusCode, header::CONTENT_TYPE};
 use axum_test::{TestResponse, TestServer};
-use rstest::{fixture, rstest};
+use common::server;
+use rstest::rstest;
 use serde_json::Value;
 use url::Url;
 
@@ -15,11 +18,6 @@ const METHODS: [&str; 8] = [
 
 const DOCS_PATH: &str = "/_edgewit/docs";
 const OPENAPI_PATH: &str = "/_edgewit/openapi.json";
-
-#[fixture]
-fn server() -> TestServer {
-    TestServer::new(edgewit::app())
-}
 
 fn content_type(response: &TestResponse) -> String {
     response
