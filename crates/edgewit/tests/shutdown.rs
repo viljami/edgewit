@@ -1,8 +1,9 @@
 //! `edgewit::serve` drains and returns when its shutdown future resolves (T-74, spec §2 C8).
 
-use std::{net::SocketAddr, time::Duration};
+use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use axum::{Router, routing::get};
+use edgewit_core::catalog::Catalog;
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     net::{TcpListener, TcpStream},
@@ -102,9 +103,15 @@ async fn read_response(stream: &mut TcpStream) -> (String, String) {
     )
 }
 
+fn create_server() -> Router {
+    let data_dir = tempfile::tempdir().expect("create temp data_dir");
+    let catalog = Catalog::open(data_dir.path()).expect("open catalog in temp data_dir");
+    edgewit::app(Arc::new(catalog))
+}
+
 #[tokio::test]
 async fn t74_ac1_idle_serve_returns_and_stops_listening() {
-    let running = Running::start(edgewit::app()).await;
+    let running = Running::start(create_server()).await;
     let addr = running.addr;
 
     let elapsed = running.shut_down_within(Duration::from_secs(1)).await;
@@ -159,7 +166,7 @@ async fn t74_ac3_drain_stops_at_the_limit() {
 
 #[tokio::test]
 async fn t74_ac4_idle_keep_alive_connection_is_closed() {
-    let running = Running::start(edgewit::app()).await;
+    let running = Running::start(create_server()).await;
     let mut stream = send_get(running.addr, "/", "").await;
     let (status, _) = read_response(&mut stream).await;
     assert_eq!(status, "HTTP/1.1 200 OK");
