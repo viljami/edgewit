@@ -1,11 +1,14 @@
-//! `PUT /{index}` and `GET /{index}` errors for one exact name.
+//! `PUT /{index}` and `GET /{index}`: errors for one exact name, and multi-target paths (comma lists, wildcards).
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/>
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/get-index/>
 //!
 //! Only the error fields the task specifies are asserted: OpenSearch also sends `index_uuid` and `resource.*`, which
 //! Edgewit does not promise yet, so a whole-body snapshot would over-specify.
 
+use std::collections::BTreeSet;
+
 use reqwest::{Response, StatusCode};
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use crate::{
@@ -74,6 +77,79 @@ async fn t040_ac11_get_missing_index_is_index_not_found() {
         "index_not_found_exception",
         &format!("no such index [{name}]"),
         &name,
+        404,
+    );
+}
+
+/// Creates `{prefix}-a` and `{prefix}-b` under a fresh unique prefix and returns the prefix.
+async fn indices_a_and_b() -> String {
+    let prefix = unique_name("t040-ac11");
+    for suffix in ["a", "b"] {
+        assert_eq!(
+            put_index(&format!("{prefix}-{suffix}"), Some(&green_settings()))
+                .await
+                .status(),
+            StatusCode::OK
+        );
+    }
+    prefix
+}
+
+async fn delete_a_and_b(prefix: &str) {
+    for suffix in ["a", "b"] {
+        delete_index_quietly(&format!("{prefix}-{suffix}")).await;
+    }
+}
+
+fn index_names(body: &Value) -> BTreeSet<String> {
+    body.as_object()
+        .unwrap_or_else(|| panic!("not a JSON object: {body}"))
+        .keys()
+        .cloned()
+        .collect()
+}
+
+#[rstest]
+#[case::comma_list("{p}-a,{p}-b", &["a", "b"])]
+#[case::wildcard("{p}-*", &["a", "b"])]
+#[case::wildcard_matching_nothing("{p}-zzz*", &[])]
+#[tokio::test]
+async fn t040_ac11_get_multi_target_returns_matching_indices(
+    #[case] expression: &str,
+    #[case] expected_suffixes: &[&str],
+) {
+    let prefix = indices_a_and_b().await;
+
+    let response = get(&format!("/{}", expression.replace("{p}", &prefix))).await;
+
+    let status = response.status();
+    let body: Value = response.json().await.unwrap();
+    delete_a_and_b(&prefix).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let expected: BTreeSet<String> = expected_suffixes
+        .iter()
+        .map(|suffix| format!("{prefix}-{suffix}"))
+        .collect();
+    assert_eq!(index_names(&body), expected, "{body}");
+}
+
+#[tokio::test]
+async fn t040_ac11_get_comma_list_with_missing_name_is_index_not_found() {
+    let prefix = indices_a_and_b().await;
+    let missing = format!("{prefix}-missing");
+
+    let response = get(&format!("/{prefix}-a,{missing}")).await;
+
+    let status = response.status();
+    assert_json_content_type(&response);
+    let body: Value = response.json().await.unwrap();
+    delete_a_and_b(&prefix).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
+    assert_error(
+        &body,
+        "index_not_found_exception",
+        &format!("no such index [{missing}]"),
+        &missing,
         404,
     );
 }
