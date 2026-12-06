@@ -8,7 +8,7 @@
 
 use std::collections::BTreeSet;
 
-use reqwest::{Response, StatusCode};
+use reqwest::{Response, StatusCode, header::CONTENT_TYPE};
 use rstest::rstest;
 use serde_json::{Value, json};
 
@@ -198,4 +198,65 @@ async fn t040_ac12_head_reports_whether_targets_exist() {
         ],
         "(expression, status, body length)"
     );
+}
+
+/// Creates `{prefix}-a` under a fresh unique prefix for the T-99 criteria and returns the index name.
+async fn index_a() -> String {
+    let name = format!("{}-a", unique_name("t099"));
+    assert_eq!(
+        put_index(&name, Some(&green_settings())).await.status(),
+        StatusCode::OK
+    );
+    name
+}
+
+/// Status, `Content-Type` and body length of `HEAD path`.
+async fn head_outcome(path: &str) -> (u16, Option<String>, usize) {
+    let response = head(path).await;
+    let status = response.status().as_u16();
+    let content_type = response
+        .headers()
+        .get(CONTENT_TYPE)
+        .map(|value| value.to_str().unwrap().to_owned());
+    let body = response.bytes().await.unwrap();
+    (status, content_type, body.len())
+}
+
+/// Exact header value, as the 3.10.1 oracle sends it (task T-99).
+#[tokio::test]
+async fn t099_ac1_head_existing_index_sends_json_content_type() {
+    let name = index_a().await;
+
+    let outcome = head_outcome(&format!("/{name}")).await;
+
+    delete_index_quietly(&name).await;
+    assert_eq!(
+        outcome,
+        (200, Some("application/json; charset=UTF-8".to_owned()), 0),
+        "(status, Content-Type, body length)"
+    );
+}
+
+#[tokio::test]
+async fn t099_ac2_head_with_non_boolean_pretty_is_400_without_body() {
+    let name = index_a().await;
+
+    let (status, _, body_len) = head_outcome(&format!("/{name}?pretty=bogus")).await;
+
+    delete_index_quietly(&name).await;
+    assert_eq!((status, body_len), (400, 0), "(status, body length)");
+}
+
+#[rstest]
+#[case::bare("pretty")]
+#[case::true_("pretty=true")]
+#[case::false_("pretty=false")]
+#[tokio::test]
+async fn t099_ac3_head_with_boolean_pretty_is_200_without_body(#[case] query: &str) {
+    let name = index_a().await;
+
+    let (status, _, body_len) = head_outcome(&format!("/{name}?{query}")).await;
+
+    delete_index_quietly(&name).await;
+    assert_eq!((status, body_len), (200, 0), "(status, body length)");
 }
