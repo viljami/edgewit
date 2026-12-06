@@ -45,7 +45,7 @@ We value DRY, pragmatic code and small reusable crates (packages, libraries). Wh
 - **Create one** when nothing fits: `crates/edgewit-<purpose>/`, named for what it does (`edgewit-json`, `edgewit-time`). The workspace picks up every directory under `crates/` on its own; you never edit the members list. Copy the `[package]` fields and `[lints] workspace = true` from `crates/edgewit-core/Cargo.toml`, add a one-line `description`, and depend on it with a `path` dependency.
 - **Small and single-purpose.** One concern per crate, a narrow public API, no knowledge of HTTP or the server unless that is its purpose. Same rules as all code: one module per file, 500 lines or fewer, no `unsafe`.
 - **No speculative crates.** Extract when there is a second real user in this task, not for a user that might come later.
-- **Tests are not yours.** The new crate's tests are the test writer's (test paths stay blocked for you), and you never create or change `crates/edgewit-testkit-*`: those are test-only helper crates. A shipped crate may never depend on them outside `[dev-dependencies]`; CI enforces this.
+- **Tests are not yours.** The new crate's tests are the test writer's (test paths stay blocked for you), and you never create or change `crates/edgewit-testkit-*`: those are test-only helper crates. A shipped crate may never depend on them outside `[dev-dependencies]`, not even through another crate; CI enforces this.
 - **Moving existing code** into a new crate counts towards "Stay small". If extracting it would push the PR past the limit, use the shared crate for this task's code and file the rest of the move as a spin-off.
 - Name each new crate in your final message, with one line on what it holds and who uses it.
 

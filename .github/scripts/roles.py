@@ -184,24 +184,56 @@ def shipped_dependencies(manifest: dict) -> dict:
     return {name: spec for table in tables for key in SHIPPED_DEPENDENCY_TABLES for name, spec in table.get(key, {}).items()}
 
 
-def test_crates_in_shipped_dependencies(commit: str, path: str) -> list[str]:
-    """Test-only crates (test paths such as edgewit-testkit-*) that `path` lists outside [dev-dependencies].
-
-    Test crates skip the security gates for shipped code, so a regular dependency on one would ship
-    unchecked code. `{ workspace = true }` is resolved through the root [workspace.dependencies].
-    """
-    if matches(path, CONFIG["test_paths"]):
-        return []  # a test crate may depend on another test crate
+def shipped_dependency_graph(commit: str) -> dict[str, dict[str, str]]:
+    """Every Cargo.toml in the tree, mapped to the local crates it builds into itself
+    ({dependency name: its Cargo.toml path}). `{ workspace = true }` is resolved through the root
+    [workspace.dependencies]. Dev-dependencies are not edges: they never ship."""
+    manifests = [p for p in git("ls-tree", "-r", "--name-only", commit).split() if posixpath.basename(p) == "Cargo.toml"]
     workspace = manifest_at(commit, "Cargo.toml").get("workspace", {}).get("dependencies", {})
-    found = []
-    for name, spec in shipped_dependencies(manifest_at(commit, path)).items():
-        base = posixpath.dirname(path)
-        if isinstance(spec, dict) and spec.get("workspace"):
-            spec, base = workspace.get(name, {}), ""
-        dep_path = spec.get("path") if isinstance(spec, dict) else None
-        if dep_path and matches(posixpath.normpath(posixpath.join(base, dep_path, "Cargo.toml")), CONFIG["test_paths"]):
-            found.append(name)
-    return found
+    graph = {}
+    for path in manifests:
+        edges = {}
+        for name, spec in shipped_dependencies(manifest_at(commit, path)).items():
+            base = posixpath.dirname(path)
+            if isinstance(spec, dict) and spec.get("workspace"):
+                spec, base = workspace.get(name, {}), ""
+            dep_path = spec.get("path") if isinstance(spec, dict) else None
+            if dep_path:
+                edges[name] = posixpath.normpath(posixpath.join(base, dep_path, "Cargo.toml"))
+        graph[path] = edges
+    return graph
+
+
+def shipped_code_reaching_test_helpers(commit: str) -> list[str]:
+    """Shipped crates that depend on a test helper (a crate under a test path, such as edgewit-testkit-*),
+    directly or through other crates. Test helpers skip the security gates for shipped code, so shipping
+    one would ship unchecked code.
+
+    A test helper is free to have [dependencies] of its own, on other test helpers or anything else:
+    nothing ships it. Only an edge from a shipped crate into a test helper breaks the rule, so every such
+    edge is reported at the manifest that has to change, with the shipped crates that reach it.
+    """
+    graph = shipped_dependency_graph(commit)
+    is_test = {p: matches(p, CONFIG["test_paths"]) for p in graph}
+    reached_by: dict[str, set[str]] = {p: set() for p in graph}  # shipped manifest -> shipped roots reaching it
+    for root in (p for p in graph if not is_test[p]):
+        seen, todo = {root}, [root]
+        while todo:
+            node = todo.pop()
+            reached_by[node].add(root)
+            for target in graph[node].values():
+                if target in graph and not is_test[target] and target not in seen:
+                    seen.add(target)
+                    todo.append(target)
+    errors = []
+    for path in sorted(p for p in graph if not is_test[p]):
+        for name, target in sorted(graph[path].items()):
+            if matches(target, CONFIG["test_paths"]):
+                others = sorted(reached_by[path] - {path})
+                via = f" (so {', '.join(f'{o!r}' for o in others)} would ship it too)" if others else ""
+                errors.append(f"'{path}' lists test helper '{name}' as a shipped dependency; "
+                              f"shipped crates may use test helpers only from [dev-dependencies]{via}")
+    return errors
 
 
 def ci(base: str, head: str) -> None:
@@ -227,9 +259,8 @@ def ci(base: str, head: str) -> None:
                 errors.append(f"{short} ({role}): '{path}' may only change [dev-dependencies]")
             elif how == "no-dev-deps" and not manifest_change_ok(commit, path, how):
                 errors.append(f"{short} ({role}): '{path}' must not change [dev-dependencies] (they shape the locked tests)")
-            if allowed and posixpath.basename(path) == "Cargo.toml":
-                for name in test_crates_in_shipped_dependencies(commit, path):
-                    errors.append(f"{short} ({role}): '{path}' lists test-only crate '{name}' outside [dev-dependencies]")
+    # Checked on the result, for every commit author: the rule is about what ships, not about who wrote it.
+    errors.extend(shipped_code_reaching_test_helpers(head))
     for error in errors:
         print(f"::error::{error}")
     if errors:
