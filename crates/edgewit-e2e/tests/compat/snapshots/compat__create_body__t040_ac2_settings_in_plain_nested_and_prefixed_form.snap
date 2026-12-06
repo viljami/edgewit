@@ -1,0 +1,46 @@
+---
+source: crates/edgewit-e2e/tests/compat/create_body.rs
+expression: settings
+---
+[
+  {
+    "creation_date": "[string]",
+    "number_of_replicas": "0",
+    "number_of_shards": "1",
+    "provided_name": "[string]",
+    "replication": {
+      "type": "DOCUMENT"
+    },
+    "uuid": "[string]",
+    "version": {
+      "created": "137317927"
+    }
+  },
+  {
+    "creation_date": "[string]",
+    "number_of_replicas": "0",
+    "number_of_shards": "1",
+    "provided_name": "[string]",
+    "replication": {
+      "type": "DOCUMENT"
+    },
+    "uuid": "[string]",
+    "version": {
+      "created": "137317927"
+    }
+  },
+  {
+    "creation_date": "[string]",
+    "number_of_replicas": "0",
+    "number_of_shards": "1",
+    "provided_name": "[string]",
+    "refresh_interval": "5s",
+    "replication": {
+      "type": "DOCUMENT"
+    },
+    "uuid": "[string]",
+    "version": {
+      "created": "137317927"
+    }
+  }
+]

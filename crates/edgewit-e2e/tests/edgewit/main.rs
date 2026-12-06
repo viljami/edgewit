@@ -4,6 +4,8 @@
 
 #[path = "../common/index.rs"]
 mod index;
+#[path = "../common/rejection.rs"]
+mod rejection;
 #[path = "../common/response.rs"]
 mod response;
 #[path = "../common/snapshot.rs"]

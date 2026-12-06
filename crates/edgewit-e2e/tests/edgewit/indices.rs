@@ -1,16 +1,18 @@
 //! `PUT /{index}` and `GET /{index}` as Edgewit answers them.
 //!
 //! Edgewit-only: a new index's mappings are `{"dynamic":"strict"}` (spec §4, the default is visible) where OpenSearch
-//! shows `{}`, and the uuid and creation date are Edgewit's own.
+//! shows `{}`, the uuid and creation date are Edgewit's own, and spec §4 limits the create body beyond OpenSearch.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use insta::assert_json_snapshot;
 use reqwest::StatusCode;
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use crate::{
     index::{delete_index_quietly, put_index, unique_name},
+    rejection::refused_create,
     response::get,
     snapshot::redacting,
 };
@@ -140,4 +142,52 @@ async fn t040_ac10_get_shows_index_identity_settings() {
         "creation_date {created} is not within 60 s of now"
     );
     assert_eq!(index_setting(&again, "/creation_date"), creation_date);
+}
+
+/// Spec §4: bodies OpenSearch accepts but Edgewit refuses (one shard, no replicas beyond 1, no aliases).
+#[rstest]
+#[case::a_two_shards(
+    r#"{"settings":{"number_of_shards":2}}"#,
+    "Edgewit supports exactly one shard per index: [index.number_of_shards] must be 1, got [2]"
+)]
+#[case::f_non_empty_aliases(r#"{"aliases":{"a":{}}}"#, "aliases are not supported by Edgewit")]
+#[case::h_two_replicas(
+    r#"{"settings":{"number_of_replicas":2}}"#,
+    "Edgewit supports [index.number_of_replicas] 0 or 1, got [2]"
+)]
+#[tokio::test]
+async fn t040_ac5_create_body_beyond_edgewit_is_refused(#[case] body: &str, #[case] reason: &str) {
+    let refusal = refused_create("t040-ac5", body).await;
+
+    assert_eq!(refusal.error_type, "illegal_argument_exception", "{body}");
+    assert_eq!(refusal.reason, reason, "{body}");
+}
+
+#[rstest]
+#[case::b_empty_aliases(json!({"aliases": {}}), "/aliases", json!({}))]
+#[case::c_one_replica(
+    json!({"settings": {"number_of_replicas": 1}}),
+    "/settings/index/number_of_replicas",
+    json!("1")
+)]
+#[tokio::test]
+async fn t040_ac6_create_body_within_edgewit_is_accepted(
+    #[case] body: Value,
+    #[case] pointer: &str,
+    #[case] expected: Value,
+) {
+    let name = unique_name("t040-ac6");
+
+    let response = put_index(&name, Some(&body)).await;
+
+    let status = response.status();
+    let acknowledgement: Value = response.json().await.unwrap();
+    let index = get_index(&name).await;
+    delete_index_quietly(&name).await;
+    assert_eq!(status, StatusCode::OK, "{body} -> {acknowledgement}");
+    assert_eq!(
+        acknowledgement,
+        json!({"acknowledged": true, "shards_acknowledged": true, "index": name})
+    );
+    assert_eq!(index.pointer(pointer), Some(&expected), "{index}");
 }
