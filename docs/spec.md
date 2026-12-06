@@ -48,6 +48,7 @@ It is built for private networks (VPC, LAN, edge devices such as the Raspberry P
 | C5 | Every `.rs` file has 500 lines or fewer, tests included. One module per file. | `lint.sh` |
 | C6 | Clippy pedantic is clean on all targets, tests included. There are no lint suppressions, and no `unsafe`. | `lint.sh` |
 | C7 | Every endpoint that is implemented behaves as in OpenSearch. | `oracle` job plus e2e against the image |
+| C8 | **Graceful shutdown.** On SIGTERM or SIGINT, Edgewit logs `shutting down`, stops accepting connections, closes idle connections, lets requests in flight finish for up to 5 s, and exits with code 0. This also holds as PID 1 in the image, so `docker stop` returns at once. What shutdown adds for data (Q14) joins §3 with M3. | Integration tests on `serve`; Edgewit e2e: `docker stop` and SIGINT on the image |
 
 ## 3. Durability contract (the core promise)
 
@@ -226,7 +227,7 @@ The product owner and lead dev cut tasks from these milestones, in this order. E
 
 | M | Scope | Proof of done |
 |---|---|---|
-| M1 | Server skeleton: config file and environment variables, `GET /` (reports `OPENSEARCH_VERSION`), `GET /_cluster/health`, HTTP/1.1 + h2c, OpenSearch error shape, `/_edgewit/openapi.json` and `/_edgewit/docs` | Compat tests green on the oracle and on both images; Edgewit e2e and integration tests green |
+| M1 | Server skeleton: config file and environment variables, `GET /` (reports `OPENSEARCH_VERSION`), `GET /_cluster/health`, HTTP/1.1 + h2c, OpenSearch error shape, `/_edgewit/openapi.json` and `/_edgewit/docs`; graceful shutdown (C8) | Compat tests green on the oracle and on both images; Edgewit e2e and integration tests green |
 | M2 | Index lifecycle: create, delete, get and check an index; `_mapping`; `_cat/indices`; explicit mappings (§4); index name rules; persists across restarts | Compat + restart e2e |
 | M3 | Documents: `_doc`, `_create`, get, delete, `_update` (`doc`, `upsert`, `doc_as_upsert`); WAL + recovery (§3); refresh semantics; 404 on a missing index | Compat + **crash test** (§3) |
 | M4 | `_bulk`: streamed NDJSON, per-item results, backpressure; memory benchmark and chart (§8a) | Compat + large-bulk e2e; benchmark chart in every `main` CI summary |
@@ -265,4 +266,6 @@ Rule: **make it work first.** No optimization work before M9, unless a gate fail
 
 ## Open questions
 
-None. Add new ones here as **[Q#]**.
+- **[Q14]** What graceful shutdown guarantees for data once the WAL exists (for example: commit every index and fsync before exit, so the next start replays nothing). Decide with M3 and write it into §3 and C8.
+
+Add new ones here as **[Q#]**.

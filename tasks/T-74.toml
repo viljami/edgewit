@@ -1,0 +1,90 @@
+# Task from issue #74, shaped with the human in an interview (approach B: drain with a 5 s limit).
+# Bug in merged behavior: as PID 1 in the image, edgewit ignores SIGTERM, so `docker stop` waits 10 s and SIGKILLs.
+
+id = "T-74"
+issue = 74
+title = "Shut down gracefully on SIGTERM and SIGINT"
+kind = "feature"
+parent = ""
+depends_on = []
+source = "#74"
+spec_refs = [
+  "spec §2 C8 (graceful shutdown)",
+  "spec §9 M1 (graceful shutdown)",
+  "spec Open questions Q14 (data guarantees on shutdown: later, with M3)",
+]
+opensearch_refs = [
+] # process behavior, not an OpenSearch endpoint: no OpenSearch reference applies
+
+goal = """
+Today `edgewit` installs no signal handler. In the image it runs as PID 1 (`docker-entrypoint.sh` uses `exec`),
+and Linux ignores SIGTERM for PID 1 without a handler: `docker stop` hangs for 10 s and then SIGKILLs, and Ctrl-C
+on a local run kills it mid-request. That makes local runs look broken. After this task, on SIGTERM or SIGINT
+Edgewit logs `shutting down`, stops accepting connections, closes idle keep-alive connections, lets requests in
+flight finish for up to 5 s, and exits 0.
+
+Design (agreed with the human; keep `serve.rs` small):
+- New module `crates/edgewit/src/shutdown.rs`, exported as `pub mod shutdown`: `pub async fn signal()` resolves on
+  the first SIGTERM or SIGINT and logs `shutting down` at info. It knows nothing about HTTP.
+- `edgewit::serve(listener, app, shutdown)` gains a third parameter
+  `shutdown: impl Future<Output = ()> + Send + 'static`. When it resolves, `serve` stops accepting, asks every open
+  connection to shut down gracefully (HTTP/1.1: close once idle; h2: GOAWAY), and returns when all connections are
+  closed or 5 s (a `const` in `serve.rs`) after the trigger, whichever comes first. hyper-util's
+  `server::graceful::GracefulShutdown` (feature `server-graceful`) is the expected tool; the builder decides.
+- `main.rs` passes `edgewit::shutdown::signal()` and returns `ExitCode::SUCCESS` when `serve` returns.
+"""
+
+out_of_scope = [
+  "Any data guarantee on shutdown (commit indexes, fsync, WAL). There is no data yet; it is decided with M3 (spec Q14).",
+  "Making the 5 s drain limit configurable (no config key; spec §6 is unchanged).",
+  "A second signal forcing an immediate exit. The 5 s limit bounds the wait.",
+  "SIGHUP, config reload, or any other signal.",
+  "Changing `GET /_cluster/health` during the drain.",
+  "Changes to `docker-entrypoint.sh` or the Dockerfile (exec already makes edgewit PID 1; a handler is all it needs).",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "`edgewit::serve(listener, edgewit::app(), trigger)` running in-process on 127.0.0.1:0 with no open connections, where `trigger` is a future the test resolves (for example a `tokio::sync::oneshot` receiver)"
+when = "the test resolves the trigger"
+then = "the `serve` future completes within 1 s, and a new TCP connect to the same address afterwards fails (connection refused)"
+check = "cargo test -p edgewit --test shutdown t74_ac1_"
+
+[[acceptance]]
+id = "AC2"
+given = "`serve` running in-process with a test router whose `GET /slow` sleeps 1 s and then returns 200 with body `done`"
+when = "a client sends `GET /slow` and the test resolves the trigger 200 ms later"
+then = "the client gets the full response: 200 with body `done`; `serve` completes after that response is sent and within 2 s of the trigger"
+check = "cargo test -p edgewit --test shutdown t74_ac2_"
+
+[[acceptance]]
+id = "AC3"
+given = "`serve` running in-process with a test router whose `GET /hang` sleeps 60 s"
+when = "a client sends `GET /hang` and the test resolves the trigger 200 ms later"
+then = "`serve` completes no earlier than 5 s and no later than 6.5 s after the trigger (the drain limit), even though the request never finished"
+check = "cargo test -p edgewit --test shutdown t74_ac3_"
+
+[[acceptance]]
+id = "AC4"
+given = "`serve` running in-process with `edgewit::app()`, and a client holding an HTTP/1.1 keep-alive connection that already got a complete 200 for `GET /` (no `Connection: close`)"
+when = "the test resolves the trigger"
+then = "the server closes that idle connection (the client's next read returns EOF within 1 s), and `serve` completes within 1 s of the trigger"
+check = "cargo test -p edgewit --test shutdown t74_ac4_"
+
+[[acceptance]]
+id = "AC5"
+given = "a container started from `EDGEWIT_IMAGE` with default settings that answers `GET /` with 200"
+when = "`docker stop -t 10 <container>`"
+then = "`docker stop` returns in under 3 s; `docker inspect` reports State.ExitCode = 0 (not 137); `docker logs` contains `shutting down`"
+check = "cargo test -p edgewit-e2e --test edgewit t74_ac5_   # with make e2e"
+
+[[acceptance]]
+id = "AC6"
+given = "a container started from `EDGEWIT_IMAGE` with default settings that answers `GET /` with 200"
+when = "`docker kill --signal=SIGINT <container>`"
+then = "the container exits within 3 s with State.ExitCode = 0, and `docker logs` contains `shutting down`"
+check = "cargo test -p edgewit-e2e --test edgewit t74_ac6_   # with make e2e"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 6
