@@ -6,8 +6,10 @@ use std::{
     io::{self, Write},
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 
 use crate::error::IndexError;
@@ -21,6 +23,28 @@ pub struct IndexMeta {
     pub uuid: String,
     /// Epoch milliseconds.
     pub creation_date: u64,
+}
+
+impl IndexMeta {
+    /// A new index named `name`, created now, with a fresh uuid: 16 random bytes as URL-safe base64 without
+    /// padding, like OpenSearch's (ADR 0005).
+    ///
+    /// # Errors
+    ///
+    /// When the system has no randomness or its clock is before 1970.
+    pub fn new(name: &str) -> io::Result<Self> {
+        let mut bytes = [0_u8; 16];
+        getrandom::fill(&mut bytes).map_err(io::Error::other)?;
+        let creation_date = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(io::Error::other)?
+            .as_millis();
+        Ok(Self {
+            name: name.to_owned(),
+            uuid: URL_SAFE_NO_PAD.encode(bytes),
+            creation_date: u64::try_from(creation_date).map_err(io::Error::other)?,
+        })
+    }
 }
 
 /// The on-disk format. Internal: it may change until the catalog is released.
@@ -62,8 +86,11 @@ impl Catalog {
     /// `resource_already_exists_exception` when the name exists (nothing is written), or `i_o_exception`.
     pub fn create(&self, meta: IndexMeta) -> Result<(), IndexError> {
         let mut indices = self.lock();
-        if indices.contains_key(&meta.name) {
-            return Err(IndexError::already_exists(&meta.name));
+        if let Some(existing) = indices.get(&meta.name) {
+            return Err(IndexError::already_exists_with_uuid(
+                &existing.name,
+                &existing.uuid,
+            ));
         }
         let mut next = indices.clone();
         next.insert(meta.name.clone(), meta);

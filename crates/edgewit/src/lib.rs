@@ -3,6 +3,7 @@
 pub mod config;
 pub mod error;
 pub mod health;
+pub mod indices;
 pub mod info;
 pub mod logging;
 pub mod openapi;
@@ -47,6 +48,10 @@ fn documented_routes() -> OpenApiRouter<Arc<Catalog>> {
             routes!(info::root),
         ))
         .routes(documented(&[Method::GET], routes!(health::health)))
+        .routes(documented(
+            &[Method::GET, Method::PUT],
+            routes!(indices::get, indices::create),
+        ))
         .routes(documented(&[Method::GET], routes!(openapi::document)))
         .routes(documented(&[Method::GET], routes!(openapi::docs)))
 }

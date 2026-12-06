@@ -8,7 +8,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_core::error::{ErrorKind, IndexError};
-use serde_json::json;
+use serde_json::{Map, json};
 
 use crate::render;
 
@@ -18,6 +18,8 @@ pub struct OpenSearchError {
     status: StatusCode,
     kind: &'static str,
     reason: String,
+    /// Rendered as `error.index` and `root_cause[0].index` when set.
+    index: Option<String>,
 }
 
 impl OpenSearchError {
@@ -28,6 +30,7 @@ impl OpenSearchError {
             status: StatusCode::BAD_REQUEST,
             kind: "illegal_argument_exception",
             reason: reason.into(),
+            index: None,
         }
     }
 
@@ -38,17 +41,23 @@ impl OpenSearchError {
             status: StatusCode::METHOD_NOT_ALLOWED,
             kind: "method_not_allowed_exception",
             reason: reason.into(),
+            index: None,
         }
     }
 }
 
 impl IntoResponse for OpenSearchError {
     fn into_response(self) -> Response {
-        let cause = json!({ "type": self.kind, "reason": self.reason });
-        let body = json!({
-            "error": { "root_cause": [cause], "type": self.kind, "reason": self.reason },
-            "status": self.status.as_u16(),
-        });
+        let mut cause = Map::new();
+        cause.insert("type".into(), self.kind.into());
+        cause.insert("reason".into(), self.reason.into());
+        if let Some(index) = self.index {
+            cause.insert("index".into(), index.into());
+        }
+        let mut error = Map::new();
+        error.insert("root_cause".into(), json!([cause.clone()]));
+        error.extend(cause);
+        let body = json!({ "error": error, "status": self.status.as_u16() });
         (self.status, render::json(&body, false)).into_response()
     }
 }
@@ -66,6 +75,7 @@ impl From<IndexError> for OpenSearchError {
             status,
             kind: error.kind.as_str(),
             reason: error.reason,
+            index: error.index,
         }
     }
 }

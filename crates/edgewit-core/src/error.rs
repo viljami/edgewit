@@ -38,6 +38,15 @@ impl IndexError {
         }
     }
 
+    /// The error the catalog returns: OpenSearch names the existing index as `name/uuid`.
+    #[must_use]
+    pub fn already_exists_with_uuid(name: &str, uuid: &str) -> Self {
+        Self {
+            reason: format!("index [{name}/{uuid}] already exists"),
+            ..Self::already_exists(name)
+        }
+    }
+
     #[must_use]
     pub fn not_found(name: &str) -> Self {
         Self {
