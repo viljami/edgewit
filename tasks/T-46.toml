@@ -54,7 +54,7 @@ id = "AC1"
 given = "the workspace on main"
 when = "searching all .rs files under crates/ for the redaction helper definitions"
 then = "exactly one definition remains: `pub fn redacting` in crates/edgewit-testkit-snapshot/src/lib.rs; no `fn any_string` and no crates/edgewit-e2e/tests/common/snapshot.rs exist"
-check = '''test "$(grep -rln --include=*.rs -E 'fn (redacting|any_string)\b' crates)" = "crates/edgewit-testkit-snapshot/src/lib.rs" && test ! -e crates/edgewit-e2e/tests/common/snapshot.rs'''
+check = '''test "$(grep -rln --include='*.rs' -E 'fn (redacting|any_string)\b' crates)" = "crates/edgewit-testkit-snapshot/src/lib.rs" && test ! -e crates/edgewit-e2e/tests/common/snapshot.rs'''
 
 [[acceptance]]
 id = "AC2"
