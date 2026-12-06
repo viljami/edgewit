@@ -79,7 +79,7 @@ class HelperCrateTests(unittest.TestCase):
         self.commit("feat: uses test helpers\n\nAgent-Role: builder")
         result = self.ci()
         self.assertEqual(result.returncode, 1)
-        self.assertIn("test-only crate 'edgewit-testkit-fixtures'", result.stdout)
+        self.assertIn("lists test helper 'edgewit-testkit-fixtures' as a shipped dependency", result.stdout)
 
     def test_workspace_inherited_dependency_on_a_testkit_crate_is_caught(self):
         self.write("Cargo.toml", ROOT_MANIFEST + '\n[workspace.dependencies]\n'
@@ -88,7 +88,7 @@ class HelperCrateTests(unittest.TestCase):
         self.commit("feat: uses test helpers\n\nAgent-Role: builder")
         result = self.ci()
         self.assertEqual(result.returncode, 1)
-        self.assertIn("test-only crate 'edgewit-testkit-fixtures'", result.stdout)
+        self.assertIn("lists test helper 'edgewit-testkit-fixtures' as a shipped dependency", result.stdout)
 
     def test_testkit_crates_may_depend_on_each_other(self):
         self.write("crates/edgewit-testkit-http/Cargo.toml", crate(
@@ -96,6 +96,42 @@ class HelperCrateTests(unittest.TestCase):
         self.commit("tests: http helpers\n\nAgent-Role: test-writer")
         result = self.ci()
         self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_testkit_crate_may_have_regular_dependencies_on_shipped_crates_and_libraries(self):
+        self.write("crates/edgewit-testkit-fixtures/Cargo.toml", crate(
+            "edgewit-testkit-fixtures", 'serde_json = "1"\nedgewit = { path = "../edgewit" }\n'))
+        self.write("crates/edgewit-testkit-http/Cargo.toml", crate(
+            "edgewit-testkit-http", 'reqwest = "0.12"\nedgewit-testkit-fixtures = { path = "../edgewit-testkit-fixtures" }\n'))
+        self.write("crates/edgewit/Cargo.toml", crate(
+            "edgewit", dev_dependencies='edgewit-testkit-http = { path = "../edgewit-testkit-http" }\n'))
+        self.commit("tests: helper crates\n\nAgent-Role: test-writer")
+        result = self.ci()
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_shipped_crate_may_not_reach_a_testkit_crate_through_another_crate(self):
+        self.write("crates/edgewit-testkit-fixtures/Cargo.toml", crate("edgewit-testkit-fixtures"))
+        self.write("crates/edgewit-json/Cargo.toml", crate(
+            "edgewit-json", 'edgewit-testkit-fixtures = { path = "../edgewit-testkit-fixtures" }\n'))
+        self.write("crates/edgewit/Cargo.toml", crate("edgewit", 'edgewit-json = { path = "../edgewit-json" }\n'))
+        self.commit("human: wiring")
+        result = self.ci()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("'crates/edgewit-json/Cargo.toml' lists test helper 'edgewit-testkit-fixtures'", result.stdout)
+        self.assertIn("'crates/edgewit/Cargo.toml' would ship it too", result.stdout)
+
+    def test_build_dependency_on_a_testkit_crate_is_caught(self):
+        self.write("crates/edgewit/Cargo.toml", crate("edgewit") +
+                   '\n[build-dependencies]\nedgewit-testkit-fixtures = { path = "../edgewit-testkit-fixtures" }\n')
+        self.commit("feat: build script\n\nAgent-Role: builder")
+        result = self.ci()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("lists test helper 'edgewit-testkit-fixtures'", result.stdout)
+
+    def test_a_human_commit_is_held_to_the_rule_too(self):
+        self.write("crates/edgewit/Cargo.toml", crate(
+            "edgewit", 'edgewit-testkit-fixtures = { path = "../edgewit-testkit-fixtures" }\n'))
+        self.commit("human: shortcut")
+        self.assertEqual(self.ci().returncode, 1)
 
 
 if __name__ == "__main__":

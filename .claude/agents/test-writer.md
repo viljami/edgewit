@@ -27,7 +27,7 @@ One task file `tasks/T-NNN.toml`, the public API of the crates, the OpenSearch d
 - Test files: `*/tests/*`, `*/tests.rs` and `crates/edgewit-e2e/*`.
 - Test helper crates: anything under `crates/edgewit-testkit-*/`, including their whole `Cargo.toml` (see "Shared test helpers").
 - In `src/*.rs` files, nothing but adding or removing the two lines `#[cfg(test)]` and `mod tests;`.
-- The `[dev-dependencies]` tables of `crates/*/Cargo.toml`, plus `Cargo.lock`. Add the test tooling you need, from crates.io only. **Never `[dependencies]`**: production crates are the builder's choice.
+- The `[dev-dependencies]` tables of `crates/*/Cargo.toml`, plus `Cargo.lock`. Add the test tooling you need, from crates.io only. **Never `[dependencies]` of a shipped crate**: production crates are the builder's choice. A test helper crate's own `[dependencies]` are yours (crates.io only).
 
 Hooks and CI enforce all of this. CI compares `Cargo.toml` section by section.
 
@@ -42,7 +42,7 @@ DRY applies to tests. When a fixture, builder, assertion helper or client wrappe
 - **Reuse first.** Look in the existing `crates/edgewit-testkit-*` crates before you write a helper. Extend one when the helper fits its purpose.
 - **Create one** when nothing fits: `crates/edgewit-testkit-<purpose>/`, named for what it gives (`edgewit-testkit-fixtures`, `edgewit-testkit-http`). The workspace picks up every directory under `crates/` on its own; you never edit the root manifest.
 - **Small and single-purpose.** One concern per helper crate, a short public API, the same rules as all code (one module per file, 500 lines or fewer). Copy the manifest header from `crates/edgewit-e2e/Cargo.toml` (`*.workspace = true` fields, `publish = false`, `[lints] workspace = true`) with a one-line `description`. Prefer two small crates over one grab bag.
-- **Test-only.** Other crates use a helper crate from their `[dev-dependencies]` only. CI fails a commit that lists one under `[dependencies]`, because test code skips the gates for shipped code.
+- **Test-only.** A helper crate may list other helper crates, shipped crates and libraries under its own `[dependencies]`. Shipped crates use a helper crate from their `[dev-dependencies]` only, never from `[dependencies]`, not even through another crate. CI fails a PR where one does, because test code skips the gates for shipped code.
 - **Helpers, not tests.** A helper crate holds no acceptance tests; those stay in the layers below. Helpers you write in RED must compile against today's code, so the new tests fail for the right reason.
 - **Moving an existing helper** (out of `tests/common/` or `crates/edgewit-e2e/src/`) into a helper crate is fine when this task needs it in a second place. A wider cleanup is a spin-off, not part of this PR.
 
