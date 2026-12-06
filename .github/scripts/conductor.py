@@ -6,9 +6,10 @@ Usage:
   conductor.py run [--max-items N] [--max-usd X]   work the queue
   conductor.py status                              show the queue and the next action (read-only)
   conductor.py setup [--done T-002 ...]            one time: labels, digest issue, issues for existing tasks
+  conductor.py merged PR                           mark the issues a merged PR closes as done (run by CI)
 
 State lives in issue labels; specs live in tasks/T-*.toml (`issue = N` links the two).
-Only the conductor changes labels and merges. Agents may only open inbox issues.
+Only the conductor changes labels and merges (and CI, through `merged`, after any merge). Agents may only open inbox issues.
 Human-owned (lives under .github/).
 """
 
@@ -52,6 +53,8 @@ RED_RETRIES = int(os.environ.get("CONDUCTOR_RED_RETRIES", "1"))
 # Lines that do not count towards the size tripwire: tests, specs, docs and the lockfile.
 NOT_COUNTED = ["*/tests/*", "*/tests.rs", "crates/edgewit-e2e/*", "crates/edgewit-testkit-*", "*.snap", "*/snapshots/*", "tasks/*", "docs/*", "Cargo.lock"]
 FLOWS = {"feature": ["test-writer", "builder"], "refactor": ["builder"], "tests": ["test-writer"], "docs": ["lead-dev"]}
+# GitHub's closing keywords: "Closes #12", "fixes #12", "Resolved: #12". Same-repository references only.
+CLOSING_REF = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)\b", re.IGNORECASE)
 PROTOCOL = ("End your final message with the ```conductor block described in docs/workflow.md (Conductor protocol). "
             'Its body is one JSON object, e.g. {"status": "done"}; never YAML or `key: value` lines.')
 
@@ -95,6 +98,11 @@ def priority_rank(issue: dict) -> tuple[int, int]:
 def counted_lines(files: list[dict]) -> int:
     return sum(f["additions"] + f["deletions"] for f in files
                if not any(fnmatch.fnmatchcase(f["filename"], p) for p in NOT_COUNTED))
+
+
+def linked_issues(text: str) -> list[int]:
+    """The issues a PR body closes, in order, each once."""
+    return list(dict.fromkeys(int(n) for n in CLOSING_REF.findall(text or "")))
 
 
 def task_for_issue(tasks: dict[str, dict], number: int) -> dict | None:
@@ -370,20 +378,25 @@ class Conductor:
             self.escalate(number, f"{pr['html_url']} is reviewed and green, but GitHub refused the merge: {err}")
             return
         self.gh.delete_branch(f"task/{task['id']}")
-        self.gh.remove_label(number, PROGRESS)
-        self.gh.close_issue(number)
         self.note(f"✅ merged {pr['html_url']} ({task['id']}, {lines} lines)")
-        self.close_finished_epic(task)
+        self.finish(number)
 
-    def close_finished_epic(self, task: dict) -> None:
-        if not task.get("parent"):
-            return
+    def finish(self, number: int) -> None:
+        """Mark issue `number` done after its PR merged: no state label, closed, and its epic closed when it was
+        the last open subtask. Safe to repeat: CI runs it after every merge, the conductor's own merges included."""
+        self.set_state(number, None)
+        if self.gh.issue(number).get("state") == "open":
+            self.gh.close_issue(number)
         self.git.fetch()
         tasks = self.git.tasks()
-        parent = tasks.get(task["parent"])
+        task = task_for_issue(tasks, number)
+        parent = tasks.get(task.get("parent", "")) if task else None
+        if not parent or not parent.get("issue"):
+            return
         open_numbers = {i["number"] for i in self.gh.open_issues()}
         siblings = [t for t in tasks.values() if t.get("parent") == task["parent"]]
-        if parent and parent.get("issue") in open_numbers and all(t.get("issue") not in open_numbers for t in siblings):
+        if parent["issue"] in open_numbers and all(t.get("issue") not in open_numbers for t in siblings):
+            self.set_state(parent["issue"], None)
             self.gh.comment(parent["issue"], "All subtasks are merged. Closing the epic.")
             self.gh.close_issue(parent["issue"])
             self.note(f"✅ closed epic #{parent['issue']}")
@@ -624,6 +637,20 @@ def setup(conductor: Conductor, done: list[str]) -> None:
         git.remove_worktree(worktree)
 
 
+def merged(conductor: Conductor, number: int) -> None:
+    """After PR `number` merged, by the conductor or by hand: mark each issue it closes as done."""
+    pr = conductor.gh.pr(number)
+    if not pr.get("merged_at"):
+        print(f"PR #{number} is not merged; nothing to do.")
+        return
+    issues = linked_issues(pr.get("body") or "")
+    for issue in issues:
+        conductor.finish(issue)
+        print(f"#{issue} done")
+    if not issues:
+        print(f"PR #{number} closes no issue.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -633,6 +660,8 @@ def main() -> None:
     sub.add_parser("status")
     setup_cmd = sub.add_parser("setup")
     setup_cmd.add_argument("--done", nargs="*", default=[], help="task ids that are already merged")
+    merged_cmd = sub.add_parser("merged")
+    merged_cmd.add_argument("pr", type=int, help="number of the merged pull request")
     args = parser.parse_args()
 
     home = Path(os.environ.get("CONDUCTOR_HOME", ROOT.parent / f"{ROOT.name}-conductor"))
@@ -651,6 +680,8 @@ def main() -> None:
         print(conductor.digest)
     elif args.command == "status":
         status(conductor)
+    elif args.command == "merged":
+        merged(conductor, args.pr)
     else:
         setup(conductor, args.done)
 

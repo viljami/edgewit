@@ -1,0 +1,39 @@
+# Marks the issues a merged PR closes as done, whoever merged it (the conductor, or you by hand):
+# closes each issue named by a closing keyword ("Closes #N"), removes its state:* label, and closes its
+# epic when it was the last open subtask. Same logic as the conductor's own merges (`conductor.py merged`).
+#
+# pull_request_target runs the workflow from main, never from the PR's branch: it checks out main and
+# runs no code from the PR, so the write token cannot be used by a PR's changes.
+name: Issues on merge
+
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: issues-on-merge
+  cancel-in-progress: false
+
+jobs:
+  done:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Mark linked issues done
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CONDUCTOR_HOME: ${{ runner.temp }}/conductor
+        run: python3 .github/scripts/conductor.py merged "$PR_NUMBER"

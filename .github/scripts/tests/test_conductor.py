@@ -29,6 +29,7 @@ class FakeGitHub:
         self.issues = {n: {"number": n, "title": f"issue {n}", "labels": set(ls), "open": True} for n, ls in issues.items()}
         self.comments: list[tuple[int, str]] = []
         self.prs: dict[str, dict] = {}
+        self.pulls: dict[int, dict] = {}  # by number, for `merged`
         self.merged: list[int] = []
         self.closed_prs: list[int] = []
         self.ci = ci or []
@@ -40,6 +41,12 @@ class FakeGitHub:
 
     def open_issues(self):
         return [self._view(i) for i in self.issues.values() if i["open"]]
+
+    def issue(self, n):
+        return dict(self._view(self.issues[n]), state="open" if self.issues[n]["open"] else "closed")
+
+    def pr(self, n):
+        return self.pulls[n]
 
     def create_issue(self, title, body, labels):
         n = max(self.issues, default=0) + 1
@@ -295,6 +302,54 @@ class BuildTests(unittest.TestCase):
         cond, gh, _ = make({1: {c.EPIC}, 2: {c.READY}}, tasks, {"reviewer": [(MERGE, False)]})
         cond.run()
         self.assertFalse(gh.issues[1]["open"])
+        self.assertEqual(gh.issues[1]["labels"], set())
+        self.assertEqual(gh.issues[2]["labels"], set())
+
+
+class MergedTests(unittest.TestCase):
+    """`conductor.py merged PR`: CI marks a PR's issues done after any merge, also one a human made."""
+
+    TASKS = {"T-1": {"id": "T-1", "issue": 1}, "T-2": {"id": "T-2", "issue": 2, "parent": "T-1"},
+             "T-3": {"id": "T-3", "issue": 3, "parent": "T-1"}}
+
+    def merged_pr(self, issues, body, closed=(), merged_at="2026-12-06T10:00:00Z"):
+        cond, gh, _ = make(issues, self.TASKS, {})
+        for n in closed:
+            gh.issues[n]["open"] = False
+        gh.pulls[9] = {"number": 9, "body": body, "merged_at": merged_at}
+        c.merged(cond, 9)
+        return gh
+
+    def test_closes_the_linked_issue_and_drops_its_state_label(self):
+        gh = self.merged_pr({1: {c.EPIC}, 2: {c.HUMAN, "p1"}, 3: {c.READY}}, "Closes #2\n\nSpec: `tasks/T-2.toml`")
+        self.assertFalse(gh.issues[2]["open"])
+        self.assertEqual(gh.issues[2]["labels"], {"p1"})
+        self.assertTrue(gh.issues[1]["open"])  # T-3 is still open
+
+    def test_an_issue_github_already_closed_loses_its_state_label(self):
+        gh = self.merged_pr({1: {c.EPIC}, 2: {c.PROGRESS}, 3: {c.READY}}, "Closes #2", closed=[2])
+        self.assertFalse(gh.issues[2]["open"])
+        self.assertEqual(gh.issues[2]["labels"], set())
+
+    def test_the_last_subtask_closes_its_epic(self):
+        gh = self.merged_pr({1: {c.EPIC, "p1"}, 2: {c.PROGRESS}, 3: {c.READY}}, "Fixes #2, resolves #3")
+        self.assertFalse(any(gh.issues[n]["open"] for n in (1, 2, 3)))
+        self.assertEqual(gh.issues[1]["labels"], {"p1"})
+        self.assertEqual([n for n, body in gh.comments if "Closing the epic" in body], [1])
+
+    def test_a_closed_epic_is_not_closed_again(self):
+        gh = self.merged_pr({1: set(), 2: set(), 3: set()}, "Closes #2", closed=[1, 3])
+        self.assertFalse(gh.issues[2]["open"])
+        self.assertEqual(gh.comments, [])
+
+    def test_an_unmerged_pr_changes_nothing(self):
+        gh = self.merged_pr({2: {c.PROGRESS}}, "Closes #2", merged_at=None)
+        self.assertTrue(gh.issues[2]["open"])
+        self.assertEqual(gh.issues[2]["labels"], {c.PROGRESS})
+
+    def test_linked_issues_reads_github_closing_keywords_only(self):
+        body = "Closes #4. fixed #5; Resolves: #6, closes #4 again. See #7, part of #8, viljami/other#9, closes#10"
+        self.assertEqual(c.linked_issues(body), [4, 5, 6])
 
 
 class RedCheckTests(unittest.TestCase):
