@@ -1,111 +1,19 @@
 //! The released image honours defaults, the config file and the environment like the binary does (spec §6).
 //!
-//! Each test starts its own container from `EDGEWIT_IMAGE`, publishing container ports to random loopback host
-//! ports: the shared e2e container already holds host port 9200, and the tests may run in parallel.
+//! Each test starts its own [`Container`].
 
 use std::{
     fs::{self, Permissions},
     os::unix::fs::PermissionsExt,
-    time::Duration,
 };
 
-use edgewit_e2e::edgewit_image;
 use rstest::{fixture, rstest};
 use tempfile::TempDir;
-use tokio::{
-    process::Command,
-    time::{Instant, sleep},
-};
 
-/// Startup budget for a fresh container, generous for slow CI runners.
-const STARTUP: Duration = Duration::from_secs(30);
+use crate::container::Container;
 
 /// Where [`config_dir`] is mounted in the container.
 const CONFIG_PATH: &str = "/config/edgewit.toml";
-
-/// A running container, removed on drop so a failing test leaves nothing behind.
-struct Container {
-    id: String,
-}
-
-impl Container {
-    /// `docker run -d <docker_args> $EDGEWIT_IMAGE <command>`.
-    async fn start(docker_args: &[&str], command: &[&str]) -> Self {
-        let output = Command::new("docker")
-            .args(["run", "-d"])
-            .args(docker_args)
-            .arg(edgewit_image())
-            .args(command)
-            .output()
-            .await
-            .expect("run docker");
-        assert!(
-            output.status.success(),
-            "docker run failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        let id = String::from_utf8(output.stdout)
-            .expect("utf-8 container id")
-            .trim()
-            .to_owned();
-        Self { id }
-    }
-
-    /// The loopback host port that `container_port` is published on.
-    async fn host_port(&self, container_port: u16) -> u16 {
-        let output = Command::new("docker")
-            .args(["port", &self.id, &format!("{container_port}/tcp")])
-            .output()
-            .await
-            .expect("run docker port");
-        let mapping = String::from_utf8_lossy(&output.stdout);
-        mapping
-            .lines()
-            .next()
-            .and_then(|line| line.rsplit_once(':'))
-            .and_then(|(_, port)| port.trim().parse().ok())
-            .unwrap_or_else(|| panic!("{container_port}/tcp is not published: {mapping:?}"))
-    }
-
-    /// Everything the container wrote to stdout and stderr so far.
-    async fn logs(&self) -> String {
-        let output = Command::new("docker")
-            .args(["logs", &self.id])
-            .output()
-            .await
-            .expect("run docker logs");
-        format!(
-            "{}{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        )
-    }
-
-    /// Polls `GET /` on the host port of `container_port` until it answers, and returns the status code.
-    async fn wait_for_root(&self, container_port: u16) -> u16 {
-        let url = format!("http://127.0.0.1:{}/", self.host_port(container_port).await);
-        let started = Instant::now();
-        loop {
-            if let Ok(response) = reqwest::get(&url).await {
-                return response.status().as_u16();
-            }
-            assert!(
-                started.elapsed() < STARTUP,
-                "GET / on container port {container_port} did not answer within {STARTUP:?}; logs:\n{}",
-                self.logs().await
-            );
-            sleep(Duration::from_millis(200)).await;
-        }
-    }
-}
-
-impl Drop for Container {
-    fn drop(&mut self) {
-        let _ = std::process::Command::new("docker")
-            .args(["rm", "-f", &self.id])
-            .output();
-    }
-}
 
 /// A host directory holding `edgewit.toml` with `bind = "0.0.0.0:9300"`, for mounting at `/config`.
 #[fixture]
