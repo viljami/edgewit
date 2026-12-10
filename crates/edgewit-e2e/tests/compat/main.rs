@@ -15,4 +15,5 @@ mod snapshot;
 mod create_body;
 mod health;
 mod indices;
+mod mappings;
 mod root;

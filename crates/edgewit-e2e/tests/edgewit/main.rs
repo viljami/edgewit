@@ -16,6 +16,7 @@ mod container;
 mod errors;
 mod health;
 mod indices;
+mod mappings;
 mod openapi;
 mod root;
 mod shutdown;
