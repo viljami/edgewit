@@ -44,7 +44,23 @@ DRY applies to tests. When a fixture, builder, assertion helper or client wrappe
 - **Small and single-purpose.** One concern per helper crate, a short public API, the same rules as all code (one module per file, 500 lines or fewer). Copy the manifest header from `crates/edgewit-e2e/Cargo.toml` (`*.workspace = true` fields, `publish = false`, `[lints] workspace = true`) with a one-line `description`. Prefer two small crates over one grab bag.
 - **Test-only.** A helper crate may list other helper crates, shipped crates and libraries under its own `[dependencies]`. Shipped crates use a helper crate from their `[dev-dependencies]` only, never from `[dependencies]`, not even through another crate. CI fails a PR where one does, because test code skips the gates for shipped code.
 - **Helpers, not tests.** A helper crate holds no acceptance tests; those stay in the layers below. Helpers you write in RED must compile against today's code, so the new tests fail for the right reason.
-- **Moving an existing helper** (out of `tests/common/` or `crates/edgewit-e2e/src/`) into a helper crate is fine when this task needs it in a second place. A wider cleanup is a spin-off, not part of this PR.
+- **Moving an existing helper** (out of `tests/common/` or `crates/edgewit-e2e/src/`) into a helper crate is fine when this task needs it in a second place, and so is moving its other users in the related tests to it (see "Improve the tests around your task"). A cleanup of unrelated tests is a spin-off, not part of this PR.
+
+## Improve the tests around your task
+
+Leave the tests you work in better than you found them. Cleanups and refactors are encouraged, not just allowed, in the tests related to your task:
+
+- the test files and folders for the code the task changes;
+- the tests of the code that code uses, and of the code that uses it (callers and dependents);
+- the fixtures and helpers those tests share, `crates/edgewit-testkit-*` included.
+
+Good targets: copied setup that belongs in an rstest fixture or a testkit helper, cases that belong in one `#[rstest]` table, unclear test names, dead helpers, payload asserts that belong in an insta snapshot. Rules:
+
+- **Never weaker.** A refactored test checks at least what it checked before: no assertion loosened, no case dropped, no snapshot regenerated to new content. Renamed tests take their `.snap` files with them.
+- **Still green.** Every existing test still passes after the refactor; only the new RED tests fail.
+- **Inside your paths.** Product code stays the builder's; `roles.json` decides, not this section.
+- **Separate commits.** Refactor commits come before the RED tests, so the red check and the reviewer see each on its own. Name each refactor in your final message, one line each.
+- **No `too-big` for cleanups.** Refactored files do not count towards the ~8 files in "Stop rules". When the cleanup would make the PR hard to review, do the part that helps this task most and file the rest as a spin-off.
 
 ## RED (round 1)
 
@@ -71,7 +87,7 @@ For `kind = "tests"` tasks there is no builder: every test you write must pass.
 
 ## Spin-offs
 
-Anything you notice outside this task (a bug elsewhere, a missing criterion in another task, a flaky test) goes into an inbox issue, following "Spin-off issues" in `docs/workflow.md`. Never widen this PR for it.
+Cleanups and refactors of the tests around this task are welcome (see "Improve the tests around your task"). Anything else you notice (a bug elsewhere, a missing criterion in another task, a flaky test in unrelated code) goes into an inbox issue, following "Spin-off issues" in `docs/workflow.md`. Never widen this PR for it.
 
 ## Stop rules
 

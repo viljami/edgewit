@@ -14,6 +14,7 @@ Roles build on the [superpowers](https://github.com/obra/superpowers) skills, wh
 4. **Nothing gets lost.** Anything outside a PR's scope becomes an inbox issue, not a bigger PR.
 5. **Restrictions are mechanical.** Path rules live in `.github/roles.json`, one file read by both the per-agent hook and the CI check.
 6. **Agents never edit the rules.** `.github/`, `.claude/`, `CLAUDE.md`, this file, `deny.toml`, `clippy.toml` and `rust-toolchain.toml` are human-owned.
+7. **Leave the code better than you found it.** The builder and the test writer clean up and refactor the code around their task: the files it changes, the code those files use, and the code that uses them. Such cleanups are in scope; unrelated ones are spin-offs.
 
 ## Pipeline
 
@@ -79,7 +80,7 @@ Issues fit parallel work: each task runs on its own branch (`task/<id>`) in its 
 
 ### Spin-off issues
 
-Any role that notices something outside its task (a bug elsewhere, a refactor, a missing test, a wrong doc) files an inbox issue instead of widening its PR:
+Any role that notices something outside its task (a bug elsewhere, a refactor, a missing test, a wrong doc) files an inbox issue instead of widening its PR. Cleanups and refactors of the code around the task are not spin-offs: the builder and the test writer do them in the PR ("Improve the code around your task" in their agent files).
 
 1. Search first: `gh issue list --state all --search "<keywords>"`. If it exists, add a comment there instead.
 2. `gh issue create --title "<what is wrong, in one line>" --body "<where (file:line), evidence, why it matters>\n\nFiled-By: <role> (PR #N)"`. **No labels**: the product owner triages.
