@@ -42,6 +42,7 @@ interfaces = [
 
 builder_notes = [
   "No builder step: kind = tests (test writer, then reviewer). No version bump.",
+  "Test names start with `h2c_idle_connection_` (AC1) and `h2c_request_in_flight_` (AC2) so the checks select them by behavior.",
   "Both ACs have already_holds = true: they must PASS once T-74 is on main. A failure is a bug in T-74's behavior, reported as an inbox issue, not fixed here.",
 ]
 
@@ -50,7 +51,7 @@ id = "AC1"
 given = "`edgewit::serve(listener, edgewit::app(), trigger)` running in-process on 127.0.0.1:0, and a client holding one h2c (prior knowledge) connection that already got a complete 200 for `GET /` on one stream and has no stream open"
 when = "the test resolves the trigger"
 then = "the server closes that idle h2c connection: the client's connection future completes within 1 s of the trigger; and `serve` completes within 1 s of the trigger (not after the 5 s drain limit)"
-check = "cargo test -p edgewit --test shutdown t79_ac1_"
+check = "cargo test -p edgewit --test shutdown h2c_idle_connection_"
 already_holds = true
 
 [[acceptance]]
@@ -58,7 +59,7 @@ id = "AC2"
 given = "`serve` running in-process with T-74's test router whose `GET /slow` sleeps 1 s and then returns 200 with body `done`, and a client with one h2c (prior knowledge) connection"
 when = "the client sends `GET /slow` on a stream and the test resolves the trigger 200 ms later"
 then = "that stream gets the full response: status 200 and body `done`; the client's connection future then completes; and `serve` completes after that response is received and within 2 s of the trigger"
-check = "cargo test -p edgewit --test shutdown t79_ac2_"
+check = "cargo test -p edgewit --test shutdown h2c_request_in_flight_"
 already_holds = true
 
 [budget]
