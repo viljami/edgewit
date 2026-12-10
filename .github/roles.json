@@ -3,6 +3,7 @@
   "protected": [
     ".github/*",
     ".claude/*",
+    ".agent-studio/*",
     "CLAUDE.md",
     "docs/workflow.md",
     "deny.toml",

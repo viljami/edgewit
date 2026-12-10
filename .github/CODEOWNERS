@@ -18,6 +18,7 @@
 # Always human, even for agent PRs (keep these last, so they win over the lines above).
 /.github/           @viljami
 /.claude/           @viljami
+/.agent-studio/     @viljami
 /CLAUDE.md          @viljami
 /docs/workflow.md   @viljami
 /docs/spec.md       @viljami
