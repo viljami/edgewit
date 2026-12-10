@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use axum::{
+    body::Bytes,
     extract::{Path, Query, State},
     http::{Method, StatusCode, Uri, header},
     response::{IntoResponse, Response},
@@ -13,6 +14,7 @@ use axum::{
 use edgewit_core::{
     catalog::{Catalog, IndexMeta},
     error::IndexError,
+    settings::IndexSettings,
 };
 use serde_json::{Map, json};
 
@@ -28,11 +30,13 @@ const CREATE_PARAMS: &[&str] = &[
     "wait_for_active_shards",
 ];
 
-/// Handles `PUT /{index}`. The 200 is sent only after the catalog commit returned. The body is not read yet.
+/// Handles `PUT /{index}`. The 200 is sent only after the catalog commit returned. The body's `settings` and
+/// `aliases` are read (T-52); a refused body creates nothing.
 ///
 /// # Errors
 ///
-/// A 400 for an unrecognized parameter, a non-boolean `?pretty` or an existing index; a 500 when the commit fails.
+/// A 400 for an unrecognized parameter, a non-boolean `?pretty`, a refused body or an existing index; a 500 when the
+/// commit fails.
 #[utoipa::path(
     put,
     path = "/{index}",
@@ -44,11 +48,19 @@ pub async fn create(
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, CREATE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
+    let settings = IndexSettings::from_create_body(&body).map_err(OpenSearchError::from)?;
     let body = json!({ "acknowledged": true, "shards_acknowledged": true, "index": index });
-    blocking(move || catalog.create(IndexMeta::new(&index)?)).await?;
+    blocking(move || {
+        catalog.create(IndexMeta {
+            settings,
+            ..IndexMeta::new(&index)?
+        })
+    })
+    .await?;
     Ok(render::json(&body, pretty))
 }
 

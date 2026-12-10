@@ -3,9 +3,12 @@
 /// The OpenSearch error type an [`IndexError`] stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorKind {
+    IllegalArgumentException,
     IndexNotFoundException,
     InvalidIndexNameException,
+    ParseException,
     ResourceAlreadyExistsException,
+    SettingsException,
     /// The catalog could not be committed to disk; OpenSearch reports `java.io.IOException` as `i_o_exception`.
     IoException,
 }
@@ -15,9 +18,12 @@ impl ErrorKind {
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::IllegalArgumentException => "illegal_argument_exception",
             Self::IndexNotFoundException => "index_not_found_exception",
             Self::InvalidIndexNameException => "invalid_index_name_exception",
+            Self::ParseException => "parse_exception",
             Self::ResourceAlreadyExistsException => "resource_already_exists_exception",
+            Self::SettingsException => "settings_exception",
             Self::IoException => "i_o_exception",
         }
     }
@@ -31,6 +37,30 @@ pub struct IndexError {
 }
 
 impl IndexError {
+    /// An error OpenSearch reports without an index name, such as a refused create body (T-52).
+    fn of_kind(kind: ErrorKind, reason: impl Into<String>) -> Self {
+        Self {
+            kind,
+            reason: reason.into(),
+            index: None,
+        }
+    }
+
+    #[must_use]
+    pub fn illegal_argument(reason: impl Into<String>) -> Self {
+        Self::of_kind(ErrorKind::IllegalArgumentException, reason)
+    }
+
+    #[must_use]
+    pub fn parse(reason: impl Into<String>) -> Self {
+        Self::of_kind(ErrorKind::ParseException, reason)
+    }
+
+    #[must_use]
+    pub fn settings(reason: impl Into<String>) -> Self {
+        Self::of_kind(ErrorKind::SettingsException, reason)
+    }
+
     #[must_use]
     pub fn already_exists(name: &str) -> Self {
         Self {
@@ -71,10 +101,6 @@ impl IndexError {
 
 impl From<std::io::Error> for IndexError {
     fn from(err: std::io::Error) -> Self {
-        Self {
-            kind: ErrorKind::IoException,
-            reason: err.to_string(),
-            index: None,
-        }
+        Self::of_kind(ErrorKind::IoException, err.to_string())
     }
 }

@@ -12,7 +12,7 @@ use std::{
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 
-use crate::error::IndexError;
+use crate::{error::IndexError, settings::IndexSettings};
 
 const CATALOG_FILE: &str = "catalog.json";
 const CATALOG_TMP: &str = "catalog.json.tmp";
@@ -23,6 +23,9 @@ pub struct IndexMeta {
     pub uuid: String,
     /// Epoch milliseconds.
     pub creation_date: u64,
+    /// Catalogs written before T-52 have none: they get OpenSearch's defaults, as every index had then.
+    #[serde(default)]
+    pub settings: IndexSettings,
 }
 
 impl IndexMeta {
@@ -43,6 +46,7 @@ impl IndexMeta {
             name: name.to_owned(),
             uuid: URL_SAFE_NO_PAD.encode(bytes),
             creation_date: u64::try_from(creation_date).map_err(io::Error::other)?,
+            settings: IndexSettings::default(),
         })
     }
 }
