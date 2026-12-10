@@ -3,7 +3,10 @@
 
 use std::{fs, path::Path};
 
-use edgewit_core::catalog::{Catalog, IndexMeta};
+use edgewit_core::{
+    catalog::{Catalog, IndexMeta},
+    settings::IndexSettings,
+};
 use rstest::{fixture, rstest};
 use tempfile::TempDir;
 
@@ -19,6 +22,7 @@ fn meta(name: &str, uuid: &str, creation_date: u32) -> IndexMeta {
         name: name.into(),
         uuid: uuid.into(),
         creation_date: creation_date.into(),
+        settings: IndexSettings::default(),
     }
 }
 
