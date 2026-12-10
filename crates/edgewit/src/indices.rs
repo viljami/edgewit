@@ -103,7 +103,7 @@ pub async fn get(
     params(("index" = String, Path, description = "A comma list of index names, `*` wildcards or `_all`.")),
     responses(
         (status = 200, description = "Every concrete name in the expression exists.", content_type = "application/json"),
-        (status = 400, description = "An unrecognized parameter or a non-boolean `pretty`."),
+        (status = 400, description = "An unrecognized parameter, a non-boolean `pretty` or an invalid name such as `_all` in a comma list."),
         (status = 404, description = "A concrete name does not exist."),
     )
 )]
@@ -121,10 +121,10 @@ pub async fn head(
     {
         return Err(bodiless(StatusCode::BAD_REQUEST, "application/json"));
     }
-    blocking(move || catalog.resolve(&index))
-        .await
-        .map(|_| bodiless(StatusCode::OK, "application/json; charset=UTF-8"))
-        .map_err(|_| bodiless(StatusCode::NOT_FOUND, "application/json"))
+    match blocking(move || catalog.resolve(&index)).await {
+        Ok(_) => Ok(bodiless(StatusCode::OK, "application/json; charset=UTF-8")),
+        Err(error) => Err(bodiless(error.status(), "application/json")),
+    }
 }
 
 /// HEAD answers keep the content type OpenSearch 3.10.1 sends for each status, without the body.

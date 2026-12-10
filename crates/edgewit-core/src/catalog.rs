@@ -109,15 +109,22 @@ impl Catalog {
     }
 
     /// Resolves a multi-target `{index}` expression to existing names, sorted and without duplicates (ADR 0005):
-    /// parts split on `,`; `_all` and `*` match every index; a part with `*` is a glob that may match nothing.
+    /// parts split on `,`; `*` matches every index and `_all` does too, but only as the whole expression (T-98); a part
+    /// with `*` is a glob that may match nothing.
     ///
     /// # Errors
     ///
-    /// `index_not_found_exception` for the first part that is neither a glob nor an existing name.
+    /// In a comma list, `invalid_index_name_exception` for a part starting with `_` (`a,_all` included), as OpenSearch
+    /// reads it as a concrete name; otherwise `index_not_found_exception` for the first part that is neither a glob nor
+    /// an existing name.
     pub fn resolve(&self, expr: &str) -> Result<Vec<String>, IndexError> {
         let indices = self.lock();
         let mut names = BTreeSet::new();
+        let is_list = expr.contains(',');
         for part in expr.split(',') {
+            if is_list && part.starts_with('_') {
+                return Err(IndexError::invalid_name(part, "must not start with '_'"));
+            }
             if part == "_all" || part.contains('*') {
                 names.extend(
                     indices

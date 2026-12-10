@@ -23,6 +23,12 @@ pub struct OpenSearchError {
 }
 
 impl OpenSearchError {
+    /// The HTTP status this error is sent with; HEAD answers use it without the body.
+    #[must_use]
+    pub fn status(&self) -> StatusCode {
+        self.status
+    }
+
     /// A 400 `illegal_argument_exception`.
     #[must_use]
     pub fn illegal_argument(reason: impl Into<String>) -> Self {
@@ -69,7 +75,9 @@ impl From<IndexError> for OpenSearchError {
         let status = match error.kind {
             ErrorKind::IndexNotFoundException => StatusCode::NOT_FOUND,
             ErrorKind::IoException => StatusCode::INTERNAL_SERVER_ERROR,
-            ErrorKind::ResourceAlreadyExistsException => StatusCode::BAD_REQUEST,
+            ErrorKind::InvalidIndexNameException | ErrorKind::ResourceAlreadyExistsException => {
+                StatusCode::BAD_REQUEST
+            }
         };
         Self {
             status,
