@@ -14,10 +14,13 @@ use serde_json::Value;
 
 fn index_error(kind: ErrorKind) -> IndexError {
     match kind {
+        ErrorKind::IllegalArgumentException => IndexError::illegal_argument("bad value"),
         ErrorKind::IndexNotFoundException => IndexError::not_found("logs"),
         ErrorKind::InvalidIndexNameException => {
             IndexError::invalid_name("_logs", "must not start with '_'")
         }
+        ErrorKind::ParseException => IndexError::parse("unknown key [foo] for create index"),
+        ErrorKind::SettingsException => IndexError::settings("unknown setting [index.foo]"),
         ErrorKind::ResourceAlreadyExistsException => IndexError::already_exists("logs"),
         ErrorKind::IoException => IndexError {
             kind,
@@ -41,6 +44,9 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::not_found(ErrorKind::IndexNotFoundException, StatusCode::NOT_FOUND)]
 #[case::invalid_name(ErrorKind::InvalidIndexNameException, StatusCode::BAD_REQUEST)]
 #[case::already_exists(ErrorKind::ResourceAlreadyExistsException, StatusCode::BAD_REQUEST)]
+#[case::illegal_argument(ErrorKind::IllegalArgumentException, StatusCode::BAD_REQUEST)]
+#[case::parse(ErrorKind::ParseException, StatusCode::BAD_REQUEST)]
+#[case::settings(ErrorKind::SettingsException, StatusCode::BAD_REQUEST)]
 #[case::io(ErrorKind::IoException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[tokio::test]
 async fn t086_ac1_status_and_reason(#[case] kind: ErrorKind, #[case] expected: StatusCode) {
@@ -63,6 +69,9 @@ async fn t086_ac2_error_type() {
         ErrorKind::InvalidIndexNameException,
         ErrorKind::ResourceAlreadyExistsException,
         ErrorKind::IoException,
+        ErrorKind::IllegalArgumentException,
+        ErrorKind::ParseException,
+        ErrorKind::SettingsException,
     ];
     let mut types = Vec::new();
     for kind in kinds {
@@ -78,6 +87,9 @@ async fn t086_ac2_error_type() {
         "invalid_index_name_exception",
         "resource_already_exists_exception",
         "i_o_exception",
+        "illegal_argument_exception",
+        "parse_exception",
+        "settings_exception",
     ]
     .into_iter()
     .map(|name| (Value::from(name), Value::from(name)))
