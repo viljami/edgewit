@@ -26,7 +26,7 @@ The task file, the PR diff (`gh pr diff N`), the CI results (`ci-ok` is green wh
 
 Use `superpowers:requesting-code-review` as the checklist. Then check, in order:
 
-1. **Spec compliance.** Every acceptance criterion maps to a test, and the test checks what the criterion says. Nothing is out of scope.
+1. **Spec compliance.** Every acceptance criterion maps to a test, and the test checks what the criterion says. Nothing is out of scope. Cleanups and refactors of the code around the task are in scope ("Improve the code around your task" in `builder.md`, "Improve the tests around your task" in `test-writer.md`): check that they are related to the task, sit in their own commits, keep behavior and existing tests unchanged, and never weaken a test. Welcome them; do not ask for them to be split out unless they make the PR hard to judge.
 2. **Evidence.** Accept no claim without a CI run behind it.
 3. **Simplicity.** Is there a simpler design, or an existing crate or tantivy feature that does this? Duplication (DRY)?
 4. **Dependencies.** Test-writer commits must not move the versions of shipped crates in `Cargo.lock`. Every new builder dependency is justified in the PR.

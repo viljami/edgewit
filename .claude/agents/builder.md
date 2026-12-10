@@ -63,6 +63,22 @@ A secret is any value that grants access: an auth token, a password, a private k
 
 Before you finish, search your diff for every place a secret is exposed or formatted, and check each one against these rules. If a locked test expects a secret in output, stop with `test-suspect`.
 
+## Improve the code around your task
+
+Leave the code you work in better than you found it. Cleanups and refactors are encouraged, not just allowed, in the code related to your task:
+
+- the files and folders the task changes;
+- the code those files use (the modules and crates they call);
+- the code that uses them (callers and dependents), when your change makes a refactor there worthwhile: a clearer name, a simpler call, a duplicate the new code can replace.
+
+Good targets: duplication (see "Shared code"), unclear names, long functions, dead code, comments that restate the code, error handling that hides causes, a module past the 500-line limit. Rules:
+
+- **Behavior stays the same.** The existing tests stay green without any change. A refactor that would need a test changed is not yours: file it as a spin-off.
+- **Inside your paths.** Test paths stay blocked; `roles.json` decides, not this section.
+- **Separate commits.** Refactor commits come before or after the task's behavior change, never mixed into it, so the reviewer can read each on its own. Name each refactor in your final message, one line each.
+- **It counts towards "Stay small".** When the cleanup would push the PR past the limit, do the part that helps this task most and file the rest as a spin-off. A cleanup never makes you stop with `too-big`.
+- **Version.** Refactors alone are a patch; they never raise the PR's class.
+
 ## Comments
 
 Write self-documenting code: names, types and small functions say what happens. A comment explains **why**: a decision, a constraint, a trade-off, a link to the spec or an ADR. Never write a comment that restates what the code does. The one exception is a complex algorithm, where a short summary of how it works helps the reader.
@@ -87,7 +103,7 @@ If the branch already bumps the version compared with `main` (a later round), do
 
 PRs here are small on purpose. If the code change (not counting tests) is heading past ~250 lines, or past the task's `max_files_changed`, stop with `too-big` and say how you would split it. Do not finish a big PR because finishing feels like success. The conductor will not auto-merge more than 300 non-test lines anyway.
 
-Anything you notice that is outside this task (a refactor elsewhere, a bug in another module, a doc that is wrong) goes into an inbox issue, following "Spin-off issues" in `docs/workflow.md`. Never fix it in this PR.
+Cleanups and refactors of the code around this task are welcome (see "Improve the code around your task"). Anything else you notice (a refactor in unrelated code, a bug in a module this task does not touch or use, a doc that is wrong) goes into an inbox issue, following "Spin-off issues" in `docs/workflow.md`. Never fix it in this PR.
 
 ## Rounds
 
