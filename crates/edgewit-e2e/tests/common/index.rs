@@ -13,9 +13,11 @@ use std::{
 };
 
 use edgewit_e2e::base_url;
-use reqwest::Response;
+use reqwest::{Response, StatusCode};
 use serde_json::Value;
 use tokio::sync::{RwLock, RwLockWriteGuard};
+
+use crate::response::get;
 
 /// Index creations share it; a health assertion holds it alone.
 static CLUSTER: RwLock<()> = RwLock::const_new(());
@@ -64,4 +66,66 @@ pub async fn delete_index_quietly(name: &str) {
         .delete(format!("{}/{name}", base_url()))
         .send()
         .await;
+}
+
+/// The value of `name` in the `GET /{name}` body, after checking that the body holds that one index only.
+pub async fn get_index(name: &str) -> Value {
+    let response = get(&format!("/{name}")).await;
+    let status = response.status();
+    let body: Value = response.json().await.unwrap();
+    assert_eq!(status, StatusCode::OK, "GET /{name} -> {body}");
+    let indices = body
+        .as_object()
+        .unwrap_or_else(|| panic!("GET body is not an object: {body}"));
+    assert_eq!(
+        indices.keys().collect::<Vec<_>>(),
+        [name],
+        "indices in {body}"
+    );
+    body[name].clone()
+}
+
+/// The string at `pointer` under `settings.index` of a `GET /{index}` value.
+pub fn index_setting<'a>(index: &'a Value, pointer: &str) -> &'a str {
+    index
+        .pointer(&format!("/settings/index{pointer}"))
+        .and_then(Value::as_str)
+        .unwrap_or_else(|| panic!("settings.index{pointer} is not a string in {index}"))
+}
+
+/// Asserts the settings every new index `name` gets from the server, whatever its body: provided name, a creation
+/// date within 60 s of now, a 22-character URL-safe uuid, a numeric `version.created` and document replication.
+pub fn assert_fresh_index_identity(index: &Value, name: &str) {
+    assert_eq!(index_setting(index, "/provided_name"), name);
+    assert_eq!(index_setting(index, "/replication/type"), "DOCUMENT");
+    let uuid = index_setting(index, "/uuid");
+    assert!(is_url_safe_base64_uuid(uuid), "uuid {uuid:?}");
+    let version = index_setting(index, "/version/created");
+    assert!(is_digits(version), "version.created {version:?}");
+    let creation_date = index_setting(index, "/creation_date");
+    assert!(is_digits(creation_date), "creation_date {creation_date:?}");
+    let created: u64 = creation_date.parse().unwrap();
+    assert!(
+        now_millis().abs_diff(created) <= 60_000,
+        "creation_date {created} is not within 60 s of now"
+    );
+}
+
+fn is_digits(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
+}
+
+fn now_millis() -> u64 {
+    let millis = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_millis();
+    u64::try_from(millis).unwrap()
+}
+
+fn is_url_safe_base64_uuid(uuid: &str) -> bool {
+    uuid.len() == 22
+        && uuid
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
