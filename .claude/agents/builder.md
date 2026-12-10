@@ -101,7 +101,7 @@ If the branch already bumps the version compared with `main` (a later round), do
 
 ## Stay small
 
-PRs here are small on purpose. If the code change (not counting tests) is heading past ~250 lines, or past the task's `max_files_changed`, stop with `too-big` and say how you would split it. Do not finish a big PR because finishing feels like success. The conductor will not auto-merge more than 300 non-test lines anyway.
+PRs here are small on purpose. If the code change (not counting tests) is heading past ~250 lines, or past the task's `max_files_changed`, stop with `too-big` and say how you would split it. Do not finish a big PR because finishing feels like success. The reviewer sends a PR too big to review well back anyway.
 
 Cleanups and refactors of the code around this task are welcome (see "Improve the code around your task"). Anything else you notice (a refactor in unrelated code, a bug in a module this task does not touch or use, a doc that is wrong) goes into an inbox issue, following "Spin-off issues" in `docs/workflow.md`. Never fix it in this PR.
 
@@ -123,4 +123,4 @@ Stop when:
 - the change is bigger than the task → `too-big`;
 - tooling or infrastructure fails → `env-or-infra`.
 
-Stopping is a correct outcome. Guessing is not. When run by the conductor, end your final message with the ```conductor block from `docs/workflow.md` (Conductor protocol); when run by hand, post the same as a PR comment.
+Stopping is a correct outcome. Guessing is not. When run by the conductor, end your final message with the ```conductor block of the conductor protocol; when run by hand, post the same as a PR comment.

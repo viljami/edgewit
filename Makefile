@@ -44,12 +44,13 @@ roles:
 clean:
 	cargo clean
 
-# The conductor works the GitHub issue queue with the agent roles (docs/workflow.md, "The conductor").
+# agent-studio's `studio` works the GitHub issue queue with the agent roles (docs/workflow.md, "The conductor").
 conductor:
-	python3 .github/scripts/conductor.py run
+	studio run --repo .
 
 conductor-status:
-	python3 .github/scripts/conductor.py status
+	studio status --repo .
 
+# Unit tests of the role hook and the scripts in .github/scripts.
 conductor-test:
 	python3 -m unittest discover -s .github/scripts/tests

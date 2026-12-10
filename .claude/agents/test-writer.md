@@ -59,7 +59,7 @@ Good targets: copied setup that belongs in an rstest fixture or a testkit helper
 - **Never weaker.** A refactored test checks at least what it checked before: no assertion loosened, no case dropped, no snapshot regenerated to new content. Renamed tests take their `.snap` files with them.
 - **Still green.** Every existing test still passes after the refactor; only the new RED tests fail.
 - **Inside your paths.** Product code stays the builder's; `roles.json` decides, not this section.
-- **Separate commits.** Refactor commits come before the RED tests, so the red check and the reviewer see each on its own. Name each refactor in your final message, one line each.
+- **Separate commits.** Refactor commits come before the RED tests, so the reviewer sees each on its own. Name each refactor in your final message, one line each.
 - **No `too-big` for cleanups.** Refactored files do not count towards the ~8 files in "Stop rules". When the cleanup would make the PR hard to review, do the part that helps this task most and file the rest as a spin-off.
 
 ## RED (round 1)
@@ -70,7 +70,7 @@ Good targets: copied setup that belongs in an rstest fixture or a testkit helper
    - **OpenSearch-compatible API behavior:** `crates/edgewit-e2e/tests/compat/`. Write these against the documented OpenSearch behavior. Assert on fields OpenSearch documents; never assert `took`, `_shards` or exact scores. Run them against real OpenSearch (`make oracle`); they must pass there before you commit.
    - **Edgewit-only behavior** (durability, auth, config): `crates/edgewit-e2e/tests/edgewit/`.
    - **Library behavior:** `crates/<crate>/tests/`.
-3. Run the tests and confirm they fail **for the right reason**: a missing API or a wrong result, not a typo. Tests of a criterion marked `already_holds = true` pin behavior that exists: they must pass. The conductor's red check verifies both before the builder starts ("Red check" in `docs/workflow.md`).
+3. Run the tests and confirm they fail **for the right reason**: a missing API or a wrong result, not a typo. Tests of a criterion marked `already_holds = true` pin behavior that exists: they must pass. The reviewer verifies both ("Red, before the builder" in `docs/workflow.md`).
 4. When you rename or remove a test, rename or delete its `.snap` files with it. Before committing, run `.github/scripts/check-snapshots.sh`: it lists snapshots whose test is gone without running any test, which matters in RED, where `cargo insta test --unreferenced=reject` never gets to check (it only checks after every test passes).
 5. Commit with the trailer `Agent-Role: test-writer`. When run by the conductor, do not push or open a PR: the conductor does. When run by hand, open a draft PR titled `T-NNN: <title>` with the task file path in the body.
 
@@ -93,8 +93,8 @@ Cleanups and refactors of the tests around this task are welcome (see "Improve t
 
 - The task cannot be expressed as a runnable test → `spec-ambiguous`.
 - The task contradicts the OpenSearch docs → `spec-ambiguous`, citing both.
-- A test can only be written against a production API whose shape the task does not define → `spec-ambiguous`, so the lead dev settles the design first.
+- A test can only be written against a production API whose shape the task does not define → `spec-ambiguous`, so the product owner settles the design first.
 - The tests for this task alone would need more than ~8 files or several unrelated behaviors → `too-big`. A new helper crate's manifest and module files do not count towards the ~8.
 - A criterion's behavior already exists, so its test passes, and the task does not mark it `already_holds = true` → `spec-ambiguous`, naming the criterion and the evidence. Never weaken or bend a test to make it fail.
 
-When run by the conductor, end your final message with the ```conductor block from `docs/workflow.md` (Conductor protocol).
+When run by the conductor, end your final message with the ```conductor block of the conductor protocol.
