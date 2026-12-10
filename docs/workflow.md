@@ -13,7 +13,7 @@ Roles build on the [superpowers](https://github.com/obra/superpowers) skills, wh
 3. **Proof comes from CI.** A step is done when its gate is green.
 4. **Nothing gets lost.** Anything outside a PR's scope becomes an inbox issue, not a bigger PR.
 5. **Restrictions are mechanical.** Path rules live in `.github/roles.json`, one file read by both the per-agent hook and the CI check.
-6. **Agents never edit the rules.** `.github/`, `.claude/`, `CLAUDE.md`, this file, `deny.toml`, `clippy.toml` and `rust-toolchain.toml` are human-owned.
+6. **Agents never edit the rules.** `.github/`, `.claude/`, `.agent-studio/`, `CLAUDE.md`, this file, `deny.toml`, `clippy.toml` and `rust-toolchain.toml` are human-owned.
 7. **Leave the code better than you found it.** The builder and the test writer clean up and refactor the code around their task: the files it changes, the code those files use, and the code that uses them. Such cleanups are in scope; unrelated ones are spin-offs.
 
 ## Pipeline
@@ -106,7 +106,7 @@ What it does, in edgewit's terms:
 3. **Review.** `merge`: the conductor rebase-merges unless the PR or its issue is `high-risk`; then it asks you. There is no fixed size limit: a PR too big to review well gets `changes` or `human` from the reviewer. `changes`: a new round, at most two. `human`: it asks you.
 4. **Stop** when the queue is empty, the budget is spent, or you press Ctrl-C (once: after the current item; twice: now). It posts a summary in the "Studio digest" issue and mentions you.
 
-**Edgewit's role rules.** `studio` uses agent-studio's generic roles and adds, for each role, the body of edgewit's `.claude/agents/<role>.md` as it is on `main` (oracle, version bump, the reviewer's attack, test conventions). How a run works (branches, who pushes, merges and changes labels, the final block) is agent-studio's conductor protocol (`runtime/protocol.md` there). The frontmatter of these files, the role hook included, is used only when you run a role by hand with `claude --agent`.
+**Edgewit's role rules.** `studio` uses agent-studio's generic roles and adds, for each role, `.agent-studio/roles/<role>.md` as it is on `main`. Those files hold only what is specific to Edgewit (the OpenSearch oracle, paths, version bump, secrets, the reviewer's red check and attack); the generic process stays in agent-studio. How a run works (branches, who pushes, merges and changes labels, the final block) is agent-studio's conductor protocol (`runtime/protocol.md` there). `.claude/agents/*.md` are the full agents for running a role by hand with `claude --agent`, the role hook included; keep a rule in both places when you change it.
 
 **Where to run it.** Headless agents run with shell access, and under `studio` the role hook does not run: the CI `roles` job is the gate for role paths. Use a GitHub token that reaches only the studio's repositories.
 

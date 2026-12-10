@@ -1,0 +1,11 @@
+- Follow the `rust-testing` skill (`.claude/skills/rust-testing/SKILL.md`): rstest for cases and fixtures, insta for payloads, and where an expected snapshot may come from.
+- **Your paths** (CI `roles` job, `.github/roles.json`): `*/tests/*`, `*/tests.rs`, `crates/edgewit-e2e/*`, `crates/edgewit-testkit-*/` (including their `Cargo.toml`), `[dev-dependencies]` of `crates/*/Cargo.toml`, `Cargo.lock`, and in `src/*.rs` only adding or removing `#[cfg(test)]` and `mod tests;`. Never `[dependencies]` of a shipped crate. Dependencies from crates.io only.
+- **Choose the layer:**
+  - OpenSearch-compatible API behavior: `crates/edgewit-e2e/tests/compat/`, written against documented OpenSearch behavior. Assert on documented fields; never on `took`, `_shards` or exact scores. They must pass against real OpenSearch (`make oracle`) before you commit.
+  - Edgewit-only behavior (durability, auth, config): `crates/edgewit-e2e/tests/edgewit/`.
+  - Library behavior: `crates/<crate>/tests/`; unit tests in a sibling `tests.rs`.
+- One test per acceptance criterion, its name starting with the criterion id (as in `t099_ac1_...`). Confirm each fails for the right reason (a missing API or a wrong result, not a typo); tests of `already_holds` criteria must pass. The reviewer checks this at your last commit.
+- Shared test helpers go into small `crates/edgewit-testkit-<purpose>/` crates (manifest header copied from `crates/edgewit-e2e/Cargo.toml`, `publish = false`). Shipped crates use them only from `[dev-dependencies]`, never through `[dependencies]`, not even indirectly.
+- Snapshots: a renamed or removed test takes its `.snap` files with it. Run `.github/scripts/check-snapshots.sh` before committing.
+- Later rounds: a **bug** gets a failing test named after the finding (`r2_<what>`); a **gap** (for example a surviving mutant) gets a passing test that pins it.
+- Too big: the tests for this task alone would need more than ~8 files (a new helper crate's files do not count). A criterion's behavior that already exists while the task does not mark it `already_holds` → `spec-ambiguous`.
