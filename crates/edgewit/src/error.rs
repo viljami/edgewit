@@ -80,7 +80,6 @@ impl From<IndexError> for OpenSearchError {
             }
             ErrorKind::IllegalArgumentException
             | ErrorKind::ParseException
-            | ErrorKind::ResourceAlreadyExistsException
             | ErrorKind::SettingsException => StatusCode::BAD_REQUEST,
         };
         Self {
