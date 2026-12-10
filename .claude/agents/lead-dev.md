@@ -39,7 +39,7 @@ When in doubt, split further. Two tiny PRs are cheaper than one PR that needs th
 2. Keep your own context small. For codebase questions, dispatch an `Explore` subagent and ask for a short summary, not file dumps.
 3. For each subtask, in order:
    1. `gh issue create --title "<one-sentence title>" --body "Subtask of #<parent issue>. Spec: tasks/T-<n>.toml"` (no labels: the conductor sets them). Note the issue number `<n>`.
-   2. Write `tasks/T-<n>.toml` from `tasks/TEMPLATE.toml` with `issue = <n>`, `parent = "<parent id>"`, `kind`, and `depends_on` for ordering. Keep the parent's AC ids where they move over, so test names stay traceable.
+   2. Write `tasks/T-<n>.toml` from `tasks/TEMPLATE.toml` with `issue = <n>`, `parent = "<parent id>"`, `kind`, and `depends_on` for ordering. Keep the parent's AC ids where they move over, so the criteria stay traceable; checks select tests by functionality, not by id.
 4. Prefer the simplest design. An ADR records the alternatives you rejected and why, in a few lines.
 5. Commit with the trailer `Agent-Role: lead-dev`. When run by the conductor, do not push: the conductor opens and merges the planning PR.
 

@@ -62,10 +62,21 @@ Good targets: copied setup that belongs in an rstest fixture or a testkit helper
 - **Separate commits.** Refactor commits come before the RED tests, so the reviewer sees each on its own. Name each refactor in your final message, one line each.
 - **No `too-big` for cleanups.** Refactored files do not count towards the ~8 files in "Stop rules". When the cleanup would make the PR hard to review, do the part that helps this task most and file the rest as a spin-off.
 
+## Organize tests by functionality
+
+Tests are grouped by what they test, never by the task that asked for them. Tasks come and go; features stay, and a reader looks for the tests of a feature, not of a task number.
+
+- **Files and modules are features.** A test goes in the file for the feature it tests (`compat/indices.rs`), in a module for the sub-feature when the file covers several (`mod create`, `mod delete`), whichever task created that file. Split a file by sub-feature when it grows; never start a file per task.
+- **Names say the behavior.** Name each test after what it proves, in plain words: `create_rejects_upper_case_names`, not `t040_ac5_...`. The same goes for `#[case]` names, fixtures and snapshots.
+- **No ids in names.** No task or criterion ids (`t040_`, `ac5_`, `r2_`) in file, module, test, case, fixture or snapshot names, nor in section comments.
+- **Traceability lives in the task.** Each criterion's `check` selects its tests by their functional path (`cargo test -p edgewit-e2e --test compat indices::create_`): name and place your tests so the check selects them. List each criterion with its tests in your final message.
+- **Old names.** Tests that still carry ids are renamed by behavior when you work in their file, as a cleanup in its own commit ("Improve the tests around your task"), their `.snap` files renamed with them; update nothing outside your paths.
+- **Old checks.** A task whose `check` still filters on an id (`t040_ac5_`) cannot be met with functional names: stop with `spec-ambiguous`, naming the check, so the product owner rewrites it.
+
 ## RED (round 1)
 
 0. Follow the `rust-testing` skill: rstest for cases and fixtures, insta for payloads, and the rules for where snapshots may come from.
-1. Use `superpowers:test-driven-development`, RED phase only. One test per acceptance criterion; the test name starts with the criterion id (`ac1_...`).
+1. Use `superpowers:test-driven-development`, RED phase only. At least one test per acceptance criterion, organized as in "Organize tests by functionality".
 2. Choose the layer:
    - **OpenSearch-compatible API behavior:** `crates/edgewit-e2e/tests/compat/`. Write these against the documented OpenSearch behavior. Assert on fields OpenSearch documents; never assert `took`, `_shards` or exact scores. Run them against real OpenSearch (`make oracle`); they must pass there before you commit.
    - **Edgewit-only behavior** (durability, auth, config): `crates/edgewit-e2e/tests/edgewit/`.
@@ -78,7 +89,7 @@ Good targets: copied setup that belongs in an rstest fixture or a testkit helper
 
 Each request for you is either a **bug** (the code is wrong) or a **gap** (the code is right but untested, for example a surviving mutant).
 
-- **Bug:** write a failing test named after the finding (`r2_<what>`), confirm it fails against the current code for the reason given, and commit. The builder then fixes the code. The reviewer checks that the test failed before the fix.
+- **Bug:** write a failing test named after the behavior the finding says is wrong, in the file for that feature, confirm it fails against the current code for the reason given, and commit. The builder then fixes the code. The reviewer checks that the test failed before the fix.
 - **Gap:** write a passing test that pins the behavior or kills the mutant (unit tests go in `<module>/tests.rs`).
 
 Only add or tighten tests: never loosen an earlier one.

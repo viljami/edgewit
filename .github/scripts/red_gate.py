@@ -4,7 +4,8 @@ The conductor runs it after the first test-writer step of a feature (docs/workfl
 writer's last commit (new tests + the code from before the task) it builds the image and runs every test, e2e
 included, with --no-fail-fast. Each test function added since <base> must FAIL, except the tests of acceptance
 criteria the task marks `already_holds = true`: those pin behavior that exists already, so they must PASS.
-A test belongs to criterion AC17 when its name contains `ac17_` at the start or after `_` (`t001_ac17_...`).
+A test belongs to a criterion when the criterion's `check` selects it: a test filter of a `cargo test` in the check
+is part of the test's full path, as cargo matches filters (`indices::create_` selects `indices::create_rejects_...`).
 Added functions that never show up in the results are helpers or fixtures and are ignored.
 Human-owned.
 """
@@ -13,6 +14,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -36,20 +38,53 @@ def new_test_functions(cwd: Path, base: str, red: str) -> set[str]:
     return names
 
 
+# cargo test options that take a value, and libtest options that do (after `--`): their value is not a filter.
+CARGO_VALUE = {"-p", "--package", "--test", "--bench", "--bin", "--example", "--features", "-F", "--manifest-path",
+               "--target", "--target-dir", "-j", "--jobs", "--profile", "--exclude", "--color", "--config", "-Z"}
+LIBTEST_VALUE = {"--skip", "--test-threads", "--format", "--color", "--logfile", "-Z", "--shuffle-seed"}
+
+
+def check_filters(check: str) -> list[str]:
+    """The test-name filters of every `cargo test` in a check command, as cargo passes them on."""
+    try:
+        words = shlex.split(check, comments=True)
+    except ValueError:
+        return []
+    filters: list[str] = []
+    for i, word in enumerate(words):
+        if word != "test" or i == 0 or words[i - 1] != "cargo":
+            continue
+        after_dashes, skip = False, False
+        for arg in words[i + 1:]:
+            if arg in {"&&", "||", ";", "|"}:
+                break
+            if skip:
+                skip = False
+            elif arg == "--" and not after_dashes:
+                after_dashes = True
+            elif arg.startswith("-"):
+                skip = "=" not in arg and arg in (LIBTEST_VALUE if after_dashes else CARGO_VALUE)
+            else:
+                filters.append(arg)
+    return filters
+
+
 def already_holds(task: dict) -> list[str]:
-    """Lower-case ids of the criteria whose behavior exists before the task is built."""
-    return [a["id"].lower() for a in task.get("acceptance", []) if a.get("already_holds")]
+    """Test filters of the criteria whose behavior exists before the task is built (from their checks)."""
+    return [f for a in task.get("acceptance", []) if a.get("already_holds") for f in check_filters(a.get("check", ""))]
 
 
 def judge(new: set[str], log: str, exit_code: int, held: list[str]) -> tuple[list[str], str]:
-    """Problems (empty when every new test behaves as required) and a Markdown table of the new tests."""
+    """Problems (empty when every new test behaves as required) and a Markdown table of the new tests.
+    `held`: the test filters of the criteria marked `already_holds`."""
     results = RESULT.findall(log)
     rows, problems = [], []
     for name in sorted(new):
-        outcomes = {outcome for test, outcome in results if re.search(rf"(^|::){re.escape(name)}($|::)", test)}
+        paths = [test for test, _ in results if re.search(rf"(^|::){re.escape(name)}($|::)", test)]
+        outcomes = {outcome for test, outcome in results if test in paths}
         if not outcomes:
             continue
-        pins = any(re.search(rf"(^|_){re.escape(ac)}_", name) for ac in held)
+        pins = any(f in path for f in held for path in paths)
         good = outcomes == {"ok" if pins else "FAILED"}
         if not good:
             problems.append(f"`{name}` must pass: its criterion is marked `already_holds`" if pins
