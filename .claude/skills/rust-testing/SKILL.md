@@ -16,13 +16,13 @@ insta = { version = "1", features = ["json", "redactions"] }
 
 ## rstest
 
-- **Table-driven cases:** one `#[case]` per OpenSearch doc example or edge case. Name the cases after acceptance ids where they map:
+- **Table-driven cases:** one `#[case]` per OpenSearch doc example or edge case. Name the test and its cases after the behavior, never after task or criterion ids:
   ```rust
   #[rstest]
-  #[case::ac2_gt("gt", 10, 4)]
-  #[case::ac2_lte("lte", 10, 6)]
+  #[case::greater_than("gt", 10, 4)]
+  #[case::less_or_equal("lte", 10, 6)]
   #[tokio::test]
-  async fn ac2_range_bounds(#[case] op: &str, #[case] bound: i64, #[case] hits: u64) { … }
+  async fn range_query_bounds(#[case] op: &str, #[case] bound: i64, #[case] hits: u64) { … }
   ```
 - **Fixtures** for setup: a running target, an index with a mapping, a temporary data dir. Fixtures are named for what they give you (`index_with_numbers`), not how they build it. Where a fixture lives depends on who uses it:
   - one test file: in that file;
@@ -35,7 +35,7 @@ insta = { version = "1", features = ["json", "redactions"] }
 
 - **Assert the acceptance criterion explicitly, and snapshot the shape.** An explicit `assert_eq!` covers the value that the task's `then` names. `assert_json_snapshot!` pins the rest of the payload, so unexpected fields or changed types are caught.
 - **Redact volatile fields** with the shared settings helper in `edgewit-e2e`. Covers: `took`, generated `_id`s, `cluster_uuid`, node names, `version.build_*`, timestamps. Never redact a field the task asserts.
-- **One snapshot per acceptance criterion**, named after it (`ac3_update_merges_doc`). Keep each under about 100 lines. Sort arrays whose order OpenSearch does not specify before snapshotting.
+- **One snapshot per behavior**, named after it (`update_merges_doc`), never after a task or criterion id. Keep each under about 100 lines. Sort arrays whose order OpenSearch does not specify before snapshotting.
 - **Inline snapshots** (`@r#"…"#`) for small payloads in unit and integration tests. File snapshots (`snapshots/*.snap`) for e2e payloads.
 
 ## Where an expected snapshot may come from
@@ -54,4 +54,5 @@ insta = { version = "1", features = ["json", "redactions"] }
 - Every snapshot diff is a test change. Is it explained by the task, and for compat tests, was it recorded from the oracle?
 - Is a criterion's value asserted explicitly, or does it hide inside a large snapshot?
 - Is there boilerplate that should be a fixture or a `#[case]` table?
+- Is each test in the file for the feature it tests, and named after its behavior, with no task or criterion ids?
 - Is a helper copied between crates where a shared helper crate (new or existing) would do? Does a shipped crate depend on a helper crate outside `[dev-dependencies]`, directly or through another crate?
