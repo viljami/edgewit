@@ -117,13 +117,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions-rust-lang/setup-rust-toolchain@v1
-        with:
-          cache: false
-      # Our own rust-cache step: setup-rust-toolchain pins v2.9.1, whose bundle
-      # requires the deprecated `punycode` module (DEP0040 warning).
-      - uses: Swatinem/rust-cache@v2
-        with:
-          cache-on-failure: true
       - run: .github/scripts/lint.sh
       - name: No pending snapshots
         run: .github/scripts/check-snapshots.sh
@@ -152,11 +145,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions-rust-lang/setup-rust-toolchain@v1
-        with:
-          cache: false
-      - uses: Swatinem/rust-cache@v2
-        with:
-          cache-on-failure: true
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-insta
@@ -188,11 +176,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions-rust-lang/setup-rust-toolchain@v1
-        with:
-          cache: false
-      - uses: Swatinem/rust-cache@v2
-        with:
-          cache-on-failure: true
       - name: Oracle version matches OPENSEARCH_VERSION
         run: |
           actual=$(curl -fs http://localhost:9200 | jq -r .version.number)
@@ -221,16 +204,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions-rust-lang/setup-rust-toolchain@v1
-        with:
-          cache: false
-      - uses: Swatinem/rust-cache@v2
-        with:
-          cache-on-failure: true
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-insta
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -245,7 +223,7 @@ jobs:
             echo "EOF"
           } >>"$GITHUB_OUTPUT"
       - name: Build image (native ${{ matrix.arch }})
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/${{ matrix.arch }}
@@ -279,7 +257,7 @@ jobs:
       - name: Push by digest
         if: github.event_name != 'pull_request'
         id: push
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/${{ matrix.arch }}
@@ -293,7 +271,7 @@ jobs:
           digest="${{ steps.push.outputs.digest }}"
           touch "/tmp/digests/${digest#sha256:}"
       - if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: digests-${{ matrix.arch }}
           path: /tmp/digests/*
@@ -312,19 +290,19 @@ jobs:
       - name: Cargo version
         id: cargo-version
         run: echo "version=$(grep -m1 '^version = ' Cargo.toml | cut -d '"' -f2)" >>"$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v4
         with:
           path: /tmp/digests
           pattern: digests-*
           merge-multiple: true
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
