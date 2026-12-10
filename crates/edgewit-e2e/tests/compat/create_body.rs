@@ -10,32 +10,33 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use crate::{
-    index::{delete_index_quietly, put_index, unique_name},
+    index::{assert_fresh_index_identity, delete_index_quietly, get_index, put_index, unique_name},
     rejection::refused_create,
-    response::get,
     snapshot::redacting,
 };
 
-/// `settings.index` of a fresh index created with `body`, after checking the create was acknowledged.
+/// `settings.index` of a fresh index created with `body`, after checking the create was acknowledged and the index
+/// has its own identity settings.
 async fn created_index_settings(body: &Value) -> Value {
-    let name = unique_name("t040-ac2");
+    let name = unique_name("create-settings");
 
     let response = put_index(&name, Some(body)).await;
 
     let status = response.status();
     let acknowledgement: Value = response.json().await.unwrap();
-    let got: Value = get(&format!("/{name}")).await.json().await.unwrap();
+    let got = get_index(&name).await;
     delete_index_quietly(&name).await;
     assert_eq!(status, StatusCode::OK, "{body} -> {acknowledgement}");
     assert_eq!(
         acknowledgement,
         json!({"acknowledged": true, "shards_acknowledged": true, "index": name})
     );
-    got[&name]["settings"]["index"].clone()
+    assert_fresh_index_identity(&got, &name);
+    got["settings"]["index"].clone()
 }
 
 #[tokio::test]
-async fn t040_ac2_settings_in_plain_nested_and_prefixed_form() {
+async fn create_accepts_settings_in_plain_nested_and_prefixed_form() {
     let plain = json!({"settings": {"number_of_shards": 1, "number_of_replicas": 0}});
     let nested =
         json!({"settings": {"index": {"number_of_shards": "1", "number_of_replicas": "0"}}});
@@ -66,29 +67,29 @@ enum Reason {
 }
 
 #[rstest]
-#[case::a_unknown_setting(
+#[case::unknown_setting(
     r#"{"settings":{"foo":1}}"#,
     "settings_exception",
     Reason::StartsWith("unknown setting [index.foo]")
 )]
-#[case::d_unknown_top_level_key(
+#[case::unknown_top_level_key(
     r#"{"foo":{}}"#,
     "parse_exception",
     Reason::Exact("unknown key [foo] for create index")
 )]
-#[case::e_zero_shards(
+#[case::zero_shards(
     r#"{"settings":{"number_of_shards":0}}"#,
     "illegal_argument_exception",
     Reason::Exact("Failed to parse value [0] for setting [index.number_of_shards] must be >= 1")
 )]
-#[case::f_invalid_json("{not json", "parse_exception", Reason::Unspecified)]
+#[case::invalid_json("{not json", "parse_exception", Reason::Unspecified)]
 #[tokio::test]
-async fn t040_ac4_refused_create_body_is_opensearch_400(
+async fn create_rejects_invalid_body(
     #[case] body: &str,
     #[case] error_type: &str,
     #[case] reason: Reason,
 ) {
-    let refusal = refused_create("t040-ac4", body).await;
+    let refusal = refused_create("create-rejected", body).await;
 
     assert_eq!(refusal.error_type, error_type, "{body}");
     match reason {
