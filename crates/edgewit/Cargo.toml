@@ -25,8 +25,8 @@ hyper-util = { version = "0.1.21", features = [
     "service",
     "tokio",
 ] }
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 serde_path_to_error = "0.1.20"
 tokio = { version = "1", features = [
     "rt-multi-thread",
