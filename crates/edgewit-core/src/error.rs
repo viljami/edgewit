@@ -4,6 +4,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorKind {
     IndexNotFoundException,
+    InvalidIndexNameException,
     ResourceAlreadyExistsException,
     /// The catalog could not be committed to disk; OpenSearch reports `java.io.IOException` as `i_o_exception`.
     IoException,
@@ -15,6 +16,7 @@ impl ErrorKind {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::IndexNotFoundException => "index_not_found_exception",
+            Self::InvalidIndexNameException => "invalid_index_name_exception",
             Self::ResourceAlreadyExistsException => "resource_already_exists_exception",
             Self::IoException => "i_o_exception",
         }
@@ -44,6 +46,16 @@ impl IndexError {
         Self {
             reason: format!("index [{name}/{uuid}] already exists"),
             ..Self::already_exists(name)
+        }
+    }
+
+    /// OpenSearch's error for a name it refuses, such as `_all` inside a comma list (T-98).
+    #[must_use]
+    pub fn invalid_name(name: &str, why: &str) -> Self {
+        Self {
+            kind: ErrorKind::InvalidIndexNameException,
+            reason: format!("Invalid index name [{name}], {why}."),
+            index: Some(name.to_owned()),
         }
     }
 
