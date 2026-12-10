@@ -3,8 +3,22 @@
 # Must match rust-toolchain.toml.
 ARG RUST_VERSION=1.97.0
 
-FROM rust:${RUST_VERSION}-slim-bookworm AS builder
+# Dependencies build in their own layer (cargo-chef), so a change to Edgewit's own code reuses
+# the cached dependency build and recompiles only the workspace crates. CI keeps the layers in
+# the GitHub Actions cache (cache-to mode=max).
+FROM rust:${RUST_VERSION}-slim-bookworm AS chef
+# Pinned: bump deliberately.
+RUN cargo install cargo-chef --version 0.1.78 --locked
 WORKDIR /src
+
+# The recipe lists only manifests and lockfile, so it changes only when dependencies do.
+FROM chef AS planner
+COPY . .
+RUN cargo chef prepare --recipe-path recipe.json
+
+FROM chef AS builder
+COPY --from=planner /src/recipe.json recipe.json
+RUN cargo chef cook --release --locked -p edgewit --recipe-path recipe.json
 COPY . .
 RUN cargo build --release --locked -p edgewit && cp target/release/edgewit /edgewit
 
