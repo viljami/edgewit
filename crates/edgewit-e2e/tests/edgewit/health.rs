@@ -9,7 +9,7 @@ use serde_json::Value;
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 
-use crate::{response::get, root::authority};
+use crate::{index::quiet_cluster, response::get, root::authority};
 
 /// The exact health body of a single-node Edgewit with no indices (AC8).
 fn assert_single_green_node(body: &Value) {
@@ -41,6 +41,7 @@ fn assert_single_green_node(body: &Value) {
 
 #[tokio::test]
 async fn t001_ac8_health_reports_single_green_node() {
+    let _quiet = quiet_cluster().await;
     let response = get("/_cluster/health").await;
 
     assert_eq!(response.status(), StatusCode::OK);

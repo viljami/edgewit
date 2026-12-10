@@ -9,6 +9,7 @@ use rstest::rstest;
 use serde_json::Value;
 
 use crate::{
+    index::quiet_cluster,
     response::{assert_json_content_type, get},
     snapshot::redacting,
 };
@@ -43,6 +44,7 @@ async fn bad_request_body(response: Response) -> Value {
 
 #[tokio::test]
 async fn t001_ac6_health_pretty_is_multiline_json_with_same_status() {
+    let _quiet = quiet_cluster().await;
     let plain: Value = get_health("").await.json().await.unwrap();
 
     let response = get_health("?pretty").await;
@@ -66,6 +68,7 @@ async fn t001_ac6_health_pretty_is_multiline_json_with_same_status() {
 #[case::t001_ac10_documented_parameters("?local=true&level=cluster&cluster_manager_timeout=5s")]
 #[tokio::test]
 async fn t001_health_has_documented_fields(#[case] query: &str) {
+    let _quiet = quiet_cluster().await;
     let response = tokio::time::timeout(Duration::from_secs(6), get_health(query))
         .await
         .expect("no response within 6 s");
