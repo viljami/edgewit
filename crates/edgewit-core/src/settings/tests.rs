@@ -1,4 +1,4 @@
-//! The create body's `settings` and `aliases` (T-52): the three accepted forms and each refusal.
+//! The create body's `settings` and `aliases`: the three accepted forms and each refusal.
 
 use rstest::rstest;
 
@@ -38,11 +38,6 @@ fn refresh_interval_is_stored() {
     r#"{"foo":{}}"#,
     ErrorKind::ParseException,
     "unknown key [foo] for create index"
-)]
-#[case::mappings_until_t053(
-    r#"{"mappings":{}}"#,
-    ErrorKind::ParseException,
-    "unknown key [mappings]"
 )]
 #[case::unknown_setting(
     r#"{"settings":{"foo":1}}"#,

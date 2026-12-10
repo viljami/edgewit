@@ -1,8 +1,11 @@
 //! A `PUT /{index}` that must be refused, shared by the compat and Edgewit suites.
 //!
-//! Only `error.type`, `error.reason` and their `root_cause[0]` copy are checked: whether `error.index` is present
-//! differs per error (OpenSearch omits it for settings errors; ADR 0005 adds it only when set), and the tasks do not
-//! pin it.
+//! Only `error.type`, `error.reason` and `root_cause[0]` are checked: whether `error.index` is present differs per
+//! error (OpenSearch omits it for settings errors; ADR 0005 adds it only when set), and the tasks do not pin it.
+//!
+//! Most refusals repeat `error` in `root_cause[0]` ([`refused_create`]). A mapping error does not: OpenSearch wraps
+//! it, so `error.reason` reads `Failed to parse mapping [_doc]: ...` and the mapper's own message is only in
+//! `root_cause[0]` ([`refused_create_root_cause`]).
 
 use edgewit_e2e::base_url;
 use reqwest::{StatusCode, header::CONTENT_TYPE};
@@ -20,8 +23,29 @@ pub struct Refusal {
 }
 
 /// `PUT /{name}` under a fresh name with `body` sent byte for byte (it may be invalid JSON). Asserts a 400 with the
-/// structured error shape and that no index exists afterwards.
+/// structured error shape, `root_cause[0]` a copy of `error`, and that no index exists afterwards.
 pub async fn refused_create(prefix: &str, body: &str) -> Refusal {
+    let error_body = refused_create_body(prefix, body).await;
+    let refusal = structured_error(&error_body);
+    let root_cause = root_cause(&error_body);
+    assert_eq!(root_cause.error_type, refusal.error_type, "{error_body}");
+    assert_eq!(root_cause.reason, refusal.reason, "{error_body}");
+    refusal
+}
+
+/// Like [`refused_create`], for an error whose `root_cause[0]` has the same type as `error` but its own reason.
+/// Returns `root_cause[0]`.
+pub async fn refused_create_root_cause(prefix: &str, body: &str) -> Refusal {
+    let error_body = refused_create_body(prefix, body).await;
+    let refusal = structured_error(&error_body);
+    let root_cause = root_cause(&error_body);
+    assert_eq!(root_cause.error_type, refusal.error_type, "{error_body}");
+    root_cause
+}
+
+/// The JSON body of a refused `PUT /{name}` under a fresh name, after checking its status, its content type and that
+/// no index exists afterwards.
+async fn refused_create_body(prefix: &str, body: &str) -> Value {
     let name = unique_name(prefix);
 
     let response = reqwest::Client::new()
@@ -43,24 +67,28 @@ pub async fn refused_create(prefix: &str, body: &str) -> Refusal {
         StatusCode::NOT_FOUND,
         "{body} created an index"
     );
-    structured_error(&error_body)
+    error_body
 }
 
+/// `error`, after checking the body's `status`.
 fn structured_error(body: &Value) -> Refusal {
     assert_eq!(body["status"], 400, "{body}");
-    let error = &body["error"];
-    let root_cause = &body["error"]["root_cause"][0];
-    let text = |value: &Value, field: &str| {
-        value[field]
-            .as_str()
-            .unwrap_or_else(|| panic!("{field} is not a string in {body}"))
+    refusal_at(body, "/error")
+}
+
+fn root_cause(body: &Value) -> Refusal {
+    refusal_at(body, "/error/root_cause/0")
+}
+
+fn refusal_at(body: &Value, pointer: &str) -> Refusal {
+    let text = |field: &str| {
+        body.pointer(&format!("{pointer}/{field}"))
+            .and_then(Value::as_str)
+            .unwrap_or_else(|| panic!("{pointer}/{field} is not a string in {body}"))
             .to_owned()
     };
-    let refusal = Refusal {
-        error_type: text(error, "type"),
-        reason: text(error, "reason"),
-    };
-    assert_eq!(text(root_cause, "type"), refusal.error_type, "{body}");
-    assert_eq!(text(root_cause, "reason"), refusal.reason, "{body}");
-    refusal
+    Refusal {
+        error_type: text("type"),
+        reason: text("reason"),
+    }
 }
