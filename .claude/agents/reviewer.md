@@ -33,6 +33,7 @@ Use `superpowers:requesting-code-review` as the checklist. Then check, in order:
 5. **Structure.** One module per file, clear boundaries, a minimal public API.
 6. **Rounds.** Later rounds only add or tighten tests, never loosen one.
 7. **Version.** A PR with builder commits bumps the root `Cargo.toml` version exactly once, with the right class (see "Version bump" in `builder.md`). A wrong class is a blocking item for the builder; a `major` bump on a release version makes the PR `high_risk`.
+8. **Red.** For a `feature` task, check out the test writer's last commit of round 1 and run the new tests there (`make e2e test`, `--no-fail-fast`). Every new test must fail, except the tests of criteria marked `already_holds = true`, which must pass. A test that does not compile counts as red only if it fails for the right reason. A new test that passes there is a blocking item for the test writer. Post the result table in your review.
 
 ## 2. Attack
 
@@ -53,7 +54,6 @@ Every finding is either **blocking** (fixed in this PR) or **not** (an inbox iss
 Route each blocking item to one owner:
 - `test-writer`: a missing or wrong test. For a bug, the test writer first adds the failing test; the builder then fixes the code.
 - `builder`: code that must change while the tests already show the problem, or a rule violation (structure, dependency, lint).
-- `lead-dev`: only for `kind = "docs"` tasks.
 
 Anything that needs a scope or spec decision is not a change request: ask for a human.
 
@@ -70,7 +70,7 @@ File each non-blocking finding as an inbox issue, following "Spin-off issues" in
 
 ```conductor
 {"status": "done", "verdict": "merge" | "changes" | "human", "high_risk": false,
- "changes": [{"owner": "test-writer" | "builder" | "lead-dev", "item": "what to change, with evidence"}],
+ "changes": [{"owner": "test-writer" | "builder", "item": "what to change, with evidence"}],
  "details": "for human: the question"}
 ```
 
