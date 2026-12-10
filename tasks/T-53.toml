@@ -1,4 +1,4 @@
-# Split from T-40 by the lead dev. Design: ADR 0005. AC ids and test prefixes are T-40's (only the cases listed here).
+# Split from T-40 by the lead dev. Design: ADR 0005. AC ids are T-40's; checks select tests by behavior.
 
 id = "T-53"
 issue = 53
@@ -39,7 +39,7 @@ id = "AC1"
 given = "the server under test is running"
 when = '''PUT /{name} with {"settings":{"number_of_replicas":0},"mappings":{"dynamic":"strict","properties":{"ts":{"type":"date"},"lvl":{"type":"keyword"},"n":{"type":"long"},"i":{"type":"integer"},"s":{"type":"short"},"b":{"type":"byte"},"d":{"type":"double"},"f":{"type":"float"},"ok":{"type":"boolean"},"o":{"type":"object","properties":{"x":{"type":"keyword"}}}}}}'''
 then = '''200, body exactly {"acknowledged":true,"shards_acknowledged":true,"index":"{name}"}'''
-check = "cargo test -p edgewit-e2e --test compat t040_ac1_   # with make e2e AND make oracle"
+check = "cargo test -p edgewit-e2e --test compat mappings::create_accepts_supported_field_types" # passes under make e2e and make oracle
 
 [[acceptance]]
 id = "AC9"
@@ -48,7 +48,7 @@ when = "GET /{name}"
 then = '''200, body has exactly one key {name} whose value has keys aliases ({}), mappings, settings.
 mappings deep-equals {"dynamic":"strict","properties":{"ts":{"type":"date"},"lvl":{"type":"keyword"},"n":{"type":"long"},"i":{"type":"integer"},"s":{"type":"short"},"b":{"type":"byte"},"d":{"type":"double"},"f":{"type":"float"},"ok":{"type":"boolean"},"o":{"properties":{"x":{"type":"keyword"}}}}}.
 settings.index has string values: number_of_shards "1", number_of_replicas "0", provided_name "{name}", creation_date (digits, within 60 s of now), uuid (matches ^[A-Za-z0-9_-]{22}$), version.created (digits), replication.type "DOCUMENT"'''
-check = "cargo test -p edgewit-e2e --test compat t040_ac9_   # with make e2e AND make oracle"
+check = "cargo test -p edgewit-e2e --test compat mappings::get_shows_explicit_mappings" # passes under make e2e and make oracle
 
 [[acceptance]]
 id = "AC4"
@@ -58,14 +58,14 @@ then = '''all 400 with the structured error shape, and the index does not exist 
 (b) mapper_parsing_exception, root_cause[0].reason = "unknown parameter [bogus] on mapper [f] of type [keyword]";
 (c) mapper_parsing_exception, root_cause[0].reason = "No handler for type [nope] declared on field [f]";
 (g) mapper_parsing_exception'''
-check = "cargo test -p edgewit-e2e --test compat t040_ac4_   # with make e2e AND make oracle"
+check = "cargo test -p edgewit-e2e --test compat mappings::create_rejects_invalid_mapping" # passes under make e2e and make oracle
 
 [[acceptance]]
 id = "AC5"
 given = "the Edgewit container is running (case (g))"
 when = '''PUT /{name} with {"mappings":{"properties":{"o":{"dynamic":"false","properties":{"x":{"type":"long"}}}}}}'''
 then = '''400, structured shape, index not created: mapper_parsing_exception, "unknown parameter [dynamic] on mapper [o] of type [object]"'''
-check = "cargo test -p edgewit-e2e --test edgewit t040_ac5_"
+check = "cargo test -p edgewit-e2e --test edgewit mappings::create_rejects_dynamic_on_object_field"
 
 [budget]
 max_builder_iterations = 3
