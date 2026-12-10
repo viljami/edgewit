@@ -53,7 +53,7 @@ fn catalog_with_a_b_c() -> (TempDir, Catalog) {
 #[case::bare_star("*", &["a", "b", "c"])]
 #[case::glob_matching_nothing("zzz*", &[])]
 #[case::sorted_and_deduplicated("b,a,a*", &["a", "b"])]
-#[case::all_with_duplicates("c,_all", &["a", "b", "c"])]
+#[case::star_with_duplicates("c,*", &["a", "b", "c"])]
 fn resolve_returns_sorted_unique_names(
     catalog_with_a_b_c: (TempDir, Catalog),
     #[case] expr: &str,
@@ -70,4 +70,23 @@ fn resolve_reports_the_first_missing_concrete_name(catalog_with_a_b_c: (TempDir,
     assert_eq!(err.kind, ErrorKind::IndexNotFoundException);
     assert_eq!(err.index.as_deref(), Some("x"));
     assert_eq!(err.reason, "no such index [x]");
+}
+
+/// T-98: `_all` means every index only as the whole expression; in a comma list it is a concrete, invalid name.
+#[rstest]
+#[case::all_last("a,_all", "_all")]
+#[case::all_first("_all,a", "_all")]
+#[case::other_underscore_name("a,_b", "_b")]
+fn resolve_rejects_underscore_part_in_list(
+    catalog_with_a_b_c: (TempDir, Catalog),
+    #[case] expr: &str,
+    #[case] part: &str,
+) {
+    let (_dir, catalog) = catalog_with_a_b_c;
+    let err = catalog.resolve(expr).expect_err("invalid name");
+    assert_eq!(err.kind, ErrorKind::InvalidIndexNameException);
+    assert_eq!(
+        err.reason,
+        format!("Invalid index name [{part}], must not start with '_'.")
+    );
 }
