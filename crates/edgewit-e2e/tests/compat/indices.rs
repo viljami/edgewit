@@ -350,3 +350,79 @@ async fn t098_ac3_all_alone_still_means_every_index() {
         "HEAD (status, body length)"
     );
 }
+
+/// The keys of `error` (without `root_cause`) and of `root_cause[0]`, after checking there is one root cause.
+fn error_keys(body: &Value) -> [BTreeSet<String>; 2] {
+    let causes = body["error"]["root_cause"]
+        .as_array()
+        .expect("root_cause array");
+    assert_eq!(causes.len(), 1, "{body}");
+    let keys = |value: &Value| -> BTreeSet<String> {
+        value
+            .as_object()
+            .expect("object")
+            .keys()
+            .filter(|key| *key != "root_cause")
+            .cloned()
+            .collect()
+    };
+    [keys(&body["error"]), keys(&causes[0])]
+}
+
+#[tokio::test]
+async fn missing_index_error_names_the_resource() {
+    let name = unique_name("missing-fields");
+
+    let body = error_body(get(&format!("/{name}")).await, StatusCode::NOT_FOUND).await;
+
+    let expected: BTreeSet<String> = [
+        "type",
+        "reason",
+        "index",
+        "index_uuid",
+        "resource.type",
+        "resource.id",
+    ]
+    .map(str::to_owned)
+    .into();
+    assert_eq!(error_keys(&body), [expected.clone(), expected], "{body}");
+    for error in [&body["error"], &body["error"]["root_cause"][0]] {
+        assert_eq!(error["type"], "index_not_found_exception");
+        assert_eq!(error["reason"], format!("no such index [{name}]"));
+        assert_eq!(error["index"], name.as_str());
+        assert_eq!(error["index_uuid"], "_na_");
+        assert_eq!(error["resource.type"], "index_or_alias");
+        assert_eq!(error["resource.id"], name.as_str());
+    }
+}
+
+#[tokio::test]
+async fn existing_index_error_carries_its_uuid() {
+    let name = unique_name("exists-fields");
+    assert_eq!(
+        put_index(&name, Some(&green_settings())).await.status(),
+        StatusCode::OK
+    );
+    let got: Value = get(&format!("/{name}")).await.json().await.unwrap();
+    let uuid = got[&name]["settings"]["index"]["uuid"].clone();
+
+    let body = error_body(put_index(&name, None).await, StatusCode::BAD_REQUEST).await;
+
+    delete_index_quietly(&name).await;
+    let expected: BTreeSet<String> = ["type", "reason", "index", "index_uuid"]
+        .map(str::to_owned)
+        .into();
+    assert_eq!(error_keys(&body), [expected.clone(), expected], "{body}");
+    for error in [&body["error"], &body["error"]["root_cause"][0]] {
+        assert_eq!(error["type"], "resource_already_exists_exception");
+        assert_eq!(
+            error["reason"],
+            format!(
+                "index [{name}/{}] already exists",
+                uuid.as_str().unwrap_or_default()
+            )
+        );
+        assert_eq!(error["index"], name.as_str());
+        assert_eq!(error["index_uuid"], uuid);
+    }
+}

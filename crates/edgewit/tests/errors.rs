@@ -2,11 +2,14 @@
 //! as `java.io.IOException` with 500 (`ExceptionsHelper.status`) and names it `i_o_exception`
 //! (`OpenSearchException.getExceptionName`).
 
+mod common;
+
 use axum::{
     body::to_bytes,
     http::StatusCode,
     response::{IntoResponse, Response},
 };
+use common::{AppServer, server};
 use edgewit::error::OpenSearchError;
 use edgewit_core::error::{ErrorKind, IndexError};
 use rstest::rstest;
@@ -117,4 +120,58 @@ async fn wrapped_error_keeps_its_root_cause() {
         body["error"]["root_cause"][0]["type"],
         "mapper_parsing_exception"
     );
+}
+
+/// The keys of `error` (without `root_cause`) and of `root_cause[0]`.
+fn error_keys(body: &Value) -> [Vec<String>; 2] {
+    let keys = |value: &Value| {
+        let mut keys: Vec<String> = value
+            .as_object()
+            .expect("object")
+            .keys()
+            .filter(|key| *key != "root_cause")
+            .cloned()
+            .collect();
+        keys.sort();
+        keys
+    };
+    [keys(&body["error"]), keys(&body["error"]["root_cause"][0])]
+}
+
+/// T-89: OpenSearch's extra fields, as flat keys with a dot, in `error` and `root_cause[0]`.
+#[rstest]
+#[case::not_found(
+    IndexError::not_found("logs"),
+    &["index", "index_uuid", "reason", "resource.id", "resource.type", "type"][..]
+)]
+#[case::already_exists(
+    IndexError::already_exists_with_uuid("logs", "abc"),
+    &["index", "index_uuid", "reason", "type"][..]
+)]
+#[case::no_index(IndexError::illegal_argument("bad value"), &["reason", "type"][..])]
+#[tokio::test]
+async fn index_errors_carry_opensearch_fields(#[case] error: IndexError, #[case] keys: &[&str]) {
+    let (_, body) = rendered(error).await;
+
+    assert_eq!(error_keys(&body), [keys, keys]);
+    let cause = &body["error"]["root_cause"][0];
+    if keys.contains(&"resource.id") {
+        assert_eq!(cause["index_uuid"], "_na_");
+        assert_eq!(cause["resource.type"], "index_or_alias");
+        assert_eq!(cause["resource.id"], "logs");
+    } else if keys.contains(&"index_uuid") {
+        assert_eq!(cause["index_uuid"], "abc");
+    }
+}
+
+/// T-89 AC3: an unknown route's error has no index fields.
+#[rstest]
+#[tokio::test]
+async fn unknown_route_error_has_no_index_fields(server: AppServer) {
+    let response = server.get("/_no_such_route/x/y").await;
+
+    response.assert_status(StatusCode::BAD_REQUEST);
+    let body: Value = response.json();
+    assert_eq!(body["error"]["type"], "illegal_argument_exception");
+    assert_eq!(error_keys(&body), [["reason", "type"], ["reason", "type"]]);
 }

@@ -39,6 +39,11 @@ pub struct IndexError {
     /// `root_cause[0].reason` when it differs from `reason`: OpenSearch wraps some errors, such as a refused mapping,
     /// in a message of its own and reports the original only as the root cause.
     pub root_cause: Option<String>,
+    /// OpenSearch's `index_uuid`: the existing index's uuid, or `_na_` when there is none (T-89).
+    pub index_uuid: Option<String>,
+    /// Whether OpenSearch reports `index` as a missing resource: `resource.type` `index_or_alias` and `resource.id`
+    /// the index name (T-89).
+    pub missing_resource: bool,
 }
 
 impl IndexError {
@@ -49,6 +54,8 @@ impl IndexError {
             reason: reason.into(),
             index: None,
             root_cause: None,
+            index_uuid: None,
+            missing_resource: false,
         }
     }
 
@@ -89,6 +96,8 @@ impl IndexError {
             reason: format!("index [{name}] already exists"),
             index: Some(name.to_owned()),
             root_cause: None,
+            index_uuid: None,
+            missing_resource: false,
         }
     }
 
@@ -97,6 +106,7 @@ impl IndexError {
     pub fn already_exists_with_uuid(name: &str, uuid: &str) -> Self {
         Self {
             reason: format!("index [{name}/{uuid}] already exists"),
+            index_uuid: Some(uuid.to_owned()),
             ..Self::already_exists(name)
         }
     }
@@ -109,6 +119,8 @@ impl IndexError {
             reason: format!("Invalid index name [{name}], {why}."),
             index: Some(name.to_owned()),
             root_cause: None,
+            index_uuid: None,
+            missing_resource: false,
         }
     }
 
@@ -119,6 +131,8 @@ impl IndexError {
             reason: format!("no such index [{name}]"),
             index: Some(name.to_owned()),
             root_cause: None,
+            index_uuid: Some("_na_".to_owned()),
+            missing_resource: true,
         }
     }
 }

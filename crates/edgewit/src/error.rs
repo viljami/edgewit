@@ -22,6 +22,11 @@ pub struct OpenSearchError {
     index: Option<String>,
     /// `root_cause[0].reason` when it differs from `reason`.
     root_cause: Option<String>,
+    /// Rendered as `index_uuid` when set.
+    index_uuid: Option<String>,
+    /// Rendered as `resource.type` `index_or_alias` and `resource.id` (the index) when set: flat keys with a dot, as
+    /// OpenSearch writes them.
+    missing_resource: bool,
 }
 
 impl OpenSearchError {
@@ -40,6 +45,8 @@ impl OpenSearchError {
             reason: reason.into(),
             index: None,
             root_cause: None,
+            index_uuid: None,
+            missing_resource: false,
         }
     }
 
@@ -52,6 +59,8 @@ impl OpenSearchError {
             reason: reason.into(),
             index: None,
             root_cause: None,
+            index_uuid: None,
+            missing_resource: false,
         }
     }
 }
@@ -62,7 +71,14 @@ impl IntoResponse for OpenSearchError {
         cause.insert("type".into(), self.kind.into());
         cause.insert("reason".into(), self.reason.into());
         if let Some(index) = self.index {
+            if self.missing_resource {
+                cause.insert("resource.type".into(), "index_or_alias".into());
+                cause.insert("resource.id".into(), index.as_str().into());
+            }
             cause.insert("index".into(), index.into());
+        }
+        if let Some(uuid) = self.index_uuid {
+            cause.insert("index_uuid".into(), uuid.into());
         }
         let mut error = Map::new();
         let mut root_cause = cause.clone();
@@ -97,6 +113,8 @@ impl From<IndexError> for OpenSearchError {
             reason: error.reason,
             index: error.index,
             root_cause: error.root_cause,
+            index_uuid: error.index_uuid,
+            missing_resource: error.missing_resource,
         }
     }
 }
