@@ -1,0 +1,364 @@
+//! `_bulk` (spec §5, ADR 0007): NDJSON action and source lines, parsed one line at a time so the body can be
+//! streamed, and executed in batches with one WAL fsync per index and batch.
+//! <https://docs.opensearch.org/3.10/api-reference/document-apis/bulk/>
+
+use std::{collections::HashMap, sync::Arc};
+
+use serde_json::{Map, Value};
+
+use self::line::ActionLine;
+use crate::{
+    catalog::IndexMeta,
+    document,
+    engine::Engine,
+    error::{ErrorKind, IndexError},
+    id,
+    shard::{Change, Decide, Shard, Written},
+    update::UpdateRequest,
+};
+
+/// A bulk action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    Index,
+    Create,
+    Update,
+    Delete,
+}
+
+impl Action {
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Index => "index",
+            Self::Create => "create",
+            Self::Update => "update",
+            Self::Delete => "delete",
+        }
+    }
+
+    fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "index" => Self::Index,
+            "create" => Self::Create,
+            "update" => Self::Update,
+            "delete" => Self::Delete,
+            _ => return None,
+        })
+    }
+}
+
+/// What an operation does besides its action: the document, or the update request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Payload {
+    /// The source line of `index` or `create`, as sent.
+    Source(String),
+    Update(UpdateRequest),
+    None,
+}
+
+/// One parsed operation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Operation {
+    pub action: Action,
+    pub index: String,
+    /// `None` for an `index` or `create` that asks for a generated id.
+    pub id: Option<String>,
+    pub payload: Payload,
+}
+
+/// Turns NDJSON lines into operations, one line at a time.
+#[derive(Debug)]
+pub struct Parser {
+    default_index: Option<String>,
+    line: usize,
+    /// An action line waiting for its source line.
+    pending: Option<(Action, Option<String>, Option<String>)>,
+}
+
+impl Parser {
+    /// A parser for `POST /_bulk` (`default_index` `None`) or `POST /{index}/_bulk`.
+    #[must_use]
+    pub fn new(default_index: Option<String>) -> Self {
+        Self {
+            default_index,
+            line: 0,
+            pending: None,
+        }
+    }
+
+    /// Reads the next line (without its `\n`). Returns the operation it completes, if any.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's request-level errors: a malformed action line, an unknown action or metadata field, a missing
+    /// index, an id over 512 bytes, or an update body it cannot parse. The whole request fails with them.
+    pub fn line(&mut self, text: &str) -> Result<Option<Operation>, IndexError> {
+        self.line += 1;
+        if let Some((action, index, id)) = self.pending.take() {
+            return self.complete(action, index, id, text).map(Some);
+        }
+        if text.trim().is_empty() {
+            return Ok(None);
+        }
+        let (action, index, id) = self.action(text)?;
+        if action == Action::Delete {
+            return self.complete(action, index, id, "").map(Some);
+        }
+        self.pending = Some((action, index, id));
+        Ok(None)
+    }
+
+    fn action(&self, text: &str) -> Result<(Action, Option<String>, Option<String>), IndexError> {
+        let line = self.line;
+        let first = serde_json::from_str::<ActionLine>(text).map_err(|err| {
+            IndexError::of(
+                ErrorKind::JsonParseException,
+                format!("failed to parse action/metadata line [{line}]: {err}"),
+            )
+        })?;
+        let (name, metadata) = match first {
+            ActionLine::First(name, metadata) => (name, metadata),
+            ActionLine::Empty => {
+                return Err(IndexError::illegal_argument(format!(
+                    "Malformed action/metadata line [{line}], expected FIELD_NAME but found [END_OBJECT]"
+                )));
+            }
+            ActionLine::Other(token) => {
+                return Err(IndexError::illegal_argument(format!(
+                    "Malformed action/metadata line [{line}], expected START_OBJECT but found [{token}]"
+                )));
+            }
+        };
+        let Some(action) = Action::named(&name) else {
+            return Err(IndexError::illegal_argument(format!(
+                "Malformed action/metadata line [{line}], expected one of [create, delete, index, update] but \
+                 found [{name}]"
+            )));
+        };
+        let Value::Object(metadata) = metadata else {
+            return Err(IndexError::illegal_argument(format!(
+                "Malformed action/metadata line [{line}], expected START_OBJECT but found [{}]",
+                token(&metadata)
+            )));
+        };
+        let (index, id) = self.metadata(metadata)?;
+        Ok((action, index, id))
+    }
+
+    fn metadata(
+        &self,
+        metadata: Map<String, Value>,
+    ) -> Result<(Option<String>, Option<String>), IndexError> {
+        let (mut index, mut id) = (None, None);
+        for (key, value) in metadata {
+            let text = match &value {
+                Value::String(text) => text.clone(),
+                other => other.to_string(),
+            };
+            match key.as_str() {
+                "_index" => index = Some(text),
+                "_id" => id = Some(text),
+                _ => {
+                    return Err(IndexError::illegal_argument(format!(
+                        "Action/metadata line [{}] contains an unknown parameter [{key}]",
+                        self.line
+                    )));
+                }
+            }
+        }
+        Ok((index, id))
+    }
+
+    fn complete(
+        &self,
+        action: Action,
+        index: Option<String>,
+        id: Option<String>,
+        source: &str,
+    ) -> Result<Operation, IndexError> {
+        let index = index
+            .or_else(|| self.default_index.clone())
+            .ok_or_else(|| IndexError::validation("index is missing"))?;
+        if let Some(id) = &id {
+            id::check(id)?;
+        } else if matches!(action, Action::Update | Action::Delete) {
+            return Err(IndexError::validation("id is missing"));
+        }
+        let payload = match action {
+            Action::Index | Action::Create => Payload::Source(source.to_owned()),
+            Action::Update => Payload::Update(UpdateRequest::parse(source)?),
+            Action::Delete => Payload::None,
+        };
+        Ok(Operation {
+            action,
+            index,
+            id,
+            payload,
+        })
+    }
+
+    /// Whether an action line is still waiting for its source line: OpenSearch drops it.
+    #[must_use]
+    pub fn is_waiting(&self) -> bool {
+        self.pending.is_some()
+    }
+}
+
+fn token(value: &Value) -> &'static str {
+    match value {
+        Value::Null => "VALUE_NULL",
+        Value::Bool(_) => "VALUE_BOOLEAN",
+        Value::Number(_) => "VALUE_NUMBER",
+        Value::String(_) => "VALUE_STRING",
+        Value::Array(_) => "START_ARRAY",
+        Value::Object(_) => "START_OBJECT",
+    }
+}
+
+/// The result of one operation, for the `items` list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Item {
+    pub action: Action,
+    pub index: String,
+    pub id: String,
+    /// The index's shard copies (`1 + number_of_replicas`) for `_shards.total`; 0 when the index is missing.
+    pub copies: u64,
+    pub result: Result<Written, IndexError>,
+}
+
+/// Runs `operations` in order and returns one item each. Operations on one index go to its shard as one batch
+/// (one WAL append and fsync). With `refresh`, every index written to is refreshed before this returns.
+///
+/// # Errors
+///
+/// `cluster_block_exception` before recovery ends; any other failure belongs to its item.
+pub fn execute(
+    engine: &Engine,
+    operations: Vec<Operation>,
+    refresh: bool,
+) -> Result<Vec<Item>, IndexError> {
+    if !engine.is_recovered() {
+        return Err(IndexError::recovering());
+    }
+    let mut targets: HashMap<String, Result<(IndexMeta, Arc<Shard>), IndexError>> = HashMap::new();
+    let mut items = Vec::with_capacity(operations.len());
+    let mut batches: HashMap<String, Vec<(usize, String, Decide<'static>)>> = HashMap::new();
+    for operation in operations {
+        let target = targets
+            .entry(operation.index.clone())
+            .or_insert_with(|| resolve(engine, &operation.index));
+        let id = match operation.id.clone().map_or_else(id::generate, Ok) {
+            Ok(id) => id,
+            Err(err) => {
+                items.push(item(&operation, String::new(), 0, Err(err.into())));
+                continue;
+            }
+        };
+        match target {
+            Ok((meta, _)) => {
+                let copies = 1 + u64::from(meta.settings.number_of_replicas);
+                let decide = decider(
+                    meta.clone(),
+                    id.clone(),
+                    operation.action,
+                    operation.payload.clone(),
+                );
+                batches.entry(operation.index.clone()).or_default().push((
+                    items.len(),
+                    id.clone(),
+                    decide,
+                ));
+                // Filled in once the batch has run.
+                items.push(item(&operation, id, copies, Err(IndexError::recovering())));
+            }
+            Err(error) => {
+                let error = error.clone();
+                items.push(item(&operation, id, 0, Err(error)));
+            }
+        }
+    }
+    for (index, batch) in batches {
+        let Some(Ok((_, shard))) = targets.get(&index) else {
+            continue;
+        };
+        let (positions, ops): (Vec<usize>, Vec<(String, Decide<'static>)>) = batch
+            .into_iter()
+            .map(|(position, id, decide)| (position, (id, decide)))
+            .unzip();
+        for (position, result) in positions.into_iter().zip(shard.write_batch(ops)) {
+            items[position].result = result;
+        }
+        if refresh {
+            shard.refresh()?;
+        }
+    }
+    Ok(items)
+}
+
+/// The index an operation writes to. A name no index can have is reported as OpenSearch reports it, in place of
+/// "no such index".
+fn resolve(engine: &Engine, name: &str) -> Result<(IndexMeta, Arc<Shard>), IndexError> {
+    engine.index(name).map_err(|error| {
+        if error.kind != ErrorKind::IndexNotFoundException {
+            return error;
+        }
+        crate::name::validate(name).map_or_else(
+            |invalid| IndexError {
+                index_uuid: Some("_na_".to_owned()),
+                ..invalid
+            },
+            |()| error,
+        )
+    })
+}
+
+fn item(
+    operation: &Operation,
+    id: String,
+    copies: u64,
+    result: Result<Written, IndexError>,
+) -> Item {
+    Item {
+        action: operation.action,
+        index: operation.index.clone(),
+        id,
+        copies,
+        result,
+    }
+}
+
+/// The change one operation makes, decided from the document's current state.
+fn decider(meta: IndexMeta, id: String, action: Action, payload: Payload) -> Decide<'static> {
+    Box::new(move |current| match (action, payload) {
+        (Action::Delete, _) => Ok(Change::Delete),
+        (Action::Update, Payload::Update(request)) => {
+            request.change(&meta.mappings, &id, current, &meta.name, &meta.uuid)
+        }
+        (Action::Index | Action::Create, Payload::Source(source)) => {
+            if source.trim().is_empty() {
+                return Err(IndexError::mapper_parsing(
+                    "failed to parse, document is empty",
+                ));
+            }
+            let fields = document::parse(source.as_bytes())?;
+            document::check(&meta.mappings, &id, &fields)?;
+            match (action, current) {
+                (Action::Create, Some(current)) => Err(IndexError::document_exists(
+                    &id,
+                    current.version,
+                    &meta.name,
+                    &meta.uuid,
+                )),
+                _ => Ok(Change::Index(source)),
+            }
+        }
+        _ => Err(IndexError::illegal_argument(
+            "bulk operation without its payload",
+        )),
+    })
+}
+
+mod line;
+#[cfg(test)]
+mod tests;

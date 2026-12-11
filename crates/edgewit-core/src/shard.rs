@@ -27,6 +27,9 @@ const GC_DELETES: Duration = Duration::from_secs(60);
 /// A WAL this large commits even when `refresh_interval` is `-1`, so replay time and the live map stay bounded.
 const MAX_WAL_BYTES: u64 = 64 << 20;
 
+/// Decides a write from the document's current state (`None`: absent).
+pub type Decide<'a> = Box<dyn FnOnce(Option<&StoredDoc>) -> Result<Change, IndexError> + 'a>;
+
 /// What a write does to the document, decided from its current state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Change {
@@ -148,47 +151,47 @@ impl Shard {
     where
         F: FnOnce(Option<&StoredDoc>) -> Result<Change, IndexError>,
     {
+        self.write_batch(vec![(id.to_owned(), Box::new(decide))])
+            .pop()
+            .unwrap_or_else(|| Err(io::Error::other("a batch of one wrote nothing").into()))
+    }
+
+    /// Writes several documents in order, as one WAL append and one fsync (group commit, D1). Each operation sees the
+    /// state the earlier ones in the batch left. Returns one result per operation, in order; a refused operation
+    /// changes nothing and the others go on.
+    pub fn write_batch(&self, ops: Vec<(String, Decide<'_>)>) -> Vec<Result<Written, IndexError>> {
         let mut inner = self.lock();
-        let current = inner.current(id)?;
-        let change = decide(current.as_ref())?;
-        let (op, source) = match change {
-            Change::Noop => {
-                let current = current.as_ref();
-                return Ok(Written {
-                    outcome: Outcome::Noop,
-                    version: current.map_or(0, |doc| doc.version),
-                    seq_no: current.map_or(0, |doc| doc.seq_no),
-                });
+        let mut batch = Batch::default();
+        let mut results = Vec::with_capacity(ops.len());
+        for (id, decide) in ops {
+            results.push(inner.plan(&mut batch, id, decide));
+        }
+        if batch.records.is_empty() {
+            return results;
+        }
+        if let Err(err) = inner.wal.append(&batch.records) {
+            let failed = IndexError::from(err);
+            return results
+                .into_iter()
+                .map(|result| match result {
+                    Ok(written) if written.outcome != Outcome::Noop => Err(failed.clone()),
+                    other => other,
+                })
+                .collect();
+        }
+        inner.next_seq_no += batch.records.len() as u64;
+        for record in &batch.records {
+            if let Err(err) = inner.apply(record) {
+                let failed = IndexError::from(err);
+                for result in &mut results {
+                    if matches!(result, Ok(written) if written.seq_no == record.seq_no && written.outcome != Outcome::Noop)
+                    {
+                        *result = Err(failed.clone());
+                    }
+                }
             }
-            Change::Index(source) => (Op::Index, Some(source)),
-            Change::Delete => (Op::Delete, None),
-        };
-        let previous = current
-            .as_ref()
-            .map(|doc| doc.version)
-            .or_else(|| inner.tombstone(id));
-        let version = previous.map_or(1, |version| version + 1);
-        let outcome = match (op, &current) {
-            (Op::Index, None) => Outcome::Created,
-            (Op::Index, Some(_)) => Outcome::Updated,
-            (Op::Delete, Some(_)) => Outcome::Deleted,
-            (Op::Delete, None) => Outcome::NotFound,
-        };
-        let record = Record {
-            seq_no: inner.next_seq_no,
-            op,
-            id: id.to_owned(),
-            version,
-            source,
-        };
-        inner.wal.append(std::slice::from_ref(&record))?;
-        inner.next_seq_no += 1;
-        inner.apply(&record)?;
-        Ok(Written {
-            outcome,
-            version,
-            seq_no: record.seq_no,
-        })
+        }
+        results
     }
 
     /// Makes every write so far visible to search: a tantivy commit, after which the WAL it covers is deleted (D5).
@@ -223,7 +226,79 @@ impl Shard {
     }
 }
 
+/// The operations of one [`Shard::write_batch`] call before they reach the WAL.
+#[derive(Default)]
+struct Batch {
+    records: Vec<Record>,
+    /// The state each written id is left in; `None` for a delete.
+    docs: HashMap<String, Option<StoredDoc>>,
+    /// The version of each id deleted in this batch.
+    deleted: HashMap<String, u64>,
+}
+
 impl Inner {
+    /// Decides one operation of a batch against the state so far and queues its WAL record.
+    fn plan(
+        &mut self,
+        batch: &mut Batch,
+        id: String,
+        decide: Decide<'_>,
+    ) -> Result<Written, IndexError> {
+        let current = match batch.docs.get(&id) {
+            Some(doc) => doc.clone(),
+            None => self.current(&id)?,
+        };
+        let change = decide(current.as_ref())?;
+        let (op, source) = match change {
+            Change::Noop => {
+                let current = current.as_ref();
+                return Ok(Written {
+                    outcome: Outcome::Noop,
+                    version: current.map_or(0, |doc| doc.version),
+                    seq_no: current.map_or(0, |doc| doc.seq_no),
+                });
+            }
+            Change::Index(source) => (Op::Index, Some(source)),
+            Change::Delete => (Op::Delete, None),
+        };
+        let previous = match &current {
+            Some(doc) => Some(doc.version),
+            None => match batch.deleted.get(&id) {
+                Some(version) => Some(*version),
+                None => self.tombstone(&id),
+            },
+        };
+        let version = previous.map_or(1, |version| version + 1);
+        let outcome = match (op, &current) {
+            (Op::Index, None) => Outcome::Created,
+            (Op::Index, Some(_)) => Outcome::Updated,
+            (Op::Delete, Some(_)) => Outcome::Deleted,
+            (Op::Delete, None) => Outcome::NotFound,
+        };
+        let seq_no = self.next_seq_no + batch.records.len() as u64;
+        let doc = source.clone().map(|source| StoredDoc {
+            source,
+            version,
+            seq_no,
+        });
+        if doc.is_none() {
+            batch.deleted.insert(id.clone(), version);
+        }
+        batch.docs.insert(id.clone(), doc);
+        batch.records.push(Record {
+            seq_no,
+            op,
+            id,
+            version,
+            source,
+        });
+        Ok(Written {
+            outcome,
+            version,
+            seq_no,
+        })
+    }
+
     fn current(&self, id: &str) -> io::Result<Option<StoredDoc>> {
         match self.live.get(id) {
             Some(doc) => Ok(doc.clone()),

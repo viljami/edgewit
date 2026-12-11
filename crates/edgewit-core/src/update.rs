@@ -48,6 +48,7 @@ impl UpdateRequest {
             detect_noop: true,
             ..Self::default()
         };
+        let mut script = false;
         for (key, raw) in fields {
             let value: Value = serde_json::from_str(raw.get()).map_err(json_error)?;
             let at = |offset: usize| position(body, offset);
@@ -82,11 +83,8 @@ impl UpdateRequest {
                         request.detect_noop = flag;
                     }
                 }
-                "script" => {
-                    return Err(IndexError::illegal_argument(
-                        "Edgewit does not support scripts: update with [doc] instead of [script]",
-                    ));
-                }
+                // Refused once the whole body parses, as OpenSearch reports parse errors first.
+                "script" => script = true,
                 _ => {
                     return Err(IndexError::of(
                         ErrorKind::XContentParseException,
@@ -97,6 +95,11 @@ impl UpdateRequest {
                     ));
                 }
             }
+        }
+        if script {
+            return Err(IndexError::illegal_argument(
+                "Edgewit does not support scripts: update with [doc] instead of [script]",
+            ));
         }
         if request.doc.is_none() {
             return Err(IndexError::validation("script or doc is missing"));

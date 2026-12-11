@@ -159,3 +159,77 @@ fn the_writer_lives_only_until_the_next_commit() {
     assert!(!shard.lock().store.has_writer(), "closed by the commit");
     assert_eq!(source(&shard, "a").as_deref(), Some("{}"));
 }
+
+fn put_op(id: &str, source: &str) -> (String, Decide<'static>) {
+    let source = source.to_owned();
+    (id.to_owned(), Box::new(move |_| Ok(Change::Index(source))))
+}
+
+fn delete_op(id: &str) -> (String, Decide<'static>) {
+    (id.to_owned(), Box::new(|_| Ok(Change::Delete)))
+}
+
+#[test]
+fn a_batch_sees_its_own_earlier_operations() {
+    let dir = tempfile::tempdir().unwrap();
+    let shard = open(dir.path());
+    index(&shard, "x", "{}");
+    let results = shard.write_batch(vec![
+        put_op("a", "1"),
+        put_op("a", "2"),
+        delete_op("a"),
+        put_op("a", "3"),
+        delete_op("never"),
+        (
+            "x".to_owned(),
+            Box::new(|current: Option<&StoredDoc>| {
+                Err(IndexError::document_exists(
+                    "x",
+                    current.unwrap().version,
+                    "i",
+                    "u",
+                ))
+            }),
+        ),
+        delete_op("x"),
+    ]);
+    let outcomes: Vec<Result<Written, ErrorKind>> = results
+        .into_iter()
+        .map(|result| result.map_err(|error| error.kind))
+        .collect();
+    assert_eq!(
+        outcomes,
+        [
+            Ok(written(Outcome::Created, 1, 1)),
+            Ok(written(Outcome::Updated, 2, 2)),
+            Ok(written(Outcome::Deleted, 3, 3)),
+            Ok(written(Outcome::Created, 4, 4)),
+            Ok(written(Outcome::NotFound, 1, 5)),
+            Err(ErrorKind::VersionConflictEngineException),
+            Ok(written(Outcome::Deleted, 2, 6)),
+        ]
+    );
+    assert_eq!(source(&shard, "a").as_deref(), Some("3"));
+    assert_eq!(
+        index(&shard, "never", "{}"),
+        written(Outcome::Created, 2, 7)
+    );
+}
+
+#[test]
+fn a_batch_is_one_wal_append_that_survives_a_crash() {
+    let dir = tempfile::tempdir().unwrap();
+    let shard = open(dir.path());
+    let ops = (0..100)
+        .map(|n| put_op(&n.to_string(), &format!("{{\"n\":{n}}}")))
+        .collect();
+    assert!(shard.write_batch(ops).iter().all(Result::is_ok));
+    drop(shard);
+
+    let shard = open(dir.path());
+    assert_eq!(source(&shard, "99").as_deref(), Some(r#"{"n":99}"#));
+    assert_eq!(
+        index(&shard, "next", "{}"),
+        written(Outcome::Created, 1, 100)
+    );
+}

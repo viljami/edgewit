@@ -136,6 +136,11 @@ fn the_stored_document_is_checked_against_the_mapping() {
     ErrorKind::IllegalArgumentException,
     "Edgewit does not support scripts: update with [doc] instead of [script]"
 )]
+#[case::script_then_unknown_field(
+    r#"{"script":"ctx._source.n = 1","unknown":1}"#,
+    ErrorKind::XContentParseException,
+    "[1:31] [UpdateRequest] unknown field [unknown]"
+)]
 fn bad_requests(#[case] body: &str, #[case] kind: ErrorKind, #[case] reason: &str) {
     let error = UpdateRequest::parse(body).unwrap_err();
     assert_eq!((error.kind, error.reason.as_str()), (kind, reason));
