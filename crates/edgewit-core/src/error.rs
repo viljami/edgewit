@@ -124,6 +124,15 @@ impl IndexError {
         }
     }
 
+    /// OpenSearch's error for a name `PUT /{index}` refuses (T-58): its reason has no closing period.
+    #[must_use]
+    pub fn invalid_new_name(name: &str, why: &str) -> Self {
+        Self {
+            reason: format!("Invalid index name [{name}], {why}"),
+            ..Self::invalid_name(name, why)
+        }
+    }
+
     #[must_use]
     pub fn not_found(name: &str) -> Self {
         Self {

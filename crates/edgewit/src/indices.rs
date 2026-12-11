@@ -54,6 +54,7 @@ pub async fn create(
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
+    edgewit_core::name::validate(&index).map_err(OpenSearchError::from)?;
     params::check(&uri, &query, CREATE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let CreateBody { settings, mappings } =

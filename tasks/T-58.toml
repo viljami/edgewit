@@ -38,15 +38,15 @@ then = '''each 400, error.type = "invalid_index_name_exception", error.index = t
 "Invalid index name [-x], must not start with '_', '-', or '+'" (same for +x); "Invalid index name [a#b], must not contain '#'";
 "Invalid index name [a:b], must not contain ':'"; "Invalid index name [.], must not be '.' or '..'" (same for ..);
 for both 256-byte names the reason ends with "index name is too long, (256 > 255)"'''
-check = "cargo test -p edgewit-e2e --test compat indices::create_rejects_invalid_name" # passes under make e2e and make oracle
+check = "cargo test -p edgewit-e2e --test compat index_names::create_rejects_"   # invalid_name and too_long_name # passes under make e2e and make oracle
 
 [[acceptance]]
 id = "AC8"
 given = "the server under test is running"
 when = "PUT with valid edge-case names: 255 × \"a\", 127 × \"é\" followed by \"a\" (255 bytes), `a-b_c.d`, `a+b`, `1x`"
 then = "each 200 acknowledged; HEAD on each returns 200"
-check = "cargo test -p edgewit-e2e --test compat indices::create_accepts_edge_case_name" # passes under make e2e and make oracle
-already_holds = true # T-50 accepts every name; this pins that validation does not reject them
+check = "cargo test -p edgewit-e2e --test compat index_names::create_accepts_edge_case_name" # passes under make e2e and make oracle
+already_holds = false # held only once #108 made HEAD decode encoded names (test writer, #58 option a)
 
 [budget]
 max_builder_iterations = 3

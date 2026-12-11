@@ -18,6 +18,7 @@ mod delete;
 mod durability;
 mod errors;
 mod health;
+mod index_names;
 mod indices;
 mod mappings;
 mod openapi;
