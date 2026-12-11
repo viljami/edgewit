@@ -29,6 +29,18 @@ fn index_error(kind: ErrorKind) -> IndexError {
             IndexError::mapper_parsing("No handler for type [nope] declared on field [f]")
         }
         ErrorKind::IoException => IndexError::from(std::io::Error::other("disk full")),
+        ErrorKind::StrictDynamicMappingException => IndexError::strict_dynamic_mapping("x", "_doc"),
+        ErrorKind::VersionConflictEngineException => {
+            IndexError::document_exists("1", 1, "logs", "uuid")
+        }
+        ErrorKind::DocumentMissingException => IndexError::document_missing("1", "logs", "uuid"),
+        ErrorKind::ActionRequestValidationException => {
+            IndexError::validation("script or doc is missing")
+        }
+        ErrorKind::XContentParseException | ErrorKind::JsonParseException => {
+            IndexError::of(kind, "[1:2] [UpdateRequest] unknown field [x]")
+        }
+        ErrorKind::ClusterBlockException => IndexError::recovering(),
     }
 }
 
@@ -51,6 +63,13 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::mapper_parsing(ErrorKind::MapperParsingException, StatusCode::BAD_REQUEST)]
 #[case::settings(ErrorKind::SettingsException, StatusCode::BAD_REQUEST)]
 #[case::io(ErrorKind::IoException, StatusCode::INTERNAL_SERVER_ERROR)]
+#[case::strict(ErrorKind::StrictDynamicMappingException, StatusCode::BAD_REQUEST)]
+#[case::conflict(ErrorKind::VersionConflictEngineException, StatusCode::CONFLICT)]
+#[case::missing_doc(ErrorKind::DocumentMissingException, StatusCode::NOT_FOUND)]
+#[case::validation(ErrorKind::ActionRequestValidationException, StatusCode::BAD_REQUEST)]
+#[case::x_content(ErrorKind::XContentParseException, StatusCode::BAD_REQUEST)]
+#[case::json(ErrorKind::JsonParseException, StatusCode::BAD_REQUEST)]
+#[case::recovering(ErrorKind::ClusterBlockException, StatusCode::SERVICE_UNAVAILABLE)]
 #[tokio::test]
 async fn t086_ac1_status_and_reason(#[case] kind: ErrorKind, #[case] expected: StatusCode) {
     let error = index_error(kind);
@@ -76,6 +95,13 @@ async fn t086_ac2_error_type() {
         ErrorKind::ParseException,
         ErrorKind::MapperParsingException,
         ErrorKind::SettingsException,
+        ErrorKind::StrictDynamicMappingException,
+        ErrorKind::VersionConflictEngineException,
+        ErrorKind::DocumentMissingException,
+        ErrorKind::ActionRequestValidationException,
+        ErrorKind::XContentParseException,
+        ErrorKind::JsonParseException,
+        ErrorKind::ClusterBlockException,
     ];
     let mut types = Vec::new();
     for kind in kinds {
@@ -95,6 +121,13 @@ async fn t086_ac2_error_type() {
         "parse_exception",
         "mapper_parsing_exception",
         "settings_exception",
+        "strict_dynamic_mapping_exception",
+        "version_conflict_engine_exception",
+        "document_missing_exception",
+        "action_request_validation_exception",
+        "x_content_parse_exception",
+        "json_parse_exception",
+        "cluster_block_exception",
     ]
     .into_iter()
     .map(|name| (Value::from(name), Value::from(name)))
@@ -120,6 +153,27 @@ async fn wrapped_error_keeps_its_root_cause() {
         body["error"]["root_cause"][0]["type"],
         "mapper_parsing_exception"
     );
+}
+
+/// A document error names the index, its uuid and the shard, as OpenSearch does for `version_conflict_engine_exception`.
+#[tokio::test]
+async fn document_errors_name_index_uuid_and_shard() {
+    let (_, body) = rendered(IndexError::document_missing("1", "logs", "abc")).await;
+    for cause in [&body["error"], &body["error"]["root_cause"][0]] {
+        assert_eq!(cause["index"], "logs");
+        assert_eq!(cause["index_uuid"], "abc");
+        assert_eq!(cause["shard"], "0");
+    }
+}
+
+/// Document APIs report a missing index as an `index_expression`, index APIs as an `index_or_alias`.
+#[tokio::test]
+async fn missing_index_resource_type_depends_on_the_api() {
+    let (_, index_api) = rendered(IndexError::not_found("logs")).await;
+    let (_, document_api) = rendered(IndexError::not_found("logs").for_documents()).await;
+    assert_eq!(index_api["error"]["resource.type"], "index_or_alias");
+    assert_eq!(document_api["error"]["resource.type"], "index_expression");
+    assert_eq!(document_api["error"]["resource.id"], "logs");
 }
 
 /// The keys of `error` (without `root_cause`) and of `root_cause[0]`.

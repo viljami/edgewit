@@ -1,0 +1,272 @@
+//! The documents of one index (ADR 0006): its tantivy [`Store`], its [`Wal`], and the live map that makes GET
+//! real-time between commits.
+//!
+//! A write holds the shard lock from reading the current version to applying the change, so writes to one index are
+//! serialized and each takes the next `_seq_no`. It is acknowledged only after its WAL record is fsynced (D1).
+
+use std::{
+    collections::HashMap,
+    io,
+    path::Path,
+    sync::{Mutex, MutexGuard},
+    time::{Duration, Instant},
+};
+
+use crate::{
+    error::IndexError,
+    store::{Store, StoredDoc},
+    wal::{Op, Record, Wal},
+};
+
+/// How long a delete is remembered for versioning: OpenSearch's `index.gc_deletes` default.
+const GC_DELETES: Duration = Duration::from_secs(60);
+
+/// A WAL this large commits even when `refresh_interval` is `-1`, so replay time and the live map stay bounded.
+const MAX_WAL_BYTES: u64 = 64 << 20;
+
+/// What a write does to the document, decided from its current state.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Change {
+    /// Store this source.
+    Index(String),
+    Delete,
+    /// Nothing: `_update` found the document already as asked.
+    Noop,
+}
+
+/// OpenSearch's `result` of a write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outcome {
+    Created,
+    Updated,
+    Deleted,
+    NotFound,
+    Noop,
+}
+
+impl Outcome {
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Created => "created",
+            Self::Updated => "updated",
+            Self::Deleted => "deleted",
+            Self::NotFound => "not_found",
+            Self::Noop => "noop",
+        }
+    }
+}
+
+/// The result of a write: what happened, and the document's version and `seq_no` after it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Written {
+    pub outcome: Outcome,
+    pub version: u64,
+    pub seq_no: u64,
+}
+
+#[derive(Debug)]
+pub struct Shard {
+    inner: Mutex<Inner>,
+}
+
+#[derive(Debug)]
+struct Inner {
+    store: Store,
+    wal: Wal,
+    /// Every document written since the last commit; `None` for a delete.
+    live: HashMap<String, Option<StoredDoc>>,
+    /// Deleted ids and their version at deletion, kept for [`GC_DELETES`].
+    tombstones: HashMap<String, (u64, Instant)>,
+    next_seq_no: u64,
+    last_refresh: Instant,
+}
+
+impl Shard {
+    /// Opens the shard in `dir` and recovers it (D3): replays every WAL record the last commit does not cover, then
+    /// commits, so the WAL starts empty.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy or I/O failure.
+    pub fn open(dir: &Path, writer_memory: usize) -> io::Result<Self> {
+        let (store, committed) = Store::open(&dir.join("tantivy"), writer_memory)?;
+        let (wal, records) = Wal::open(&dir.join("wal"))?;
+        let mut inner = Inner {
+            store,
+            wal,
+            live: HashMap::new(),
+            tombstones: HashMap::new(),
+            next_seq_no: committed,
+            last_refresh: Instant::now(),
+        };
+        let replay: Vec<Record> = records
+            .into_iter()
+            .filter(|record| record.seq_no >= committed)
+            .collect();
+        if !replay.is_empty() {
+            tracing::info!(
+                "replaying {} WAL records in {}",
+                replay.len(),
+                dir.display()
+            );
+        }
+        for record in replay {
+            inner.next_seq_no = inner.next_seq_no.max(record.seq_no + 1);
+            inner.apply(&record)?;
+        }
+        inner.commit()?;
+        Ok(Self {
+            inner: Mutex::new(inner),
+        })
+    }
+
+    /// Document `id` as the last acknowledged write left it (D6: real-time).
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn get(&self, id: &str) -> io::Result<Option<StoredDoc>> {
+        self.lock().current(id)
+    }
+
+    /// Writes document `id`: `decide` sees its current state and returns the change, or an error that leaves
+    /// everything as it was. The change is in the WAL and fsynced when this returns `Ok` (D1).
+    ///
+    /// # Errors
+    ///
+    /// The error `decide` returns, or `i_o_exception` when the WAL or tantivy fails.
+    pub fn write<F>(&self, id: &str, decide: F) -> Result<Written, IndexError>
+    where
+        F: FnOnce(Option<&StoredDoc>) -> Result<Change, IndexError>,
+    {
+        let mut inner = self.lock();
+        let current = inner.current(id)?;
+        let change = decide(current.as_ref())?;
+        let (op, source) = match change {
+            Change::Noop => {
+                let current = current.as_ref();
+                return Ok(Written {
+                    outcome: Outcome::Noop,
+                    version: current.map_or(0, |doc| doc.version),
+                    seq_no: current.map_or(0, |doc| doc.seq_no),
+                });
+            }
+            Change::Index(source) => (Op::Index, Some(source)),
+            Change::Delete => (Op::Delete, None),
+        };
+        let previous = current
+            .as_ref()
+            .map(|doc| doc.version)
+            .or_else(|| inner.tombstone(id));
+        let version = previous.map_or(1, |version| version + 1);
+        let outcome = match (op, &current) {
+            (Op::Index, None) => Outcome::Created,
+            (Op::Index, Some(_)) => Outcome::Updated,
+            (Op::Delete, Some(_)) => Outcome::Deleted,
+            (Op::Delete, None) => Outcome::NotFound,
+        };
+        let record = Record {
+            seq_no: inner.next_seq_no,
+            op,
+            id: id.to_owned(),
+            version,
+            source,
+        };
+        inner.wal.append(std::slice::from_ref(&record))?;
+        inner.next_seq_no += 1;
+        inner.apply(&record)?;
+        Ok(Written {
+            outcome,
+            version,
+            seq_no: record.seq_no,
+        })
+    }
+
+    /// Makes every write so far visible to search: a tantivy commit, after which the WAL it covers is deleted (D5).
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy or I/O failure.
+    pub fn refresh(&self) -> io::Result<()> {
+        self.lock().commit()
+    }
+
+    /// Refreshes when there are changes and `interval` has passed since the last refresh (`None`: never), or when
+    /// the WAL has grown past 64 MiB.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy or I/O failure.
+    pub fn refresh_if_due(&self, interval: Option<Duration>) -> io::Result<()> {
+        let mut inner = self.lock();
+        let due = interval.is_some_and(|interval| inner.last_refresh.elapsed() >= interval);
+        let changed = !inner.live.is_empty();
+        if changed && (due || inner.wal.total_bytes() >= MAX_WAL_BYTES) {
+            inner.commit()?;
+        }
+        Ok(())
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Inner> {
+        self.inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+impl Inner {
+    fn current(&self, id: &str) -> io::Result<Option<StoredDoc>> {
+        match self.live.get(id) {
+            Some(doc) => Ok(doc.clone()),
+            None => self.store.lookup(id),
+        }
+    }
+
+    /// The version of a recent delete of `id`, if it is younger than [`GC_DELETES`].
+    fn tombstone(&mut self, id: &str) -> Option<u64> {
+        self.tombstones
+            .retain(|_, (_, deleted)| deleted.elapsed() < GC_DELETES);
+        self.tombstones.get(id).map(|(version, _)| *version)
+    }
+
+    /// Applies an operation that is already in the WAL to tantivy and the live map.
+    fn apply(&mut self, record: &Record) -> io::Result<()> {
+        match (&record.op, &record.source) {
+            (Op::Index, Some(source)) => {
+                let doc = StoredDoc {
+                    source: source.clone(),
+                    version: record.version,
+                    seq_no: record.seq_no,
+                };
+                self.store.put(&record.id, &doc)?;
+                self.tombstones.remove(&record.id);
+                self.live.insert(record.id.clone(), Some(doc));
+            }
+            (Op::Delete, _) => {
+                self.store.remove(&record.id);
+                self.tombstones
+                    .insert(record.id.clone(), (record.version, Instant::now()));
+                self.live.insert(record.id.clone(), None);
+            }
+            (Op::Index, None) => {
+                return Err(io::Error::other(format!(
+                    "WAL record {} indexes [{}] without a source",
+                    record.seq_no, record.id
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// Commits tantivy with the next `seq_no` as payload, forgets the live map and deletes the WAL it covered (D5).
+    fn commit(&mut self) -> io::Result<()> {
+        self.store.commit(self.next_seq_no)?;
+        self.live.clear();
+        self.last_refresh = Instant::now();
+        self.wal.truncate()
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -3,7 +3,7 @@
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use axum::{Router, routing::get};
-use edgewit_core::catalog::Catalog;
+use edgewit_core::{catalog::Catalog, engine::Engine};
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     net::{TcpListener, TcpStream},
@@ -106,7 +106,11 @@ async fn read_response(stream: &mut TcpStream) -> (String, String) {
 fn create_server() -> Router {
     let data_dir = tempfile::tempdir().expect("create temp data_dir");
     let catalog = Catalog::open(data_dir.path()).expect("open catalog in temp data_dir");
-    edgewit::app(Arc::new(catalog))
+    edgewit::app(Arc::new(Engine::new(
+        Arc::new(catalog),
+        data_dir.path(),
+        15 << 20,
+    )))
 }
 
 #[tokio::test]

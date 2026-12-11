@@ -7,7 +7,7 @@ use axum::{
     http::{Method, StatusCode, Uri, header::ALLOW},
     response::{IntoResponse, Response},
 };
-use edgewit_core::error::{ErrorKind, IndexError};
+use edgewit_core::error::{ErrorKind, IndexError, ResourceType};
 use serde_json::{Map, json};
 
 use crate::render;
@@ -24,9 +24,11 @@ pub struct OpenSearchError {
     root_cause: Option<String>,
     /// Rendered as `index_uuid` when set.
     index_uuid: Option<String>,
-    /// Rendered as `resource.type` `index_or_alias` and `resource.id` (the index) when set: flat keys with a dot, as
-    /// OpenSearch writes them.
-    missing_resource: bool,
+    /// Rendered as `resource.type` and `resource.id` (the index) when set: flat keys with a dot, as OpenSearch
+    /// writes them.
+    resource_type: Option<ResourceType>,
+    /// Rendered as `"shard": "0"` when set.
+    shard: bool,
 }
 
 impl OpenSearchError {
@@ -46,7 +48,8 @@ impl OpenSearchError {
             index: None,
             root_cause: None,
             index_uuid: None,
-            missing_resource: false,
+            resource_type: None,
+            shard: false,
         }
     }
 
@@ -60,7 +63,8 @@ impl OpenSearchError {
             index: None,
             root_cause: None,
             index_uuid: None,
-            missing_resource: false,
+            resource_type: None,
+            shard: false,
         }
     }
 }
@@ -71,14 +75,17 @@ impl IntoResponse for OpenSearchError {
         cause.insert("type".into(), self.kind.into());
         cause.insert("reason".into(), self.reason.into());
         if let Some(index) = self.index {
-            if self.missing_resource {
-                cause.insert("resource.type".into(), "index_or_alias".into());
+            if let Some(resource_type) = self.resource_type {
+                cause.insert("resource.type".into(), resource_type.as_str().into());
                 cause.insert("resource.id".into(), index.as_str().into());
             }
             cause.insert("index".into(), index.into());
         }
         if let Some(uuid) = self.index_uuid {
             cause.insert("index_uuid".into(), uuid.into());
+        }
+        if self.shard {
+            cause.insert("shard".into(), "0".into());
         }
         let mut error = Map::new();
         let mut root_cause = cause.clone();
@@ -97,7 +104,9 @@ impl IntoResponse for OpenSearchError {
 impl From<IndexError> for OpenSearchError {
     fn from(error: IndexError) -> Self {
         let status = match error.kind {
-            ErrorKind::IndexNotFoundException => StatusCode::NOT_FOUND,
+            ErrorKind::IndexNotFoundException | ErrorKind::DocumentMissingException => {
+                StatusCode::NOT_FOUND
+            }
             ErrorKind::IoException => StatusCode::INTERNAL_SERVER_ERROR,
             ErrorKind::InvalidIndexNameException | ErrorKind::ResourceAlreadyExistsException => {
                 StatusCode::BAD_REQUEST
@@ -105,7 +114,13 @@ impl From<IndexError> for OpenSearchError {
             ErrorKind::IllegalArgumentException
             | ErrorKind::MapperParsingException
             | ErrorKind::ParseException
-            | ErrorKind::SettingsException => StatusCode::BAD_REQUEST,
+            | ErrorKind::SettingsException
+            | ErrorKind::StrictDynamicMappingException
+            | ErrorKind::ActionRequestValidationException
+            | ErrorKind::XContentParseException
+            | ErrorKind::JsonParseException => StatusCode::BAD_REQUEST,
+            ErrorKind::VersionConflictEngineException => StatusCode::CONFLICT,
+            ErrorKind::ClusterBlockException => StatusCode::SERVICE_UNAVAILABLE,
         };
         Self {
             status,
@@ -114,7 +129,8 @@ impl From<IndexError> for OpenSearchError {
             index: error.index,
             root_cause: error.root_cause,
             index_uuid: error.index_uuid,
-            missing_resource: error.missing_resource,
+            resource_type: error.resource_type,
+            shard: error.shard,
         }
     }
 }

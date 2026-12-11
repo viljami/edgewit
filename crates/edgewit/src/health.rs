@@ -1,5 +1,5 @@
-//! `GET /_cluster/health`: OpenSearch's cluster health API for a single node. Every index is one active primary
-//! shard; there are no replicas, whatever `number_of_replicas` says, so nothing is unassigned and status stays green.
+//! `GET /_cluster/health`: OpenSearch's cluster health API for a single node. Every index is one primary shard; there
+//! are no replicas, whatever `number_of_replicas` says, so nothing is unassigned: red while recovering, else green.
 //! <https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-health/>
 
 use std::sync::Arc;
@@ -9,7 +9,7 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::catalog::Catalog;
+use edgewit_core::engine::Engine;
 use serde_json::json;
 
 use crate::{error::OpenSearchError, indices::blocking, params, render};
@@ -26,8 +26,9 @@ const ALLOWED: &[&str] = &[
 /// `TimeValue` units, longest suffix first so `ms` is not read as `s`.
 const TIME_UNITS: &[&str] = &["nanos", "micros", "ms", "s", "m", "h", "d"];
 
-/// Handles `GET /_cluster/health`. The single node is always green, so `wait_for_status` returns at once. The shard
-/// counts come from the catalog: one active primary per index.
+/// Handles `GET /_cluster/health`. The single node is green once recovery has ended and red before (spec §3 D3),
+/// and `wait_for_status` returns at once. The shard counts come from the catalog: one primary per index, active
+/// once recovered.
 ///
 /// # Errors
 ///
@@ -38,17 +39,23 @@ const TIME_UNITS: &[&str] = &["nanos", "micros", "ms", "s", "m", "h", "d"];
     responses((status = 200, description = "Cluster health.", content_type = "application/json"))
 )]
 pub async fn health(
-    State(catalog): State<Arc<Catalog>>,
+    State(engine): State<Arc<Engine>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, ALLOWED)?;
     let pretty = render::is_pretty(&query)?;
     validate(&query)?;
-    let shards = blocking(move || Ok(catalog.count())).await?;
+    let recovered = engine.is_recovered();
+    let count = blocking(move || Ok(engine.catalog().count())).await?;
+    let (status, shards, initializing, percent) = if recovered {
+        ("green", count, 0, 100.0)
+    } else {
+        ("red", 0, count, 0.0)
+    };
     let body = json!({
         "cluster_name": "edgewit",
-        "status": "green",
+        "status": status,
         "timed_out": false,
         "number_of_nodes": 1,
         "number_of_data_nodes": 1,
@@ -57,13 +64,13 @@ pub async fn health(
         "active_primary_shards": shards,
         "active_shards": shards,
         "relocating_shards": 0,
-        "initializing_shards": 0,
+        "initializing_shards": initializing,
         "unassigned_shards": 0,
         "delayed_unassigned_shards": 0,
         "number_of_pending_tasks": 0,
         "number_of_in_flight_fetch": 0,
         "task_max_waiting_in_queue_millis": 0,
-        "active_shards_percent_as_number": 100.0,
+        "active_shards_percent_as_number": percent,
     });
     Ok(render::json(&body, pretty))
 }

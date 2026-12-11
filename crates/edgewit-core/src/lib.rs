@@ -5,8 +5,16 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub mod catalog;
 pub mod create_body;
+pub mod date_format;
+pub mod document;
+pub mod engine;
 pub mod error;
+pub mod id;
 pub mod mapping;
 pub mod name;
 pub mod render;
 pub mod settings;
+pub mod shard;
+pub mod store;
+pub mod update;
+pub mod wal;

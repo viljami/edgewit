@@ -1,6 +1,8 @@
 //! The create body's `settings` (spec §4, ADR 0005, T-52).
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/>
 
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -31,6 +33,37 @@ impl Default for IndexSettings {
 }
 
 impl IndexSettings {
+    /// How often the index refreshes (spec §3 D6): `refresh_interval`, `1s` when unset, `None` for `-1` (never).
+    /// A value it cannot read counts as unset.
+    #[must_use]
+    pub fn refresh_every(&self) -> Option<Duration> {
+        const DEFAULT: Duration = Duration::from_secs(1);
+        let Some(text) = self.refresh_interval.as_deref() else {
+            return Some(DEFAULT);
+        };
+        if text == "-1" {
+            return None;
+        }
+        let split = text
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(text.len());
+        let (digits, unit) = text.split_at(split);
+        let Ok(n) = digits.parse::<u64>() else {
+            return Some(DEFAULT);
+        };
+        Some(match unit {
+            "nanos" => Duration::from_nanos(n),
+            "micros" => Duration::from_micros(n),
+            "ms" => Duration::from_millis(n),
+            "s" => Duration::from_secs(n),
+            "" if n == 0 => Duration::ZERO,
+            "m" => Duration::from_secs(n.saturating_mul(60)),
+            "h" => Duration::from_secs(n.saturating_mul(3600)),
+            "d" => Duration::from_secs(n.saturating_mul(86_400)),
+            _ => DEFAULT,
+        })
+    }
+
     /// Parses the create body's `settings` value, in plain, nested or `index.`-prefixed form.
     ///
     /// # Errors
@@ -112,3 +145,6 @@ fn at_least(key: &str, value: &str, min: i64) -> Result<i64, IndexError> {
     }
     Ok(parsed)
 }
+
+#[cfg(test)]
+mod tests;

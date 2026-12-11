@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use edgewit_core::catalog::Catalog;
+use edgewit_core::{catalog::Catalog, engine::Engine};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -16,7 +16,11 @@ async fn serve_answers_http1_requests_on_the_listener() {
     let catalog = Catalog::open(data_dir.path()).unwrap();
     tokio::spawn(serve(
         listener,
-        crate::app(Arc::new(catalog)),
+        crate::app(Arc::new(Engine::new(
+            Arc::new(catalog),
+            data_dir.path(),
+            15 << 20,
+        ))),
         std::future::pending(),
     ));
 

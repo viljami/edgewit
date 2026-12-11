@@ -1,4 +1,5 @@
-//! Errors core returns for index operations (ADR 0005); `edgewit` renders them as OpenSearch errors.
+//! Errors core returns for index and document operations (ADR 0005, 0006); `edgewit` renders them as OpenSearch
+//! errors.
 
 /// The OpenSearch error type an [`IndexError`] stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -10,6 +11,14 @@ pub enum ErrorKind {
     ParseException,
     ResourceAlreadyExistsException,
     SettingsException,
+    StrictDynamicMappingException,
+    VersionConflictEngineException,
+    DocumentMissingException,
+    ActionRequestValidationException,
+    XContentParseException,
+    JsonParseException,
+    /// Document APIs before recovery ends (spec §3 D3).
+    ClusterBlockException,
     /// The catalog could not be committed to disk; OpenSearch reports `java.io.IOException` as `i_o_exception`.
     IoException,
 }
@@ -26,7 +35,33 @@ impl ErrorKind {
             Self::ParseException => "parse_exception",
             Self::ResourceAlreadyExistsException => "resource_already_exists_exception",
             Self::SettingsException => "settings_exception",
+            Self::StrictDynamicMappingException => "strict_dynamic_mapping_exception",
+            Self::VersionConflictEngineException => "version_conflict_engine_exception",
+            Self::DocumentMissingException => "document_missing_exception",
+            Self::ActionRequestValidationException => "action_request_validation_exception",
+            Self::XContentParseException => "x_content_parse_exception",
+            Self::JsonParseException => "json_parse_exception",
+            Self::ClusterBlockException => "cluster_block_exception",
             Self::IoException => "i_o_exception",
+        }
+    }
+}
+
+/// OpenSearch's `resource.type` for a missing index.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResourceType {
+    /// Index APIs.
+    IndexOrAlias,
+    /// Document APIs.
+    IndexExpression,
+}
+
+impl ResourceType {
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::IndexOrAlias => "index_or_alias",
+            Self::IndexExpression => "index_expression",
         }
     }
 }
@@ -41,9 +76,11 @@ pub struct IndexError {
     pub root_cause: Option<String>,
     /// OpenSearch's `index_uuid`: the existing index's uuid, or `_na_` when there is none (T-89).
     pub index_uuid: Option<String>,
-    /// Whether OpenSearch reports `index` as a missing resource: `resource.type` `index_or_alias` and `resource.id`
-    /// the index name (T-89).
-    pub missing_resource: bool,
+    /// OpenSearch's `resource.type` for a missing index, with `resource.id` the index name (T-89): `index_or_alias`
+    /// for index APIs, `index_expression` for document APIs.
+    pub resource_type: Option<ResourceType>,
+    /// Whether OpenSearch names the shard (`"shard": "0"`), as it does for errors of one document.
+    pub shard: bool,
 }
 
 impl IndexError {
@@ -55,7 +92,8 @@ impl IndexError {
             index: None,
             root_cause: None,
             index_uuid: None,
-            missing_resource: false,
+            resource_type: None,
+            shard: false,
         }
     }
 
@@ -97,7 +135,8 @@ impl IndexError {
             index: Some(name.to_owned()),
             root_cause: None,
             index_uuid: None,
-            missing_resource: false,
+            resource_type: None,
+            shard: false,
         }
     }
 
@@ -120,7 +159,8 @@ impl IndexError {
             index: Some(name.to_owned()),
             root_cause: None,
             index_uuid: None,
-            missing_resource: false,
+            resource_type: None,
+            shard: false,
         }
     }
 
@@ -141,8 +181,85 @@ impl IndexError {
             index: Some(name.to_owned()),
             root_cause: None,
             index_uuid: Some("_na_".to_owned()),
-            missing_resource: true,
+            resource_type: Some(ResourceType::IndexOrAlias),
+            shard: false,
         }
+    }
+
+    /// The same missing-index error as document APIs report it.
+    #[must_use]
+    pub fn for_documents(self) -> Self {
+        Self {
+            resource_type: self.resource_type.map(|_| ResourceType::IndexExpression),
+            ..self
+        }
+    }
+
+    /// An error about document `id` in `index` (`index_uuid`): OpenSearch names the index, its uuid and the shard.
+    fn of_document(kind: ErrorKind, reason: String, index: &str, index_uuid: &str) -> Self {
+        Self {
+            index: Some(index.to_owned()),
+            index_uuid: Some(index_uuid.to_owned()),
+            shard: true,
+            ..Self::of_kind(kind, reason)
+        }
+    }
+
+    /// `_create` of an id that exists.
+    #[must_use]
+    pub fn document_exists(id: &str, version: u64, index: &str, index_uuid: &str) -> Self {
+        Self::of_document(
+            ErrorKind::VersionConflictEngineException,
+            format!(
+                "[{id}]: version conflict, document already exists (current version [{version}])"
+            ),
+            index,
+            index_uuid,
+        )
+    }
+
+    /// `_update` of a missing document without an upsert.
+    #[must_use]
+    pub fn document_missing(id: &str, index: &str, index_uuid: &str) -> Self {
+        Self::of_document(
+            ErrorKind::DocumentMissingException,
+            format!("[{id}]: document missing"),
+            index,
+            index_uuid,
+        )
+    }
+
+    #[must_use]
+    pub fn strict_dynamic_mapping(field: &str, parent: &str) -> Self {
+        Self::of_kind(
+            ErrorKind::StrictDynamicMappingException,
+            format!(
+                "mapping set to strict, dynamic introduction of [{field}] within [{parent}] is not allowed"
+            ),
+        )
+    }
+
+    /// OpenSearch's `ActionRequestValidationException` with one failure: `Validation Failed: 1: <failure>;`.
+    #[must_use]
+    pub fn validation(failure: &str) -> Self {
+        Self::of_kind(
+            ErrorKind::ActionRequestValidationException,
+            format!("Validation Failed: 1: {failure};"),
+        )
+    }
+
+    #[must_use]
+    pub fn of(kind: ErrorKind, reason: impl Into<String>) -> Self {
+        Self::of_kind(kind, reason)
+    }
+
+    /// Document APIs while recovery runs (spec §3 D3), with OpenSearch's reason before its state is recovered.
+    #[must_use]
+    pub fn recovering() -> Self {
+        Self::of_kind(
+            ErrorKind::ClusterBlockException,
+            "blocked by: [SERVICE_UNAVAILABLE/1/state not recovered / initialized];",
+        )
     }
 }
 

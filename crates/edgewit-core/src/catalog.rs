@@ -136,20 +136,18 @@ impl Catalog {
     }
 
     /// Resolves `expr` like [`Catalog::resolve`] and deletes the result in one commit, under one lock, so a
-    /// concurrent change cannot slip in between. Returns the deleted names.
+    /// concurrent change cannot slip in between. Returns the deleted indices, so their documents can go too.
     ///
     /// # Errors
     ///
     /// Those of [`Catalog::resolve`] (nothing is deleted), or `i_o_exception`.
-    pub fn delete_resolved(&self, expr: &str) -> Result<Vec<String>, IndexError> {
+    pub fn delete_resolved(&self, expr: &str) -> Result<Vec<IndexMeta>, IndexError> {
         let mut indices = self.lock();
         let names = resolve_in(&indices, expr)?;
         let mut next = indices.clone();
-        for name in &names {
-            next.remove(name);
-        }
+        let deleted = names.iter().filter_map(|name| next.remove(name)).collect();
         self.replace(&mut indices, next)?;
-        Ok(names)
+        Ok(deleted)
     }
 
     /// Deletes all `names` in one commit, or none of them.

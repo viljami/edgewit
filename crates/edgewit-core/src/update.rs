@@ -1,0 +1,231 @@
+//! `POST /{index}/_update/{id}` (spec §5): the request body, and the change it makes to the current document.
+//! <https://docs.opensearch.org/3.10/api-reference/document-apis/update-document/>
+
+use serde::{
+    Deserialize, Deserializer,
+    de::{MapAccess, Visitor},
+};
+use serde_json::{Map, Value, value::RawValue};
+
+use crate::{
+    document,
+    error::{ErrorKind, IndexError},
+    mapping::Mappings,
+    shard::Change,
+    store::StoredDoc,
+};
+
+/// A parsed update request.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UpdateRequest {
+    pub doc: Option<Map<String, Value>>,
+    pub upsert: Option<Map<String, Value>>,
+    pub doc_as_upsert: bool,
+    pub detect_noop: bool,
+}
+
+impl UpdateRequest {
+    /// Parses the body with OpenSearch's `UpdateRequest` rules and errors (positions are 1-based line:column).
+    ///
+    /// # Errors
+    ///
+    /// `parse_exception` for an empty body, `json_parse_exception` for one that is not a JSON object,
+    /// `x_content_parse_exception` for an unknown field or a value of the wrong type,
+    /// `action_request_validation_exception` without `doc`, and `illegal_argument_exception` for `script`, which
+    /// Edgewit does not support (spec §5).
+    pub fn parse(body: &str) -> Result<Self, IndexError> {
+        if body.is_empty() {
+            return Err(IndexError::parse("request body is required"));
+        }
+        let json_error = |err: serde_json::Error| {
+            IndexError::of(
+                ErrorKind::JsonParseException,
+                format!("failed to parse the update request: {err}"),
+            )
+        };
+        let Fields(fields) = serde_json::from_str(body).map_err(json_error)?;
+        let mut request = Self {
+            detect_noop: true,
+            ..Self::default()
+        };
+        for (key, raw) in fields {
+            let value: Value = serde_json::from_str(raw.get()).map_err(json_error)?;
+            let at = |offset: usize| position(body, offset);
+            let found = token(&value);
+            let wrong_type = || {
+                IndexError::of(
+                    ErrorKind::XContentParseException,
+                    format!(
+                        "[{}] [UpdateRequest] {key} doesn't support values of type: {}",
+                        at(offset_in(body, raw)),
+                        found
+                    ),
+                )
+            };
+            let not_boolean = || {
+                IndexError::of(
+                    ErrorKind::XContentParseException,
+                    format!(
+                        "[{}] [UpdateRequest] failed to parse field [{key}]",
+                        at(offset_in(body, raw))
+                    ),
+                )
+            };
+            match key.as_str() {
+                "doc" => request.doc = Some(object(value).ok_or_else(wrong_type)?),
+                "upsert" => request.upsert = Some(object(value).ok_or_else(wrong_type)?),
+                "doc_as_upsert" | "detect_noop" => {
+                    let flag = boolean(&value).ok_or_else(not_boolean)?;
+                    if key == "doc_as_upsert" {
+                        request.doc_as_upsert = flag;
+                    } else {
+                        request.detect_noop = flag;
+                    }
+                }
+                "script" => {
+                    return Err(IndexError::illegal_argument(
+                        "Edgewit does not support scripts: update with [doc] instead of [script]",
+                    ));
+                }
+                _ => {
+                    return Err(IndexError::of(
+                        ErrorKind::XContentParseException,
+                        format!(
+                            "[{}] [UpdateRequest] unknown field [{key}]",
+                            at(key_offset(body, offset_in(body, raw)))
+                        ),
+                    ));
+                }
+            }
+        }
+        if request.doc.is_none() {
+            return Err(IndexError::validation("script or doc is missing"));
+        }
+        Ok(request)
+    }
+
+    /// The change this update makes to document `id`, currently `current`, checked against `mappings`.
+    ///
+    /// # Errors
+    ///
+    /// `document_missing_exception` (naming `index` and `index_uuid`) when there is no document and no upsert, or
+    /// the errors of [`document::check`] for the document that would be stored.
+    pub fn change(
+        &self,
+        mappings: &Mappings,
+        id: &str,
+        current: Option<&StoredDoc>,
+        index: &str,
+        index_uuid: &str,
+    ) -> Result<Change, IndexError> {
+        let doc = self.doc.clone().unwrap_or_default();
+        let Some(current) = current else {
+            let inserted = match (&self.upsert, self.doc_as_upsert) {
+                (Some(upsert), _) => upsert.clone(),
+                (None, true) => doc,
+                (None, false) => return Err(IndexError::document_missing(id, index, index_uuid)),
+            };
+            document::check(mappings, id, &inserted)?;
+            return Ok(Change::Index(Value::Object(inserted).to_string()));
+        };
+        let original = document::parse(current.source.as_bytes())?;
+        let mut merged = original.clone();
+        merge(&mut merged, doc);
+        document::check(mappings, id, &merged)?;
+        if self.detect_noop && merged == original {
+            return Ok(Change::Noop);
+        }
+        Ok(Change::Index(Value::Object(merged).to_string()))
+    }
+}
+
+/// Merges `doc` into `target` as OpenSearch does: objects merge key by key, anything else replaces.
+fn merge(target: &mut Map<String, Value>, doc: Map<String, Value>) {
+    for (key, value) in doc {
+        match (target.get_mut(&key), value) {
+            (Some(Value::Object(existing)), Value::Object(update)) => merge(existing, update),
+            (_, value) => {
+                target.insert(key, value);
+            }
+        }
+    }
+}
+
+fn object(value: Value) -> Option<Map<String, Value>> {
+    match value {
+        Value::Object(object) => Some(object),
+        _ => None,
+    }
+}
+
+/// A boolean, or its text, as OpenSearch's parser accepts it.
+fn boolean(value: &Value) -> Option<bool> {
+    match value {
+        Value::Bool(flag) => Some(*flag),
+        Value::String(text) if text == "true" => Some(true),
+        Value::String(text) if text == "false" => Some(false),
+        _ => None,
+    }
+}
+
+/// The parser token OpenSearch names for a value.
+fn token(value: &Value) -> &'static str {
+    match value {
+        Value::Null => "VALUE_NULL",
+        Value::Bool(_) => "VALUE_BOOLEAN",
+        Value::Number(_) => "VALUE_NUMBER",
+        Value::String(_) => "VALUE_STRING",
+        Value::Array(_) => "START_ARRAY",
+        Value::Object(_) => "START_OBJECT",
+    }
+}
+
+/// The byte offset of `raw`, a slice borrowed from `body`.
+fn offset_in(body: &str, raw: &RawValue) -> usize {
+    (raw.get().as_ptr() as usize).saturating_sub(body.as_ptr() as usize)
+}
+
+/// The byte offset of the key whose value starts at `value_offset`: back over `:`, whitespace and the quoted key.
+fn key_offset(body: &str, value_offset: usize) -> usize {
+    let before = &body[..value_offset];
+    let colon = before.rfind(':').unwrap_or(0);
+    let closing = before[..colon].rfind('"').unwrap_or(0);
+    before[..closing].rfind('"').unwrap_or(0)
+}
+
+/// `line:column` of a byte offset, both 1-based, the column counted in characters.
+fn position(body: &str, offset: usize) -> String {
+    let before = &body[..offset.min(body.len())];
+    let line = before.matches('\n').count() + 1;
+    let line_start = before.rfind('\n').map_or(0, |newline| newline + 1);
+    let column = before[line_start..].chars().count() + 1;
+    format!("{line}:{column}")
+}
+
+/// A JSON object's fields in document order, each value still raw so its position is known.
+struct Fields<'a>(Vec<(String, &'a RawValue)>);
+
+impl<'de: 'a, 'a> Deserialize<'de> for Fields<'a> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct FieldsVisitor;
+        impl<'de> Visitor<'de> for FieldsVisitor {
+            type Value = Fields<'de>;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a JSON object")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+                let mut fields = Vec::new();
+                while let Some(entry) = map.next_entry()? {
+                    fields.push(entry);
+                }
+                Ok(Fields(fields))
+            }
+        }
+        deserializer.deserialize_map(FieldsVisitor)
+    }
+}
+
+#[cfg(test)]
+mod tests;

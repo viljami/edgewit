@@ -1,0 +1,214 @@
+//! Documents across indices (ADR 0006): one [`Shard`] per index, in `<data_dir>/indices/<uuid>/`, next to the
+//! [`Catalog`] that defines the indices.
+//!
+//! Document APIs wait for [`Engine::recover`]: until it ends they get `cluster_block_exception` (spec §3 D3).
+
+use std::{
+    collections::HashMap,
+    fs, io,
+    path::{Path, PathBuf},
+    sync::{
+        Arc, RwLock,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+
+use crate::{
+    catalog::{Catalog, IndexMeta},
+    error::IndexError,
+    shard::Shard,
+};
+
+const INDICES_DIR: &str = "indices";
+
+#[derive(Debug)]
+pub struct Engine {
+    catalog: Arc<Catalog>,
+    indices_dir: PathBuf,
+    writer_memory: usize,
+    /// Open shards by index uuid.
+    shards: RwLock<HashMap<String, Arc<Shard>>>,
+    recovered: AtomicBool,
+}
+
+impl Engine {
+    /// An engine over `catalog`, keeping documents under `data_dir`, with a tantivy writer of `writer_memory` bytes
+    /// per index. Opens nothing yet: call [`Engine::recover`].
+    #[must_use]
+    pub fn new(catalog: Arc<Catalog>, data_dir: &Path, writer_memory: usize) -> Self {
+        Self {
+            catalog,
+            indices_dir: data_dir.join(INDICES_DIR),
+            writer_memory,
+            shards: RwLock::new(HashMap::new()),
+            recovered: AtomicBool::new(false),
+        }
+    }
+
+    #[must_use]
+    pub fn catalog(&self) -> &Arc<Catalog> {
+        &self.catalog
+    }
+
+    /// Whether recovery has ended, so document APIs are served.
+    #[must_use]
+    pub fn is_recovered(&self) -> bool {
+        self.recovered.load(Ordering::Acquire)
+    }
+
+    /// Removes directories of indices the catalog no longer has (a crash between a catalog commit and the cleanup),
+    /// then opens every index, replaying its WAL (D3). Document APIs are served once this returns `Ok`.
+    ///
+    /// # Errors
+    ///
+    /// The first index that cannot be opened, named in the message.
+    pub fn recover(&self) -> io::Result<()> {
+        fs::create_dir_all(&self.indices_dir)?;
+        let known: Vec<IndexMeta> = self.catalog.list();
+        for entry in fs::read_dir(&self.indices_dir)? {
+            let entry = entry?;
+            let name = entry.file_name();
+            if !known.iter().any(|meta| name == meta.uuid.as_str()) {
+                tracing::warn!(
+                    "removing {}: no index has this uuid",
+                    entry.path().display()
+                );
+                fs::remove_dir_all(entry.path())?;
+            }
+        }
+        for meta in &known {
+            self.open_shard(meta).map_err(|err| {
+                io::Error::other(format!("index [{}]: {}", meta.name, err.reason))
+            })?;
+        }
+        self.recovered.store(true, Ordering::Release);
+        Ok(())
+    }
+
+    /// The index named `name` and its shard, for a document API.
+    ///
+    /// # Errors
+    ///
+    /// `cluster_block_exception` before recovery ends, `index_not_found_exception` (as document APIs report it) when
+    /// there is no such index, or `i_o_exception` when its shard cannot be opened.
+    pub fn index(&self, name: &str) -> Result<(IndexMeta, Arc<Shard>), IndexError> {
+        if !self.is_recovered() {
+            return Err(IndexError::recovering());
+        }
+        let meta = self
+            .catalog
+            .get(name)
+            .ok_or_else(|| IndexError::not_found(name).for_documents())?;
+        let shard = self.open_shard(&meta)?;
+        Ok((meta, shard))
+    }
+
+    /// Resolves `expr` like [`Catalog::resolve`] and refreshes every result (spec §3 D6). Returns the indices.
+    ///
+    /// # Errors
+    ///
+    /// `cluster_block_exception` before recovery ends, those of [`Catalog::resolve`], or `i_o_exception`.
+    pub fn refresh(&self, expr: &str) -> Result<Vec<IndexMeta>, IndexError> {
+        if !self.is_recovered() {
+            return Err(IndexError::recovering());
+        }
+        let metas: Vec<IndexMeta> = self
+            .catalog
+            .resolve(expr)?
+            .iter()
+            .filter_map(|name| self.catalog.get(name))
+            .collect();
+        for meta in &metas {
+            self.open_shard(meta)?.refresh()?;
+        }
+        Ok(metas)
+    }
+
+    /// Deletes the indices `expr` resolves to (ADR 0005), then their documents. Returns the deleted names.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Catalog::delete_resolved`]; nothing is deleted then.
+    pub fn delete_indices(&self, expr: &str) -> Result<Vec<String>, IndexError> {
+        let deleted = self.catalog.delete_resolved(expr)?;
+        let mut shards = self.write_shards();
+        for meta in &deleted {
+            shards.remove(&meta.uuid);
+            let dir = self.indices_dir.join(&meta.uuid);
+            if let Err(err) = fs::remove_dir_all(&dir)
+                && err.kind() != io::ErrorKind::NotFound
+            {
+                // The catalog no longer names it, so the next start removes it.
+                tracing::warn!("cannot remove {}: {err}", dir.display());
+            }
+        }
+        Ok(deleted.into_iter().map(|meta| meta.name).collect())
+    }
+
+    /// Refreshes every open index whose `refresh_interval` has passed since its last refresh (the scheduler tick).
+    pub fn refresh_due(&self) {
+        for meta in self.catalog.list() {
+            let Some(shard) = self.read_shards().get(&meta.uuid).cloned() else {
+                continue;
+            };
+            if let Err(err) = shard.refresh_if_due(meta.settings.refresh_every()) {
+                tracing::error!("refreshing index [{}] failed: {err}", meta.name);
+            }
+        }
+    }
+
+    /// Commits every open index (spec §3 D7), so the next start replays nothing. Called once serving has stopped.
+    ///
+    /// # Errors
+    ///
+    /// The first index that fails to commit; the others are still committed.
+    pub fn commit_all(&self) -> io::Result<()> {
+        let mut first_error = None;
+        for shard in self.read_shards().values() {
+            if let Err(err) = shard.refresh() {
+                first_error.get_or_insert(err);
+            }
+        }
+        first_error.map_or(Ok(()), Err)
+    }
+
+    /// The open shard of `meta`, or opens (and so creates or recovers) it. A shard is opened only while the catalog
+    /// still names `meta`, so a concurrent delete cannot leave a directory behind.
+    fn open_shard(&self, meta: &IndexMeta) -> Result<Arc<Shard>, IndexError> {
+        if let Some(shard) = self.read_shards().get(&meta.uuid) {
+            return Ok(Arc::clone(shard));
+        }
+        let mut shards = self.write_shards();
+        if let Some(shard) = shards.get(&meta.uuid) {
+            return Ok(Arc::clone(shard));
+        }
+        if self
+            .catalog
+            .get(&meta.name)
+            .is_none_or(|now| now.uuid != meta.uuid)
+        {
+            return Err(IndexError::not_found(&meta.name).for_documents());
+        }
+        let shard = Arc::new(Shard::open(
+            &self.indices_dir.join(&meta.uuid),
+            self.writer_memory,
+        )?);
+        shards.insert(meta.uuid.clone(), Arc::clone(&shard));
+        Ok(shard)
+    }
+
+    fn read_shards(&self) -> std::sync::RwLockReadGuard<'_, HashMap<String, Arc<Shard>>> {
+        self.shards
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn write_shards(&self) -> std::sync::RwLockWriteGuard<'_, HashMap<String, Arc<Shard>>> {
+        self.shards
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+#[cfg(test)]
+mod tests;

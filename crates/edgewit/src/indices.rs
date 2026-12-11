@@ -15,6 +15,7 @@ use axum::{
 use edgewit_core::{
     catalog::{Catalog, IndexMeta},
     create_body::CreateBody,
+    engine::Engine,
     error::IndexError,
 };
 use serde_json::{Map, json};
@@ -110,7 +111,8 @@ pub async fn get(
     Ok(render::json(&body.into(), pretty))
 }
 
-/// Handles `DELETE /{index}`: every resolved index goes in one catalog commit, and the 200 is sent only after it.
+/// Handles `DELETE /{index}`: every resolved index goes in one catalog commit, and the 200 is sent only after it;
+/// their documents go after it (ADR 0006).
 /// A wildcard or `_all` may delete every index, as with OpenSearch's default `action.destructive_requires_name: false`.
 ///
 /// # Errors
@@ -127,7 +129,7 @@ pub async fn get(
     )
 )]
 pub async fn delete(
-    State(catalog): State<Arc<Catalog>>,
+    State(engine): State<Arc<Engine>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -135,7 +137,7 @@ pub async fn delete(
     reject_path(&Method::DELETE, uri.path(), &index)?;
     params::check(&uri, &query, DELETE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
-    blocking(move || catalog.delete_resolved(&index)).await?;
+    blocking(move || engine.delete_indices(&index)).await?;
     Ok(render::json(&json!({ "acknowledged": true }), pretty))
 }
 
@@ -176,7 +178,7 @@ pub async fn head(
 }
 
 /// HEAD answers keep the content type OpenSearch 3.10.1 sends for each status, without the body.
-fn bodiless(status: StatusCode, content_type: &'static str) -> Response {
+pub(crate) fn bodiless(status: StatusCode, content_type: &'static str) -> Response {
     (status, [(header::CONTENT_TYPE, content_type)]).into_response()
 }
 
