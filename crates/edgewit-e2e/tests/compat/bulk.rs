@@ -80,9 +80,8 @@ async fn bulk_takes_the_index_from_the_path_or_each_action() {
 #[tokio::test]
 async fn bulk_refuses_malformed_requests() {
     let mut t = Transcript::create("bulk-errors", &strict_index()).await;
-    let cases: [&str; 9] = [
+    let cases: [&str; 8] = [
         "",
-        "not json\n",
         "{\"index\":{\"_id\":\"1\"}}\n{\"title\":\"a\"}",
         "{\"bogus\":{\"_id\":\"1\"}}\n{\"title\":\"a\"}\n",
         "{\"index\":{\"_id\":\"1\",\"unknown\":1}}\n{\"title\":\"a\"}\n",
@@ -105,21 +104,59 @@ async fn bulk_refuses_malformed_requests() {
 }
 
 #[tokio::test]
-async fn bulk_items_report_bad_documents_and_ids() {
+async fn bulk_items_report_bad_documents() {
     let mut t = Transcript::create("bulk-items", &strict_index()).await;
+    t.send("PUT", "/{index}/_doc/1", Some(r#"{"title":"a"}"#))
+        .await;
+    for lines in [
+        &[
+            r#"{"index":{"_id":"2"}}"#,
+            "[1]",
+            r#"{"index":{"_id":"3"}}"#,
+            r#"{"title":"c"}"#,
+        ][..],
+        &[
+            r#"{"index":{"_id":"2"}}"#,
+            "{not json",
+            r#"{"index":{"_id":"3"}}"#,
+            r#"{"title":"c"}"#,
+        ][..],
+        &[
+            r#"{"index":{"_id":"6"}}"#,
+            r#"{"meta":"flat"}"#,
+            r#"{"create":{}}"#,
+            r#"{"title":"no id"}"#,
+        ][..],
+        &[r#"{"update":{"_id":"1"}}"#, r#"{"upsert":{"title":"u"}}"#][..],
+        &[r#"{"update":{}}"#, r#"{"doc":{"title":"u"}}"#][..],
+        &[r#"{"delete":{}}"#][..],
+        &[r#"{"delete":{"_id":"1"}}"#, r#"{"title":"a"}"#][..],
+        &[
+            r#"{"index":{"_index":"_bad","_id":"1"}}"#,
+            r#"{"title":"a"}"#,
+        ][..],
+        &[
+            r#"{"index":{"_id":"7"}}"#,
+            "",
+            r#"{"index":{"_id":"8"}}"#,
+            r#"{"title":"h"}"#,
+        ][..],
+        &["", r#"{"index":{"_id":"9"}}"#, r#"{"title":"i"}"#][..],
+    ] {
+        t.send("POST", "/{index}/_bulk", Some(&ndjson(lines))).await;
+    }
     let long_id = "x".repeat(513);
     let action = format!(r#"{{"index":{{"_id":"{long_id}"}}}}"#);
     let body = ndjson(&[
-        r#"{"index":{"_id":"1"}}"#,
-        "[1]",
+        r#"{"index":{"_id":"10"}}"#,
+        r#"{"title":"j"}"#,
         &action,
         r#"{"title":"a"}"#,
-        r#"{"update":{"_id":"1"}}"#,
-        r#"{"upsert":{"title":"u"}}"#,
-        r#"{"delete":{"_id":"1"}}"#,
-        r#"{"index":{"_id":"6"}}"#,
-        r#"{"meta":"flat"}"#,
     ]);
     t.send("POST", "/{index}/_bulk", Some(&body)).await;
-    assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
+    t.send("GET", "/{index}/_doc/10", None).await;
+    assert_json_snapshot!(t.finish().await, {
+        "[].body.took" => "[took]",
+        "[3].body.items[1].create._id" => "[id]",
+    });
 }

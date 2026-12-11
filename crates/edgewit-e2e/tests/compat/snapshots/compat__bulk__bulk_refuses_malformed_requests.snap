@@ -1,0 +1,229 @@
+---
+source: crates/edgewit-e2e/tests/compat/bulk.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "reason": "request body is required",
+        "root_cause": [
+          {
+            "reason": "request body is required",
+            "type": "parse_exception"
+          }
+        ],
+        "type": "parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_bulk ",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "The bulk request must be terminated by a newline [\\n]",
+        "root_cause": [
+          {
+            "reason": "The bulk request must be terminated by a newline [\\n]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_bulk {\"index\":{\"_id\":\"1\"}}\n{\"title\":\"a\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Malformed action/metadata line [1], expected one of [create, delete, index, update] but found [bogus]",
+        "root_cause": [
+          {
+            "reason": "Malformed action/metadata line [1], expected one of [create, delete, index, update] but found [bogus]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_bulk {\"bogus\":{\"_id\":\"1\"}}\n{\"title\":\"a\"}\n",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Action/metadata line [1] contains an unknown parameter [unknown]",
+        "root_cause": [
+          {
+            "reason": "Action/metadata line [1] contains an unknown parameter [unknown]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_bulk {\"index\":{\"_id\":\"1\",\"unknown\":1}}\n{\"title\":\"a\"}\n",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Validation Failed: 1: no requests added;",
+        "root_cause": [
+          {
+            "reason": "Validation Failed: 1: no requests added;",
+            "type": "action_request_validation_exception"
+          }
+        ],
+        "type": "action_request_validation_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_bulk {\"index\":{\"_id\":\"1\"}}\n",
+    "status": 400
+  },
+  {
+    "body": {
+      "errors": false,
+      "items": [
+        {
+          "index": {
+            "_id": "1",
+            "_index": "{index}",
+            "_primary_term": 1,
+            "_seq_no": 0,
+            "_shards": {
+              "failed": 0,
+              "successful": 1,
+              "total": 1
+            },
+            "_version": 1,
+            "result": "created",
+            "status": 201
+          }
+        }
+      ],
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_bulk {\"index\":{\"_id\":\"1\"},\"delete\":{\"_id\":\"2\"}}\n{\"title\":\"a\"}\n",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:31] [UpdateRequest] unknown field [unknown]",
+        "root_cause": [
+          {
+            "reason": "[1:31] [UpdateRequest] unknown field [unknown]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_bulk {\"update\":{\"_id\":\"1\"}}\n{\"script\":\"ctx._source.n = 1\",\"unknown\":1}\n",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Malformed action/metadata line [1], expected START_OBJECT but found [START_ARRAY]",
+        "root_cause": [
+          {
+            "reason": "Malformed action/metadata line [1], expected START_OBJECT but found [START_ARRAY]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_bulk [1]\n",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Validation Failed: 1: index is missing;",
+        "root_cause": [
+          {
+            "reason": "Validation Failed: 1: index is missing;",
+            "type": "action_request_validation_exception"
+          }
+        ],
+        "type": "action_request_validation_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /_bulk {\"index\":{\"_id\":\"1\"}}\n{\"title\":\"a\"}\n",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "request [/{index}/_bulk] contains unrecognized parameter: [unknown]",
+        "root_cause": [
+          {
+            "reason": "request [/{index}/_bulk] contains unrecognized parameter: [unknown]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_bulk?unknown=1 {\"index\":{\"_id\":\"1\"}}\n{\"title\":\"a\"}\n",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Unknown value for refresh: [bogus].",
+        "root_cause": [
+          {
+            "reason": "Unknown value for refresh: [bogus].",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_bulk?refresh=bogus {\"index\":{\"_id\":\"1\"}}\n{\"title\":\"a\"}\n",
+    "status": 400
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "title": "a"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1",
+    "status": 200
+  }
+]

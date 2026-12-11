@@ -1,0 +1,281 @@
+---
+source: crates/edgewit-e2e/tests/compat/bulk.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_id": "old",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/old",
+    "request": "PUT /{index}/_doc/old {\"title\":\"old\"}",
+    "status": 201
+  },
+  {
+    "body": {
+      "errors": true,
+      "items": [
+        {
+          "index": {
+            "_id": "1",
+            "_index": "{index}",
+            "_primary_term": 1,
+            "_seq_no": 1,
+            "_shards": {
+              "failed": 0,
+              "successful": 1,
+              "total": 1
+            },
+            "_version": 1,
+            "result": "created",
+            "status": 201
+          }
+        },
+        {
+          "create": {
+            "_id": "2",
+            "_index": "{index}",
+            "_primary_term": 1,
+            "_seq_no": 2,
+            "_shards": {
+              "failed": 0,
+              "successful": 1,
+              "total": 1
+            },
+            "_version": 1,
+            "result": "created",
+            "status": 201
+          }
+        },
+        {
+          "create": {
+            "_id": "old",
+            "_index": "{index}",
+            "error": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "[old]: version conflict, document already exists (current version [1])",
+              "shard": "0",
+              "type": "version_conflict_engine_exception"
+            },
+            "status": 409
+          }
+        },
+        {
+          "update": {
+            "_id": "1",
+            "_index": "{index}",
+            "_primary_term": 1,
+            "_seq_no": 3,
+            "_shards": {
+              "failed": 0,
+              "successful": 1,
+              "total": 1
+            },
+            "_version": 2,
+            "result": "updated",
+            "status": 200
+          }
+        },
+        {
+          "update": {
+            "_id": "1",
+            "_index": "{index}",
+            "_primary_term": 1,
+            "_seq_no": 3,
+            "_shards": {
+              "failed": 0,
+              "successful": 1,
+              "total": 1
+            },
+            "_version": 2,
+            "result": "noop",
+            "status": 200
+          }
+        },
+        {
+          "update": {
+            "_id": "missing",
+            "_index": "{index}",
+            "error": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "[missing]: document missing",
+              "shard": "0",
+              "type": "document_missing_exception"
+            },
+            "status": 404
+          }
+        },
+        {
+          "update": {
+            "_id": "3",
+            "_index": "{index}",
+            "_primary_term": 1,
+            "_seq_no": 4,
+            "_shards": {
+              "failed": 0,
+              "successful": 1,
+              "total": 1
+            },
+            "_version": 1,
+            "result": "created",
+            "status": 201
+          }
+        },
+        {
+          "delete": {
+            "_id": "old",
+            "_index": "{index}",
+            "_primary_term": 1,
+            "_seq_no": 5,
+            "_shards": {
+              "failed": 0,
+              "successful": 1,
+              "total": 1
+            },
+            "_version": 2,
+            "result": "deleted",
+            "status": 200
+          }
+        },
+        {
+          "delete": {
+            "_id": "never",
+            "_index": "{index}",
+            "_primary_term": 1,
+            "_seq_no": 6,
+            "_shards": {
+              "failed": 0,
+              "successful": 1,
+              "total": 1
+            },
+            "_version": 1,
+            "result": "not_found",
+            "status": 404
+          }
+        },
+        {
+          "index": {
+            "_id": "4",
+            "_index": "{index}",
+            "error": {
+              "reason": "mapping set to strict, dynamic introduction of [extra] within [_doc] is not allowed",
+              "type": "strict_dynamic_mapping_exception"
+            },
+            "status": 400
+          }
+        },
+        {
+          "index": {
+            "_id": "5",
+            "_index": "{index}",
+            "error": {
+              "reason": "failed to parse field [n] of type [long] in document with id '5'. Preview of field's value: 'abc'",
+              "type": "mapper_parsing_exception"
+            },
+            "status": 400
+          }
+        },
+        {
+          "index": {
+            "_id": "1",
+            "_index": "{index}",
+            "_primary_term": 1,
+            "_seq_no": 7,
+            "_shards": {
+              "failed": 0,
+              "successful": 1,
+              "total": 1
+            },
+            "_version": 3,
+            "result": "updated",
+            "status": 200
+          }
+        }
+      ],
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_bulk {\"index\":{\"_id\":\"1\"}}\n{\"title\":\"a\",\"n\":1}\n{\"create\":{\"_id\":\"2\"}}\n{\"title\":\"b\"}\n{\"create\":{\"_id\":\"old\"}}\n{\"title\":\"dup\"}\n{\"update\":{\"_id\":\"1\"}}\n{\"doc\":{\"n\":2}}\n{\"update\":{\"_id\":\"1\"}}\n{\"doc\":{\"n\":2}}\n{\"update\":{\"_id\":\"missing\"}}\n{\"doc\":{\"n\":3}}\n{\"update\":{\"_id\":\"3\"}}\n{\"doc\":{\"title\":\"c\"},\"doc_as_upsert\":true}\n{\"delete\":{\"_id\":\"old\"}}\n{\"delete\":{\"_id\":\"never\"}}\n{\"index\":{\"_id\":\"4\"}}\n{\"extra\":1}\n{\"index\":{\"_id\":\"5\"}}\n{\"n\":\"abc\"}\n{\"index\":{\"_id\":\"1\"}}\n{\"title\":\"a2\"}\n",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 7,
+      "_source": {
+        "title": "a2"
+      },
+      "_version": 3,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_source": {
+        "title": "b"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/2",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "3",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 4,
+      "_source": {
+        "title": "c"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/3",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "old",
+      "_index": "{index}",
+      "found": false
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/old",
+    "status": 404
+  },
+  {
+    "body": {
+      "_id": "4",
+      "_index": "{index}",
+      "found": false
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/4",
+    "status": 404
+  }
+]

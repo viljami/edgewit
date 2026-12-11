@@ -79,12 +79,22 @@ impl Transcript {
     }
 }
 
-/// The body with `caused_by` removed from its error and `index_uuid` redacted (see the module docs).
+/// The body with `caused_by` removed from its error, and from each `_bulk` item's, and `index_uuid` redacted (see
+/// the module docs).
 fn normalize_error(mut body: Value) -> Value {
     if let Some(error) = body.get_mut("error") {
         normalize_cause(error);
         if let Some(Value::Array(causes)) = error.get_mut("root_cause") {
             causes.iter_mut().for_each(normalize_cause);
+        }
+    }
+    if let Some(Value::Array(items)) = body.get_mut("items") {
+        for item in items.iter_mut().filter_map(Value::as_object_mut) {
+            for result in item.values_mut() {
+                if let Some(error) = result.get_mut("error") {
+                    normalize_cause(error);
+                }
+            }
         }
     }
     body
