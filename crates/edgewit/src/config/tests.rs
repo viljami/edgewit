@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use rstest::{fixture, rstest};
 use tempfile::TempDir;
 
-use super::{Config, ConfigError, Level, load};
+use super::{Config, ConfigError, Level, line_column, load};
 
 fn env(vars: &[(&str, &str)]) -> Vec<(String, String)> {
     vars.iter()
@@ -257,4 +257,18 @@ fn t024_ac4_env_over_file_over_defaults_keeping_file_siblings(config_dir: TempDi
     assert_eq!(config.limits.max_body_bytes, 1000);
     assert_eq!(config.log.level, Level::Debug);
     assert_eq!(config.bind, "0.0.0.0:9200".parse().expect("socket address"));
+}
+
+/// A parse error's (line, column), 1-based; the column counts chars, so `é` (2 bytes) is one column (T-69).
+#[rstest]
+#[case::first_char("x", 0, (1, 1))]
+#[case::first_char_of_line_two("a = 1\nx", 6, (2, 1))]
+#[case::inside_line_two("a = 1\nbb = 2", 10, (2, 5))]
+#[case::after_multibyte_char("a = 1\nb = \"é\" !", 15, (2, 9))]
+fn line_column_counts_lines_and_chars(
+    #[case] text: &str,
+    #[case] offset: usize,
+    #[case] expected: (usize, usize),
+) {
+    assert_eq!(line_column(text, offset), expected);
 }

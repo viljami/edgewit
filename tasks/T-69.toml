@@ -54,7 +54,7 @@ when = "line_column(text, offset)"
 then = """returns exactly (a) (1, 1); (b) (2, 1); (c) (2, 5); (d) (2, 9).
 Each surviving mutant gives a different result: line start `i - 1` gives (b) 3, (c) 7, (d) 11; line start `i * 1` gives (b) 2, (c) 6, (d) 10;
 column `- 1` panics (debug overflow) in (a)/(b) and gives (c) 3, (d) 7; column `* 1` gives (a)/(b) 0, (c) 4, (d) 8. A byte-counting column would give (d) (2, 10)."""
-check = "cargo test -p edgewit --lib config::tests::t069_ac1_"
+check = "cargo test -p edgewit --lib config::tests::line_column_counts_lines_and_chars"
 already_holds = true # line_column is correct today; the tests only pin it
 
 [budget]
