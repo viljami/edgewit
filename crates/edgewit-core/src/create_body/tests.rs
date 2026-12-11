@@ -1,20 +1,46 @@
-//! The create body's `settings` and `aliases`: the three accepted forms and each refusal.
+//! The create body: `settings` in its three accepted forms, `mappings`, and each refusal.
 
 use rstest::rstest;
 
-use super::IndexSettings;
-use crate::error::ErrorKind;
+use super::CreateBody;
+use crate::{error::ErrorKind, mapping::Mappings, settings::IndexSettings};
 
 fn parsed(body: &str) -> IndexSettings {
-    IndexSettings::from_create_body(body.as_bytes()).expect("accepted body")
+    parsed_body(body).settings
+}
+
+fn parsed_body(body: &str) -> CreateBody {
+    CreateBody::parse(body.as_bytes()).expect("accepted body")
 }
 
 #[rstest]
 #[case::empty("")]
 #[case::empty_object("{}")]
 #[case::empty_aliases(r#"{"aliases":{}}"#)]
+#[case::empty_mappings(r#"{"mappings":{}}"#)]
 fn defaults(#[case] body: &str) {
-    assert_eq!(parsed(body), IndexSettings::default());
+    assert_eq!(parsed_body(body), CreateBody::default());
+}
+
+#[test]
+fn mappings_are_parsed() {
+    let body = r#"{"mappings":{"properties":{"lvl":{"type":"keyword"}}}}"#;
+    let expected = Mappings::parse(&serde_json::json!({"properties":{"lvl":{"type":"keyword"}}}));
+    assert_eq!(Ok(parsed_body(body).mappings), expected);
+}
+
+/// OpenSearch wraps the mapper's message; the message itself is the root cause.
+#[test]
+fn mapping_error_is_wrapped() {
+    let body = r#"{"mappings":{"properties":{"f":{"type":"nope"}}}}"#;
+    let err = CreateBody::parse(body.as_bytes()).expect_err("refused body");
+    assert_eq!(err.kind, ErrorKind::MapperParsingException);
+    let cause = "No handler for type [nope] declared on field [f]";
+    assert_eq!(
+        err.reason,
+        format!("Failed to parse mapping [_doc]: {cause}")
+    );
+    assert_eq!(err.root_cause.as_deref(), Some(cause));
 }
 
 #[rstest]
@@ -70,7 +96,7 @@ fn refresh_interval_is_stored() {
     "aliases are not supported by Edgewit"
 )]
 fn refused(#[case] body: &str, #[case] kind: ErrorKind, #[case] reason_prefix: &str) {
-    let err = IndexSettings::from_create_body(body.as_bytes()).expect_err("refused body");
+    let err = CreateBody::parse(body.as_bytes()).expect_err("refused body");
     assert_eq!(err.kind, kind, "{body}: {}", err.reason);
     assert!(
         err.reason.starts_with(reason_prefix),
