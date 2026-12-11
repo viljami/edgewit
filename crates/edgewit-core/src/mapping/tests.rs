@@ -58,8 +58,18 @@ fn object_holds_its_fields(#[case] field: Value) {
     "Root mapping definition has unsupported parameters:  [bogus : 1]"
 )]
 #[case::root_not_object(json!([]), "Root mapping definition must be an object")]
-#[case::dynamic_false(json!({"dynamic": false}), "Edgewit supports [dynamic] [strict] only, got [false]")]
-#[case::dynamic_other(json!({"dynamic": "maybe"}), "Edgewit supports [dynamic] [strict] only, got [maybe]")]
+#[case::dynamic_true(
+    json!({"dynamic": true}),
+    "dynamic [true] is not supported by Edgewit; use [strict] or [false]"
+)]
+#[case::dynamic_true_string(
+    json!({"dynamic": "true"}),
+    "dynamic [true] is not supported by Edgewit; use [strict] or [false]"
+)]
+#[case::dynamic_other(
+    json!({"dynamic": "maybe"}),
+    "Edgewit supports [dynamic] [strict] or [false], got [maybe]"
+)]
 #[case::unknown_parameter(
     json!({"properties": {"f": {"type": "keyword", "bogus": 1}}}),
     "unknown parameter [bogus] on mapper [f] of type [keyword]"
@@ -80,9 +90,21 @@ fn object_holds_its_fields(#[case] field: Value) {
     json!({"properties": {"f": {"type": "nope"}}}),
     "No handler for type [nope] declared on field [f]"
 )]
-#[case::unsupported_type_until_t54(
-    json!({"properties": {"f": {"type": "text"}}}),
-    "No handler for type [text] declared on field [f]"
+#[case::text_until_m8(
+    json!({"properties": {"msg": {"type": "text"}}}),
+    "type [text] on field [msg] is not supported by Edgewit yet"
+)]
+#[case::ip(
+    json!({"properties": {"addr": {"type": "ip"}}}),
+    "type [ip] on field [addr] is not supported by Edgewit"
+)]
+#[case::nested(
+    json!({"properties": {"n": {"type": "nested"}}}),
+    "type [nested] on field [n] is not supported by Edgewit"
+)]
+#[case::geo_point(
+    json!({"properties": {"g": {"type": "geo_point"}}}),
+    "type [geo_point] on field [g] is not supported by Edgewit"
 )]
 #[case::no_type(json!({"properties": {"f": {}}}), "No type specified for field [f]")]
 #[case::nested_field_error(
@@ -101,6 +123,15 @@ fn refused(#[case] value: Value, #[case] reason_prefix: &str) {
         "{value}: {}",
         err.reason
     );
+}
+
+#[rstest]
+#[case::boolean(json!(false))]
+#[case::string(json!("false"))]
+fn dynamic_false_is_stored_and_shown_as_a_string(#[case] dynamic: Value) {
+    let mappings = parsed(&json!({"dynamic": dynamic}));
+    assert_eq!(mappings.dynamic, Dynamic::False);
+    assert_eq!(mappings.render(), json!({"dynamic": "false"}));
 }
 
 #[test]

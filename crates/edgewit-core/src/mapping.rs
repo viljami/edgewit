@@ -8,6 +8,45 @@ use serde_json::{Map, Value, json};
 
 use crate::error::IndexError;
 
+/// OpenSearch 3.10's field types that Edgewit does not support (beyond `text`, which comes with M8).
+/// <https://docs.opensearch.org/3.10/field-types/supported-field-types/index/>
+const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
+    "alias",
+    "binary",
+    "completion",
+    "constant_keyword",
+    "date_nanos",
+    "date_range",
+    "derived",
+    "double_range",
+    "flat_object",
+    "float_range",
+    "geo_point",
+    "geo_shape",
+    "half_float",
+    "integer_range",
+    "ip",
+    "ip_range",
+    "join",
+    "knn_vector",
+    "long_range",
+    "match_only_text",
+    "nested",
+    "percolator",
+    "rank_feature",
+    "rank_features",
+    "scaled_float",
+    "search_as_you_type",
+    "semantic",
+    "sparse_vector",
+    "star_tree",
+    "token_count",
+    "unsigned_long",
+    "wildcard",
+    "xy_point",
+    "xy_shape",
+];
+
 /// Fields by name. Sorted, as OpenSearch shows them.
 pub type Properties = BTreeMap<String, FieldType>;
 
@@ -19,12 +58,16 @@ pub struct Mappings {
     pub properties: Properties,
 }
 
-/// What happens to a document field the mappings do not name. Spec §4's default is `strict`; T-54 adds `false`.
+/// What happens to a document field the mappings do not name (spec §4). `strict` is Edgewit's default; `true` is
+/// refused at creation, since Edgewit never infers types.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Dynamic {
+    /// A document with an unmapped field is rejected.
     #[default]
     Strict,
+    /// Unmapped fields are kept in `_source` but not indexed.
+    False,
 }
 
 impl Dynamic {
@@ -33,6 +76,7 @@ impl Dynamic {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Strict => "strict",
+            Self::False => "false",
         }
     }
 }
@@ -95,9 +139,9 @@ impl Mappings {
     ///
     /// # Errors
     ///
-    /// `mapper_parsing_exception` with OpenSearch's message for what OpenSearch refuses, and for what Edgewit does not
-    /// support yet (spec §4): any root key but `dynamic` and `properties`, a `dynamic` other than `strict`, an unknown
-    /// type, or a field parameter other than `type` (and `properties` on an object).
+    /// `mapper_parsing_exception`: with OpenSearch's message for a root key other than `dynamic` and `properties`, an
+    /// unknown type or a field parameter other than `type` (and `properties` on an object); with Edgewit's message
+    /// (spec §4) for `dynamic: true` and an OpenSearch type Edgewit does not support.
     pub fn parse(value: &Value) -> Result<Self, IndexError> {
         let root = value.as_object().ok_or_else(|| {
             IndexError::mapper_parsing("Root mapping definition must be an object")
@@ -132,17 +176,20 @@ impl Mappings {
     }
 }
 
-/// `dynamic` as a string or JSON value: only `strict` is accepted until T-54.
+/// `dynamic` as a string or a JSON boolean: `strict` or `false`. `true` gets Edgewit's own message (spec §4).
 fn parse_dynamic(value: &Value) -> Result<Dynamic, IndexError> {
     let text = value
         .as_str()
         .map_or_else(|| value.to_string(), str::to_owned);
-    if text == Dynamic::Strict.as_str() {
-        Ok(Dynamic::Strict)
-    } else {
-        Err(IndexError::mapper_parsing(format!(
-            "Edgewit supports [dynamic] [strict] only, got [{text}]"
-        )))
+    match text.as_str() {
+        "strict" => Ok(Dynamic::Strict),
+        "false" => Ok(Dynamic::False),
+        "true" => Err(IndexError::mapper_parsing(
+            "dynamic [true] is not supported by Edgewit; use [strict] or [false]",
+        )),
+        _ => Err(IndexError::mapper_parsing(format!(
+            "Edgewit supports [dynamic] [strict] or [false], got [{text}]"
+        ))),
     }
 }
 
@@ -176,11 +223,7 @@ fn parse_field(name: &str, value: &Value) -> Result<FieldType, IndexError> {
             let kind = kind
                 .as_str()
                 .map_or_else(|| kind.to_string(), str::to_owned);
-            FieldType::named(&kind).ok_or_else(|| {
-                IndexError::mapper_parsing(format!(
-                    "No handler for type [{kind}] declared on field [{name}]"
-                ))
-            })?
+            FieldType::named(&kind).ok_or_else(|| unsupported_type(&kind, name))?
         }
     };
     for (param, value) in params {
@@ -196,6 +239,19 @@ fn parse_field(name: &str, value: &Value) -> Result<FieldType, IndexError> {
         }
     }
     Ok(field)
+}
+
+/// The error for a type Edgewit does not map: its own message for an OpenSearch type it does not support (spec §4),
+/// OpenSearch's for a type that does not exist.
+fn unsupported_type(kind: &str, field: &str) -> IndexError {
+    let reason = if kind == "text" {
+        format!("type [{kind}] on field [{field}] is not supported by Edgewit yet")
+    } else if UNSUPPORTED_OPENSEARCH_TYPES.contains(&kind) {
+        format!("type [{kind}] on field [{field}] is not supported by Edgewit")
+    } else {
+        format!("No handler for type [{kind}] declared on field [{field}]")
+    };
+    IndexError::mapper_parsing(reason)
 }
 
 fn render_properties(properties: &Properties) -> Value {
