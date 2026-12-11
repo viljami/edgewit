@@ -37,7 +37,7 @@ impl Transcript {
         Value::Array(self.steps)
     }
 
-    /// Sends `method path` (with `{index}` replaced by the index name) and `body` byte for byte, as JSON when given.
+    /// Sends `method path` and `body` (with `{index}` replaced by the index name in both), as JSON when given.
     /// Records the step and returns the response body with the index name already redacted.
     pub async fn send(&mut self, method: &str, path: &str, body: Option<&str>) -> Value {
         let method = Method::from_bytes(method.as_bytes()).unwrap();
@@ -46,7 +46,7 @@ impl Transcript {
         if let Some(body) = body {
             request = request
                 .header("content-type", "application/json")
-                .body(body.to_owned());
+                .body(body.replace("{index}", &self.index));
         }
         let response = request.send().await.unwrap();
         let status = response.status().as_u16();
