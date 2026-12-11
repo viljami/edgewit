@@ -64,6 +64,14 @@ counts one primary shard per index.
 `crates/edgewit` adds `documents` (`_doc`, `_create`), `update` (`_update`) and `refresh` (`_refresh`). The router state
 is `AppState { engine }`; index handlers extract `Arc<Catalog>` from it, document handlers `Arc<Engine>`.
 
+## Bulk (M4, ADR 0007)
+
+`edgewit-core::bulk` parses NDJSON line by line (`Parser`, OpenSearch's request-level errors) and runs a batch of
+operations (`execute`), one `Shard::write_batch` per index: one WAL append and fsync per index and batch.
+`crates/edgewit` adds `bulk`, which reads the body frame by frame, writes each batch of 1000 operations or 4 MiB
+before reading on (backpressure), and renders `took`, `errors` and `items`. `crates/edgewit-bench` is the memory
+benchmark (spec §8a, `docs/benchmarks.md`); it is never shipped.
+
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `app()` router →
@@ -85,3 +93,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0004](adr/0004-openapi-and-docs-page.md) OpenAPI document and docs page
 - [0005](adr/0005-index-catalog.md) Index catalog: durable metadata, create-body model, index resolver
 - [0006](adr/0006-document-storage-wal-and-recovery.md) Document storage: tantivy and a WAL per index, refresh as commit, recovery
+- [0007](adr/0007-bulk-streaming-and-batches.md) `_bulk`: streamed NDJSON, batches with one fsync per index, the memory benchmark
