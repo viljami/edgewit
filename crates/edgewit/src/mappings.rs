@@ -36,7 +36,7 @@ pub async fn get(
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    reject_path(&Method::GET, uri.path())?;
+    reject_path(&Method::GET, uri.path(), &index)?;
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
     let indices = blocking(move || {
@@ -82,7 +82,7 @@ pub async fn put(
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    reject_path(&Method::PUT, uri.path())?;
+    reject_path(&Method::PUT, uri.path(), &index)?;
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
     let update = MappingUpdate::from_body(&body).map_err(OpenSearchError::from)?;

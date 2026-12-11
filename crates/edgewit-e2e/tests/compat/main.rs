@@ -13,6 +13,7 @@ mod response;
 mod cat;
 mod create_body;
 mod delete;
+mod encoded_names;
 mod health;
 mod indices;
 mod mapping_api;

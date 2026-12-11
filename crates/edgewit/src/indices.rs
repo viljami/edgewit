@@ -89,7 +89,7 @@ pub async fn get(
 ) -> Result<Response, Response> {
     let path = uri.path();
 
-    reject_path(&Method::GET, path)?;
+    reject_path(&Method::GET, path, &index)?;
 
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
@@ -131,7 +131,7 @@ pub async fn delete(
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    reject_path(&Method::DELETE, uri.path())?;
+    reject_path(&Method::DELETE, uri.path(), &index)?;
     params::check(&uri, &query, DELETE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     blocking(move || catalog.delete_resolved(&index)).await?;
@@ -161,7 +161,7 @@ pub async fn head(
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     let path = uri.path();
-    if reject_path(&Method::HEAD, path).is_err()
+    if reject_path(&Method::HEAD, path, &index).is_err()
         || (path.starts_with("/_") && index != "_all")
         || params::check(&uri, &query, &[]).is_err()
         || render::is_pretty(&query).is_err()
@@ -179,8 +179,11 @@ fn bodiless(status: StatusCode, content_type: &'static str) -> Response {
     (status, [(header::CONTENT_TYPE, content_type)]).into_response()
 }
 
-pub(crate) fn reject_path(method: &Method, path: &str) -> Result<(), Response> {
-    if path.contains('%') || path.contains('\'') || path.contains('"') {
+/// Answers OpenSearch's "no handler found" (echoing the raw path) when the index expression, as decoded from the
+/// path, holds a character no index name or expression can: a quote, a backslash or whitespace. Percent-encoded
+/// names are otherwise decoded like OpenSearch does (`/%C3%A9` is the index `é`, #108).
+pub(crate) fn reject_path(method: &Method, path: &str, index: &str) -> Result<(), Response> {
+    if index.contains(['"', '\'', '\\']) || index.contains(char::is_whitespace) {
         Err(error::no_handler_sync(
             method,
             &Uri::builder().path_and_query(path).build().unwrap(),
