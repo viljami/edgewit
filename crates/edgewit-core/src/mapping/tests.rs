@@ -1,0 +1,137 @@
+//! The mapping model: what `parse` accepts and refuses with OpenSearch's messages, and how `render` shows it.
+
+use rstest::rstest;
+use serde_json::{Value, json};
+
+use super::{Dynamic, FieldType, Mappings, Properties};
+use crate::error::ErrorKind;
+
+fn parsed(value: &Value) -> Mappings {
+    Mappings::parse(value).expect("accepted mappings")
+}
+
+fn fields(pairs: &[(&str, FieldType)]) -> Properties {
+    pairs
+        .iter()
+        .map(|(name, field)| ((*name).to_owned(), field.clone()))
+        .collect()
+}
+
+#[test]
+fn empty_is_strict_without_fields() {
+    assert_eq!(parsed(&json!({})), Mappings::default());
+    assert_eq!(Mappings::default().dynamic, Dynamic::Strict);
+}
+
+#[rstest]
+#[case::keyword("keyword", FieldType::Keyword)]
+#[case::long("long", FieldType::Long)]
+#[case::integer("integer", FieldType::Integer)]
+#[case::short("short", FieldType::Short)]
+#[case::byte("byte", FieldType::Byte)]
+#[case::double("double", FieldType::Double)]
+#[case::float("float", FieldType::Float)]
+#[case::boolean("boolean", FieldType::Boolean)]
+#[case::date("date", FieldType::Date)]
+#[case::object("object", FieldType::Object(Properties::new()))]
+fn each_type_round_trips_its_name(#[case] name: &str, #[case] expected: FieldType) {
+    let mappings = parsed(&json!({"properties": {"f": {"type": name}}}));
+    assert_eq!(mappings.properties, fields(&[("f", expected.clone())]));
+    assert_eq!(expected.name(), name);
+}
+
+#[rstest]
+#[case::explicit_object(json!({"type": "object", "properties": {"x": {"type": "long"}}}))]
+#[case::implicit_object(json!({"properties": {"x": {"type": "long"}}}))]
+fn object_holds_its_fields(#[case] field: Value) {
+    let mappings = parsed(&json!({"dynamic": "strict", "properties": {"o": field}}));
+    let inner = fields(&[("x", FieldType::Long)]);
+    assert_eq!(
+        mappings.properties,
+        fields(&[("o", FieldType::Object(inner))])
+    );
+}
+
+#[rstest]
+#[case::unknown_root_key(
+    json!({"bogus": 1}),
+    "Root mapping definition has unsupported parameters:  [bogus : 1]"
+)]
+#[case::root_not_object(json!([]), "Root mapping definition must be an object")]
+#[case::dynamic_false(json!({"dynamic": false}), "Edgewit supports [dynamic] [strict] only, got [false]")]
+#[case::dynamic_other(json!({"dynamic": "maybe"}), "Edgewit supports [dynamic] [strict] only, got [maybe]")]
+#[case::unknown_parameter(
+    json!({"properties": {"f": {"type": "keyword", "bogus": 1}}}),
+    "unknown parameter [bogus] on mapper [f] of type [keyword]"
+)]
+#[case::properties_on_leaf(
+    json!({"properties": {"f": {"type": "long", "properties": {}}}}),
+    "unknown parameter [properties] on mapper [f] of type [long]"
+)]
+#[case::dynamic_on_object(
+    json!({"properties": {"o": {"dynamic": "false", "properties": {}}}}),
+    "unknown parameter [dynamic] on mapper [o] of type [object]"
+)]
+#[case::date_format_until_t55(
+    json!({"properties": {"ts": {"type": "date", "format": "epoch_millis"}}}),
+    "unknown parameter [format] on mapper [ts] of type [date]"
+)]
+#[case::unknown_type(
+    json!({"properties": {"f": {"type": "nope"}}}),
+    "No handler for type [nope] declared on field [f]"
+)]
+#[case::unsupported_type_until_t54(
+    json!({"properties": {"f": {"type": "text"}}}),
+    "No handler for type [text] declared on field [f]"
+)]
+#[case::no_type(json!({"properties": {"f": {}}}), "No type specified for field [f]")]
+#[case::nested_field_error(
+    json!({"properties": {"o": {"properties": {"x": {"type": "nope"}}}}}),
+    "No handler for type [nope] declared on field [x]"
+)]
+#[case::field_not_object(
+    json!({"properties": {"f": "keyword"}}),
+    "Expected map for property [fields] on field [f]"
+)]
+fn refused(#[case] value: Value, #[case] reason_prefix: &str) {
+    let err = Mappings::parse(&value).expect_err("refused mappings");
+    assert_eq!(err.kind, ErrorKind::MapperParsingException, "{value}");
+    assert!(
+        err.reason.starts_with(reason_prefix),
+        "{value}: {}",
+        err.reason
+    );
+}
+
+#[test]
+fn render_shows_opensearch_get_shape() {
+    let value = json!({
+        "dynamic": "strict",
+        "properties": {
+            "lvl": {"type": "keyword"},
+            "o": {"type": "object", "properties": {"x": {"type": "keyword"}}},
+            "empty": {"type": "object"}
+        }
+    });
+    let expected = json!({
+        "dynamic": "strict",
+        "properties": {
+            "empty": {"type": "object"},
+            "lvl": {"type": "keyword"},
+            "o": {"properties": {"x": {"type": "keyword"}}}
+        }
+    });
+    assert_eq!(parsed(&value).render(), expected);
+}
+
+#[test]
+fn render_without_fields_shows_dynamic_only() {
+    assert_eq!(Mappings::default().render(), json!({"dynamic": "strict"}));
+}
+
+#[test]
+fn serde_round_trips_for_the_catalog() {
+    let mappings = parsed(&json!({"properties": {"o": {"properties": {"x": {"type": "date"}}}}}));
+    let stored = serde_json::to_string(&mappings).unwrap();
+    assert_eq!(serde_json::from_str::<Mappings>(&stored).unwrap(), mappings);
+}
