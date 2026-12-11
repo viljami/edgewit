@@ -11,7 +11,7 @@ use tokio::time::timeout;
 
 use edgewit_testkit_snapshot::redacting;
 
-use crate::{container::Container, index::quiet_cluster, response::get, root::authority};
+use crate::{container::Container, index::quiet_cluster, raw_http::authority, response::get};
 
 /// The exact health body of a single-node Edgewit (AC8). The shard counts are one per index (T-63), and other tests'
 /// indices come and go on the shared server, so they are redacted here and pinned by `cluster_health_counts_indices`

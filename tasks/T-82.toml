@@ -71,7 +71,7 @@ id = "AC3"
 given = "an in-test TCP listener on 127.0.0.1:0 that answers each case with fixed bytes: (a) `Content-Length: 5` and body `hello`, then a second response on the same connection; (b) `Transfer-Encoding: chunked` with chunks `hel` and `lo` (one chunk header carrying an extension `;x=1`); (c) no length header, body `hello`, then the peer closes"
 when = "the helper reads the response(s)"
 then = "(a) status and body `hello`, and the second response is read intact from the same connection; (b) body `hello` with the chunk framing removed; (c) body `hello` read up to EOF. Header names come back lowercased."
-check = "cargo test -p edgewit-e2e --test edgewit t082_ac3_"
+check = "cargo test -p edgewit-e2e --test edgewit raw_http_helper::reads_   # reads_each_body_framing and reads_two_responses_on_one_connection"
 already_holds = true
 
 [[acceptance]]
@@ -79,7 +79,7 @@ id = "AC4"
 given = "an in-test TCP listener that sends a response head with `Content-Length: 10`, then only 3 body bytes, and keeps the connection open without closing it"
 when = "the helper sends a request and reads the response"
 then = "the call panics within 12 s with a message containing `timed out` and the request line, instead of hanging (the test asserts the panic with `#[should_panic(expected = \"timed out\")]` or by catching the task's join error, and measures that it ended in under 12 s)"
-check = "cargo test -p edgewit-e2e --test edgewit t082_ac4_"
+check = "cargo test -p edgewit-e2e --test edgewit raw_http_helper::short_body_times_out_naming_the_request"
 already_holds = true
 
 [[acceptance]]

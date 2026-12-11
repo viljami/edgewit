@@ -7,11 +7,9 @@ use edgewit_e2e::base_url;
 use reqwest::{Method, Response, header};
 use rstest::rstest;
 use serde_json::{Value, json};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpStream;
 
+use crate::raw_http::send_raw;
 use crate::response::assert_json_content_type;
-use crate::root::authority;
 
 /// The spec §5 error body for `error_type` and `reason` with HTTP `status`.
 fn error_body(error_type: &str, reason: &str, status: u16) -> Value {
@@ -112,70 +110,6 @@ async fn t017_ac1_percent_encoded_uri_is_echoed_undecoded() {
         ),
     )
     .await;
-}
-
-/// A response read off a raw socket: status code, lowercased header lines and the body bytes as received.
-struct RawResponse {
-    status: u16,
-    headers: Vec<(String, String)>,
-    body: Vec<u8>,
-}
-
-impl RawResponse {
-    fn header(&self, name: &str) -> Option<&str> {
-        self.headers
-            .iter()
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value.as_str())
-    }
-
-    fn assert_json_content_type(&self) {
-        let content_type = self.header("content-type").unwrap_or_default();
-        assert!(
-            content_type.starts_with("application/json"),
-            "Content-Type was {content_type:?}"
-        );
-    }
-}
-
-/// Sends `request_line` byte for byte, bypassing reqwest: the url crate would percent-encode `"` and turn `\`
-/// into `/`, so the server would never see the raw bytes under test.
-async fn send_raw(request_line: &str) -> RawResponse {
-    let authority = authority();
-    let mut stream = TcpStream::connect(&authority).await.unwrap();
-    let request = format!("{request_line}\r\nHost: {authority}\r\nConnection: close\r\n\r\n");
-    stream.write_all(request.as_bytes()).await.unwrap();
-    let mut raw = Vec::new();
-    stream.read_to_end(&mut raw).await.unwrap();
-    parse_raw_response(&raw)
-}
-
-fn parse_raw_response(raw: &[u8]) -> RawResponse {
-    let split = raw
-        .windows(4)
-        .position(|window| window == b"\r\n\r\n")
-        .unwrap_or_else(|| {
-            panic!(
-                "no complete response head in {:?}",
-                String::from_utf8_lossy(raw)
-            )
-        });
-    let head = std::str::from_utf8(&raw[..split]).unwrap();
-    let mut lines = head.split("\r\n");
-    let status = lines
-        .next()
-        .and_then(|status_line| status_line.split(' ').nth(1))
-        .and_then(|code| code.parse().ok())
-        .unwrap_or_else(|| panic!("bad status line in {head:?}"));
-    let headers = lines
-        .filter_map(|line| line.split_once(':'))
-        .map(|(key, value)| (key.trim().to_ascii_lowercase(), value.trim().to_owned()))
-        .collect();
-    RawResponse {
-        status,
-        headers,
-        body: raw[split + 4..].to_vec(),
-    }
 }
 
 #[tokio::test]

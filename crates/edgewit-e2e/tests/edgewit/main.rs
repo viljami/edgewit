@@ -4,6 +4,8 @@
 
 #[path = "../common/index.rs"]
 mod index;
+#[path = "../common/raw_http.rs"]
+mod raw_http;
 #[path = "../common/rejection.rs"]
 mod rejection;
 #[path = "../common/response.rs"]
@@ -20,5 +22,6 @@ mod indices;
 mod mappings;
 mod openapi;
 mod params;
+mod raw_http_helper;
 mod root;
 mod shutdown;
