@@ -6,6 +6,7 @@ pub mod health;
 pub mod indices;
 pub mod info;
 pub mod logging;
+pub mod mappings;
 pub mod openapi;
 pub mod params;
 pub mod render;
@@ -56,6 +57,10 @@ fn documented_routes() -> OpenApiRouter<Arc<Catalog>> {
                 indices::create,
                 indices::delete
             ),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::PUT],
+            routes!(mappings::get, mappings::put),
         ))
         .routes(documented(&[Method::GET], routes!(openapi::document)))
         .routes(documented(&[Method::GET], routes!(openapi::docs)))

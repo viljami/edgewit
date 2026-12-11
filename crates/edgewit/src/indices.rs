@@ -179,7 +179,7 @@ fn bodiless(status: StatusCode, content_type: &'static str) -> Response {
     (status, [(header::CONTENT_TYPE, content_type)]).into_response()
 }
 
-fn reject_path(method: &Method, path: &str) -> Result<(), Response> {
+pub(crate) fn reject_path(method: &Method, path: &str) -> Result<(), Response> {
     if path.contains('%') || path.contains('\'') || path.contains('"') {
         Err(error::no_handler_sync(
             method,
@@ -192,7 +192,7 @@ fn reject_path(method: &Method, path: &str) -> Result<(), Response> {
 }
 
 /// Runs a catalog call off the runtime threads, since a change holds the catalog lock through an fsync (ADR 0005).
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     call: impl FnOnce() -> Result<T, IndexError> + Send + 'static,
 ) -> Result<T, OpenSearchError> {
     match tokio::task::spawn_blocking(call).await {

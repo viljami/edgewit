@@ -161,6 +161,29 @@ impl Catalog {
         self.replace(&mut indices, next)
     }
 
+    /// Resolves `expr` like [`Catalog::resolve`] and applies `change` to every result in one commit, or to none of
+    /// them, under one lock. Returns the changed names.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Catalog::resolve`], the first error `change` returns, or `i_o_exception`; nothing is changed.
+    pub fn update_resolved(
+        &self,
+        expr: &str,
+        change: impl Fn(&mut IndexMeta) -> Result<(), IndexError>,
+    ) -> Result<Vec<String>, IndexError> {
+        let mut indices = self.lock();
+        let names = resolve_in(&indices, expr)?;
+        let mut next = indices.clone();
+        for name in &names {
+            if let Some(meta) = next.get_mut(name) {
+                change(meta)?;
+            }
+        }
+        self.replace(&mut indices, next)?;
+        Ok(names)
+    }
+
     /// Applies `change` to every named index in one commit, or to none of them.
     ///
     /// # Errors

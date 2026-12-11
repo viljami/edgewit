@@ -16,5 +16,6 @@ mod create_body;
 mod delete;
 mod health;
 mod indices;
+mod mapping_api;
 mod mappings;
 mod root;

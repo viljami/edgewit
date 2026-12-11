@@ -70,6 +70,59 @@ pub struct Mappings {
     pub properties: Properties,
 }
 
+/// A mapping body as `PUT /{index}/_mapping` reads it: like a create body's `mappings`, but an absent `dynamic`
+/// leaves the index's own unchanged. Applied with [`Mappings::merge`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MappingUpdate {
+    pub dynamic: Option<Dynamic>,
+    pub properties: Properties,
+}
+
+impl MappingUpdate {
+    /// Parses a `PUT /{index}/_mapping` request body.
+    ///
+    /// # Errors
+    ///
+    /// `parse_exception` for an empty body or invalid JSON, then those of [`MappingUpdate::parse`].
+    pub fn from_body(body: &[u8]) -> Result<Self, IndexError> {
+        if body.iter().all(u8::is_ascii_whitespace) {
+            return Err(IndexError::parse("request body is required"));
+        }
+        let value: Value = serde_json::from_slice(body)
+            .map_err(|err| IndexError::parse(format!("Failed to parse content to map: {err}")))?;
+        Self::parse(&value)
+    }
+
+    /// Parses a mapping body with the create-index rules.
+    ///
+    /// # Errors
+    ///
+    /// `mapper_parsing_exception`: with OpenSearch's message for a root key other than `dynamic` and `properties`, an
+    /// unknown type or a field parameter other than `type` (and `properties` on an object); with Edgewit's message
+    /// (spec §4) for `dynamic: true` and an OpenSearch type Edgewit does not support.
+    pub fn parse(value: &Value) -> Result<Self, IndexError> {
+        let root = value.as_object().ok_or_else(|| {
+            IndexError::mapper_parsing("Root mapping definition must be an object")
+        })?;
+        let mut update = Self::default();
+        let mut unsupported = Vec::new();
+        for (key, value) in root {
+            match key.as_str() {
+                "dynamic" => update.dynamic = Some(parse_dynamic(value)?),
+                "properties" => update.properties = parse_properties(value)?,
+                _ => unsupported.push(format!("{key} : {value}")),
+            }
+        }
+        if !unsupported.is_empty() {
+            return Err(IndexError::mapper_parsing(format!(
+                "Root mapping definition has unsupported parameters:  [{}]",
+                unsupported.join("] [")
+            )));
+        }
+        Ok(update)
+    }
+}
+
 /// What happens to a document field the mappings do not name (spec §4). `strict` is Edgewit's default; `true` is
 /// refused at creation, since Edgewit never infers types.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -147,33 +200,17 @@ impl FieldType {
 }
 
 impl Mappings {
-    /// Parses the create body's `mappings` value.
+    /// Parses the create body's `mappings` value; an absent `dynamic` is Edgewit's default, `strict`.
     ///
     /// # Errors
     ///
-    /// `mapper_parsing_exception`: with OpenSearch's message for a root key other than `dynamic` and `properties`, an
-    /// unknown type or a field parameter other than `type` (and `properties` on an object); with Edgewit's message
-    /// (spec §4) for `dynamic: true` and an OpenSearch type Edgewit does not support.
+    /// Those of [`MappingUpdate::parse`].
     pub fn parse(value: &Value) -> Result<Self, IndexError> {
-        let root = value.as_object().ok_or_else(|| {
-            IndexError::mapper_parsing("Root mapping definition must be an object")
-        })?;
-        let mut mappings = Self::default();
-        let mut unsupported = Vec::new();
-        for (key, value) in root {
-            match key.as_str() {
-                "dynamic" => mappings.dynamic = parse_dynamic(value)?,
-                "properties" => mappings.properties = parse_properties(value)?,
-                _ => unsupported.push(format!("{key} : {value}")),
-            }
-        }
-        if !unsupported.is_empty() {
-            return Err(IndexError::mapper_parsing(format!(
-                "Root mapping definition has unsupported parameters:  [{}]",
-                unsupported.join("] [")
-            )));
-        }
-        Ok(mappings)
+        let update = MappingUpdate::parse(value)?;
+        Ok(Self {
+            dynamic: update.dynamic.unwrap_or_default(),
+            properties: update.properties,
+        })
     }
 
     /// The mappings as OpenSearch's `GET /{index}` shows them: `dynamic` as a string and always present, `properties`
@@ -339,5 +376,6 @@ fn render_properties(properties: &Properties) -> Value {
     fields.into()
 }
 
+mod merge;
 #[cfg(test)]
 mod tests;

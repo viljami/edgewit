@@ -44,7 +44,7 @@ id = "AC13"
 given = "index {name} created with mappings {\"properties\":{\"lvl\":{\"type\":\"keyword\"},\"ts\":{\"type\":\"date\"},\"o\":{\"properties\":{\"x\":{\"type\":\"long\"}}}}} and number_of_replicas 0"
 when = '''PUT /{name}/_mapping with {"properties":{"host":{"type":"keyword"},"o":{"properties":{"y":{"type":"boolean"}}}}}; then GET /{name}/_mapping'''
 then = '''PUT 200 {"acknowledged":true}; GET 200 {"{name}":{"mappings":{...}}} whose properties deep-equal lvl keyword, ts date, host keyword, o.properties {x long, y boolean}'''
-check = "cargo test -p edgewit-e2e --test compat t040_ac13_   # with make e2e AND make oracle"
+check = "cargo test -p edgewit-e2e --test compat mapping_api::put_mapping_adds_fields_at_any_depth   # with make e2e AND make oracle"
 
 [[acceptance]]
 id = "AC14"
@@ -57,7 +57,7 @@ then = '''(a) 400 illegal_argument_exception, reason "mapper [lvl] cannot be cha
 (f) 400 illegal_argument_exception, reason "can't merge a non object mapping [o] with an object mapping";
 (g) 400 illegal_argument_exception, reason "can't merge a non object mapping [lvl] with an object mapping".
 After (a)–(c), (f) and (g) the mapping is unchanged'''
-check = "cargo test -p edgewit-e2e --test compat t040_ac14_   # with make e2e AND make oracle"
+check = "cargo test -p edgewit-e2e --test compat mapping_api::put_mapping_   # selects rejects_conflicts and accepts_identical_fields_and_dynamic; with make e2e AND make oracle"
 
 [[acceptance]]
 id = "AC15"
@@ -65,7 +65,7 @@ given = "indices {p}-a and {p}-b exist with different mappings; {p}-missing does
 when = '''GET /{p}-*/_mapping ; GET /{p}-a,{p}-b/_mapping ; GET /{p}-zzz*/_mapping ; GET /{p}-missing/_mapping ; PUT /{p}-*/_mapping {"properties":{"z":{"type":"short"}}} ; PUT /{p}-missing/_mapping with the same body'''
 then = '''200 with exactly keys {p}-a, {p}-b, each {"mappings":{...}} ; same ; 200 {} ; 404 index_not_found_exception ;
 200 acknowledged, and both indices now have z short ; 404 index_not_found_exception'''
-check = "cargo test -p edgewit-e2e --test compat t040_ac15_   # with make e2e AND make oracle"
+check = "cargo test -p edgewit-e2e --test compat mapping_api::mapping_resolves_lists_and_wildcards   # with make e2e AND make oracle"
 
 [[acceptance]]
 id = "AC16"
@@ -74,7 +74,7 @@ when = '''GET /{name}/_mapping ; PUT /{name}/_mapping {"dynamic":true} ; PUT /{n
 then = '''mappings.dynamic = "strict" ; 400 mapper_parsing_exception "dynamic [true] is not supported by Edgewit; use [strict] or [false]" ;
 400 mapper_parsing_exception "type [text] on field [m] is not supported by Edgewit yet" ;
 400 mapper_parsing_exception, root_cause[0].reason "unknown parameter [index] on mapper [q] of type [keyword]"; the mapping is unchanged after the three 400s'''
-check = "cargo test -p edgewit-e2e --test edgewit t040_ac16_"
+check = "cargo test -p edgewit-e2e --test edgewit mappings::put_mapping_rejects_unsupported_mapping"
 
 [budget]
 max_builder_iterations = 4

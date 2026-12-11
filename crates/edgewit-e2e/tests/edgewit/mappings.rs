@@ -97,3 +97,64 @@ async fn get_shows_date_format_unless_default() {
         json!({"type": "date", "format": "epoch_second"})
     );
 }
+
+/// `PUT /{index}/_mapping` refuses what `PUT /{index}` refuses, with the same messages, and changes nothing.
+#[tokio::test]
+async fn put_mapping_rejects_unsupported_mapping() {
+    let name = unique_name("mapping-put-unsupported");
+    assert_eq!(put_index(&name, None).await.status(), StatusCode::OK);
+    let mapping_url = format!("{}/{name}/_mapping", edgewit_e2e::base_url());
+    let before: Value = reqwest::get(&mapping_url)
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let cases = [
+        (
+            json!({"dynamic": true}),
+            "dynamic [true] is not supported by Edgewit; use [strict] or [false]",
+        ),
+        (
+            json!({"properties": {"m": {"type": "text"}}}),
+            "type [text] on field [m] is not supported by Edgewit yet",
+        ),
+        (
+            json!({"properties": {"q": {"type": "keyword", "index": false}}}),
+            "unknown parameter [index] on mapper [q] of type [keyword]",
+        ),
+    ];
+
+    let mut answers = Vec::new();
+    for (update, _) in &cases {
+        let response = reqwest::Client::new()
+            .put(&mapping_url)
+            .json(update)
+            .send()
+            .await
+            .unwrap();
+        let status = response.status();
+        answers.push((status, response.json::<Value>().await.unwrap()));
+    }
+    let after: Value = reqwest::get(&mapping_url)
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+
+    delete_index_quietly(&name).await;
+    assert_eq!(before[&name]["mappings"]["dynamic"], "strict", "{before}");
+    for ((status, body), (update, reason)) in answers.iter().zip(&cases) {
+        assert_eq!(*status, StatusCode::BAD_REQUEST, "{update}: {body}");
+        assert_eq!(
+            body["error"]["root_cause"][0]["type"],
+            "mapper_parsing_exception"
+        );
+        assert_eq!(
+            body["error"]["root_cause"][0]["reason"], *reason,
+            "{update}"
+        );
+    }
+    assert_eq!(after, before);
+}

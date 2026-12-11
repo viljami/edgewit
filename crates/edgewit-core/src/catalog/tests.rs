@@ -126,3 +126,33 @@ fn delete_resolved_glob_matching_nothing_is_not_an_error(catalog_with_a_b_c: (Te
     );
     assert_eq!(catalog.resolve("*").unwrap(), ["a", "b", "c"]);
 }
+
+#[rstest]
+fn update_resolved_changes_every_match_or_none(catalog_with_a_b_c: (TempDir, Catalog)) {
+    let (dir, catalog) = catalog_with_a_b_c;
+
+    let changed = catalog
+        .update_resolved("a,b", |meta| {
+            meta.settings.number_of_replicas = 0;
+            Ok(())
+        })
+        .expect("update");
+    let refused = catalog.update_resolved("*", |meta| {
+        meta.settings.number_of_replicas = 1;
+        if meta.name == "c" {
+            Err(crate::error::IndexError::illegal_argument("refused"))
+        } else {
+            Ok(())
+        }
+    });
+
+    assert_eq!(changed, ["a", "b"]);
+    assert_eq!(refused.expect_err("c refuses").reason, "refused");
+    let reopened = Catalog::open(dir.path()).expect("reopen");
+    let replicas: Vec<u8> = reopened
+        .list()
+        .iter()
+        .map(|meta| meta.settings.number_of_replicas)
+        .collect();
+    assert_eq!(replicas, [0, 0, 1]);
+}
