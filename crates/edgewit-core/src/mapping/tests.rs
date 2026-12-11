@@ -32,7 +32,7 @@ fn empty_is_strict_without_fields() {
 #[case::double("double", FieldType::Double)]
 #[case::float("float", FieldType::Float)]
 #[case::boolean("boolean", FieldType::Boolean)]
-#[case::date("date", FieldType::Date)]
+#[case::date("date", FieldType::Date(None))]
 #[case::object("object", FieldType::Object(Properties::new()))]
 fn each_type_round_trips_its_name(#[case] name: &str, #[case] expected: FieldType) {
     let mappings = parsed(&json!({"properties": {"f": {"type": name}}}));
@@ -82,9 +82,17 @@ fn object_holds_its_fields(#[case] field: Value) {
     json!({"properties": {"o": {"dynamic": "false", "properties": {}}}}),
     "unknown parameter [dynamic] on mapper [o] of type [object]"
 )]
-#[case::date_format_until_t55(
-    json!({"properties": {"ts": {"type": "date", "format": "epoch_millis"}}}),
-    "unknown parameter [format] on mapper [ts] of type [date]"
+#[case::custom_date_format(
+    json!({"properties": {"d": {"type": "date", "format": "yyyy-MM-dd"}}}),
+    "date format [yyyy-MM-dd] on field [d] is not supported by Edgewit"
+)]
+#[case::custom_part_of_date_format(
+    json!({"properties": {"d": {"type": "date", "format": "epoch_millis||yyyy"}}}),
+    "date format [epoch_millis||yyyy] on field [d] is not supported by Edgewit"
+)]
+#[case::format_on_keyword(
+    json!({"properties": {"k": {"type": "keyword", "format": "epoch_millis"}}}),
+    "unknown parameter [format] on mapper [k] of type [keyword]"
 )]
 #[case::unknown_type(
     json!({"properties": {"f": {"type": "nope"}}}),
@@ -153,6 +161,24 @@ fn render_shows_opensearch_get_shape() {
         }
     });
     assert_eq!(parsed(&value).render(), expected);
+}
+
+#[rstest]
+#[case::default_spelled_out("strict_date_optional_time||epoch_millis", None)]
+#[case::single("epoch_second", Some("epoch_second"))]
+#[case::joined(
+    "strict_date_time||date_optional_time||epoch_second",
+    Some("strict_date_time||date_optional_time||epoch_second")
+)]
+fn date_format_is_kept_unless_default(#[case] format: &str, #[case] stored: Option<&str>) {
+    let mappings = parsed(&json!({"properties": {"t": {"type": "date", "format": format}}}));
+    let expected = FieldType::Date(stored.map(str::to_owned));
+    assert_eq!(mappings.properties, fields(&[("t", expected)]));
+    let shown = stored.map_or_else(
+        || json!({"type": "date"}),
+        |format| json!({"type": "date", "format": format}),
+    );
+    assert_eq!(mappings.render()["properties"]["t"], shown);
 }
 
 #[test]

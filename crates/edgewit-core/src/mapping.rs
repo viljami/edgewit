@@ -47,6 +47,18 @@ const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
     "xy_shape",
 ];
 
+/// OpenSearch's date format when a date field gives none; GET does not show it.
+pub const DEFAULT_DATE_FORMAT: &str = "strict_date_optional_time||epoch_millis";
+
+/// The built-in date formats Edgewit accepts in `format`, joined with `||` (spec §4).
+const DATE_FORMATS: [&str; 5] = [
+    "strict_date_optional_time",
+    "date_optional_time",
+    "strict_date_time",
+    "epoch_millis",
+    "epoch_second",
+];
+
 /// Fields by name. Sorted, as OpenSearch shows them.
 pub type Properties = BTreeMap<String, FieldType>;
 
@@ -93,43 +105,43 @@ pub enum FieldType {
     Double,
     Float,
     Boolean,
-    Date,
+    /// The `format`, or `None` for OpenSearch's default [`DEFAULT_DATE_FORMAT`].
+    Date(Option<String>),
     Object(Properties),
 }
 
 impl FieldType {
-    /// The leaf types by their OpenSearch name; `object` is not a leaf.
-    const LEAVES: [(&'static str, Self); 9] = [
-        ("keyword", Self::Keyword),
-        ("long", Self::Long),
-        ("integer", Self::Integer),
-        ("short", Self::Short),
-        ("byte", Self::Byte),
-        ("double", Self::Double),
-        ("float", Self::Float),
-        ("boolean", Self::Boolean),
-        ("date", Self::Date),
-    ];
-
-    /// The type OpenSearch spells `name`; an object starts without fields.
+    /// The type OpenSearch spells `name`; a date starts with the default format, an object without fields.
     fn named(name: &str) -> Option<Self> {
-        if name == "object" {
-            return Some(Self::Object(Properties::new()));
-        }
-        Self::LEAVES
-            .iter()
-            .find_map(|(leaf, of)| (*leaf == name).then(|| of.clone()))
+        Some(match name {
+            "keyword" => Self::Keyword,
+            "long" => Self::Long,
+            "integer" => Self::Integer,
+            "short" => Self::Short,
+            "byte" => Self::Byte,
+            "double" => Self::Double,
+            "float" => Self::Float,
+            "boolean" => Self::Boolean,
+            "date" => Self::Date(None),
+            "object" => Self::Object(Properties::new()),
+            _ => return None,
+        })
     }
 
     /// The type name as OpenSearch spells it.
     #[must_use]
     pub fn name(&self) -> &'static str {
         match self {
+            Self::Keyword => "keyword",
+            Self::Long => "long",
+            Self::Integer => "integer",
+            Self::Short => "short",
+            Self::Byte => "byte",
+            Self::Double => "double",
+            Self::Float => "float",
+            Self::Boolean => "boolean",
+            Self::Date(_) => "date",
             Self::Object(_) => "object",
-            leaf => Self::LEAVES
-                .iter()
-                .find_map(|(name, of)| (of == leaf).then_some(*name))
-                .unwrap_or_default(),
         }
     }
 }
@@ -230,6 +242,7 @@ fn parse_field(name: &str, value: &Value) -> Result<FieldType, IndexError> {
         match (param.as_str(), &mut field) {
             ("type", _) => {}
             ("properties", FieldType::Object(properties)) => *properties = parse_properties(value)?,
+            ("format", FieldType::Date(format)) => *format = parse_date_format(name, value)?,
             _ => {
                 return Err(IndexError::mapper_parsing(format!(
                     "unknown parameter [{param}] on mapper [{name}] of type [{}]",
@@ -239,6 +252,19 @@ fn parse_field(name: &str, value: &Value) -> Result<FieldType, IndexError> {
         }
     }
     Ok(field)
+}
+
+/// A date `format`: built-in names joined with `||`. The default is stored as `None`, so GET leaves it out.
+fn parse_date_format(field: &str, value: &Value) -> Result<Option<String>, IndexError> {
+    let format = value
+        .as_str()
+        .map_or_else(|| value.to_string(), str::to_owned);
+    if !format.split("||").all(|part| DATE_FORMATS.contains(&part)) {
+        return Err(IndexError::mapper_parsing(format!(
+            "date format [{format}] on field [{field}] is not supported by Edgewit"
+        )));
+    }
+    Ok((format != DEFAULT_DATE_FORMAT).then_some(format))
 }
 
 /// The error for a type Edgewit does not map: its own message for an OpenSearch type it does not support (spec §4),
@@ -261,6 +287,7 @@ fn render_properties(properties: &Properties) -> Value {
             let shown = match field {
                 FieldType::Object(inner) if inner.is_empty() => json!({ "type": "object" }),
                 FieldType::Object(inner) => json!({ "properties": render_properties(inner) }),
+                FieldType::Date(Some(format)) => json!({ "type": "date", "format": format }),
                 leaf => json!({ "type": leaf.name() }),
             };
             (name.clone(), shown)

@@ -47,6 +47,10 @@ async fn create_rejects_dynamic_on_object_field() {
     r#"{"mappings":{"properties":{"addr":{"type":"geo_point"}}}}"#,
     "type [geo_point] on field [addr] is not supported by Edgewit"
 )]
+#[case::custom_date_format(
+    r#"{"mappings":{"properties":{"d":{"type":"date","format":"yyyy-MM-dd"}}}}"#,
+    "date format [yyyy-MM-dd] on field [d] is not supported by Edgewit"
+)]
 #[tokio::test]
 async fn create_rejects_unsupported_mapping(#[case] body: &str, #[case] reason: &str) {
     let root_cause = refused_create_root_cause("mapping-unsupported", body).await;
@@ -67,4 +71,29 @@ async fn create_accepts_dynamic_false() {
     delete_index_quietly(&name).await;
     assert_eq!(status, StatusCode::OK, "{acknowledgement}");
     assert_eq!(index["mappings"]["dynamic"], "false", "{index}");
+}
+
+/// OpenSearch hides a format equal to its default (`strict_date_optional_time||epoch_millis`) and shows any other.
+#[tokio::test]
+async fn get_shows_date_format_unless_default() {
+    let name = unique_name("date-format");
+    let body = json!({"mappings": {"properties": {
+        "t": {"type": "date", "format": "strict_date_optional_time||epoch_millis"},
+        "u": {"type": "date", "format": "epoch_second"}
+    }}});
+
+    let response = put_index(&name, Some(&body)).await;
+    let status = response.status();
+    let index = get_index(&name).await;
+
+    delete_index_quietly(&name).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        index["mappings"]["properties"]["t"],
+        json!({"type": "date"})
+    );
+    assert_eq!(
+        index["mappings"]["properties"]["u"],
+        json!({"type": "date", "format": "epoch_second"})
+    );
 }

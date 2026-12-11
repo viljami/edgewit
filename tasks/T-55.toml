@@ -34,14 +34,14 @@ id = "AC5"
 given = "the Edgewit container is running (case (e))"
 when = '''PUT /{name} with {"mappings":{"properties":{"d":{"type":"date","format":"yyyy-MM-dd"}}}}'''
 then = '''400, structured shape, index not created: mapper_parsing_exception, "date format [yyyy-MM-dd] on field [d] is not supported by Edgewit"'''
-check = "cargo test -p edgewit-e2e --test edgewit t040_ac5_"
+check = "cargo test -p edgewit-e2e --test edgewit mappings::create_rejects_unsupported_mapping::case_6_custom_date_format"
 
 [[acceptance]]
 id = "AC6"
 given = "the Edgewit container is running (case (d))"
 when = '''PUT /{name} with {"mappings":{"properties":{"t":{"type":"date","format":"strict_date_optional_time||epoch_millis"},"u":{"type":"date","format":"epoch_second"}}}}'''
 then = '''200 acknowledged. GET /{name}: t is exactly {"type":"date"} (a format equal to the default is not shown, as in OpenSearch) and u is {"type":"date","format":"epoch_second"}'''
-check = "cargo test -p edgewit-e2e --test edgewit t040_ac6_"
+check = "cargo test -p edgewit-e2e --test edgewit mappings::get_shows_date_format_unless_default"
 
 [budget]
 max_builder_iterations = 3
