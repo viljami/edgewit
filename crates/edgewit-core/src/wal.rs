@@ -115,6 +115,23 @@ impl Wal {
     }
 }
 
+/// Whether the WAL in `dir` holds anything to read: a segment that is not empty. A missing `dir` holds nothing.
+///
+/// # Errors
+///
+/// Any I/O failure but a missing `dir`.
+pub fn has_records(dir: &Path) -> io::Result<bool> {
+    if !dir.exists() {
+        return Ok(false);
+    }
+    for generation in generations(dir)? {
+        if fs::metadata(segment_path(dir, generation))?.len() > 0 {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 fn encode(record: &Record, out: &mut Vec<u8>) -> io::Result<()> {
     let payload = serde_json::to_vec(record).map_err(io::Error::other)?;
     let len = u32::try_from(payload.len()).map_err(io::Error::other)?;

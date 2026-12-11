@@ -1,5 +1,8 @@
 //! The tantivy index of one index (ADR 0006): a fixed schema of `_id`, `_source`, `_version` and `_seq_no`, and
 //! commits whose payload records the next `_seq_no`, so recovery knows which WAL records the commit covers.
+//!
+//! The writer exists only between the first write after a commit and that commit: a tantivy writer holds an
+//! indexing thread and a merge pool, too much to keep for every idle index.
 
 use std::{io, path::Path};
 
@@ -28,7 +31,10 @@ struct Payload {
 
 pub struct Store {
     index: Index,
-    writer: IndexWriter,
+    /// `None` until the first write after a commit.
+    writer: Option<IndexWriter>,
+    /// The writer's memory budget in bytes.
+    memory: usize,
     reader: IndexReader,
     id: Field,
     source: Field,
@@ -37,7 +43,7 @@ pub struct Store {
 }
 
 impl Store {
-    /// Opens the tantivy index in `dir`, creating it if missing, with a writer of `memory` bytes and one thread.
+    /// Opens the tantivy index in `dir`, creating it if missing. Writes get a writer of `memory` bytes and one thread.
     /// Returns it with the next `_seq_no` its last commit recorded (0 without a commit).
     ///
     /// # Errors
@@ -52,9 +58,6 @@ impl Store {
         let seq_no = schema.add_u64_field("_seq_no", STORED);
         let directory = MmapDirectory::open(dir).map_err(io::Error::other)?;
         let index = Index::open_or_create(directory, schema.build()).map_err(io::Error::other)?;
-        let writer = index
-            .writer_with_num_threads(1, memory)
-            .map_err(io::Error::other)?;
         let reader = index
             .reader_builder()
             .reload_policy(ReloadPolicy::Manual)
@@ -71,7 +74,8 @@ impl Store {
         };
         let store = Self {
             index,
-            writer,
+            writer: None,
+            memory,
             reader,
             id,
             source,
@@ -120,34 +124,66 @@ impl Store {
     ///
     /// Any tantivy failure.
     pub fn put(&mut self, id: &str, doc: &StoredDoc) -> io::Result<()> {
-        self.writer.delete_term(self.term(id));
         let mut document = TantivyDocument::new();
         document.add_text(self.id, id);
         document.add_bytes(self.source, doc.source.as_bytes());
         document.add_u64(self.version, doc.version);
         document.add_u64(self.seq_no, doc.seq_no);
-        self.writer
+        let term = self.term(id);
+        let writer = self.writer()?;
+        writer.delete_term(term);
+        writer
             .add_document(document)
             .map(drop)
             .map_err(io::Error::other)
     }
 
     /// Removes document `id` in the next commit.
-    pub fn remove(&mut self, id: &str) {
-        self.writer.delete_term(self.term(id));
+    ///
+    /// # Errors
+    ///
+    /// When the writer cannot be created.
+    pub fn remove(&mut self, id: &str) -> io::Result<()> {
+        let term = self.term(id);
+        self.writer()?.delete_term(term);
+        Ok(())
     }
 
-    /// Commits (tantivy fsyncs it) with `next_seq_no` as the payload, then makes the commit visible to lookups.
+    /// Commits the writes since the last commit (tantivy fsyncs it) with `next_seq_no` as the payload, makes them
+    /// visible to lookups and closes the writer. Without writes since the last commit it does nothing.
     ///
     /// # Errors
     ///
     /// Any tantivy failure.
     pub fn commit(&mut self, next_seq_no: u64) -> io::Result<()> {
+        let Some(mut writer) = self.writer.take() else {
+            return Ok(());
+        };
         let payload = serde_json::to_string(&Payload { next_seq_no }).map_err(io::Error::other)?;
-        let mut prepared = self.writer.prepare_commit().map_err(io::Error::other)?;
+        let mut prepared = writer.prepare_commit().map_err(io::Error::other)?;
         prepared.set_payload(&payload);
         prepared.commit().map_err(io::Error::other)?;
+        writer.wait_merging_threads().map_err(io::Error::other)?;
         self.reader.reload().map_err(io::Error::other)
+    }
+
+    /// Whether a writer is open, that is whether there are writes since the last commit.
+    #[must_use]
+    pub fn has_writer(&self) -> bool {
+        self.writer.is_some()
+    }
+
+    fn writer(&mut self) -> io::Result<&mut IndexWriter> {
+        if self.writer.is_none() {
+            let writer = self
+                .index
+                .writer_with_num_threads(1, self.memory)
+                .map_err(io::Error::other)?;
+            self.writer = Some(writer);
+        }
+        self.writer
+            .as_mut()
+            .ok_or_else(|| io::Error::other("tantivy writer missing"))
     }
 
     fn term(&self, id: &str) -> Term {

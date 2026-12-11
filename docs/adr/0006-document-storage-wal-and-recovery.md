@@ -16,7 +16,9 @@ Status: accepted (M3). Spec §3 D1–D6, §4 (`_source`, `_id`, `_version`, `_se
 - **tantivy schema is fixed** and the same for every index: `_id` (raw string, indexed, stored), `_source` (stored
   bytes: the document as the client sent it), `_version` and `_seq_no` (stored `u64`). It never depends on the
   mapping, so `PUT /{index}/_mapping` never touches tantivy. Search (M5) will add the mapped fields as one tantivy
-  JSON field, still fixed. The writer gets `writer_memory_mb` and one indexing thread (edge hardware).
+  JSON field, still fixed. The writer gets `writer_memory_mb` and one indexing thread (edge hardware). It exists
+  only from the first write after a commit until that commit, which also waits for its merges: a writer holds
+  threads, and an idle index must cost no more than its open files.
 - **Validation before anything is written.** Core checks the body (a JSON object), every field against the mapping
   (`strict` refuses an unmapped field with `strict_dynamic_mapping_exception`; `false` keeps it in `_source` only) and
   every value against its field type, with OpenSearch's errors as the oracle records them. A refused document
@@ -45,7 +47,8 @@ Status: accepted (M3). Spec §3 D1–D6, §4 (`_source`, `_id`, `_version`, `_se
   ends, `GET /_cluster/health` reports `red` and every document route (and `_refresh`) answers 503
   `cluster_block_exception` ("blocked by: [SERVICE_UNAVAILABLE/1/state not recovered / initialized];"), OpenSearch's
   answer before its state is recovered. Index APIs work: a shard opens on first use, and only while the catalog still
-  names its index. Per index: open tantivy, read the commit payload, replay in order
+  names its index. Recovery opens only indices whose WAL holds records; the rest open on first use. Per index: open
+  tantivy, read the commit payload, replay in order
   every WAL record with a higher `_seq_no` (idempotent, so a crash during recovery is harmless), commit, delete the
   replayed segments. The next `_seq_no` continues from the highest one seen.
 - **Graceful shutdown (Q14).** After the server stops serving (C8: in-flight requests done or 5 s), Edgewit commits

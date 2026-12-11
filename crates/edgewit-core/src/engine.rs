@@ -16,7 +16,8 @@ use std::{
 use crate::{
     catalog::{Catalog, IndexMeta},
     error::IndexError,
-    shard::Shard,
+    shard::{Shard, WAL_DIR},
+    wal,
 };
 
 const INDICES_DIR: &str = "indices";
@@ -57,7 +58,8 @@ impl Engine {
     }
 
     /// Removes directories of indices the catalog no longer has (a crash between a catalog commit and the cleanup),
-    /// then opens every index, replaying its WAL (D3). Document APIs are served once this returns `Ok`.
+    /// then opens every index whose WAL holds records and replays it (D3). Other indices open on first use. Document
+    /// APIs are served once this returns `Ok`.
     ///
     /// # Errors
     ///
@@ -77,6 +79,9 @@ impl Engine {
             }
         }
         for meta in &known {
+            if !wal::has_records(&self.indices_dir.join(&meta.uuid).join(WAL_DIR))? {
+                continue;
+            }
             self.open_shard(meta).map_err(|err| {
                 io::Error::other(format!("index [{}]: {}", meta.name, err.reason))
             })?;
@@ -195,6 +200,12 @@ impl Engine {
         )?);
         shards.insert(meta.uuid.clone(), Arc::clone(&shard));
         Ok(shard)
+    }
+
+    /// How many shards are open.
+    #[cfg(test)]
+    fn open_shards(&self) -> usize {
+        self.read_shards().len()
     }
 
     fn read_shards(&self) -> std::sync::RwLockReadGuard<'_, HashMap<String, Arc<Shard>>> {

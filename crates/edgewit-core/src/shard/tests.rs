@@ -147,3 +147,15 @@ fn refresh_if_due_waits_for_the_interval() {
     assert!(shard.lock().live.is_empty(), "committed");
     assert_eq!(source(&shard, "a").as_deref(), Some("{}"));
 }
+
+#[test]
+fn the_writer_lives_only_until_the_next_commit() {
+    let dir = tempfile::tempdir().unwrap();
+    let shard = open(dir.path());
+    assert!(!shard.lock().store.has_writer(), "no writer after open");
+    index(&shard, "a", "{}");
+    assert!(shard.lock().store.has_writer());
+    shard.refresh().unwrap();
+    assert!(!shard.lock().store.has_writer(), "closed by the commit");
+    assert_eq!(source(&shard, "a").as_deref(), Some("{}"));
+}

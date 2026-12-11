@@ -134,3 +134,16 @@ fn files_that_are_not_segments_are_ignored() {
     assert!(found.is_empty());
     assert_eq!(segments(dir.path()), [0]);
 }
+
+#[test]
+fn has_records_reports_any_non_empty_segment() {
+    let dir = tempfile::tempdir().unwrap();
+    let wal_dir = dir.path().join("wal");
+    assert!(!has_records(&wal_dir).unwrap(), "missing directory");
+    let (mut wal, _) = Wal::open(&wal_dir).unwrap();
+    assert!(!has_records(&wal_dir).unwrap(), "empty segment");
+    wal.append(&[record(0, Op::Delete, None)]).unwrap();
+    assert!(has_records(&wal_dir).unwrap());
+    wal.truncate().unwrap();
+    assert!(!has_records(&wal_dir).unwrap(), "truncated");
+}

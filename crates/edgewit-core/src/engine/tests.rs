@@ -103,7 +103,31 @@ fn recovery_removes_directories_of_unknown_indices() {
     create(&engine, "kept");
     engine.recover().unwrap();
     assert!(!stray.exists());
-    assert_eq!(fs::read_dir(dir.path().join("indices")).unwrap().count(), 1);
+    assert_eq!(fs::read_dir(dir.path().join("indices")).unwrap().count(), 0);
+}
+
+#[test]
+fn recovery_opens_only_indices_with_something_to_replay() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = engine(dir.path());
+    first.recover().unwrap();
+    create(&first, "idle");
+    create(&first, "committed");
+    create(&first, "pending");
+    put(&first, "committed", "1", "{}");
+    first.refresh("committed").unwrap();
+    put(&first, "pending", "1", r#"{"p":1}"#);
+    drop(first);
+
+    let second = engine(dir.path());
+    second.recover().unwrap();
+    assert_eq!(second.open_shards(), 1, "only [pending] had WAL records");
+    assert_eq!(
+        source(&second, "pending", "1").as_deref(),
+        Some(r#"{"p":1}"#)
+    );
+    assert_eq!(source(&second, "committed", "1").as_deref(), Some("{}"));
+    assert_eq!(source(&second, "idle", "1"), None);
 }
 
 #[test]

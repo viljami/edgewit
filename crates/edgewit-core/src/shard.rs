@@ -18,6 +18,9 @@ use crate::{
     wal::{Op, Record, Wal},
 };
 
+/// The WAL's directory inside a shard's directory.
+pub const WAL_DIR: &str = "wal";
+
 /// How long a delete is remembered for versioning: OpenSearch's `index.gc_deletes` default.
 const GC_DELETES: Duration = Duration::from_secs(60);
 
@@ -91,7 +94,7 @@ impl Shard {
     /// Any tantivy or I/O failure.
     pub fn open(dir: &Path, writer_memory: usize) -> io::Result<Self> {
         let (store, committed) = Store::open(&dir.join("tantivy"), writer_memory)?;
-        let (wal, records) = Wal::open(&dir.join("wal"))?;
+        let (wal, records) = Wal::open(&dir.join(WAL_DIR))?;
         let mut inner = Inner {
             store,
             wal,
@@ -100,6 +103,7 @@ impl Shard {
             next_seq_no: committed,
             last_refresh: Instant::now(),
         };
+        let any_records = !records.is_empty();
         let replay: Vec<Record> = records
             .into_iter()
             .filter(|record| record.seq_no >= committed)
@@ -116,6 +120,10 @@ impl Shard {
             inner.apply(&record)?;
         }
         inner.commit()?;
+        if any_records {
+            // Records the last commit already covered: a crash came between that commit and the WAL truncation.
+            inner.wal.truncate()?;
+        }
         Ok(Self {
             inner: Mutex::new(inner),
         })
@@ -244,7 +252,7 @@ impl Inner {
                 self.live.insert(record.id.clone(), Some(doc));
             }
             (Op::Delete, _) => {
-                self.store.remove(&record.id);
+                self.store.remove(&record.id)?;
                 self.tombstones
                     .insert(record.id.clone(), (record.version, Instant::now()));
                 self.live.insert(record.id.clone(), None);
@@ -260,7 +268,11 @@ impl Inner {
     }
 
     /// Commits tantivy with the next `seq_no` as payload, forgets the live map and deletes the WAL it covered (D5).
+    /// Without writes since the last commit (an empty live map) there is nothing to do.
     fn commit(&mut self) -> io::Result<()> {
+        if self.live.is_empty() {
+            return Ok(());
+        }
         self.store.commit(self.next_seq_no)?;
         self.live.clear();
         self.last_refresh = Instant::now();
