@@ -85,7 +85,8 @@ async fn t001_health_has_documented_fields(#[case] query: &str) {
         body["number_of_nodes"].as_i64().is_some_and(|n| n >= 1),
         "number_of_nodes in {body}"
     );
-    redacting(CLUSTER_STATE_FIELDS).bind(|| {
+    // Status is checked above (green or yellow); OpenSearch may report yellow, so the snapshot redacts it.
+    redacting(&[CLUSTER_STATE_FIELDS, &[".status"]].concat()).bind(|| {
         // Several cases or calls share this inline snapshot, which insta rejects unless allowed.
         insta::allow_duplicates! {
             assert_json_snapshot!(body, @r#"
@@ -103,7 +104,7 @@ async fn t001_health_has_documented_fields(#[case] query: &str) {
                   "number_of_nodes": 1,
                   "number_of_pending_tasks": "[integer]",
                   "relocating_shards": "[integer]",
-                  "status": "green",
+                  "status": "[string]",
                   "task_max_waiting_in_queue_millis": "[integer]",
                   "timed_out": false,
                   "unassigned_shards": "[integer]"
