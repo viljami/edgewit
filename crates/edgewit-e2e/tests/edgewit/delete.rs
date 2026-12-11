@@ -37,5 +37,15 @@ async fn delete_all_and_star_delete_every_index() {
             assert_eq!(status, StatusCode::NOT_FOUND, "GET /{name} after /{expr}");
             assert_eq!(body["error"]["type"], "index_not_found_exception");
         }
+        let (status, listed) = send(
+            reqwest::Method::GET,
+            &format!("{base}/_cat/indices?format=json"),
+        )
+        .await;
+        assert_eq!(
+            (status, listed),
+            (StatusCode::OK, json!([])),
+            "listing after /{expr}"
+        );
     }
 }

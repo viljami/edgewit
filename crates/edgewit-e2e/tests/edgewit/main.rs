@@ -15,6 +15,7 @@ mod cat;
 mod config;
 mod container;
 mod delete;
+mod durability;
 mod errors;
 mod health;
 mod indices;

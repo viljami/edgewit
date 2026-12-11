@@ -39,7 +39,7 @@ id = "AC25"
 given = "an Edgewit container of its own with a named data volume; indices a (the AC1 mapping) and b were created, a got a field added via PUT /a/_mapping, b was deleted, c was created with refresh_interval 5s; the uuid and creation_date of a and c were recorded"
 when = "(1) docker stop + docker start; (2) separately, docker kill --signal KILL immediately after the last acknowledged response, then docker start"
 then = "in both cases, within 30 s GET / is 200; GET /a returns the full mapping including the added field, the same uuid and creation_date; GET /c shows refresh_interval \"5s\"; HEAD /b is 404; GET /_cat/indices?format=json lists exactly a and c"
-check = "cargo test -p edgewit-e2e --test edgewit t040_ac25_"
+check = "cargo test -p edgewit-e2e --test edgewit durability::metadata_survives_restart"
 already_holds = true
 
 [[acceptance]]
@@ -51,7 +51,7 @@ every acknowledged-created, not acknowledged-deleted index exists with exactly i
 every acknowledged-deleted index returns 404;
 every index in GET /_cat/indices?format=json returns 200 on GET /{index} with a complete mapping (no partial index);
 the in-flight index, if present, has either its mapping before or after the in-flight operation'''
-check = "cargo test -p edgewit-e2e --test edgewit t040_ac26_"
+check = "cargo test -p edgewit-e2e --test edgewit durability::metadata_survives_repeated_kill_9"
 already_holds = true
 
 [[acceptance]]
@@ -59,7 +59,7 @@ id = "AC19"
 given = "an Edgewit container of its own (from EDGEWIT_IMAGE, own data volume) with indices a, b, c"
 when = "DELETE /_all, then GET /_cat/indices?format=json; recreate a, b, then DELETE /* and GET /_cat/indices?format=json"
 then = "both DELETEs 200 {\"acknowledged\":true}; both listings are []"
-check = "cargo test -p edgewit-e2e --test edgewit t040_ac19_"
+check = "cargo test -p edgewit-e2e --test edgewit delete::delete_all_and_star_delete_every_index"
 already_holds = true
 
 [budget]
