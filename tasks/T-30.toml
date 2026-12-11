@@ -60,7 +60,7 @@ then = """405, Content-Type starts with application/json, the Allow header is ex
 {"error": {"root_cause": [{"type": "method_not_allowed_exception", "reason": R}], "type": "method_not_allowed_exception", "reason": R}, "status": 405}
 with R = "Incorrect HTTP method for uri [<path>] and method [<METHOD>], allowed: [GET]", for example
 "Incorrect HTTP method for uri [/_edgewit/docs/swagger-ui.css] and method [POST], allowed: [GET]" """
-check = "cargo test -p edgewit --test http t030_ac1_"
+check = "cargo test -p edgewit --test http edgewit_routes_answer_wrong_method_with_structured_405"
 
 [[acceptance]]
 id = "AC2"
@@ -70,7 +70,7 @@ then = """400, Content-Type starts with application/json, and the body is exactl
 {"error": {"root_cause": [{"type": "illegal_argument_exception", "reason": R}], "type": "illegal_argument_exception", "reason": R}, "status": 400}
 with R = "request [<path without query>] contains unrecognized parameter: [foo]", for example
 "request [/_edgewit/docs] contains unrecognized parameter: [foo]" """
-check = "cargo test -p edgewit --test http t030_ac2_"
+check = "cargo test -p edgewit --test http edgewit_routes_reject_unknown_parameter"
 
 [budget]
 max_builder_iterations = 2
