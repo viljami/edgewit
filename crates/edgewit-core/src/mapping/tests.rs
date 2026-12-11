@@ -53,6 +53,27 @@ fn object_holds_its_fields(#[case] field: Value) {
 }
 
 #[rstest]
+#[case::dotted(json!({"a.b": {"type": "keyword"}, "a.c": {"type": "long"}}))]
+#[case::dotted_and_nested(json!({"a.b": {"type": "keyword"}, "a": {"properties": {"c": {"type": "long"}}}}))]
+#[case::nested(json!({"a": {"type": "object", "properties": {"b": {"type": "keyword"}, "c": {"type": "long"}}}}))]
+fn dotted_names_expand_into_objects(#[case] properties: Value) {
+    let mappings = parsed(&json!({"properties": properties}));
+    let inner = fields(&[("b", FieldType::Keyword), ("c", FieldType::Long)]);
+    assert_eq!(
+        mappings.properties,
+        fields(&[("a", FieldType::Object(inner))])
+    );
+}
+
+#[test]
+fn deep_dotted_name_expands_every_level() {
+    let mappings = parsed(&json!({"properties": {"a.b.c": {"type": "boolean"}}}));
+    let c = fields(&[("c", FieldType::Boolean)]);
+    let b = fields(&[("b", FieldType::Object(c))]);
+    assert_eq!(mappings.properties, fields(&[("a", FieldType::Object(b))]));
+}
+
+#[rstest]
 #[case::unknown_root_key(
     json!({"bogus": 1}),
     "Root mapping definition has unsupported parameters:  [bogus : 1]"
@@ -122,6 +143,22 @@ fn object_holds_its_fields(#[case] field: Value) {
 #[case::field_not_object(
     json!({"properties": {"f": "keyword"}}),
     "Expected map for property [fields] on field [f]"
+)]
+#[case::dotted_conflicts_with_leaf(
+    json!({"properties": {"a": {"type": "keyword"}, "a.b": {"type": "long"}}}),
+    "mapper [a] cannot be changed from type [keyword] to [object]"
+)]
+#[case::dotted_leaf_type_conflict(
+    json!({"properties": {"a.b": {"type": "keyword"}, "a": {"properties": {"b": {"type": "long"}}}}}),
+    "mapper [b] cannot be changed from type [long] to [keyword]"
+)]
+#[case::empty_segment(
+    json!({"properties": {"a..b": {"type": "long"}}}),
+    "field name [a..b] cannot contain an empty segment"
+)]
+#[case::trailing_dot(
+    json!({"properties": {"a.": {"type": "long"}}}),
+    "field name [a.] cannot contain an empty segment"
 )]
 fn refused(#[case] value: Value, #[case] reason_prefix: &str) {
     let err = Mappings::parse(&value).expect_err("refused mappings");

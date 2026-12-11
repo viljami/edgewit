@@ -32,7 +32,7 @@ id = "AC32"
 given = "the server under test is running"
 when = '''PUT /{name} with {"settings":{"number_of_replicas":0},"mappings":{"properties":{"a.b":{"type":"keyword"},"a.c":{"type":"long"}}}}, then GET /{name}'''
 then = '''200; mappings.properties deep-equal {"a":{"properties":{"b":{"type":"keyword"},"c":{"type":"long"}}}}'''
-check = "cargo test -p edgewit-e2e --test compat t040_ac32_   # with make e2e AND make oracle"
+check = "cargo test -p edgewit-e2e --test compat mappings::get_expands_dotted_field_names   # with make e2e AND make oracle"
 
 [budget]
 max_builder_iterations = 3

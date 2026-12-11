@@ -93,6 +93,27 @@ async fn get_shows_explicit_mappings() {
     assert_fresh_index_identity(&index, &name);
 }
 
+/// OpenSearch stores a dotted field name as objects, and GET shows them nested.
+#[tokio::test]
+async fn get_expands_dotted_field_names() {
+    let name = unique_name("dotted");
+    let body = json!({
+        "settings": {"number_of_replicas": 0},
+        "mappings": {"properties": {"a.b": {"type": "keyword"}, "a.c": {"type": "long"}}}
+    });
+
+    let response = put_index(&name, Some(&body)).await;
+    let status = response.status();
+    let index = get_index(&name).await;
+
+    delete_index_quietly(&name).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        index["mappings"]["properties"],
+        json!({"a": {"properties": {"b": {"type": "keyword"}, "c": {"type": "long"}}}})
+    );
+}
+
 /// The mapper's own message is `root_cause[0].reason`; OpenSearch prefixes `error.reason` with
 /// `Failed to parse mapping [_doc]: `, which the task does not pin. `None`: the task names only the type.
 #[rstest]

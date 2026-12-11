@@ -205,16 +205,59 @@ fn parse_dynamic(value: &Value) -> Result<Dynamic, IndexError> {
     }
 }
 
+/// The fields of a `properties` object. A dotted name (`a.b`) is an object `a` holding `b`, as in OpenSearch, and
+/// merges with the other spellings of `a`.
 fn parse_properties(value: &Value) -> Result<Properties, IndexError> {
     let fields = value.as_object().ok_or_else(|| {
         IndexError::mapper_parsing(format!(
             "Expected map for property [properties] but got [{value}]"
         ))
     })?;
-    fields
-        .iter()
-        .map(|(name, field)| Ok((name.clone(), parse_field(name, field)?)))
-        .collect()
+    let mut properties = Properties::new();
+    for (name, field) in fields {
+        let mut path = name.rsplit('.');
+        let leaf = path.next().unwrap_or_default();
+        if leaf.is_empty() || name.starts_with('.') || name.contains("..") {
+            return Err(IndexError::mapper_parsing(format!(
+                "field name [{name}] cannot contain an empty segment"
+            )));
+        }
+        let mut field = parse_field(leaf, field)?;
+        let mut field_name = leaf;
+        for parent in path {
+            field = FieldType::Object(Properties::from([(field_name.to_owned(), field)]));
+            field_name = parent;
+        }
+        insert_field(&mut properties, field_name, field)?;
+    }
+    Ok(properties)
+}
+
+/// Adds `field` under `name`, merging two objects field by field. A field defined twice with different types is
+/// refused, so no spelling silently wins.
+fn insert_field(
+    properties: &mut Properties,
+    name: &str,
+    field: FieldType,
+) -> Result<(), IndexError> {
+    let Some(existing) = properties.get_mut(name) else {
+        properties.insert(name.to_owned(), field);
+        return Ok(());
+    };
+    match (existing, field) {
+        (FieldType::Object(existing), FieldType::Object(added)) => {
+            for (inner, field) in added {
+                insert_field(existing, &inner, field)?;
+            }
+            Ok(())
+        }
+        (existing, added) if *existing == added => Ok(()),
+        (existing, added) => Err(IndexError::mapper_parsing(format!(
+            "mapper [{name}] cannot be changed from type [{}] to [{}]",
+            existing.name(),
+            added.name()
+        ))),
+    }
 }
 
 /// One field: its `type` (an object when only `properties` is given) and no other parameter.
