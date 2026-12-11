@@ -36,9 +36,11 @@ One module per file, 500 lines or fewer; unit tests in `src/<module>/tests.rs`.
 | Module | Responsibility | Introduced by |
 |---|---|---|
 | `catalog` | `Catalog`: open `data_dir`, durable create/delete/mapping update via atomic `catalog.json` replace, `resolve` | T-40 split |
-| `error` | `IndexError { kind, reason, index }` | T-40 split |
-| `settings` | Create-body top-level keys, settings, aliases; rendering of `settings.index` | T-40 split |
-| `mapping` | `Mappings` model, parsing, rendering, adding fields | T-40 split |
+| `error` | `IndexError { kind, reason, index, … }`: OpenSearch's error type plus the fields its body carries | T-40 split, T-89 |
+| `create_body` | `PUT /{index}` body: top-level keys, `aliases`; delegates to `settings` and `mapping` | T-53 |
+| `settings` | The create body's `settings` | T-40 split |
+| `render` | An index as `GET /{index}` shows it | T-50 |
+| `mapping` (+ `mapping/merge`) | `Mappings` model, parsing, rendering; `merge` adds fields for `PUT _mapping` | T-53–T-56, T-60 |
 | `name` | Index name rules | T-40 split |
 
 `crates/edgewit` adds `indices` (`/{index}`), `mappings` (`/{index}/_mapping`) and `cat` (`/_cat/indices`). The router
