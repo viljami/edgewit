@@ -9,10 +9,11 @@ use reqwest::StatusCode;
 use rstest::rstest;
 use serde_json::{Value, json};
 
+use edgewit_testkit_snapshot::redacting;
+
 use crate::{
     index::{assert_fresh_index_identity, delete_index_quietly, get_index, put_index, unique_name},
     rejection::refused_create,
-    snapshot::redacting,
 };
 
 /// `settings.index` of a fresh index created with `body`, after checking the create was acknowledged and the index

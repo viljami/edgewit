@@ -7,10 +7,9 @@ use reqwest::StatusCode;
 use rstest::rstest;
 use serde_json::Value;
 
-use crate::{
-    response::{assert_json_content_type, get},
-    snapshot::redacting,
-};
+use edgewit_testkit_snapshot::redacting;
+
+use crate::response::{assert_json_content_type, get};
 
 /// Fields whose value depends on the deployment or the engine build, not on the API: node and cluster identity,
 /// build metadata, and the Lucene version (Edgewit has no Lucene). The wire and index compatibility versions are

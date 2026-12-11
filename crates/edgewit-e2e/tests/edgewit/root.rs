@@ -9,7 +9,9 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 
-use crate::{response::get, snapshot::redacting};
+use edgewit_testkit_snapshot::redacting;
+
+use crate::response::get;
 
 /// Build metadata comes from the commit the image is built from, and AC2 pins none of these values (only that some
 /// are non-empty), so the snapshot keeps just their type.

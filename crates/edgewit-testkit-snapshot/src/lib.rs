@@ -1,6 +1,6 @@
-//! Snapshot redaction shared by the e2e test binaries.
+//! Snapshot redaction shared by Edgewit's test suites (a test helper crate: only ever a dev-dependency).
 //!
-//! It lives under `tests/`, not in `src/`: `insta` is a dev-dependency, which the library target cannot use.
+//! It replaces a volatile value with its JSON type, so the field's presence and type stay pinned.
 
 use insta::{
     Settings,
@@ -11,6 +11,7 @@ use insta::{
 ///
 /// A volatile value (a node name, a UUID, build metadata, a cluster-state counter) then drops out of the
 /// snapshot, while the field's presence and type stay pinned.
+#[must_use]
 pub fn redacting(selectors: &[&str]) -> Settings {
     let mut settings = Settings::clone_current();
     for selector in selectors {

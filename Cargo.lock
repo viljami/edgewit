@@ -295,6 +295,7 @@ dependencies = [
  "axum-test",
  "chrono",
  "edgewit-core",
+ "edgewit-testkit-snapshot",
  "hyper-util",
  "insta",
  "rstest",
@@ -329,6 +330,7 @@ name = "edgewit-e2e"
 version = "2.0.0-alpha.25"
 dependencies = [
  "chrono",
+ "edgewit-testkit-snapshot",
  "h2",
  "http",
  "insta",
@@ -337,6 +339,13 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "edgewit-testkit-snapshot"
+version = "2.0.0-alpha.25"
+dependencies = [
+ "insta",
 ]
 
 [[package]]

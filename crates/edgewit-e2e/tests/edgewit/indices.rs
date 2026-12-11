@@ -8,13 +8,14 @@ use reqwest::StatusCode;
 use rstest::rstest;
 use serde_json::{Value, json};
 
+use edgewit_testkit_snapshot::redacting;
+
 use crate::{
     index::{
         assert_fresh_index_identity, delete_index_quietly, get_index, index_setting, put_index,
         unique_name,
     },
     rejection::refused_create,
-    snapshot::redacting,
 };
 
 /// Values that change per index or per run; `get_shows_index_identity_settings` asserts them explicitly.

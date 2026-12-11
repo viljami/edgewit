@@ -9,9 +9,9 @@ use serde_json::Value;
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 
-use crate::{
-    container::Container, index::quiet_cluster, response::get, root::authority, snapshot::redacting,
-};
+use edgewit_testkit_snapshot::redacting;
+
+use crate::{container::Container, index::quiet_cluster, response::get, root::authority};
 
 /// The exact health body of a single-node Edgewit (AC8). The shard counts are one per index (T-63), and other tests'
 /// indices come and go on the shared server, so they are redacted here and pinned by `cluster_health_counts_indices`

@@ -8,10 +8,11 @@ use reqwest::{Response, StatusCode};
 use rstest::rstest;
 use serde_json::Value;
 
+use edgewit_testkit_snapshot::redacting;
+
 use crate::{
     index::quiet_cluster,
     response::{assert_json_content_type, get},
-    snapshot::redacting,
 };
 
 /// The cluster name is the deployment's; the shard and task counters follow the cluster's state (OpenSearch

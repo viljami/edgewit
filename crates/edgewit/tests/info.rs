@@ -4,20 +4,13 @@ mod common;
 
 use axum::http::{Method, StatusCode, header::CONTENT_TYPE};
 use common::{AppServer, server};
-use insta::{assert_json_snapshot, dynamic_redaction, internals::Redaction};
+use edgewit_testkit_snapshot::redacting;
+use insta::assert_json_snapshot;
 use rstest::rstest;
 use serde_json::Value;
 
 /// The OpenSearch version Edgewit reports (spec §1, `OPENSEARCH_VERSION` in CI).
 const OPENSEARCH_VERSION: &str = "3.10.1";
-
-/// Replaces a value that AC1 only requires to be a string. Build metadata also changes with the commit.
-fn any_string() -> Redaction {
-    dynamic_redaction(|value, path| {
-        assert!(value.as_str().is_some(), "{path} must be a string");
-        "[string]"
-    })
-}
 
 #[rstest]
 #[tokio::test]
@@ -41,13 +34,16 @@ async fn ac1_get_root_returns_opensearch_cluster_info(server: AppServer) {
     assert_eq!(body["version"]["distribution"], "opensearch");
     assert_eq!(body["version"]["number"], OPENSEARCH_VERSION);
     assert!(body["version"]["build_snapshot"].is_boolean());
-    assert_json_snapshot!(body, {
-        ".cluster_uuid" => any_string(),
-        ".version.build_type" => any_string(),
-        ".version.build_hash" => any_string(),
-        ".version.build_date" => any_string(),
-        ".version.lucene_version" => any_string(),
-    }, @r#"
+    // AC1 only requires these to be strings; build metadata also changes with the commit.
+    redacting(&[
+        ".cluster_uuid",
+        ".version.build_type",
+        ".version.build_hash",
+        ".version.build_date",
+        ".version.lucene_version",
+    ])
+    .bind(|| {
+        assert_json_snapshot!(body, @r#"
     {
       "cluster_name": "edgewit",
       "cluster_uuid": "[string]",
@@ -66,6 +62,7 @@ async fn ac1_get_root_returns_opensearch_cluster_info(server: AppServer) {
       }
     }
     "#);
+    });
 }
 
 /// OpenSearch 3.10.1's values, as the oracle reports them (spec §1, T-43 AC1).
@@ -84,12 +81,14 @@ async fn t43_ac2_get_root_reports_reference_compatibility_versions(server: AppSe
         body["version"]["minimum_index_compatibility_version"],
         "2.0.0"
     );
-    assert_json_snapshot!(body["version"], {
-        ".build_type" => any_string(),
-        ".build_hash" => any_string(),
-        ".build_date" => any_string(),
-        ".lucene_version" => any_string(),
-    }, @r#"
+    redacting(&[
+        ".build_type",
+        ".build_hash",
+        ".build_date",
+        ".lucene_version",
+    ])
+    .bind(|| {
+        assert_json_snapshot!(body["version"], @r#"
     {
       "build_date": "[string]",
       "build_hash": "[string]",
@@ -102,6 +101,7 @@ async fn t43_ac2_get_root_reports_reference_compatibility_versions(server: AppSe
       "number": "3.10.1"
     }
     "#);
+    });
 }
 
 #[rstest]

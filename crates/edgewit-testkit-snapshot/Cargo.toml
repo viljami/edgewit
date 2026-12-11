@@ -1,0 +1,13 @@
+[package]
+name = "edgewit-testkit-snapshot"
+description = "Test helper: insta snapshot redaction shared by Edgewit's test suites."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+insta = { version = "1", features = ["json", "redactions"] }

@@ -8,8 +8,6 @@ mod index;
 mod rejection;
 #[path = "../common/response.rs"]
 mod response;
-#[path = "../common/snapshot.rs"]
-mod snapshot;
 
 mod cat;
 mod config;
