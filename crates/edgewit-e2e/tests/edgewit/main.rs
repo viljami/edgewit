@@ -20,5 +20,6 @@ mod health;
 mod indices;
 mod mappings;
 mod openapi;
+mod params;
 mod root;
 mod shutdown;

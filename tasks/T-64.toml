@@ -35,7 +35,7 @@ id = "AC29"
 given = "the server under test is running"
 when = "PUT /{name}?timeout=30s&cluster_manager_timeout=30s&wait_for_active_shards=1 with {\"settings\":{\"number_of_replicas\":0}} ; DELETE /{name}?timeout=30s&cluster_manager_timeout=30s ; GET /{name}?pretty after recreating it"
 then = "200 acknowledged ; 200 acknowledged ; 200 with a multi-line JSON body"
-check = "cargo test -p edgewit-e2e --test compat t040_ac29_   # with make e2e AND make oracle"
+check = "cargo test -p edgewit-e2e --test compat params::index_routes_accept_timeouts_and_pretty   # with make e2e AND make oracle"
 already_holds = true
 
 [[acceptance]]
@@ -43,7 +43,7 @@ id = "AC30"
 given = "the server under test is running and index {name} exists"
 when = "GET /{name}?foo=bar"
 then = '''400, error.type = "illegal_argument_exception", reason = "request [/{name}] contains unrecognized parameter: [foo]"'''
-check = "cargo test -p edgewit-e2e --test compat t040_ac30_   # with make e2e AND make oracle"
+check = "cargo test -p edgewit-e2e --test compat params::get_index_rejects_unknown_parameter   # with make e2e AND make oracle"
 already_holds = true
 
 [[acceptance]]
@@ -51,7 +51,7 @@ id = "AC31"
 given = "the Edgewit container is running and index {name} exists"
 when = "PUT /{p}-new?foo=1 ; DELETE /{name}?foo=1 ; HEAD /{name}?foo=1 ; GET /{name}/_mapping?foo=1 ; PUT /{name}/_mapping?foo=1 with a valid body ; GET /_cat/indices?foo=1"
 then = "each is 400 illegal_argument_exception \"request [<path>] contains unrecognized parameter: [foo]\" (HEAD: 400, empty body); nothing was created, deleted or changed"
-check = "cargo test -p edgewit-e2e --test edgewit t040_ac31_"
+check = "cargo test -p edgewit-e2e --test edgewit params::index_routes_reject_unknown_parameter_and_change_nothing"
 already_holds = true
 
 [budget]

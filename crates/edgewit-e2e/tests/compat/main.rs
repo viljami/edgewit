@@ -19,4 +19,5 @@ mod health;
 mod indices;
 mod mapping_api;
 mod mappings;
+mod params;
 mod root;
