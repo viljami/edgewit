@@ -9,16 +9,25 @@ use serde_json::Value;
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 
-use crate::{index::quiet_cluster, response::get, root::authority};
+use crate::{
+    container::Container, index::quiet_cluster, response::get, root::authority, snapshot::redacting,
+};
 
-/// The exact health body of a single-node Edgewit with no indices (AC8).
+/// The exact health body of a single-node Edgewit (AC8). The shard counts are one per index (T-63), and other tests'
+/// indices come and go on the shared server, so they are redacted here and pinned by `cluster_health_counts_indices`
+/// in a container of its own.
 fn assert_single_green_node(body: &Value) {
+    assert_eq!(
+        body["active_shards"], body["active_primary_shards"],
+        "{body}"
+    );
     // Several cases or calls share this inline snapshot, which insta rejects unless allowed.
     insta::allow_duplicates! {
+        redacting(&[".active_primary_shards", ".active_shards"]).bind(|| {
         assert_json_snapshot!(body, @r#"
             {
-              "active_primary_shards": 0,
-              "active_shards": 0,
+              "active_primary_shards": "[integer]",
+              "active_shards": "[integer]",
               "active_shards_percent_as_number": 100.0,
               "cluster_name": "edgewit",
               "delayed_unassigned_shards": 0,
@@ -36,6 +45,7 @@ fn assert_single_green_node(body: &Value) {
               "unassigned_shards": 0
             }
         "#);
+        });
     }
 }
 
@@ -115,4 +125,52 @@ async fn t001_ac5_h2c_multiplexes_ten_streams_on_one_connection() {
         max_streams >= 10,
         "server allows only {max_streams} concurrent streams"
     );
+}
+
+/// Every index is one active primary shard, whatever its `number_of_replicas`, so status stays green (T-63). In a
+/// container of its own, so the count is known.
+#[tokio::test]
+async fn cluster_health_counts_indices() {
+    let container = Container::start(&["-p", "127.0.0.1::9200"], &[]).await;
+    assert_eq!(container.wait_for_root(9200).await, 200);
+    let base = format!("http://127.0.0.1:{}", container.host_port(9200).await);
+    let client = reqwest::Client::new();
+    for (name, body) in [
+        ("a", "{}"),
+        ("b", r#"{"settings":{"number_of_replicas":1}}"#),
+        ("c", ""),
+    ] {
+        let response = client
+            .put(format!("{base}/{name}"))
+            .header("content-type", "application/json")
+            .body(body)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "PUT /{name}");
+    }
+    let health = || async {
+        let response = reqwest::get(format!("{base}/_cluster/health"))
+            .await
+            .unwrap();
+        response.json::<Value>().await.unwrap()
+    };
+
+    let three = health().await;
+    let deleted = client
+        .delete(format!("{base}/c"))
+        .send()
+        .await
+        .unwrap()
+        .status();
+    let two = health().await;
+
+    for (body, shards) in [(&three, 3), (&two, 2)] {
+        assert_eq!(body["status"], "green", "{body}");
+        assert_eq!(body["active_primary_shards"], shards, "{body}");
+        assert_eq!(body["active_shards"], shards, "{body}");
+        assert_eq!(body["unassigned_shards"], 0, "{body}");
+        assert_eq!(body["active_shards_percent_as_number"], 100.0, "{body}");
+    }
+    assert_eq!(deleted, StatusCode::OK);
 }

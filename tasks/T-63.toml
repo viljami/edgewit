@@ -38,7 +38,7 @@ given = "an Edgewit container of its own with indices a, b (number_of_replicas 1
 when = "GET /_cluster/health ; then DELETE /c and GET /_cluster/health"
 then = '''status "green", active_primary_shards 3, active_shards 3, unassigned_shards 0, active_shards_percent_as_number 100.0 ;
 then active_primary_shards 2, active_shards 2, status "green"'''
-check = "cargo test -p edgewit-e2e --test edgewit t040_ac24_"
+check = "cargo test -p edgewit-e2e --test edgewit health::cluster_health_counts_indices"
 
 [budget]
 max_builder_iterations = 3

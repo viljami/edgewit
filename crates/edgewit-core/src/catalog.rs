@@ -110,6 +110,12 @@ impl Catalog {
         self.lock().get(name).cloned()
     }
 
+    /// How many indices exist.
+    #[must_use]
+    pub fn count(&self) -> usize {
+        self.lock().len()
+    }
+
     /// All indices, sorted by name.
     #[must_use]
     pub fn list(&self) -> Vec<IndexMeta> {

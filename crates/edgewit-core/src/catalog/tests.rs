@@ -156,3 +156,13 @@ fn update_resolved_changes_every_match_or_none(catalog_with_a_b_c: (TempDir, Cat
         .collect();
     assert_eq!(replicas, [0, 0, 1]);
 }
+
+#[rstest]
+fn count_follows_creates_and_deletes(catalog_with_a_b_c: (TempDir, Catalog)) {
+    let (_dir, catalog) = catalog_with_a_b_c;
+    assert_eq!(catalog.count(), 3);
+
+    catalog.delete_resolved("c").expect("delete");
+
+    assert_eq!(catalog.count(), 2);
+}

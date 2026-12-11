@@ -1,10 +1,18 @@
-//! `GET /_cluster/health`: OpenSearch's cluster health API for a single node with no indices.
+//! `GET /_cluster/health`: OpenSearch's cluster health API for a single node. Every index is one active primary
+//! shard; there are no replicas, whatever `number_of_replicas` says, so nothing is unassigned and status stays green.
 //! <https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-health/>
 
-use axum::{extract::Query, http::Uri, response::Response};
+use std::sync::Arc;
+
+use axum::{
+    extract::{Query, State},
+    http::Uri,
+    response::Response,
+};
+use edgewit_core::catalog::Catalog;
 use serde_json::json;
 
-use crate::{error::OpenSearchError, params, render};
+use crate::{error::OpenSearchError, indices::blocking, params, render};
 
 /// The parameters this route accepts besides the global ones.
 const ALLOWED: &[&str] = &[
@@ -18,7 +26,8 @@ const ALLOWED: &[&str] = &[
 /// `TimeValue` units, longest suffix first so `ms` is not read as `s`.
 const TIME_UNITS: &[&str] = &["nanos", "micros", "ms", "s", "m", "h", "d"];
 
-/// Handles `GET /_cluster/health`. The single node is always green, so `wait_for_status` returns at once.
+/// Handles `GET /_cluster/health`. The single node is always green, so `wait_for_status` returns at once. The shard
+/// counts come from the catalog: one active primary per index.
 ///
 /// # Errors
 ///
@@ -29,12 +38,14 @@ const TIME_UNITS: &[&str] = &["nanos", "micros", "ms", "s", "m", "h", "d"];
     responses((status = 200, description = "Cluster health.", content_type = "application/json"))
 )]
 pub async fn health(
+    State(catalog): State<Arc<Catalog>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, ALLOWED)?;
     let pretty = render::is_pretty(&query)?;
     validate(&query)?;
+    let shards = blocking(move || Ok(catalog.count())).await?;
     let body = json!({
         "cluster_name": "edgewit",
         "status": "green",
@@ -43,8 +54,8 @@ pub async fn health(
         "number_of_data_nodes": 1,
         "discovered_cluster_manager": true,
         "discovered_master": true,
-        "active_primary_shards": 0,
-        "active_shards": 0,
+        "active_primary_shards": shards,
+        "active_shards": shards,
         "relocating_shards": 0,
         "initializing_shards": 0,
         "unassigned_shards": 0,
