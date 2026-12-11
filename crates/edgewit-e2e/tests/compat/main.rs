@@ -13,6 +13,7 @@ mod response;
 mod snapshot;
 
 mod create_body;
+mod delete;
 mod health;
 mod indices;
 mod mappings;

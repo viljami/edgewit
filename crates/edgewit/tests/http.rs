@@ -66,7 +66,7 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
     for (path, expected) in [
         ("/", &["get", "head"][..]),
         ("/_cluster/health", &["get"][..]),
-        ("/{index}", &["get", "head", "put"][..]),
+        ("/{index}", &["delete", "get", "head", "put"][..]),
         (OPENAPI_PATH, &["get"][..]),
         (DOCS_PATH, &["get"][..]),
     ] {

@@ -126,27 +126,24 @@ impl Catalog {
     /// reads it as a concrete name; otherwise `index_not_found_exception` for the first part that is neither a glob nor
     /// an existing name.
     pub fn resolve(&self, expr: &str) -> Result<Vec<String>, IndexError> {
-        let indices = self.lock();
-        let mut names = BTreeSet::new();
-        let is_list = expr.contains(',');
-        for part in expr.split(',') {
-            if is_list && part.starts_with('_') {
-                return Err(IndexError::invalid_name(part, "must not start with '_'"));
-            }
-            if part == "_all" || part.contains('*') {
-                names.extend(
-                    indices
-                        .keys()
-                        .filter(|name| glob_matches(part, name))
-                        .cloned(),
-                );
-            } else if indices.contains_key(part) {
-                names.insert(part.to_owned());
-            } else {
-                return Err(IndexError::not_found(part));
-            }
+        resolve_in(&self.lock(), expr)
+    }
+
+    /// Resolves `expr` like [`Catalog::resolve`] and deletes the result in one commit, under one lock, so a
+    /// concurrent change cannot slip in between. Returns the deleted names.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Catalog::resolve`] (nothing is deleted), or `i_o_exception`.
+    pub fn delete_resolved(&self, expr: &str) -> Result<Vec<String>, IndexError> {
+        let mut indices = self.lock();
+        let names = resolve_in(&indices, expr)?;
+        let mut next = indices.clone();
+        for name in &names {
+            next.remove(name);
         }
-        Ok(names.into_iter().collect())
+        self.replace(&mut indices, next)?;
+        Ok(names)
     }
 
     /// Deletes all `names` in one commit, or none of them.
@@ -197,6 +194,30 @@ impl Catalog {
         *indices = next;
         Ok(())
     }
+}
+
+/// [`Catalog::resolve`] over `indices`, for callers that already hold the lock.
+fn resolve_in(indices: &Indices, expr: &str) -> Result<Vec<String>, IndexError> {
+    let mut names = BTreeSet::new();
+    let is_list = expr.contains(',');
+    for part in expr.split(',') {
+        if is_list && part.starts_with('_') {
+            return Err(IndexError::invalid_name(part, "must not start with '_'"));
+        }
+        if part == "_all" || part.contains('*') {
+            names.extend(
+                indices
+                    .keys()
+                    .filter(|name| glob_matches(part, name))
+                    .cloned(),
+            );
+        } else if indices.contains_key(part) {
+            names.insert(part.to_owned());
+        } else {
+            return Err(IndexError::not_found(part));
+        }
+    }
+    Ok(names.into_iter().collect())
 }
 
 /// Whether `name` matches `pattern`, where each `*` matches any run of characters. `_all` matches everything.

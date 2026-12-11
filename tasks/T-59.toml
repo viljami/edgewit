@@ -41,21 +41,21 @@ given = "indices {p}-a, {p}-b, {p}-c exist; {p}-missing does not"
 when = "DELETE /{p}-a ; DELETE /{p}-b,{p}-missing ; DELETE /{p}-zzz* ; DELETE /{p}-missing ; DELETE /{p}-* "
 then = '''200 {"acknowledged":true} and HEAD /{p}-a is 404 ; 404 index_not_found_exception and {p}-b still exists ; 200 acknowledged ;
 404 index_not_found_exception ; 200 acknowledged and HEAD on {p}-b and {p}-c is 404'''
-check = "cargo test -p edgewit-e2e --test compat t040_ac17_   # with make e2e AND make oracle"
+check = "cargo test -p edgewit-e2e --test compat delete::delete_resolves_names_lists_and_wildcards   # with make e2e AND make oracle"
 
 [[acceptance]]
 id = "AC18"
 given = "index {name} was created with mapping M1, then deleted"
 when = "PUT /{name} with a different mapping M2, then GET /{name}"
 then = "200; the mapping is exactly M2 (nothing of M1 remains) and the uuid differs from the first index's uuid"
-check = "cargo test -p edgewit-e2e --test compat t040_ac18_   # with make e2e AND make oracle"
+check = "cargo test -p edgewit-e2e --test compat delete::recreated_index_is_fresh   # with make e2e AND make oracle"
 
 [[acceptance]]
 id = "AC19"
 given = "an Edgewit container of its own (from EDGEWIT_IMAGE, own data volume) with indices a, b, c"
 when = "DELETE /_all, then GET /a, /b, /c; recreate a, b, then DELETE /* and GET /a, /b"
 then = "both DELETEs 200 {\"acknowledged\":true}; every GET afterwards is 404 index_not_found_exception (T-61 lists via _cat; not needed here)"
-check = "cargo test -p edgewit-e2e --test edgewit t040_ac19_"
+check = "cargo test -p edgewit-e2e --test edgewit delete::delete_all_and_star_delete_every_index"
 
 [budget]
 max_builder_iterations = 3

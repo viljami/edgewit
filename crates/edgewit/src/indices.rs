@@ -1,7 +1,8 @@
-//! `PUT /{index}` for one exact name, `GET /{index}` and `HEAD /{index}` for a multi-target expression (ADR 0005).
+//! `PUT /{index}` for one exact name; `GET`, `HEAD` and `DELETE /{index}` for a multi-target expression (ADR 0005).
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/>
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/get-index/>
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/exists/>
+//! <https://docs.opensearch.org/3.10/api-reference/index-apis/delete-index/>
 
 use std::sync::Arc;
 
@@ -22,6 +23,9 @@ use crate::{
     error::{self, OpenSearchError},
     params, render,
 };
+
+/// Accepted and ignored (ADR 0002): a single node has no cluster manager to wait for.
+const DELETE_PARAMS: &[&str] = &["timeout", "cluster_manager_timeout"];
 
 /// Accepted and ignored (ADR 0002): a single node has no shards to wait for.
 const CREATE_PARAMS: &[&str] = &[
@@ -103,6 +107,35 @@ pub async fn get(
         .map(|meta| (meta.name.clone(), edgewit_core::render::index(meta)))
         .collect();
     Ok(render::json(&body.into(), pretty))
+}
+
+/// Handles `DELETE /{index}`: every resolved index goes in one catalog commit, and the 200 is sent only after it.
+/// A wildcard or `_all` may delete every index, as with OpenSearch's default `action.destructive_requires_name: false`.
+///
+/// # Errors
+///
+/// A 400 for an unrecognized parameter or a non-boolean `?pretty`; a 404 when a concrete name does not exist, and
+/// then nothing is deleted; a 500 when the commit fails.
+#[utoipa::path(
+    delete,
+    path = "/{index}",
+    params(("index" = String, Path, description = "A comma list of index names, `*` wildcards or `_all`.")),
+    responses(
+        (status = 200, description = "The indices were deleted.", content_type = "application/json"),
+        (status = 404, description = "A concrete name does not exist; nothing was deleted."),
+    )
+)]
+pub async fn delete(
+    State(catalog): State<Arc<Catalog>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    reject_path(&Method::DELETE, uri.path())?;
+    params::check(&uri, &query, DELETE_PARAMS)?;
+    let pretty = render::is_pretty(&query)?;
+    blocking(move || catalog.delete_resolved(&index)).await?;
+    Ok(render::json(&json!({ "acknowledged": true }), pretty))
 }
 
 /// Handles `HEAD /{index}` with the same resolver as GET: a wildcard that matches nothing is not missing.

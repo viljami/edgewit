@@ -13,6 +13,7 @@ mod snapshot;
 
 mod config;
 mod container;
+mod delete;
 mod errors;
 mod health;
 mod indices;

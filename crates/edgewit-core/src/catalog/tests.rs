@@ -90,3 +90,39 @@ fn resolve_rejects_underscore_part_in_list(
         format!("Invalid index name [{part}], must not start with '_'.")
     );
 }
+
+#[rstest]
+fn delete_resolved_removes_every_match_in_one_commit(catalog_with_a_b_c: (TempDir, Catalog)) {
+    let (dir, catalog) = catalog_with_a_b_c;
+
+    let deleted = catalog.delete_resolved("a,b*").expect("delete");
+
+    assert_eq!(deleted, ["a", "b"]);
+    assert_eq!(catalog.resolve("*").unwrap(), ["c"]);
+    let reopened = Catalog::open(dir.path()).expect("reopen");
+    assert_eq!(reopened.resolve("*").unwrap(), ["c"]);
+}
+
+#[rstest]
+fn delete_resolved_with_a_missing_name_deletes_nothing(catalog_with_a_b_c: (TempDir, Catalog)) {
+    let (_dir, catalog) = catalog_with_a_b_c;
+
+    let err = catalog
+        .delete_resolved("a,missing")
+        .expect_err("missing name");
+
+    assert_eq!(err.kind, ErrorKind::IndexNotFoundException);
+    assert_eq!(err.index.as_deref(), Some("missing"));
+    assert_eq!(catalog.resolve("*").unwrap(), ["a", "b", "c"]);
+}
+
+#[rstest]
+fn delete_resolved_glob_matching_nothing_is_not_an_error(catalog_with_a_b_c: (TempDir, Catalog)) {
+    let (_dir, catalog) = catalog_with_a_b_c;
+
+    assert_eq!(
+        catalog.delete_resolved("zzz*").expect("delete"),
+        Vec::<String>::new()
+    );
+    assert_eq!(catalog.resolve("*").unwrap(), ["a", "b", "c"]);
+}

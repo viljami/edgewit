@@ -49,8 +49,13 @@ fn documented_routes() -> OpenApiRouter<Arc<Catalog>> {
         ))
         .routes(documented(&[Method::GET], routes!(health::health)))
         .routes(documented(
-            &[Method::GET, Method::HEAD, Method::PUT],
-            routes!(indices::get, indices::head, indices::create),
+            &[Method::GET, Method::HEAD, Method::PUT, Method::DELETE],
+            routes!(
+                indices::get,
+                indices::head,
+                indices::create,
+                indices::delete
+            ),
         ))
         .routes(documented(&[Method::GET], routes!(openapi::document)))
         .routes(documented(&[Method::GET], routes!(openapi::docs)))
