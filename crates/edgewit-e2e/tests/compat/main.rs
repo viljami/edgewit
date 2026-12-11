@@ -9,10 +9,14 @@ mod index;
 mod rejection;
 #[path = "../common/response.rs"]
 mod response;
+#[path = "../common/transcript.rs"]
+mod transcript;
 
 mod cat;
 mod create_body;
 mod delete;
+mod document_checks;
+mod documents;
 mod encoded_names;
 mod health;
 mod index_names;
@@ -20,4 +24,6 @@ mod indices;
 mod mapping_api;
 mod mappings;
 mod params;
+mod refresh;
 mod root;
+mod update;
