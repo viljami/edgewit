@@ -20,6 +20,8 @@ pub struct OpenSearchError {
     reason: String,
     /// Rendered as `error.index` and `root_cause[0].index` when set.
     index: Option<String>,
+    /// `root_cause[0].reason` when it differs from `reason`.
+    root_cause: Option<String>,
 }
 
 impl OpenSearchError {
@@ -37,6 +39,7 @@ impl OpenSearchError {
             kind: "illegal_argument_exception",
             reason: reason.into(),
             index: None,
+            root_cause: None,
         }
     }
 
@@ -48,6 +51,7 @@ impl OpenSearchError {
             kind: "method_not_allowed_exception",
             reason: reason.into(),
             index: None,
+            root_cause: None,
         }
     }
 }
@@ -61,7 +65,11 @@ impl IntoResponse for OpenSearchError {
             cause.insert("index".into(), index.into());
         }
         let mut error = Map::new();
-        error.insert("root_cause".into(), json!([cause.clone()]));
+        let mut root_cause = cause.clone();
+        if let Some(reason) = self.root_cause {
+            root_cause.insert("reason".into(), reason.into());
+        }
+        error.insert("root_cause".into(), json!([root_cause]));
         error.extend(cause);
         let body = json!({ "error": error, "status": self.status.as_u16() });
         (self.status, render::json(&body, false)).into_response()
@@ -79,6 +87,7 @@ impl From<IndexError> for OpenSearchError {
                 StatusCode::BAD_REQUEST
             }
             ErrorKind::IllegalArgumentException
+            | ErrorKind::MapperParsingException
             | ErrorKind::ParseException
             | ErrorKind::SettingsException => StatusCode::BAD_REQUEST,
         };
@@ -87,6 +96,7 @@ impl From<IndexError> for OpenSearchError {
             kind: error.kind.as_str(),
             reason: error.reason,
             index: error.index,
+            root_cause: error.root_cause,
         }
     }
 }

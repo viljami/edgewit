@@ -22,11 +22,10 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::ParseException => IndexError::parse("unknown key [foo] for create index"),
         ErrorKind::SettingsException => IndexError::settings("unknown setting [index.foo]"),
         ErrorKind::ResourceAlreadyExistsException => IndexError::already_exists("logs"),
-        ErrorKind::IoException => IndexError {
-            kind,
-            reason: "disk full".to_owned(),
-            index: None,
-        },
+        ErrorKind::MapperParsingException => {
+            IndexError::mapper_parsing("No handler for type [nope] declared on field [f]")
+        }
+        ErrorKind::IoException => IndexError::from(std::io::Error::other("disk full")),
     }
 }
 
@@ -46,6 +45,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::already_exists(ErrorKind::ResourceAlreadyExistsException, StatusCode::BAD_REQUEST)]
 #[case::illegal_argument(ErrorKind::IllegalArgumentException, StatusCode::BAD_REQUEST)]
 #[case::parse(ErrorKind::ParseException, StatusCode::BAD_REQUEST)]
+#[case::mapper_parsing(ErrorKind::MapperParsingException, StatusCode::BAD_REQUEST)]
 #[case::settings(ErrorKind::SettingsException, StatusCode::BAD_REQUEST)]
 #[case::io(ErrorKind::IoException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[tokio::test]
@@ -71,6 +71,7 @@ async fn t086_ac2_error_type() {
         ErrorKind::IoException,
         ErrorKind::IllegalArgumentException,
         ErrorKind::ParseException,
+        ErrorKind::MapperParsingException,
         ErrorKind::SettingsException,
     ];
     let mut types = Vec::new();
@@ -89,10 +90,31 @@ async fn t086_ac2_error_type() {
         "i_o_exception",
         "illegal_argument_exception",
         "parse_exception",
+        "mapper_parsing_exception",
         "settings_exception",
     ]
     .into_iter()
     .map(|name| (Value::from(name), Value::from(name)))
     .collect();
     assert_eq!(types, expected);
+}
+
+/// T-53: OpenSearch wraps a refused mapping; `error.reason` carries the wrapper, `root_cause[0].reason` the original.
+#[tokio::test]
+async fn wrapped_error_keeps_its_root_cause() {
+    let cause = "No handler for type [nope] declared on field [f]";
+    let error = IndexError::mapper_parsing(cause).wrapped("Failed to parse mapping [_doc]: ");
+
+    let (status, body) = rendered(error).await;
+
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        body["error"]["reason"],
+        format!("Failed to parse mapping [_doc]: {cause}")
+    );
+    assert_eq!(body["error"]["root_cause"][0]["reason"], cause);
+    assert_eq!(
+        body["error"]["root_cause"][0]["type"],
+        "mapper_parsing_exception"
+    );
 }

@@ -8,8 +8,7 @@ use crate::catalog::IndexMeta;
 const VERSION_CREATED: &str = "137317927";
 
 /// The value under the index's name in the `GET /{index}` body. Settings are strings, as OpenSearch renders them;
-/// `refresh_interval` only when the create body gave it. Until T-53 reads mappings, spec §4's default
-/// `dynamic: strict` is shown explicitly.
+/// `refresh_interval` only when the create body gave it.
 #[must_use]
 pub fn index(meta: &IndexMeta) -> Value {
     let mut settings = json!({
@@ -26,7 +25,7 @@ pub fn index(meta: &IndexMeta) -> Value {
     }
     json!({
         "aliases": {},
-        "mappings": { "dynamic": "strict" },
+        "mappings": meta.mappings.render(),
         "settings": { "index": settings }
     })
 }

@@ -6,6 +6,7 @@ pub enum ErrorKind {
     IllegalArgumentException,
     IndexNotFoundException,
     InvalidIndexNameException,
+    MapperParsingException,
     ParseException,
     ResourceAlreadyExistsException,
     SettingsException,
@@ -21,6 +22,7 @@ impl ErrorKind {
             Self::IllegalArgumentException => "illegal_argument_exception",
             Self::IndexNotFoundException => "index_not_found_exception",
             Self::InvalidIndexNameException => "invalid_index_name_exception",
+            Self::MapperParsingException => "mapper_parsing_exception",
             Self::ParseException => "parse_exception",
             Self::ResourceAlreadyExistsException => "resource_already_exists_exception",
             Self::SettingsException => "settings_exception",
@@ -34,6 +36,9 @@ pub struct IndexError {
     pub kind: ErrorKind,
     pub reason: String,
     pub index: Option<String>,
+    /// `root_cause[0].reason` when it differs from `reason`: OpenSearch wraps some errors, such as a refused mapping,
+    /// in a message of its own and reports the original only as the root cause.
+    pub root_cause: Option<String>,
 }
 
 impl IndexError {
@@ -43,12 +48,28 @@ impl IndexError {
             kind,
             reason: reason.into(),
             index: None,
+            root_cause: None,
         }
     }
 
     #[must_use]
     pub fn illegal_argument(reason: impl Into<String>) -> Self {
         Self::of_kind(ErrorKind::IllegalArgumentException, reason)
+    }
+
+    #[must_use]
+    pub fn mapper_parsing(reason: impl Into<String>) -> Self {
+        Self::of_kind(ErrorKind::MapperParsingException, reason)
+    }
+
+    /// The same error with `prefix` before its reason, keeping the original reason as the root cause.
+    #[must_use]
+    pub fn wrapped(self, prefix: &str) -> Self {
+        Self {
+            reason: format!("{prefix}{}", self.reason),
+            root_cause: Some(self.root_cause.unwrap_or(self.reason)),
+            ..self
+        }
     }
 
     #[must_use]
@@ -67,6 +88,7 @@ impl IndexError {
             kind: ErrorKind::ResourceAlreadyExistsException,
             reason: format!("index [{name}] already exists"),
             index: Some(name.to_owned()),
+            root_cause: None,
         }
     }
 
@@ -86,6 +108,7 @@ impl IndexError {
             kind: ErrorKind::InvalidIndexNameException,
             reason: format!("Invalid index name [{name}], {why}."),
             index: Some(name.to_owned()),
+            root_cause: None,
         }
     }
 
@@ -95,6 +118,7 @@ impl IndexError {
             kind: ErrorKind::IndexNotFoundException,
             reason: format!("no such index [{name}]"),
             index: Some(name.to_owned()),
+            root_cause: None,
         }
     }
 }
