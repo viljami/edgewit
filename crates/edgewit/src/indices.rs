@@ -13,8 +13,8 @@ use axum::{
 };
 use edgewit_core::{
     catalog::{Catalog, IndexMeta},
+    create_body::CreateBody,
     error::IndexError,
-    settings::IndexSettings,
 };
 use serde_json::{Map, json};
 
@@ -30,8 +30,8 @@ const CREATE_PARAMS: &[&str] = &[
     "wait_for_active_shards",
 ];
 
-/// Handles `PUT /{index}`. The 200 is sent only after the catalog commit returned. The body's `settings` and
-/// `aliases` are read (T-52); a refused body creates nothing.
+/// Handles `PUT /{index}`. The 200 is sent only after the catalog commit returned. The body's `settings`,
+/// `mappings` and `aliases` are read; a refused body creates nothing.
 ///
 /// # Errors
 ///
@@ -52,11 +52,13 @@ pub async fn create(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, CREATE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
-    let settings = IndexSettings::from_create_body(&body).map_err(OpenSearchError::from)?;
+    let CreateBody { settings, mappings } =
+        CreateBody::parse(&body).map_err(OpenSearchError::from)?;
     let body = json!({ "acknowledged": true, "shards_acknowledged": true, "index": index });
     blocking(move || {
         catalog.create(IndexMeta {
             settings,
+            mappings,
             ..IndexMeta::new(&index)?
         })
     })
