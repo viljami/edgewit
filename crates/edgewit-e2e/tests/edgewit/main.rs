@@ -11,6 +11,7 @@ mod response;
 #[path = "../common/snapshot.rs"]
 mod snapshot;
 
+mod cat;
 mod config;
 mod container;
 mod delete;

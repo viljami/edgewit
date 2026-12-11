@@ -35,7 +35,7 @@ then = '''200, Content-Type starts with text/plain, each line ends with \n:
 one line whose whitespace-separated fields are green open {name} <uuid> 1 0 0 0 <size> <size> ;
 two lines, the first's fields exactly health status index uuid pri rep docs.count docs.deleted store.size pri.store.size, the second as before ;
 two lines: "index pri" header fields, then {name} 1'''
-check = "cargo test -p edgewit-e2e --test compat t040_ac22_   # with make e2e AND make oracle"
+check = "cargo test -p edgewit-e2e --test compat cat::cat_indices_text_   # with make e2e AND make oracle"
 
 [budget]
 max_builder_iterations = 3

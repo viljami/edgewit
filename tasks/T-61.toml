@@ -43,7 +43,7 @@ given = "index {name} exists with number_of_replicas 0"
 when = "GET /_cat/indices/{name}?format=json"
 then = '''200, a JSON array with one object whose keys are exactly health, status, index, uuid, pri, rep, docs.count, docs.deleted, store.size, pri.store.size; all values are strings:
 health "green", status "open", index "{name}", uuid = the uuid from GET /{name}, pri "1", rep "0", docs.count "0", docs.deleted "0", store.size and pri.store.size match ^\d+(\.\d+)?(b|kb|mb|gb|tb|pb)$'''
-check = "cargo test -p edgewit-e2e --test compat t040_ac20_   # with make e2e AND make oracle"
+check = "cargo test -p edgewit-e2e --test compat cat::cat_indices_json_describes_an_index   # with make e2e AND make oracle"
 
 [[acceptance]]
 id = "AC21"
@@ -51,7 +51,7 @@ given = "indices {p}-a and {p}-b exist; {p}-missing does not"
 when = "GET /_cat/indices/{p}-*?format=json ; GET /_cat/indices/{p}-zzz*?format=json ; GET /_cat/indices/{p}-missing?format=json ; GET /_cat/indices?format=json&h=index,health ; GET /_cat/indices?format=json"
 then = '''2 rows ({p}-a, {p}-b) ; [] ; 404 index_not_found_exception ; every row has exactly the keys index and health ;
 the rows include {p}-a and {p}-b (other indices may exist; do not assert the total)'''
-check = "cargo test -p edgewit-e2e --test compat t040_ac21_   # with make e2e AND make oracle"
+check = "cargo test -p edgewit-e2e --test compat cat::cat_indices_json_resolves_and_selects_columns   # with make e2e AND make oracle"
 
 [[acceptance]]
 id = "AC23"
@@ -60,7 +60,7 @@ when = "GET /_cat/indices?format=json ; GET /_cat/indices?format=yaml ; GET /_ca
 then = '''exactly three rows a, b, c; all health "green"; rep "0", "1", "1" ;
 400 illegal_argument_exception, reason "Edgewit supports format [text] and [json] for _cat APIs, got [yaml]" ;
 400 illegal_argument_exception, reason "request [/_cat/indices] contains unrecognized parameter: [s]"'''
-check = "cargo test -p edgewit-e2e --test edgewit t040_ac23_"
+check = "cargo test -p edgewit-e2e --test edgewit cat::cat_indices_lists_every_index_and_refuses_other_formats"
 
 [[acceptance]]
 id = "AC28"
@@ -68,7 +68,7 @@ given = "the app router, in-process (axum-test)"
 when = "GET /_edgewit/openapi.json"
 then = '''the keys of body.paths are exactly {"/", "/_cluster/health", "/_edgewit/openapi.json", "/_edgewit/docs", "/{index}", "/{index}/_mapping", "/_cat/indices", "/_cat/indices/{index}"};
 "/{index}" has exactly get, head, put, delete; "/{index}/_mapping" exactly get, put; both _cat paths exactly get. (Replaces the path set asserted by t001_ac25.)'''
-check = "cargo test -p edgewit --test http t040_ac28_"
+check = "cargo test -p edgewit --test http t001_ac25_openapi_lists_exactly_the_routes"  # kept its name: T-001 and T-007 check it too
 
 [budget]
 max_builder_iterations = 3

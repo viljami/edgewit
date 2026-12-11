@@ -66,6 +66,8 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/_cluster/health",
             "/{index}",
             "/{index}/_mapping",
+            "/_cat/indices",
+            "/_cat/indices/{index}",
             OPENAPI_PATH,
             DOCS_PATH
         ])
@@ -75,6 +77,8 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
         ("/_cluster/health", &["get"][..]),
         ("/{index}", &["delete", "get", "head", "put"][..]),
         ("/{index}/_mapping", &["get", "put"][..]),
+        ("/_cat/indices", &["get"][..]),
+        ("/_cat/indices/{index}", &["get"][..]),
         (OPENAPI_PATH, &["get"][..]),
         (DOCS_PATH, &["get"][..]),
     ] {

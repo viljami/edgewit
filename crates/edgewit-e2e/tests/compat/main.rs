@@ -12,6 +12,7 @@ mod response;
 #[path = "../common/snapshot.rs"]
 mod snapshot;
 
+mod cat;
 mod create_body;
 mod delete;
 mod health;
