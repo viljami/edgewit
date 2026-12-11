@@ -116,16 +116,13 @@ async fn ids_may_hold_any_character_up_to_512_bytes() {
         )
         .await;
     assert_eq!(body["result"], "created");
-    let refused = t
-        .send(
-            "PUT",
-            &format!("/{{index}}/_doc/{too_long}"),
-            Some(r#"{"title":"d"}"#),
-        )
-        .await;
-    assert_json_snapshot!(refused);
-    let steps = t.finish().await;
-    assert_json_snapshot!(&steps.as_array().unwrap()[..3]);
+    t.send(
+        "PUT",
+        &format!("/{{index}}/_doc/{too_long}"),
+        Some(r#"{"title":"d"}"#),
+    )
+    .await;
+    assert_json_snapshot!(t.finish().await);
 }
 
 #[tokio::test]

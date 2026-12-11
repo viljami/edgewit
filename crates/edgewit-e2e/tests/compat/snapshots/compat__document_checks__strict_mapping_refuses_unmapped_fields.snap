@@ -1,0 +1,123 @@
+---
+source: crates/edgewit-e2e/tests/compat/document_checks.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "reason": "mapping set to strict, dynamic introduction of [extra] within [_doc] is not allowed",
+        "root_cause": [
+          {
+            "reason": "mapping set to strict, dynamic introduction of [extra] within [_doc] is not allowed",
+            "type": "strict_dynamic_mapping_exception"
+          }
+        ],
+        "type": "strict_dynamic_mapping_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"title\":\"a\",\"extra\":1}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "mapping set to strict, dynamic introduction of [c] within [meta] is not allowed",
+        "root_cause": [
+          {
+            "reason": "mapping set to strict, dynamic introduction of [c] within [meta] is not allowed",
+            "type": "strict_dynamic_mapping_exception"
+          }
+        ],
+        "type": "strict_dynamic_mapping_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"meta\":{\"a\":\"x\",\"c\":1}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "object mapping for [meta] tried to parse field [meta] as object, but found a concrete value",
+        "root_cause": [
+          {
+            "reason": "object mapping for [meta] tried to parse field [meta] as object, but found a concrete value",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"meta\":\"flat\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [title] of type [keyword] in document with id '1'. Preview of field's value: '{x=1}'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [title] of type [keyword] in document with id '1'. Preview of field's value: '{x=1}'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"title\":{\"x\":1}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "found": false
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1",
+    "status": 404
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1 {\"meta.a\":\"dotted\",\"title\":null}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "meta.a": "dotted",
+        "title": null
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1",
+    "status": 200
+  }
+]

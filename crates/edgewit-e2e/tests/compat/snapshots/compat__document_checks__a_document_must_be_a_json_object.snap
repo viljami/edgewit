@@ -1,0 +1,150 @@
+---
+source: crates/edgewit-e2e/tests/compat/document_checks.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "failed to parse",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 not json",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "failed to parse",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 [1]",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "request body is required",
+        "root_cause": [
+          {
+            "reason": "request body is required",
+            "type": "parse_exception"
+          }
+        ],
+        "type": "parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 ",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "failed to parse",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 null",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "failed to parse",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 1",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "failed to parse",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"title\":\"a\"} trailing",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "request body is required",
+        "root_cause": [
+          {
+            "reason": "request body is required",
+            "type": "parse_exception"
+          }
+        ],
+        "type": "parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "failed to parse",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_doc [1]",
+    "status": 400
+  }
+]

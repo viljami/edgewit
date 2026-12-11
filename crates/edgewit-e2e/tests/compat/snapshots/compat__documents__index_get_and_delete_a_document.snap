@@ -1,0 +1,231 @@
+---
+source: crates/edgewit-e2e/tests/compat/documents.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1 {\"title\":\"a\",\"n\":1}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "n": 1,
+        "title": "a"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1",
+    "status": 200
+  },
+  {
+    "body": null,
+    "location": null,
+    "request": "HEAD /{index}/_doc/1",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 2,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"title\":\"b\",\"n\":2}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 3,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "POST /{index}/_doc/1 {\"title\":\"c\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_source": {
+        "title": "c"
+      },
+      "_version": 3,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "found": false
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/2",
+    "status": 404
+  },
+  {
+    "body": null,
+    "location": null,
+    "request": "HEAD /{index}/_doc/2",
+    "status": 404
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 3,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 4,
+      "result": "deleted"
+    },
+    "location": null,
+    "request": "DELETE /{index}/_doc/1",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "found": false
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1",
+    "status": 404
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 4,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 5,
+      "result": "not_found"
+    },
+    "location": null,
+    "request": "DELETE /{index}/_doc/1",
+    "status": 404
+  },
+  {
+    "body": {
+      "_id": "3",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 5,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "not_found"
+    },
+    "location": null,
+    "request": "DELETE /{index}/_doc/3",
+    "status": 404
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 6,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 6,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1 {\"title\":\"d\"}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "3",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 7,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 2,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/3",
+    "request": "PUT /{index}/_doc/3 {\"title\":\"e\"}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "3",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 7,
+      "_source": {
+        "title": "e"
+      },
+      "_version": 2,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/3",
+    "status": 200
+  }
+]

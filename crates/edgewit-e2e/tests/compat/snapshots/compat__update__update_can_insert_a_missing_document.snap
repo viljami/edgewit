@@ -1,0 +1,146 @@
+---
+source: crates/edgewit-e2e/tests/compat/update.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/2",
+    "request": "POST /{index}/_update/2 {\"doc\":{\"title\":\"d\"},\"upsert\":{\"title\":\"u\",\"n\":1}}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "n": 1,
+        "title": "u"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/2",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 2,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/2 {\"doc\":{\"title\":\"d\"},\"upsert\":{\"title\":\"u\",\"n\":1}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_source": {
+        "n": 1,
+        "title": "d"
+      },
+      "_version": 2,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/2",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "3",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/3",
+    "request": "POST /{index}/_update/3 {\"doc\":{\"title\":\"d\"},\"doc_as_upsert\":true}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "3",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 1,
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/3 {\"doc\":{\"title\":\"d\"},\"doc_as_upsert\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "3",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_source": {
+        "title": "d"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/3",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Validation Failed: 1: script or doc is missing;",
+        "root_cause": [
+          {
+            "reason": "Validation Failed: 1: script or doc is missing;",
+            "type": "action_request_validation_exception"
+          }
+        ],
+        "type": "action_request_validation_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_update/4 {\"upsert\":{\"title\":\"u\"}}",
+    "status": 400
+  }
+]

@@ -1,0 +1,190 @@
+---
+source: crates/edgewit-e2e/tests/compat/refresh.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "forced_refresh": true,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1?refresh=true {\"title\":\"a\"}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 2,
+      "forced_refresh": true,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1?refresh= {\"title\":\"a\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 3,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1?refresh=wait_for {\"title\":\"a\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 3,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 4,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1?refresh=false {\"title\":\"a\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Unknown value for refresh: [bogus].",
+        "root_cause": [
+          {
+            "reason": "Unknown value for refresh: [bogus].",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1?refresh=bogus {\"title\":\"a\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 4,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 5,
+      "forced_refresh": true,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1?refresh=true {\"doc\":{\"title\":\"b\"}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 5,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/2",
+    "request": "PUT /{index}/_create/2?refresh=wait_for {\"title\":\"c\"}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 6,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 2,
+      "forced_refresh": true,
+      "result": "deleted"
+    },
+    "location": null,
+    "request": "DELETE /{index}/_doc/2?refresh=true",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "request [/{index}/_doc/1] contains unrecognized parameter: [unknown]",
+        "root_cause": [
+          {
+            "reason": "request [/{index}/_doc/1] contains unrecognized parameter: [unknown]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1?unknown=1 {\"title\":\"a\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "request [/{index}/_doc/1] contains unrecognized parameter: [unknown]",
+        "root_cause": [
+          {
+            "reason": "request [/{index}/_doc/1] contains unrecognized parameter: [unknown]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?unknown=1",
+    "status": 400
+  }
+]

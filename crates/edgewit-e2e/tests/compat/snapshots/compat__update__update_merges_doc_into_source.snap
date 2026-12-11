@@ -1,0 +1,197 @@
+---
+source: crates/edgewit-e2e/tests/compat/update.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "index": "{index}",
+        "index_uuid": "[uuid]",
+        "reason": "[1]: document missing",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[1]: document missing",
+            "shard": "0",
+            "type": "document_missing_exception"
+          }
+        ],
+        "shard": "0",
+        "type": "document_missing_exception"
+      },
+      "status": 404
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"doc\":{\"title\":\"a\"}}",
+    "status": 404
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1 {\"title\":\"a\",\"meta\":{\"a\":\"x\",\"b\":1}}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 2,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"doc\":{\"meta\":{\"b\":2}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_source": {
+        "meta": {
+          "a": "x",
+          "b": 2
+        },
+        "title": "a"
+      },
+      "_version": 2,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 2,
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"doc\":{\"meta\":{\"b\":2}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 3,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"doc\":{\"meta\":{\"b\":2}},\"detect_noop\":false}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 3,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 4,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"doc\":{\"title\":null,\"n\":5}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 3,
+      "_source": {
+        "meta": {
+          "a": "x",
+          "b": 2
+        },
+        "n": 5,
+        "title": null
+      },
+      "_version": 4,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 4,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 5,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"doc\":{\"meta\":null}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 4,
+      "_source": {
+        "meta": null,
+        "n": 5,
+        "title": null
+      },
+      "_version": 5,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1",
+    "status": 200
+  }
+]

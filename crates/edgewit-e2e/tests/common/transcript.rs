@@ -3,6 +3,10 @@
 //! Each step keeps the request line, the status, the `Location` header and the body (JSON when it parses, else the
 //! text, `null` when empty). The index name is replaced by `{index}` everywhere, so one snapshot fits every run and
 //! every server.
+//!
+//! Errors keep `type`, `reason`, `root_cause` and their other fields, but not `caused_by`: OpenSearch fills it with
+//! its JVM parsers' own messages, which Edgewit does not reproduce (ADR 0006). An `index_uuid` other than `_na_` is
+//! random per index, so it reads `[uuid]`.
 
 use edgewit_e2e::base_url;
 use reqwest::{Method, StatusCode, header::LOCATION};
@@ -55,7 +59,7 @@ impl Transcript {
             Value::Null
         } else {
             let text = self.redact(&text);
-            serde_json::from_str(&text).unwrap_or(Value::String(text))
+            serde_json::from_str(&text).map_or(Value::String(text), normalize_error)
         };
         let request_line = match body {
             Some(body) => format!("{method} {path} {body}"),
@@ -72,5 +76,28 @@ impl Transcript {
 
     fn redact(&self, text: &str) -> String {
         text.replace(&self.index, "{index}")
+    }
+}
+
+/// The body with `caused_by` removed from its error and `index_uuid` redacted (see the module docs).
+fn normalize_error(mut body: Value) -> Value {
+    if let Some(error) = body.get_mut("error") {
+        normalize_cause(error);
+        if let Some(Value::Array(causes)) = error.get_mut("root_cause") {
+            causes.iter_mut().for_each(normalize_cause);
+        }
+    }
+    body
+}
+
+fn normalize_cause(cause: &mut Value) {
+    let Some(cause) = cause.as_object_mut() else {
+        return;
+    };
+    cause.remove("caused_by");
+    if let Some(uuid) = cause.get_mut("index_uuid")
+        && uuid != "_na_"
+    {
+        *uuid = Value::String("[uuid]".to_owned());
     }
 }

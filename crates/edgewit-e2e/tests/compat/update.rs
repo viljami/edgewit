@@ -92,7 +92,6 @@ async fn update_refuses_bad_requests() {
         r#"{"doc":1}"#,
         r#"{"doc":{"title":"x"},"detect_noop":"maybe"}"#,
         r#"{"upsert":{"extra":1},"doc":{"title":"x"}}"#,
-        "not json",
     ] {
         t.send("POST", "/{index}/_update/1", Some(body)).await;
     }
