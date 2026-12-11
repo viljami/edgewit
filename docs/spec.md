@@ -48,7 +48,7 @@ It is built for private networks (VPC, LAN, edge devices such as the Raspberry P
 | C5 | Every `.rs` file has 500 lines or fewer, tests included. One module per file. | `lint.sh` |
 | C6 | Clippy pedantic is clean on all targets, tests included. There are no lint suppressions, and no `unsafe`. | `lint.sh` |
 | C7 | Every endpoint that is implemented behaves as in OpenSearch. | `oracle` job plus e2e against the image |
-| C8 | **Graceful shutdown.** On SIGTERM or SIGINT, Edgewit logs `shutting down`, stops accepting connections, closes idle connections, lets requests in flight finish for up to 5 s, and exits with code 0. This also holds as PID 1 in the image, so `docker stop` returns at once. What shutdown adds for data (Q14) joins §3 with M3. | Integration tests on `serve`; Edgewit e2e: `docker stop` and SIGINT on the image |
+| C8 | **Graceful shutdown.** On SIGTERM or SIGINT, Edgewit logs `shutting down`, stops accepting connections, closes idle connections, lets requests in flight finish for up to 5 s, commits every index with changes (D7), and exits with code 0. This also holds as PID 1 in the image, so `docker stop` returns at once. | Integration tests on `serve`; Edgewit e2e: `docker stop` and SIGINT on the image |
 
 ## 3. Durability contract (the core promise)
 
@@ -64,6 +64,7 @@ An **operation** is an index, create, update or delete of one document. An opera
   - `?refresh=true` makes them searchable before the response returns.
   - `?refresh=wait_for` waits for the next refresh.
   - `GET /{index}/_doc/{id}` is real-time: it sees acknowledged operations immediately.
+- **D7.** On graceful shutdown (C8), after the last request ends, every index with changes is committed and its covered WAL segments are deleted, so the next start replays nothing. `kill -9` and power loss skip this; D2 still holds through the WAL.
 
 **Proof:** a crash test streams writes, `kill -9`s the container at random points over N iterations, restarts it, and asserts that every acknowledged `_id` is present with its last acknowledged `_source`.
 
@@ -130,7 +131,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 
 - One port (9200) serves HTTP/1.1 and **h2c** (HTTP/2 cleartext with prior knowledge), with keep-alive.
 - `_bulk` request bodies are streamed with backpressure, so a large bulk never sits fully in memory.
-- Errors use OpenSearch's shape: `{"error": {"root_cause": [...], "type": "...", "reason": "..."}, "status": N}`.
+- Errors use OpenSearch's shape: `{"error": {"root_cause": [...], "type": "...", "reason": "..."}, "status": N}`. **Documented divergence:** Edgewit leaves out `caused_by`, which OpenSearch fills with its JVM JSON parser's own messages (ADR 0006).
 
 **Edgewit-only endpoints.** Paths under `/_edgewit/` can never be index names (they start with `_`), so they cannot collide with OpenSearch routes.
 
@@ -257,6 +258,7 @@ Rule: **make it work first.** No optimization work before M9, unless a gate fail
 - **Q8:** both Bearer and Basic auth are accepted.
 - **Q11:** mappings are always explicit. The default is `strict`, and `dynamic: true` is not supported (§4).
 - **Q12:** `GET /` reports the reference OpenSearch version, `OPENSEARCH_VERSION` (3.10.1), which is also the version the oracle runs and the version whose docs we follow.
+- **Q14:** graceful shutdown commits every index before exit, so the next start replays nothing (§3 D7, C8, ADR 0006).
 - **Q13:** writing to a missing index returns 404 `index_not_found_exception`. Indices are never created automatically.
 
 - **Q3:** no hard memory target yet. Memory against documents is benchmarked and charted from M4 (§8a); targets are set in M9.
@@ -266,6 +268,5 @@ Rule: **make it work first.** No optimization work before M9, unless a gate fail
 
 ## Open questions
 
-- **[Q14]** What graceful shutdown guarantees for data once the WAL exists (for example: commit every index and fsync before exit, so the next start replays nothing). Decide with M3 and write it into §3 and C8.
 
 Add new ones here as **[Q#]**.

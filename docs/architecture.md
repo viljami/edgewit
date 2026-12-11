@@ -43,8 +43,26 @@ One module per file, 500 lines or fewer; unit tests in `src/<module>/tests.rs`.
 | `mapping` (+ `mapping/merge`) | `Mappings` model, parsing, rendering; `merge` adds fields for `PUT _mapping` | T-53–T-56, T-60 |
 | `name` | Index name rules | T-40 split |
 
-`crates/edgewit` adds `indices` (`/{index}`), `mappings` (`/{index}/_mapping`) and `cat` (`/_cat/indices`). The router
-gets `Arc<Catalog>` as axum state: `app(catalog)`. `health` counts one active primary shard per index.
+`crates/edgewit` adds `indices` (`/{index}`), `mappings` (`/{index}/_mapping`) and `cat` (`/_cat/indices`). `health`
+counts one primary shard per index.
+
+## Documents (M3, ADR 0006)
+
+`edgewit-core` modules:
+
+| Module | Responsibility |
+|---|---|
+| `engine` | `Engine`: the catalog plus one `Shard` per index in `<data_dir>/indices/<uuid>/`; recovery gate, refresh scheduler tick, commit on shutdown |
+| `shard` | One index's documents: writes serialized under one lock, `_version`/`_seq_no`, live map for real-time GET, tombstones, refresh = commit |
+| `store` | The tantivy index: fixed schema (`_id`, `_source`, `_version`, `_seq_no`), commit payload with the next `_seq_no` |
+| `wal` | Write-ahead log segments: CRC-framed JSON records, fsync per append, torn-tail truncation, truncate after commit |
+| `document` | A document body and its fields against the mapping, with OpenSearch's errors |
+| `date_format` | Whether a value is a date in a field's built-in `format` |
+| `update` | `_update` body parsing and the change it makes (merge, upsert, noop) |
+| `id` | Id length check and generated ids |
+
+`crates/edgewit` adds `documents` (`_doc`, `_create`), `update` (`_update`) and `refresh` (`_refresh`). The router state
+is `AppState { engine }`; index handlers extract `Arc<Catalog>` from it, document handlers `Arc<Engine>`.
 
 ## Request path
 
@@ -55,7 +73,9 @@ handler → `render` (JSON, `?pretty`) or `OpenSearchError`. Unmatched paths and
 ## Startup path
 
 `main` → `--version` short-circuit → `config::load(args, env)` (errors: stderr, exit 1) → `logging::init(level)` →
-`Catalog::open(data_dir)` (errors: stderr, exit 1) → bind `config.bind` → log `listening on <addr>` at info → serve.
+`Catalog::open(data_dir)` (errors: stderr, exit 1) → bind `config.bind` → log `listening on <addr>` at info → spawn
+recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler → serve → after serving stops,
+`Engine::commit_all` (spec §3 D7).
 
 ## Decisions
 
@@ -64,3 +84,4 @@ handler → `render` (JSON, `?pretty`) or `OpenSearchError`. Unmatched paths and
 - [0003](adr/0003-configuration-and-logging.md) Configuration and logging
 - [0004](adr/0004-openapi-and-docs-page.md) OpenAPI document and docs page
 - [0005](adr/0005-index-catalog.md) Index catalog: durable metadata, create-body model, index resolver
+- [0006](adr/0006-document-storage-wal-and-recovery.md) Document storage: tantivy and a WAL per index, refresh as commit, recovery

@@ -1,0 +1,28 @@
+---
+source: crates/edgewit-e2e/tests/compat/documents.rs
+expression: response
+---
+{
+  "body": {
+    "error": {
+      "index": "docs-missing-index",
+      "index_uuid": "_na_",
+      "reason": "no such index [docs-missing-index]",
+      "resource.id": "docs-missing-index",
+      "resource.type": "index_expression",
+      "root_cause": [
+        {
+          "index": "docs-missing-index",
+          "index_uuid": "_na_",
+          "reason": "no such index [docs-missing-index]",
+          "resource.id": "docs-missing-index",
+          "resource.type": "index_expression",
+          "type": "index_not_found_exception"
+        }
+      ],
+      "type": "index_not_found_exception"
+    },
+    "status": 404
+  },
+  "status": 404
+}

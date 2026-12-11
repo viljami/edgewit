@@ -1,0 +1,68 @@
+---
+source: crates/edgewit-e2e/tests/compat/refresh.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_refresh",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_refresh",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "index": "{index}-missing",
+        "index_uuid": "_na_",
+        "reason": "no such index [{index}-missing]",
+        "resource.id": "{index}-missing",
+        "resource.type": "index_or_alias",
+        "root_cause": [
+          {
+            "index": "{index}-missing",
+            "index_uuid": "_na_",
+            "reason": "no such index [{index}-missing]",
+            "resource.id": "{index}-missing",
+            "resource.type": "index_or_alias",
+            "type": "index_not_found_exception"
+          }
+        ],
+        "type": "index_not_found_exception"
+      },
+      "status": 404
+    },
+    "location": null,
+    "request": "POST /{index}-missing/_refresh",
+    "status": 404
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      }
+    },
+    "location": null,
+    "request": "POST /{index}*/_refresh",
+    "status": 200
+  }
+]

@@ -1,0 +1,294 @@
+---
+source: crates/edgewit-e2e/tests/compat/document_checks.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1 {\"k\":5,\"l\":\"7\",\"i\":1.9,\"s\":-3,\"b\":127,\"d\":\"1.5\",\"f\":2,\"flag\":\"true\",\"ts\":\"2024-01-02\",\"epoch\":1700000000000}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 2,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"k\":true,\"l\":[1,2],\"flag\":false,\"ts\":\"2024-01-02T03:04:05.678Z\",\"epoch\":\"1700000000000\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 3,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"k\":[\"a\",\"b\"],\"l\":null,\"ts\":1700000000000}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [l] of type [long] in document with id '1'. Preview of field's value: 'abc'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [l] of type [long] in document with id '1'. Preview of field's value: 'abc'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"l\":\"abc\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [l] of type [long] in document with id '1'. Preview of field's value: 'true'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [l] of type [long] in document with id '1'. Preview of field's value: 'true'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"l\":true}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [l] of type [long] in document with id '1'. Preview of field's value: '9223372036854775808'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [l] of type [long] in document with id '1'. Preview of field's value: '9223372036854775808'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"l\":9223372036854775808}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [i] of type [integer] in document with id '1'. Preview of field's value: '2147483648'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [i] of type [integer] in document with id '1'. Preview of field's value: '2147483648'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"i\":2147483648}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [s] of type [short] in document with id '1'. Preview of field's value: '40000'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [s] of type [short] in document with id '1'. Preview of field's value: '40000'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"s\":40000}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [b] of type [byte] in document with id '1'. Preview of field's value: '300'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [b] of type [byte] in document with id '1'. Preview of field's value: '300'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"b\":300}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [d] of type [double] in document with id '1'. Preview of field's value: 'x'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [d] of type [double] in document with id '1'. Preview of field's value: 'x'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"d\":\"x\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [flag] of type [boolean] in document with id '1'. Preview of field's value: 'yes'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [flag] of type [boolean] in document with id '1'. Preview of field's value: 'yes'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"flag\":\"yes\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [flag] of type [boolean] in document with id '1'. Preview of field's value: '1'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [flag] of type [boolean] in document with id '1'. Preview of field's value: '1'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"flag\":1}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [ts] of type [date] in document with id '1'. Preview of field's value: 'not-a-date'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [ts] of type [date] in document with id '1'. Preview of field's value: 'not-a-date'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"ts\":\"not-a-date\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [epoch] of type [date] in document with id '1'. Preview of field's value: '2024-01-02'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [epoch] of type [date] in document with id '1'. Preview of field's value: '2024-01-02'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"epoch\":\"2024-01-02\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [k] of type [keyword] in document with id '1'. Preview of field's value: '{x=1}'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [k] of type [keyword] in document with id '1'. Preview of field's value: '{x=1}'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"k\":{\"x\":1}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [l] of type [long] in document with id '1'. Preview of field's value: 'x'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [l] of type [long] in document with id '1'. Preview of field's value: 'x'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"l\":[1,\"x\"]}",
+    "status": 400
+  }
+]
