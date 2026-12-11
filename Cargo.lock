@@ -296,6 +296,8 @@ dependencies = [
  "chrono",
  "edgewit-core",
  "edgewit-testkit-snapshot",
+ "h2",
+ "http",
  "hyper-util",
  "insta",
  "rstest",

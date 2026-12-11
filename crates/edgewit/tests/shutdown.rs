@@ -181,3 +181,79 @@ async fn t74_ac4_idle_keep_alive_connection_is_closed() {
     );
     assert!(elapsed.is_some(), "serve still runs 1 s after the trigger");
 }
+
+/// An h2c (prior knowledge) client on `addr`: the request sender, and the task driving the connection, which ends
+/// when the server closes it.
+async fn h2c_connect(
+    addr: SocketAddr,
+) -> (h2::client::SendRequest<axum::body::Bytes>, JoinHandle<()>) {
+    let tcp = TcpStream::connect(addr).await.unwrap();
+    let (client, connection) = h2::client::handshake(tcp).await.unwrap();
+    let driven = tokio::spawn(async move {
+        connection.await.ok();
+    });
+    (client, driven)
+}
+
+/// Sends `GET path` on a new stream and returns the status and the whole body.
+async fn h2c_get(client: &h2::client::SendRequest<axum::body::Bytes>, path: &str) -> (u16, String) {
+    let request = http::Request::get(format!("http://localhost{path}"))
+        .body(())
+        .unwrap();
+    let mut sender = client.clone().ready().await.unwrap();
+    let (response, _) = sender.send_request(request, true).unwrap();
+    let response = response.await.unwrap();
+    let status = response.status().as_u16();
+    let mut body = response.into_body();
+    let mut bytes = Vec::new();
+    while let Some(chunk) = body.data().await {
+        let chunk = chunk.unwrap();
+        body.flow_control().release_capacity(chunk.len()).unwrap();
+        bytes.extend_from_slice(&chunk);
+    }
+    (status, String::from_utf8(bytes).unwrap())
+}
+
+/// T-79 AC1: an idle h2c connection gets GOAWAY and closes at once, so it cannot hold `serve` for the drain limit.
+#[tokio::test]
+async fn h2c_idle_connection_is_closed_at_once_on_shutdown() {
+    let running = Running::start(create_server()).await;
+    let (client, driven) = h2c_connect(running.addr).await;
+    let (status, _) = h2c_get(&client, "/").await;
+    assert_eq!(status, 200);
+
+    let elapsed = running.shut_down_within(Duration::from_secs(1)).await;
+
+    assert!(
+        timeout(Duration::from_secs(1), driven).await.is_ok(),
+        "the idle h2c connection was not closed within 1 s"
+    );
+    assert!(elapsed.is_some(), "serve still runs 1 s after the trigger");
+}
+
+/// T-79 AC2: an h2c stream in flight at the trigger still gets its full response before `serve` returns.
+#[tokio::test]
+async fn h2c_stream_in_flight_gets_full_response_on_shutdown() {
+    let running = Running::start(slow_app()).await;
+    let (client, driven) = h2c_connect(running.addr).await;
+    let answered = tokio::spawn(async move { h2c_get(&client, "/slow").await });
+    sleep(IN_FLIGHT).await;
+
+    let elapsed = running.shut_down_within(Duration::from_secs(2)).await;
+
+    let (status, body) = timeout(Duration::from_secs(1), answered)
+        .await
+        .expect("no response to GET /slow")
+        .unwrap();
+    assert_eq!((status, body.as_str()), (200, "done"));
+    assert!(
+        timeout(Duration::from_secs(1), driven).await.is_ok(),
+        "the h2c connection was not closed after its last stream"
+    );
+    let elapsed = elapsed.expect("serve still runs 2 s after the trigger");
+    // `/slow` answers about 800 ms after the trigger; returning earlier means serve did not wait for the stream.
+    assert!(
+        elapsed >= Duration::from_millis(700),
+        "serve returned {elapsed:?} after the trigger, before the response was due"
+    );
+}
