@@ -11,6 +11,7 @@ mod rejection;
 #[path = "../common/response.rs"]
 mod response;
 
+mod bulk;
 mod cat;
 mod config;
 mod container;

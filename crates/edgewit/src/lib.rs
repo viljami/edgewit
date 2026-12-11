@@ -1,5 +1,6 @@
 //! Edgewit HTTP server: the axum router shared by the binary and the integration tests (ADR 0001).
 
+pub mod bulk;
 pub mod cat;
 pub mod config;
 pub mod documents;
@@ -94,6 +95,14 @@ fn documented_routes() -> OpenApiRouter<AppState> {
             routes!(documents::create_put, documents::create_post),
         ))
         .routes(documented(&[Method::POST], routes!(update::update)))
+        .routes(documented(
+            &[Method::PUT, Method::POST],
+            routes!(bulk::put_all, bulk::post_all),
+        ))
+        .routes(documented(
+            &[Method::PUT, Method::POST],
+            routes!(bulk::put, bulk::post),
+        ))
         .routes(documented(
             &[Method::GET, Method::POST],
             routes!(refresh::get, refresh::post),

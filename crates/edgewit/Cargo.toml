@@ -19,6 +19,7 @@ axum = { version = "0.8.9", default-features = false, features = [
     "tracing",
 ] }
 edgewit-core = { path = "../edgewit-core" }
+http-body-util = "0.1.5"
 hyper-util = { version = "0.1.21", features = [
     "server-auto",
     "server-graceful",

@@ -8,7 +8,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_core::error::{ErrorKind, IndexError, ResourceType};
-use serde_json::{Map, json};
+use serde_json::{Map, Value, json};
 
 use crate::render;
 
@@ -69,24 +69,33 @@ impl OpenSearchError {
     }
 }
 
-impl IntoResponse for OpenSearchError {
-    fn into_response(self) -> Response {
+impl OpenSearchError {
+    /// The error's own fields, as `error` (without `root_cause`) and each `_bulk` item error show them.
+    #[must_use]
+    pub(crate) fn cause(&self) -> Map<String, Value> {
         let mut cause = Map::new();
         cause.insert("type".into(), self.kind.into());
-        cause.insert("reason".into(), self.reason.into());
-        if let Some(index) = self.index {
+        cause.insert("reason".into(), self.reason.as_str().into());
+        if let Some(index) = &self.index {
             if let Some(resource_type) = self.resource_type {
                 cause.insert("resource.type".into(), resource_type.as_str().into());
                 cause.insert("resource.id".into(), index.as_str().into());
             }
-            cause.insert("index".into(), index.into());
+            cause.insert("index".into(), index.as_str().into());
         }
-        if let Some(uuid) = self.index_uuid {
-            cause.insert("index_uuid".into(), uuid.into());
+        if let Some(uuid) = &self.index_uuid {
+            cause.insert("index_uuid".into(), uuid.as_str().into());
         }
         if self.shard {
             cause.insert("shard".into(), "0".into());
         }
+        cause
+    }
+}
+
+impl IntoResponse for OpenSearchError {
+    fn into_response(self) -> Response {
+        let cause = self.cause();
         let mut error = Map::new();
         let mut root_cause = cause.clone();
         if let Some(reason) = self.root_cause {
