@@ -80,6 +80,13 @@ from before M5 is rebuilt from `_source` when it opens (`store`). `edgewit-core:
 column scans in `column`), collects and orders hits (`collect`, `sort`) and counts (`count`). `date_math` resolves
 `now-7d/d` style dates. `crates/edgewit` adds `search` (`_search`, `_count`).
 
+## Aggregations (M6, ADR 0009)
+
+`edgewit-core::aggs` parses `aggs` (`request`, `body`), resolves it per shard (`plan`), reads typed `_fields` values
+(`values`), collects per shard (`state`, with `tdigest` and `calendar`), reduces the shards (`Reduction`) and renders
+the response (`render`). `search::search` runs its `Matching` collector next to the hits collector.
+`date_render` writes dates in a field's format.
+
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `app()` router →
@@ -103,3 +110,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0006](adr/0006-document-storage-wal-and-recovery.md) Document storage: tantivy and a WAL per index, refresh as commit, recovery
 - [0007](adr/0007-bulk-streaming-and-batches.md) `_bulk`: streamed NDJSON, batches with one fsync per index, the memory benchmark
 - [0008](adr/0008-search.md) Search: indexed fields, structured queries, sorting and `_count`
+- [0009](adr/0009-aggregations.md) Aggregations: Edgewit's own collectors on the indexed fields
