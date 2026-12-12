@@ -1,0 +1,250 @@
+---
+source: crates/edgewit-e2e/tests/compat/full_text.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.6716098
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.4220093
+          },
+          {
+            "_id": "10",
+            "_index": "{index}",
+            "_score": 0.89746964
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 0.56148297
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 0.3753161
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 0.19369873
+          }
+        ],
+        "max_score": 1.6716098,
+        "total": {
+          "relation": "eq",
+          "value": 6
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"bool\":{\"should\":[{\"match\":{\"body\":\"fox dog\"}},{\"match\":{\"title\":\"lazy quick\"}}]}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 2.5883238
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.290879
+          }
+        ],
+        "max_score": 2.5883238,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"bool\":{\"must\":[{\"match\":{\"body\":\"dog\"}}],\"should\":[{\"match\":{\"title\":\"lazy dogs fox\"}}]}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.536434
+          }
+        ],
+        "max_score": 1.536434,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"bool\":{\"must\":[{\"match\":{\"body\":\"the\"}},{\"match\":{\"body\":\"fox\"}},{\"match\":{\"body\":\"dog\"}}]}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 3.4632266
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": 2.4830422
+          },
+          {
+            "_id": "10",
+            "_index": "{index}",
+            "_score": 1.3462044
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 0.8422245
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 0.5629742
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 0.2905481
+          }
+        ],
+        "max_score": 3.4632266,
+        "total": {
+          "relation": "eq",
+          "value": 6
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"bool\":{\"boost\":1.5,\"should\":[{\"match\":{\"body\":\"fox\"}},{\"bool\":{\"should\":[{\"match\":{\"title\":\"quick brown\"}},{\"term\":{\"k\":\"a\"}}]}}]}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.0
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 0.0
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 0.0
+          }
+        ],
+        "max_score": 0.0,
+        "total": {
+          "relation": "eq",
+          "value": 3
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"bool\":{\"filter\":[{\"match\":{\"body\":\"fox\"}}],\"must_not\":[{\"match\":{\"title\":\"foxes\"}}]}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.9449917
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.2058394
+          }
+        ],
+        "max_score": 1.9449917,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"bool\":{\"minimum_should_match\":2,\"should\":[{\"match\":{\"body\":{\"boost\":2,\"query\":\"fox dog\"}}},{\"match\":{\"notes\":\"fox\"}}]}},\"size\":20}",
+    "status": 200
+  }
+]

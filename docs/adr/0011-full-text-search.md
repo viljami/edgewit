@@ -1,0 +1,51 @@
+# 0011. Full-text search: analyzers, text fields and BM25
+
+Status: accepted (M8). Spec §4 field types, §5 queries (M8).
+
+## Decision
+
+- **Analyzers are Edgewit's own, written to match Lucene's.** `edgewit-core::analysis` has OpenSearch's built-in
+  `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers. `standard` follows Lucene's
+  `StandardTokenizer` (Unicode word boundaries from `unicode-segmentation`, with Lucene's own rules for Southeast
+  Asian scripts, ideographs, hiragana and emoji, and tokens cut at 255 characters) and lowercases. `stop` drops
+  Lucene's English stop words and leaves their positions empty. tantivy's analyzers split text differently, so
+  they would give other tokens and other scores. Each analyzer was checked against OpenSearch's `_analyze` output
+  on a sample set of texts (Latin, accented, numbers, e-mail addresses, CJK, Thai, emoji); they all match.
+  Custom analyzers (`settings.analysis`) are not supported: a mapping that names any other analyzer is refused with
+  OpenSearch's `analyzer [x] has not been configured in mappings`.
+- **The `text` type.** `mapping::text::TextField` keeps `analyzer`, `search_analyzer` and multi-`fields`. Updates
+  follow OpenSearch: `analyzer` cannot change, `search_analyzer` can, and sub-fields can only be added. A text field
+  cannot be sorted on or aggregated on (OpenSearch's "Text fields are not optimised" error), since Edgewit has no
+  `fielddata`.
+- **Storage.** Each document's analyzed text goes into one tantivy JSON field, `_text`, by dotted path, with
+  positions. The tokens are analyzed by Edgewit and written as `position, token` pairs, which a tokenizer registered
+  on the index (`store::text`) reads back as they are, so tantivy indexes exactly Lucene's tokens. A field's later
+  values start 100 positions after the last token of the value before, as Lucene's `position_increment_gap`. Each
+  path's length in tokens goes into a second JSON fast field, `_norms`. An index from before M8 is rebuilt from
+  `_source` when it opens, as in ADR 0008.
+- **Scoring is Lucene's BM25 to the last bit.** `search::bm25` computes OpenSearch's scores, not just their order:
+  - the same statistics: documents with at least one token and their total length, over every segment, deleted
+    documents included, as Lucene keeps them until segments merge;
+  - the same lossy length encoding, `SmallFloat.intToByte4`, and the same 256-entry cache of `1 / (k1 * (1 - b + b
+    * length / avgdl))`, with `k1 = 1.2` and `b = 0.75`;
+  - the same `f32` arithmetic per term (`weight - weight / (1 + freq * normInverse)`), and `f64` sums rounded to the
+    nearest `f32` where Lucene sums in `double` (`f32_of`);
+  - Lucene's query rewrites, which change scores: repeated terms in a `match` become one clause with their count as
+    boost, and a `bool` inlines a nested pure disjunction (including a `match` with several terms) into its own.
+    `search::boolean` sums `must` and `should` as Lucene does.
+  A random corpus of texts and queries scores the same in Edgewit and OpenSearch (180 queries, no differences).
+- **`match`.** Analyzed with the field's search analyzer (or `analyzer`), combined with `operator` and
+  `minimum_should_match`, with `zero_terms_query` and `lenient`. On a field that is not `text`, `match` is a
+  `term` query, as in OpenSearch. `fuzziness` is refused as not supported by Edgewit; the fuzzy-only parameters that
+  change nothing without it are accepted and ignored.
+- **`exists` on `text`.** A value without tokens (`""`, or only stop words) still counts as present, as Lucene keeps
+  a norm for it. Lucene counts an `exists` hit total from term statistics in a segment without deleted documents,
+  which leave such values out, so `hits.total` and `_count` can be lower than the hits returned. Edgewit reproduces
+  that count (`search::hit_count`) for `exists` alone and for the `bool` shapes that Lucene rewrites to it.
+
+## Consequences
+
+- Scores and hit order match OpenSearch, so compat snapshots record scores as they are, unredacted.
+- Edgewit computes BM25 itself instead of using tantivy's scorer, and reads lengths from a fast field. This costs a
+  column read per matching document; M9 measures it.
+- Adding an analyzer means writing it and checking it against `_analyze`; there is no plugin point yet (spec §10).

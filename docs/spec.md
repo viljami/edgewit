@@ -71,7 +71,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 ## 4. Data model (OpenSearch mappings subset)
 
 - An index is defined by an OpenSearch [create index](https://docs.opensearch.org/latest/api-reference/index-apis/create-index/) body: `settings` and `mappings`. The **same JSON** is used by `PUT /{index}` and by index definition files (§6).
-- Field types (v1): `keyword`, `long`, `integer`, `short`, `byte`, `double`, `float`, `boolean`, `date`, and `object` (flattened to dotted paths). `text` comes with full-text search (milestone M8). Until then, creating a mapping with `text` returns 400 `mapper_parsing_exception`, saying the type is not supported yet.
+- Field types (v1): `keyword`, `long`, `integer`, `short`, `byte`, `double`, `float`, `boolean`, `date`, and `object` (flattened to dotted paths). `text` comes with full-text search (milestone M8, ADR 0011), with the built-in analyzers `standard`, `simple`, `whitespace`, `keyword` and `stop`.
 - **Mappings are always explicit.** `mappings.dynamic` supports:
   - `strict`: a document with an unmapped field is rejected with 400 `strict_dynamic_mapping_exception`. **This is Edgewit's default when `dynamic` is omitted.**
   - `false`: unmapped fields are kept in `_source` but not indexed.

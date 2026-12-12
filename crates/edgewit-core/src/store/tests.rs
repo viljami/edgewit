@@ -35,7 +35,7 @@ fn write_old_index(dir: &Path, next_seq_no: u64) {
 }
 
 fn keyword_hits(store: &Store, path: &str, text: &str) -> usize {
-    let (_, _, fields) = store.schema_fields();
+    let fields = store.schema_fields().fields;
     let mut term = Term::from_field_json_path(fields, path, true);
     term.append_type_and_str(text);
     store
@@ -74,6 +74,40 @@ fn an_interrupted_rebuild_starts_again_from_the_old_index() {
 
     assert!(!path.join("partial").exists());
     assert_eq!(keyword_hits(&store, "k", "a"), 1);
+}
+
+/// An index from M5 to M7 has `_fields` but not `_text` and `_norms`: it is rebuilt, and its text becomes searchable.
+#[test]
+fn an_index_without_text_is_rebuilt_from_its_source() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("tantivy");
+    fs::create_dir_all(&path).unwrap();
+    let mut schema = Schema::builder();
+    let id = schema.add_text_field("_id", STRING | STORED);
+    let source = schema.add_bytes_field("_source", STORED);
+    let version = schema.add_u64_field("_version", STORED);
+    let seq_no = schema.add_u64_field("_seq_no", STORED);
+    schema.add_json_field(FIELDS, STRING);
+    let index = Index::create_in_dir(&path, schema.build()).unwrap();
+    let mut writer: IndexWriter = index.writer_with_num_threads(1, MEMORY).unwrap();
+    let text = br#"{"t":"Hello World"}"#.to_vec();
+    writer
+        .add_document(doc!(id => "1", source => text, version => 1u64, seq_no => 0u64))
+        .unwrap();
+    let mut commit = writer.prepare_commit().unwrap();
+    commit.set_payload(&serde_json::to_string(&Payload { next_seq_no: 1 }).unwrap());
+    commit.commit().unwrap();
+    let mappings = Mappings::parse(&json!({"properties": {"t": {"type": "text"}}})).unwrap();
+
+    let (store, _) = Store::open(&path, MEMORY, &mappings).unwrap();
+
+    let mut term = Term::from_field_json_path(store.schema_fields().text, "t", true);
+    term.append_type_and_str("hello");
+    let hits = store
+        .searcher()
+        .search(&TermQuery::new(term, IndexRecordOption::Basic), &Count)
+        .unwrap();
+    assert_eq!(hits, 1);
 }
 
 #[test]

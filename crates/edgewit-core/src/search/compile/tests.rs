@@ -1,17 +1,26 @@
-use rstest::rstest;
+//! Helpers of the query compiler.
 
-use super::*;
+use rstest::rstest;
+use serde_json::{Value, json};
+
+use super::{column_root, text};
+use crate::{
+    mapping::{FieldType, TextField},
+    store::{FIELDS, NORMS},
+};
 
 #[rstest]
-#[case::count("2", 3, 2)]
-#[case::negative_count("-1", 3, 2)]
-#[case::percent("50%", 3, 1)]
-#[case::negative_percent("-25%", 4, 3)]
-#[case::more_than_there_are("5", 3, 3)]
-fn minimum_should_match_counts_clauses(
-    #[case] spec: &str,
-    #[case] count: usize,
-    #[case] expected: usize,
-) {
-    assert_eq!(minimum_should_match(spec, count), expected);
+#[case::string(json!("a b"), "a b")]
+#[case::number(json!(12), "12")]
+#[case::boolean(json!(true), "true")]
+fn query_values_read_as_java_text(#[case] value: Value, #[case] expected: &str) {
+    assert_eq!(text(&value), expected);
+}
+
+#[rstest]
+#[case::text(FieldType::Text(TextField::default()), NORMS)]
+#[case::keyword(FieldType::Keyword, FIELDS)]
+#[case::long(FieldType::Long, FIELDS)]
+fn exists_reads_the_column_that_holds_the_field(#[case] field: FieldType, #[case] root: &str) {
+    assert_eq!(column_root(&field), root);
 }

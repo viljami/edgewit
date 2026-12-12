@@ -1,0 +1,395 @@
+//! BM25 as Lucene 10 computes it for OpenSearch 3 (ADR 0011), over Edgewit's `_text` postings and `_norms` lengths:
+//! the same statistics (deleted documents included), the same lossy length encoding (`SmallFloat.intToByte4`) and
+//! the same `f32` arithmetic, so scores match OpenSearch's.
+//!
+//! A [`TextQuery`] scores clauses (single terms, or phrases) and sums the matching ones in `f32`, in clause order,
+//! which gives OpenSearch's scores to the last bit.
+
+use std::collections::BTreeMap;
+
+use tantivy::{
+    DocId, DocSet, Score, Searcher, SegmentReader, TERMINATED, Term,
+    columnar::{Column, DynamicColumn},
+    query::{EnableScoring, Explanation, Query, Scorer, Weight},
+    schema::IndexRecordOption,
+};
+
+use crate::store::NORMS;
+
+/// Lucene's `BM25Similarity` defaults.
+const K1: f32 = 1.2;
+const B: f32 = 0.75;
+
+/// Collection statistics of one `text` path: documents with at least one token, and all their tokens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Stats {
+    pub doc_count: u64,
+    pub sum_total_term_freq: u64,
+}
+
+impl Stats {
+    /// The statistics of `path` over every segment of `searcher`, deleted documents included, as Lucene keeps them
+    /// until segments merge.
+    #[must_use]
+    pub fn collect(searcher: &Searcher, path: &str) -> Self {
+        let mut stats = Self::default();
+        for reader in searcher.segment_readers() {
+            let Some(column) = norms(reader, path) else {
+                continue;
+            };
+            for doc in 0..reader.max_doc() {
+                let length = column.first(doc);
+                if length > 0 {
+                    stats.doc_count += 1;
+                    stats.sum_total_term_freq += u64::try_from(length).unwrap_or(0);
+                }
+            }
+        }
+        stats
+    }
+
+    /// Lucene's `avgFieldLength`: `(float) (sumTotalTermFreq / (double) docCount)`.
+    fn avgdl(self) -> f32 {
+        f32_of(u64_f64(self.sum_total_term_freq) / u64_f64(self.doc_count))
+    }
+
+    /// Lucene's `idf`: `(float) Math.log(1 + (docCount - docFreq + 0.5) / (docFreq + 0.5))`.
+    #[must_use]
+    pub fn idf(self, doc_freq: u64) -> f32 {
+        f32_of(idf_f64(doc_freq, self.doc_count))
+    }
+
+    /// The idf of a phrase: each term's `f32` idf, summed in `f64`, as Lucene's `idfExplain` for several terms.
+    #[must_use]
+    pub fn phrase_idf(self, doc_freqs: &[u64]) -> f32 {
+        f32_of(
+            doc_freqs
+                .iter()
+                .fold(0.0, |sum, &doc_freq| sum + f64::from(self.idf(doc_freq))),
+        )
+    }
+}
+
+fn idf_f64(doc_freq: u64, doc_count: u64) -> f64 {
+    let (doc_freq, doc_count) = (u64_f64(doc_freq), u64_f64(doc_count));
+    (1.0 + (doc_count - doc_freq + 0.5) / (doc_freq + 0.5)).ln()
+}
+
+/// The `_norms` column of `path` in a segment: tantivy keeps a JSON number as `i64` or `u64`.
+enum Norms {
+    I64(Column<i64>),
+    U64(Column<u64>),
+}
+
+impl Norms {
+    /// Whether `doc` has a value of length 0.
+    fn is_empty(&self, doc: DocId) -> bool {
+        match self {
+            Self::I64(column) => column.first(doc) == Some(0),
+            Self::U64(column) => column.first(doc) == Some(0),
+        }
+    }
+
+    /// The length of `doc`'s value, 0 without one.
+    fn first(&self, doc: DocId) -> i64 {
+        match self {
+            Self::I64(column) => column.first(doc).unwrap_or(0),
+            Self::U64(column) => column
+                .first(doc)
+                .and_then(|length| i64::try_from(length).ok())
+                .unwrap_or(0),
+        }
+    }
+}
+
+/// Documents with a `text` value at `path` but no tokens in it, in segments without deleted documents: those that
+/// Lucene's hit count leaves out of an `exists` query, since it counts such a segment from the term statistics.
+#[must_use]
+pub fn uncounted(searcher: &Searcher, path: &str) -> u64 {
+    searcher
+        .segment_readers()
+        .iter()
+        .filter(|reader| !reader.has_deletes())
+        .filter_map(|reader| Some((reader, norms(reader, path)?)))
+        .map(|(reader, column)| {
+            let empty = (0..reader.max_doc())
+                .filter(|&doc| column.is_empty(doc))
+                .count();
+            u64::try_from(empty).unwrap_or(u64::MAX)
+        })
+        .sum()
+}
+
+fn norms(reader: &SegmentReader, path: &str) -> Option<Norms> {
+    reader
+        .fast_fields()
+        .dynamic_column_handles(&format!("{NORMS}.{path}"))
+        .ok()?
+        .into_iter()
+        .find_map(|handle| match handle.open().ok()? {
+            DynamicColumn::I64(column) => Some(Norms::I64(column)),
+            DynamicColumn::U64(column) => Some(Norms::U64(column)),
+            _ => None,
+        })
+}
+
+/// One scoring clause: a term, or a phrase of terms at relative positions.
+#[derive(Debug, Clone)]
+pub struct Clause {
+    /// The terms and their positions relative to the first.
+    pub terms: Vec<(Term, u32)>,
+    /// The clause's own boost; the query's boost multiplies it before the idf, as Lucene nests boosts.
+    pub boost: f32,
+    pub idf: f32,
+}
+
+/// Documents matching at least `minimum` of `clauses` in the `text` field `path` of `_text`.
+#[derive(Debug, Clone)]
+pub struct TextQuery {
+    pub field: tantivy::schema::Field,
+    pub path: String,
+    pub clauses: Vec<Clause>,
+    pub minimum: usize,
+    pub stats: Stats,
+}
+
+impl Query for TextQuery {
+    fn weight(&self, _: EnableScoring<'_>) -> tantivy::Result<Box<dyn Weight>> {
+        Ok(Box::new(self.clone()))
+    }
+}
+
+impl Weight for TextQuery {
+    fn scorer(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Box<dyn Scorer>> {
+        Ok(Box::new(self.score_segment(reader, boost)?))
+    }
+
+    fn explain(&self, reader: &SegmentReader, doc: DocId) -> tantivy::Result<Explanation> {
+        let mut scorer = self.score_segment(reader, 1.0)?;
+        if scorer.seek(doc) != doc {
+            return Err(tantivy::TantivyError::InvalidArgument(format!(
+                "document {doc} does not match"
+            )));
+        }
+        Ok(Explanation::new("BM25", scorer.score()))
+    }
+}
+
+impl TextQuery {
+    fn score_segment(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Scored> {
+        let index = reader.inverted_index(self.field)?;
+        let norms = norms(reader, &self.path);
+        let cache = norm_cache(self.stats.avgdl());
+        // Per document: how many clauses matched, and the sum of their scores.
+        let mut docs: BTreeMap<DocId, (usize, f64)> = BTreeMap::new();
+        for clause in &self.clauses {
+            // Lucene's `BM25Scorer.weight`: the boosts, then the idf, in `f32`.
+            let weight = boost * clause.boost * clause.idf;
+            for (doc, freq) in clause_freqs(&index, clause)? {
+                let length = norms.as_ref().map_or(0, |column| column.first(doc));
+                let norm_inverse = cache[usize::from(int_to_byte4(length))];
+                let score = weight - weight / (1.0 + freq * norm_inverse);
+                let entry = docs.entry(doc).or_insert((0, 0.0));
+                entry.0 += 1;
+                entry.1 += f64::from(score);
+            }
+        }
+        Ok(Scored::new(
+            docs.into_iter()
+                .filter(|(_, (matched, _))| *matched >= self.minimum.max(1))
+                .map(|(doc, (_, score))| (doc, f32_of(score)))
+                .collect(),
+        ))
+    }
+}
+
+/// The documents of `clause` and its frequency in each: a term's count, or a phrase's exact matches.
+fn clause_freqs(
+    index: &tantivy::InvertedIndexReader,
+    clause: &Clause,
+) -> tantivy::Result<Vec<(DocId, f32)>> {
+    let with_positions = clause.terms.len() > 1;
+    let option = if with_positions {
+        IndexRecordOption::WithFreqsAndPositions
+    } else {
+        IndexRecordOption::WithFreqs
+    };
+    let mut postings = Vec::with_capacity(clause.terms.len());
+    for (term, _) in &clause.terms {
+        match index.read_postings(term, option)? {
+            Some(found) => postings.push(found),
+            None => return Ok(Vec::new()),
+        }
+    }
+    let mut out = Vec::new();
+    let Some((first, rest)) = postings.split_first_mut() else {
+        return Ok(out);
+    };
+    let mut doc = first.doc();
+    while doc != TERMINATED {
+        if rest.iter_mut().all(|other| other.seek(doc) == doc) {
+            let freq = if with_positions {
+                phrase_freq(first, rest, &clause.terms)
+            } else {
+                u32_f32(tantivy::postings::Postings::term_freq(first))
+            };
+            if freq > 0.0 {
+                out.push((doc, freq));
+            }
+        }
+        doc = first.advance();
+    }
+    Ok(out)
+}
+
+/// How often the terms appear at their relative positions in the current document.
+fn phrase_freq(
+    first: &mut tantivy::postings::SegmentPostings,
+    rest: &mut [tantivy::postings::SegmentPostings],
+    terms: &[(Term, u32)],
+) -> f32 {
+    use tantivy::postings::Postings;
+    let mut starts = Vec::new();
+    first.positions(&mut starts);
+    let offset0 = terms[0].1;
+    let mut others: Vec<(Vec<u32>, u32)> = Vec::with_capacity(rest.len());
+    for (postings, (_, offset)) in rest.iter_mut().zip(&terms[1..]) {
+        let mut positions = Vec::new();
+        postings.positions(&mut positions);
+        others.push((positions, *offset));
+    }
+    let count = starts
+        .iter()
+        .filter_map(|&position| position.checked_sub(offset0))
+        .filter(|&start| {
+            others
+                .iter()
+                .all(|(positions, offset)| positions.binary_search(&(start + offset)).is_ok())
+        })
+        .count();
+    u32::try_from(count).map_or(f32::MAX, u32_f32)
+}
+
+/// `BM25Similarity.scorer`'s cache: `1 / (k1 * ((1 - b) + b * length / avgdl))` for every encoded length.
+fn norm_cache(avgdl: f32) -> [f32; 256] {
+    let mut cache = [0.0_f32; 256];
+    for (byte, slot) in (0_u8..=255).zip(cache.iter_mut()) {
+        let length = u32_f32(byte4_to_int(byte));
+        *slot = 1.0 / (K1 * ((1.0 - B) + B * length / avgdl));
+    }
+    cache
+}
+
+/// Lucene's `SmallFloat.intToByte4`: lengths up to 23 exactly, longer ones with 4 significant bits.
+#[must_use]
+pub fn int_to_byte4(length: i64) -> u8 {
+    let length = u64::try_from(length)
+        .unwrap_or(0)
+        .min(u64::from(i32::MAX.unsigned_abs()));
+    if length < NUM_FREE_VALUES {
+        return u8::try_from(length).unwrap_or(0);
+    }
+    u8::try_from(NUM_FREE_VALUES + long_to_int4(length - NUM_FREE_VALUES)).unwrap_or(u8::MAX)
+}
+
+/// Lucene's `SmallFloat.byte4ToInt`.
+#[must_use]
+pub fn byte4_to_int(byte: u8) -> u32 {
+    let value = u64::from(byte);
+    let decoded = if value < NUM_FREE_VALUES {
+        value
+    } else {
+        NUM_FREE_VALUES + int4_to_long(value - NUM_FREE_VALUES)
+    };
+    u32::try_from(decoded).unwrap_or(u32::MAX)
+}
+
+/// `255 - longToInt4(Integer.MAX_VALUE)`.
+const NUM_FREE_VALUES: u64 = 24;
+
+fn long_to_int4(value: u64) -> u64 {
+    let bits = 64 - u64::from(value.leading_zeros());
+    if bits < 4 {
+        return value;
+    }
+    let shift = bits - 4;
+    ((value >> shift) & 0x07) | ((shift + 1) << 3)
+}
+
+fn int4_to_long(value: u64) -> u64 {
+    let bits = value & 0x07;
+    match (value >> 3).checked_sub(1) {
+        None => bits,
+        Some(shift) => (bits | 0x08) << shift,
+    }
+}
+
+/// The nearest `f32` (ties to even), as Java's `(float)` cast gives it. Parsing the shortest text can round twice,
+/// so the neighbours of that first guess are checked against the exact value.
+#[must_use]
+pub fn f32_of(value: f64) -> f32 {
+    let guess: f32 = value.to_string().parse().unwrap_or(f32::MAX);
+    if !guess.is_finite() {
+        return guess;
+    }
+    let below = f32::from_bits(guess.to_bits().wrapping_sub(1));
+    let above = f32::from_bits(guess.to_bits().wrapping_add(1));
+    let mut best = guess;
+    for candidate in [below, above] {
+        let (distance, best_distance) = (
+            (f64::from(candidate) - value).abs(),
+            (f64::from(best) - value).abs(),
+        );
+        if distance < best_distance
+            || (distance.to_bits() == best_distance.to_bits() && candidate.to_bits() % 2 == 0)
+        {
+            best = candidate;
+        }
+    }
+    best
+}
+
+fn u64_f64(value: u64) -> f64 {
+    u32::try_from(value).map_or_else(|_| value.to_string().parse().unwrap_or(f64::MAX), f64::from)
+}
+
+fn u32_f32(value: u32) -> f32 {
+    u16::try_from(value).map_or_else(|_| value.to_string().parse().unwrap_or(f32::MAX), f32::from)
+}
+
+/// Documents and their scores, in order.
+pub struct Scored {
+    docs: Vec<(DocId, Score)>,
+    at: usize,
+}
+
+impl Scored {
+    #[must_use]
+    pub fn new(docs: Vec<(DocId, Score)>) -> Self {
+        Self { docs, at: 0 }
+    }
+}
+
+impl DocSet for Scored {
+    fn advance(&mut self) -> DocId {
+        self.at += 1;
+        self.doc()
+    }
+
+    fn doc(&self) -> DocId {
+        self.docs.get(self.at).map_or(TERMINATED, |(doc, _)| *doc)
+    }
+
+    fn size_hint(&self) -> u32 {
+        u32::try_from(self.docs.len()).unwrap_or(u32::MAX)
+    }
+}
+
+impl Scorer for Scored {
+    fn score(&mut self) -> Score {
+        self.docs.get(self.at).map_or(0.0, |(_, score)| *score)
+    }
+}
+
+#[cfg(test)]
+mod tests;

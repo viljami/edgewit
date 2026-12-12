@@ -1,0 +1,997 @@
+---
+source: crates/edgewit-e2e/tests/compat/full_text.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 0.56148297
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 0.3753161
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.32691717
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 0.19369873
+          }
+        ],
+        "max_score": 0.56148297,
+        "total": {
+          "relation": "eq",
+          "value": 4
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"body\":\"fox\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.2900293
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.2082839
+          }
+        ],
+        "max_score": 1.2900293,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"body\":\"lazy dog\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.2900293
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.2082839
+          }
+        ],
+        "max_score": 1.2900293,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"body\":{\"operator\":\"and\",\"query\":\"lazy dog\"}}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.2900293
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.2082839
+          }
+        ],
+        "max_score": 1.2900293,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"body\":{\"operator\":\"AND\",\"query\":\"LAZY Dog\"}}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 2.139343
+          }
+        ],
+        "max_score": 2.139343,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"body\":{\"minimum_should_match\":\"75%\",\"query\":\"fox dog lazy brown\"}}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.5352011
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.2900293
+          }
+        ],
+        "max_score": 1.5352011,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"body\":{\"minimum_should_match\":-1,\"query\":\"fox dog lazy\"}}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 2.807415
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 1.8765806
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.6345859
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 0.9684937
+          }
+        ],
+        "max_score": 2.807415,
+        "total": {
+          "relation": "eq",
+          "value": 4
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"body\":{\"boost\":2.5,\"query\":\"fox fox\"}}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "10",
+            "_index": "{index}",
+            "_score": 0.89746964
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.49095023
+          }
+        ],
+        "max_score": 0.89746964,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"title\":\"quick\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 1.5704665
+          }
+        ],
+        "max_score": 1.5704665,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"title\":\"multi title\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"title.raw\":\"Foxes\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"title.raw\":\"foxes\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.082873434
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 0.082873434
+          }
+        ],
+        "max_score": 0.082873434,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"notes\":\"the dog\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "10",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"notes\":{\"query\":\"the and\",\"zero_terms_query\":\"all\"}}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"notes\":{\"query\":\"the and\"}}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"code\":\"X_Y\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"code\":\"main()\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 0.2772589
+          }
+        ],
+        "max_score": 0.2772589,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"tags\":\"Dogs\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"tags\":\"dogs\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"body\":{\"analyzer\":\"whitespace\",\"query\":\"THE DOG\"}}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": 1.3734741
+          }
+        ],
+        "max_score": 1.3734741,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"title\":\"u.s.a 3.14\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": 2.0410814
+          }
+        ],
+        "max_score": 2.0410814,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"body\":\"cafe ünïcödé\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"k\":\"a\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"n\":\"3\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"n\":{\"lenient\":true,\"query\":\"x\"}}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"nope\":\"fox\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 0.56148297
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 0.3753161
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.32691717
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 0.19369873
+          }
+        ],
+        "max_score": 0.56148297,
+        "total": {
+          "relation": "eq",
+          "value": 4
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"term\":{\"body\":\"fox\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"term\":{\"body\":\"Fox\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"term\":{\"title.raw\":\"Foxes\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "10",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"exists\":{\"field\":\"title\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"exists\":{\"field\":\"notes\"}},\"size\":20}",
+    "status": 200
+  }
+]

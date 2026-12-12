@@ -137,12 +137,17 @@ impl IndexError {
         Self::of_kind(ErrorKind::MapperParsingException, reason)
     }
 
-    /// The same error with `prefix` before its reason, keeping the original reason as the root cause.
+    /// The same error with `prefix` before its reason, as a mapping parse error. A mapping error keeps its own reason
+    /// as the root cause; an illegal argument is a plain Java exception to OpenSearch, so the wrapper becomes the root.
     #[must_use]
     pub fn wrapped(self, prefix: &str) -> Self {
+        let reason = format!("{prefix}{}", self.reason);
+        if self.kind == ErrorKind::IllegalArgumentException {
+            return Self::mapper_parsing(reason);
+        }
         Self {
-            reason: format!("{prefix}{}", self.reason),
             root_cause: Some(self.root_cause.unwrap_or(self.reason)),
+            reason,
             ..self
         }
     }

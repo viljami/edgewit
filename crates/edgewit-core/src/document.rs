@@ -120,7 +120,13 @@ impl Walk<'_> {
             Value::Array(items) => items
                 .iter()
                 .try_for_each(|item| self.leaf(field, full, item)),
-            _ if fits(field, value) => Ok(()),
+            _ if fits(field, value) => match field {
+                FieldType::Text(text) => text
+                    .fields
+                    .iter()
+                    .try_for_each(|(name, sub)| self.leaf(sub, &join(full, name), value)),
+                _ => Ok(()),
+            },
             _ => Err(IndexError::mapper_parsing(format!(
                 "failed to parse field [{full}] of type [{}] in document with id '{}'. Preview of field's value: \
                  '{}'",
@@ -149,7 +155,7 @@ fn parent(path: &str) -> &str {
 /// strings, fractions truncated for integer types.
 fn fits(field: &FieldType, value: &Value) -> bool {
     match field {
-        FieldType::Keyword => !value.is_object(),
+        FieldType::Keyword | FieldType::Text(_) => !value.is_object(),
         FieldType::Long => integer(value, i64::MIN.into(), i64::MAX.into()),
         FieldType::Integer => integer(value, i32::MIN.into(), i32::MAX.into()),
         FieldType::Short => integer(value, i16::MIN.into(), i16::MAX.into()),

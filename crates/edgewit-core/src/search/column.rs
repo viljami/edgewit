@@ -53,9 +53,11 @@ pub enum Test {
     Exists,
 }
 
-/// Documents with a value at `path` (in `_fields`) that passes `test`; every match scores 1.
+/// Documents with a value at `path` (in the JSON field `root`, `_fields` or `_norms`) that passes `test`; every
+/// match scores 1.
 #[derive(Debug, Clone)]
 pub struct ColumnQuery {
+    pub root: &'static str,
     pub path: String,
     pub test: Test,
 }
@@ -69,7 +71,7 @@ impl Query for ColumnQuery {
 impl Weight for ColumnQuery {
     fn scorer(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Box<dyn Scorer>> {
         let mut matches = BitSet::with_max_value(reader.max_doc());
-        for doc in matching(reader, &self.path, &self.test)? {
+        for doc in matching(reader, self.root, &self.path, &self.test)? {
             matches.insert(doc);
         }
         Ok(Box::new(ConstScorer::new(
@@ -79,7 +81,7 @@ impl Weight for ColumnQuery {
     }
 
     fn explain(&self, reader: &SegmentReader, doc: DocId) -> tantivy::Result<Explanation> {
-        let matched = matching(reader, &self.path, &self.test)?.contains(&doc);
+        let matched = matching(reader, self.root, &self.path, &self.test)?.contains(&doc);
         Ok(Explanation::new(
             "a value of the column passes the test",
             if matched { 1.0 } else { 0.0 },
@@ -88,8 +90,13 @@ impl Weight for ColumnQuery {
 }
 
 /// The documents of a segment whose value at `path` passes `test`, in order.
-fn matching(reader: &SegmentReader, path: &str, test: &Test) -> tantivy::Result<Vec<DocId>> {
-    let columns = Columns::open(reader, path)?;
+fn matching(
+    reader: &SegmentReader,
+    root: &str,
+    path: &str,
+    test: &Test,
+) -> tantivy::Result<Vec<DocId>> {
+    let columns = Columns::open_in(reader, root, path)?;
     Ok((0..reader.max_doc())
         .filter(|&doc| columns.any(doc, test))
         .collect())
@@ -115,6 +122,15 @@ impl Columns {
     ///
     /// Any tantivy failure.
     pub fn open(reader: &SegmentReader, path: &str) -> tantivy::Result<Self> {
+        Self::open_in(reader, FIELDS, path)
+    }
+
+    /// The columns of `path` in the JSON field `root`.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn open_in(reader: &SegmentReader, root: &str, path: &str) -> tantivy::Result<Self> {
         let mut columns = Self {
             numbers: Vec::new(),
             bools: Vec::new(),
@@ -122,7 +138,7 @@ impl Columns {
         };
         for handle in reader
             .fast_fields()
-            .dynamic_column_handles(&format!("{FIELDS}.{path}"))?
+            .dynamic_column_handles(&format!("{root}.{path}"))?
         {
             match handle.open()? {
                 DynamicColumn::I64(column) => columns.numbers.push(NumColumn::I64(column)),

@@ -8,37 +8,36 @@ use serde_json::Value;
 use tantivy::{
     Searcher, Term,
     query::{
-        AllQuery, BooleanQuery, BoostQuery, ConstScoreQuery, EmptyQuery, Occur,
-        Query as TantivyQuery, TermQuery, TermSetQuery,
+        AllQuery, BooleanQuery, ConstScoreQuery, EmptyQuery, Occur, Query as TantivyQuery,
+        TermQuery, TermSetQuery,
     },
-    schema::{Field, IndexRecordOption},
+    schema::IndexRecordOption,
 };
 
 use super::{
     column::{ColumnQuery, Columns, Num, Test},
-    query::{Bool, Query, Range},
+    query::{Query, Range},
 };
 use crate::{
     date_math,
     error::{ErrorKind, IndexError},
     fields::{self, Indexed},
     mapping::{FieldType, Mappings, Properties},
+    store::{FIELDS, NORMS, SchemaFields},
 };
 
 /// What a query needs to know about the shard it runs on.
 pub struct Context<'a> {
     pub mappings: &'a Mappings,
     pub searcher: &'a Searcher,
-    /// The `_id` and `_fields` fields.
-    pub id: Field,
-    pub fields: Field,
+    pub schema: SchemaFields,
     /// Epoch milliseconds for `now` in date math.
     pub now: i64,
     pub index: &'a str,
     pub uuid: &'a str,
 }
 
-type Compiled = Box<dyn TantivyQuery>;
+pub(super) type Compiled = Box<dyn TantivyQuery>;
 
 /// The tantivy query for `query` on this shard.
 ///
@@ -62,10 +61,13 @@ pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::Range(range) => self::range(ctx, range)?,
         Query::Exists { field, boost } => exists(ctx, field, *boost),
         Query::Ids { values, boost } => {
-            let terms = values.iter().map(|id| Term::from_field_text(ctx.id, id));
+            let terms = values
+                .iter()
+                .map(|id| Term::from_field_text(ctx.schema.id, id));
             constant(Box::new(TermSetQuery::new(terms)), *boost)
         }
-        Query::Bool(query) => boolean(ctx, query)?,
+        Query::Bool(query) => super::boolean::boolean(ctx, query)?,
+        Query::Match(query) => super::text::match_query(ctx, query)?,
     })
 }
 
@@ -76,6 +78,7 @@ fn constant(query: Compiled, score: f32) -> Compiled {
 fn column(path: &str, test: Test, boost: f32) -> Compiled {
     constant(
         Box::new(ColumnQuery {
+            root: FIELDS,
             path: path.to_owned(),
             test,
         }),
@@ -84,13 +87,13 @@ fn column(path: &str, test: Test, boost: f32) -> Compiled {
 }
 
 fn keyword_term(ctx: &Context<'_>, path: &str, text: &str) -> Term {
-    let mut term = Term::from_field_json_path(ctx.fields, path, true);
+    let mut term = Term::from_field_json_path(ctx.schema.fields, path, true);
     term.append_type_and_str(text);
     term
 }
 
 /// OpenSearch's error for a query value its field cannot hold.
-fn shard_error(ctx: &Context<'_>, reason: String) -> IndexError {
+pub(super) fn shard_error(ctx: &Context<'_>, reason: String) -> IndexError {
     IndexError {
         index: Some(ctx.index.to_owned()),
         index_uuid: Some(ctx.uuid.to_owned()),
@@ -99,7 +102,7 @@ fn shard_error(ctx: &Context<'_>, reason: String) -> IndexError {
 }
 
 /// The text of a query value, as Java's `toString` gives it.
-fn text(value: &Value) -> String {
+pub(super) fn text(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
         other => other.to_string(),
@@ -161,11 +164,17 @@ fn boolean_value(ctx: &Context<'_>, value: &Value) -> Result<bool, IndexError> {
     }
 }
 
-fn term(ctx: &Context<'_>, path: &str, value: &Value, boost: f32) -> Result<Compiled, IndexError> {
+pub(super) fn term(
+    ctx: &Context<'_>,
+    path: &str,
+    value: &Value,
+    boost: f32,
+) -> Result<Compiled, IndexError> {
     let Some(field) = fields::lookup(ctx.mappings, path) else {
         return Ok(Box::new(EmptyQuery));
     };
     Ok(match field {
+        FieldType::Text(_) => super::text::term(ctx, path, &text(value), boost),
         FieldType::Keyword => {
             let query = TermQuery::new(
                 keyword_term(ctx, path, &text(value)),
@@ -316,12 +325,13 @@ fn exists(ctx: &Context<'_>, path: &str, boost: f32) -> Compiled {
     match fields::lookup(ctx.mappings, path) {
         None => return Box::new(EmptyQuery),
         Some(FieldType::Object(properties)) => collect_leaves(properties, path, &mut leaves),
-        Some(_) => leaves.push(path.to_owned()),
+        Some(field) => leaves.push((path.to_owned(), column_root(field))),
     }
     let clauses: Vec<(Occur, Compiled)> = leaves
         .into_iter()
-        .map(|leaf| {
+        .map(|(leaf, root)| {
             let query: Compiled = Box::new(ColumnQuery {
+                root,
                 path: leaf,
                 test: Test::Exists,
             });
@@ -331,95 +341,23 @@ fn exists(ctx: &Context<'_>, path: &str, boost: f32) -> Compiled {
     constant(Box::new(BooleanQuery::new(clauses)), boost)
 }
 
-fn collect_leaves(properties: &Properties, path: &str, out: &mut Vec<String>) {
+fn collect_leaves(properties: &Properties, path: &str, out: &mut Vec<(String, &'static str)>) {
     for (name, field) in properties {
         let full = format!("{path}.{name}");
         match field {
             FieldType::Object(inner) => collect_leaves(inner, &full, out),
-            _ => out.push(full),
+            _ => out.push((full, column_root(field))),
         }
     }
 }
 
-fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> {
-    let mut clauses: Vec<(Occur, Compiled)> = Vec::new();
-    for clause in &query.must {
-        clauses.push((Occur::Must, compile(clause, ctx)?));
-    }
-    for clause in &query.filter {
-        clauses.push((Occur::Must, constant(compile(clause, ctx)?, 0.0)));
-    }
-    for clause in &query.must_not {
-        clauses.push((Occur::MustNot, compile(clause, ctx)?));
-    }
-    let required = !query.must.is_empty() || !query.filter.is_empty();
-    let should = query.should.len();
-    for clause in &query.should {
-        clauses.push((Occur::Should, compile(clause, ctx)?));
-    }
-    let minimum = match &query.minimum_should_match {
-        Some(spec) => minimum_should_match(spec, should),
-        None if required => 0,
-        None => usize::from(should > 0),
-    };
-    if !required && should == 0 {
-        // Only `must_not`, or nothing: every other document matches, scoring 0 or (for `{}`) 1.
-        let score = if query.must_not.is_empty() { 1.0 } else { 0.0 };
-        clauses.push((Occur::Must, constant(Box::new(AllQuery), score)));
-    }
-    let compiled: Compiled = if minimum > 1 {
-        let should_clauses: Vec<Compiled> = clauses
-            .iter()
-            .filter(|(occur, _)| *occur == Occur::Should)
-            .map(|(_, query)| query.box_clone())
-            .collect();
-        let mut others: Vec<(Occur, Compiled)> = clauses
-            .into_iter()
-            .filter(|(occur, _)| *occur != Occur::Should)
-            .collect();
-        others.push((
-            Occur::Must,
-            Box::new(BooleanQuery::union_with_minimum_required_clauses(
-                should_clauses,
-                minimum,
-            )),
-        ));
-        Box::new(BooleanQuery::new(others))
-    } else if minimum == 1 && required {
-        let should_clauses: Vec<Compiled> = clauses
-            .iter()
-            .filter(|(occur, _)| *occur == Occur::Should)
-            .map(|(_, query)| query.box_clone())
-            .collect();
-        let mut others: Vec<(Occur, Compiled)> = clauses
-            .into_iter()
-            .filter(|(occur, _)| *occur != Occur::Should)
-            .collect();
-        others.push((Occur::Must, Box::new(BooleanQuery::union(should_clauses))));
-        Box::new(BooleanQuery::new(others))
+/// The JSON field whose columns show that a field has a value: `_norms` for `text`, `_fields` for the rest.
+fn column_root(field: &FieldType) -> &'static str {
+    if matches!(field, FieldType::Text(_)) {
+        NORMS
     } else {
-        Box::new(BooleanQuery::new(clauses))
-    };
-    Ok(if (query.boost - 1.0).abs() > f32::EPSILON {
-        Box::new(BoostQuery::new(compiled, query.boost))
-    } else {
-        compiled
-    })
-}
-
-/// How many `should` clauses of `count` must match: a whole number, or a percentage, negative counting down from all.
-fn minimum_should_match(spec: &str, count: usize) -> usize {
-    let spec = spec.trim();
-    let count_i = i64::try_from(count).unwrap_or(i64::MAX);
-    let wanted = if let Some(percent) = spec.strip_suffix('%') {
-        let percent: i64 = percent.trim().parse().unwrap_or(0);
-        let part = count_i * percent.abs() / 100;
-        if percent < 0 { count_i - part } else { part }
-    } else {
-        let n: i64 = spec.parse().unwrap_or(0);
-        if n < 0 { count_i + n } else { n }
-    };
-    usize::try_from(wanted.clamp(0, count_i)).unwrap_or(0)
+        FIELDS
+    }
 }
 
 #[cfg(test)]

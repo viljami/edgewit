@@ -2,13 +2,18 @@
 //! collected by the sort, merged across indices, and paged with `from` and `size`. Search sees what the last
 //! refresh committed (D6).
 
+pub mod bm25;
+pub mod boolean;
 pub mod collect;
 pub mod column;
 pub mod compile;
+pub mod full_text;
+pub mod hit_count;
 pub mod query;
 pub mod request;
 pub mod sort;
 pub mod source;
+pub mod text;
 
 use std::{
     sync::Arc,
@@ -190,12 +195,10 @@ fn collect_target(
         None => None,
     };
     let searcher = shard.searcher();
-    let (id, _, fields_field) = shard.schema_fields();
     let ctx = Context {
         mappings: &meta.mappings,
         searcher: &searcher,
-        id,
-        fields: fields_field,
+        schema: shard.schema_fields(),
         now: plan.now,
         index: &meta.name,
         uuid: &meta.uuid,
@@ -217,13 +220,17 @@ fn collect_target(
         bases: Arc::new(bases),
     };
     let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
+    let uncounted = hit_count::uncounted(&request.query, &meta.mappings, &searcher);
     let Some(aggs) = &request.aggs else {
-        return Ok((searcher.search(&*query, &collector).map_err(io)?, None));
+        let mut collected = searcher.search(&*query, &collector).map_err(io)?;
+        collected.total = collected.total.saturating_sub(uncounted);
+        return Ok((collected, None));
     };
     let plans = aggs::plan::resolve(aggs, &meta.mappings)?;
-    let (collected, matching) = searcher
+    let (mut collected, matching) = searcher
         .search(&*query, &(collector, aggs::Matching))
         .map_err(io)?;
+    collected.total = collected.total.saturating_sub(uncounted);
     let states = aggs::shard(aggs, &plans, &searcher, &matching).map_err(io)?;
     Ok((collected, Some((plans, states))))
 }
@@ -237,7 +244,8 @@ fn render_hit(
 ) -> Result<Value, IndexError> {
     let (meta, shard) = &targets[hit.target];
     let searcher = shard.searcher();
-    let (id_field, source_field, _) = shard.schema_fields();
+    let schema = shard.schema_fields();
+    let (id_field, source_field) = (schema.id, schema.source);
     let doc: TantivyDocument = searcher
         .doc(hit.address)
         .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
@@ -292,12 +300,10 @@ pub fn count(targets: &[Target], query: &Query) -> Result<u64, IndexError> {
     let mut total = 0;
     for (meta, shard) in targets {
         let searcher = shard.searcher();
-        let (id, _, fields) = shard.schema_fields();
         let ctx = Context {
             mappings: &meta.mappings,
             searcher: &searcher,
-            id,
-            fields,
+            schema: shard.schema_fields(),
             now,
             index: &meta.name,
             uuid: &meta.uuid,
@@ -306,7 +312,9 @@ pub fn count(targets: &[Target], query: &Query) -> Result<u64, IndexError> {
         let found = searcher
             .search(&*compiled, &Count)
             .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
-        total += u64::try_from(found).unwrap_or(u64::MAX);
+        total += u64::try_from(found)
+            .unwrap_or(u64::MAX)
+            .saturating_sub(hit_count::uncounted(query, &meta.mappings, &searcher));
     }
     Ok(total)
 }

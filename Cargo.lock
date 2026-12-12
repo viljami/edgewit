@@ -442,7 +442,7 @@ checksum = "117240f60069e65410b3ae1bb213295bd828f707b5bec6596a1afc8793ce0cbc"
 
 [[package]]
 name = "edgewit"
-version = "2.0.0-alpha.33"
+version = "2.0.0-alpha.34"
 dependencies = [
  "axum",
  "axum-test",
@@ -474,7 +474,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-bench"
-version = "2.0.0-alpha.33"
+version = "2.0.0-alpha.34"
 dependencies = [
  "reqwest",
  "serde_json",
@@ -483,7 +483,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-core"
-version = "2.0.0-alpha.33"
+version = "2.0.0-alpha.34"
 dependencies = [
  "base64 0.22.1",
  "crc32fast",
@@ -494,11 +494,12 @@ dependencies = [
  "tantivy",
  "tempfile",
  "tracing",
+ "unicode-segmentation",
 ]
 
 [[package]]
 name = "edgewit-e2e"
-version = "2.0.0-alpha.33"
+version = "2.0.0-alpha.34"
 dependencies = [
  "chrono",
  "edgewit-testkit-snapshot",
@@ -514,7 +515,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-testkit-snapshot"
-version = "2.0.0-alpha.33"
+version = "2.0.0-alpha.34"
 dependencies = [
  "insta",
 ]
@@ -2547,6 +2548,12 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unicode-segmentation"
+version = "1.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
 
 [[package]]
 name = "untrusted"

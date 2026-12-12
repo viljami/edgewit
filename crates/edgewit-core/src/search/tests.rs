@@ -62,7 +62,8 @@ fn items() -> Items {
             "k": {"type": "keyword"},
             "n": {"type": "long"},
             "at": {"type": "date"},
-            "flag": {"type": "boolean"}
+            "flag": {"type": "boolean"},
+            "t": {"type": "text"}
         }
     }))
     .unwrap();
@@ -71,15 +72,18 @@ fn items() -> Items {
     for (id, source) in [
         (
             "1",
-            json!({"k": "a", "n": 3, "at": "2024-01-01", "flag": true}),
+            json!({"k": "a", "n": 3, "at": "2024-01-01", "flag": true, "t": "The quick fox"}),
         ),
         (
             "2",
-            json!({"k": "b", "n": 1, "at": "2024-02-01", "flag": false}),
+            json!({"k": "b", "n": 1, "at": "2024-02-01", "flag": false, "t": "fox, fox and dog"}),
         ),
-        ("3", json!({"k": "c", "n": [2, 9], "at": "2024-03-01"})),
+        (
+            "3",
+            json!({"k": "c", "n": [2, 9], "at": "2024-03-01", "t": ""}),
+        ),
         ("4", json!({"k": "a"})),
-        ("5", json!({"flag": true})),
+        ("5", json!({"flag": true, "t": "QUICK"})),
     ] {
         items.put(id, &source);
     }
@@ -165,4 +169,44 @@ fn a_reopened_index_answers_searches(items: Items) {
     let targets = engine.targets("items").unwrap();
     let query = query::Query::MatchAll { boost: 1.0 };
     assert_eq!(count(&targets, &query).unwrap(), 5);
+}
+
+#[rstest]
+#[case::any_term(json!({"match": {"t": "quick fox"}}), &["1", "2", "5"])]
+#[case::every_term(json!({"match": {"t": {"query": "quick fox", "operator": "and"}}}), &["1"])]
+#[case::minimum_should_match(json!({"match": {"t": {"query": "quick fox dog", "minimum_should_match": 2}}}), &["1", "2"])]
+#[case::no_terms(json!({"match": {"t": "!!"}}), &[])]
+#[case::no_terms_all(json!({"match": {"t": {"query": "!!", "zero_terms_query": "all"}}}), &["1", "2", "3", "4", "5"])]
+#[case::term_is_one_token(json!({"term": {"t": "quick"}}), &["1", "5"])]
+#[case::term_is_not_analyzed(json!({"term": {"t": "Quick"}}), &[])]
+#[case::keyword_is_a_term(json!({"match": {"k": "a"}}), &["1", "4"])]
+fn match_finds_analyzed_terms(items: Items, #[case] query: Value, #[case] expected: &[&str]) {
+    let mut ids = items.ids(&json!({"query": query}));
+    ids.sort();
+    assert_eq!(ids, expected);
+}
+
+#[rstest]
+fn match_ranks_frequent_terms_in_short_values_first(items: Items) {
+    assert_eq!(
+        items.ids(&json!({"query": {"match": {"t": "fox"}}})),
+        ["2", "1"]
+    );
+    assert_eq!(
+        items.ids(&json!({"query": {"match": {"t": "quick"}}})),
+        ["5", "1"]
+    );
+}
+
+/// Lucene counts `exists` from term statistics, which leave out the `""` of document 3 that the query returns.
+#[rstest]
+fn exists_on_text_counts_values_with_tokens(items: Items) {
+    let result = items
+        .search(&json!({"query": {"exists": {"field": "t"}}}))
+        .unwrap();
+    assert_eq!(result.hits.len(), 4);
+    assert_eq!(result.total, Some((3, true)));
+    let body = json_tree::parse(r#"{"query": {"exists": {"field": "t"}}}"#).unwrap();
+    let query = request::count(Some(&body)).unwrap();
+    assert_eq!(count(&items.targets(), &query).unwrap(), 3);
 }

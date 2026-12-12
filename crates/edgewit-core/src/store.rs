@@ -4,7 +4,8 @@
 //!
 //! `_fields` is one JSON field holding every mapped value by its dotted path (`crate::fields`): keywords indexed as
 //! raw terms, and every value in a fast column for filtering and sorting. An index written before `_fields` existed
-//! is rebuilt from its `_source` when it opens.
+//! is rebuilt from its `_source` when it opens. `text` values go to `_text` and `_norms` (`text`, ADR 0011); an
+//! index written before those existed is rebuilt the same way.
 //!
 //! The writer exists only between the first write after a commit and that commit: a tantivy writer holds an
 //! indexing thread and a merge pool, too much to keep for every idle index.
@@ -30,6 +31,21 @@ use crate::{
 
 /// The JSON field of mapped values.
 pub const FIELDS: &str = "_fields";
+
+pub use text::{NORMS, TEXT};
+
+/// The schema's fields that searches read.
+#[derive(Debug, Clone, Copy)]
+pub struct SchemaFields {
+    pub id: Field,
+    pub source: Field,
+    /// `_fields`: keywords, numbers, dates and booleans.
+    pub fields: Field,
+    /// `_text`: analyzed `text` tokens with positions.
+    pub text: Field,
+    /// `_norms`: `text` lengths in tokens, as fast columns.
+    pub norms: Field,
+}
 
 /// One document as stored: its source as the client sent it (or `_update` merged it), its version and `seq_no`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,6 +73,8 @@ pub struct Store {
     version: Field,
     seq_no: Field,
     fields: Field,
+    text: Field,
+    norms: Field,
 }
 
 impl Store {
@@ -91,14 +109,17 @@ impl Store {
         Ok((store, next_seq_no))
     }
 
-    /// Whether the tantivy index in `dir` has the `_fields` field.
+    /// Whether the tantivy index in `dir` has the `_fields`, `_text` and `_norms` fields.
     fn has_fields(dir: &Path) -> io::Result<bool> {
         let directory = MmapDirectory::open(dir).map_err(io::Error::other)?;
         if !Index::exists(&directory).map_err(io::Error::other)? {
             return Ok(true);
         }
         let index = Index::open(directory).map_err(io::Error::other)?;
-        Ok(index.schema().get_field(FIELDS).is_ok())
+        let schema = index.schema();
+        Ok([FIELDS, TEXT, NORMS]
+            .iter()
+            .all(|name| schema.get_field(name).is_ok()))
     }
 
     fn open_dir(dir: &Path, memory: usize) -> io::Result<(Self, u64)> {
@@ -117,6 +138,22 @@ impl Store {
             .set_fast("raw")
             .set_expand_dots_enabled();
         let fields = schema.add_json_field(FIELDS, options);
+        let text = schema.add_json_field(
+            TEXT,
+            JsonObjectOptions::default()
+                .set_indexing_options(
+                    TextFieldIndexing::default()
+                        .set_tokenizer(text::TOKENIZER)
+                        .set_index_option(IndexRecordOption::WithFreqsAndPositions),
+                )
+                .set_expand_dots_enabled(),
+        );
+        let norms = schema.add_json_field(
+            NORMS,
+            JsonObjectOptions::default()
+                .set_fast("raw")
+                .set_expand_dots_enabled(),
+        );
         let directory = MmapDirectory::open(dir).map_err(io::Error::other)?;
         // An index being rebuilt predates `_fields`: it opens with its own schema, and only its stored fields are read.
         let index = if Index::exists(&directory).map_err(io::Error::other)? {
@@ -125,7 +162,10 @@ impl Store {
             Index::create(directory, schema.build(), IndexSettings::default())
         }
         .map_err(io::Error::other)?;
+        text::register(&index);
         let fields = index.schema().get_field(FIELDS).unwrap_or(fields);
+        let text = index.schema().get_field(TEXT).unwrap_or(text);
+        let norms = index.schema().get_field(NORMS).unwrap_or(norms);
         let reader = index
             .reader_builder()
             .reload_policy(ReloadPolicy::Manual)
@@ -150,6 +190,8 @@ impl Store {
             version,
             seq_no,
             fields,
+            text,
+            norms,
         };
         Ok((store, next_seq_no))
     }
@@ -179,10 +221,16 @@ impl Store {
         self.reader.searcher()
     }
 
-    /// The document fields of the schema: `_id`, `_source` and `_fields`.
+    /// The fields searches read.
     #[must_use]
-    pub fn schema_fields(&self) -> (Field, Field, Field) {
-        (self.id, self.source, self.fields)
+    pub fn schema_fields(&self) -> SchemaFields {
+        SchemaFields {
+            id: self.id,
+            source: self.source,
+            fields: self.fields,
+            text: self.text,
+            norms: self.norms,
+        }
     }
 
     /// The committed document `id`, if any.
@@ -237,8 +285,12 @@ impl Store {
         document.add_bytes(self.source, doc.source.as_bytes());
         document.add_u64(self.version, doc.version);
         document.add_u64(self.seq_no, doc.seq_no);
-        if !values.is_empty() {
-            document.add_field_value(self.fields, &json_object(values));
+        if let Some(object) = json_object(values) {
+            document.add_field_value(self.fields, &object);
+        }
+        if let Some((text, norms)) = text::json_objects(values) {
+            document.add_field_value(self.text, &text);
+            document.add_field_value(self.norms, &norms);
         }
         let term = self.term(id);
         let writer = self.writer()?;
@@ -308,8 +360,9 @@ impl Store {
     }
 }
 
-/// The `_fields` value: one key per dotted path (expanded by tantivy), an array when a path has several values.
-fn json_object(values: &[(String, Indexed)]) -> OwnedValue {
+/// The `_fields` value: one key per dotted path (expanded by tantivy), an array when a path has several values;
+/// `None` without such values. `text` values go to [`text::json_objects`].
+fn json_object(values: &[(String, Indexed)]) -> Option<OwnedValue> {
     let mut by_path: BTreeMap<&str, Vec<OwnedValue>> = BTreeMap::new();
     for (path, value) in values {
         let value = match value {
@@ -317,10 +370,14 @@ fn json_object(values: &[(String, Indexed)]) -> OwnedValue {
             Indexed::Long(number) | Indexed::Date(number) => OwnedValue::I64(*number),
             Indexed::Double(number) => OwnedValue::F64(*number),
             Indexed::Bool(flag) => OwnedValue::Bool(*flag),
+            Indexed::Text(..) => continue,
         };
         by_path.entry(path).or_default().push(value);
     }
-    OwnedValue::Object(
+    if by_path.is_empty() {
+        return None;
+    }
+    Some(OwnedValue::Object(
         by_path
             .into_iter()
             .map(|(path, mut values)| {
@@ -332,7 +389,7 @@ fn json_object(values: &[(String, Indexed)]) -> OwnedValue {
                 (path.to_owned(), value)
             })
             .collect(),
-    )
+    ))
 }
 
 impl std::fmt::Debug for Store {
@@ -345,3 +402,4 @@ impl std::fmt::Debug for Store {
 
 #[cfg(test)]
 mod tests;
+mod text;

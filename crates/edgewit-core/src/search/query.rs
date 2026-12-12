@@ -34,6 +34,8 @@ pub enum Query {
         boost: f32,
     },
     Bool(Bool),
+    /// The full-text queries (M8).
+    Match(super::full_text::Match),
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -95,6 +97,7 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
         "exists" => exists(body),
         "ids" => ids(body),
         "bool" => bool_query(body),
+        "match" => super::full_text::match_query(body),
         name => Err(IndexError::parsing(
             format!("unknown query [{name}]"),
             body.pos,
@@ -103,7 +106,7 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
 }
 
 /// The fields of a query's body, which must be an object.
-fn object<'a>(query: &str, body: &'a Node) -> Result<&'a [Field], IndexError> {
+pub(super) fn object<'a>(query: &str, body: &'a Node) -> Result<&'a [Field], IndexError> {
     body.fields().ok_or_else(|| {
         IndexError::parsing(
             format!("[{query}] query malformed, no start_object after query name"),
@@ -112,7 +115,7 @@ fn object<'a>(query: &str, body: &'a Node) -> Result<&'a [Field], IndexError> {
     })
 }
 
-fn unsupported(query: &str, field: &Field) -> IndexError {
+pub(super) fn unsupported(query: &str, field: &Field) -> IndexError {
     IndexError::parsing(
         format!("[{query}] query does not support [{}]", field.name),
         field.value.pos,
@@ -120,7 +123,7 @@ fn unsupported(query: &str, field: &Field) -> IndexError {
 }
 
 /// A `boost`: a number, or a string holding one.
-fn boost(query: &str, node: &Node) -> Result<f32, IndexError> {
+pub(super) fn boost(query: &str, node: &Node) -> Result<f32, IndexError> {
     let number = match &node.kind {
         Kind::Number(number) => number.as_f64(),
         Kind::String(text) => text.parse().ok(),
@@ -149,7 +152,7 @@ fn match_all(body: &Node) -> Result<Query, IndexError> {
 }
 
 /// A single-field query's field: exactly one, named.
-fn single_field<'a>(query: &str, body: &'a Node) -> Result<&'a Field, IndexError> {
+pub(super) fn single_field<'a>(query: &str, body: &'a Node) -> Result<&'a Field, IndexError> {
     let fields = object(query, body)?;
     let Some(field) = fields.first() else {
         return Err(IndexError::illegal_argument("field name is null or empty"));

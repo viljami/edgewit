@@ -80,6 +80,7 @@ impl SortField {
                             | FieldType::Boolean,
                         ) => SortKind::Int,
                         Some(FieldType::Double) => SortKind::Double,
+                        Some(FieldType::Text(_)) => return Err(fields::fielddata_disabled(path)),
                         Some(FieldType::Float) => SortKind::Float,
                         Some(FieldType::Object(_)) | None => {
                             return Err(IndexError {

@@ -1,0 +1,353 @@
+---
+source: crates/edgewit-e2e/tests/compat/full_text.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [body] in order to load field data by uninverting the inverted index. Note that this can use significant memory.",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [body] in order to load field data by uninverting the inverted index. Note that this can use significant memory.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"size\":20,\"sort\":[{\"body\":\"asc\"}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [title] in order to load field data by uninverting the inverted index. Note that this can use significant memory.",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [title] in order to load field data by uninverting the inverted index. Note that this can use significant memory.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"aggs\":{\"t\":{\"terms\":{\"field\":\"title\"}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": ""
+            },
+            {
+              "doc_count": 1,
+              "key": "Brown bread"
+            },
+            {
+              "doc_count": 1,
+              "key": "Café naïve résumé"
+            },
+            {
+              "doc_count": 1,
+              "key": "Foxes"
+            },
+            {
+              "doc_count": 1,
+              "key": "Lazy dogs"
+            },
+            {
+              "doc_count": 1,
+              "key": "Multi"
+            },
+            {
+              "doc_count": 1,
+              "key": "Numbers 3.14 and U.S.A."
+            },
+            {
+              "doc_count": 1,
+              "key": "Quick quick QUICK"
+            },
+            {
+              "doc_count": 1,
+              "key": "The Quick Brown Fox"
+            },
+            {
+              "doc_count": 1,
+              "key": "valued title"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "10",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"aggs\":{\"t\":{\"terms\":{\"field\":\"title.raw\"}}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "col": 50,
+        "line": 1,
+        "reason": "[match] query does not support [foo]",
+        "root_cause": [
+          {
+            "col": 50,
+            "line": 1,
+            "reason": "[match] query does not support [foo]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"body\":{\"foo\":1,\"query\":\"fox\"}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 61,
+        "line": 1,
+        "reason": "No text specified for text query",
+        "root_cause": [
+          {
+            "col": 61,
+            "line": 1,
+            "reason": "No text specified for text query",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"body\":{\"operator\":\"and\"}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 47,
+        "line": 1,
+        "reason": "No text specified for text query",
+        "root_cause": [
+          {
+            "col": 47,
+            "line": 1,
+            "reason": "No text specified for text query",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"body\":null}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "No enum constant org.opensearch.index.query.Operator.XOR",
+        "root_cause": [
+          {
+            "reason": "No enum constant org.opensearch.index.query.Operator.XOR",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"body\":{\"operator\":\"xor\",\"query\":\"fox\"}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "[match] analyzer [nope] not found",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[match] analyzer [nope] not found",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"body\":{\"analyzer\":\"nope\",\"query\":\"fox\"}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 57,
+        "line": 1,
+        "reason": "[match] query doesn't support multiple fields, found [body] and [title]",
+        "root_cause": [
+          {
+            "col": 57,
+            "line": 1,
+            "reason": "[match] query doesn't support multiple fields, found [body] and [title]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"body\":\"fox\",\"title\":\"fox\"}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 77,
+        "line": 1,
+        "reason": "Unsupported zero_terms_query value [some]",
+        "root_cause": [
+          {
+            "col": 77,
+            "line": 1,
+            "reason": "Unsupported zero_terms_query value [some]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"body\":{\"query\":\"fox\",\"zero_terms_query\":\"some\"}}},\"size\":20}",
+    "status": 400
+  }
+]

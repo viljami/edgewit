@@ -114,3 +114,34 @@ async fn aggregations_span_an_index_expression() {
         delete_index_quietly(&format!("{prefix}-{suffix}")).await;
     }
 }
+
+/// Edgewit has no fuzzy matching, nor OpenSearch's language analyzers (ADR 0011); a `match` that asks for either is
+/// refused with a message that says so.
+#[tokio::test]
+async fn match_refuses_what_edgewit_does_not_have() {
+    let index = unique_name("search-match-unsupported");
+    let mapping = json!({"mappings": {"properties": {"t": {"type": "text"}}}});
+    assert_eq!(
+        put_index(&index, Some(&mapping)).await.status(),
+        StatusCode::OK
+    );
+    let path = format!("/{index}/_search");
+
+    let fuzzy = json!({"query": {"match": {"t": {"query": "fox", "fuzziness": "AUTO"}}}});
+    let (status, body) = send(Method::POST, &path, fuzzy.to_string()).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(body["error"]["type"], "parsing_exception");
+    assert_eq!(
+        body["error"]["reason"],
+        "[match] query parameter [fuzziness] is not supported by Edgewit"
+    );
+
+    let english = json!({"query": {"match": {"t": {"query": "fox", "analyzer": "english"}}}});
+    let (status, body) = send(Method::POST, &path, english.to_string()).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(
+        body["error"]["root_cause"][0]["reason"],
+        "[match] analyzer [english] is not supported by Edgewit"
+    );
+    delete_index_quietly(&index).await;
+}

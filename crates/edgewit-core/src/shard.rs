@@ -239,15 +239,9 @@ impl Shard {
         self.lock().store.searcher()
     }
 
-    /// The `_id`, `_source` and `_fields` fields of the shard's schema.
+    /// The fields of the shard's schema that searches read.
     #[must_use]
-    pub fn schema_fields(
-        &self,
-    ) -> (
-        tantivy::schema::Field,
-        tantivy::schema::Field,
-        tantivy::schema::Field,
-    ) {
+    pub fn schema_fields(&self) -> crate::store::SchemaFields {
         self.lock().store.schema_fields()
     }
 

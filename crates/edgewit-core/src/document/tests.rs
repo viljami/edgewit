@@ -18,6 +18,7 @@ fn mappings(dynamic: &str) -> Mappings {
             "flag": {"type": "boolean"},
             "ts": {"type": "date"},
             "epoch": {"type": "date", "format": "epoch_millis"},
+            "title": {"type": "text", "fields": {"n": {"type": "long"}}},
             "meta": {"properties": {"a": {"type": "keyword"}, "inner": {"properties": {"x": {"type": "long"}}}}}
         }
     }))
@@ -57,6 +58,7 @@ fn parse_returns_the_object() {
 #[case::object_and_dotted(json!({"meta": {"a": "x", "inner": {"x": 1}}, "meta.inner.x": 2, "meta.a": null}))]
 #[case::array_of_objects(json!({"meta": [{"a": "x"}, null, {"inner": [{"x": "3"}]}]}))]
 #[case::empty_string_boolean(json!({"flag": ""}))]
+#[case::text_with_multi_field(json!({"title": ["7", 8, null]}))]
 fn accepted_documents(#[case] document: Value) {
     check_json("strict", &document).unwrap();
 }
@@ -104,6 +106,7 @@ fn dynamic_false_still_checks_mapped_fields() {
 #[case::keyword_object(json!({"k": {"x": 1, "y": {"z": [1, 2]}}}), "k", "keyword", "{x=1, y={z=[1, 2]}}")]
 #[case::array_element(json!({"l": [1, "x"]}), "l", "long", "x")]
 #[case::nested(json!({"meta": {"inner": {"x": "q"}}}), "meta.inner.x", "long", "q")]
+#[case::multi_field(json!({"title": [1, true, "x"]}), "title.n", "long", "true")]
 fn values_that_do_not_fit(
     #[case] document: Value,
     #[case] field: &str,

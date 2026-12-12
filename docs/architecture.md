@@ -94,6 +94,14 @@ password, compared in constant time) and wraps the whole router (`protect`); `GE
 open. `edgewit-core::definitions` reads `index_definitions_dir` and applies it to the catalog before the bind;
 `Catalog::protect` makes those indices undeletable through the API.
 
+## Full-text search (M8, ADR 0011)
+
+`edgewit-core::analysis` tokenizes text as Lucene's analyzers do; `mapping::text` holds a `text` field's analyzers
+and multi-fields. `store::text` writes analyzed tokens with positions to the `_text` JSON field and lengths to
+`_norms`, through a tokenizer that reads the tokens back. `search::full_text` parses `match`; `search::text`
+compiles it per shard into a `bm25::TextQuery`, which scores as Lucene's BM25; `search::boolean` combines clauses
+with Lucene's sums and rewrites; `search::hit_count` applies Lucene's `exists` count shortcut.
+
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `limits::limit_body`
@@ -121,3 +129,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0008](adr/0008-search.md) Search: indexed fields, structured queries, sorting and `_count`
 - [0009](adr/0009-aggregations.md) Aggregations: Edgewit's own collectors on the indexed fields
 - [0010](adr/0010-auth-and-index-definitions.md) Token auth and index definition files
+- [0011](adr/0011-full-text-search.md) Full-text search: analyzers, text fields and BM25

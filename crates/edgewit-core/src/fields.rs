@@ -5,7 +5,9 @@
 use serde_json::{Map, Value};
 
 use crate::{
+    analysis::Analyzer,
     date_format,
+    error::IndexError,
     mapping::{DEFAULT_DATE_FORMAT, FieldType, Mappings, Properties},
 };
 
@@ -17,9 +19,11 @@ pub enum Indexed {
     Double(f64),
     Bool(bool),
     Date(i64),
+    /// A `text` value and the analyzer that indexes it.
+    Text(String, Analyzer),
 }
 
-/// The mapped field at a dotted `path`, objects included.
+/// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included.
 #[must_use]
 pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
     let mut properties = &mappings.properties;
@@ -29,12 +33,24 @@ pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
         if parts.peek().is_none() {
             return Some(field);
         }
-        let FieldType::Object(inner) = field else {
-            return None;
+        properties = match field {
+            FieldType::Object(inner) => inner,
+            FieldType::Text(text) => &text.fields,
+            _ => return None,
         };
-        properties = inner;
     }
     None
+}
+
+/// OpenSearch's error for sorting or aggregating on a `text` field, which has no per-document values.
+#[must_use]
+pub fn fielddata_disabled(path: &str) -> IndexError {
+    IndexError::illegal_argument(format!(
+        "Text fields are not optimised for operations that require per-document field data like aggregations and \
+         sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set \
+         fielddata=true on [{path}] in order to load field data by uninverting the inverted index. Note that this can \
+         use significant memory."
+    ))
 }
 
 /// The date format of a date field: its own, or OpenSearch's default.
@@ -69,6 +85,13 @@ pub fn coerce(field: &FieldType, value: &Value) -> Option<Indexed> {
             _ => None,
         },
         FieldType::Date(_) => date_format::millis(date_format(field), value).map(Indexed::Date),
+        FieldType::Text(text) => match value {
+            Value::String(string) => Some(Indexed::Text(string.clone(), text.index_analyzer())),
+            Value::Number(_) | Value::Bool(_) => {
+                Some(Indexed::Text(value.to_string(), text.index_analyzer()))
+            }
+            _ => None,
+        },
         FieldType::Object(_) => None,
     }
 }
@@ -179,6 +202,11 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Vec<(String, I
         _ => {
             if let Some(indexed) = coerce(field, value) {
                 out.push((path.to_owned(), indexed));
+            }
+            if let FieldType::Text(text) = field {
+                for (name, sub) in &text.fields {
+                    values(sub, &format!("{path}.{name}"), value, out);
+                }
             }
         }
     }

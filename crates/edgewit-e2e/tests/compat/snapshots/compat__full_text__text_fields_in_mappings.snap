@@ -1,0 +1,286 @@
+---
+source: crates/edgewit-e2e/tests/compat/full_text.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "dynamic": "strict",
+          "properties": {
+            "body": {
+              "type": "text"
+            },
+            "code": {
+              "analyzer": "whitespace",
+              "search_analyzer": "simple",
+              "type": "text"
+            },
+            "k": {
+              "type": "keyword"
+            },
+            "n": {
+              "type": "long"
+            },
+            "notes": {
+              "analyzer": "stop",
+              "type": "text"
+            },
+            "tags": {
+              "analyzer": "keyword",
+              "type": "text"
+            },
+            "title": {
+              "fields": {
+                "raw": {
+                  "type": "keyword"
+                }
+              },
+              "type": "text"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"title\":{\"fields\":{\"n\":{\"type\":\"long\"},\"raw\":{\"type\":\"keyword\"}},\"type\":\"text\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"code\":{\"analyzer\":\"whitespace\",\"type\":\"text\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapper for [body] conflicts with existing mapper:\n\tCannot update parameter [analyzer] from [default] to [standard]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [body] conflicts with existing mapper:\n\tCannot update parameter [analyzer] from [default] to [standard]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"body\":{\"analyzer\":\"standard\",\"type\":\"text\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapper for [notes] conflicts with existing mapper:\n\tCannot update parameter [analyzer] from [stop] to [default]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [notes] conflicts with existing mapper:\n\tCannot update parameter [analyzer] from [stop] to [default]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"notes\":{\"type\":\"text\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "mapper [title.raw] cannot be changed from type [keyword] to [long]",
+        "root_cause": [
+          {
+            "reason": "mapper [title.raw] cannot be changed from type [keyword] to [long]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"title\":{\"fields\":{\"raw\":{\"type\":\"long\"}},\"type\":\"text\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "mapper [k] cannot be changed from type [keyword] to [text]",
+        "root_cause": [
+          {
+            "reason": "mapper [k] cannot be changed from type [keyword] to [text]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"k\":{\"type\":\"text\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"extra\":{\"analyzer\":\"simple\",\"type\":\"text\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "analyzer [nope] has not been configured in mappings",
+        "root_cause": [
+          {
+            "reason": "analyzer [nope] has not been configured in mappings",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"other\":{\"analyzer\":\"nope\",\"type\":\"text\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "dynamic": "strict",
+          "properties": {
+            "body": {
+              "type": "text"
+            },
+            "code": {
+              "analyzer": "whitespace",
+              "type": "text"
+            },
+            "extra": {
+              "analyzer": "simple",
+              "type": "text"
+            },
+            "k": {
+              "type": "keyword"
+            },
+            "n": {
+              "type": "long"
+            },
+            "notes": {
+              "analyzer": "stop",
+              "type": "text"
+            },
+            "tags": {
+              "analyzer": "keyword",
+              "type": "text"
+            },
+            "title": {
+              "fields": {
+                "n": {
+                  "type": "long"
+                },
+                "raw": {
+                  "type": "keyword"
+                }
+              },
+              "type": "text"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse mapping [_doc]: analyzer [nope] has not been configured in mappings",
+        "root_cause": [
+          {
+            "reason": "Failed to parse mapping [_doc]: analyzer [nope] has not been configured in mappings",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}-bad {\"mappings\":{\"properties\":{\"a\":{\"type\":\"text\",\"analyzer\":\"nope\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse mapping [_doc]: unknown parameter [analyzer] on mapper [a] of type [keyword]",
+        "root_cause": [
+          {
+            "reason": "unknown parameter [analyzer] on mapper [a] of type [keyword]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}-bad {\"mappings\":{\"properties\":{\"a\":{\"type\":\"keyword\",\"analyzer\":\"simple\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [title] of type [text] in document with id '1'. Preview of field's value: '{a=1}'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [title] of type [text] in document with id '1'. Preview of field's value: '{a=1}'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"title\":{\"a\":1}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [title.n] of type [long] in document with id '2'. Preview of field's value: 'true'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [title.n] of type [long] in document with id '2'. Preview of field's value: 'true'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/2 {\"title\":[1,true,\"x\"],\"body\":null}",
+    "status": 400
+  }
+]

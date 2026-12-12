@@ -104,3 +104,15 @@ fn refused(#[case] body: &str, #[case] kind: ErrorKind, #[case] reason_prefix: &
         err.reason
     );
 }
+
+/// An illegal argument under the mapping is a plain Java exception, so the wrapper is the root cause.
+#[test]
+fn illegal_mapping_argument_is_the_wrapped_root_cause() {
+    let body = r#"{"mappings":{"properties":{"f":{"type":"text","analyzer":"nope"}}}}"#;
+    let err = CreateBody::parse(body.as_bytes()).expect_err("refused body");
+    let reason =
+        "Failed to parse mapping [_doc]: analyzer [nope] has not been configured in mappings";
+    assert_eq!(err.kind, ErrorKind::MapperParsingException);
+    assert_eq!(err.reason, reason);
+    assert_eq!(err.root_cause, None);
+}

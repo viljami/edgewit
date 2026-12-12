@@ -13,6 +13,8 @@ pub struct Pos {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Node {
     pub pos: Pos,
+    /// The value's last character, such as an object's closing brace.
+    pub end: Pos,
     pub kind: Kind,
 }
 
@@ -177,7 +179,11 @@ impl Parser<'_> {
             Some(c) => return Err(self.error(&format!("unexpected character [{c}]"))),
             None => return Err(self.error("unexpected end of input")),
         };
-        Ok(Node { pos, kind })
+        let end = Pos {
+            line: self.line,
+            col: self.col.saturating_sub(1),
+        };
+        Ok(Node { pos, end, kind })
     }
 
     fn object(&mut self, depth: usize) -> Result<Kind, String> {

@@ -8,7 +8,9 @@ use serde_json::{Map, Value, json};
 
 use crate::error::IndexError;
 
-/// OpenSearch 3.10's field types that Edgewit does not support (beyond `text`, which comes with M8).
+pub use text::TextField;
+
+/// OpenSearch 3.10's field types that Edgewit does not support.
 /// <https://docs.opensearch.org/3.10/field-types/supported-field-types/index/>
 const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
     "alias",
@@ -160,6 +162,7 @@ pub enum FieldType {
     Boolean,
     /// The `format`, or `None` for OpenSearch's default [`DEFAULT_DATE_FORMAT`].
     Date(Option<String>),
+    Text(TextField),
     Object(Properties),
 }
 
@@ -176,6 +179,7 @@ impl FieldType {
             "float" => Self::Float,
             "boolean" => Self::Boolean,
             "date" => Self::Date(None),
+            "text" => Self::Text(TextField::default()),
             "object" => Self::Object(Properties::new()),
             _ => return None,
         })
@@ -194,6 +198,7 @@ impl FieldType {
             Self::Float => "float",
             Self::Boolean => "boolean",
             Self::Date(_) => "date",
+            Self::Text(_) => "text",
             Self::Object(_) => "object",
         }
     }
@@ -297,7 +302,7 @@ fn insert_field(
     }
 }
 
-/// One field: its `type` (an object when only `properties` is given) and no other parameter.
+/// One field: its `type` (an object when only `properties` is given) and the parameters its type has.
 fn parse_field(name: &str, value: &Value) -> Result<FieldType, IndexError> {
     let params = value.as_object().ok_or_else(|| {
         IndexError::mapper_parsing(format!(
@@ -319,16 +324,24 @@ fn parse_field(name: &str, value: &Value) -> Result<FieldType, IndexError> {
         }
     };
     for (param, value) in params {
-        match (param.as_str(), &mut field) {
-            ("type", _) => {}
-            ("properties", FieldType::Object(properties)) => *properties = parse_properties(value)?,
-            ("format", FieldType::Date(format)) => *format = parse_date_format(name, value)?,
-            _ => {
-                return Err(IndexError::mapper_parsing(format!(
-                    "unknown parameter [{param}] on mapper [{name}] of type [{}]",
-                    field.name()
-                )));
+        let known = match (param.as_str(), &mut field) {
+            ("type", _) => true,
+            ("properties", FieldType::Object(properties)) => {
+                *properties = parse_properties(value)?;
+                true
             }
+            ("format", FieldType::Date(format)) => {
+                *format = parse_date_format(name, value)?;
+                true
+            }
+            (_, FieldType::Text(text)) => text.set(param, value)?,
+            _ => false,
+        };
+        if !known {
+            return Err(IndexError::mapper_parsing(format!(
+                "unknown parameter [{param}] on mapper [{name}] of type [{}]",
+                field.name()
+            )));
         }
     }
     Ok(field)
@@ -350,9 +363,7 @@ fn parse_date_format(field: &str, value: &Value) -> Result<Option<String>, Index
 /// The error for a type Edgewit does not map: its own message for an OpenSearch type it does not support (spec §4),
 /// OpenSearch's for a type that does not exist.
 fn unsupported_type(kind: &str, field: &str) -> IndexError {
-    let reason = if kind == "text" {
-        format!("type [{kind}] on field [{field}] is not supported by Edgewit yet")
-    } else if UNSUPPORTED_OPENSEARCH_TYPES.contains(&kind) {
+    let reason = if UNSUPPORTED_OPENSEARCH_TYPES.contains(&kind) {
         format!("type [{kind}] on field [{field}] is not supported by Edgewit")
     } else {
         format!("No handler for type [{kind}] declared on field [{field}]")
@@ -368,6 +379,7 @@ fn render_properties(properties: &Properties) -> Value {
                 FieldType::Object(inner) if inner.is_empty() => json!({ "type": "object" }),
                 FieldType::Object(inner) => json!({ "properties": render_properties(inner) }),
                 FieldType::Date(Some(format)) => json!({ "type": "date", "format": format }),
+                FieldType::Text(text) => text.render(render_properties),
                 leaf => json!({ "type": leaf.name() }),
             };
             (name.clone(), shown)
@@ -379,3 +391,4 @@ fn render_properties(properties: &Properties) -> Value {
 mod merge;
 #[cfg(test)]
 mod tests;
+mod text;

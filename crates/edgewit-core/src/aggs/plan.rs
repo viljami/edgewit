@@ -42,6 +42,9 @@ pub fn resolve(aggs: &[Agg], mappings: &Mappings) -> Result<Vec<Plan>, IndexErro
 fn plan(agg: &Agg, mappings: &Mappings) -> Result<Plan, IndexError> {
     let path = agg.source.field.clone().unwrap_or_default();
     let field = fields::lookup(mappings, &path);
+    if matches!(field, Some(FieldType::Text(_))) {
+        return Err(fields::fielddata_disabled(&path));
+    }
     let typed = Typed::of(field, agg.source.format.as_deref());
     let numeric = !matches!(
         agg.kind,

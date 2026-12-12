@@ -43,6 +43,19 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
         (FieldType::Object(current), FieldType::Object(added)) => {
             merge_properties(current, added, &format!("{path}."))
         }
+        (FieldType::Text(current), FieldType::Text(added)) => {
+            if current.analyzer != added.analyzer {
+                let shown =
+                    |name: &Option<String>| name.clone().unwrap_or_else(|| "default".to_owned());
+                return Err(IndexError::illegal_argument(format!(
+                    "Mapper for [{path}] conflicts with existing mapper:\n\tCannot update parameter [analyzer] from [{}] to [{}]",
+                    shown(&current.analyzer),
+                    shown(&added.analyzer)
+                )));
+            }
+            current.search_analyzer.clone_from(&added.search_analyzer);
+            merge_properties(&mut current.fields, &added.fields, &format!("{path}."))
+        }
         (FieldType::Object(_), _) | (_, FieldType::Object(_)) => Err(IndexError::illegal_argument(
             format!("can't merge a non object mapping [{path}] with an object mapping"),
         )),

@@ -1,0 +1,172 @@
+---
+source: crates/edgewit-e2e/tests/compat/full_text.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "count": 8
+    },
+    "location": null,
+    "request": "POST /{index}/_count {\"query\":{\"exists\":{\"field\":\"title\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.0
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 0.0
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 0.0
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": 0.0
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 0.0
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": 0.0
+          },
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": 0.0
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": 0.0
+          },
+          {
+            "_id": "10",
+            "_index": "{index}",
+            "_score": 0.0
+          }
+        ],
+        "max_score": 0.0,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"bool\":{\"filter\":[{\"exists\":{\"field\":\"title\"}}]}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 10,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 2,
+      "forced_refresh": true,
+      "result": "deleted"
+    },
+    "location": null,
+    "request": "DELETE /{index}/_doc/1?refresh=true",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "10",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"exists\":{\"field\":\"title\"}},\"size\":20}",
+    "status": 200
+  }
+]

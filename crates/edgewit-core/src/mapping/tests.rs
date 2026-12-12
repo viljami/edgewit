@@ -119,9 +119,17 @@ fn deep_dotted_name_expands_every_level() {
     json!({"properties": {"f": {"type": "nope"}}}),
     "No handler for type [nope] declared on field [f]"
 )]
-#[case::text_until_m8(
-    json!({"properties": {"msg": {"type": "text"}}}),
-    "type [text] on field [msg] is not supported by Edgewit yet"
+#[case::opensearch_only_analyzer(
+    json!({"properties": {"msg": {"type": "text", "analyzer": "english"}}}),
+    "analyzer [english] is not supported by Edgewit"
+)]
+#[case::object_multi_field(
+    json!({"properties": {"msg": {"type": "text", "fields": {"o": {"properties": {}}}}}}),
+    "Type [object] cannot be used in multi field [o]"
+)]
+#[case::text_parameter_on_keyword(
+    json!({"properties": {"k": {"type": "keyword", "analyzer": "simple"}}}),
+    "unknown parameter [analyzer] on mapper [k] of type [keyword]"
 )]
 #[case::ip(
     json!({"properties": {"addr": {"type": "ip"}}}),
@@ -228,4 +236,16 @@ fn serde_round_trips_for_the_catalog() {
     let mappings = parsed(&json!({"properties": {"o": {"properties": {"x": {"type": "date"}}}}}));
     let stored = serde_json::to_string(&mappings).unwrap();
     assert_eq!(serde_json::from_str::<Mappings>(&stored).unwrap(), mappings);
+}
+
+/// OpenSearch refuses an unknown analyzer as an illegal argument, which create-index wraps.
+#[test]
+fn unknown_analyzer_is_an_illegal_argument() {
+    let value = json!({"properties": {"msg": {"type": "text", "analyzer": "nope"}}});
+    let err = Mappings::parse(&value).expect_err("refused mappings");
+    assert_eq!(err.kind, ErrorKind::IllegalArgumentException);
+    assert_eq!(
+        err.reason,
+        "analyzer [nope] has not been configured in mappings"
+    );
 }
