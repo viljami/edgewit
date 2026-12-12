@@ -95,11 +95,21 @@ fn pure_disjunction(query: &Query, ctx: &Context<'_>) -> Result<Option<Vec<Compi
             Ok(Some(parts))
         }
         Query::Match(inner) => super::text::disjunction_parts(ctx, inner),
+        Query::MultiMatch(inner) => {
+            if let Some(summed) = super::multi_match::as_bool(ctx, inner) {
+                return pure_disjunction(&Query::Bool(summed), ctx);
+            }
+            match super::multi_match::single_match(ctx, inner) {
+                Some(single) => super::text::disjunction_parts(ctx, &single),
+                None => Ok(None),
+            }
+        }
         _ => Ok(None),
     }
 }
 
 /// How many `should` clauses of `count` must match: a whole number, or a percentage, negative counting down from all.
+/// As OpenSearch's `Queries.calculateMinShouldMatch`, it may exceed `count`, and then nothing matches.
 #[must_use]
 pub fn minimum_should_match(spec: &str, count: usize) -> usize {
     let spec = spec.trim();
@@ -112,7 +122,7 @@ pub fn minimum_should_match(spec: &str, count: usize) -> usize {
         let n: i64 = spec.parse().unwrap_or(0);
         if n < 0 { count_i + n } else { n }
     };
-    usize::try_from(wanted.clamp(0, count_i)).unwrap_or(0)
+    usize::try_from(wanted.max(0)).unwrap_or(usize::MAX)
 }
 
 /// A compiled `bool`.
@@ -177,7 +187,7 @@ struct SumBoolWeight {
 }
 
 /// Every document of `weight`'s scorer in a segment, with its score.
-fn scores(
+pub(super) fn scores(
     weight: &dyn Weight,
     reader: &SegmentReader,
     boost: Score,

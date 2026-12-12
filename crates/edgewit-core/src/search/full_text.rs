@@ -98,6 +98,8 @@ pub fn match_query(body: &Node) -> Result<Query, IndexError> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct MatchPhrase {
     pub field: String,
+    /// Values a field cannot hold match nothing instead of failing (`multi_match` only).
+    pub lenient: bool,
     /// The query text, or a number or boolean for a non-text field.
     pub query: Value,
     /// How far apart, in moves, the terms may be: 0 for the exact phrase.
@@ -120,6 +122,7 @@ pub fn match_phrase(body: &Node) -> Result<Query, IndexError> {
     let field = one_field("match_phrase", body)?;
     let mut parsed = MatchPhrase {
         field: field.name.clone(),
+        lenient: false,
         query: Value::Null,
         slop: 0,
         analyzer: None,
@@ -132,7 +135,7 @@ pub fn match_phrase(body: &Node) -> Result<Query, IndexError> {
                 let value = no_null("match_phrase", param)?;
                 match param.name.as_str() {
                     "query" => parsed.query = value.to_value(),
-                    "slop" => parsed.slop = slop(value)?,
+                    "slop" => parsed.slop = slop("match_phrase", value)?,
                     "analyzer" => parsed.analyzer = Some(text(value)),
                     "zero_terms_query" => parsed.zero_terms_all = zero_terms(value)?,
                     "boost" => parsed.boost = boost("match_phrase", value)?,
@@ -167,7 +170,10 @@ fn one_field<'a>(query: &str, body: &'a Node) -> Result<&'a crate::json_tree::Fi
 }
 
 /// A parameter's value, which OpenSearch's full-text parsers refuse to be `null`.
-fn no_null<'a>(query: &str, param: &'a crate::json_tree::Field) -> Result<&'a Node, IndexError> {
+pub(super) fn no_null<'a>(
+    query: &str,
+    param: &'a crate::json_tree::Field,
+) -> Result<&'a Node, IndexError> {
     if matches!(param.value.kind, Kind::Null) {
         return Err(IndexError::parsing(
             format!(
@@ -180,8 +186,8 @@ fn no_null<'a>(query: &str, param: &'a crate::json_tree::Field) -> Result<&'a No
     Ok(&param.value)
 }
 
-/// A `slop`: a whole number, or a string or fraction read as one (Java's `intValue`), never negative.
-fn slop(node: &Node) -> Result<u32, IndexError> {
+/// A `slop` of `query`: a whole number, or a string or fraction read as one (Java's `intValue`), never negative.
+pub(super) fn slop(query: &str, node: &Node) -> Result<u32, IndexError> {
     let number = match &node.kind {
         Kind::Number(number) => number.as_f64(),
         Kind::String(text) => Some(
@@ -193,10 +199,7 @@ fn slop(node: &Node) -> Result<u32, IndexError> {
     };
     let Some(number) = number else {
         return Err(IndexError::parsing(
-            format!(
-                "[match_phrase] [slop] must be a number, found [{}]",
-                text(node)
-            ),
+            format!("[{query}] [slop] must be a number, found [{}]", text(node)),
             node.pos,
         ));
     };
@@ -208,14 +211,14 @@ fn slop(node: &Node) -> Result<u32, IndexError> {
 }
 
 /// A parameter's text, as Java's `toString` gives it.
-fn text(node: &Node) -> String {
+pub(super) fn text(node: &Node) -> String {
     match node.to_value() {
         Value::String(text) => text,
         other => other.to_string(),
     }
 }
 
-fn operator(node: &Node) -> Result<Operator, IndexError> {
+pub(super) fn operator(node: &Node) -> Result<Operator, IndexError> {
     let name = text(node);
     match name.to_ascii_lowercase().as_str() {
         "or" => Ok(Operator::Or),
@@ -227,7 +230,7 @@ fn operator(node: &Node) -> Result<Operator, IndexError> {
     }
 }
 
-fn zero_terms(node: &Node) -> Result<bool, IndexError> {
+pub(super) fn zero_terms(node: &Node) -> Result<bool, IndexError> {
     match &node.kind {
         Kind::String(name) if name.eq_ignore_ascii_case("all") => Ok(true),
         Kind::String(name) if name.eq_ignore_ascii_case("none") => Ok(false),

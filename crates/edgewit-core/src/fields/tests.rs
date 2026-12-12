@@ -69,3 +69,14 @@ fn lookup_walks_objects() {
     assert_eq!(lookup(&mappings, "meta.nope"), None);
     assert_eq!(lookup(&mappings, "k.x"), None);
 }
+
+#[test]
+fn leaves_list_every_field_with_multi_fields() {
+    let mappings = Mappings::parse(&json!({"properties": {
+        "t": {"type": "text", "fields": {"raw": {"type": "keyword"}}},
+        "o": {"properties": {"n": {"type": "long"}}},
+        "k": {"type": "keyword"}
+    }}))
+    .unwrap();
+    assert_eq!(leaves(&mappings), ["k", "o.n", "t", "t.raw"]);
+}

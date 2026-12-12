@@ -37,6 +37,7 @@ pub enum Query {
     /// The full-text queries (M8).
     Match(super::full_text::Match),
     MatchPhrase(super::full_text::MatchPhrase),
+    MultiMatch(super::multi_match::MultiMatch),
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -100,6 +101,7 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
         "bool" => bool_query(body),
         "match" => super::full_text::match_query(body),
         "match_phrase" => super::full_text::match_phrase(body),
+        "multi_match" => super::multi_match::parse(body),
         name => Err(IndexError::parsing(
             format!("unknown query [{name}]"),
             body.pos,

@@ -8,6 +8,7 @@ use tantivy::{
 
 use super::{
     bm25::{Clause, Stats, TextQuery},
+    boolean::minimum_should_match,
     compile::{self, Compiled, Context, shard_error},
     full_text::{Match, MatchPhrase, Operator},
 };
@@ -93,7 +94,7 @@ pub fn match_phrase(
         analyzer: query.analyzer.as_deref(),
         boost: query.boost,
         zero_terms_all: query.zero_terms_all,
-        lenient: false,
+        lenient: query.lenient,
     };
     let tokens = match analyze(ctx, &analysis)? {
         Analyzed::Tokens(tokens) => tokens,
@@ -139,16 +140,20 @@ pub fn match_query(ctx: &Context<'_>, query: &Match) -> Result<Compiled, crate::
     };
     let path = query.field.as_str();
     let stats = Stats::collect(ctx.searcher, path);
+    // How many clauses must match; `None` for all. One token is a term query, which `minimum_should_match`
+    // leaves alone; with `and` it counts the optional clauses, of which there are none.
     let minimum = match (&query.minimum_should_match, query.operator) {
-        (_, Operator::And) => usize::MAX,
-        (Some(spec), Operator::Or) => {
-            super::boolean::minimum_should_match(spec, tokens.len()).max(1)
+        _ if tokens.len() == 1 => Some(1),
+        (Some(spec), Operator::And) if minimum_should_match(spec, 0) > 0 => {
+            return Ok(Box::new(EmptyQuery));
         }
-        (None, Operator::Or) => 1,
+        (_, Operator::And) => None,
+        (Some(spec), Operator::Or) => Some(minimum_should_match(spec, tokens.len()).max(1)),
+        (None, Operator::Or) => Some(1),
     };
     // Lucene's `BooleanQuery.rewrite` merges repeated clauses into one with their boosts summed, unless a
     // `minimum_should_match` counts them.
-    let clauses: Vec<Clause> = if minimum == 1 || minimum == usize::MAX {
+    let clauses: Vec<Clause> = if minimum.is_none_or(|minimum| minimum == 1) {
         repeated(&tokens)
             .into_iter()
             .map(|(token, count)| {
@@ -167,7 +172,7 @@ pub fn match_query(ctx: &Context<'_>, query: &Match) -> Result<Compiled, crate::
             .map(|token| clause(ctx, path, &stats, &[(&token.text, 0)], query.boost))
             .collect()
     };
-    let minimum = minimum.min(clauses.len());
+    let minimum = minimum.unwrap_or(clauses.len());
     Ok(Box::new(TextQuery {
         field: ctx.schema.text,
         path: path.to_owned(),
@@ -190,14 +195,19 @@ pub fn disjunction_parts(
     let Some(FieldType::Text(text_field)) = fields::lookup(ctx.mappings, &query.field) else {
         return Ok(None);
     };
-    if query.operator != Operator::Or
-        || query.minimum_should_match.is_some()
-        || query.boost.to_bits() != 1.0_f32.to_bits()
-    {
+    if query.operator != Operator::Or || query.boost.to_bits() != 1.0_f32.to_bits() {
         return Ok(None);
     }
     let analyzer = analyzer(ctx, "match", query.analyzer.as_deref(), text_field)?;
     let tokens = analyzer.analyze(&compile::text(&query.query));
+    // A `minimum_should_match` above 1 makes it no pure disjunction.
+    if query
+        .minimum_should_match
+        .as_deref()
+        .is_some_and(|spec| minimum_should_match(spec, tokens.len()) > 1)
+    {
+        return Ok(None);
+    }
     let repeated = repeated(&tokens);
     if repeated.len() < 2 {
         return Ok(None);

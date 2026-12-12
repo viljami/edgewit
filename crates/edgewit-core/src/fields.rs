@@ -42,6 +42,31 @@ pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
     None
 }
 
+/// Every mapped leaf field's dotted path, multi-fields (`title.raw`) included, in name order.
+#[must_use]
+pub fn leaves(mappings: &Mappings) -> Vec<String> {
+    fn walk(properties: &Properties, prefix: &str, out: &mut Vec<String>) {
+        for (name, field) in properties {
+            let path = if prefix.is_empty() {
+                name.clone()
+            } else {
+                format!("{prefix}.{name}")
+            };
+            match field {
+                FieldType::Object(inner) => walk(inner, &path, out),
+                FieldType::Text(text) => {
+                    out.push(path.clone());
+                    walk(&text.fields, &path, out);
+                }
+                _ => out.push(path),
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(&mappings.properties, "", &mut out);
+    out
+}
+
 /// OpenSearch's error for sorting or aggregating on a `text` field, which has no per-document values.
 #[must_use]
 pub fn fielddata_disabled(path: &str) -> IndexError {

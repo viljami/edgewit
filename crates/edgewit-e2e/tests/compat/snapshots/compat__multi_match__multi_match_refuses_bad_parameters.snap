@@ -1,0 +1,179 @@
+---
+source: crates/edgewit-e2e/tests/compat/multi_match.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "col": 60,
+        "line": 1,
+        "reason": "No text specified for multi_match query",
+        "root_cause": [
+          {
+            "col": 60,
+            "line": 1,
+            "reason": "No text specified for multi_match query",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"title\"]}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 69,
+        "line": 1,
+        "reason": "[multi_match] unknown token [VALUE_NULL] after [query]",
+        "root_cause": [
+          {
+            "col": 69,
+            "line": 1,
+            "reason": "[multi_match] unknown token [VALUE_NULL] after [query]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"title\"],\"query\":null}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse [multi_match] query type [bogus]. unknown type.",
+        "root_cause": [
+          {
+            "reason": "failed to parse [multi_match] query type [bogus]. unknown type.",
+            "type": "parse_exception"
+          }
+        ],
+        "type": "parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"query\":\"fox\",\"type\":\"bogus\"}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "For input string: \"abc\"",
+        "root_cause": [
+          {
+            "reason": "For input string: \"abc\"",
+            "type": "number_format_exception"
+          }
+        ],
+        "type": "number_format_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"title^abc\"],\"query\":\"fox\"}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "For input string: \"x\"",
+        "root_cause": [
+          {
+            "reason": "For input string: \"x\"",
+            "type": "number_format_exception"
+          }
+        ],
+        "type": "number_format_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"query\":\"fox\",\"tie_breaker\":\"x\"}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "No enum constant org.opensearch.index.query.Operator.XOR",
+        "root_cause": [
+          {
+            "reason": "No enum constant org.opensearch.index.query.Operator.XOR",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"operator\":\"xor\",\"query\":\"fox\"}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 50,
+        "line": 1,
+        "reason": "[multi_match] query does not support [bogus]",
+        "root_cause": [
+          {
+            "col": 50,
+            "line": 1,
+            "reason": "[multi_match] query does not support [bogus]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"bogus\":1,\"query\":\"fox\"}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: For input string: \"x\"",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: For input string: \"x\"",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"title\",\"n\"],\"query\":\"x\"}},\"size\":20}",
+    "status": 400
+  }
+]

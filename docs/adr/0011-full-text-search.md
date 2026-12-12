@@ -43,6 +43,17 @@ Status: accepted (M8). Spec §4 field types, §5 queries (M8).
   Lucene's `SloppyPhraseMatcher` step by step, repeated terms included, since the order in which it finds
   occurrences decides which ones count; each weighs `1 / (1 + its length)`. A random corpus scores the same as in
   OpenSearch (720 phrase queries, slops 0 to 120, no differences).
+- **`multi_match`.** Fields are names or patterns (`title*`, `*`, the default) with `^boost`; patterns expand over
+  the mapped fields, multi-fields included, and a field matched twice multiplies its boosts, as OpenSearch's
+  `QueryParserHelper`. With `*` the query is lenient unless `lenient` says otherwise. Each field runs `match`
+  (`best_fields`, `most_fields`) or `match_phrase` (`phrase`). They combine as Lucene's `DisjunctionMaxQuery`
+  (`search::dis_max`: the best score plus `tie_breaker` times the others), except with a `tie_breaker` of 1
+  (`most_fields`' default), where OpenSearch builds a `bool` that sums them and Lucene may inline it into a parent
+  `bool`. `cross_fields`, `phrase_prefix` and `bool_prefix` blend term statistics or expand prefixes per field
+  and are refused as not supported by Edgewit, as is `fuzziness`.
+- **`minimum_should_match` is not capped.** As OpenSearch's `Queries.calculateMinShouldMatch`, a value above the
+  number of optional clauses matches nothing, and with `operator: and` it counts the optional clauses, of which
+  there are none. A `match` of one token is a term query, which it leaves alone.
 - **Scores print as Java prints them.** When two shortest decimal texts read back as the same `f32`, Java writes
   the one ending in an even digit and Rust the other, so `_score` is written Java's way.
 - **`exists` on `text`.** A value without tokens (`""`, or only stop words) still counts as present, as Lucene keeps

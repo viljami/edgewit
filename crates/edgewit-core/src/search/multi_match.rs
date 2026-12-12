@@ -1,0 +1,289 @@
+//! `multi_match` (spec §5 M8, ADR 0011): one query text over several fields, each searched as `match` or
+//! `match_phrase` and combined as Lucene's `DisjunctionMaxQuery`.
+//! <https://docs.opensearch.org/3.10/query-dsl/full-text/multi-match/>
+
+use serde_json::Value;
+use tantivy::query::EmptyQuery;
+
+use super::{
+    compile::{Compiled, Context},
+    dis_max::DisMax,
+    full_text::{Match, MatchPhrase, Operator, no_null, operator, slop, text, zero_terms},
+    query::{Bool, Query, boost, object, unsupported},
+    source::glob,
+};
+use crate::{
+    error::IndexError,
+    fields,
+    json_tree::{Kind, Node},
+};
+
+/// How `multi_match` searches each field and combines them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Type {
+    /// `match` per field; the best field's score, plus `tie_breaker` (0) times the others'.
+    #[default]
+    BestFields,
+    /// `match` per field; the fields' scores summed (`tie_breaker` 1).
+    MostFields,
+    /// `match_phrase` per field, combined as `best_fields`.
+    Phrase,
+}
+
+/// A `multi_match` query.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MultiMatch {
+    pub query: Value,
+    /// Field names or patterns (`title*`, `*`) and their boosts; empty for every field.
+    pub fields: Vec<(String, f32)>,
+    pub kind: Type,
+    pub tie_breaker: Option<f32>,
+    pub operator: Operator,
+    pub minimum_should_match: Option<String>,
+    pub analyzer: Option<String>,
+    pub slop: u32,
+    pub zero_terms_all: bool,
+    /// As given; `None` is lenient when the fields include `*`.
+    pub lenient: Option<bool>,
+    pub boost: f32,
+}
+
+/// Parses `{"multi_match": {"query": "text", "fields": ["title^2", "body"], ...}}`.
+///
+/// # Errors
+///
+/// OpenSearch's errors for a missing query text, an unknown parameter or type, and numbers that do not parse;
+/// Edgewit's own `parsing_exception` for `fuzziness` and the types it does not have.
+pub fn parse(body: &Node) -> Result<Query, IndexError> {
+    let mut parsed = MultiMatch {
+        query: Value::Null,
+        fields: Vec::new(),
+        kind: Type::BestFields,
+        tie_breaker: None,
+        operator: Operator::Or,
+        minimum_should_match: None,
+        analyzer: None,
+        slop: 0,
+        zero_terms_all: false,
+        lenient: None,
+        boost: 1.0,
+    };
+    for param in object("multi_match", body)? {
+        let value = no_null("multi_match", param)?;
+        match param.name.as_str() {
+            "query" => parsed.query = value.to_value(),
+            "fields" => parsed.fields = field_list(value)?,
+            "type" => parsed.kind = kind(value)?,
+            "tie_breaker" => parsed.tie_breaker = Some(number(value)?),
+            "operator" => parsed.operator = operator(value)?,
+            "minimum_should_match" => parsed.minimum_should_match = Some(text(value)),
+            "analyzer" => parsed.analyzer = Some(text(value)),
+            "slop" => parsed.slop = slop("multi_match", value)?,
+            "zero_terms_query" => parsed.zero_terms_all = zero_terms(value)?,
+            "lenient" => parsed.lenient = Some(value.to_value() == Value::Bool(true)),
+            "boost" => parsed.boost = boost("multi_match", value)?,
+            "fuzziness" => {
+                return Err(IndexError::parsing(
+                    "[multi_match] query parameter [fuzziness] is not supported by Edgewit",
+                    value.pos,
+                ));
+            }
+            "_name"
+            | "prefix_length"
+            | "max_expansions"
+            | "fuzzy_transpositions"
+            | "fuzzy_rewrite"
+            | "auto_generate_synonyms_phrase_query"
+            | "cutoff_frequency" => {}
+            _ => return Err(unsupported("multi_match", param)),
+        }
+    }
+    if parsed.query.is_null() {
+        return Err(IndexError::parsing(
+            "No text specified for multi_match query",
+            body.end,
+        ));
+    }
+    Ok(Query::MultiMatch(parsed))
+}
+
+/// `fields`: one name or a list, each `name` or `name^boost`. A repeated name keeps its last boost.
+fn field_list(node: &Node) -> Result<Vec<(String, f32)>, IndexError> {
+    let names: Vec<String> = match &node.kind {
+        Kind::Array(items) => items.iter().map(text).collect(),
+        _ => vec![text(node)],
+    };
+    let mut fields: Vec<(String, f32)> = Vec::new();
+    for name in names {
+        let (name, weight) = match name.rsplit_once('^') {
+            Some((name, weight)) => (
+                name.to_owned(),
+                weight
+                    .parse::<f32>()
+                    .map_err(|_| IndexError::number_format(weight))?,
+            ),
+            None => (name, 1.0),
+        };
+        fields.retain(|(other, _)| *other != name);
+        fields.push((name, weight));
+    }
+    Ok(fields)
+}
+
+fn kind(node: &Node) -> Result<Type, IndexError> {
+    let name = text(node);
+    match name.as_str() {
+        "best_fields" => Ok(Type::BestFields),
+        "most_fields" => Ok(Type::MostFields),
+        "phrase" => Ok(Type::Phrase),
+        "cross_fields" | "phrase_prefix" | "bool_prefix" => Err(IndexError::parsing(
+            format!("[multi_match] query type [{name}] is not supported by Edgewit"),
+            node.pos,
+        )),
+        _ => Err(IndexError::parse(format!(
+            "failed to parse [multi_match] query type [{name}]. unknown type."
+        ))),
+    }
+}
+
+/// A float given as a number or a string.
+fn number(node: &Node) -> Result<f32, IndexError> {
+    let text = text(node);
+    text.trim()
+        .parse()
+        .map_err(|_| IndexError::number_format(&text))
+}
+
+/// The fields `query` searches on a shard, with their boosts: patterns expanded over the mapped fields, and the
+/// boosts of a field matched more than once multiplied, as OpenSearch's `QueryParserHelper` does.
+fn resolve(ctx: &Context<'_>, query: &MultiMatch) -> Vec<(String, f32)> {
+    let all = [("*".to_owned(), 1.0)];
+    let patterns = if query.fields.is_empty() {
+        &all[..]
+    } else {
+        &query.fields[..]
+    };
+    let leaves = fields::leaves(ctx.mappings);
+    let mut resolved: Vec<(String, f32)> = Vec::new();
+    for (pattern, weight) in patterns {
+        let names: Vec<&str> = if pattern.contains('*') {
+            leaves
+                .iter()
+                .map(String::as_str)
+                .filter(|leaf| glob(pattern, leaf))
+                .collect()
+        } else {
+            vec![pattern.as_str()]
+        };
+        for name in names {
+            match resolved.iter_mut().find(|(other, _)| other == name) {
+                Some((_, boost)) => *boost *= weight,
+                None => resolved.push((name.to_owned(), *weight)),
+            }
+        }
+    }
+    resolved
+}
+
+/// Whether `query` is lenient: as given, or when its fields include `*`.
+fn lenient(query: &MultiMatch) -> bool {
+    query
+        .lenient
+        .unwrap_or(query.fields.is_empty() || query.fields.iter().any(|(name, _)| name == "*"))
+}
+
+/// The `match` that `query` runs on `field`, boosted by the field's boost.
+fn field_match(query: &MultiMatch, field: &str, weight: f32) -> Match {
+    Match {
+        field: field.to_owned(),
+        query: query.query.clone(),
+        operator: query.operator,
+        minimum_should_match: query.minimum_should_match.clone(),
+        analyzer: query.analyzer.clone(),
+        zero_terms_all: query.zero_terms_all,
+        lenient: lenient(query),
+        boost: query.boost * weight,
+    }
+}
+
+/// The query `query` runs on `field`, boosted by `boost`.
+fn field_query(query: &MultiMatch, field: &str, boost: f32) -> Query {
+    if query.kind == Type::Phrase {
+        Query::MatchPhrase(MatchPhrase {
+            field: field.to_owned(),
+            lenient: lenient(query),
+            query: query.query.clone(),
+            slop: query.slop,
+            analyzer: query.analyzer.clone(),
+            zero_terms_all: query.zero_terms_all,
+            boost,
+        })
+    } else {
+        let mut single = field_match(query, field, 1.0);
+        single.boost = boost;
+        Query::Match(single)
+    }
+}
+
+/// With a `tie_breaker` of 1 (`most_fields`' default), OpenSearch sums the fields in a `bool` instead of a
+/// `dis_max`, which Lucene's rewrite may then inline into a parent `bool`: the per-field queries as `should`
+/// clauses, with the query's own boost on the `bool`.
+#[must_use]
+pub fn as_bool(ctx: &Context<'_>, query: &MultiMatch) -> Option<Bool> {
+    let default_tie_breaker = if query.kind == Type::MostFields {
+        1.0
+    } else {
+        0.0
+    };
+    let summed = query.tie_breaker.unwrap_or(default_tie_breaker).to_bits() == 1.0_f32.to_bits();
+    let fields = resolve(ctx, query);
+    (summed && fields.len() > 1).then(|| Bool {
+        should: fields
+            .iter()
+            .map(|(field, weight)| field_query(query, field, *weight))
+            .collect(),
+        boost: query.boost,
+        ..Bool::default()
+    })
+}
+
+/// `query` on a shard: one query per resolved field, combined by their best score, or summed (`as_bool`).
+///
+/// # Errors
+///
+/// Those of `match` and `match_phrase` on each field.
+pub fn compile(ctx: &Context<'_>, query: &MultiMatch) -> Result<Compiled, IndexError> {
+    if let Some(summed) = as_bool(ctx, query) {
+        return super::boolean::boolean(ctx, &summed);
+    }
+    let mut queries = Vec::new();
+    for (field, weight) in resolve(ctx, query) {
+        queries.push(super::compile::compile(
+            &field_query(query, &field, query.boost * weight),
+            ctx,
+        )?);
+    }
+    if queries.len() <= 1 {
+        return Ok(queries.pop().unwrap_or_else(|| Box::new(EmptyQuery)));
+    }
+    Ok(Box::new(DisMax {
+        queries,
+        tie_breaker: query.tie_breaker.unwrap_or(0.0),
+    }))
+}
+
+/// The `match` a `multi_match` is when it resolves to one field with no boost, for a parent `bool` to inline as
+/// Lucene does.
+#[must_use]
+pub fn single_match(ctx: &Context<'_>, query: &MultiMatch) -> Option<Match> {
+    if query.kind == Type::Phrase {
+        return None;
+    }
+    match resolve(ctx, query).as_slice() {
+        [(field, weight)] => Some(field_match(query, field, *weight)),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,65 @@
+use rstest::rstest;
+use serde_json::{Value, json};
+
+use super::*;
+use crate::error::ErrorKind;
+
+fn parsed(body: &Value) -> Result<MultiMatch, IndexError> {
+    match parse(&crate::json_tree::parse(&body.to_string()).unwrap())? {
+        Query::MultiMatch(parsed) => Ok(parsed),
+        other => panic!("not a multi_match query: {other:?}"),
+    }
+}
+
+#[test]
+fn reads_fields_with_boosts_and_every_parameter() {
+    let parsed = parsed(&json!({
+        "query": "quick fox", "fields": ["title^2", "body", "title^3", "b*"], "type": "most_fields",
+        "tie_breaker": "0.3", "operator": "and", "minimum_should_match": "2", "analyzer": "simple", "slop": 1,
+        "zero_terms_query": "all", "lenient": true, "boost": 2, "_name": "x"
+    }))
+    .unwrap();
+    assert_eq!(parsed.query, json!("quick fox"));
+    assert_eq!(
+        parsed.fields,
+        [
+            ("body".to_owned(), 1.0),
+            ("title".to_owned(), 3.0),
+            ("b*".to_owned(), 1.0)
+        ]
+    );
+    assert_eq!(parsed.kind, Type::MostFields);
+    assert_eq!(parsed.tie_breaker, Some(0.3));
+    assert_eq!(parsed.operator, Operator::And);
+    assert_eq!(parsed.slop, 1);
+    assert_eq!(parsed.lenient, Some(true));
+    assert!(parsed.zero_terms_all);
+}
+
+#[test]
+fn defaults_search_every_field_as_best_fields() {
+    let parsed = parsed(&json!({"query": 5, "fields": "title"})).unwrap();
+    assert_eq!(parsed.fields, [("title".to_owned(), 1.0)]);
+    assert_eq!(parsed.kind, Type::BestFields);
+    assert_eq!(parsed.tie_breaker, None);
+    assert!(lenient(&MultiMatch {
+        fields: Vec::new(),
+        ..parsed.clone()
+    }));
+    assert!(!lenient(&parsed));
+}
+
+#[rstest]
+#[case::no_text(json!({"fields": ["t"]}), ErrorKind::ParsingException, "No text specified for multi_match query")]
+#[case::null_text(json!({"query": null}), ErrorKind::ParsingException, "[multi_match] unknown token [VALUE_NULL] after [query]")]
+#[case::unknown_type(json!({"query": "x", "type": "PHRASE"}), ErrorKind::ParseException, "failed to parse [multi_match] query type [PHRASE]. unknown type.")]
+#[case::cross_fields(json!({"query": "x", "type": "cross_fields"}), ErrorKind::ParsingException, "[multi_match] query type [cross_fields] is not supported by Edgewit")]
+#[case::bad_boost(json!({"query": "x", "fields": ["t^abc"]}), ErrorKind::NumberFormatException, "For input string: \"abc\"")]
+#[case::bad_tie_breaker(json!({"query": "x", "tie_breaker": "x"}), ErrorKind::NumberFormatException, "For input string: \"x\"")]
+#[case::fuzziness(json!({"query": "x", "fuzziness": 1}), ErrorKind::ParsingException, "[multi_match] query parameter [fuzziness] is not supported by Edgewit")]
+#[case::unknown(json!({"query": "x", "bogus": 1}), ErrorKind::ParsingException, "[multi_match] query does not support [bogus]")]
+fn refused(#[case] body: Value, #[case] kind: ErrorKind, #[case] reason: &str) {
+    let err = parsed(&body).unwrap_err();
+    assert_eq!(err.kind, kind);
+    assert_eq!(err.reason, reason);
+}

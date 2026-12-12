@@ -210,3 +210,33 @@ fn exists_on_text_counts_values_with_tokens(items: Items) {
     let query = request::count(Some(&body)).unwrap();
     assert_eq!(count(&items.targets(), &query).unwrap(), 3);
 }
+
+#[rstest]
+#[case::best_fields(json!({"multi_match": {"query": "quick", "fields": ["t", "k"]}}), &["1", "5"])]
+#[case::pattern(json!({"multi_match": {"query": "a", "fields": ["*"]}}), &["1", "4"])]
+#[case::most_fields(json!({"multi_match": {"query": "a", "fields": ["t", "k"], "type": "most_fields"}}), &["1", "4"])]
+#[case::phrase(json!({"multi_match": {"query": "quick fox", "fields": ["t"], "type": "phrase"}}), &["1"])]
+#[case::more_required_than_terms(json!({"match": {"t": {"query": "quick fox", "minimum_should_match": 3}}}), &[])]
+#[case::and_with_minimum(json!({"match": {"t": {"query": "quick fox", "operator": "and", "minimum_should_match": 1}}}), &[])]
+#[case::one_term_ignores_minimum(json!({"match": {"t": {"query": "fox", "minimum_should_match": 3}}}), &["1", "2"])]
+fn multi_match_and_minimums_find_documents(
+    items: Items,
+    #[case] query: Value,
+    #[case] expected: &[&str],
+) {
+    let mut ids = items.ids(&json!({"query": query}));
+    ids.sort();
+    assert_eq!(ids, expected);
+}
+
+#[rstest]
+fn best_fields_scores_the_best_field(items: Items) {
+    let score = |query: Value| {
+        items.search(&json!({"query": query})).unwrap().hits[0]["_score"]
+            .as_f64()
+            .unwrap()
+    };
+    let text = score(json!({"match": {"t": "quick"}}));
+    let both = score(json!({"multi_match": {"query": "quick", "fields": ["t", "t.nope"]}}));
+    assert!((text - both).abs() < 1e-9);
+}
