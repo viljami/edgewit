@@ -27,4 +27,5 @@ mod mappings;
 mod params;
 mod refresh;
 mod root;
+mod search;
 mod update;

@@ -1,0 +1,293 @@
+//! `_search` and `_count` over one or more indices (spec §5, ADR 0008). Each index is one shard; its hits are
+//! collected by the sort, merged across indices, and paged with `from` and `size`. Search sees what the last
+//! refresh committed (D6).
+
+pub mod collect;
+pub mod column;
+pub mod compile;
+pub mod query;
+pub mod request;
+pub mod sort;
+pub mod source;
+
+use std::{
+    sync::Arc,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use serde_json::{Map, Value};
+use tantivy::{TantivyDocument, collector::Count, schema::Value as _};
+
+use self::{
+    collect::{Collected, Hit, TopHits, best},
+    compile::Context,
+    query::Query,
+    request::{MAX_RESULT_WINDOW, SearchRequest, SortSpec},
+    sort::{Key, SortField, SortKind, score_value},
+};
+use crate::{catalog::IndexMeta, error::IndexError, shard::Shard};
+
+/// The index and shard a search runs on.
+pub type Target = (IndexMeta, Arc<Shard>);
+
+/// A search's result, ready to render.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SearchResult {
+    /// Exact up to `track_total_hits`; `None` when the request asked for no total.
+    pub total: Option<(u64, bool)>,
+    pub max_score: Option<Value>,
+    pub hits: Vec<Value>,
+    pub shards: usize,
+}
+
+/// Epoch milliseconds now, for date math.
+#[must_use]
+pub fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
+        })
+}
+
+/// Runs `request` on `targets`, sorted by index name.
+///
+/// # Errors
+///
+/// OpenSearch's `search_phase_execution_exception` wrapping a shard's failure: a value a field cannot hold, an
+/// unmapped sort field, a result window over 10 000, or a `search_after` that does not fit the sort.
+pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResult, IndexError> {
+    let now = now();
+    let window = request.from.saturating_add(request.size);
+    let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
+    if window > MAX_RESULT_WINDOW {
+        return Err(IndexError::illegal_argument(format!(
+            "Result window is too large, from + size must be less than or equal to: [{MAX_RESULT_WINDOW}] but was \
+             [{window}]. See the scroll api for a more efficient way to request large data sets. This limit can be \
+             set by changing the [index.max_result_window] index level setting."
+        ))
+        .on_shard(first));
+    }
+    let specs = if request.sort.is_empty() {
+        if request.search_after.is_some() {
+            return Err(
+                IndexError::illegal_argument("Sort must contain at least one field.")
+                    .on_shard(first),
+            );
+        }
+        vec![SortSpec {
+            field: "_score".to_owned(),
+            descending: true,
+            missing_first: false,
+        }]
+    } else {
+        request.sort.clone()
+    };
+    if let Some(after) = &request.search_after
+        && after.len() != specs.len()
+    {
+        return Err(IndexError::illegal_argument(format!(
+            "search_after has {} value(s) but sort has {}.",
+            after.len(),
+            specs.len()
+        ))
+        .on_shard(first));
+    }
+    let keep = usize::try_from(window).unwrap_or(usize::MAX);
+    let field_sorted = !request.sort.is_empty() && !specs.iter().any(|spec| spec.field == "_score");
+    let scoring = !field_sorted || request.track_scores;
+    let mut hits = Vec::new();
+    let mut total = 0;
+    let mut max_score = None;
+    let mut fields = Vec::new();
+    for (target, (meta, shard)) in targets.iter().enumerate() {
+        fields = SortField::resolve(&specs, &meta.mappings, &meta.name, &meta.uuid)
+            .map_err(|err| err.on_shard(&meta.name))?;
+        let plan = Plan {
+            fields: &fields,
+            keep,
+            scoring,
+            now,
+            target,
+        };
+        let collected =
+            collect_target(meta, shard, request, &plan).map_err(|err| err.on_shard(&meta.name))?;
+        total += collected.total;
+        max_score = match (max_score, collected.max_score) {
+            (Some(a), Some(b)) => Some(f32::max(a, b)),
+            (a, b) => a.or(b),
+        };
+        hits.extend(collected.hits);
+    }
+    best(&fields, &mut hits, keep);
+    let page: Vec<Hit> = hits
+        .into_iter()
+        .skip(usize::try_from(request.from).unwrap_or(usize::MAX))
+        .collect();
+    let rendered = page
+        .iter()
+        .map(|hit| render_hit(targets, request, &fields, hit, field_sorted))
+        .collect::<Result<Vec<_>, _>>()?;
+    let total = request.track_total_hits.map(|limit| {
+        if total > limit {
+            (limit, false)
+        } else {
+            (total, true)
+        }
+    });
+    let show_max = request.size > 0 && scoring;
+    Ok(SearchResult {
+        total,
+        max_score: if show_max {
+            max_score.map(score_value)
+        } else {
+            None
+        },
+        hits: rendered,
+        shards: targets.len(),
+    })
+}
+
+/// How one shard's hits are collected.
+struct Plan<'a> {
+    fields: &'a [SortField],
+    keep: usize,
+    scoring: bool,
+    now: i64,
+    target: usize,
+}
+
+/// One shard's matches: its count, best score and best hits.
+fn collect_target(
+    meta: &IndexMeta,
+    shard: &Shard,
+    request: &SearchRequest,
+    plan: &Plan<'_>,
+) -> Result<Collected, IndexError> {
+    let after = match &request.search_after {
+        Some(values) => Some(Arc::new(
+            plan.fields
+                .iter()
+                .zip(values)
+                .map(|(field, value)| field.after(value))
+                .collect::<Result<Vec<Key>, _>>()?,
+        )),
+        None => None,
+    };
+    let searcher = shard.searcher();
+    let (id, _, fields_field) = shard.schema_fields();
+    let ctx = Context {
+        mappings: &meta.mappings,
+        searcher: &searcher,
+        id,
+        fields: fields_field,
+        now: plan.now,
+        index: &meta.name,
+        uuid: &meta.uuid,
+    };
+    let query = compile::compile(&request.query, &ctx)?;
+    let mut bases = Vec::new();
+    let mut base = 0;
+    for reader in searcher.segment_readers() {
+        bases.push(base);
+        base += u64::from(reader.max_doc());
+    }
+    let collector = TopHits {
+        fields: Arc::new(plan.fields.to_vec()),
+        keep: plan.keep,
+        after,
+        scoring: plan.scoring,
+        index: Arc::from(meta.name.as_str()),
+        target: plan.target,
+        bases: Arc::new(bases),
+    };
+    searcher
+        .search(&*query, &collector)
+        .map_err(|err| IndexError::from(std::io::Error::other(err)))
+}
+
+fn render_hit(
+    targets: &[Target],
+    request: &SearchRequest,
+    fields: &[SortField],
+    hit: &Hit,
+    field_sorted: bool,
+) -> Result<Value, IndexError> {
+    let (meta, shard) = &targets[hit.target];
+    let searcher = shard.searcher();
+    let (id_field, source_field, _) = shard.schema_fields();
+    let doc: TantivyDocument = searcher
+        .doc(hit.address)
+        .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
+    let id = doc
+        .get_first(id_field)
+        .and_then(|value| value.as_str())
+        .unwrap_or_default();
+    let mut out = Map::new();
+    out.insert("_index".into(), Value::String(meta.name.clone()));
+    out.insert("_id".into(), Value::String(id.to_owned()));
+    let scored = !field_sorted || request.track_scores;
+    out.insert(
+        "_score".into(),
+        if scored {
+            score_value(hit.score)
+        } else {
+            Value::Null
+        },
+    );
+    if request.source.enabled {
+        let bytes = doc
+            .get_first(source_field)
+            .and_then(|value| value.as_bytes())
+            .unwrap_or_default();
+        let source: Value = serde_json::from_slice(bytes).unwrap_or(Value::Null);
+        let source = match source {
+            Value::Object(object) if !request.source.is_identity() => {
+                Value::Object(request.source.apply(object))
+            }
+            other => other,
+        };
+        out.insert("_source".into(), source);
+    }
+    if !(request.sort.is_empty() || fields.len() == 1 && fields[0].kind == SortKind::Score) {
+        let sort = fields
+            .iter()
+            .zip(&hit.keys)
+            .map(|(field, key)| field.render(key))
+            .collect();
+        out.insert("sort".into(), Value::Array(sort));
+    }
+    Ok(Value::Object(out))
+}
+
+/// Counts the documents `query` matches on `targets`.
+///
+/// # Errors
+///
+/// As [`search`] for a query a field cannot hold.
+pub fn count(targets: &[Target], query: &Query) -> Result<u64, IndexError> {
+    let now = now();
+    let mut total = 0;
+    for (meta, shard) in targets {
+        let searcher = shard.searcher();
+        let (id, _, fields) = shard.schema_fields();
+        let ctx = Context {
+            mappings: &meta.mappings,
+            searcher: &searcher,
+            id,
+            fields,
+            now,
+            index: &meta.name,
+            uuid: &meta.uuid,
+        };
+        let compiled = compile::compile(query, &ctx).map_err(|err| err.on_shard(&meta.name))?;
+        let found = searcher
+            .search(&*compiled, &Count)
+            .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
+        total += u64::try_from(found).unwrap_or(u64::MAX);
+    }
+    Ok(total)
+}
+
+#[cfg(test)]
+mod tests;

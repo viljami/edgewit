@@ -1,0 +1,183 @@
+---
+source: crates/edgewit-e2e/tests/compat/search.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "k": "c",
+              "n": -4,
+              "tags": []
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"term\":{\"k\":\"c\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 2,
+        "total": 2
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "k": "c",
+              "n": -4,
+              "tags": []
+            },
+            "sort": [
+              3
+            ]
+          },
+          {
+            "_id": "4",
+            "_index": "{index}-b",
+            "_score": null,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "k": "c",
+              "n": -4,
+              "tags": []
+            },
+            "sort": [
+              3
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index},{index}-b/_search {\"query\":{\"term\":{\"k\":\"c\"}},\"sort\":[\"_doc\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 2,
+        "total": 2
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "a b",
+              "n": 9223372036854775807
+            },
+            "sort": [
+              9223372036854775807,
+              "{index}"
+            ]
+          },
+          {
+            "_id": "8",
+            "_index": "{index}-b",
+            "_score": null,
+            "_source": {
+              "k": "a b",
+              "n": 9223372036854775807
+            },
+            "sort": [
+              9223372036854775807,
+              "{index}-b"
+            ]
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6
+            },
+            "sort": [
+              6,
+              "{index}"
+            ]
+          },
+          {
+            "_id": "6",
+            "_index": "{index}-b",
+            "_score": null,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6
+            },
+            "sort": [
+              6,
+              "{index}-b"
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}*/_search {\"sort\":[{\"n\":\"desc\"},{\"_index\":\"asc\"}],\"size\":4}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 2,
+        "total": 2
+      },
+      "count": 16
+    },
+    "location": null,
+    "request": "GET /{index}*/_count",
+    "status": 200
+  }
+]

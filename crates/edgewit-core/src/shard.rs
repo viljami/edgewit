@@ -14,6 +14,8 @@ use std::{
 
 use crate::{
     error::IndexError,
+    fields,
+    mapping::Mappings,
     store::{Store, StoredDoc},
     wal::{Op, Record, Wal},
 };
@@ -78,6 +80,8 @@ pub struct Shard {
 
 #[derive(Debug)]
 struct Inner {
+    /// The mappings new writes are indexed with.
+    mappings: Mappings,
     store: Store,
     wal: Wal,
     /// Every document written since the last commit; `None` for a delete.
@@ -95,10 +99,11 @@ impl Shard {
     /// # Errors
     ///
     /// Any tantivy or I/O failure.
-    pub fn open(dir: &Path, writer_memory: usize) -> io::Result<Self> {
-        let (store, committed) = Store::open(&dir.join("tantivy"), writer_memory)?;
+    pub fn open(dir: &Path, writer_memory: usize, mappings: &Mappings) -> io::Result<Self> {
+        let (store, committed) = Store::open(&dir.join("tantivy"), writer_memory, mappings)?;
         let (wal, records) = Wal::open(&dir.join(WAL_DIR))?;
         let mut inner = Inner {
+            mappings: mappings.clone(),
             store,
             wal,
             live: HashMap::new(),
@@ -219,6 +224,33 @@ impl Shard {
         Ok(())
     }
 
+    /// Indexes the next writes with `mappings`, the index's mappings as they are now (`PUT /{index}/_mapping` adds
+    /// fields; documents written before keep only the fields mapped then, as in OpenSearch).
+    pub fn use_mappings(&self, mappings: &Mappings) {
+        let mut inner = self.lock();
+        if inner.mappings != *mappings {
+            inner.mappings = mappings.clone();
+        }
+    }
+
+    /// A searcher on the last refresh (D6: search sees refreshed writes only).
+    #[must_use]
+    pub fn searcher(&self) -> tantivy::Searcher {
+        self.lock().store.searcher()
+    }
+
+    /// The `_id`, `_source` and `_fields` fields of the shard's schema.
+    #[must_use]
+    pub fn schema_fields(
+        &self,
+    ) -> (
+        tantivy::schema::Field,
+        tantivy::schema::Field,
+        tantivy::schema::Field,
+    ) {
+        self.lock().store.schema_fields()
+    }
+
     fn lock(&self) -> MutexGuard<'_, Inner> {
         self.inner
             .lock()
@@ -322,7 +354,8 @@ impl Inner {
                     version: record.version,
                     seq_no: record.seq_no,
                 };
-                self.store.put(&record.id, &doc)?;
+                let values = fields::extract(&self.mappings, source);
+                self.store.put(&record.id, &doc, &values)?;
                 self.tombstones.remove(&record.id);
                 self.live.insert(record.id.clone(), Some(doc));
             }

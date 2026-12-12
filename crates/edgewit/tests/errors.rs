@@ -11,9 +11,14 @@ use axum::{
 };
 use common::{AppServer, server};
 use edgewit::error::OpenSearchError;
-use edgewit_core::error::{ErrorKind, IndexError};
+use edgewit_core::{
+    error::{ErrorKind, IndexError},
+    json_tree::Pos,
+};
 use rstest::rstest;
 use serde_json::Value;
+
+const AT: Pos = Pos { line: 1, col: 10 };
 
 fn index_error(kind: ErrorKind) -> IndexError {
     match kind {
@@ -41,6 +46,11 @@ fn index_error(kind: ErrorKind) -> IndexError {
             IndexError::of(kind, "[1:2] [UpdateRequest] unknown field [x]")
         }
         ErrorKind::ClusterBlockException => IndexError::recovering(),
+        ErrorKind::ParsingException => IndexError::parsing("unknown query [nope]", AT),
+        ErrorKind::QueryShardException => IndexError::of(kind, "failed to create query: x"),
+        ErrorKind::SearchPhaseExecutionException => {
+            IndexError::parsing("unknown query [nope]", AT).on_shard("logs")
+        }
     }
 }
 
@@ -70,6 +80,9 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::x_content(ErrorKind::XContentParseException, StatusCode::BAD_REQUEST)]
 #[case::json(ErrorKind::JsonParseException, StatusCode::BAD_REQUEST)]
 #[case::recovering(ErrorKind::ClusterBlockException, StatusCode::SERVICE_UNAVAILABLE)]
+#[case::parsing(ErrorKind::ParsingException, StatusCode::BAD_REQUEST)]
+#[case::query_shard(ErrorKind::QueryShardException, StatusCode::BAD_REQUEST)]
+#[case::search_phase(ErrorKind::SearchPhaseExecutionException, StatusCode::BAD_REQUEST)]
 #[tokio::test]
 async fn t086_ac1_status_and_reason(#[case] kind: ErrorKind, #[case] expected: StatusCode) {
     let error = index_error(kind);
@@ -102,6 +115,8 @@ async fn t086_ac2_error_type() {
         ErrorKind::XContentParseException,
         ErrorKind::JsonParseException,
         ErrorKind::ClusterBlockException,
+        ErrorKind::ParsingException,
+        ErrorKind::QueryShardException,
     ];
     let mut types = Vec::new();
     for kind in kinds {
@@ -128,6 +143,8 @@ async fn t086_ac2_error_type() {
         "x_content_parse_exception",
         "json_parse_exception",
         "cluster_block_exception",
+        "parsing_exception",
+        "query_shard_exception",
     ]
     .into_iter()
     .map(|name| (Value::from(name), Value::from(name)))
@@ -174,6 +191,37 @@ async fn missing_index_resource_type_depends_on_the_api() {
     assert_eq!(index_api["error"]["resource.type"], "index_or_alias");
     assert_eq!(document_api["error"]["resource.type"], "index_expression");
     assert_eq!(document_api["error"]["resource.id"], "logs");
+}
+
+/// A parse error names its line and column, in `error` and in `root_cause[0]`.
+#[tokio::test]
+async fn parse_errors_name_line_and_col() {
+    let (_, body) = rendered(IndexError::parsing("unknown query [nope]", AT)).await;
+    for cause in [&body["error"], &body["error"]["root_cause"][0]] {
+        assert_eq!(cause["line"], 1);
+        assert_eq!(cause["col"], 10);
+    }
+}
+
+/// A shard failure wraps its cause: the root cause is the shard's error, and `failed_shards` names the shard.
+#[tokio::test]
+async fn search_phase_failure_groups_its_shard_failure() {
+    let (status, body) =
+        rendered(IndexError::parsing("unknown query [nope]", AT).on_shard("logs")).await;
+
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let error = &body["error"];
+    assert_eq!(error["type"], "search_phase_execution_exception");
+    assert_eq!(error["reason"], "all shards failed");
+    assert_eq!(error["phase"], "query");
+    assert_eq!(error["grouped"], true);
+    assert!(error.get("index").is_none());
+    assert_eq!(error["root_cause"][0]["type"], "parsing_exception");
+    let shard = &error["failed_shards"][0];
+    assert_eq!(shard["index"], "logs");
+    assert_eq!(shard["node"], "edgewit");
+    assert_eq!(shard["reason"]["reason"], "unknown query [nope]");
+    assert_eq!(shard["reason"]["line"], 1);
 }
 
 /// The keys of `error` (without `root_cause`) and of `root_cause[0]`.

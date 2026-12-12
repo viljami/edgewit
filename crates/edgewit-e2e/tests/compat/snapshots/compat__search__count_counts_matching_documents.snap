@@ -1,0 +1,118 @@
+---
+source: crates/edgewit-e2e/tests/compat/search.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "count": 8
+    },
+    "location": null,
+    "request": "GET /{index}/_count",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "count": 2
+    },
+    "location": null,
+    "request": "POST /{index}/_count {\"query\":{\"term\":{\"k\":\"a\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "count": 4
+    },
+    "location": null,
+    "request": "GET /{index}/_count {\"query\":{\"range\":{\"n\":{\"gt\":2}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "col": 19,
+        "line": 1,
+        "reason": "unknown query [bogus]",
+        "root_cause": [
+          {
+            "col": 19,
+            "line": 1,
+            "reason": "unknown query [bogus]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_count {\"query\":{\"bogus\":{}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 2,
+        "line": 1,
+        "reason": "request does not support [size]",
+        "root_cause": [
+          {
+            "col": 2,
+            "line": 1,
+            "reason": "request does not support [size]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_count {\"size\":1}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "index": "{index}-missing",
+        "index_uuid": "_na_",
+        "reason": "no such index [{index}-missing]",
+        "resource.id": "{index}-missing",
+        "resource.type": "index_or_alias",
+        "root_cause": [
+          {
+            "index": "{index}-missing",
+            "index_uuid": "_na_",
+            "reason": "no such index [{index}-missing]",
+            "resource.id": "{index}-missing",
+            "resource.type": "index_or_alias",
+            "type": "index_not_found_exception"
+          }
+        ],
+        "type": "index_not_found_exception"
+      },
+      "status": 404
+    },
+    "location": null,
+    "request": "POST /{index}-missing/_count",
+    "status": 404
+  }
+]

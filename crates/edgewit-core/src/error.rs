@@ -1,6 +1,8 @@
 //! Errors core returns for index and document operations (ADR 0005, 0006); `edgewit` renders them as OpenSearch
 //! errors.
 
+use crate::json_tree::Pos;
+
 /// The OpenSearch error type an [`IndexError`] stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorKind {
@@ -19,6 +21,12 @@ pub enum ErrorKind {
     JsonParseException,
     /// Document APIs before recovery ends (spec §3 D3).
     ClusterBlockException,
+    /// A query that does not parse, with its position.
+    ParsingException,
+    /// A query that parses but does not fit the mapping.
+    QueryShardException,
+    /// A search whose shards failed; its `cause` is the shard failure (ADR 0008).
+    SearchPhaseExecutionException,
     /// The catalog could not be committed to disk; OpenSearch reports `java.io.IOException` as `i_o_exception`.
     IoException,
 }
@@ -43,6 +51,9 @@ impl ErrorKind {
             Self::JsonParseException => "json_parse_exception",
             Self::ClusterBlockException => "cluster_block_exception",
             Self::IoException => "i_o_exception",
+            Self::ParsingException => "parsing_exception",
+            Self::QueryShardException => "query_shard_exception",
+            Self::SearchPhaseExecutionException => "search_phase_execution_exception",
         }
     }
 }
@@ -81,6 +92,18 @@ pub struct IndexError {
     pub resource_type: Option<ResourceType>,
     /// Whether OpenSearch names the shard (`"shard": "0"`), as it does for errors of one document.
     pub shard: bool,
+    /// Search errors' position and cause, boxed to keep the error small.
+    pub detail: Option<Box<Detail>>,
+}
+
+/// What a search request's errors add (ADR 0008).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Detail {
+    /// Where in the request body a parse error is (`line`, `col`), as OpenSearch reports it.
+    pub position: Option<Pos>,
+    /// The error this one wraps, shown in full as the root cause: a search's shard failure, or the parse error under
+    /// an `x_content_parse_exception`.
+    pub cause: Option<IndexError>,
 }
 
 impl IndexError {
@@ -94,6 +117,7 @@ impl IndexError {
             index_uuid: None,
             resource_type: None,
             shard: false,
+            detail: None,
         }
     }
 
@@ -137,6 +161,7 @@ impl IndexError {
             index_uuid: None,
             resource_type: None,
             shard: false,
+            detail: None,
         }
     }
 
@@ -161,6 +186,7 @@ impl IndexError {
             index_uuid: None,
             resource_type: None,
             shard: false,
+            detail: None,
         }
     }
 
@@ -183,6 +209,7 @@ impl IndexError {
             index_uuid: Some("_na_".to_owned()),
             resource_type: Some(ResourceType::IndexOrAlias),
             shard: false,
+            detail: None,
         }
     }
 
@@ -251,6 +278,59 @@ impl IndexError {
     #[must_use]
     pub fn of(kind: ErrorKind, reason: impl Into<String>) -> Self {
         Self::of_kind(kind, reason)
+    }
+
+    /// OpenSearch's `parsing_exception` at `pos` of the request body.
+    #[must_use]
+    pub fn parsing(reason: impl Into<String>, pos: Pos) -> Self {
+        Self {
+            detail: Some(Box::new(Detail {
+                position: Some(pos),
+                cause: None,
+            })),
+            ..Self::of_kind(ErrorKind::ParsingException, reason)
+        }
+    }
+
+    /// OpenSearch's `x_content_parse_exception` `[line:col] [<parser>] <what>` at `pos`, with `cause` as its root
+    /// cause when it wraps one.
+    #[must_use]
+    pub fn x_content(pos: Pos, parser: &str, what: &str, cause: Option<Self>) -> Self {
+        Self {
+            detail: cause.map(|cause| {
+                Box::new(Detail {
+                    position: None,
+                    cause: Some(cause),
+                })
+            }),
+            ..Self::of_kind(
+                ErrorKind::XContentParseException,
+                format!("[{}:{}] [{parser}] {what}", pos.line, pos.col),
+            )
+        }
+    }
+
+    /// A search failure on the shard of `index`: OpenSearch's `search_phase_execution_exception` "all shards failed"
+    /// with this error as the shard's reason (ADR 0008).
+    #[must_use]
+    pub fn on_shard(self, index: &str) -> Self {
+        Self {
+            index: Some(index.to_owned()),
+            detail: Some(Box::new(Detail {
+                position: None,
+                cause: Some(self),
+            })),
+            ..Self::of_kind(
+                ErrorKind::SearchPhaseExecutionException,
+                "all shards failed",
+            )
+        }
+    }
+
+    /// Where in the request body this error is, if it says.
+    #[must_use]
+    pub fn position(&self) -> Option<Pos> {
+        self.detail.as_ref().and_then(|detail| detail.position)
     }
 
     /// Document APIs while recovery runs (spec §3 D3), with OpenSearch's reason before its state is recovered.

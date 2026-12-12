@@ -51,3 +51,47 @@ fn the_default_format_refuses(#[case] value: Value) {
 fn named_formats(#[case] format: &str, #[case] value: Value, #[case] accepted: bool) {
     assert_eq!(parses(format, &value), accepted, "{format} {value}");
 }
+
+#[rstest]
+#[case(json!("2026-01-01T00:00:00Z"), 1_767_225_600_000)]
+#[case(json!("2026-01-02"), 1_767_312_000_000)]
+#[case(json!("2025-12-31T23:59:59.999Z"), 1_767_225_599_999)]
+#[case(json!("2026-01-01T02:00:00+02:00"), 1_767_225_600_000)]
+#[case(json!("1969-12-31"), -86_400_000)]
+#[case(json!("2000-02-29T12"), 951_825_600_000)]
+#[case(json!(1_767_312_000_000_i64), 1_767_312_000_000)]
+#[case(json!("-1000"), -1000)]
+fn dates_become_epoch_millis(#[case] value: Value, #[case] expected: i64) {
+    assert_eq!(super::millis(DEFAULT, &value), Some(expected), "{value}");
+}
+
+#[rstest]
+#[case("2026", 1_798_761_599_999)]
+#[case("2024-02", 1_709_251_199_999)]
+#[case("2026-01-01", 1_767_311_999_999)]
+#[case("2026-01-01T10", 1_767_265_199_999)]
+#[case("2026-01-01T10:00:00.5", 1_767_261_600_500)]
+fn partial_dates_fill_to_their_end(#[case] text: &str, #[case] expected: i64) {
+    assert_eq!(
+        super::parse(DEFAULT, text, super::Fill::End),
+        Some(expected)
+    );
+}
+
+#[rstest]
+#[case("dd/MM/yyyy", "01/01/2026", Some(1_767_225_600_000))]
+#[case("yyyy-MM-dd'T'HH:mm", "2026-01-01T01:30", Some(1_767_231_000_000))]
+#[case("dd/MM/yyyy", "1/1/2026", None)]
+#[case("dd/MM/yyyy", "31/02/2026", None)]
+#[case("epoch_second", "1700000000.5", Some(1_700_000_000_500))]
+fn patterns_and_epochs(#[case] format: &str, #[case] text: &str, #[case] expected: Option<i64>) {
+    assert_eq!(super::parse(format, text, super::Fill::Start), expected);
+}
+
+#[test]
+fn civil_dates_round_trip() {
+    for days in [-800_000, -1, 0, 59, 10_956, 20_454, 2_000_000] {
+        let (year, month, day) = super::civil_from_days(days);
+        assert_eq!(super::days_from_civil(year, month, day), days);
+    }
+}

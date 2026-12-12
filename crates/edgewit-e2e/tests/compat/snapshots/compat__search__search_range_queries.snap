@@ -1,0 +1,790 @@
+---
+source: crates/edgewit-e2e/tests/compat/search.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            }
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "flag": false,
+              "k": "b",
+              "meta": {
+                "tag": "m2"
+              },
+              "n": 5,
+              "price": 0.1
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 3
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"range\":{\"n\":{\"gt\":1,\"lte\":5}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            }
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "flag": false,
+              "k": "b",
+              "meta": {
+                "tag": "m2"
+              },
+              "n": 5,
+              "price": 0.1
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 3
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"range\":{\"n\":{\"gte\":\"2\",\"lt\":6}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"range\":{\"price\":{\"gte\":2.5}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "k": "A",
+              "price": -1,
+              "tags": "z"
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"range\":{\"price\":{\"lt\":0}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"range\":{\"ratio\":{\"gt\":0.1}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "flag": true,
+              "k": "a",
+              "meta": {
+                "tag": "m1"
+              },
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 3
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"range\":{\"at\":{\"gte\":\"2026-01-01\",\"lt\":\"2026-01-03\"}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "flag": true,
+              "k": "a",
+              "meta": {
+                "tag": "m1"
+              },
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            }
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 4
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"range\":{\"at\":{\"format\":\"dd/MM/yyyy\",\"gte\":\"01/01/2026\"}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"range\":{\"at\":{\"gt\":\"2026-01-01||+1d\"}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "flag": true,
+              "k": "a",
+              "meta": {
+                "tag": "m1"
+              },
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "k": "c",
+              "n": -4,
+              "tags": []
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"range\":{\"at\":{\"lte\":\"2026-01-01||/d\"}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "flag": true,
+              "k": "a",
+              "meta": {
+                "tag": "m1"
+              },
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            }
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "k": "c",
+              "n": -4,
+              "tags": []
+            }
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 5
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"range\":{\"at\":{\"gte\":\"now-100y\",\"lt\":\"now+100y\"}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"range\":{\"at\":{\"lt\":\"now-100y\"}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "flag": true,
+              "k": "a",
+              "meta": {
+                "tag": "m1"
+              },
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            }
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "k": "a b",
+              "n": 9223372036854775807
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 3
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"range\":{\"k\":{\"gte\":\"a\",\"lt\":\"b\"}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 3.0,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 3.0,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            }
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 3.0,
+            "_source": {
+              "flag": false,
+              "k": "b",
+              "meta": {
+                "tag": "m2"
+              },
+              "n": 5,
+              "price": 0.1
+            }
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": 3.0,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6
+            }
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": 3.0,
+            "_source": {
+              "k": "a b",
+              "n": 9223372036854775807
+            }
+          }
+        ],
+        "max_score": 3.0,
+        "total": {
+          "relation": "eq",
+          "value": 5
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"range\":{\"n\":{\"boost\":3,\"gte\":2}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"range\":{\"nope\":{\"gte\":1}}}}",
+    "status": 200
+  }
+]

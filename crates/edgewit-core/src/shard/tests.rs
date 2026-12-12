@@ -6,7 +6,7 @@ use crate::error::ErrorKind;
 const MEMORY: usize = 15 << 20;
 
 fn open(dir: &Path) -> Shard {
-    Shard::open(dir, MEMORY).unwrap()
+    Shard::open(dir, MEMORY, &crate::mapping::Mappings::default()).unwrap()
 }
 
 fn index(shard: &Shard, id: &str, source: &str) -> Written {

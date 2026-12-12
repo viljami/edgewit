@@ -1,0 +1,356 @@
+//! The query DSL as parsed from the request body (spec §5 v1 queries), with OpenSearch's parse errors and positions.
+//! What a query means for an index's fields is decided later, per shard (`compile`).
+//! <https://docs.opensearch.org/3.10/query-dsl/>
+
+use serde_json::Value;
+
+use crate::{
+    error::IndexError,
+    json_tree::{Field, Kind, Node},
+};
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Query {
+    MatchAll {
+        boost: f32,
+    },
+    Term {
+        field: String,
+        value: Value,
+        boost: f32,
+    },
+    Terms {
+        field: String,
+        values: Vec<Value>,
+        boost: f32,
+    },
+    Range(Range),
+    Exists {
+        field: String,
+        boost: f32,
+    },
+    Ids {
+        values: Vec<String>,
+        boost: f32,
+    },
+    Bool(Bool),
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Range {
+    pub field: String,
+    pub gt: Option<Value>,
+    pub gte: Option<Value>,
+    pub lt: Option<Value>,
+    pub lte: Option<Value>,
+    pub format: Option<String>,
+    pub boost: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Bool {
+    pub must: Vec<Query>,
+    pub should: Vec<Query>,
+    pub must_not: Vec<Query>,
+    pub filter: Vec<Query>,
+    /// As given: a count (`2`, `-1`) or a percentage (`"50%"`).
+    pub minimum_should_match: Option<String>,
+    pub boost: f32,
+}
+
+/// Parses a query object such as `{"term": {"k": "a"}}`.
+///
+/// # Errors
+///
+/// OpenSearch's `parsing_exception` (with the position), `x_content_parse_exception` for `bool`, or
+/// `illegal_argument_exception`.
+pub fn parse(node: &Node) -> Result<Query, IndexError> {
+    let Some(fields) = node.fields() else {
+        return Err(IndexError::parsing(
+            "[_na] query malformed, must start with start_object",
+            node.pos,
+        ));
+    };
+    let Some(first) = fields.first() else {
+        return Err(IndexError::parsing(
+            "query malformed, empty clause found",
+            node.pos,
+        ));
+    };
+    if let Some(second) = fields.get(1) {
+        return Err(IndexError::parsing(
+            format!(
+                "[{}] malformed query, expected [END_OBJECT] but found [FIELD_NAME]",
+                first.name
+            ),
+            second.pos,
+        ));
+    }
+    let body = &first.value;
+    match first.name.as_str() {
+        "match_all" => match_all(body),
+        "term" => term(body),
+        "terms" => terms(body),
+        "range" => range(body),
+        "exists" => exists(body),
+        "ids" => ids(body),
+        "bool" => bool_query(body),
+        name => Err(IndexError::parsing(
+            format!("unknown query [{name}]"),
+            body.pos,
+        )),
+    }
+}
+
+/// The fields of a query's body, which must be an object.
+fn object<'a>(query: &str, body: &'a Node) -> Result<&'a [Field], IndexError> {
+    body.fields().ok_or_else(|| {
+        IndexError::parsing(
+            format!("[{query}] query malformed, no start_object after query name"),
+            body.pos,
+        )
+    })
+}
+
+fn unsupported(query: &str, field: &Field) -> IndexError {
+    IndexError::parsing(
+        format!("[{query}] query does not support [{}]", field.name),
+        field.value.pos,
+    )
+}
+
+/// A `boost`: a number, or a string holding one.
+fn boost(query: &str, node: &Node) -> Result<f32, IndexError> {
+    let number = match &node.kind {
+        Kind::Number(number) => number.as_f64(),
+        Kind::String(text) => text.parse().ok(),
+        _ => None,
+    };
+    number
+        .map(to_f32)
+        .ok_or_else(|| IndexError::parsing(format!("[{query}] failed to parse [boost]"), node.pos))
+}
+
+/// The nearest `f32`, as Java's `floatValue` reads a boost.
+fn to_f32(number: f64) -> f32 {
+    number.to_string().parse().unwrap_or(f32::MAX)
+}
+
+fn match_all(body: &Node) -> Result<Query, IndexError> {
+    let mut boost_value = 1.0;
+    for field in object("match_all", body)? {
+        match field.name.as_str() {
+            "boost" => boost_value = boost("match_all", &field.value)?,
+            "_name" => {}
+            _ => return Err(unsupported("match_all", field)),
+        }
+    }
+    Ok(Query::MatchAll { boost: boost_value })
+}
+
+/// A single-field query's field: exactly one, named.
+fn single_field<'a>(query: &str, body: &'a Node) -> Result<&'a Field, IndexError> {
+    let fields = object(query, body)?;
+    let Some(field) = fields.first() else {
+        return Err(IndexError::illegal_argument("field name is null or empty"));
+    };
+    if let Some(second) = fields.get(1) {
+        return Err(IndexError::parsing(
+            format!(
+                "[{query}] query doesn't support multiple fields, found [{}] and [{}]",
+                field.name, second.name
+            ),
+            second.pos,
+        ));
+    }
+    Ok(field)
+}
+
+fn term(body: &Node) -> Result<Query, IndexError> {
+    let field = single_field("term", body)?;
+    let mut boost_value = 1.0;
+    let value = match field.value.fields() {
+        Some(params) => {
+            let mut value = None;
+            for param in params {
+                match param.name.as_str() {
+                    "value" => value = Some(param.value.to_value()),
+                    "boost" => boost_value = boost("term", &param.value)?,
+                    "_name" | "case_insensitive" => {}
+                    _ => return Err(unsupported("term", param)),
+                }
+            }
+            value.ok_or_else(|| IndexError::illegal_argument("value cannot be null"))?
+        }
+        None => field.value.to_value(),
+    };
+    if value.is_null() {
+        return Err(IndexError::illegal_argument("value cannot be null"));
+    }
+    Ok(Query::Term {
+        field: field.name.clone(),
+        value,
+        boost: boost_value,
+    })
+}
+
+fn terms(body: &Node) -> Result<Query, IndexError> {
+    let mut boost_value = 1.0;
+    let mut found = None;
+    for field in object("terms", body)? {
+        match (field.name.as_str(), &field.value.kind) {
+            ("boost", _) => boost_value = boost("terms", &field.value)?,
+            ("_name", _) => {}
+            (_, Kind::Array(items)) => {
+                if found.is_some() {
+                    return Err(IndexError::parsing(
+                        "[terms] query does not support multiple fields",
+                        field.pos,
+                    ));
+                }
+                found = Some((
+                    field.name.clone(),
+                    items.iter().map(Node::to_value).collect(),
+                ));
+            }
+            _ => return Err(unsupported("terms", field)),
+        }
+    }
+    let (field, values) = found.ok_or_else(|| {
+        IndexError::parsing(
+            "[terms] query requires a field with an array of values",
+            body.pos,
+        )
+    })?;
+    Ok(Query::Terms {
+        field,
+        values,
+        boost: boost_value,
+    })
+}
+
+fn range(body: &Node) -> Result<Query, IndexError> {
+    let field = single_field("range", body)?;
+    let params = object("range", &field.value)?;
+    let mut range = Range {
+        field: field.name.clone(),
+        boost: 1.0,
+        ..Range::default()
+    };
+    for param in params {
+        let value = || match &param.value.kind {
+            Kind::Null => None,
+            _ => Some(param.value.to_value()),
+        };
+        match param.name.as_str() {
+            "gt" => range.gt = value(),
+            "gte" | "from" => range.gte = value(),
+            "lt" => range.lt = value(),
+            "lte" | "to" => range.lte = value(),
+            "format" => range.format = param.value.as_str().map(str::to_owned),
+            "boost" => range.boost = boost("range", &param.value)?,
+            "_name" | "relation" | "include_lower" | "include_upper" => {}
+            _ => return Err(unsupported("range", param)),
+        }
+    }
+    Ok(Query::Range(range))
+}
+
+fn exists(body: &Node) -> Result<Query, IndexError> {
+    let mut boost_value = 1.0;
+    let mut field_name = None;
+    for param in object("exists", body)? {
+        match param.name.as_str() {
+            "field" => field_name = param.value.as_str().map(str::to_owned),
+            "boost" => boost_value = boost("exists", &param.value)?,
+            "_name" => {}
+            _ => return Err(unsupported("exists", param)),
+        }
+    }
+    let field = field_name
+        .ok_or_else(|| IndexError::parsing("[exists] must be provided with a [field]", body.pos))?;
+    Ok(Query::Exists {
+        field,
+        boost: boost_value,
+    })
+}
+
+fn ids(body: &Node) -> Result<Query, IndexError> {
+    let mut boost_value = 1.0;
+    let mut values = Vec::new();
+    for param in object("ids", body)? {
+        match (param.name.as_str(), &param.value.kind) {
+            ("values", Kind::Array(items)) => {
+                values = items
+                    .iter()
+                    .map(|item| match item.to_value() {
+                        Value::String(text) => text,
+                        other => other.to_string(),
+                    })
+                    .collect();
+            }
+            ("boost", _) => boost_value = boost("ids", &param.value)?,
+            ("_name", _) => {}
+            _ => return Err(unsupported("ids", param)),
+        }
+    }
+    Ok(Query::Ids {
+        values,
+        boost: boost_value,
+    })
+}
+
+fn bool_query(body: &Node) -> Result<Query, IndexError> {
+    let mut query = Bool {
+        boost: 1.0,
+        ..Bool::default()
+    };
+    for field in object("bool", body)? {
+        let clauses = match field.name.as_str() {
+            "must" => &mut query.must,
+            "should" => &mut query.should,
+            "must_not" | "mustNot" => &mut query.must_not,
+            "filter" => &mut query.filter,
+            "minimum_should_match" => {
+                query.minimum_should_match = Some(match field.value.to_value() {
+                    Value::String(text) => text,
+                    other => other.to_string(),
+                });
+                continue;
+            }
+            "boost" => {
+                query.boost = boost("bool", &field.value)?;
+                continue;
+            }
+            "_name" | "adjust_pure_negative" => continue,
+            name => {
+                return Err(IndexError::x_content(
+                    field.pos,
+                    "bool",
+                    &format!("unknown field [{name}]"),
+                    None,
+                ));
+            }
+        };
+        let items = match &field.value.kind {
+            Kind::Array(items) => items.iter().collect(),
+            _ => vec![&field.value],
+        };
+        for item in items {
+            let clause = parse(item).map_err(|err| {
+                let pos = err.position().unwrap_or(item.pos);
+                IndexError::x_content(
+                    pos,
+                    "bool",
+                    &format!("failed to parse field [{}]", field.name),
+                    Some(err),
+                )
+            })?;
+            clauses.push(clause);
+        }
+    }
+    Ok(Query::Bool(query))
+}
+
+#[cfg(test)]
+mod tests;

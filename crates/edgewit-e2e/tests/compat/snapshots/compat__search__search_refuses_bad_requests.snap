@@ -1,0 +1,411 @@
+---
+source: crates/edgewit-e2e/tests/compat/search.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "index": "{index}-missing",
+        "index_uuid": "_na_",
+        "reason": "no such index [{index}-missing]",
+        "resource.id": "{index}-missing",
+        "resource.type": "index_or_alias",
+        "root_cause": [
+          {
+            "index": "{index}-missing",
+            "index_uuid": "_na_",
+            "reason": "no such index [{index}-missing]",
+            "resource.id": "{index}-missing",
+            "resource.type": "index_or_alias",
+            "type": "index_not_found_exception"
+          }
+        ],
+        "type": "index_not_found_exception"
+      },
+      "status": 404
+    },
+    "location": null,
+    "request": "POST /{index}-missing/_search",
+    "status": 404
+  },
+  {
+    "body": {
+      "error": {
+        "col": 19,
+        "line": 1,
+        "reason": "unknown query [bogus]",
+        "root_cause": [
+          {
+            "col": 19,
+            "line": 1,
+            "reason": "unknown query [bogus]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"bogus\":{}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 9,
+        "line": 1,
+        "reason": "Unknown key for a VALUE_NUMBER in [nope].",
+        "root_cause": [
+          {
+            "col": 9,
+            "line": 1,
+            "reason": "Unknown key for a VALUE_NUMBER in [nope].",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"nope\":1}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[size] parameter cannot be negative, found [-1]",
+        "root_cause": [
+          {
+            "reason": "[size] parameter cannot be negative, found [-1]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"size\":-1}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[from] parameter cannot be negative, found [-1]",
+        "root_cause": [
+          {
+            "reason": "[from] parameter cannot be negative, found [-1]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"from\":-1}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Result window is too large, from + size must be less than or equal to: [10000] but was [10001]. See the scroll api for a more efficient way to request large data sets. This limit can be set by changing the [index.max_result_window] index level setting.",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Result window is too large, from + size must be less than or equal to: [10000] but was [10001]. See the scroll api for a more efficient way to request large data sets. This limit can be set by changing the [index.max_result_window] index level setting.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"from\":9999,\"size\":2}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: For input string: \"abc\"",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: For input string: \"abc\"",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"term\":{\"n\":\"abc\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: For input string: \"abc\"",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: For input string: \"abc\"",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"range\":{\"n\":{\"gt\":\"abc\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "failed to parse date field [yesterday] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [yesterday] with format [strict_date_optional_time||epoch_millis]]",
+              "type": "parse_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "failed to parse date field [yesterday] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [yesterday] with format [strict_date_optional_time||epoch_millis]]",
+            "type": "parse_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"range\":{\"at\":{\"gt\":\"yesterday\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 32,
+        "line": 1,
+        "reason": "[term] query does not support [bogus]",
+        "root_cause": [
+          {
+            "col": 32,
+            "line": 1,
+            "reason": "[term] query does not support [bogus]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"term\":{\"k\":{\"bogus\":1,\"value\":\"a\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "field name is null or empty",
+        "root_cause": [
+          {
+            "reason": "field name is null or empty",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"term\":{}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:36] [bool] failed to parse field [must]",
+        "root_cause": [
+          {
+            "col": 36,
+            "line": 1,
+            "reason": "unknown query [bogus]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"bool\":{\"must\":[{\"bogus\":{}}]}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:19] [bool] unknown field [nope]",
+        "root_cause": [
+          {
+            "reason": "[1:19] [bool] unknown field [nope]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"bool\":{\"nope\":[]}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 26,
+        "line": 1,
+        "reason": "[match_all] malformed query, expected [END_OBJECT] but found [FIELD_NAME]",
+        "root_cause": [
+          {
+            "col": 26,
+            "line": 1,
+            "reason": "[match_all] malformed query, expected [END_OBJECT] but found [FIELD_NAME]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"match_all\":{},\"term\":{\"k\":\"a\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "No enum constant org.opensearch.search.sort.SortOrder.SIDEWAYS",
+        "root_cause": [
+          {
+            "reason": "No enum constant org.opensearch.search.sort.SortOrder.SIDEWAYS",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"sort\":[{\"n\":\"sideways\"}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "search_after has 2 value(s) but sort has 1.",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "search_after has 2 value(s) but sort has 1.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"search_after\":[1,2],\"sort\":[{\"n\":\"asc\"}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "request [/{index}/_search] contains unrecognized parameter: [unknown]",
+        "root_cause": [
+          {
+            "reason": "request [/{index}/_search] contains unrecognized parameter: [unknown]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?unknown=1",
+    "status": 400
+  }
+]

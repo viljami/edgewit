@@ -20,8 +20,6 @@ pub struct OpenSearchError {
     reason: String,
     /// Rendered as `error.index` and `root_cause[0].index` when set.
     index: Option<String>,
-    /// `root_cause[0].reason` when it differs from `reason`.
-    root_cause: Option<String>,
     /// Rendered as `index_uuid` when set.
     index_uuid: Option<String>,
     /// Rendered as `resource.type` and `resource.id` (the index) when set: flat keys with a dot, as OpenSearch
@@ -29,6 +27,8 @@ pub struct OpenSearchError {
     resource_type: Option<ResourceType>,
     /// Rendered as `"shard": "0"` when set.
     shard: bool,
+    /// Where a parse error happened and what it wraps, boxed to keep the error small.
+    detail: Option<Box<Detail>>,
 }
 
 impl OpenSearchError {
@@ -46,10 +46,10 @@ impl OpenSearchError {
             kind: "illegal_argument_exception",
             reason: reason.into(),
             index: None,
-            root_cause: None,
             index_uuid: None,
             resource_type: None,
             shard: false,
+            detail: None,
         }
     }
 
@@ -61,15 +61,22 @@ impl OpenSearchError {
             kind: "method_not_allowed_exception",
             reason: reason.into(),
             index: None,
-            root_cause: None,
             index_uuid: None,
             resource_type: None,
             shard: false,
+            detail: None,
         }
     }
 }
 
 impl OpenSearchError {
+    /// The error this one wraps, if any.
+    fn inner(&self) -> Option<&Self> {
+        self.detail
+            .as_ref()
+            .and_then(|detail| detail.cause.as_ref())
+    }
+
     /// The error's own fields, as `error` (without `root_cause`) and each `_bulk` item error show them.
     #[must_use]
     pub(crate) fn cause(&self) -> Map<String, Value> {
@@ -89,16 +96,38 @@ impl OpenSearchError {
         if self.shard {
             cause.insert("shard".into(), "0".into());
         }
+        if let Some((line, col)) = self.detail.as_ref().and_then(|detail| detail.position) {
+            cause.insert("line".into(), line.into());
+            cause.insert("col".into(), col.into());
+        }
+        if self.kind == "search_phase_execution_exception"
+            && let Some(inner) = self.inner()
+        {
+            // OpenSearch groups identical shard failures: Edgewit reports the first shard's (ADR 0008).
+            cause.remove("index");
+            cause.insert("phase".into(), "query".into());
+            cause.insert("grouped".into(), true.into());
+            cause.insert(
+                "failed_shards".into(),
+                json!([{"shard": 0, "index": self.index, "node": NODE_ID, "reason": inner.cause()}]),
+            );
+        }
         cause
     }
 }
+
+/// The node id failed shards name: Edgewit is one node.
+const NODE_ID: &str = "edgewit";
 
 impl IntoResponse for OpenSearchError {
     fn into_response(self) -> Response {
         let cause = self.cause();
         let mut error = Map::new();
-        let mut root_cause = cause.clone();
-        if let Some(reason) = self.root_cause {
+        let mut root_cause = match self.inner() {
+            Some(inner) => inner.cause(),
+            None => cause.clone(),
+        };
+        if let Some(reason) = self.detail.and_then(|detail| detail.root_cause) {
             root_cause.insert("reason".into(), reason.into());
         }
         error.insert("root_cause".into(), json!([root_cause]));
@@ -106,6 +135,17 @@ impl IntoResponse for OpenSearchError {
         let body = json!({ "error": error, "status": self.status.as_u16() });
         (self.status, render::json(&body, false)).into_response()
     }
+}
+
+/// The rarely set parts of an [`OpenSearchError`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Detail {
+    /// `root_cause[0].reason` when it differs from `reason`.
+    root_cause: Option<String>,
+    /// Rendered as `line` and `col` when set.
+    position: Option<(usize, usize)>,
+    /// The wrapped error: shown in full as the root cause, and for a search phase failure as the shard's reason.
+    cause: Option<OpenSearchError>,
 }
 
 /// Statuses follow OpenSearch (ADR 0005): `i_o_exception` is 500, as OpenSearch answers any exception it does not
@@ -127,19 +167,36 @@ impl From<IndexError> for OpenSearchError {
             | ErrorKind::StrictDynamicMappingException
             | ErrorKind::ActionRequestValidationException
             | ErrorKind::XContentParseException
-            | ErrorKind::JsonParseException => StatusCode::BAD_REQUEST,
+            | ErrorKind::JsonParseException
+            | ErrorKind::ParsingException
+            | ErrorKind::QueryShardException => StatusCode::BAD_REQUEST,
             ErrorKind::VersionConflictEngineException => StatusCode::CONFLICT,
+            ErrorKind::SearchPhaseExecutionException => error
+                .detail
+                .as_ref()
+                .and_then(|detail| detail.cause.clone())
+                .map_or(StatusCode::BAD_REQUEST, |inner| Self::from(inner).status),
             ErrorKind::ClusterBlockException => StatusCode::SERVICE_UNAVAILABLE,
         };
+        let position = error.position().map(|pos| (pos.line, pos.col));
+        let cause = error.detail.and_then(|detail| detail.cause).map(Self::from);
         Self {
             status,
             kind: error.kind.as_str(),
             reason: error.reason,
             index: error.index,
-            root_cause: error.root_cause,
             index_uuid: error.index_uuid,
             resource_type: error.resource_type,
             shard: error.shard,
+            detail: (position.is_some() || cause.is_some() || error.root_cause.is_some()).then(
+                || {
+                    Box::new(Detail {
+                        root_cause: error.root_cause,
+                        position,
+                        cause,
+                    })
+                },
+            ),
         }
     }
 }

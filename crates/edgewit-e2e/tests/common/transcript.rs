@@ -74,40 +74,49 @@ impl Transcript {
         body_value
     }
 
+    /// Sends a setup request that the snapshot does not need, such as loading documents, and asserts it succeeded.
+    pub async fn setup(&mut self, method: &str, path: &str, body: &str) {
+        let step = self.steps.len();
+        let response = self.send(method, path, Some(body)).await;
+        let recorded = self.steps.remove(step);
+        assert!(
+            (200..300).contains(&recorded["status"].as_u64().unwrap_or(0))
+                && response["errors"] != true,
+            "{method} {path}: {response}"
+        );
+    }
+
     fn redact(&self, text: &str) -> String {
         text.replace(&self.index, "{index}")
     }
 }
 
-/// The body with `caused_by` removed from its error, and from each `_bulk` item's, and `index_uuid` redacted (see
-/// the module docs).
+/// The body with `caused_by` removed from every error in it, `index_uuid` redacted (see the module docs), and the
+/// random `node` id of each failed shard redacted.
 fn normalize_error(mut body: Value) -> Value {
-    if let Some(error) = body.get_mut("error") {
-        normalize_cause(error);
-        if let Some(Value::Array(causes)) = error.get_mut("root_cause") {
-            causes.iter_mut().for_each(normalize_cause);
-        }
-    }
-    if let Some(Value::Array(items)) = body.get_mut("items") {
-        for item in items.iter_mut().filter_map(Value::as_object_mut) {
-            for result in item.values_mut() {
-                if let Some(error) = result.get_mut("error") {
-                    normalize_cause(error);
-                }
-            }
-        }
-    }
+    normalize(&mut body);
     body
 }
 
-fn normalize_cause(cause: &mut Value) {
-    let Some(cause) = cause.as_object_mut() else {
-        return;
-    };
-    cause.remove("caused_by");
-    if let Some(uuid) = cause.get_mut("index_uuid")
-        && uuid != "_na_"
-    {
-        *uuid = Value::String("[uuid]".to_owned());
+fn normalize(value: &mut Value) {
+    match value {
+        Value::Object(object) => {
+            object.remove("caused_by");
+            if let Some(uuid) = object.get_mut("index_uuid")
+                && uuid != "_na_"
+            {
+                *uuid = Value::String("[uuid]".to_owned());
+            }
+            if let Some(Value::Array(failures)) = object.get_mut("failed_shards") {
+                for failure in failures.iter_mut().filter_map(Value::as_object_mut) {
+                    if failure.contains_key("node") {
+                        failure.insert("node".to_owned(), Value::String("[node]".to_owned()));
+                    }
+                }
+            }
+            object.values_mut().for_each(normalize);
+        }
+        Value::Array(values) => values.iter_mut().for_each(normalize),
+        _ => {}
     }
 }

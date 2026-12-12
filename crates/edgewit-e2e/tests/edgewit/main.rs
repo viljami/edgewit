@@ -29,4 +29,5 @@ mod openapi;
 mod params;
 mod raw_http_helper;
 mod root;
+mod search;
 mod shutdown;

@@ -1,69 +1,155 @@
-//! Whether a document value is a date in a field's `format` (spec §4: built-in formats joined with `||`).
+//! Dates in a field's `format` (spec §4: built-in formats joined with `||`), read as epoch milliseconds, as
+//! OpenSearch stores them. A range query's `format` may also be a pattern such as `dd/MM/yyyy` (ADR 0008).
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/date/>
 
 use serde_json::Value;
+
+const MILLIS_PER_DAY: i64 = 86_400_000;
+
+/// Which end of a partial date fills its missing parts: the start (`2026-01` is January 1st, 00:00) or, for the
+/// upper bound of `lte` and `gt`, the last millisecond it covers (January 31st, 23:59:59.999).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fill {
+    Start,
+    End,
+}
 
 /// Whether `value` parses with any of the `||`-separated formats in `format`. A JSON number is read as its text, as
 /// OpenSearch does.
 #[must_use]
 pub fn parses(format: &str, value: &Value) -> bool {
-    let text = match value {
-        Value::String(text) => text.clone(),
-        Value::Number(number) => number.to_string(),
-        _ => return false,
-    };
-    format.split("||").any(|name| parses_as(name, &text))
+    millis(format, value).is_some()
 }
 
-fn parses_as(format: &str, text: &str) -> bool {
-    match format {
-        "strict_date_optional_time" | "date_optional_time" => date_optional_time(text),
-        "strict_date_time" => strict_date_time(text),
-        "epoch_millis" | "epoch_second" => epoch(text),
-        _ => false,
+/// `value` in epoch milliseconds, from the first format in `format` that parses it.
+#[must_use]
+pub fn millis(format: &str, value: &Value) -> Option<i64> {
+    match value {
+        Value::String(text) => parse(format, text, Fill::Start),
+        Value::Number(number) => parse(format, &number.to_string(), Fill::Start),
+        _ => None,
     }
 }
 
-/// An optional `-`, digits, and an optional fraction.
-fn epoch(text: &str) -> bool {
-    let digits = text.strip_prefix('-').unwrap_or(text);
+/// `text` in epoch milliseconds, from the first format in `format` that parses it, missing parts filled as `fill`
+/// asks.
+#[must_use]
+pub fn parse(format: &str, text: &str, fill: Fill) -> Option<i64> {
+    format
+        .split("||")
+        .find_map(|name| parse_as(name, text, fill))
+}
+
+fn parse_as(format: &str, text: &str, fill: Fill) -> Option<i64> {
+    match format {
+        "strict_date_optional_time" | "date_optional_time" => date_optional_time(text, fill),
+        "strict_date_time" => strict_date_time(text),
+        "epoch_millis" => epoch(text, 1),
+        "epoch_second" => epoch(text, 1000),
+        pattern => self::pattern(pattern, text, fill),
+    }
+}
+
+/// An optional `-`, digits, and an optional fraction, in units of `unit` milliseconds.
+fn epoch(text: &str, unit: i64) -> Option<i64> {
+    let (negative, digits) = match text.strip_prefix('-') {
+        Some(digits) => (true, digits),
+        None => (false, text),
+    };
     let (whole, fraction) = digits.split_once('.').unwrap_or((digits, "0"));
-    all_digits(whole, 1..=19) && all_digits(fraction, 1..=9)
+    if !all_digits(whole, 1..=19) || !all_digits(fraction, 1..=9) {
+        return None;
+    }
+    let whole: i64 = whole.parse().ok()?;
+    let fraction = format!("{fraction:0<9}")[..9].parse::<i64>().ok()?;
+    let millis = whole.checked_mul(unit)? + fraction * unit / 1_000_000_000;
+    Some(if negative { -millis } else { millis })
 }
 
 /// `yyyy[-MM[-dd]]`, then optionally `T` and a time with an optional zone.
-fn date_optional_time(text: &str) -> bool {
+fn date_optional_time(text: &str, fill: Fill) -> Option<i64> {
     let (date, time) = text.split_once('T').unwrap_or((text, ""));
     let mut parts = date.split('-');
-    let Some(year) = parts.next().and_then(|year| number(year, 4)) else {
-        return false;
-    };
+    let year = number(parts.next()?, 4)?;
     let month = parts.next().map(|month| number(month, 2));
     let day = parts.next().map(|day| number(day, 2));
     if parts.next().is_some() {
-        return false;
+        return None;
     }
-    let valid_date = match (month, day) {
-        (None, None) => true,
-        (Some(Some(month)), None) => (1..=12).contains(&month),
-        (Some(Some(month)), Some(Some(day))) => valid_day(year, month, day),
-        _ => false,
+    let (month, day, last) = match (month, day) {
+        (None, None) => (1, 1, Unit::Year),
+        (Some(Some(month)), None) if (1..=12).contains(&month) => (month, 1, Unit::Month),
+        (Some(Some(month)), Some(Some(day))) if valid_day(year, month, day) => {
+            (month, day, Unit::Day)
+        }
+        _ => return None,
     };
-    let full_date = day.is_some();
-    valid_date && (!text.contains('T') || (full_date && time_with_zone(time, false)))
+    let start = days_from_civil(i64::from(year), month, day) * MILLIS_PER_DAY;
+    if !text.contains('T') {
+        return Some(filled(start, last, fill));
+    }
+    if last != Unit::Day {
+        return None;
+    }
+    let (offset, unit) = time_with_zone(time, false)?;
+    Some(filled(start + offset, unit, fill))
 }
 
 /// `yyyy-MM-ddTHH:mm:ss.SSS` and a zone.
-fn strict_date_time(text: &str) -> bool {
-    let Some((date, time)) = text.split_once('T') else {
-        return false;
-    };
-    date.len() == 10 && date_optional_time(date) && time_with_zone(time, true)
+fn strict_date_time(text: &str) -> Option<i64> {
+    let (date, time) = text.split_once('T')?;
+    if date.len() != 10 {
+        return None;
+    }
+    let day = date_optional_time(date, Fill::Start)?;
+    let (offset, _) = time_with_zone(time, true)?;
+    Some(day + offset)
 }
 
-/// `HH[:mm[:ss[.fraction]]]` and an optional zone (`Z`, `±HH`, `±HHmm` or `±HH:mm`). `full` asks for every part
-/// and the zone.
-fn time_with_zone(text: &str, full: bool) -> bool {
+/// The smallest part a date gives, which a partial date's [`Fill::End`] completes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Unit {
+    Year,
+    Month,
+    Day,
+    Hour,
+    Minute,
+    Second,
+    Milli,
+}
+
+/// `start` or, for [`Fill::End`], the last millisecond of the `unit` that starts there.
+fn filled(start: i64, unit: Unit, fill: Fill) -> i64 {
+    if fill == Fill::Start {
+        return start;
+    }
+    let length = match unit {
+        Unit::Year => {
+            let (year, _, _) = civil_from_days(start.div_euclid(MILLIS_PER_DAY));
+            (days_from_civil(year + 1, 1, 1) - days_from_civil(year, 1, 1)) * MILLIS_PER_DAY
+        }
+        Unit::Month => {
+            let (year, month, _) = civil_from_days(start.div_euclid(MILLIS_PER_DAY));
+            let (next_year, next_month) = if month == 12 {
+                (year + 1, 1)
+            } else {
+                (year, month + 1)
+            };
+            (days_from_civil(next_year, next_month, 1) - days_from_civil(year, month, 1))
+                * MILLIS_PER_DAY
+        }
+        Unit::Day => MILLIS_PER_DAY,
+        Unit::Hour => 3_600_000,
+        Unit::Minute => 60_000,
+        Unit::Second => 1000,
+        Unit::Milli => 1,
+    };
+    start + length - 1
+}
+
+/// `HH[:mm[:ss[.fraction]]]` and an optional zone (`Z`, `±HH`, `±HHmm` or `±HH:mm`): the milliseconds after
+/// midnight UTC, and the smallest part given. `full` asks for every part and the zone.
+fn time_with_zone(text: &str, full: bool) -> Option<(i64, Unit)> {
     let zone_at = text.find(['Z', '+', '-']).unwrap_or(text.len());
     let (time, zone) = text.split_at(zone_at);
     let (clock, fraction) = match time.split_once('.') {
@@ -72,46 +158,163 @@ fn time_with_zone(text: &str, full: bool) -> bool {
     };
     let fields: Vec<Option<u32>> = clock.split(':').map(|part| number(part, 2)).collect();
     let limits = [23, 59, 59];
-    let clock_ok = fields.len() <= 3
-        && fields
+    if fields.len() > 3
+        || !fields
             .iter()
             .zip(limits)
-            .all(|(field, limit)| field.is_some_and(|value| value <= limit));
-    let fraction_ok = fraction.is_none_or(|digits| fields.len() == 3 && all_digits(digits, 1..=9));
-    let complete = fields.len() == 3 && fraction.is_some() && !zone.is_empty();
-    clock_ok && fraction_ok && zone_ok(zone) && (!full || complete)
+            .all(|(field, limit)| field.is_some_and(|value| value <= limit))
+    {
+        return None;
+    }
+    if fraction.is_some_and(|digits| fields.len() != 3 || !all_digits(digits, 1..=9)) {
+        return None;
+    }
+    if full && (fields.len() != 3 || fraction.is_none() || zone.is_empty()) {
+        return None;
+    }
+    let part = |index: usize| i64::from(fields.get(index).copied().flatten().unwrap_or(0));
+    let millis = fraction.map_or(0, |digits| {
+        format!("{digits:0<3}")[..3].parse::<i64>().unwrap_or(0)
+    });
+    let unit = match (fields.len(), fraction) {
+        (_, Some(_)) => Unit::Milli,
+        (1, None) => Unit::Hour,
+        (2, None) => Unit::Minute,
+        _ => Unit::Second,
+    };
+    let local = ((part(0) * 60 + part(1)) * 60 + part(2)) * 1000 + millis;
+    Some((local - zone_offset(zone)?, unit))
 }
 
-fn zone_ok(zone: &str) -> bool {
+/// The zone's offset from UTC in milliseconds.
+fn zone_offset(zone: &str) -> Option<i64> {
     if zone.is_empty() || zone == "Z" {
-        return true;
+        return Some(0);
     }
-    let Some(offset) = zone.strip_prefix(['+', '-']) else {
-        return false;
-    };
+    let sign = if zone.starts_with('-') { -1 } else { 1 };
+    let offset = zone.strip_prefix(['+', '-'])?;
     let (hours, minutes) = match offset.len() {
         2 => (offset, "00"),
         4 => offset.split_at(2),
-        5 => match offset.split_once(':') {
-            Some(pair) => pair,
-            None => return false,
-        },
-        _ => return false,
+        5 => offset.split_once(':')?,
+        _ => return None,
     };
-    number(hours, 2).is_some_and(|hours| hours <= 18)
-        && number(minutes, 2).is_some_and(|minutes| minutes <= 59)
+    let hours = number(hours, 2).filter(|hours| *hours <= 18)?;
+    let minutes = number(minutes, 2).filter(|minutes| *minutes <= 59)?;
+    Some(sign * i64::from(hours * 60 + minutes) * 60_000)
 }
 
-fn valid_day(year: u32, month: u32, day: u32) -> bool {
-    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
-    let days = match month {
+/// A Java-style pattern of `yyyy`, `MM`, `dd`, `HH`, `mm`, `ss`, `SSS`, quoted text and other literal characters.
+fn pattern(pattern: &str, text: &str, fill: Fill) -> Option<i64> {
+    let (mut year, mut month, mut day) = (None, None, None);
+    let mut clock = [None::<u32>; 4];
+    let mut rest = text;
+    let mut chars = pattern.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\'' {
+            for literal in chars.by_ref().take_while(|&c| c != '\'') {
+                rest = rest.strip_prefix(literal)?;
+            }
+            continue;
+        }
+        if !c.is_ascii_alphabetic() {
+            rest = rest.strip_prefix(c)?;
+            continue;
+        }
+        let mut width = 1;
+        while chars.peek() == Some(&c) {
+            chars.next();
+            width += 1;
+        }
+        if rest.len() < width || !rest.is_char_boundary(width) {
+            return None;
+        }
+        let value = number(&rest[..width], width)?;
+        rest = &rest[width..];
+        match c {
+            'y' | 'u' => year = Some(value),
+            'M' => month = Some(value),
+            'd' => day = Some(value),
+            'H' => clock[0] = Some(value),
+            'm' => clock[1] = Some(value),
+            's' => clock[2] = Some(value),
+            'S' => clock[3] = Some(value),
+            _ => return None,
+        }
+    }
+    if !rest.is_empty() {
+        return None;
+    }
+    let year = year.unwrap_or(1970);
+    let (month, day) = (month.unwrap_or(1), day.unwrap_or(1));
+    if !valid_day(year, month, day)
+        || clock[0] > Some(23)
+        || clock[1] > Some(59)
+        || clock[2] > Some(59)
+    {
+        return None;
+    }
+    let unit = [Unit::Hour, Unit::Minute, Unit::Second, Unit::Milli]
+        .into_iter()
+        .zip(clock)
+        .filter_map(|(unit, value)| value.map(|_| unit))
+        .next_back()
+        .unwrap_or(Unit::Day);
+    let part = |index: usize| i64::from(clock[index].unwrap_or(0));
+    let start = days_from_civil(i64::from(year), month, day) * MILLIS_PER_DAY
+        + ((part(0) * 60 + part(1)) * 60 + part(2)) * 1000
+        + part(3);
+    Some(filled(start, unit, fill))
+}
+
+pub(crate) fn valid_day(year: u32, month: u32, day: u32) -> bool {
+    (1..=12).contains(&month) && (1..=days_in_month(i64::from(year), month)).contains(&day)
+}
+
+fn days_in_month(year: i64, month: u32) -> u32 {
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
         2 if leap => 29,
-        2 => 28,
-        _ => return false,
-    };
-    (1..=days).contains(&day)
+        _ => 28,
+    }
+}
+
+/// Days since 1970-01-01 of a proleptic Gregorian date (Howard Hinnant's `days_from_civil`).
+pub(crate) fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = year.div_euclid(400);
+    let year_of_era = year - era * 400;
+    let month = i64::from(month);
+    let day_of_year = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + i64::from(day) - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    era * 146_097 + day_of_era - 719_468
+}
+
+/// The date of a day since 1970-01-01: year, month (1–12), day (1–31).
+pub(crate) fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let days = days + 719_468;
+    let era = days.div_euclid(146_097);
+    let day_of_era = days - era * 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let shifted = (5 * day_of_year + 2) / 153;
+    let day = u32::try_from(day_of_year - (153 * shifted + 2) / 5 + 1).unwrap_or(1);
+    let month = u32::try_from(if shifted < 10 {
+        shifted + 3
+    } else {
+        shifted - 9
+    })
+    .unwrap_or(1);
+    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    (year, month, day)
+}
+
+/// The days in `month` of `year`.
+pub(crate) fn month_length(year: i64, month: u32) -> u32 {
+    days_in_month(year, month)
 }
 
 /// `text` as a number when it is exactly `width` ASCII digits.

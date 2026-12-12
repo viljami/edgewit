@@ -1,0 +1,71 @@
+use rstest::rstest;
+use serde_json::{Value, json};
+
+use super::*;
+
+fn mappings() -> Mappings {
+    Mappings::parse(&json!({"properties": {
+        "k": {"type": "keyword"},
+        "n": {"type": "long"},
+        "b": {"type": "byte"},
+        "p": {"type": "double"},
+        "r": {"type": "float"},
+        "f": {"type": "boolean"},
+        "at": {"type": "date"},
+        "es": {"type": "date", "format": "epoch_second"},
+        "meta": {"properties": {"tag": {"type": "keyword"}}}
+    }}))
+    .unwrap()
+}
+
+#[test]
+fn documents_yield_their_mapped_values_by_path() {
+    let source = r#"{"k":["x",5],"n":"7.9","p":2,"r":0.1,"f":"","at":"2026-01-02","es":1,
+        "meta":[{"tag":"a"},{"tag":null}],"meta.tag":"b","nope":1}"#;
+    let mut values = extract(&mappings(), source);
+    values.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(
+        values,
+        [
+            ("at".to_owned(), Indexed::Date(1_767_312_000_000)),
+            ("es".to_owned(), Indexed::Date(1000)),
+            ("f".to_owned(), Indexed::Bool(false)),
+            ("k".to_owned(), Indexed::Keyword("x".to_owned())),
+            ("k".to_owned(), Indexed::Keyword("5".to_owned())),
+            ("meta.tag".to_owned(), Indexed::Keyword("a".to_owned())),
+            ("meta.tag".to_owned(), Indexed::Keyword("b".to_owned())),
+            ("n".to_owned(), Indexed::Long(7)),
+            ("p".to_owned(), Indexed::Double(2.0)),
+            ("r".to_owned(), Indexed::Double(f64::from(0.1_f32))),
+        ]
+    );
+}
+
+#[rstest]
+#[case("b", json!(300), None)]
+#[case("b", json!("-12"), Some(Indexed::Long(-12)))]
+#[case("n", json!(9_223_372_036_854_775_807_i64), Some(Indexed::Long(i64::MAX)))]
+#[case("n", json!("abc"), None)]
+#[case("f", json!("yes"), None)]
+#[case("k", json!(1.5), Some(Indexed::Keyword("1.5".to_owned())))]
+#[case("at", json!("never"), None)]
+fn query_values_coerce_like_documents(
+    #[case] path: &str,
+    #[case] value: Value,
+    #[case] expected: Option<Indexed>,
+) {
+    let mappings = mappings();
+    assert_eq!(coerce(lookup(&mappings, path).unwrap(), &value), expected);
+}
+
+#[test]
+fn lookup_walks_objects() {
+    let mappings = mappings();
+    assert!(matches!(
+        lookup(&mappings, "meta"),
+        Some(FieldType::Object(_))
+    ));
+    assert_eq!(lookup(&mappings, "meta.tag"), Some(&FieldType::Keyword));
+    assert_eq!(lookup(&mappings, "meta.nope"), None);
+    assert_eq!(lookup(&mappings, "k.x"), None);
+}

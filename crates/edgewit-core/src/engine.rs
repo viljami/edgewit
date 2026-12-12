@@ -108,6 +108,27 @@ impl Engine {
         Ok((meta, shard))
     }
 
+    /// The indices `expr` resolves to (like [`Catalog::resolve`]) with their shards, sorted by name, for a search.
+    ///
+    /// # Errors
+    ///
+    /// `cluster_block_exception` before recovery ends, or those of [`Catalog::resolve`].
+    pub fn targets(&self, expr: &str) -> Result<Vec<crate::search::Target>, IndexError> {
+        if !self.is_recovered() {
+            return Err(IndexError::recovering());
+        }
+        let mut names = self.catalog.resolve(expr)?;
+        names.sort();
+        names
+            .iter()
+            .filter_map(|name| self.catalog.get(name))
+            .map(|meta| {
+                let shard = self.open_shard(&meta)?;
+                Ok((meta, shard))
+            })
+            .collect()
+    }
+
     /// Resolves `expr` like [`Catalog::resolve`] and refreshes every result (spec §3 D6). Returns the indices.
     ///
     /// # Errors
@@ -181,10 +202,12 @@ impl Engine {
     /// still names `meta`, so a concurrent delete cannot leave a directory behind.
     fn open_shard(&self, meta: &IndexMeta) -> Result<Arc<Shard>, IndexError> {
         if let Some(shard) = self.read_shards().get(&meta.uuid) {
+            shard.use_mappings(&meta.mappings);
             return Ok(Arc::clone(shard));
         }
         let mut shards = self.write_shards();
         if let Some(shard) = shards.get(&meta.uuid) {
+            shard.use_mappings(&meta.mappings);
             return Ok(Arc::clone(shard));
         }
         if self
@@ -197,6 +220,7 @@ impl Engine {
         let shard = Arc::new(Shard::open(
             &self.indices_dir.join(&meta.uuid),
             self.writer_memory,
+            &meta.mappings,
         )?);
         shards.insert(meta.uuid.clone(), Arc::clone(&shard));
         Ok(shard)

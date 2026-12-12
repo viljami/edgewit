@@ -1,0 +1,168 @@
+use std::{path::Path, sync::Arc};
+
+use rstest::{fixture, rstest};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+use super::*;
+use crate::{
+    catalog::Catalog, engine::Engine, error::ErrorKind, json_tree, mapping::Mappings,
+    search::request, shard::Change,
+};
+
+const MEMORY: usize = 15 << 20;
+
+/// An engine with index `items` holding five documents, two of them without `n`.
+struct Items {
+    dir: TempDir,
+    engine: Engine,
+}
+
+impl Items {
+    fn targets(&self) -> Vec<Target> {
+        self.engine.targets("items").unwrap()
+    }
+
+    fn search(&self, body: &Value) -> Result<SearchResult, IndexError> {
+        let node = json_tree::parse(&body.to_string()).unwrap();
+        let request = request::search(Some(&node), None, None)?;
+        search(&self.targets(), &request)
+    }
+
+    fn ids(&self, body: &Value) -> Vec<String> {
+        self.search(body)
+            .unwrap()
+            .hits
+            .iter()
+            .map(|hit| hit["_id"].as_str().unwrap().to_owned())
+            .collect()
+    }
+
+    fn put(&self, id: &str, source: &Value) {
+        let (_, shard) = self.engine.index("items").unwrap();
+        let source = source.to_string();
+        shard.write(id, |_| Ok(Change::Index(source))).unwrap();
+    }
+}
+
+fn open(dir: &Path) -> Engine {
+    let engine = Engine::new(Arc::new(Catalog::open(dir).unwrap()), dir, MEMORY);
+    engine.recover().unwrap();
+    engine
+}
+
+#[fixture]
+fn items() -> Items {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = open(dir.path());
+    let mut meta = IndexMeta::new("items").unwrap();
+    meta.mappings = Mappings::parse(&json!({
+        "dynamic": "strict",
+        "properties": {
+            "k": {"type": "keyword"},
+            "n": {"type": "long"},
+            "at": {"type": "date"},
+            "flag": {"type": "boolean"}
+        }
+    }))
+    .unwrap();
+    engine.catalog().create(meta).unwrap();
+    let items = Items { dir, engine };
+    for (id, source) in [
+        (
+            "1",
+            json!({"k": "a", "n": 3, "at": "2024-01-01", "flag": true}),
+        ),
+        (
+            "2",
+            json!({"k": "b", "n": 1, "at": "2024-02-01", "flag": false}),
+        ),
+        ("3", json!({"k": "c", "n": [2, 9], "at": "2024-03-01"})),
+        ("4", json!({"k": "a"})),
+        ("5", json!({"flag": true})),
+    ] {
+        items.put(id, &source);
+    }
+    items.engine.refresh("items").unwrap();
+    items
+}
+
+#[rstest]
+#[case::keyword(json!({"term": {"k": "a"}}), &["1", "4"])]
+#[case::number(json!({"term": {"n": 9}}), &["3"])]
+#[case::range(json!({"range": {"n": {"gte": 2, "lt": 9}}}), &["1", "3"])]
+#[case::date_range(json!({"range": {"at": {"gt": "2024-01-15"}}}), &["2", "3"])]
+#[case::exists(json!({"exists": {"field": "n"}}), &["1", "2", "3"])]
+#[case::ids(json!({"ids": {"values": ["5", "2", "nope"]}}), &["2", "5"])]
+#[case::must_not(json!({"bool": {"must_not": {"exists": {"field": "k"}}}}), &["5"])]
+fn queries_find_matching_documents(items: Items, #[case] query: Value, #[case] expected: &[&str]) {
+    let mut ids = items.ids(&json!({"query": query}));
+    ids.sort();
+    assert_eq!(ids, expected);
+}
+
+#[rstest]
+fn sort_puts_missing_values_last_both_ways(items: Items) {
+    let ascending = items.ids(&json!({"sort": [{"n": "asc"}, "_doc"]}));
+    let descending = items.ids(&json!({"sort": [{"n": "desc"}, "_doc"]}));
+    // Multi-valued `3` sorts by its minimum ascending and its maximum descending.
+    assert_eq!(ascending, ["2", "3", "1", "4", "5"]);
+    assert_eq!(descending, ["3", "1", "2", "4", "5"]);
+}
+
+#[rstest]
+fn search_after_continues_where_a_page_ended(items: Items) {
+    let first = items
+        .search(&json!({"size": 2, "sort": [{"k": "asc"}, "_doc"]}))
+        .unwrap();
+    let last = first.hits.last().unwrap()["sort"].clone();
+    let next = items.ids(&json!({"size": 2, "sort": [{"k": "asc"}, "_doc"], "search_after": last}));
+    assert_eq!(next, ["2", "3"]);
+}
+
+#[rstest]
+fn track_total_hits_caps_the_count(items: Items) {
+    let capped = items.search(&json!({"track_total_hits": 2})).unwrap();
+    let untracked = items.search(&json!({"track_total_hits": false})).unwrap();
+    assert_eq!(capped.total, Some((2, false)));
+    assert_eq!(untracked.total, None);
+}
+
+#[rstest]
+fn field_sort_leaves_hits_unscored(items: Items) {
+    let result = items.search(&json!({"sort": [{"k": "asc"}]})).unwrap();
+    assert_eq!(result.max_score, None);
+    assert_eq!(result.hits[0]["_score"], Value::Null);
+}
+
+#[rstest]
+fn only_refreshed_documents_are_found(items: Items) {
+    items.put("6", &json!({"k": "a"}));
+    let before = count(&items.targets(), &query::Query::MatchAll { boost: 1.0 }).unwrap();
+    items.engine.refresh("items").unwrap();
+    let after = count(&items.targets(), &query::Query::MatchAll { boost: 1.0 }).unwrap();
+    assert_eq!((before, after), (5, 6));
+}
+
+#[rstest]
+#[case::window(json!({"from": 9999, "size": 2}), "Result window is too large")]
+#[case::unmapped_sort(json!({"sort": [{"nope": "asc"}]}), "No mapping found for [nope]")]
+#[case::after_without_sort(json!({"search_after": [1]}), "Sort must contain at least one field.")]
+#[case::bad_number(json!({"query": {"term": {"n": "abc"}}}), "For input string: \"abc\"")]
+fn shard_failures_are_wrapped(items: Items, #[case] body: Value, #[case] reason: &str) {
+    let error = items.search(&body).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::SearchPhaseExecutionException);
+    let cause = error.detail.unwrap().cause.unwrap();
+    assert!(cause.reason.contains(reason), "{}", cause.reason);
+}
+
+#[rstest]
+fn a_reopened_index_answers_searches(items: Items) {
+    let dir = items.dir;
+    items.engine.commit_all().unwrap();
+    drop(items.engine);
+    let engine = open(dir.path());
+    let targets = engine.targets("items").unwrap();
+    let query = query::Query::MatchAll { boost: 1.0 };
+    assert_eq!(count(&targets, &query).unwrap(), 5);
+}

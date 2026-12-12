@@ -1,0 +1,230 @@
+//! `GET|POST /{index}/_search` and `GET|POST /{index}/_count` (spec §5, ADR 0008). `{index}` is an index expression:
+//! names, `*` wildcards, commas or `_all`.
+//! <https://docs.opensearch.org/3.10/api-reference/search-apis/search/>
+//! <https://docs.opensearch.org/3.10/api-reference/search-apis/count/>
+
+use std::{sync::Arc, time::Instant};
+
+use axum::{
+    body::Bytes,
+    extract::{Path, Query, State},
+    http::{Method, Uri},
+    response::Response,
+};
+use edgewit_core::{engine::Engine, search};
+use serde_json::{Map, Value, json};
+
+use crate::{
+    error::OpenSearchError,
+    indices::{blocking, reject_path},
+    params, render,
+};
+
+/// The URL parameters `_search` takes besides the global ones.
+const SEARCH_PARAMS: &[&str] = &["from", "size"];
+
+struct Request {
+    method: Method,
+    index: String,
+    uri: Uri,
+    query: Vec<(String, String)>,
+    body: Bytes,
+}
+
+/// Handles `POST /{index}/_search`.
+///
+/// # Errors
+///
+/// 400 for a request OpenSearch refuses (with its `parsing_exception`, `x_content_parse_exception` or
+/// `search_phase_execution_exception`), 404 for a missing index, 503 during recovery.
+#[utoipa::path(
+    post,
+    path = "/{index}/_search",
+    params(("index" = String, Path, description = "An index expression: names, `*` wildcards, commas or `_all`.")),
+    responses((status = 200, description = "The hits, `hits.total` and `max_score`."))
+)]
+pub async fn post(
+    State(engine): State<Arc<Engine>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    run_search(
+        engine,
+        Request {
+            method: Method::POST,
+            index,
+            uri,
+            query,
+            body,
+        },
+    )
+    .await
+}
+
+/// Handles `GET /{index}/_search`, the same as `POST` (a body is allowed).
+///
+/// # Errors
+///
+/// Those of `POST /{index}/_search`.
+#[utoipa::path(
+    get,
+    path = "/{index}/_search",
+    params(("index" = String, Path, description = "An index expression: names, `*` wildcards, commas or `_all`.")),
+    responses((status = 200, description = "The hits, `hits.total` and `max_score`."))
+)]
+pub async fn get(
+    State(engine): State<Arc<Engine>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    run_search(
+        engine,
+        Request {
+            method: Method::GET,
+            index,
+            uri,
+            query,
+            body,
+        },
+    )
+    .await
+}
+
+/// Handles `POST /{index}/_count`.
+///
+/// # Errors
+///
+/// As `POST /{index}/_search`.
+#[utoipa::path(
+    post,
+    path = "/{index}/_count",
+    params(("index" = String, Path, description = "An index expression: names, `*` wildcards, commas or `_all`.")),
+    responses((status = 200, description = "`count`: the documents the query matches."))
+)]
+pub async fn count_post(
+    State(engine): State<Arc<Engine>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    run_count(
+        engine,
+        Request {
+            method: Method::POST,
+            index,
+            uri,
+            query,
+            body,
+        },
+    )
+    .await
+}
+
+/// Handles `GET /{index}/_count`, the same as `POST`.
+///
+/// # Errors
+///
+/// As `POST /{index}/_count`.
+#[utoipa::path(
+    get,
+    path = "/{index}/_count",
+    params(("index" = String, Path, description = "An index expression: names, `*` wildcards, commas or `_all`.")),
+    responses((status = 200, description = "`count`: the documents the query matches."))
+)]
+pub async fn count_get(
+    State(engine): State<Arc<Engine>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    run_count(
+        engine,
+        Request {
+            method: Method::GET,
+            index,
+            uri,
+            query,
+            body,
+        },
+    )
+    .await
+}
+
+/// A URL parameter as a whole number, with OpenSearch's error otherwise.
+fn number(query: &[(String, String)], name: &str) -> Result<Option<i64>, OpenSearchError> {
+    params::last(query, name)
+        .map(|value| {
+            value.parse().map_err(|_| {
+                OpenSearchError::illegal_argument(format!(
+                    "Failed to parse int parameter [{name}] with value [{value}]"
+                ))
+            })
+        })
+        .transpose()
+}
+
+fn shards(count: usize) -> Value {
+    json!({"total": count, "successful": count, "skipped": 0, "failed": 0})
+}
+
+async fn run_search(engine: Arc<Engine>, request: Request) -> Result<Response, Response> {
+    reject_path(&request.method, request.uri.path(), &request.index)?;
+    params::check(&request.uri, &request.query, SEARCH_PARAMS)?;
+    let pretty = render::is_pretty(&request.query)?;
+    let from = number(&request.query, "from")?;
+    let size = number(&request.query, "size")?;
+    let started = Instant::now();
+    let body = search::request::body(&request.body).map_err(OpenSearchError::from)?;
+    let parsed =
+        search::request::search(body.as_ref(), from, size).map_err(OpenSearchError::from)?;
+    let index = request.index;
+    let result = blocking(move || {
+        let targets = engine.targets(&index)?;
+        search::search(&targets, &parsed)
+    })
+    .await?;
+    let mut hits = Map::new();
+    if let Some((value, exact)) = result.total {
+        hits.insert(
+            "total".into(),
+            json!({"value": value, "relation": if exact { "eq" } else { "gte" }}),
+        );
+    }
+    hits.insert("max_score".into(), result.max_score.unwrap_or(Value::Null));
+    hits.insert("hits".into(), Value::Array(result.hits));
+    let took = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    let body = json!({
+        "took": took,
+        "timed_out": false,
+        "_shards": shards(result.shards),
+        "hits": hits,
+    });
+    Ok(render::json(&body, pretty))
+}
+
+async fn run_count(engine: Arc<Engine>, request: Request) -> Result<Response, Response> {
+    reject_path(&request.method, request.uri.path(), &request.index)?;
+    params::check(&request.uri, &request.query, &[])?;
+    let pretty = render::is_pretty(&request.query)?;
+    let body = search::request::body(&request.body).map_err(OpenSearchError::from)?;
+    let query = search::request::count(body.as_ref()).map_err(OpenSearchError::from)?;
+    let index = request.index;
+    let (count, targets) = blocking(move || {
+        let targets = engine.targets(&index)?;
+        Ok((search::count(&targets, &query)?, targets.len()))
+    })
+    .await?;
+    Ok(render::json(
+        &json!({"count": count, "_shards": shards(targets)}),
+        pretty,
+    ))
+}
+
+#[cfg(test)]
+mod tests;

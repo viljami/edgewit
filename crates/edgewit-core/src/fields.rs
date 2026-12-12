@@ -1,0 +1,188 @@
+//! The values of a document's mapped fields as tantivy indexes them (ADR 0008): keywords as text, integer types as
+//! `i64`, `double` and `float` as `f64` (a `float` at `f32` precision, as OpenSearch stores it), booleans, and dates
+//! as epoch milliseconds in an `i64`. Search reads query values through the same coercions.
+
+use serde_json::{Map, Value};
+
+use crate::{
+    date_format,
+    mapping::{DEFAULT_DATE_FORMAT, FieldType, Mappings, Properties},
+};
+
+/// One indexed value.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Indexed {
+    Keyword(String),
+    Long(i64),
+    Double(f64),
+    Bool(bool),
+    Date(i64),
+}
+
+/// The mapped field at a dotted `path`, objects included.
+#[must_use]
+pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
+    let mut properties = &mappings.properties;
+    let mut parts = path.split('.').peekable();
+    while let Some(part) = parts.next() {
+        let field = properties.get(part)?;
+        if parts.peek().is_none() {
+            return Some(field);
+        }
+        let FieldType::Object(inner) = field else {
+            return None;
+        };
+        properties = inner;
+    }
+    None
+}
+
+/// The date format of a date field: its own, or OpenSearch's default.
+#[must_use]
+pub fn date_format(field: &FieldType) -> &str {
+    match field {
+        FieldType::Date(Some(format)) => format,
+        _ => DEFAULT_DATE_FORMAT,
+    }
+}
+
+/// One scalar value (not null, not an array, not an object) as `field` indexes it, with OpenSearch's coercions;
+/// `None` when it does not fit.
+#[must_use]
+pub fn coerce(field: &FieldType, value: &Value) -> Option<Indexed> {
+    match field {
+        FieldType::Keyword => match value {
+            Value::String(text) => Some(Indexed::Keyword(text.clone())),
+            Value::Number(_) | Value::Bool(_) => Some(Indexed::Keyword(value.to_string())),
+            _ => None,
+        },
+        FieldType::Long => integer(value, i64::MIN, i64::MAX),
+        FieldType::Integer => integer(value, i32::MIN.into(), i32::MAX.into()),
+        FieldType::Short => integer(value, i16::MIN.into(), i16::MAX.into()),
+        FieldType::Byte => integer(value, i8::MIN.into(), i8::MAX.into()),
+        FieldType::Double => float(value).map(Indexed::Double),
+        FieldType::Float => single(value).map(|number| Indexed::Double(f64::from(number))),
+        FieldType::Boolean => match value {
+            Value::Bool(flag) => Some(Indexed::Bool(*flag)),
+            Value::String(text) if text == "true" => Some(Indexed::Bool(true)),
+            Value::String(text) if text == "false" || text.is_empty() => Some(Indexed::Bool(false)),
+            _ => None,
+        },
+        FieldType::Date(_) => date_format::millis(date_format(field), value).map(Indexed::Date),
+        FieldType::Object(_) => None,
+    }
+}
+
+fn integer(value: &Value, min: i64, max: i64) -> Option<Indexed> {
+    let whole = match value {
+        Value::Number(number) => number
+            .as_i64()
+            .or_else(|| number.as_f64().and_then(truncate)),
+        Value::String(text) => text
+            .parse::<i64>()
+            .ok()
+            .or_else(|| text.parse::<f64>().ok().and_then(truncate)),
+        _ => None,
+    }?;
+    (min..=max).contains(&whole).then_some(Indexed::Long(whole))
+}
+
+/// The whole part of `value` when an `i64` holds it.
+fn truncate(value: f64) -> Option<i64> {
+    let whole = value.trunc();
+    if whole.is_finite() {
+        format!("{whole:.0}").parse().ok()
+    } else {
+        None
+    }
+}
+
+/// A `float` field's value: the decimal text read straight to `f32`, as OpenSearch's parser does.
+fn single(value: &Value) -> Option<f32> {
+    let text = match value {
+        Value::Number(number) => number.to_string(),
+        Value::String(text) => text.clone(),
+        _ => return None,
+    };
+    text.parse::<f32>().ok().filter(|number| number.is_finite())
+}
+
+fn float(value: &Value) -> Option<f64> {
+    let number = match value {
+        Value::Number(number) => number.as_f64(),
+        Value::String(text) => text.parse::<f64>().ok(),
+        _ => None,
+    }?;
+    number.is_finite().then_some(number)
+}
+
+/// Every mapped value of a document `source` that passed [`crate::document::check`], with its dotted path.
+/// Unmapped fields (`dynamic: false`) are left out, as OpenSearch does not index them.
+#[must_use]
+pub fn extract(mappings: &Mappings, source: &str) -> Vec<(String, Indexed)> {
+    let mut out = Vec::new();
+    if let Ok(Value::Object(document)) = serde_json::from_str::<Value>(source) {
+        object(&mappings.properties, "", &document, &mut out);
+    }
+    out
+}
+
+fn object(
+    properties: &Properties,
+    path: &str,
+    object: &Map<String, Value>,
+    out: &mut Vec<(String, Indexed)>,
+) {
+    for (key, value) in object {
+        field(properties, path, key, value, out);
+    }
+}
+
+fn field(
+    properties: &Properties,
+    path: &str,
+    key: &str,
+    value: &Value,
+    out: &mut Vec<(String, Indexed)>,
+) {
+    let (head, rest) = match key.split_once('.') {
+        Some((head, rest)) => (head, Some(rest)),
+        None => (key, None),
+    };
+    let full = if path.is_empty() {
+        head.to_owned()
+    } else {
+        format!("{path}.{head}")
+    };
+    match (properties.get(head), rest) {
+        (Some(FieldType::Object(inner)), Some(rest)) => field(inner, &full, rest, value, out),
+        (Some(FieldType::Object(inner)), None) => objects(inner, &full, value, out),
+        (Some(leaf), None) => values(leaf, &full, value, out),
+        _ => {}
+    }
+}
+
+fn objects(properties: &Properties, path: &str, value: &Value, out: &mut Vec<(String, Indexed)>) {
+    match value {
+        Value::Object(inner) => object(properties, path, inner, out),
+        Value::Array(items) => items
+            .iter()
+            .for_each(|item| objects(properties, path, item, out)),
+        _ => {}
+    }
+}
+
+fn values(field: &FieldType, path: &str, value: &Value, out: &mut Vec<(String, Indexed)>) {
+    match value {
+        Value::Array(items) => items.iter().for_each(|item| values(field, path, item, out)),
+        Value::Null => {}
+        _ => {
+            if let Some(indexed) = coerce(field, value) {
+                out.push((path.to_owned(), indexed));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

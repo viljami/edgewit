@@ -1,0 +1,1763 @@
+---
+source: crates/edgewit-e2e/tests/compat/search.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "k": "c",
+              "n": -4,
+              "tags": []
+            },
+            "sort": [
+              -4
+            ]
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "flag": true,
+              "k": "a",
+              "meta": {
+                "tag": "m1"
+              },
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            },
+            "sort": [
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            },
+            "sort": [
+              2
+            ]
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            },
+            "sort": [
+              3
+            ]
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "flag": false,
+              "k": "b",
+              "meta": {
+                "tag": "m2"
+              },
+              "n": 5,
+              "price": 0.1
+            },
+            "sort": [
+              5
+            ]
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6
+            },
+            "sort": [
+              6
+            ]
+          },
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "A",
+              "price": -1,
+              "tags": "z"
+            },
+            "sort": [
+              9223372036854775807
+            ]
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "a b",
+              "n": 9223372036854775807
+            },
+            "sort": [
+              9223372036854775807
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"sort\":[\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "a b",
+              "n": 9223372036854775807
+            },
+            "sort": [
+              9223372036854775807
+            ]
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6
+            },
+            "sort": [
+              6
+            ]
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "flag": false,
+              "k": "b",
+              "meta": {
+                "tag": "m2"
+              },
+              "n": 5,
+              "price": 0.1
+            },
+            "sort": [
+              5
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"size\":3,\"sort\":[{\"n\":\"desc\"}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "A",
+              "price": -1,
+              "tags": "z"
+            },
+            "sort": [
+              -1.0
+            ]
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "flag": false,
+              "k": "b",
+              "meta": {
+                "tag": "m2"
+              },
+              "n": 5,
+              "price": 0.1
+            },
+            "sort": [
+              0.1
+            ]
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "flag": true,
+              "k": "a",
+              "meta": {
+                "tag": "m1"
+              },
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            },
+            "sort": [
+              1.5
+            ]
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            },
+            "sort": [
+              2.5
+            ]
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            },
+            "sort": [
+              10.0
+            ]
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "k": "c",
+              "n": -4,
+              "tags": []
+            },
+            "sort": [
+              "Infinity"
+            ]
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6
+            },
+            "sort": [
+              "Infinity"
+            ]
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "a b",
+              "n": 9223372036854775807
+            },
+            "sort": [
+              "Infinity"
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"sort\":[{\"price\":{\"order\":\"asc\"}}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "k": "c",
+              "n": -4,
+              "tags": []
+            },
+            "sort": [
+              "Infinity"
+            ]
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6
+            },
+            "sort": [
+              "Infinity"
+            ]
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "a b",
+              "n": 9223372036854775807
+            },
+            "sort": [
+              "Infinity"
+            ]
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            },
+            "sort": [
+              10.0
+            ]
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            },
+            "sort": [
+              2.5
+            ]
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "flag": true,
+              "k": "a",
+              "meta": {
+                "tag": "m1"
+              },
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            },
+            "sort": [
+              1.5
+            ]
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "flag": false,
+              "k": "b",
+              "meta": {
+                "tag": "m2"
+              },
+              "n": 5,
+              "price": 0.1
+            },
+            "sort": [
+              0.1
+            ]
+          },
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "A",
+              "price": -1,
+              "tags": "z"
+            },
+            "sort": [
+              -1.0
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"sort\":[{\"price\":{\"missing\":\"_first\",\"order\":\"desc\"}}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "A",
+              "price": -1,
+              "tags": "z"
+            },
+            "sort": [
+              "A",
+              -9223372036854775808
+            ]
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            },
+            "sort": [
+              "a",
+              3
+            ]
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "flag": true,
+              "k": "a",
+              "meta": {
+                "tag": "m1"
+              },
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            },
+            "sort": [
+              "a",
+              1
+            ]
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "a b",
+              "n": 9223372036854775807
+            },
+            "sort": [
+              "a b",
+              9223372036854775807
+            ]
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "flag": false,
+              "k": "b",
+              "meta": {
+                "tag": "m2"
+              },
+              "n": 5,
+              "price": 0.1
+            },
+            "sort": [
+              "b",
+              5
+            ]
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            },
+            "sort": [
+              "b",
+              2
+            ]
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "k": "c",
+              "n": -4,
+              "tags": []
+            },
+            "sort": [
+              "c",
+              -4
+            ]
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6
+            },
+            "sort": [
+              null,
+              6
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"sort\":[{\"k\":\"asc\"},{\"n\":\"desc\"}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            },
+            "sort": [
+              1767398400000
+            ]
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            },
+            "sort": [
+              1767312000000
+            ]
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6
+            },
+            "sort": [
+              1767312000000
+            ]
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "flag": true,
+              "k": "a",
+              "meta": {
+                "tag": "m1"
+              },
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            },
+            "sort": [
+              1767225600000
+            ]
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "k": "c",
+              "n": -4,
+              "tags": []
+            },
+            "sort": [
+              1767225599999
+            ]
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "flag": false,
+              "k": "b",
+              "meta": {
+                "tag": "m2"
+              },
+              "n": 5,
+              "price": 0.1
+            },
+            "sort": [
+              -9223372036854775808
+            ]
+          },
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "A",
+              "price": -1,
+              "tags": "z"
+            },
+            "sort": [
+              -9223372036854775808
+            ]
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "a b",
+              "n": 9223372036854775807
+            },
+            "sort": [
+              -9223372036854775808
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"sort\":[{\"at\":\"desc\"}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            },
+            "sort": [
+              0,
+              1
+            ]
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "flag": false,
+              "k": "b",
+              "meta": {
+                "tag": "m2"
+              },
+              "n": 5,
+              "price": 0.1
+            },
+            "sort": [
+              0,
+              4
+            ]
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "flag": true,
+              "k": "a",
+              "meta": {
+                "tag": "m1"
+              },
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            },
+            "sort": [
+              1,
+              0
+            ]
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            },
+            "sort": [
+              1,
+              2
+            ]
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "k": "c",
+              "n": -4,
+              "tags": []
+            },
+            "sort": [
+              2147483647,
+              3
+            ]
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6
+            },
+            "sort": [
+              2147483647,
+              5
+            ]
+          },
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "A",
+              "price": -1,
+              "tags": "z"
+            },
+            "sort": [
+              2147483647,
+              6
+            ]
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "a b",
+              "n": 9223372036854775807
+            },
+            "sort": [
+              2147483647,
+              7
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"sort\":[{\"flag\":\"asc\"},\"_doc\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "flag": true,
+              "k": "a",
+              "meta": {
+                "tag": "m1"
+              },
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            },
+            "sort": [
+              "x"
+            ]
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            },
+            "sort": [
+              "y"
+            ]
+          },
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "A",
+              "price": -1,
+              "tags": "z"
+            },
+            "sort": [
+              "z"
+            ]
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            },
+            "sort": [
+              null
+            ]
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "k": "c",
+              "n": -4,
+              "tags": []
+            },
+            "sort": [
+              null
+            ]
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "flag": false,
+              "k": "b",
+              "meta": {
+                "tag": "m2"
+              },
+              "n": 5,
+              "price": 0.1
+            },
+            "sort": [
+              null
+            ]
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6
+            },
+            "sort": [
+              null
+            ]
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "a b",
+              "n": 9223372036854775807
+            },
+            "sort": [
+              null
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"sort\":[{\"tags\":\"asc\"}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "A",
+              "price": -1,
+              "tags": "z"
+            },
+            "sort": [
+              "z"
+            ]
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "flag": true,
+              "k": "a",
+              "meta": {
+                "tag": "m1"
+              },
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            },
+            "sort": [
+              "y"
+            ]
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            },
+            "sort": [
+              "y"
+            ]
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            },
+            "sort": [
+              null
+            ]
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "k": "c",
+              "n": -4,
+              "tags": []
+            },
+            "sort": [
+              null
+            ]
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "flag": false,
+              "k": "b",
+              "meta": {
+                "tag": "m2"
+              },
+              "n": 5,
+              "price": 0.1
+            },
+            "sort": [
+              null
+            ]
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6
+            },
+            "sort": [
+              null
+            ]
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "a b",
+              "n": 9223372036854775807
+            },
+            "sort": [
+              null
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"sort\":[{\"tags\":\"desc\"}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "flag": true,
+              "k": "a",
+              "meta": {
+                "tag": "m1"
+              },
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            },
+            "sort": [
+              0
+            ]
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            },
+            "sort": [
+              1
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"size\":2,\"sort\":[\"_doc\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "flag": false,
+              "k": "b",
+              "meta": {
+                "tag": "m2"
+              },
+              "n": 5,
+              "price": 0.1
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"term\":{\"k\":\"b\"}},\"sort\":[\"_score\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "k": "c",
+              "n": -4,
+              "tags": []
+            },
+            "sort": [
+              -4
+            ]
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "flag": true,
+              "k": "a",
+              "meta": {
+                "tag": "m1"
+              },
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            },
+            "sort": [
+              1
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"size\":2,\"sort\":\"n\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "flag": true,
+              "k": "a",
+              "meta": {
+                "tag": "m1"
+              },
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            },
+            "sort": [
+              1
+            ]
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            },
+            "sort": [
+              3
+            ]
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"query\":{\"term\":{\"k\":\"a\"}},\"sort\":[{\"n\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            },
+            "sort": [
+              3
+            ]
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "flag": false,
+              "k": "b",
+              "meta": {
+                "tag": "m2"
+              },
+              "n": 5,
+              "price": 0.1
+            },
+            "sort": [
+              5
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"search_after\":[2],\"size\":2,\"sort\":[{\"n\":\"asc\"}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-03",
+              "flag": true,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            },
+            "sort": [
+              "a",
+              3
+            ]
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "k": "a b",
+              "n": 9223372036854775807
+            },
+            "sort": [
+              "a b",
+              9223372036854775807
+            ]
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2026-01-02T00:00:00Z",
+              "flag": false,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "tags": [
+                "y"
+              ]
+            },
+            "sort": [
+              "b",
+              2
+            ]
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "flag": false,
+              "k": "b",
+              "meta": {
+                "tag": "m2"
+              },
+              "n": 5,
+              "price": 0.1
+            },
+            "sort": [
+              "b",
+              5
+            ]
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "k": "c",
+              "n": -4,
+              "tags": []
+            },
+            "sort": [
+              "c",
+              -4
+            ]
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6
+            },
+            "sort": [
+              null,
+              6
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"search_after\":[\"a\",1],\"sort\":[{\"k\":\"asc\"},{\"n\":\"asc\"}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "No mapping found for [nope] in order to sort on",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "No mapping found for [nope] in order to sort on",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"sort\":[{\"nope\":\"asc\"}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Sort must contain at least one field.",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Sort must contain at least one field.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"search_after\":[2]}",
+    "status": 400
+  }
+]
