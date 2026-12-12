@@ -44,3 +44,36 @@ async fn refresh_api_reports_shards() {
     t.send("POST", "/{index}*/_refresh", None).await;
     assert_json_snapshot!(t.finish().await);
 }
+
+/// `/_refresh` without an index refreshes every index. The shard counts depend on what else exists (the oracle has
+/// system indices, other tests run in parallel), so they are checked and then replaced by `[count]`.
+#[tokio::test]
+async fn refresh_without_an_index_covers_every_index() {
+    let mut t = Transcript::create("docs-refresh-all", &strict_index()).await;
+    t.send("PUT", "/{index}/_doc/1", Some(r#"{"title":"a"}"#))
+        .await;
+    for method in ["POST", "GET"] {
+        let body = t.send(method, "/_refresh", None).await;
+        let shards = &body["_shards"];
+        let successful = shards["successful"]
+            .as_u64()
+            .unwrap_or_else(|| panic!("{method}: {body}"));
+        let total = shards["total"].as_u64().expect("total");
+        assert!(successful >= 1 && total >= successful, "{method}: {body}");
+    }
+    t.send("GET", "/{index}/_count", None).await;
+    t.send("POST", "/_refresh?bogus=1", None).await;
+    let mut steps = t.finish().await;
+    for step in steps
+        .as_array_mut()
+        .expect("steps")
+        .iter_mut()
+        .skip(1)
+        .take(2)
+    {
+        for count in ["total", "successful"] {
+            step["body"]["_shards"][count] = "[count]".into();
+        }
+    }
+    assert_json_snapshot!(steps);
+}

@@ -67,6 +67,10 @@ Status: accepted (M3). Spec §3 D1–D6, §4 (`_source`, `_id`, `_version`, `_se
 - **Image size.** tantivy (with `mmap` and `lz4-compression` only) grows the release binary from about 7.2 MB to
   11 MB. It is the engine the spec builds on (§1, §5 aggregations), so the growth is expected (C3).
 
+- **`/_refresh` without an index** (added in 2.0.0-alpha.33) refreshes every index, like `/_all/_refresh`. A search
+  or refresh over several indices skips an index deleted between resolving the names and opening or committing its
+  shard, as if it had been deleted before the request; before, a concurrent delete failed the whole request with 404.
+
 ## Rejected
 
 - tantivy's own commit as the only durability (no WAL): a commit per acknowledged write costs a segment and several

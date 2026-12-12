@@ -107,6 +107,10 @@ fn documented_routes() -> OpenApiRouter<AppState> {
         ))
         .routes(documented(
             &[Method::GET, Method::POST],
+            routes!(refresh::get_all, refresh::post_all),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
             routes!(refresh::get, refresh::post),
         ))
         .routes(documented(

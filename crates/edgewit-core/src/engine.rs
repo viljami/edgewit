@@ -109,45 +109,52 @@ impl Engine {
     }
 
     /// The indices `expr` resolves to (like [`Catalog::resolve`]) with their shards, sorted by name, for a search.
+    /// An index deleted after the resolution is left out, as if it had been deleted before.
     ///
     /// # Errors
     ///
-    /// `cluster_block_exception` before recovery ends, or those of [`Catalog::resolve`].
+    /// `cluster_block_exception` before recovery ends, those of [`Catalog::resolve`], or `i_o_exception` when a
+    /// shard cannot be opened.
     pub fn targets(&self, expr: &str) -> Result<Vec<crate::search::Target>, IndexError> {
         if !self.is_recovered() {
             return Err(IndexError::recovering());
         }
         let mut names = self.catalog.resolve(expr)?;
         names.sort();
-        names
-            .iter()
-            .filter_map(|name| self.catalog.get(name))
-            .map(|meta| {
-                let shard = self.open_shard(&meta)?;
-                Ok((meta, shard))
-            })
-            .collect()
+        let mut targets = Vec::with_capacity(names.len());
+        for meta in names.iter().filter_map(|name| self.catalog.get(name)) {
+            match self.open_shard(&meta) {
+                Ok(shard) => targets.push((meta, shard)),
+                Err(_) if self.is_deleted(&meta) => {}
+                Err(err) => return Err(err),
+            }
+        }
+        Ok(targets)
     }
 
-    /// Resolves `expr` like [`Catalog::resolve`] and refreshes every result (spec §3 D6). Returns the indices.
+    /// Resolves `expr` like [`Catalog::resolve`] and refreshes every result (spec §3 D6). Returns the indices. An
+    /// index deleted while this runs is left out, as if it had been deleted before.
     ///
     /// # Errors
     ///
     /// `cluster_block_exception` before recovery ends, those of [`Catalog::resolve`], or `i_o_exception`.
     pub fn refresh(&self, expr: &str) -> Result<Vec<IndexMeta>, IndexError> {
-        if !self.is_recovered() {
-            return Err(IndexError::recovering());
+        let mut refreshed = Vec::new();
+        for (meta, shard) in self.targets(expr)? {
+            match shard.refresh() {
+                Ok(()) => refreshed.push(meta),
+                Err(_) if self.is_deleted(&meta) => {}
+                Err(err) => return Err(err.into()),
+            }
         }
-        let metas: Vec<IndexMeta> = self
-            .catalog
-            .resolve(expr)?
-            .iter()
-            .filter_map(|name| self.catalog.get(name))
-            .collect();
-        for meta in &metas {
-            self.open_shard(meta)?.refresh()?;
-        }
-        Ok(metas)
+        Ok(refreshed)
+    }
+
+    /// Whether the index `meta` describes is gone: deleted, or deleted and created again under a new uuid.
+    fn is_deleted(&self, meta: &IndexMeta) -> bool {
+        self.catalog
+            .get(&meta.name)
+            .is_none_or(|now| now.uuid != meta.uuid)
     }
 
     /// Deletes the indices `expr` resolves to (ADR 0005), then their documents. Returns the deleted names.
@@ -210,11 +217,7 @@ impl Engine {
             shard.use_mappings(&meta.mappings);
             return Ok(Arc::clone(shard));
         }
-        if self
-            .catalog
-            .get(&meta.name)
-            .is_none_or(|now| now.uuid != meta.uuid)
-        {
+        if self.is_deleted(meta) {
             return Err(IndexError::not_found(&meta.name).for_documents());
         }
         let shard = Arc::new(Shard::open(

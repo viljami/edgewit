@@ -73,6 +73,7 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/{index}/_doc/{id}",
             "/{index}/_create/{id}",
             "/{index}/_update/{id}",
+            "/_refresh",
             "/{index}/_refresh",
             "/_bulk",
             "/{index}/_bulk",

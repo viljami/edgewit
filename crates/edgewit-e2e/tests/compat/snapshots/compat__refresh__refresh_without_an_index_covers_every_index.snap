@@ -1,0 +1,80 @@
+---
+source: crates/edgewit-e2e/tests/compat/refresh.rs
+expression: steps
+---
+[
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1 {\"title\":\"a\"}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "successful": "[count]",
+        "total": "[count]"
+      }
+    },
+    "location": null,
+    "request": "POST /_refresh",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "successful": "[count]",
+        "total": "[count]"
+      }
+    },
+    "location": null,
+    "request": "GET /_refresh",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "count": 1
+    },
+    "location": null,
+    "request": "GET /{index}/_count",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "request [/_refresh] contains unrecognized parameter: [bogus]",
+        "root_cause": [
+          {
+            "reason": "request [/_refresh] contains unrecognized parameter: [bogus]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /_refresh?bogus=1",
+    "status": 400
+  }
+]
