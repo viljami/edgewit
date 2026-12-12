@@ -442,10 +442,11 @@ checksum = "117240f60069e65410b3ae1bb213295bd828f707b5bec6596a1afc8793ce0cbc"
 
 [[package]]
 name = "edgewit"
-version = "2.0.0-alpha.31"
+version = "2.0.0-alpha.32"
 dependencies = [
  "axum",
  "axum-test",
+ "base64 0.22.1",
  "chrono",
  "edgewit-core",
  "edgewit-testkit-snapshot",
@@ -458,6 +459,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_path_to_error",
+ "subtle",
  "tempfile",
  "tokio",
  "toml",
@@ -471,7 +473,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-bench"
-version = "2.0.0-alpha.31"
+version = "2.0.0-alpha.32"
 dependencies = [
  "reqwest",
  "serde_json",
@@ -480,7 +482,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-core"
-version = "2.0.0-alpha.31"
+version = "2.0.0-alpha.32"
 dependencies = [
  "base64 0.22.1",
  "crc32fast",
@@ -495,7 +497,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-e2e"
-version = "2.0.0-alpha.31"
+version = "2.0.0-alpha.32"
 dependencies = [
  "chrono",
  "edgewit-testkit-snapshot",
@@ -511,7 +513,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-testkit-snapshot"
-version = "2.0.0-alpha.31"
+version = "2.0.0-alpha.32"
 dependencies = [
  "insta",
 ]

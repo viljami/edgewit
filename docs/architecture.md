@@ -87,6 +87,13 @@ column scans in `column`), collects and orders hits (`collect`, `sort`) and coun
 the response (`render`). `search::search` runs its `Matching` collector next to the hits collector.
 `date_render` writes dates in a field's format.
 
+## Auth and index definitions (M7, ADR 0010)
+
+`crates/edgewit::auth` loads the token (`Guard::load`), checks `Authorization` (Bearer, or Basic with the token as
+password, compared in constant time) and wraps the whole router (`protect`); `GET /` and `GET /_cluster/health` stay
+open. `edgewit-core::definitions` reads `index_definitions_dir` and applies it to the catalog before the bind;
+`Catalog::protect` makes those indices undeletable through the API.
+
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `app()` router →
@@ -96,8 +103,9 @@ handler → `render` (JSON, `?pretty`) or `OpenSearchError`. Unmatched paths and
 ## Startup path
 
 `main` → `--version` short-circuit → `config::load(args, env)` (errors: stderr, exit 1) → `logging::init(level)` →
-`Catalog::open(data_dir)` (errors: stderr, exit 1) → bind `config.bind` → log `listening on <addr>` at info → spawn
-recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler → serve → after serving stops,
+`auth::Guard::load` (errors: stderr, exit 1) and the exposure warning → `Catalog::open(data_dir)` (errors: stderr,
+exit 1) → `definitions::read_dir` and `apply` when `index_definitions_dir` is set (errors: stderr, exit 1) → bind `config.bind` → log `listening on <addr>` at info → spawn
+recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler → serve (behind `auth::protect` when auth is enabled) → after serving stops,
 `Engine::commit_all` (spec §3 D7).
 
 ## Decisions
@@ -111,3 +119,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0007](adr/0007-bulk-streaming-and-batches.md) `_bulk`: streamed NDJSON, batches with one fsync per index, the memory benchmark
 - [0008](adr/0008-search.md) Search: indexed fields, structured queries, sorting and `_count`
 - [0009](adr/0009-aggregations.md) Aggregations: Edgewit's own collectors on the indexed fields
+- [0010](adr/0010-auth-and-index-definitions.md) Token auth and index definition files
