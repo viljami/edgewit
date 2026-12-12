@@ -26,6 +26,15 @@ values are rejected.
 - **Logging:** `tracing` + `tracing-subscriber` (fmt), with the level from `log.level` only, to stderr. `RUST_LOG` is
   not read: one source of truth for the level. The builder removes `RUST_LOG` from the Dockerfile.
 
+- **`limits.max_body_bytes`** (added in 2.0.0-alpha.33): `limits::limit_body` wraps the router, outside auth, as
+  OpenSearch checks `http.max_content_length` before its security plugin. A `Content-Length` over the limit gets 413
+  before the body is read; any other body is wrapped in `http_body_util::Limited`, and passing the limit is a 413 too.
+  The 413 has no body, as OpenSearch 3.10.1 answers it (checked with `http.max_content_length=1kb`: 1024 bytes pass,
+  1025 do not). axum's own 2 MB `DefaultBodyLimit` is disabled, so the configured limit is the only one. A chunked
+  `_bulk` body that passes the limit mid-stream has had its earlier batches written by then (ADR 0007 streams
+  batches); OpenSearch buffers the whole body first and writes nothing. Clients that send `Content-Length` see no
+  difference.
+
 ## Rejected
 
 - figment or config-rs: neither rejects unknown environment variables by name without custom code, so they add a

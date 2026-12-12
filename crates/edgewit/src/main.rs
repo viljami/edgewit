@@ -74,6 +74,7 @@ async fn main() -> ExitCode {
         Some(guard) => edgewit::auth::protect(app, guard),
         None => app,
     };
+    let app = edgewit::limits::limit_body(app, config.limits.max_body_bytes);
     edgewit::serve(listener, app, edgewit::shutdown::signal()).await;
     // Spec §3 D7: commit everything, so the next start replays nothing.
     match tokio::task::spawn_blocking(move || engine.commit_all()).await {

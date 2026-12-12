@@ -96,9 +96,10 @@ open. `edgewit-core::definitions` reads `index_definitions_dir` and applies it t
 
 ## Request path
 
-`serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `app()` router →
+`serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `limits::limit_body`
+(413 over `limits.max_body_bytes`) → `auth::protect` (when enabled) → `app()` router →
 handler → `render` (JSON, `?pretty`) or `OpenSearchError`. Unmatched paths and methods go to the router fallbacks in
-`error`, which also return `OpenSearchError`. Nothing returns a plain-text or empty error body.
+`error`, which also return `OpenSearchError`. Nothing returns a plain-text or empty error body, except the 401 and the 413, which match OpenSearch's.
 
 ## Startup path
 

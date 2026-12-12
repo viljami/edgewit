@@ -154,7 +154,13 @@ async fn read(
     let mut items = Vec::new();
     let mut lines = Lines::new(parser);
     while let Some(frame) = body.frame().await {
-        let frame = frame.map_err(|err| OpenSearchError::illegal_argument(err.to_string()))?;
+        let frame = frame.map_err(|err| {
+            if crate::limits::is_too_large(&err) {
+                OpenSearchError::too_large()
+            } else {
+                OpenSearchError::illegal_argument(err.to_string())
+            }
+        })?;
         if let Ok(chunk) = frame.into_data() {
             lines.chunk(&chunk)?;
         }

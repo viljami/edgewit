@@ -9,6 +9,7 @@ pub mod error;
 pub mod health;
 pub mod indices;
 pub mod info;
+pub mod limits;
 pub mod logging;
 pub mod mappings;
 pub mod openapi;
@@ -27,6 +28,7 @@ use std::sync::Arc;
 
 use axum::{
     Router,
+    extract::DefaultBodyLimit,
     http::{Method, Uri},
     routing::{MethodRouter, get},
 };
@@ -48,6 +50,8 @@ pub fn app(engine: Arc<Engine>) -> Router {
             only(&[Method::GET], get(openapi::asset)),
         )
         .fallback(error::no_handler)
+        // `limits::limit_body` replaces axum's 2 MB default with `limits.max_body_bytes`.
+        .layer(DefaultBodyLimit::disable())
         .with_state(AppState { engine })
 }
 

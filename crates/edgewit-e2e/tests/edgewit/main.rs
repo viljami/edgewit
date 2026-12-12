@@ -25,6 +25,7 @@ mod errors;
 mod health;
 mod index_names;
 mod indices;
+mod limits;
 mod mappings;
 mod node;
 mod openapi;
