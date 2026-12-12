@@ -1,0 +1,351 @@
+//! The body of one aggregation: its value source and its type's own parameters, with OpenSearch's
+//! `x_content_parse_exception` for unknown or invalid ones.
+
+use serde_json::Value;
+
+use super::request::{AggKind, Calendar, Interval, Metric, Order, RangeSpec, Source};
+use crate::{
+    error::{ErrorKind, IndexError},
+    json_tree::{Field, Kind, Node},
+};
+
+/// The body of an aggregation of type `name`.
+///
+/// # Errors
+///
+/// OpenSearch's parse errors for the body.
+pub fn body(name: &str, node: &Node) -> Result<(AggKind, Source), IndexError> {
+    let Some(fields) = node.fields() else {
+        return Err(IndexError::parsing(
+            format!("Unknown aggregation type [{name}]"),
+            node.pos,
+        ));
+    };
+    let mut source = Source::default();
+    let mut rest = Vec::new();
+    for field in fields {
+        match field.name.as_str() {
+            "field" => source.field = Some(text(name, field)?),
+            "missing" => source.missing = Some(field.value.to_value()),
+            "format" => source.format = Some(text(name, field)?),
+            _ => rest.push(field),
+        }
+    }
+    let kind = match name {
+        "percentiles" => percentiles(&rest)?,
+        "cardinality" => {
+            only(name, &rest, &["precision_threshold"])?;
+            AggKind::Cardinality
+        }
+        "terms" => terms(&rest)?,
+        "histogram" => histogram(&rest)?,
+        "date_histogram" => date_histogram(&rest)?,
+        "range" => range(&rest)?,
+        _ => match Metric::named(name) {
+            Some(metric) => {
+                only(name, &rest, &[])?;
+                AggKind::Metric(metric)
+            }
+            None => {
+                return Err(IndexError::parsing(
+                    format!("Unknown aggregation type [{name}]"),
+                    node.pos,
+                ));
+            }
+        },
+    };
+    if source.field.is_none() {
+        return Err(IndexError::illegal_argument(
+            "Required one of fields [field, script], but none were specified. ",
+        ));
+    }
+    Ok((kind, source))
+}
+
+/// Refuses any field of `fields` not in `allowed`.
+fn only(agg: &str, fields: &[&Field], allowed: &[&str]) -> Result<(), IndexError> {
+    match fields
+        .iter()
+        .find(|field| !allowed.contains(&field.name.as_str()))
+    {
+        Some(field) => Err(unknown(agg, field)),
+        None => Ok(()),
+    }
+}
+
+fn unknown(agg: &str, field: &Field) -> IndexError {
+    IndexError::x_content(
+        field.pos,
+        agg,
+        &format!("unknown field [{}]", field.name),
+        None,
+    )
+}
+
+fn invalid(agg: &str, field: &Field) -> IndexError {
+    IndexError::x_content(
+        field.value.pos,
+        agg,
+        &format!("failed to parse field [{}]", field.name),
+        None,
+    )
+}
+
+fn text(agg: &str, field: &Field) -> Result<String, IndexError> {
+    field
+        .value
+        .as_str()
+        .map(str::to_owned)
+        .ok_or_else(|| invalid(agg, field))
+}
+
+fn number(agg: &str, field: &Field) -> Result<f64, IndexError> {
+    let value = match &field.value.kind {
+        Kind::Number(number) => number.as_f64(),
+        Kind::String(text) => text.parse().ok(),
+        _ => None,
+    };
+    value.ok_or_else(|| invalid(agg, field))
+}
+
+fn whole(agg: &str, field: &Field, min: u64) -> Result<u64, IndexError> {
+    let value = match &field.value.kind {
+        Kind::Number(number) => number.as_u64(),
+        Kind::String(text) => text.parse().ok(),
+        _ => None,
+    };
+    value
+        .filter(|value| *value >= min)
+        .ok_or_else(|| invalid(agg, field))
+}
+
+fn flag(agg: &str, field: &Field) -> Result<bool, IndexError> {
+    match &field.value.kind {
+        Kind::Bool(value) => Ok(*value),
+        Kind::String(text) if text == "true" || text == "false" => Ok(text == "true"),
+        _ => Err(invalid(agg, field)),
+    }
+}
+
+/// OpenSearch's default percents.
+const PERCENTS: [f64; 7] = [1.0, 5.0, 25.0, 50.0, 75.0, 95.0, 99.0];
+
+fn percentiles(fields: &[&Field]) -> Result<AggKind, IndexError> {
+    let mut percents = PERCENTS.to_vec();
+    let mut keyed = true;
+    for field in fields {
+        match field.name.as_str() {
+            "percents" => {
+                let Kind::Array(items) = &field.value.kind else {
+                    return Err(invalid("percentiles", field));
+                };
+                percents = items
+                    .iter()
+                    .map(|item| match &item.kind {
+                        Kind::Number(number) => number.as_f64(),
+                        _ => None,
+                    })
+                    .collect::<Option<Vec<f64>>>()
+                    .ok_or_else(|| invalid("percentiles", field))?;
+                if percents.iter().any(|p| !(0.0..=100.0).contains(p)) {
+                    return Err(IndexError::of(
+                        ErrorKind::XContentParseException,
+                        "Failed to build [percentiles] after last required field arrived",
+                    ));
+                }
+            }
+            "keyed" => keyed = flag("percentiles", field)?,
+            "tdigest" => {}
+            _ => return Err(unknown("percentiles", field)),
+        }
+    }
+    Ok(AggKind::Percentiles { percents, keyed })
+}
+
+fn terms(fields: &[&Field]) -> Result<AggKind, IndexError> {
+    let mut size = 10;
+    let mut min_doc_count = 1;
+    let mut order = vec![Order::Count { ascending: false }];
+    for field in fields {
+        match field.name.as_str() {
+            "size" => size = usize::try_from(whole("terms", field, 1)?).unwrap_or(usize::MAX),
+            "min_doc_count" => min_doc_count = whole("terms", field, 0)?,
+            "order" => order = orders(field)?,
+            "shard_size" => {}
+            _ => return Err(unknown("terms", field)),
+        }
+    }
+    Ok(AggKind::Terms {
+        size,
+        min_doc_count,
+        order,
+    })
+}
+
+fn orders(field: &Field) -> Result<Vec<Order>, IndexError> {
+    let entries: Vec<&Field> = match &field.value.kind {
+        Kind::Object(entries) => entries.iter().collect(),
+        Kind::Array(items) => items.iter().filter_map(Node::fields).flatten().collect(),
+        _ => return Err(invalid("terms", field)),
+    };
+    entries
+        .into_iter()
+        .map(|entry| {
+            let ascending = match entry.value.as_str().map(str::to_ascii_lowercase).as_deref() {
+                Some("asc") => true,
+                Some("desc") => false,
+                _ => return Err(invalid("terms", field)),
+            };
+            Ok(match entry.name.as_str() {
+                "_key" | "_term" => Order::Key { ascending },
+                "_count" => Order::Count { ascending },
+                path => Order::Metric {
+                    path: path.to_owned(),
+                    ascending,
+                },
+            })
+        })
+        .collect()
+}
+
+fn bounds(agg: &str, field: &Field) -> Result<(Value, Value), IndexError> {
+    let mut min = Value::Null;
+    let mut max = Value::Null;
+    for bound in field.value.fields().ok_or_else(|| invalid(agg, field))? {
+        match bound.name.as_str() {
+            "min" => min = bound.value.to_value(),
+            "max" => max = bound.value.to_value(),
+            _ => return Err(unknown(agg, bound)),
+        }
+    }
+    Ok((min, max))
+}
+
+fn histogram(fields: &[&Field]) -> Result<AggKind, IndexError> {
+    let mut interval = 0.0;
+    let mut offset = 0.0;
+    let mut min_doc_count = 0;
+    let mut extended = None;
+    let mut keyed = false;
+    for field in fields {
+        match field.name.as_str() {
+            "interval" => {
+                interval = number("histogram", field)?;
+                if interval <= 0.0 {
+                    return Err(invalid("histogram", field));
+                }
+            }
+            "offset" => offset = number("histogram", field)?,
+            "min_doc_count" => min_doc_count = whole("histogram", field, 0)?,
+            "extended_bounds" => extended = Some(bounds("histogram", field)?),
+            "keyed" => keyed = flag("histogram", field)?,
+            _ => return Err(unknown("histogram", field)),
+        }
+    }
+    Ok(AggKind::Histogram {
+        interval,
+        offset,
+        min_doc_count,
+        bounds: extended,
+        keyed,
+    })
+}
+
+fn date_histogram(fields: &[&Field]) -> Result<AggKind, IndexError> {
+    let mut interval = None;
+    let mut min_doc_count = 0;
+    let mut extended = None;
+    let mut keyed = false;
+    for field in fields {
+        match field.name.as_str() {
+            "calendar_interval" => {
+                let unit = text("date_histogram", field)?;
+                interval = Some(Interval::Calendar(
+                    calendar(&unit).ok_or_else(|| invalid("date_histogram", field))?,
+                ));
+            }
+            "fixed_interval" => {
+                let span = text("date_histogram", field)?;
+                interval = Some(Interval::Fixed(
+                    fixed(&span).ok_or_else(|| invalid("date_histogram", field))?,
+                ));
+            }
+            "min_doc_count" => min_doc_count = whole("date_histogram", field, 0)?,
+            "extended_bounds" => extended = Some(bounds("date_histogram", field)?),
+            "keyed" => keyed = flag("date_histogram", field)?,
+            _ => return Err(unknown("date_histogram", field)),
+        }
+    }
+    Ok(AggKind::DateHistogram {
+        interval,
+        min_doc_count,
+        bounds: extended,
+        keyed,
+    })
+}
+
+fn calendar(unit: &str) -> Option<Calendar> {
+    Some(match unit {
+        "minute" | "1m" => Calendar::Minute,
+        "hour" | "1h" => Calendar::Hour,
+        "day" | "1d" => Calendar::Day,
+        "week" | "1w" => Calendar::Week,
+        "month" | "1M" => Calendar::Month,
+        "quarter" | "1q" => Calendar::Quarter,
+        "year" | "1y" => Calendar::Year,
+        _ => return None,
+    })
+}
+
+/// A fixed interval such as `12h` in milliseconds.
+fn fixed(span: &str) -> Option<i64> {
+    let digits = span.find(|c: char| !c.is_ascii_digit())?;
+    let (count, unit) = span.split_at(digits);
+    let unit = match unit {
+        "ms" => 1,
+        "s" => 1000,
+        "m" => 60_000,
+        "h" => 3_600_000,
+        "d" => 86_400_000,
+        _ => return None,
+    };
+    count
+        .parse::<i64>()
+        .ok()
+        .filter(|n| *n > 0)?
+        .checked_mul(unit)
+}
+
+fn range(fields: &[&Field]) -> Result<AggKind, IndexError> {
+    let mut ranges = Vec::new();
+    let mut keyed = false;
+    for field in fields {
+        match field.name.as_str() {
+            "ranges" => {
+                let Kind::Array(items) = &field.value.kind else {
+                    return Err(invalid("range", field));
+                };
+                for item in items {
+                    let mut spec = RangeSpec::default();
+                    for part in item.fields().ok_or_else(|| invalid("range", field))? {
+                        match part.name.as_str() {
+                            "key" => spec.key = Some(text("range", part)?),
+                            "from" => {
+                                spec.from = Some(part.value.to_value()).filter(|v| !v.is_null());
+                            }
+                            "to" => spec.to = Some(part.value.to_value()).filter(|v| !v.is_null()),
+                            _ => return Err(unknown("range", part)),
+                        }
+                    }
+                    ranges.push(spec);
+                }
+            }
+            "keyed" => keyed = flag("range", field)?,
+            _ => return Err(unknown("range", field)),
+        }
+    }
+    Ok(AggKind::Range { ranges, keyed })
+}
+
+#[cfg(test)]
+mod tests;

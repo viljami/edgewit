@@ -27,6 +27,10 @@ pub enum ErrorKind {
     QueryShardException,
     /// A search whose shards failed; its `cause` is the shard failure (ADR 0008).
     SearchPhaseExecutionException,
+    /// An aggregation that cannot run on a shard, such as an order on a missing aggregation (500, ADR 0009).
+    AggregationExecutionException,
+    /// An aggregation that cannot be built, such as a metric with nested aggregations (500, ADR 0009).
+    AggregationInitializationException,
     /// The catalog could not be committed to disk; OpenSearch reports `java.io.IOException` as `i_o_exception`.
     IoException,
 }
@@ -54,6 +58,8 @@ impl ErrorKind {
             Self::ParsingException => "parsing_exception",
             Self::QueryShardException => "query_shard_exception",
             Self::SearchPhaseExecutionException => "search_phase_execution_exception",
+            Self::AggregationExecutionException => "aggregation_execution_exception",
+            Self::AggregationInitializationException => "aggregation_initialization_exception",
         }
     }
 }

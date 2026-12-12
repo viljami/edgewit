@@ -8,6 +8,7 @@ use super::{
     source::SourceFilter,
 };
 use crate::{
+    aggs::{self, Agg},
     error::IndexError,
     json_tree::{self, Field, Kind, Node},
 };
@@ -28,6 +29,8 @@ pub struct SearchRequest {
     /// Count hits exactly up to this many; `None` leaves `hits.total` out.
     pub track_total_hits: Option<u64>,
     pub track_scores: bool,
+    /// `aggs` or `aggregations`; the last one given counts.
+    pub aggs: Option<Vec<Agg>>,
 }
 
 /// One `sort` entry as given: a field (or `_doc`, `_score`, `_index`), its order and where missing values go.
@@ -50,6 +53,7 @@ impl Default for SearchRequest {
             source: SourceFilter::default(),
             track_total_hits: Some(DEFAULT_TRACK_TOTAL_HITS),
             track_scores: false,
+            aggs: None,
         }
     }
 }
@@ -112,6 +116,7 @@ pub fn search(
                 };
             }
             "track_scores" => request.track_scores = matches!(field.value.kind, Kind::Bool(true)),
+            "aggs" | "aggregations" => request.aggs = Some(aggs::parse(field)?),
             "timeout" | "version" | "seq_no_primary_term" | "explain" => {}
             _ => return Err(unknown_key(field)),
         }

@@ -3,6 +3,8 @@
 //! Documented divergence (spec §1, ADR 0008): a body that is not JSON gets `json_parse_exception` with Edgewit's own
 //! wording; OpenSearch copies its JSON parser's message, which names Java internals.
 
+use std::fmt::Write;
+
 use edgewit_e2e::base_url;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -65,4 +67,50 @@ async fn search_sees_only_refreshed_documents() {
         (json!(0), json!(1))
     );
     delete_index_quietly(&index).await;
+}
+
+/// Aggregations over an index expression reduce every index's states, as OpenSearch reduces shards. Edgewit's
+/// `terms` counts are exact across indices, so `doc_count_error_upper_bound` stays 0 (ADR 0009).
+#[tokio::test]
+async fn aggregations_span_an_index_expression() {
+    let prefix = unique_name("search-aggs");
+    let mapping =
+        json!({"mappings": {"properties": {"k": {"type": "keyword"}, "n": {"type": "long"}}}});
+    for (suffix, docs) in [("a", [("x", 1), ("y", 2)]), ("b", [("x", 3), ("x", 4)])] {
+        let index = format!("{prefix}-{suffix}");
+        assert_eq!(
+            put_index(&index, Some(&mapping)).await.status(),
+            StatusCode::OK
+        );
+        let mut body = String::new();
+        for (k, n) in docs {
+            writeln!(body, "{{\"index\":{{}}}}\n{{\"k\":\"{k}\",\"n\":{n}}}").unwrap();
+        }
+        let (status, _) = send(Method::POST, &format!("/{index}/_bulk?refresh=true"), body).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+    let aggs = json!({"size": 0, "aggs": {
+        "k": {"terms": {"field": "k"}, "aggs": {"sum": {"sum": {"field": "n"}}}},
+        "p": {"percentiles": {"field": "n", "percents": [50]}}
+    }});
+
+    let (status, body) = send(
+        Method::POST,
+        &format!("/{prefix}-*/_search"),
+        aggs.to_string(),
+    )
+    .await;
+
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(
+        body["aggregations"]["k"]["buckets"],
+        json!([
+            {"key": "x", "doc_count": 3, "sum": {"value": 8.0}},
+            {"key": "y", "doc_count": 1, "sum": {"value": 2.0}}
+        ])
+    );
+    assert_eq!(body["aggregations"]["p"]["values"]["50.0"], 3.0);
+    for suffix in ["a", "b"] {
+        delete_index_quietly(&format!("{prefix}-{suffix}")).await;
+    }
 }

@@ -3,11 +3,13 @@
 /// Crate version, shared by the server binary.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+pub mod aggs;
 pub mod bulk;
 pub mod catalog;
 pub mod create_body;
 pub mod date_format;
 pub mod date_math;
+pub mod date_render;
 pub mod document;
 pub mod engine;
 pub mod error;

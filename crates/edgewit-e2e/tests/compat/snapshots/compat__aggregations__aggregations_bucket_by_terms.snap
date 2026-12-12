@@ -1,0 +1,643 @@
+---
+source: crates/edgewit-e2e/tests/compat/aggregations.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 3,
+              "key": "a"
+            },
+            {
+              "doc_count": 2,
+              "key": "b"
+            },
+            {
+              "doc_count": 1,
+              "key": "A"
+            },
+            {
+              "doc_count": 1,
+              "key": "c"
+            },
+            {
+              "doc_count": 1,
+              "key": "d"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"k\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 3,
+              "key": "a"
+            },
+            {
+              "doc_count": 2,
+              "key": "b"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 3
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"k\",\"size\":2}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": "A"
+            },
+            {
+              "doc_count": 3,
+              "key": "a"
+            },
+            {
+              "doc_count": 2,
+              "key": "b"
+            },
+            {
+              "doc_count": 1,
+              "key": "c"
+            },
+            {
+              "doc_count": 1,
+              "key": "d"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"k\",\"order\":{\"_key\":\"asc\"}}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": "A"
+            },
+            {
+              "doc_count": 1,
+              "key": "c"
+            },
+            {
+              "doc_count": 1,
+              "key": "d"
+            },
+            {
+              "doc_count": 2,
+              "key": "b"
+            },
+            {
+              "doc_count": 3,
+              "key": "a"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"k\",\"order\":{\"_count\":\"asc\"}}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 3,
+              "key": "a"
+            },
+            {
+              "doc_count": 2,
+              "key": "b"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"k\",\"min_doc_count\":2}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 3,
+              "key": "a"
+            },
+            {
+              "doc_count": 2,
+              "key": "b"
+            },
+            {
+              "doc_count": 2,
+              "key": "none"
+            },
+            {
+              "doc_count": 1,
+              "key": "A"
+            },
+            {
+              "doc_count": 1,
+              "key": "c"
+            },
+            {
+              "doc_count": 1,
+              "key": "d"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"k\",\"missing\":\"none\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 3,
+              "key": "y"
+            },
+            {
+              "doc_count": 2,
+              "key": "x"
+            },
+            {
+              "doc_count": 2,
+              "key": "z"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"tags\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 2,
+              "key": 7
+            },
+            {
+              "doc_count": 1,
+              "key": -4
+            },
+            {
+              "doc_count": 1,
+              "key": 1
+            },
+            {
+              "doc_count": 1,
+              "key": 2
+            },
+            {
+              "doc_count": 1,
+              "key": 3
+            },
+            {
+              "doc_count": 1,
+              "key": 5
+            },
+            {
+              "doc_count": 1,
+              "key": 6
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"n\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": -1.0
+            },
+            {
+              "doc_count": 1,
+              "key": 0.1
+            },
+            {
+              "doc_count": 1,
+              "key": 1.5
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 5
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"price\",\"size\":3}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": 0.10000000149011612
+            },
+            {
+              "doc_count": 1,
+              "key": 0.20000000298023224
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 2
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"ratio\",\"size\":2}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 3,
+              "key": 0,
+              "key_as_string": "false"
+            },
+            {
+              "doc_count": 3,
+              "key": 1,
+              "key_as_string": "true"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"flag\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": 1767225599999,
+              "key_as_string": "2025-12-31T23:59:59.999Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1767225600000,
+              "key_as_string": "2026-01-01T00:00:00.000Z"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 6
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"at\",\"size\":2}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 2,
+              "key": 1767225600000,
+              "key_as_string": "1767225600"
+            },
+            {
+              "doc_count": 1,
+              "key": 1767139200000,
+              "key_as_string": "1767139200"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 3
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"day\",\"size\":2}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"nope\"}}},\"size\":0}",
+    "status": 200
+  }
+]

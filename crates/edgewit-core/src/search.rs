@@ -25,7 +25,12 @@ use self::{
     request::{MAX_RESULT_WINDOW, SearchRequest, SortSpec},
     sort::{Key, SortField, SortKind, score_value},
 };
-use crate::{catalog::IndexMeta, error::IndexError, shard::Shard};
+use crate::{
+    aggs::{self, Reduction, state::State},
+    catalog::IndexMeta,
+    error::IndexError,
+    shard::Shard,
+};
 
 /// The index and shard a search runs on.
 pub type Target = (IndexMeta, Arc<Shard>);
@@ -38,6 +43,8 @@ pub struct SearchResult {
     pub max_score: Option<Value>,
     pub hits: Vec<Value>,
     pub shards: usize,
+    /// The `aggregations` object, when the request asked for any.
+    pub aggregations: Option<Map<String, Value>>,
 }
 
 /// Epoch milliseconds now, for date math.
@@ -100,6 +107,7 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
     let mut total = 0;
     let mut max_score = None;
     let mut fields = Vec::new();
+    let mut aggregated = request.aggs.as_deref().map(Reduction::new);
     for (target, (meta, shard)) in targets.iter().enumerate() {
         fields = SortField::resolve(&specs, &meta.mappings, &meta.name, &meta.uuid)
             .map_err(|err| err.on_shard(&meta.name))?;
@@ -110,8 +118,11 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
             now,
             target,
         };
-        let collected =
+        let (collected, shard_aggs) =
             collect_target(meta, shard, request, &plan).map_err(|err| err.on_shard(&meta.name))?;
+        if let (Some(reduction), Some((plans, states))) = (&mut aggregated, shard_aggs) {
+            reduction.add(plans, states);
+        }
         total += collected.total;
         max_score = match (max_score, collected.max_score) {
             (Some(a), Some(b)) => Some(f32::max(a, b)),
@@ -145,6 +156,7 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
         },
         hits: rendered,
         shards: targets.len(),
+        aggregations: aggregated.map(Reduction::finish),
     })
 }
 
@@ -157,13 +169,16 @@ struct Plan<'a> {
     target: usize,
 }
 
-/// One shard's matches: its count, best score and best hits.
+/// One shard's aggregation plans and states.
+type ShardAggs = (Vec<aggs::plan::Plan>, Vec<State>);
+
+/// One shard's matches: its count, best score and best hits, and its aggregations when the request has any.
 fn collect_target(
     meta: &IndexMeta,
     shard: &Shard,
     request: &SearchRequest,
     plan: &Plan<'_>,
-) -> Result<Collected, IndexError> {
+) -> Result<(Collected, Option<ShardAggs>), IndexError> {
     let after = match &request.search_after {
         Some(values) => Some(Arc::new(
             plan.fields
@@ -201,9 +216,16 @@ fn collect_target(
         target: plan.target,
         bases: Arc::new(bases),
     };
-    searcher
-        .search(&*query, &collector)
-        .map_err(|err| IndexError::from(std::io::Error::other(err)))
+    let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
+    let Some(aggs) = &request.aggs else {
+        return Ok((searcher.search(&*query, &collector).map_err(io)?, None));
+    };
+    let plans = aggs::plan::resolve(aggs, &meta.mappings)?;
+    let (collected, matching) = searcher
+        .search(&*query, &(collector, aggs::Matching))
+        .map_err(io)?;
+    let states = aggs::shard(aggs, &plans, &searcher, &matching).map_err(io)?;
+    Ok((collected, Some((plans, states))))
 }
 
 fn render_hit(

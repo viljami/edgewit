@@ -1,0 +1,42 @@
+use std::cmp::Ordering;
+
+use rstest::rstest;
+
+use super::*;
+
+#[rstest]
+#[case::small(42, 42.0)]
+#[case::epoch_millis(1_767_225_600_000, 1_767_225_600_000.0)]
+#[case::rounded(9_007_199_254_740_993, 9_007_199_254_740_992.0)]
+#[case::negative(-5_000_000_000, -5_000_000_000.0)]
+fn longs_widen_as_java_does(#[case] n: i64, #[case] expected: f64) {
+    assert_eq!(to_f64(n).to_bits(), expected.to_bits());
+}
+
+#[rstest]
+#[case::numbers(Key::Long(2), Key::Double(2.5), Ordering::Less)]
+#[case::bytes(Key::Text("A".into()), Key::Text("a".into()), Ordering::Less)]
+#[case::numbers_first(Key::Double(9.0), Key::Text("0".into()), Ordering::Less)]
+fn keys_order_numerically_then_by_bytes(
+    #[case] a: Key,
+    #[case] b: Key,
+    #[case] expected: Ordering,
+) {
+    assert_eq!(a.cmp(&b), expected);
+}
+
+#[test]
+fn missing_values_read_as_the_field_does() {
+    assert_eq!(
+        Typed::Bool.read(&serde_json::json!("true")),
+        Some(Val::Int(1))
+    );
+    assert_eq!(
+        Typed::Integer.read(&serde_json::json!(100)),
+        Some(Val::Int(100))
+    );
+    assert_eq!(
+        Typed::Date("strict_date_optional_time".into()).read(&serde_json::json!("1970-01-02")),
+        Some(Val::Int(86_400_000))
+    );
+}

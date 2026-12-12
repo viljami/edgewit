@@ -1,0 +1,313 @@
+//! What an aggregation has seen: running sums, digests, distinct values and buckets. Each shard fills its own
+//! states, and the response reduces them into fresh ones in shard order, as OpenSearch's coordinating node does, so
+//! sums and percentiles round as OpenSearch's.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use tantivy::DocId;
+
+use super::{
+    calendar,
+    plan::Plan,
+    request::{Agg, AggKind},
+    tdigest::{COMPRESSION, Digest},
+    values::{Key, Val, to_f64},
+};
+use crate::search::column::Columns;
+
+/// A sum with Kahan compensation, as OpenSearch's `CompensatedSum`.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Kahan {
+    pub value: f64,
+    delta: f64,
+}
+
+impl Kahan {
+    pub fn add(&mut self, x: f64) {
+        if !x.is_finite() {
+            self.value += x;
+        } else if self.value.is_finite() {
+            let corrected = x + self.delta;
+            let updated = self.value + corrected;
+            self.delta = corrected - (updated - self.value);
+            self.value = updated;
+        }
+    }
+}
+
+/// The state of one aggregation.
+#[derive(Debug, Clone)]
+pub enum State {
+    /// Every metric but percentiles and cardinality: values seen, their sum, minimum and maximum.
+    Stats {
+        count: u64,
+        sum: Kahan,
+        min: f64,
+        max: f64,
+    },
+    /// One digest per shard.
+    Percentiles(Vec<Digest>),
+    Cardinality(BTreeSet<Key>),
+    /// `terms`, `histogram` and `date_histogram`.
+    Buckets(BTreeMap<Key, Bucket>),
+    Ranges(Vec<Bucket>),
+}
+
+/// A bucket: its document count and the states of the aggregations nested in it.
+#[derive(Debug, Clone)]
+pub struct Bucket {
+    pub count: u64,
+    pub subs: Vec<State>,
+}
+
+impl Bucket {
+    fn new(aggs: &[Agg], shard: bool) -> Self {
+        Self {
+            count: 0,
+            subs: State::all(aggs, shard),
+        }
+    }
+}
+
+impl State {
+    /// Empty states for `aggs`: a shard's, which digests values, or a reduction's.
+    #[must_use]
+    pub fn all(aggs: &[Agg], shard: bool) -> Vec<Self> {
+        aggs.iter().map(|agg| Self::new(agg, shard)).collect()
+    }
+
+    fn new(agg: &Agg, shard: bool) -> Self {
+        match &agg.kind {
+            AggKind::Metric(_) => Self::Stats {
+                count: 0,
+                sum: Kahan::default(),
+                min: f64::INFINITY,
+                max: f64::NEG_INFINITY,
+            },
+            AggKind::Percentiles { .. } => Self::Percentiles(if shard {
+                vec![Digest::new(COMPRESSION)]
+            } else {
+                Vec::new()
+            }),
+            AggKind::Cardinality => Self::Cardinality(BTreeSet::new()),
+            AggKind::Terms { .. } | AggKind::Histogram { .. } | AggKind::DateHistogram { .. } => {
+                Self::Buckets(BTreeMap::new())
+            }
+            AggKind::Range { ranges, .. } => Self::Ranges(
+                ranges
+                    .iter()
+                    .map(|_| Bucket::new(&agg.subs, shard))
+                    .collect(),
+            ),
+        }
+    }
+
+    /// Adds `other`, a shard's state of the same aggregation, as OpenSearch's reduce does.
+    pub fn merge(&mut self, other: Self, agg: &Agg) {
+        match (self, other) {
+            (
+                Self::Stats {
+                    count,
+                    sum,
+                    min,
+                    max,
+                },
+                Self::Stats {
+                    count: n,
+                    sum: s,
+                    min: lo,
+                    max: hi,
+                },
+            ) => {
+                *count += n;
+                sum.add(s.value);
+                *min = min.min(lo);
+                *max = max.max(hi);
+            }
+            (Self::Percentiles(digests), Self::Percentiles(more)) => digests.extend(more),
+            (Self::Cardinality(keys), Self::Cardinality(more)) => keys.extend(more),
+            (Self::Buckets(buckets), Self::Buckets(more)) => {
+                for (key, bucket) in more {
+                    buckets
+                        .entry(key)
+                        .or_insert_with(|| Bucket::new(&agg.subs, false))
+                        .merge(bucket, agg);
+                }
+            }
+            (Self::Ranges(buckets), Self::Ranges(more)) => {
+                for (bucket, other) in buckets.iter_mut().zip(more) {
+                    bucket.merge(other, agg);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Bucket {
+    fn merge(&mut self, other: Self, agg: &Agg) {
+        self.count += other.count;
+        for ((state, other), sub) in self.subs.iter_mut().zip(other.subs).zip(&agg.subs) {
+            state.merge(other, sub);
+        }
+    }
+}
+
+/// Adds document `doc` of a segment, whose columns are `columns`, to the `states` of `aggs`.
+pub fn collect(
+    aggs: &[Agg],
+    plans: &[Plan],
+    states: &mut [State],
+    columns: &BTreeMap<String, Columns>,
+    doc: DocId,
+) {
+    for ((agg, plan), state) in aggs.iter().zip(plans).zip(states.iter_mut()) {
+        let mut values = columns
+            .get(&plan.path)
+            .map(|columns| plan.typed.values(columns, doc))
+            .unwrap_or_default();
+        if values.is_empty()
+            && let Some(missing) = &plan.missing
+        {
+            values.push(missing.clone());
+        }
+        collect_one(agg, plan, state, &values, columns, doc);
+    }
+}
+
+fn collect_one(
+    agg: &Agg,
+    plan: &Plan,
+    state: &mut State,
+    values: &[Val],
+    columns: &BTreeMap<String, Columns>,
+    doc: DocId,
+) {
+    match state {
+        State::Stats {
+            count,
+            sum,
+            min,
+            max,
+        } => {
+            for value in values {
+                *count += 1;
+                if let Some(x) = value.number() {
+                    sum.add(x);
+                    *min = min.min(x);
+                    *max = max.max(x);
+                }
+            }
+        }
+        State::Percentiles(digests) => {
+            if let Some(digest) = digests.last_mut() {
+                for x in values.iter().filter_map(Val::number) {
+                    digest.add(x, 1.0);
+                }
+            }
+        }
+        State::Cardinality(keys) => keys.extend(values.iter().map(Val::key)),
+        State::Buckets(buckets) => {
+            let mut keys: Vec<Key> = values
+                .iter()
+                .filter_map(|value| bucket_key(agg, value))
+                .collect();
+            keys.sort();
+            keys.dedup();
+            for key in keys {
+                let bucket = buckets
+                    .entry(key)
+                    .or_insert_with(|| Bucket::new(&agg.subs, true));
+                bucket.count += 1;
+                collect(&agg.subs, &plan.subs, &mut bucket.subs, columns, doc);
+            }
+        }
+        State::Ranges(buckets) => {
+            for (bucket, (from, to)) in buckets.iter_mut().zip(&plan.ranges) {
+                let inside = values
+                    .iter()
+                    .filter_map(Val::number)
+                    .any(|x| from.is_none_or(|from| x >= from) && to.is_none_or(|to| x < to));
+                if inside {
+                    bucket.count += 1;
+                    collect(&agg.subs, &plan.subs, &mut bucket.subs, columns, doc);
+                }
+            }
+        }
+    }
+}
+
+/// The bucket a value falls in.
+fn bucket_key(agg: &Agg, value: &Val) -> Option<Key> {
+    match &agg.kind {
+        AggKind::Histogram {
+            interval, offset, ..
+        } => {
+            let x = value.number()?;
+            Some(Key::Double(
+                ((x - offset) / interval).floor() * interval + offset,
+            ))
+        }
+        AggKind::DateHistogram {
+            interval: Some(interval),
+            ..
+        } => {
+            let millis = match value {
+                Val::Int(n) => *n,
+                Val::Float(f) => super::values::to_i64(*f),
+                Val::Text(_) => return None,
+            };
+            Some(Key::Long(calendar::round(*interval, millis)))
+        }
+        _ => Some(value.key()),
+    }
+}
+
+/// A metric's value for ordering buckets: `name` or `name.stat` of a nested aggregation; `NaN` when it has none.
+#[must_use]
+pub fn metric_value(aggs: &[Agg], states: &[State], path: &str) -> f64 {
+    let (name, stat) = path.split_once('.').unwrap_or((path, ""));
+    let Some(index) = aggs.iter().position(|agg| agg.name == name) else {
+        return f64::NAN;
+    };
+    match (&aggs[index].kind, &states[index]) {
+        (
+            AggKind::Metric(metric),
+            State::Stats {
+                count,
+                sum,
+                min,
+                max,
+            },
+        ) => {
+            let stat = if stat.is_empty() {
+                super::render::metric_stat(*metric)
+            } else {
+                stat
+            };
+            match stat {
+                "count" => to_f64(i64::try_from(*count).unwrap_or(i64::MAX)),
+                "sum" => sum.value,
+                "min" if *count > 0 => *min,
+                "max" if *count > 0 => *max,
+                "avg" if *count > 0 => {
+                    sum.value / to_f64(i64::try_from(*count).unwrap_or(i64::MAX))
+                }
+                _ => f64::NAN,
+            }
+        }
+        (AggKind::Cardinality, State::Cardinality(keys)) => {
+            to_f64(i64::try_from(keys.len()).unwrap_or(i64::MAX))
+        }
+        _ => f64::NAN,
+    }
+}
+
+/// An empty bucket for the gaps of a histogram.
+#[must_use]
+pub fn empty(aggs: &[Agg]) -> Bucket {
+    Bucket::new(aggs, false)
+}
+
+#[cfg(test)]
+mod tests;

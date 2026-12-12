@@ -1,0 +1,473 @@
+---
+source: crates/edgewit-e2e/tests/compat/aggregations.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "avg": {
+          "value": 3.375
+        },
+        "count": {
+          "value": 8
+        },
+        "max": {
+          "value": 7.0
+        },
+        "min": {
+          "value": -4.0
+        },
+        "stats": {
+          "avg": 3.375,
+          "count": 8,
+          "max": 7.0,
+          "min": -4.0,
+          "sum": 27.0
+        },
+        "sum": {
+          "value": 27.0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"avg\":{\"avg\":{\"field\":\"n\"}},\"count\":{\"value_count\":{\"field\":\"n\"}},\"max\":{\"max\":{\"field\":\"n\"}},\"min\":{\"min\":{\"field\":\"n\"}},\"stats\":{\"stats\":{\"field\":\"n\"}},\"sum\":{\"sum\":{\"field\":\"n\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "avg": {
+          "value": 12.4
+        },
+        "count": {
+          "value": 5
+        },
+        "max": {
+          "value": 30.0
+        },
+        "min": {
+          "value": -5.0
+        },
+        "stats": {
+          "avg": 12.4,
+          "count": 5,
+          "max": 30.0,
+          "min": -5.0,
+          "sum": 62.0
+        },
+        "sum": {
+          "value": 62.0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"avg\":{\"avg\":{\"field\":\"i\"}},\"count\":{\"value_count\":{\"field\":\"i\"}},\"max\":{\"max\":{\"field\":\"i\"}},\"min\":{\"min\":{\"field\":\"i\"}},\"stats\":{\"stats\":{\"field\":\"i\"}},\"sum\":{\"sum\":{\"field\":\"i\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "avg": {
+          "value": 15.45625
+        },
+        "count": {
+          "value": 8
+        },
+        "max": {
+          "value": 100.0
+        },
+        "min": {
+          "value": -1.0
+        },
+        "stats": {
+          "avg": 15.45625,
+          "count": 8,
+          "max": 100.0,
+          "min": -1.0,
+          "sum": 123.65
+        },
+        "sum": {
+          "value": 123.65
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"avg\":{\"avg\":{\"field\":\"price\"}},\"count\":{\"value_count\":{\"field\":\"price\"}},\"max\":{\"max\":{\"field\":\"price\"}},\"min\":{\"min\":{\"field\":\"price\"}},\"stats\":{\"stats\":{\"field\":\"price\"}},\"sum\":{\"sum\":{\"field\":\"price\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "avg": {
+          "value": 1.012500001117587
+        },
+        "count": {
+          "value": 4
+        },
+        "max": {
+          "value": 2.25
+        },
+        "min": {
+          "value": 0.10000000149011612
+        },
+        "stats": {
+          "avg": 1.012500001117587,
+          "count": 4,
+          "max": 2.25,
+          "min": 0.10000000149011612,
+          "sum": 4.050000004470348
+        },
+        "sum": {
+          "value": 4.050000004470348
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"avg\":{\"avg\":{\"field\":\"ratio\"}},\"count\":{\"value_count\":{\"field\":\"ratio\"}},\"max\":{\"max\":{\"field\":\"ratio\"}},\"min\":{\"min\":{\"field\":\"ratio\"}},\"stats\":{\"stats\":{\"field\":\"ratio\"}},\"sum\":{\"sum\":{\"field\":\"ratio\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "avg": {
+          "value": 1768417424999.875,
+          "value_as_string": "2026-01-14T19:03:44.999Z"
+        },
+        "count": {
+          "value": 8
+        },
+        "max": {
+          "value": 1772323200000.0,
+          "value_as_string": "2026-03-01T00:00:00.000Z"
+        },
+        "min": {
+          "value": 1767225599999.0,
+          "value_as_string": "2025-12-31T23:59:59.999Z"
+        },
+        "stats": {
+          "avg": 1768417424999.875,
+          "avg_as_string": "2026-01-14T19:03:44.999Z",
+          "count": 8,
+          "max": 1772323200000.0,
+          "max_as_string": "2026-03-01T00:00:00.000Z",
+          "min": 1767225599999.0,
+          "min_as_string": "2025-12-31T23:59:59.999Z",
+          "sum": 14147339399999.0,
+          "sum_as_string": "2418-04-24T08:29:59.999Z"
+        },
+        "sum": {
+          "value": 14147339399999.0,
+          "value_as_string": "2418-04-24T08:29:59.999Z"
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"avg\":{\"avg\":{\"field\":\"at\"}},\"count\":{\"value_count\":{\"field\":\"at\"}},\"max\":{\"max\":{\"field\":\"at\"}},\"min\":{\"min\":{\"field\":\"at\"}},\"stats\":{\"stats\":{\"field\":\"at\"}},\"sum\":{\"sum\":{\"field\":\"at\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "avg": {
+          "value": 1768737600000.0,
+          "value_as_string": "1768737600"
+        },
+        "count": {
+          "value": 6
+        },
+        "max": {
+          "value": 1772323200000.0,
+          "value_as_string": "1772323200"
+        },
+        "min": {
+          "value": 1767139200000.0,
+          "value_as_string": "1767139200"
+        },
+        "stats": {
+          "avg": 1768737600000.0,
+          "avg_as_string": "1768737600",
+          "count": 6,
+          "max": 1772323200000.0,
+          "max_as_string": "1772323200",
+          "min": 1767139200000.0,
+          "min_as_string": "1767139200",
+          "sum": 10612425600000.0,
+          "sum_as_string": "10612425600"
+        },
+        "sum": {
+          "value": 10612425600000.0,
+          "value_as_string": "10612425600"
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"avg\":{\"avg\":{\"field\":\"day\"}},\"count\":{\"value_count\":{\"field\":\"day\"}},\"max\":{\"max\":{\"field\":\"day\"}},\"min\":{\"min\":{\"field\":\"day\"}},\"stats\":{\"stats\":{\"field\":\"day\"}},\"sum\":{\"sum\":{\"field\":\"day\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "avg": {
+          "value": 0.5,
+          "value_as_string": "true"
+        },
+        "count": {
+          "value": 6
+        },
+        "max": {
+          "value": 1.0,
+          "value_as_string": "true"
+        },
+        "min": {
+          "value": 0.0,
+          "value_as_string": "false"
+        },
+        "stats": {
+          "avg": 0.5,
+          "avg_as_string": true,
+          "count": 6,
+          "max": 1.0,
+          "max_as_string": true,
+          "min": 0.0,
+          "min_as_string": false,
+          "sum": 3.0,
+          "sum_as_string": true
+        },
+        "sum": {
+          "value": 3.0,
+          "value_as_string": "true"
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"avg\":{\"avg\":{\"field\":\"flag\"}},\"count\":{\"value_count\":{\"field\":\"flag\"}},\"max\":{\"max\":{\"field\":\"flag\"}},\"min\":{\"min\":{\"field\":\"flag\"}},\"stats\":{\"stats\":{\"field\":\"flag\"}},\"sum\":{\"sum\":{\"field\":\"flag\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "count": {
+          "value": 8
+        },
+        "missing": {
+          "value": 562.0
+        },
+        "tags": {
+          "value": 7
+        },
+        "unmapped": {
+          "value": null
+        },
+        "unmapped_stats": {
+          "avg": null,
+          "count": 0,
+          "max": null,
+          "min": null,
+          "sum": 0.0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"count\":{\"value_count\":{\"field\":\"k\"}},\"missing\":{\"sum\":{\"field\":\"i\",\"missing\":100}},\"tags\":{\"value_count\":{\"field\":\"tags\"}},\"unmapped\":{\"avg\":{\"field\":\"nope\"}},\"unmapped_stats\":{\"stats\":{\"field\":\"nope\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "avg": {
+          "value": null
+        },
+        "card": {
+          "value": 0
+        },
+        "count": {
+          "value": 0
+        },
+        "max": {
+          "value": null
+        },
+        "min": {
+          "value": null
+        },
+        "pct": {
+          "values": {
+            "1.0": null,
+            "25.0": null,
+            "5.0": null,
+            "50.0": null,
+            "75.0": null,
+            "95.0": null,
+            "99.0": null
+          }
+        },
+        "stats": {
+          "avg": null,
+          "count": 0,
+          "max": null,
+          "min": null,
+          "sum": 0.0
+        },
+        "sum": {
+          "value": 0.0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"avg\":{\"avg\":{\"field\":\"n\"}},\"card\":{\"cardinality\":{\"field\":\"n\"}},\"count\":{\"value_count\":{\"field\":\"n\"}},\"max\":{\"max\":{\"field\":\"at\"}},\"min\":{\"min\":{\"field\":\"n\"}},\"pct\":{\"percentiles\":{\"field\":\"n\"}},\"stats\":{\"stats\":{\"field\":\"n\"}},\"sum\":{\"sum\":{\"field\":\"n\"}}},\"query\":{\"term\":{\"k\":\"zzz\"}},\"size\":0}",
+    "status": 200
+  }
+]

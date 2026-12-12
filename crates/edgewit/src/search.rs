@@ -184,6 +184,7 @@ async fn run_search(engine: Arc<Engine>, request: Request) -> Result<Response, R
     let parsed =
         search::request::search(body.as_ref(), from, size).map_err(OpenSearchError::from)?;
     let index = request.index;
+    let hits_wanted = parsed.size;
     let result = blocking(move || {
         let targets = engine.targets(&index)?;
         search::search(&targets, &parsed)
@@ -199,12 +200,19 @@ async fn run_search(engine: Arc<Engine>, request: Request) -> Result<Response, R
     hits.insert("max_score".into(), result.max_score.unwrap_or(Value::Null));
     hits.insert("hits".into(), Value::Array(result.hits));
     let took = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-    let body = json!({
+    let mut body = json!({
         "took": took,
         "timed_out": false,
         "_shards": shards(result.shards),
         "hits": hits,
     });
+    if let Some(aggregations) = result.aggregations {
+        // OpenSearch's query phase stops collecting hits early when it needs none, and says so.
+        if hits_wanted == 0 {
+            body["terminated_early"] = Value::Bool(true);
+        }
+        body["aggregations"] = Value::Object(aggregations);
+    }
     Ok(render::json(&body, pretty))
 }
 

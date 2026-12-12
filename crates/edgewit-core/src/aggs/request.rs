@@ -1,0 +1,232 @@
+//! The `aggs` (or `aggregations`) of a search body (spec §5 v1 list), with OpenSearch's parse errors and positions.
+//! What a field means for an aggregation is decided per shard (`resolve`).
+//! <https://docs.opensearch.org/3.10/aggregations/>
+
+use serde_json::Value;
+
+use super::body;
+use crate::{
+    error::{ErrorKind, IndexError},
+    json_tree::{Field, Kind},
+};
+
+/// One named aggregation and the aggregations nested in its buckets.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Agg {
+    pub name: String,
+    pub kind: AggKind,
+    pub source: Source,
+    pub subs: Vec<Agg>,
+}
+
+/// Single-value and `stats` metrics, which keep a count, a sum, a minimum and a maximum.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Metric {
+    Avg,
+    Min,
+    Max,
+    Sum,
+    Stats,
+    ValueCount,
+}
+
+impl Metric {
+    pub(crate) fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "avg" => Self::Avg,
+            "min" => Self::Min,
+            "max" => Self::Max,
+            "sum" => Self::Sum,
+            "stats" => Self::Stats,
+            "value_count" => Self::ValueCount,
+            _ => return None,
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum AggKind {
+    Metric(Metric),
+    Percentiles {
+        percents: Vec<f64>,
+        keyed: bool,
+    },
+    Cardinality,
+    Terms {
+        size: usize,
+        min_doc_count: u64,
+        order: Vec<Order>,
+    },
+    Histogram {
+        interval: f64,
+        offset: f64,
+        min_doc_count: u64,
+        bounds: Option<(Value, Value)>,
+        keyed: bool,
+    },
+    DateHistogram {
+        interval: Option<Interval>,
+        min_doc_count: u64,
+        bounds: Option<(Value, Value)>,
+        keyed: bool,
+    },
+    Range {
+        ranges: Vec<RangeSpec>,
+        keyed: bool,
+    },
+}
+
+impl AggKind {
+    /// The type name as the request spells it.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Metric(Metric::Avg) => "avg",
+            Self::Metric(Metric::Min) => "min",
+            Self::Metric(Metric::Max) => "max",
+            Self::Metric(Metric::Sum) => "sum",
+            Self::Metric(Metric::Stats) => "stats",
+            Self::Metric(Metric::ValueCount) => "value_count",
+            Self::Percentiles { .. } => "percentiles",
+            Self::Cardinality => "cardinality",
+            Self::Terms { .. } => "terms",
+            Self::Histogram { .. } => "histogram",
+            Self::DateHistogram { .. } => "date_histogram",
+            Self::Range { .. } => "range",
+        }
+    }
+
+    /// Whether the aggregation has buckets, and so may nest others.
+    #[must_use]
+    pub fn has_buckets(&self) -> bool {
+        matches!(
+            self,
+            Self::Terms { .. }
+                | Self::Histogram { .. }
+                | Self::DateHistogram { .. }
+                | Self::Range { .. }
+        )
+    }
+}
+
+/// Where an aggregation reads its values: a field, a value for documents without one, and a date `format`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Source {
+    pub field: Option<String>,
+    pub missing: Option<Value>,
+    pub format: Option<String>,
+}
+
+/// A bucket order: by key, by document count, or by a metric of a nested aggregation (`name` or `name.stat`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Order {
+    Key { ascending: bool },
+    Count { ascending: bool },
+    Metric { path: String, ascending: bool },
+}
+
+/// A `date_histogram` interval: a calendar unit, or a fixed number of milliseconds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Interval {
+    Calendar(Calendar),
+    Fixed(i64),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Calendar {
+    Minute,
+    Hour,
+    Day,
+    Week,
+    Month,
+    Quarter,
+    Year,
+}
+
+/// One `range` entry; `from` is inclusive, `to` exclusive.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct RangeSpec {
+    pub key: Option<String>,
+    pub from: Option<Value>,
+    pub to: Option<Value>,
+}
+
+/// The aggregations of `field`, the `aggs` (or `aggregations`) of a search body.
+///
+/// # Errors
+///
+/// OpenSearch's `parsing_exception`, `x_content_parse_exception`, `illegal_argument_exception` and
+/// `aggregation_initialization_exception` (a metric with nested aggregations).
+pub fn parse(field: &Field) -> Result<Vec<Agg>, IndexError> {
+    let Kind::Object(entries) = &field.value.kind else {
+        return Err(IndexError::parsing(
+            format!(
+                "Unknown key for a {} in [{}].",
+                field.value.token(),
+                field.name
+            ),
+            field.value.pos,
+        ));
+    };
+    entries.iter().map(entry_agg).collect()
+}
+
+fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
+    let Kind::Object(parts) = &entry.value.kind else {
+        return Err(IndexError::parsing(
+            format!(
+                "Expected [START_OBJECT] under [{}], but got a [{}] in [{}]",
+                entry.name,
+                entry.value.token(),
+                entry.name
+            ),
+            entry.value.pos,
+        ));
+    };
+    let mut typed: Option<(&str, AggKind, Source)> = None;
+    let mut subs = Vec::new();
+    for part in parts {
+        match part.name.as_str() {
+            "aggs" | "aggregations" => subs = parse(part)?,
+            "meta" => {}
+            name => {
+                if let Some((first, _, _)) = &typed {
+                    return Err(IndexError::parsing(
+                        format!(
+                            "Found two aggregation type definitions in [{}]: [{first}] and [{name}]",
+                            entry.name
+                        ),
+                        part.value.pos,
+                    ));
+                }
+                let (kind, source) = body::body(name, &part.value)?;
+                typed = Some((name, kind, source));
+            }
+        }
+    }
+    let Some((_, kind, source)) = typed else {
+        return Err(IndexError::parsing(
+            format!("Missing definition for aggregation [{}]", entry.name),
+            entry.value.pos,
+        ));
+    };
+    if !kind.has_buckets() && !subs.is_empty() {
+        return Err(IndexError::of(
+            ErrorKind::AggregationInitializationException,
+            format!(
+                "Aggregator [{}] of type [{}] cannot accept sub-aggregations",
+                entry.name,
+                kind.name()
+            ),
+        ));
+    }
+    Ok(Agg {
+        name: entry.name.clone(),
+        kind,
+        source,
+        subs,
+    })
+}
+
+#[cfg(test)]
+mod tests;

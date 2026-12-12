@@ -1,0 +1,966 @@
+---
+source: crates/edgewit-e2e/tests/compat/aggregations.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "col": 22,
+        "line": 1,
+        "reason": "Unknown aggregation type [nope]",
+        "root_cause": [
+          {
+            "col": 22,
+            "line": 1,
+            "reason": "Unknown aggregation type [nope]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"nope\":{\"field\":\"n\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Required one of fields [field, script], but none were specified. ",
+        "root_cause": [
+          {
+            "reason": "Required one of fields [field, script], but none were specified. ",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"avg\":{}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:34] [avg] unknown field [x]",
+        "root_cause": [
+          {
+            "reason": "[1:34] [avg] unknown field [x]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"avg\":{\"field\":\"n\",\"x\":1}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Field [k] of type [keyword] is not supported for aggregation [avg]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Field [k] of type [keyword] is not supported for aggregation [avg]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"avg\":{\"field\":\"k\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Field [tags] of type [keyword] is not supported for aggregation [sum]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Field [tags] of type [keyword] is not supported for aggregation [sum]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"sum\":{\"field\":\"tags\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "interval must be positive, got: 0.0",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "interval must be positive, got: 0.0",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"histogram\":{\"field\":\"n\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:51] [histogram] failed to parse field [interval]",
+        "root_cause": [
+          {
+            "reason": "[1:51] [histogram] failed to parse field [interval]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"histogram\":{\"field\":\"n\",\"interval\":0}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Field [k] of type [keyword] is not supported for aggregation [histogram]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Field [k] of type [keyword] is not supported for aggregation [histogram]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"histogram\":{\"field\":\"k\",\"interval\":1}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Invalid interval specified, must be non-null and non-empty",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Invalid interval specified, must be non-null and non-empty",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"date_histogram\":{\"field\":\"at\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:66] [date_histogram] failed to parse field [calendar_interval]",
+        "root_cause": [
+          {
+            "reason": "[1:66] [date_histogram] failed to parse field [calendar_interval]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"date_histogram\":{\"field\":\"at\",\"calendar_interval\":\"3d\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:63] [date_histogram] failed to parse field [fixed_interval]",
+        "root_cause": [
+          {
+            "reason": "[1:63] [date_histogram] failed to parse field [fixed_interval]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"date_histogram\":{\"field\":\"at\",\"fixed_interval\":\"1M\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "a": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": -86400000
+            },
+            {
+              "doc_count": 7,
+              "key": 0
+            }
+          ]
+        }
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "day": 1767225600,
+              "flag": true,
+              "i": 10,
+              "k": "a",
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-01T13:30:00Z",
+              "day": 1767225600,
+              "flag": false,
+              "i": 20,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "ratio": 0.2,
+              "tags": [
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-03T08:00:00Z",
+              "day": 1767398400,
+              "flag": true,
+              "i": 30,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            }
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "day": 1767139200,
+              "k": "c",
+              "n": -4,
+              "price": 7.25,
+              "tags": []
+            }
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "flag": false,
+              "i": -5,
+              "k": "b",
+              "n": 5,
+              "price": 0.1,
+              "tags": [
+                "z",
+                "x"
+              ]
+            }
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6,
+              "price": 100
+            }
+          },
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-02-15T12:00:00Z",
+              "day": 1771113600,
+              "k": "A",
+              "price": -1,
+              "tags": "z"
+            }
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-03-01T00:00:00Z",
+              "day": 1772323200,
+              "flag": true,
+              "i": 7,
+              "k": "a",
+              "n": 7,
+              "ratio": 2.25
+            }
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-02T23:00:00Z",
+              "flag": false,
+              "k": "d",
+              "n": 7,
+              "price": 3.3,
+              "tags": [
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "10",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {}
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"date_histogram\":{\"field\":\"n\",\"calendar_interval\":\"day\"}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "No [ranges] specified for the [a] aggregation",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "No [ranges] specified for the [a] aggregation",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"range\":{\"field\":\"n\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:43] [terms] failed to parse field [size]",
+        "root_cause": [
+          {
+            "reason": "[1:43] [terms] failed to parse field [size]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"terms\":{\"field\":\"k\",\"size\":0}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Invalid aggregation order path [nope]. The provided aggregation [nope] either does not exist, or is a pipeline aggregation and cannot be used to sort the buckets.",
+              "type": "aggregation_execution_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Invalid aggregation order path [nope]. The provided aggregation [nope] either does not exist, or is a pipeline aggregation and cannot be used to sort the buckets.",
+            "type": "aggregation_execution_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 500
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"terms\":{\"field\":\"k\",\"order\":{\"nope\":\"asc\"}}}}}",
+    "status": 500
+  },
+  {
+    "body": {
+      "error": {
+        "col": 41,
+        "line": 1,
+        "reason": "Found two aggregation type definitions in [a]: [avg] and [max]",
+        "root_cause": [
+          {
+            "col": 41,
+            "line": 1,
+            "reason": "Found two aggregation type definitions in [a]: [avg] and [max]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"avg\":{\"field\":\"n\"},\"max\":{\"field\":\"n\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Aggregator [a] of type [avg] cannot accept sub-aggregations",
+        "root_cause": [
+          {
+            "reason": "Aggregator [a] of type [avg] cannot accept sub-aggregations",
+            "type": "aggregation_initialization_exception"
+          }
+        ],
+        "type": "aggregation_initialization_exception"
+      },
+      "status": 500
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"avg\":{\"field\":\"n\"},\"aggs\":{\"b\":{\"max\":{\"field\":\"n\"}}}}}}",
+    "status": 500
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "a b": {
+          "value": 3.375
+        }
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "day": 1767225600,
+              "flag": true,
+              "i": 10,
+              "k": "a",
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-01T13:30:00Z",
+              "day": 1767225600,
+              "flag": false,
+              "i": 20,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "ratio": 0.2,
+              "tags": [
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-03T08:00:00Z",
+              "day": 1767398400,
+              "flag": true,
+              "i": 30,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            }
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "day": 1767139200,
+              "k": "c",
+              "n": -4,
+              "price": 7.25,
+              "tags": []
+            }
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "flag": false,
+              "i": -5,
+              "k": "b",
+              "n": 5,
+              "price": 0.1,
+              "tags": [
+                "z",
+                "x"
+              ]
+            }
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6,
+              "price": 100
+            }
+          },
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-02-15T12:00:00Z",
+              "day": 1771113600,
+              "k": "A",
+              "price": -1,
+              "tags": "z"
+            }
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-03-01T00:00:00Z",
+              "day": 1772323200,
+              "flag": true,
+              "i": 7,
+              "k": "a",
+              "n": 7,
+              "ratio": 2.25
+            }
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-02T23:00:00Z",
+              "flag": false,
+              "k": "d",
+              "n": 7,
+              "price": 3.3,
+              "tags": [
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "10",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {}
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a b\":{\"avg\":{\"field\":\"n\"}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to build [percentiles] after last required field arrived",
+        "root_cause": [
+          {
+            "reason": "Failed to build [percentiles] after last required field arrived",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"percentiles\":{\"field\":\"n\",\"percents\":[101]}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "b": {
+          "buckets": [
+            {
+              "doc_count": 3,
+              "key": "a"
+            },
+            {
+              "doc_count": 2,
+              "key": "b"
+            },
+            {
+              "doc_count": 1,
+              "key": "A"
+            },
+            {
+              "doc_count": 1,
+              "key": "c"
+            },
+            {
+              "doc_count": 1,
+              "key": "d"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-01T00:00:00Z",
+              "day": 1767225600,
+              "flag": true,
+              "i": 10,
+              "k": "a",
+              "n": 1,
+              "price": 1.5,
+              "ratio": 0.1,
+              "tags": [
+                "x",
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-01T13:30:00Z",
+              "day": 1767225600,
+              "flag": false,
+              "i": 20,
+              "k": "b",
+              "n": 2,
+              "price": 2.5,
+              "ratio": 0.2,
+              "tags": [
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-03T08:00:00Z",
+              "day": 1767398400,
+              "flag": true,
+              "i": 30,
+              "k": "a",
+              "n": 3,
+              "price": 10,
+              "ratio": 1.5
+            }
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2025-12-31T23:59:59.999Z",
+              "day": 1767139200,
+              "k": "c",
+              "n": -4,
+              "price": 7.25,
+              "tags": []
+            }
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "flag": false,
+              "i": -5,
+              "k": "b",
+              "n": 5,
+              "price": 0.1,
+              "tags": [
+                "z",
+                "x"
+              ]
+            }
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": 1767312000000,
+              "n": 6,
+              "price": 100
+            }
+          },
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-02-15T12:00:00Z",
+              "day": 1771113600,
+              "k": "A",
+              "price": -1,
+              "tags": "z"
+            }
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-03-01T00:00:00Z",
+              "day": 1772323200,
+              "flag": true,
+              "i": 7,
+              "k": "a",
+              "n": 7,
+              "ratio": 2.25
+            }
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "2026-01-02T23:00:00Z",
+              "flag": false,
+              "k": "d",
+              "n": 7,
+              "price": 3.3,
+              "tags": [
+                "y"
+              ]
+            }
+          },
+          {
+            "_id": "10",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {}
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"terms\":{\"field\":\"k\"}}},\"aggregations\":{\"b\":{\"terms\":{\"field\":\"k\"}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "col": 9,
+        "line": 1,
+        "reason": "Unknown key for a START_ARRAY in [aggs].",
+        "root_cause": [
+          {
+            "col": 9,
+            "line": 1,
+            "reason": "Unknown key for a START_ARRAY in [aggs].",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":[]}",
+    "status": 400
+  }
+]

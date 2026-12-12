@@ -1,0 +1,226 @@
+---
+source: crates/edgewit-e2e/tests/compat/aggregations.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "p": {
+          "values": {
+            "1.0": -4.0,
+            "25.0": 2.0,
+            "5.0": -4.0,
+            "50.0": 5.0,
+            "75.0": 7.0,
+            "95.0": 7.0,
+            "99.0": 7.0
+          }
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"p\":{\"percentiles\":{\"field\":\"n\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "p": {
+          "values": {
+            "10.0": -1.0,
+            "50.0": 3.3,
+            "99.9": 100.0
+          }
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"p\":{\"percentiles\":{\"field\":\"price\",\"percents\":[10,50,99.9]}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "p": {
+          "values": [
+            {
+              "key": 50.0,
+              "value": 3.3
+            }
+          ]
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"p\":{\"percentiles\":{\"field\":\"price\",\"keyed\":false,\"percents\":[50]}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "p": {
+          "values": {
+            "50.0": 1767394800000.0,
+            "50.0_as_string": "2026-01-02T23:00:00.000Z"
+          }
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"p\":{\"percentiles\":{\"field\":\"at\",\"percents\":[50]}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "p": {
+          "values": {
+            "1.0": 0.10000000149011612,
+            "25.0": 0.20000000298023224,
+            "5.0": 0.10000000149011612,
+            "50.0": 1.5,
+            "75.0": 2.25,
+            "95.0": 2.25,
+            "99.0": 2.25
+          }
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"p\":{\"percentiles\":{\"field\":\"ratio\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "at": {
+          "value": 8
+        },
+        "flag": {
+          "value": 2
+        },
+        "k": {
+          "value": 5
+        },
+        "n": {
+          "value": 7
+        },
+        "nope": {
+          "value": 0
+        },
+        "price": {
+          "value": 8
+        },
+        "tags": {
+          "value": 3
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"at\":{\"cardinality\":{\"field\":\"at\"}},\"flag\":{\"cardinality\":{\"field\":\"flag\"}},\"k\":{\"cardinality\":{\"field\":\"k\"}},\"n\":{\"cardinality\":{\"field\":\"n\"}},\"nope\":{\"cardinality\":{\"field\":\"nope\"}},\"price\":{\"cardinality\":{\"field\":\"price\"}},\"tags\":{\"cardinality\":{\"field\":\"tags\"}}},\"size\":0}",
+    "status": 200
+  }
+]

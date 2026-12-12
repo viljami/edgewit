@@ -1,0 +1,1021 @@
+---
+source: crates/edgewit-e2e/tests/compat/aggregations.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "d": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": 1767139200000,
+              "key_as_string": "2025-12-31T00:00:00.000Z"
+            },
+            {
+              "doc_count": 2,
+              "key": 1767225600000,
+              "key_as_string": "2026-01-01T00:00:00.000Z"
+            },
+            {
+              "doc_count": 2,
+              "key": 1767312000000,
+              "key_as_string": "2026-01-02T00:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1767398400000,
+              "key_as_string": "2026-01-03T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1767484800000,
+              "key_as_string": "2026-01-04T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1767571200000,
+              "key_as_string": "2026-01-05T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1767657600000,
+              "key_as_string": "2026-01-06T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1767744000000,
+              "key_as_string": "2026-01-07T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1767830400000,
+              "key_as_string": "2026-01-08T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1767916800000,
+              "key_as_string": "2026-01-09T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768003200000,
+              "key_as_string": "2026-01-10T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768089600000,
+              "key_as_string": "2026-01-11T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768176000000,
+              "key_as_string": "2026-01-12T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768262400000,
+              "key_as_string": "2026-01-13T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768348800000,
+              "key_as_string": "2026-01-14T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768435200000,
+              "key_as_string": "2026-01-15T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768521600000,
+              "key_as_string": "2026-01-16T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768608000000,
+              "key_as_string": "2026-01-17T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768694400000,
+              "key_as_string": "2026-01-18T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768780800000,
+              "key_as_string": "2026-01-19T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768867200000,
+              "key_as_string": "2026-01-20T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768953600000,
+              "key_as_string": "2026-01-21T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769040000000,
+              "key_as_string": "2026-01-22T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769126400000,
+              "key_as_string": "2026-01-23T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769212800000,
+              "key_as_string": "2026-01-24T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769299200000,
+              "key_as_string": "2026-01-25T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769385600000,
+              "key_as_string": "2026-01-26T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769472000000,
+              "key_as_string": "2026-01-27T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769558400000,
+              "key_as_string": "2026-01-28T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769644800000,
+              "key_as_string": "2026-01-29T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769731200000,
+              "key_as_string": "2026-01-30T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769817600000,
+              "key_as_string": "2026-01-31T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769904000000,
+              "key_as_string": "2026-02-01T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769990400000,
+              "key_as_string": "2026-02-02T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770076800000,
+              "key_as_string": "2026-02-03T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770163200000,
+              "key_as_string": "2026-02-04T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770249600000,
+              "key_as_string": "2026-02-05T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770336000000,
+              "key_as_string": "2026-02-06T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770422400000,
+              "key_as_string": "2026-02-07T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770508800000,
+              "key_as_string": "2026-02-08T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770595200000,
+              "key_as_string": "2026-02-09T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770681600000,
+              "key_as_string": "2026-02-10T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770768000000,
+              "key_as_string": "2026-02-11T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770854400000,
+              "key_as_string": "2026-02-12T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770940800000,
+              "key_as_string": "2026-02-13T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771027200000,
+              "key_as_string": "2026-02-14T00:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1771113600000,
+              "key_as_string": "2026-02-15T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771200000000,
+              "key_as_string": "2026-02-16T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771286400000,
+              "key_as_string": "2026-02-17T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771372800000,
+              "key_as_string": "2026-02-18T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771459200000,
+              "key_as_string": "2026-02-19T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771545600000,
+              "key_as_string": "2026-02-20T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771632000000,
+              "key_as_string": "2026-02-21T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771718400000,
+              "key_as_string": "2026-02-22T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771804800000,
+              "key_as_string": "2026-02-23T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771891200000,
+              "key_as_string": "2026-02-24T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771977600000,
+              "key_as_string": "2026-02-25T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1772064000000,
+              "key_as_string": "2026-02-26T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1772150400000,
+              "key_as_string": "2026-02-27T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1772236800000,
+              "key_as_string": "2026-02-28T00:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1772323200000,
+              "key_as_string": "2026-03-01T00:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"d\":{\"date_histogram\":{\"calendar_interval\":\"day\",\"field\":\"at\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "d": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": 1764547200000,
+              "key_as_string": "2025-12-01T00:00:00.000Z"
+            },
+            {
+              "doc_count": 5,
+              "key": 1767225600000,
+              "key_as_string": "2026-01-01T00:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1769904000000,
+              "key_as_string": "2026-02-01T00:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1772323200000,
+              "key_as_string": "2026-03-01T00:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"d\":{\"date_histogram\":{\"calendar_interval\":\"1M\",\"field\":\"at\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "d": {
+          "buckets": [
+            {
+              "doc_count": 6,
+              "key": 1766966400000,
+              "key_as_string": "2025-12-29T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1767571200000,
+              "key_as_string": "2026-01-05T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768176000000,
+              "key_as_string": "2026-01-12T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768780800000,
+              "key_as_string": "2026-01-19T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769385600000,
+              "key_as_string": "2026-01-26T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769990400000,
+              "key_as_string": "2026-02-02T00:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1770595200000,
+              "key_as_string": "2026-02-09T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771200000000,
+              "key_as_string": "2026-02-16T00:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1771804800000,
+              "key_as_string": "2026-02-23T00:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"d\":{\"date_histogram\":{\"calendar_interval\":\"week\",\"field\":\"at\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "d": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": 1767182400000,
+              "key_as_string": "2025-12-31T12:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1767225600000,
+              "key_as_string": "2026-01-01T00:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1767268800000,
+              "key_as_string": "2026-01-01T12:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1767312000000,
+              "key_as_string": "2026-01-02T00:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1767355200000,
+              "key_as_string": "2026-01-02T12:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1767398400000,
+              "key_as_string": "2026-01-03T00:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1771156800000,
+              "key_as_string": "2026-02-15T12:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1772323200000,
+              "key_as_string": "2026-03-01T00:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"d\":{\"date_histogram\":{\"field\":\"at\",\"fixed_interval\":\"12h\",\"min_doc_count\":1}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "d": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": 1764547200000,
+              "key_as_string": "2025-12"
+            },
+            {
+              "doc_count": 5,
+              "key": 1767225600000,
+              "key_as_string": "2026-01"
+            },
+            {
+              "doc_count": 1,
+              "key": 1769904000000,
+              "key_as_string": "2026-02"
+            },
+            {
+              "doc_count": 1,
+              "key": 1772323200000,
+              "key_as_string": "2026-03"
+            }
+          ]
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"d\":{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"at\",\"format\":\"yyyy-MM\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "d": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": 1767139200000,
+              "key_as_string": "1767139200"
+            },
+            {
+              "doc_count": 2,
+              "key": 1767225600000,
+              "key_as_string": "1767225600"
+            },
+            {
+              "doc_count": 1,
+              "key": 1767398400000,
+              "key_as_string": "1767398400"
+            },
+            {
+              "doc_count": 1,
+              "key": 1771113600000,
+              "key_as_string": "1771113600"
+            },
+            {
+              "doc_count": 1,
+              "key": 1772323200000,
+              "key_as_string": "1772323200"
+            }
+          ]
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"d\":{\"date_histogram\":{\"calendar_interval\":\"day\",\"field\":\"day\",\"min_doc_count\":1}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "d": {
+          "buckets": [
+            {
+              "doc_count": 0,
+              "key": 1767052800000,
+              "key_as_string": "2025-12-30T00:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1767139200000,
+              "key_as_string": "2025-12-31T00:00:00.000Z"
+            },
+            {
+              "doc_count": 2,
+              "key": 1767225600000,
+              "key_as_string": "2026-01-01T00:00:00.000Z"
+            },
+            {
+              "doc_count": 2,
+              "key": 1767312000000,
+              "key_as_string": "2026-01-02T00:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1767398400000,
+              "key_as_string": "2026-01-03T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1767484800000,
+              "key_as_string": "2026-01-04T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1767571200000,
+              "key_as_string": "2026-01-05T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1767657600000,
+              "key_as_string": "2026-01-06T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1767744000000,
+              "key_as_string": "2026-01-07T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1767830400000,
+              "key_as_string": "2026-01-08T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1767916800000,
+              "key_as_string": "2026-01-09T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768003200000,
+              "key_as_string": "2026-01-10T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768089600000,
+              "key_as_string": "2026-01-11T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768176000000,
+              "key_as_string": "2026-01-12T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768262400000,
+              "key_as_string": "2026-01-13T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768348800000,
+              "key_as_string": "2026-01-14T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768435200000,
+              "key_as_string": "2026-01-15T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768521600000,
+              "key_as_string": "2026-01-16T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768608000000,
+              "key_as_string": "2026-01-17T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768694400000,
+              "key_as_string": "2026-01-18T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768780800000,
+              "key_as_string": "2026-01-19T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768867200000,
+              "key_as_string": "2026-01-20T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1768953600000,
+              "key_as_string": "2026-01-21T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769040000000,
+              "key_as_string": "2026-01-22T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769126400000,
+              "key_as_string": "2026-01-23T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769212800000,
+              "key_as_string": "2026-01-24T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769299200000,
+              "key_as_string": "2026-01-25T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769385600000,
+              "key_as_string": "2026-01-26T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769472000000,
+              "key_as_string": "2026-01-27T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769558400000,
+              "key_as_string": "2026-01-28T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769644800000,
+              "key_as_string": "2026-01-29T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769731200000,
+              "key_as_string": "2026-01-30T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769817600000,
+              "key_as_string": "2026-01-31T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769904000000,
+              "key_as_string": "2026-02-01T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1769990400000,
+              "key_as_string": "2026-02-02T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770076800000,
+              "key_as_string": "2026-02-03T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770163200000,
+              "key_as_string": "2026-02-04T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770249600000,
+              "key_as_string": "2026-02-05T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770336000000,
+              "key_as_string": "2026-02-06T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770422400000,
+              "key_as_string": "2026-02-07T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770508800000,
+              "key_as_string": "2026-02-08T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770595200000,
+              "key_as_string": "2026-02-09T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770681600000,
+              "key_as_string": "2026-02-10T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770768000000,
+              "key_as_string": "2026-02-11T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770854400000,
+              "key_as_string": "2026-02-12T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1770940800000,
+              "key_as_string": "2026-02-13T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771027200000,
+              "key_as_string": "2026-02-14T00:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1771113600000,
+              "key_as_string": "2026-02-15T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771200000000,
+              "key_as_string": "2026-02-16T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771286400000,
+              "key_as_string": "2026-02-17T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771372800000,
+              "key_as_string": "2026-02-18T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771459200000,
+              "key_as_string": "2026-02-19T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771545600000,
+              "key_as_string": "2026-02-20T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771632000000,
+              "key_as_string": "2026-02-21T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771718400000,
+              "key_as_string": "2026-02-22T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771804800000,
+              "key_as_string": "2026-02-23T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771891200000,
+              "key_as_string": "2026-02-24T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1771977600000,
+              "key_as_string": "2026-02-25T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1772064000000,
+              "key_as_string": "2026-02-26T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1772150400000,
+              "key_as_string": "2026-02-27T00:00:00.000Z"
+            },
+            {
+              "doc_count": 0,
+              "key": 1772236800000,
+              "key_as_string": "2026-02-28T00:00:00.000Z"
+            },
+            {
+              "doc_count": 1,
+              "key": 1772323200000,
+              "key_as_string": "2026-03-01T00:00:00.000Z"
+            }
+          ]
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"d\":{\"date_histogram\":{\"extended_bounds\":{\"max\":\"2026-01-04\",\"min\":\"2025-12-30\"},\"field\":\"at\",\"fixed_interval\":\"1d\",\"min_doc_count\":0}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "d": {
+          "buckets": {
+            "2025-01-01T00:00:00.000Z": {
+              "doc_count": 1,
+              "key": 1735689600000,
+              "key_as_string": "2025-01-01T00:00:00.000Z"
+            },
+            "2026-01-01T00:00:00.000Z": {
+              "doc_count": 7,
+              "key": 1767225600000,
+              "key_as_string": "2026-01-01T00:00:00.000Z"
+            }
+          }
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"d\":{\"date_histogram\":{\"calendar_interval\":\"year\",\"field\":\"at\",\"keyed\":true}}},\"size\":0}",
+    "status": 200
+  }
+]

@@ -156,7 +156,9 @@ impl From<IndexError> for OpenSearchError {
             ErrorKind::IndexNotFoundException | ErrorKind::DocumentMissingException => {
                 StatusCode::NOT_FOUND
             }
-            ErrorKind::IoException => StatusCode::INTERNAL_SERVER_ERROR,
+            ErrorKind::IoException
+            | ErrorKind::AggregationExecutionException
+            | ErrorKind::AggregationInitializationException => StatusCode::INTERNAL_SERVER_ERROR,
             ErrorKind::InvalidIndexNameException | ErrorKind::ResourceAlreadyExistsException => {
                 StatusCode::BAD_REQUEST
             }

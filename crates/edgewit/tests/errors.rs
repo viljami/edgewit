@@ -47,6 +47,11 @@ fn index_error(kind: ErrorKind) -> IndexError {
         }
         ErrorKind::ClusterBlockException => IndexError::recovering(),
         ErrorKind::ParsingException => IndexError::parsing("unknown query [nope]", AT),
+        ErrorKind::AggregationExecutionException
+        | ErrorKind::AggregationInitializationException => IndexError::of(
+            kind,
+            "Aggregator [a] of type [avg] cannot accept sub-aggregations",
+        ),
         ErrorKind::QueryShardException => IndexError::of(kind, "failed to create query: x"),
         ErrorKind::SearchPhaseExecutionException => {
             IndexError::parsing("unknown query [nope]", AT).on_shard("logs")
@@ -83,6 +88,14 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::parsing(ErrorKind::ParsingException, StatusCode::BAD_REQUEST)]
 #[case::query_shard(ErrorKind::QueryShardException, StatusCode::BAD_REQUEST)]
 #[case::search_phase(ErrorKind::SearchPhaseExecutionException, StatusCode::BAD_REQUEST)]
+#[case::aggregation_execution(
+    ErrorKind::AggregationExecutionException,
+    StatusCode::INTERNAL_SERVER_ERROR
+)]
+#[case::aggregation_initialization(
+    ErrorKind::AggregationInitializationException,
+    StatusCode::INTERNAL_SERVER_ERROR
+)]
 #[tokio::test]
 async fn t086_ac1_status_and_reason(#[case] kind: ErrorKind, #[case] expected: StatusCode) {
     let error = index_error(kind);
@@ -117,6 +130,8 @@ async fn t086_ac2_error_type() {
         ErrorKind::ClusterBlockException,
         ErrorKind::ParsingException,
         ErrorKind::QueryShardException,
+        ErrorKind::AggregationExecutionException,
+        ErrorKind::AggregationInitializationException,
     ];
     let mut types = Vec::new();
     for kind in kinds {
@@ -145,6 +160,8 @@ async fn t086_ac2_error_type() {
         "cluster_block_exception",
         "parsing_exception",
         "query_shard_exception",
+        "aggregation_execution_exception",
+        "aggregation_initialization_exception",
     ]
     .into_iter()
     .map(|name| (Value::from(name), Value::from(name)))
