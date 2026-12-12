@@ -11,11 +11,13 @@ mod rejection;
 #[path = "../common/response.rs"]
 mod response;
 
+mod auth;
 mod bulk;
 mod cat;
 mod config;
 mod container;
 mod crash;
+mod definitions;
 mod delete;
 mod documents;
 mod durability;

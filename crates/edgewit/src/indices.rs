@@ -117,14 +117,15 @@ pub async fn get(
 ///
 /// # Errors
 ///
-/// A 400 for an unrecognized parameter or a non-boolean `?pretty`; a 404 when a concrete name does not exist, and
-/// then nothing is deleted; a 500 when the commit fails.
+/// A 400 for an unrecognized parameter, a non-boolean `?pretty` or an index defined by a file (spec §6, Q9); a 404
+/// when a concrete name does not exist. On either nothing is deleted. A 500 when the commit fails.
 #[utoipa::path(
     delete,
     path = "/{index}",
     params(("index" = String, Path, description = "A comma list of index names, `*` wildcards or `_all`.")),
     responses(
         (status = 200, description = "The indices were deleted.", content_type = "application/json"),
+        (status = 400, description = "A resolved index is defined by a file in `index_definitions_dir`; nothing was deleted."),
         (status = 404, description = "A concrete name does not exist; nothing was deleted."),
     )
 )]

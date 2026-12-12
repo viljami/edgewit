@@ -18,6 +18,7 @@ axum = { version = "0.8.9", default-features = false, features = [
     "tower-log",
     "tracing",
 ] }
+base64 = "0.22"
 edgewit-core = { path = "../edgewit-core" }
 http-body-util = "0.1.5"
 hyper-util = { version = "0.1.21", features = [
@@ -29,6 +30,7 @@ hyper-util = { version = "0.1.21", features = [
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["raw_value"] }
 serde_path_to_error = "0.1.20"
+subtle = { version = "2.6", default-features = false }
 tokio = { version = "1", features = [
     "rt-multi-thread",
     "macros",

@@ -1,9 +1,13 @@
 //! Edgewit server binary: loads the configuration, binds `config.bind` and serves `edgewit::app(engine)` (ADR 0001,
 //! 0003). Recovery runs after the bind, so health reports red until it ends (ADR 0006).
 
-use std::{process::ExitCode, sync::Arc, time::Duration};
+use std::{path::Path, process::ExitCode, sync::Arc, time::Duration};
 
-use edgewit_core::{catalog::Catalog, engine::Engine};
+use edgewit_core::{
+    catalog::Catalog,
+    definitions::{self, DefinitionError, Outcome},
+    engine::Engine,
+};
 
 use tokio::net::TcpListener;
 
@@ -28,6 +32,17 @@ async fn main() -> ExitCode {
         }
     };
     edgewit::logging::init(config.log.level);
+    let env_token = std::env::var(edgewit::auth::TOKEN_ENV).ok();
+    let guard = match edgewit::auth::Guard::load(&config.auth, env_token) {
+        Ok(guard) => guard,
+        Err(err) => {
+            eprintln!("edgewit: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if let Some(warning) = edgewit::auth::exposure_warning(&config.auth, config.bind) {
+        tracing::warn!("{warning}");
+    }
     // Before bind, so a server that cannot persist metadata never accepts a request (ADR 0005).
     let catalog = match Catalog::open(&config.data_dir) {
         Ok(catalog) => Arc::new(catalog),
@@ -36,6 +51,12 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    if let Some(dir) = &config.index_definitions_dir
+        && let Err(err) = apply_definitions(&catalog, dir)
+    {
+        eprintln!("edgewit: {err}");
+        return ExitCode::FAILURE;
+    }
     let listener = match TcpListener::bind(config.bind).await {
         Ok(listener) => listener,
         Err(err) => {
@@ -48,12 +69,12 @@ async fn main() -> ExitCode {
     let engine = Arc::new(Engine::new(catalog, &config.data_dir, writer_memory));
     tokio::spawn(recover(Arc::clone(&engine)));
     tokio::spawn(refresh_scheduler(Arc::clone(&engine)));
-    edgewit::serve(
-        listener,
-        edgewit::app(Arc::clone(&engine)),
-        edgewit::shutdown::signal(),
-    )
-    .await;
+    let app = edgewit::app(Arc::clone(&engine));
+    let app = match guard {
+        Some(guard) => edgewit::auth::protect(app, guard),
+        None => app,
+    };
+    edgewit::serve(listener, app, edgewit::shutdown::signal()).await;
     // Spec §3 D7: commit everything, so the next start replays nothing.
     match tokio::task::spawn_blocking(move || engine.commit_all()).await {
         Ok(Ok(())) => ExitCode::SUCCESS,
@@ -63,6 +84,27 @@ async fn main() -> ExitCode {
         }
         Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
     }
+}
+
+/// Creates or updates the indices defined by files in `dir`, before the server accepts a request (spec §6).
+fn apply_definitions(catalog: &Catalog, dir: &Path) -> Result<(), DefinitionError> {
+    let definitions = definitions::read_dir(dir)?;
+    for applied in definitions::apply(catalog, &definitions)? {
+        let name = &applied.name;
+        match applied.outcome {
+            Outcome::Created => tracing::info!("index [{name}] created from its definition file"),
+            Outcome::Updated => {
+                tracing::info!("index [{name}] mappings updated from its definition file");
+            }
+            Outcome::Unchanged => tracing::debug!("index [{name}] matches its definition file"),
+        }
+        if applied.settings_ignored {
+            tracing::warn!(
+                "index [{name}]: the definition file's settings differ from the index's and were not applied; settings are applied only when an index is created"
+            );
+        }
+    }
+    Ok(())
 }
 
 /// Replays every index's WAL (spec §3 D3). A server that cannot recover its data stops.

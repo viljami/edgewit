@@ -68,6 +68,8 @@ pub struct Catalog {
     dir: PathBuf,
     /// Held through the fsync of a change, so changes are serialized and memory never runs ahead of disk.
     indices: Mutex<Indices>,
+    /// Indices defined by files in `index_definitions_dir`: the API cannot delete them (spec §6, Q9).
+    protected: Mutex<BTreeSet<String>>,
 }
 
 impl Catalog {
@@ -86,6 +88,7 @@ impl Catalog {
         Ok(Self {
             dir: data_dir.to_owned(),
             indices: Mutex::new(indices),
+            protected: Mutex::default(),
         })
     }
 
@@ -140,10 +143,12 @@ impl Catalog {
     ///
     /// # Errors
     ///
-    /// Those of [`Catalog::resolve`] (nothing is deleted), or `i_o_exception`.
+    /// Those of [`Catalog::resolve`], `illegal_argument_exception` when a resolved index is protected (nothing is
+    /// deleted), or `i_o_exception`.
     pub fn delete_resolved(&self, expr: &str) -> Result<Vec<IndexMeta>, IndexError> {
         let mut indices = self.lock();
         let names = resolve_in(&indices, expr)?;
+        self.check_deletable(&names)?;
         let mut next = indices.clone();
         let deleted = names.iter().filter_map(|name| next.remove(name)).collect();
         self.replace(&mut indices, next)?;
@@ -154,9 +159,11 @@ impl Catalog {
     ///
     /// # Errors
     ///
-    /// `index_not_found_exception` for the first missing name, or `i_o_exception`.
+    /// `index_not_found_exception` for the first missing name, `illegal_argument_exception` for a protected one, or
+    /// `i_o_exception`.
     pub fn delete(&self, names: &[String]) -> Result<(), IndexError> {
         let mut indices = self.lock();
+        self.check_deletable(names)?;
         let mut next = indices.clone();
         for name in names {
             next.remove(name)
@@ -209,11 +216,25 @@ impl Catalog {
         self.replace(&mut indices, next)
     }
 
+    /// Marks `names` as defined by files: [`Catalog::delete`] and [`Catalog::delete_resolved`] refuse them from now on.
+    pub fn protect(&self, names: impl IntoIterator<Item = String>) {
+        lock(&self.protected).extend(names);
+    }
+
+    /// `illegal_argument_exception` for the first protected name in `names`.
+    fn check_deletable(&self, names: &[String]) -> Result<(), IndexError> {
+        let protected = lock(&self.protected);
+        match names.iter().find(|name| protected.contains(*name)) {
+            Some(name) => Err(IndexError::illegal_argument(format!(
+                "index [{name}] is defined by a file in index_definitions_dir and cannot be deleted"
+            ))),
+            None => Ok(()),
+        }
+    }
+
     fn lock(&self) -> MutexGuard<'_, Indices> {
         // A panic while holding the lock cannot leave memory ahead of disk: `replace` swaps only after the commit.
-        self.indices
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        lock(&self.indices)
     }
 
     fn replace(&self, indices: &mut Indices, next: Indices) -> Result<(), IndexError> {
@@ -221,6 +242,13 @@ impl Catalog {
         *indices = next;
         Ok(())
     }
+}
+
+/// Locks `mutex`, also after a panic while it was held.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// [`Catalog::resolve`] over `indices`, for callers that already hold the lock.
