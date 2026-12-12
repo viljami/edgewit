@@ -56,3 +56,13 @@ fn keys_render_as_opensearch_shows_them(
 fn scores_render_with_their_shortest_text() {
     assert_eq!(score_value(1.315_066_8), json!(1.315_066_8));
 }
+
+#[test]
+fn score_text_breaks_ties_toward_an_even_digit_as_java() {
+    // 0.337890625 exactly: 0.33789062 and 0.33789063 are equally close; Java writes the first.
+    let tie = f32::from_bits(1_051_525_120);
+    assert_eq!(score_value(tie).to_string(), "0.33789062");
+    assert_eq!(java_text(tie), "0.33789062");
+    assert_eq!(java_text(1.315_066_8), "1.3150668");
+    assert_eq!(java_text(1.0), "1");
+}

@@ -1,5 +1,5 @@
-//! The full-text queries as parsed from the body (spec §5 M8, ADR 0011): `match` and its parameters. What they mean
-//! for a field is decided per shard (`text`).
+//! The full-text queries as parsed from the body (spec §5 M8, ADR 0011): `match` and `match_phrase` and their
+//! parameters. What they mean for a field is decided per shard (`text`).
 //! <https://docs.opensearch.org/3.10/query-dsl/full-text/match/>
 
 use serde_json::Value;
@@ -43,17 +43,7 @@ pub struct Match {
 /// OpenSearch's `parsing_exception` for an unknown parameter or a missing query text, `illegal_argument_exception`
 /// for an unknown operator; Edgewit's own `parsing_exception` for `fuzziness`, which it does not support.
 pub fn match_query(body: &Node) -> Result<Query, IndexError> {
-    // OpenSearch's match parser reads the second field's value before refusing it, so it reports that position.
-    if let Some([first, second, ..]) = body.fields() {
-        return Err(IndexError::parsing(
-            format!(
-                "[match] query doesn't support multiple fields, found [{}] and [{}]",
-                first.name, second.name
-            ),
-            second.value.pos,
-        ));
-    }
-    let field = single_field("match", body)?;
+    let field = one_field("match", body)?;
     let mut parsed = Match {
         field: field.name.clone(),
         query: Value::Null,
@@ -67,7 +57,7 @@ pub fn match_query(body: &Node) -> Result<Query, IndexError> {
     match field.value.fields() {
         Some(params) => {
             for param in params {
-                let value = &param.value;
+                let value = no_null("match", param)?;
                 match param.name.as_str() {
                     "query" => parsed.query = value.to_value(),
                     "operator" => parsed.operator = operator(value)?,
@@ -102,6 +92,119 @@ pub fn match_query(body: &Node) -> Result<Query, IndexError> {
         ));
     }
     Ok(Query::Match(parsed))
+}
+
+/// A `match_phrase` query.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MatchPhrase {
+    pub field: String,
+    /// The query text, or a number or boolean for a non-text field.
+    pub query: Value,
+    /// How far apart, in moves, the terms may be: 0 for the exact phrase.
+    pub slop: u32,
+    /// Overrides the field's search analyzer.
+    pub analyzer: Option<String>,
+    /// `zero_terms_query: all`: a query that analyzes to no terms matches every document.
+    pub zero_terms_all: bool,
+    pub boost: f32,
+}
+
+/// Parses `{"match_phrase": {"field": "text"}}` or `{"match_phrase": {"field": {"query": "text", "slop": 1}}}`.
+/// <https://docs.opensearch.org/3.10/query-dsl/full-text/match-phrase/>
+///
+/// # Errors
+///
+/// OpenSearch's `parsing_exception` for an unknown parameter, `illegal_argument_exception` for a missing query text
+/// or a negative `slop`.
+pub fn match_phrase(body: &Node) -> Result<Query, IndexError> {
+    let field = one_field("match_phrase", body)?;
+    let mut parsed = MatchPhrase {
+        field: field.name.clone(),
+        query: Value::Null,
+        slop: 0,
+        analyzer: None,
+        zero_terms_all: false,
+        boost: 1.0,
+    };
+    match field.value.fields() {
+        Some(params) => {
+            for param in params {
+                let value = no_null("match_phrase", param)?;
+                match param.name.as_str() {
+                    "query" => parsed.query = value.to_value(),
+                    "slop" => parsed.slop = slop(value)?,
+                    "analyzer" => parsed.analyzer = Some(text(value)),
+                    "zero_terms_query" => parsed.zero_terms_all = zero_terms(value)?,
+                    "boost" => parsed.boost = boost("match_phrase", value)?,
+                    "_name" => {}
+                    _ => return Err(unsupported("match_phrase", param)),
+                }
+            }
+        }
+        None => parsed.query = field.value.to_value(),
+    }
+    if parsed.query.is_null() {
+        return Err(IndexError::illegal_argument(
+            "[match_phrase] requires query value",
+        ));
+    }
+    Ok(Query::MatchPhrase(parsed))
+}
+
+/// The one field of a full-text query. OpenSearch's parser reads a second field's value before refusing it, so it
+/// reports that value's position.
+fn one_field<'a>(query: &str, body: &'a Node) -> Result<&'a crate::json_tree::Field, IndexError> {
+    if let Some([first, second, ..]) = body.fields() {
+        return Err(IndexError::parsing(
+            format!(
+                "[{query}] query doesn't support multiple fields, found [{}] and [{}]",
+                first.name, second.name
+            ),
+            second.value.pos,
+        ));
+    }
+    single_field(query, body)
+}
+
+/// A parameter's value, which OpenSearch's full-text parsers refuse to be `null`.
+fn no_null<'a>(query: &str, param: &'a crate::json_tree::Field) -> Result<&'a Node, IndexError> {
+    if matches!(param.value.kind, Kind::Null) {
+        return Err(IndexError::parsing(
+            format!(
+                "[{query}] unknown token [VALUE_NULL] after [{}]",
+                param.name
+            ),
+            param.value.pos,
+        ));
+    }
+    Ok(&param.value)
+}
+
+/// A `slop`: a whole number, or a string or fraction read as one (Java's `intValue`), never negative.
+fn slop(node: &Node) -> Result<u32, IndexError> {
+    let number = match &node.kind {
+        Kind::Number(number) => number.as_f64(),
+        Kind::String(text) => Some(
+            text.trim()
+                .parse::<f64>()
+                .map_err(|_| IndexError::number_format(text))?,
+        ),
+        _ => None,
+    };
+    let Some(number) = number else {
+        return Err(IndexError::parsing(
+            format!(
+                "[match_phrase] [slop] must be a number, found [{}]",
+                text(node)
+            ),
+            node.pos,
+        ));
+    };
+    if number < 0.0 {
+        return Err(IndexError::illegal_argument("No negative slop allowed."));
+    }
+    // Truncated toward zero, as Java's `(int)`; `as` would saturate the same way but is a lossy cast.
+    Ok(format!("{:.0}", number.trunc()).parse().unwrap_or(u32::MAX))
 }
 
 /// A parameter's text, as Java's `toString` gives it.

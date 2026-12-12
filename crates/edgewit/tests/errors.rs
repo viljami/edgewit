@@ -47,6 +47,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         }
         ErrorKind::ClusterBlockException => IndexError::recovering(),
         ErrorKind::ParsingException => IndexError::parsing("unknown query [nope]", AT),
+        ErrorKind::NumberFormatException => IndexError::number_format("abc"),
         ErrorKind::AggregationExecutionException
         | ErrorKind::AggregationInitializationException => IndexError::of(
             kind,
@@ -87,6 +88,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::recovering(ErrorKind::ClusterBlockException, StatusCode::SERVICE_UNAVAILABLE)]
 #[case::parsing(ErrorKind::ParsingException, StatusCode::BAD_REQUEST)]
 #[case::query_shard(ErrorKind::QueryShardException, StatusCode::BAD_REQUEST)]
+#[case::number_format(ErrorKind::NumberFormatException, StatusCode::BAD_REQUEST)]
 #[case::search_phase(ErrorKind::SearchPhaseExecutionException, StatusCode::BAD_REQUEST)]
 #[case::aggregation_execution(
     ErrorKind::AggregationExecutionException,
@@ -132,6 +134,7 @@ async fn t086_ac2_error_type() {
         ErrorKind::QueryShardException,
         ErrorKind::AggregationExecutionException,
         ErrorKind::AggregationInitializationException,
+        ErrorKind::NumberFormatException,
     ];
     let mut types = Vec::new();
     for kind in kinds {
@@ -162,6 +165,7 @@ async fn t086_ac2_error_type() {
         "query_shard_exception",
         "aggregation_execution_exception",
         "aggregation_initialization_exception",
+        "number_format_exception",
     ]
     .into_iter()
     .map(|name| (Value::from(name), Value::from(name)))

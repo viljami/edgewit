@@ -11,6 +11,7 @@ pub mod full_text;
 pub mod hit_count;
 pub mod query;
 pub mod request;
+pub mod sloppy;
 pub mod sort;
 pub mod source;
 pub mod text;

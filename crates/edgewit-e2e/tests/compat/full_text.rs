@@ -43,7 +43,7 @@ const DOCUMENTS: [&str; 10] = [
 ];
 
 /// A transcript on a fresh index holding [`DOCUMENTS`] with ids `1` to `10`, searchable.
-async fn searchable(prefix: &str) -> Transcript {
+pub(crate) async fn searchable(prefix: &str) -> Transcript {
     let mut t = Transcript::create(prefix, &mapping()).await;
     let mut body = String::new();
     for (n, doc) in DOCUMENTS.iter().enumerate() {
@@ -54,7 +54,7 @@ async fn searchable(prefix: &str) -> Transcript {
 }
 
 /// `POST /{index}/_search` with each body in turn, without `_source` to keep the snapshot short.
-async fn search_each(t: &mut Transcript, bodies: &[Value]) {
+pub(crate) async fn search_each(t: &mut Transcript, bodies: &[Value]) {
     for body in bodies {
         let mut body = body.clone();
         body["_source"] = json!(false);

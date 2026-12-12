@@ -38,6 +38,13 @@ Status: accepted (M8). Spec §4 field types, §5 queries (M8).
   `minimum_should_match`, with `zero_terms_query` and `lenient`. On a field that is not `text`, `match` is a
   `term` query, as in OpenSearch. `fuzziness` is refused as not supported by Edgewit; the fuzzy-only parameters that
   change nothing without it are accepted and ignored.
+- **`match_phrase`.** The analyzed terms at their relative positions (a stop word's gap stays in the phrase), with
+  the sum of their idfs as the phrase's idf; one term is a `term` query. With `slop`, `search::sloppy` follows
+  Lucene's `SloppyPhraseMatcher` step by step, repeated terms included, since the order in which it finds
+  occurrences decides which ones count; each weighs `1 / (1 + its length)`. A random corpus scores the same as in
+  OpenSearch (720 phrase queries, slops 0 to 120, no differences).
+- **Scores print as Java prints them.** When two shortest decimal texts read back as the same `f32`, Java writes
+  the one ending in an even digit and Rust the other, so `_score` is written Java's way.
 - **`exists` on `text`.** A value without tokens (`""`, or only stop words) still counts as present, as Lucene keeps
   a norm for it. Lucene counts an `exists` hit total from term statistics in a segment without deleted documents,
   which leave such values out, so `hits.total` and `_count` can be lower than the hits returned. Edgewit reproduces

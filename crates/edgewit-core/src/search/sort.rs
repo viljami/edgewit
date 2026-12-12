@@ -216,15 +216,36 @@ impl SortField {
     }
 }
 
-/// An `f32` as JSON with its shortest decimal text (`1.3150668`, not the `f64` widening's digits).
+/// An `f32` as JSON with its shortest decimal text (`1.3150668`, not the `f64` widening's digits), as Java writes it.
 #[must_use]
 pub fn score_value(score: f32) -> Value {
-    score
-        .to_string()
+    java_text(score)
         .parse::<f64>()
         .ok()
         .and_then(serde_json::Number::from_f64)
         .map_or(Value::Null, Value::Number)
+}
+
+/// The shortest decimal text that reads back as `value`. When two such texts are equally close to `value`, Java's
+/// `Float.toString` takes the one ending in an even digit, where Rust takes the other one.
+fn java_text(value: f32) -> String {
+    let shortest = value.to_string();
+    let Some(last) = shortest.chars().last().and_then(|c| c.to_digit(10)) else {
+        return shortest;
+    };
+    if !shortest.contains('.') || last % 2 == 0 {
+        return shortest;
+    }
+    // A tie: the exact value lies halfway between `shortest` and its neighbour with the last digit one lower.
+    let lower = format!("{}{}", &shortest[..shortest.len() - 1], last - 1);
+    let digits = shortest.len() - shortest.find('.').unwrap_or(0);
+    let exact = format!("{:.*}", digits + 60, f64::from(value));
+    let halfway = format!("{lower}5");
+    if exact.trim_end_matches('0') == halfway {
+        lower
+    } else {
+        shortest
+    }
 }
 
 /// The columns one segment needs for the field entries of a sort.

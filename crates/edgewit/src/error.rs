@@ -186,6 +186,7 @@ impl From<IndexError> for OpenSearchError {
             | ErrorKind::XContentParseException
             | ErrorKind::JsonParseException
             | ErrorKind::ParsingException
+            | ErrorKind::NumberFormatException
             | ErrorKind::QueryShardException => StatusCode::BAD_REQUEST,
             ErrorKind::VersionConflictEngineException => StatusCode::CONFLICT,
             ErrorKind::SearchPhaseExecutionException => error

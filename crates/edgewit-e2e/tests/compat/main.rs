@@ -27,6 +27,7 @@ mod indices;
 mod mapping_api;
 mod mappings;
 mod params;
+mod phrase;
 mod refresh;
 mod root;
 mod search;

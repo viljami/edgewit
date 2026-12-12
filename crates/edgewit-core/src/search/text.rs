@@ -9,7 +9,7 @@ use tantivy::{
 use super::{
     bm25::{Clause, Stats, TextQuery},
     compile::{self, Compiled, Context, shard_error},
-    full_text::{Match, Operator},
+    full_text::{Match, MatchPhrase, Operator},
 };
 use crate::{
     analysis::{Analyzer, Token},
@@ -31,6 +31,92 @@ pub fn term(ctx: &Context<'_>, path: &str, token: &str, boost: f32) -> Compiled 
     })
 }
 
+/// What analyzing a full-text query's text gives: tokens to search a `text` field for, or the whole query already.
+enum Analyzed {
+    Tokens(Vec<Token>),
+    Done(Compiled),
+}
+
+/// The settings a full-text query analyzes its text with.
+struct Analysis<'q> {
+    name: &'q str,
+    field: &'q str,
+    query: &'q serde_json::Value,
+    analyzer: Option<&'q str>,
+    boost: f32,
+    zero_terms_all: bool,
+    lenient: bool,
+}
+
+/// Analyzes a full-text query's text for a `text` field. On another field the query is a `term` query (with
+/// `lenient`, a value the field cannot hold matches nothing); text without tokens matches nothing, or everything
+/// with `zero_terms_query: all`.
+fn analyze(ctx: &Context<'_>, query: &Analysis<'_>) -> Result<Analyzed, crate::error::IndexError> {
+    let text_field = match fields::lookup(ctx.mappings, query.field) {
+        Some(FieldType::Text(text)) => text,
+        Some(_) => {
+            return Ok(Analyzed::Done(
+                match compile::term(ctx, query.field, query.query, query.boost) {
+                    Err(_) if query.lenient => Box::new(EmptyQuery),
+                    other => other?,
+                },
+            ));
+        }
+        None => return Ok(Analyzed::Done(Box::new(EmptyQuery))),
+    };
+    let analyzer = analyzer(ctx, query.name, query.analyzer, text_field)?;
+    let tokens = analyzer.analyze(&compile::text(query.query));
+    if !tokens.is_empty() {
+        return Ok(Analyzed::Tokens(tokens));
+    }
+    Ok(Analyzed::Done(if query.zero_terms_all {
+        Box::new(ConstScoreQuery::new(Box::new(AllQuery), query.boost))
+    } else {
+        Box::new(EmptyQuery)
+    }))
+}
+
+/// A `match_phrase` query: on `text`, its analyzed terms at their relative positions, within `slop` moves; one
+/// term is a `term` query. On any other field, a `term` query.
+///
+/// # Errors
+///
+/// `query_shard_exception` for an unknown `analyzer`, and those of `term` on other fields.
+pub fn match_phrase(
+    ctx: &Context<'_>,
+    query: &MatchPhrase,
+) -> Result<Compiled, crate::error::IndexError> {
+    let analysis = Analysis {
+        name: "match_phrase",
+        field: &query.field,
+        query: &query.query,
+        analyzer: query.analyzer.as_deref(),
+        boost: query.boost,
+        zero_terms_all: query.zero_terms_all,
+        lenient: false,
+    };
+    let tokens = match analyze(ctx, &analysis)? {
+        Analyzed::Tokens(tokens) => tokens,
+        Analyzed::Done(compiled) => return Ok(compiled),
+    };
+    let path = query.field.as_str();
+    let start = tokens.first().map_or(0, |token| token.position);
+    let terms: Vec<(&str, u32)> = tokens
+        .iter()
+        .map(|token| (token.text.as_str(), token.position - start))
+        .collect();
+    let stats = Stats::collect(ctx.searcher, path);
+    let mut clause = clause(ctx, path, &stats, &terms, query.boost);
+    clause.slop = query.slop;
+    Ok(Box::new(TextQuery {
+        field: ctx.schema.text,
+        path: path.to_owned(),
+        clauses: vec![clause],
+        minimum: 1,
+        stats,
+    }))
+}
+
 /// A `match` query: on `text`, its analyzed terms combined with `operator` and `minimum_should_match`; on any
 /// other field, a `term` query (with `lenient`, a value the field cannot hold matches nothing).
 ///
@@ -38,26 +124,20 @@ pub fn term(ctx: &Context<'_>, path: &str, token: &str, boost: f32) -> Compiled 
 ///
 /// `query_shard_exception` for an unknown `analyzer`, and those of `term` on other fields.
 pub fn match_query(ctx: &Context<'_>, query: &Match) -> Result<Compiled, crate::error::IndexError> {
-    let path = query.field.as_str();
-    let text_field = match fields::lookup(ctx.mappings, path) {
-        Some(FieldType::Text(text)) => text,
-        Some(_) => {
-            return match compile::term(ctx, path, &query.query, query.boost) {
-                Err(_) if query.lenient => Ok(Box::new(EmptyQuery)),
-                other => other,
-            };
-        }
-        None => return Ok(Box::new(EmptyQuery)),
+    let analysis = Analysis {
+        name: "match",
+        field: &query.field,
+        query: &query.query,
+        analyzer: query.analyzer.as_deref(),
+        boost: query.boost,
+        zero_terms_all: query.zero_terms_all,
+        lenient: query.lenient,
     };
-    let analyzer = analyzer(ctx, "match", query.analyzer.as_deref(), text_field)?;
-    let tokens = analyzer.analyze(&compile::text(&query.query));
-    if tokens.is_empty() {
-        return Ok(if query.zero_terms_all {
-            Box::new(ConstScoreQuery::new(Box::new(AllQuery), query.boost))
-        } else {
-            Box::new(EmptyQuery)
-        });
-    }
+    let tokens = match analyze(ctx, &analysis)? {
+        Analyzed::Tokens(tokens) => tokens,
+        Analyzed::Done(compiled) => return Ok(compiled),
+    };
+    let path = query.field.as_str();
     let stats = Stats::collect(ctx.searcher, path);
     let minimum = match (&query.minimum_should_match, query.operator) {
         (_, Operator::And) => usize::MAX,
@@ -199,7 +279,12 @@ fn clause(
         [doc_freq] => stats.idf(*doc_freq),
         _ => stats.phrase_idf(&doc_freqs),
     };
-    Clause { terms, boost, idf }
+    Clause {
+        terms,
+        boost,
+        idf,
+        slop: 0,
+    }
 }
 
 /// The `_text` term of `token` at `path`.

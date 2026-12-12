@@ -141,6 +141,8 @@ pub struct Clause {
     /// The clause's own boost; the query's boost multiplies it before the idf, as Lucene nests boosts.
     pub boost: f32,
     pub idf: f32,
+    /// How far a phrase's terms may move from their places (`match_phrase`'s `slop`); 0 for the exact phrase.
+    pub slop: u32,
 }
 
 /// Documents matching at least `minimum` of `clauses` in the `text` field `path` of `_text`.
@@ -227,19 +229,58 @@ fn clause_freqs(
     };
     let mut doc = first.doc();
     while doc != TERMINATED {
-        if rest.iter_mut().all(|other| other.seek(doc) == doc) {
-            let freq = if with_positions {
-                phrase_freq(first, rest, &clause.terms)
-            } else {
-                u32_f32(tantivy::postings::Postings::term_freq(first))
-            };
-            if freq > 0.0 {
-                out.push((doc, freq));
+        // Leapfrog: the first term's next document that every other term has too.
+        let target = rest.iter_mut().fold(doc, |target, other| {
+            if other.doc() < target {
+                other.seek(target);
             }
+            target.max(other.doc())
+        });
+        if target != doc {
+            doc = first.seek(target);
+            continue;
+        }
+        let freq = if with_positions && clause.slop > 0 {
+            sloppy_freq(first, rest, clause)
+        } else if with_positions {
+            phrase_freq(first, rest, &clause.terms)
+        } else {
+            u32_f32(tantivy::postings::Postings::term_freq(first))
+        };
+        if freq > 0.0 {
+            out.push((doc, freq));
         }
         doc = first.advance();
     }
     Ok(out)
+}
+
+/// The sloppy frequency of `clause`'s phrase in the current document (`sloppy`).
+fn sloppy_freq(
+    first: &mut tantivy::postings::SegmentPostings,
+    rest: &mut [tantivy::postings::SegmentPostings],
+    clause: &Clause,
+) -> f32 {
+    use tantivy::postings::Postings;
+    let mut positions = Vec::with_capacity(clause.terms.len());
+    for postings in std::iter::once(first).chain(rest.iter_mut()) {
+        let mut found = Vec::new();
+        postings.positions(&mut found);
+        positions.push(found);
+    }
+    let terms: Vec<(&[u32], u32, usize)> = positions
+        .iter()
+        .zip(&clause.terms)
+        .map(|(found, (term, offset))| {
+            let id = clause
+                .terms
+                .iter()
+                .position(|(other, _)| other == term)
+                .unwrap_or(0);
+            (found.as_slice(), *offset, id)
+        })
+        .collect();
+    super::sloppy::freq(&terms, clause.slop)
 }
 
 /// How often the terms appear at their relative positions in the current document.

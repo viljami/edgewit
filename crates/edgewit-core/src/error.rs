@@ -31,6 +31,8 @@ pub enum ErrorKind {
     AggregationExecutionException,
     /// An aggregation that cannot be built, such as a metric with nested aggregations (500, ADR 0009).
     AggregationInitializationException,
+    /// A number parameter given as a string that is not one: Java's `NumberFormatException`.
+    NumberFormatException,
     /// The catalog could not be committed to disk; OpenSearch reports `java.io.IOException` as `i_o_exception`.
     IoException,
 }
@@ -55,6 +57,7 @@ impl ErrorKind {
             Self::JsonParseException => "json_parse_exception",
             Self::ClusterBlockException => "cluster_block_exception",
             Self::IoException => "i_o_exception",
+            Self::NumberFormatException => "number_format_exception",
             Self::ParsingException => "parsing_exception",
             Self::QueryShardException => "query_shard_exception",
             Self::SearchPhaseExecutionException => "search_phase_execution_exception",
@@ -289,6 +292,15 @@ impl IndexError {
     #[must_use]
     pub fn of(kind: ErrorKind, reason: impl Into<String>) -> Self {
         Self::of_kind(kind, reason)
+    }
+
+    /// Java's `NumberFormatException` for `text`, which OpenSearch reports as it is.
+    #[must_use]
+    pub fn number_format(text: &str) -> Self {
+        Self::of_kind(
+            ErrorKind::NumberFormatException,
+            format!("For input string: \"{text}\""),
+        )
     }
 
     /// OpenSearch's `parsing_exception` at `pos` of the request body.

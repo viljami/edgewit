@@ -1,0 +1,183 @@
+---
+source: crates/edgewit-e2e/tests/compat/phrase.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "reason": "No negative slop allowed.",
+        "root_cause": [
+          {
+            "reason": "No negative slop allowed.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match_phrase\":{\"body\":{\"query\":\"fox\",\"slop\":-1}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "For input string: \"abc\"",
+        "root_cause": [
+          {
+            "reason": "For input string: \"abc\"",
+            "type": "number_format_exception"
+          }
+        ],
+        "type": "number_format_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match_phrase\":{\"body\":{\"query\":\"fox\",\"slop\":\"abc\"}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 72,
+        "line": 1,
+        "reason": "[match_phrase] unknown token [VALUE_NULL] after [slop]",
+        "root_cause": [
+          {
+            "col": 72,
+            "line": 1,
+            "reason": "[match_phrase] unknown token [VALUE_NULL] after [slop]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match_phrase\":{\"body\":{\"query\":\"fox\",\"slop\":null}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 62,
+        "line": 1,
+        "reason": "[match_phrase] query does not support [operator]",
+        "root_cause": [
+          {
+            "col": 62,
+            "line": 1,
+            "reason": "[match_phrase] query does not support [operator]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match_phrase\":{\"body\":{\"operator\":\"and\",\"query\":\"fox\"}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[match_phrase] requires query value",
+        "root_cause": [
+          {
+            "reason": "[match_phrase] requires query value",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match_phrase\":{\"body\":{\"slop\":1}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "[match_phrase] analyzer [nope] not found",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[match_phrase] analyzer [nope] not found",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match_phrase\":{\"body\":{\"analyzer\":\"nope\",\"query\":\"fox\"}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 64,
+        "line": 1,
+        "reason": "[match_phrase] query doesn't support multiple fields, found [body] and [title]",
+        "root_cause": [
+          {
+            "col": 64,
+            "line": 1,
+            "reason": "[match_phrase] query doesn't support multiple fields, found [body] and [title]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match_phrase\":{\"body\":\"fox\",\"title\":\"fox\"}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 52,
+        "line": 1,
+        "reason": "[match] unknown token [VALUE_NULL] after [boost]",
+        "root_cause": [
+          {
+            "col": 52,
+            "line": 1,
+            "reason": "[match] unknown token [VALUE_NULL] after [boost]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"match\":{\"body\":{\"boost\":null,\"query\":\"fox\"}}},\"size\":20}",
+    "status": 400
+  }
+]

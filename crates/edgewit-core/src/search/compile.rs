@@ -68,6 +68,7 @@ pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         }
         Query::Bool(query) => super::boolean::boolean(ctx, query)?,
         Query::Match(query) => super::text::match_query(ctx, query)?,
+        Query::MatchPhrase(query) => super::text::match_phrase(ctx, query)?,
     })
 }
 
