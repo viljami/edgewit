@@ -120,6 +120,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 
 - **v1 queries** (numeric, date, boolean and keyword fields): `match_all`, `term` (equal), `terms`, `range` (`gt`, `gte`, `lt`, `lte`; date math like `now-7d` and `format`), `exists`, `ids`, and `bool` (`must`, `should`, `must_not`, `filter`).
 - **v1 paging and sorting:** `from`/`size`, `sort` (by field, `_doc` or `_score`), `_source` filtering, `track_total_hits`, `search_after`.
+- **Documented divergences (ADR 0008):** a body that is not JSON gets `json_parse_exception` with Edgewit's own message, not the JVM parser's; filtered `_source` keys come out sorted; a shard failure's `failed_shards[].node` is `edgewit`.
 - **v1 aggregations:** tantivy implements an Elasticsearch-compatible aggregation format. Pass the request through to it and adjust the response only where the oracle tests show differences.
   - Bucket: `histogram`, `date_histogram`, `range`, `terms`.
   - Metric: `avg`, `min`, `max`, `sum`, `stats`, `value_count`, `percentiles`, `cardinality`.
