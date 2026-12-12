@@ -16,6 +16,7 @@ pub mod request;
 pub mod sloppy;
 pub mod sort;
 pub mod source;
+pub mod term_pattern;
 pub mod text;
 
 use std::{

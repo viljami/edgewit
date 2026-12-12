@@ -1,0 +1,103 @@
+use rstest::rstest;
+use serde_json::{Value, json};
+
+use super::*;
+use crate::error::ErrorKind;
+
+fn pattern(kind: Kind, value: &str, case_insensitive: bool) -> Matcher {
+    Matcher::new(&TermPattern {
+        kind,
+        field: "f".to_owned(),
+        value: value.to_owned(),
+        case_insensitive,
+        boost: 1.0,
+    })
+}
+
+#[rstest]
+#[case::prefix(Kind::Prefix, "qu", false, "quick", true)]
+#[case::prefix_is_whole(Kind::Prefix, "quick", false, "quick", true)]
+#[case::prefix_case(Kind::Prefix, "QU", false, "quick", false)]
+#[case::prefix_any_case(Kind::Prefix, "QU", true, "quick", true)]
+#[case::empty_prefix(Kind::Prefix, "", false, "x", true)]
+#[case::one_char(Kind::Wildcard, "f?x", false, "fox", true)]
+#[case::one_char_needs_one(Kind::Wildcard, "f?x", false, "fx", false)]
+#[case::any_run(Kind::Wildcard, "*o*", false, "dog", true)]
+#[case::any_run_empty(Kind::Wildcard, "dog*", false, "dog", true)]
+#[case::escaped(Kind::Wildcard, "f\\*", false, "f*", true)]
+#[case::escaped_is_literal(Kind::Wildcard, "f\\*", false, "fox", false)]
+#[case::whole_value(Kind::Wildcard, "o", false, "dog", false)]
+#[case::unicode(Kind::Wildcard, "caf?", true, "CAFÉ", true)]
+fn patterns_match_terms(
+    #[case] kind: Kind,
+    #[case] value: &str,
+    #[case] case_insensitive: bool,
+    #[case] text: &str,
+    #[case] expected: bool,
+) {
+    assert_eq!(
+        pattern(kind, value, case_insensitive).matches(text),
+        expected
+    );
+}
+
+#[rstest]
+#[case::prefix(Kind::Prefix, "qu", false, "qu")]
+#[case::wildcard(Kind::Wildcard, "fo?x*", false, "fo")]
+#[case::any_case(Kind::Wildcard, "fox", true, "")]
+fn scans_start_at_the_literal_prefix(
+    #[case] kind: Kind,
+    #[case] value: &str,
+    #[case] case_insensitive: bool,
+    #[case] prefix: &str,
+) {
+    assert_eq!(
+        pattern(kind, value, case_insensitive).literal_prefix(),
+        prefix
+    );
+}
+
+fn parsed(kind: Kind, body: &Value) -> Result<TermPattern, IndexError> {
+    match parse(kind, &crate::json_tree::parse(&body.to_string()).unwrap())? {
+        Query::TermPattern(parsed) => Ok(parsed),
+        other => panic!("not a term pattern: {other:?}"),
+    }
+}
+
+#[rstest]
+#[case::short(Kind::Prefix, json!({"k": "qu"}), "qu")]
+#[case::number(Kind::Prefix, json!({"k": 5}), "5")]
+#[case::value(Kind::Wildcard, json!({"k": {"value": "f*", "rewrite": "constant_score"}}), "f*")]
+#[case::wildcard_key(Kind::Wildcard, json!({"k": {"wildcard": "f*"}}), "f*")]
+fn reads_the_value(#[case] kind: Kind, #[case] body: Value, #[case] value: &str) {
+    let parsed = parsed(kind, &body).unwrap();
+    assert_eq!((parsed.field.as_str(), parsed.value.as_str()), ("k", value));
+}
+
+#[test]
+fn reads_boost_and_case() {
+    let parsed = parsed(
+        Kind::Prefix,
+        &json!({"k": {"value": "Q", "case_insensitive": true, "boost": 2}}),
+    )
+    .unwrap();
+    assert!(parsed.case_insensitive);
+    assert!((parsed.boost - 2.0).abs() < f32::EPSILON);
+}
+
+#[rstest]
+#[case::no_value(Kind::Prefix, json!({"k": {"boost": 1}}), ErrorKind::IllegalArgumentException, "value cannot be null")]
+#[case::unknown(Kind::Wildcard, json!({"k": {"value": "x", "bogus": 1}}), ErrorKind::ParsingException, "[wildcard] query does not support [bogus]")]
+#[case::wildcard_key_on_prefix(Kind::Prefix, json!({"k": {"wildcard": "x"}}), ErrorKind::ParsingException, "[prefix] query does not support [wildcard]")]
+#[case::scoring_rewrite(Kind::Prefix, json!({"k": {"value": "x", "rewrite": "top_terms_2"}}), ErrorKind::ParsingException, "[prefix] query rewrite [top_terms_2] is not supported by Edgewit")]
+#[case::two_fields(Kind::Prefix, json!({"k": "x", "l": "y"}), ErrorKind::ParsingException, "[prefix] query doesn't support multiple fields, found [k] and [l]")]
+fn refused(
+    #[case] kind: Kind,
+    #[case] body: Value,
+    #[case] error: ErrorKind,
+    #[case] reason: &str,
+) {
+    let err = parsed(kind, &body).unwrap_err();
+    assert_eq!(err.kind, error);
+    assert_eq!(err.reason, reason);
+}

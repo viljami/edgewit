@@ -38,6 +38,8 @@ pub enum Query {
     Match(super::full_text::Match),
     MatchPhrase(super::full_text::MatchPhrase),
     MultiMatch(super::multi_match::MultiMatch),
+    /// `prefix` and `wildcard`.
+    TermPattern(super::term_pattern::TermPattern),
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -102,6 +104,8 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
         "match" => super::full_text::match_query(body),
         "match_phrase" => super::full_text::match_phrase(body),
         "multi_match" => super::multi_match::parse(body),
+        "prefix" => super::term_pattern::parse(super::term_pattern::Kind::Prefix, body),
+        "wildcard" => super::term_pattern::parse(super::term_pattern::Kind::Wildcard, body),
         name => Err(IndexError::parsing(
             format!("unknown query [{name}]"),
             body.pos,

@@ -1,0 +1,292 @@
+//! `prefix` and `wildcard` (spec §5 M8, ADR 0011): the terms of a `keyword` or `text` field that start with a prefix
+//! or match a pattern, scored with a constant `boost`, as OpenSearch's default `constant_score` rewrite does. The
+//! value is not analyzed: on `text` it matches the indexed tokens as they are.
+//! <https://docs.opensearch.org/3.10/query-dsl/term/prefix/>
+//! <https://docs.opensearch.org/3.10/query-dsl/term/wildcard/>
+
+use std::collections::BTreeSet;
+
+use serde_json::Value;
+use tantivy::{
+    DocId, Score, SegmentReader, Term,
+    query::{
+        ConstScoreQuery, EmptyQuery, EnableScoring, Explanation, Query as TantivyQuery, Scorer,
+        Weight,
+    },
+    schema::{Field, IndexRecordOption},
+};
+
+use super::{
+    bm25::Scored,
+    compile::{Compiled, Context, shard_error},
+    full_text::{one_field, text},
+    query::{Query, boost, unsupported},
+};
+use crate::{error::IndexError, fields, json_tree::Node, mapping::FieldType};
+
+/// Which of the two queries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Prefix,
+    Wildcard,
+}
+
+impl Kind {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Prefix => "prefix",
+            Self::Wildcard => "wildcard",
+        }
+    }
+}
+
+/// A `prefix` or `wildcard` query.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TermPattern {
+    pub kind: Kind,
+    pub field: String,
+    /// The prefix, or the pattern: `*` any run of characters, `?` one, `\` makes the next one literal.
+    pub value: String,
+    pub case_insensitive: bool,
+    pub boost: f32,
+}
+
+/// Parses `{"prefix": {"field": "val"}}`, `{"wildcard": {"field": {"value": "v*l", ...}}}` and their long forms.
+///
+/// # Errors
+///
+/// OpenSearch's errors for several fields, an unknown parameter or a missing value; Edgewit's own for a scoring
+/// `rewrite`, which it does not have.
+pub fn parse(kind: Kind, body: &Node) -> Result<Query, IndexError> {
+    let name = kind.name();
+    let field = one_field(name, body)?;
+    let mut parsed = TermPattern {
+        kind,
+        field: field.name.clone(),
+        value: String::new(),
+        case_insensitive: false,
+        boost: 1.0,
+    };
+    let mut value = None;
+    match field.value.fields() {
+        Some(params) => {
+            for param in params {
+                let node = &param.value;
+                match (param.name.as_str(), kind) {
+                    ("value", _) | ("wildcard", Kind::Wildcard) => {
+                        value = (!node.to_value().is_null()).then(|| text(node));
+                    }
+                    ("boost", _) => parsed.boost = boost(name, node)?,
+                    ("case_insensitive", _) => {
+                        parsed.case_insensitive = node.to_value() == Value::Bool(true);
+                    }
+                    ("rewrite", _) => rewrite(name, node)?,
+                    ("_name", _) => {}
+                    _ => return Err(unsupported(name, param)),
+                }
+            }
+        }
+        None => value = (!field.value.to_value().is_null()).then(|| text(&field.value)),
+    }
+    parsed.value = value.ok_or_else(|| IndexError::illegal_argument("value cannot be null"))?;
+    Ok(Query::TermPattern(parsed))
+}
+
+/// The `rewrite` methods that score with a constant, which is all Edgewit does.
+fn rewrite(query: &str, node: &Node) -> Result<(), IndexError> {
+    match text(node).as_str() {
+        "constant_score" | "constant_score_boolean" | "constant_score_blended" => Ok(()),
+        other => Err(IndexError::parsing(
+            format!("[{query}] query rewrite [{other}] is not supported by Edgewit"),
+            node.pos,
+        )),
+    }
+}
+
+/// `query` on a shard.
+///
+/// # Errors
+///
+/// OpenSearch's `query_shard_exception` on a field that is neither `keyword` nor `text`.
+pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, IndexError> {
+    let field = match fields::lookup(ctx.mappings, &query.field) {
+        None => return Ok(Box::new(EmptyQuery)),
+        Some(FieldType::Keyword) => ctx.schema.fields,
+        Some(FieldType::Text(_)) => ctx.schema.text,
+        Some(other) => {
+            return Err(shard_error(
+                ctx,
+                format!(
+                    "Can only use {} queries on keyword and text fields - not on [{}] which is of type [{}]",
+                    query.kind.name(),
+                    query.field,
+                    other.name()
+                ),
+            ));
+        }
+    };
+    let mut base = Term::from_field_json_path(field, &query.field, true);
+    base.append_type_and_str("");
+    let scan = TermScan {
+        field,
+        base: base.serialized_value_bytes().to_vec(),
+        matcher: Matcher::new(query),
+    };
+    Ok(Box::new(ConstScoreQuery::new(Box::new(scan), query.boost)))
+}
+
+/// One element of a wildcard pattern.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Piece {
+    Char(char),
+    One,
+    Any,
+}
+
+/// What a term's text must look like.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Matcher {
+    pieces: Vec<Piece>,
+    case_insensitive: bool,
+}
+
+impl Matcher {
+    /// A prefix is a pattern that ends in `*`.
+    fn new(query: &TermPattern) -> Self {
+        let fold = |c: char| {
+            if query.case_insensitive {
+                c.to_lowercase().next().unwrap_or(c)
+            } else {
+                c
+            }
+        };
+        let mut pieces = Vec::new();
+        match query.kind {
+            Kind::Prefix => {
+                pieces.extend(query.value.chars().map(|c| Piece::Char(fold(c))));
+                pieces.push(Piece::Any);
+            }
+            Kind::Wildcard => {
+                let mut chars = query.value.chars();
+                while let Some(c) = chars.next() {
+                    pieces.push(match c {
+                        '*' => Piece::Any,
+                        '?' => Piece::One,
+                        '\\' => Piece::Char(fold(chars.next().unwrap_or('\\'))),
+                        c => Piece::Char(fold(c)),
+                    });
+                }
+            }
+        }
+        Self {
+            pieces,
+            case_insensitive: query.case_insensitive,
+        }
+    }
+
+    /// The literal text every matching term starts with, to narrow the scan; none when case does not matter.
+    fn literal_prefix(&self) -> String {
+        if self.case_insensitive {
+            return String::new();
+        }
+        self.pieces
+            .iter()
+            .map_while(|piece| match piece {
+                Piece::Char(c) => Some(*c),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn matches(&self, text: &str) -> bool {
+        let chars: Vec<char> = text
+            .chars()
+            .map(|c| {
+                if self.case_insensitive {
+                    c.to_lowercase().next().unwrap_or(c)
+                } else {
+                    c
+                }
+            })
+            .collect();
+        // `reachable[i]`: the pieces so far can match the first `i` characters.
+        let mut reachable = vec![false; chars.len() + 1];
+        reachable[0] = true;
+        for piece in &self.pieces {
+            let mut next = vec![false; chars.len() + 1];
+            for i in 0..=chars.len() {
+                match piece {
+                    Piece::Any => next[i] = reachable[i] || (i > 0 && next[i - 1]),
+                    Piece::One => next[i] = i > 0 && reachable[i - 1],
+                    Piece::Char(c) => next[i] = i > 0 && reachable[i - 1] && chars[i - 1] == *c,
+                }
+            }
+            reachable = next;
+        }
+        reachable[chars.len()]
+    }
+}
+
+/// The documents holding a term of `field` under `base` (a JSON path and the string type) that `matcher` accepts.
+#[derive(Debug, Clone)]
+struct TermScan {
+    field: Field,
+    base: Vec<u8>,
+    matcher: Matcher,
+}
+
+impl TantivyQuery for TermScan {
+    fn weight(&self, _: EnableScoring<'_>) -> tantivy::Result<Box<dyn Weight>> {
+        Ok(Box::new(self.clone()))
+    }
+}
+
+impl TermScan {
+    fn docs(&self, reader: &SegmentReader) -> tantivy::Result<Scored> {
+        use tantivy::{DocSet, TERMINATED};
+        let index = reader.inverted_index(self.field)?;
+        let mut start = self.base.clone();
+        start.extend_from_slice(self.matcher.literal_prefix().as_bytes());
+        let mut stream = index.terms().range().ge(&start).into_stream()?;
+        let mut docs = BTreeSet::new();
+        while stream.advance() {
+            if !stream.key().starts_with(&start) {
+                break;
+            }
+            let text = String::from_utf8_lossy(&stream.key()[self.base.len()..]);
+            if !self.matcher.matches(&text) {
+                continue;
+            }
+            let mut postings =
+                index.read_postings_from_terminfo(stream.value(), IndexRecordOption::Basic)?;
+            let mut doc = postings.doc();
+            while doc != TERMINATED {
+                docs.insert(doc);
+                doc = postings.advance();
+            }
+        }
+        Ok(Scored::new(
+            docs.into_iter().map(|doc| (doc, 1.0)).collect(),
+        ))
+    }
+}
+
+impl Weight for TermScan {
+    fn scorer(&self, reader: &SegmentReader, _: Score) -> tantivy::Result<Box<dyn Scorer>> {
+        Ok(Box::new(self.docs(reader)?))
+    }
+
+    fn explain(&self, reader: &SegmentReader, doc: DocId) -> tantivy::Result<Explanation> {
+        use tantivy::DocSet;
+        let mut scorer = self.docs(reader)?;
+        if scorer.seek(doc) != doc {
+            return Err(tantivy::TantivyError::InvalidArgument(format!(
+                "document {doc} does not match"
+            )));
+        }
+        Ok(Explanation::new("term pattern", 1.0))
+    }
+}
+
+#[cfg(test)]
+mod tests;

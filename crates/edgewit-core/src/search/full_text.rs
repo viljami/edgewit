@@ -156,7 +156,10 @@ pub fn match_phrase(body: &Node) -> Result<Query, IndexError> {
 
 /// The one field of a full-text query. OpenSearch's parser reads a second field's value before refusing it, so it
 /// reports that value's position.
-fn one_field<'a>(query: &str, body: &'a Node) -> Result<&'a crate::json_tree::Field, IndexError> {
+pub(super) fn one_field<'a>(
+    query: &str,
+    body: &'a Node,
+) -> Result<&'a crate::json_tree::Field, IndexError> {
     if let Some([first, second, ..]) = body.fields() {
         return Err(IndexError::parsing(
             format!(

@@ -32,4 +32,5 @@ mod phrase;
 mod refresh;
 mod root;
 mod search;
+mod term_pattern;
 mod update;

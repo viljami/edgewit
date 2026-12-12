@@ -240,3 +240,31 @@ fn best_fields_scores_the_best_field(items: Items) {
     let both = score(json!({"multi_match": {"query": "quick", "fields": ["t", "t.nope"]}}));
     assert!((text - both).abs() < 1e-9);
 }
+
+#[rstest]
+#[case::text_prefix(json!({"prefix": {"t": "qu"}}), &["1", "5"])]
+#[case::text_tokens_are_lowercase(json!({"prefix": {"t": "QU"}}), &[])]
+#[case::keyword_prefix(json!({"prefix": {"k": "a"}}), &["1", "4"])]
+#[case::wildcard(json!({"wildcard": {"t": "f?x"}}), &["1", "2"])]
+#[case::wildcard_any_case(json!({"wildcard": {"k": {"value": "A*", "case_insensitive": true}}}), &["1", "4"])]
+#[case::unmapped(json!({"prefix": {"nope": "a"}}), &[])]
+fn term_patterns_find_terms(items: Items, #[case] query: Value, #[case] expected: &[&str]) {
+    let mut ids = items.ids(&json!({"query": query}));
+    ids.sort();
+    assert_eq!(ids, expected);
+}
+
+#[rstest]
+fn term_patterns_refuse_other_field_types(items: Items) {
+    let err = items
+        .search(&json!({"query": {"wildcard": {"n": "3*"}}}))
+        .unwrap_err();
+    let cause = err
+        .detail
+        .and_then(|detail| detail.cause)
+        .expect("shard failure");
+    assert_eq!(
+        cause.reason,
+        "Can only use wildcard queries on keyword and text fields - not on [n] which is of type [long]"
+    );
+}

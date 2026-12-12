@@ -51,6 +51,11 @@ Status: accepted (M8). Spec §4 field types, §5 queries (M8).
   (`most_fields`' default), where OpenSearch builds a `bool` that sums them and Lucene may inline it into a parent
   `bool`. `cross_fields`, `phrase_prefix` and `bool_prefix` blend term statistics or expand prefixes per field
   and are refused as not supported by Edgewit, as is `fuzziness`.
+- **`prefix` and `wildcard`.** On `keyword` and `text` (other types get OpenSearch's `query_shard_exception`),
+  `search::term_pattern` walks the field's terms in tantivy's term dictionary from the pattern's literal prefix and
+  unions the postings of those that match, with `case_insensitive`. The value is not analyzed, as in OpenSearch.
+  Scores are the constant `boost` of OpenSearch's default `constant_score` rewrite; the scoring rewrites
+  (`scoring_boolean`, `top_terms_*`) are refused as not supported by Edgewit.
 - **`minimum_should_match` is not capped.** As OpenSearch's `Queries.calculateMinShouldMatch`, a value above the
   number of optional clauses matches nothing, and with `operator: and` it counts the optional clauses, of which
   there are none. A `match` of one token is a term query, which it leaves alone.

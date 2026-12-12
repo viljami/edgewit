@@ -1,0 +1,138 @@
+---
+source: crates/edgewit-e2e/tests/compat/term_pattern.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "Can only use prefix queries on keyword and text fields - not on [n] which is of type [long]",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "Can only use prefix queries on keyword and text fields - not on [n] which is of type [long]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"prefix\":{\"n\":\"1\"}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "Can only use wildcard queries on keyword and text fields - not on [n] which is of type [long]",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "Can only use wildcard queries on keyword and text fields - not on [n] which is of type [long]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"wildcard\":{\"n\":\"1*\"}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "value cannot be null",
+        "root_cause": [
+          {
+            "reason": "value cannot be null",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"prefix\":{\"body\":{\"boost\":2}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 55,
+        "line": 1,
+        "reason": "[wildcard] query does not support [bogus]",
+        "root_cause": [
+          {
+            "col": 55,
+            "line": 1,
+            "reason": "[wildcard] query does not support [bogus]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"wildcard\":{\"body\":{\"bogus\":1,\"value\":\"x\"}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 56,
+        "line": 1,
+        "reason": "[prefix] query doesn't support multiple fields, found [body] and [title]",
+        "root_cause": [
+          {
+            "col": 56,
+            "line": 1,
+            "reason": "[prefix] query doesn't support multiple fields, found [body] and [title]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"prefix\":{\"body\":\"x\",\"title\":\"y\"}},\"size\":20}",
+    "status": 400
+  }
+]
