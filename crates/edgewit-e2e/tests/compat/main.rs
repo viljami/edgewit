@@ -12,6 +12,7 @@ mod response;
 #[path = "../common/transcript.rs"]
 mod transcript;
 
+mod aggregations;
 mod bulk;
 mod cat;
 mod create_body;
