@@ -24,7 +24,7 @@ fn mapping() -> Value {
                 "price": {"type": "double"},
                 "ratio": {"type": "float"},
                 "at": {"type": "date"},
-                "day": {"type": "date", "format": "yyyy-MM-dd"},
+                "day": {"type": "date", "format": "epoch_second"},
                 "flag": {"type": "boolean"},
                 "tags": {"type": "keyword"}
             }
@@ -33,14 +33,14 @@ fn mapping() -> Value {
 }
 
 const DOCUMENTS: [&str; 10] = [
-    r#"{"k":"a","n":1,"i":10,"price":1.5,"ratio":0.1,"at":"2026-01-01T00:00:00Z","day":"2026-01-01","flag":true,"tags":["x","y"]}"#,
-    r#"{"k":"b","n":2,"i":20,"price":2.5,"ratio":0.2,"at":"2026-01-01T13:30:00Z","day":"2026-01-01","flag":false,"tags":["y"]}"#,
-    r#"{"k":"a","n":3,"i":30,"price":10,"ratio":1.5,"at":"2026-01-03T08:00:00Z","day":"2026-01-03","flag":true}"#,
-    r#"{"k":"c","n":-4,"price":7.25,"at":"2025-12-31T23:59:59.999Z","day":"2025-12-31","tags":[]}"#,
+    r#"{"k":"a","n":1,"i":10,"price":1.5,"ratio":0.1,"at":"2026-01-01T00:00:00Z","day":1767225600,"flag":true,"tags":["x","y"]}"#,
+    r#"{"k":"b","n":2,"i":20,"price":2.5,"ratio":0.2,"at":"2026-01-01T13:30:00Z","day":1767225600,"flag":false,"tags":["y"]}"#,
+    r#"{"k":"a","n":3,"i":30,"price":10,"ratio":1.5,"at":"2026-01-03T08:00:00Z","day":1767398400,"flag":true}"#,
+    r#"{"k":"c","n":-4,"price":7.25,"at":"2025-12-31T23:59:59.999Z","day":1767139200,"tags":[]}"#,
     r#"{"k":"b","n":5,"i":-5,"price":0.1,"flag":false,"tags":["z","x"]}"#,
     r#"{"n":6,"at":1767312000000,"price":100}"#,
-    r#"{"k":"A","price":-1,"tags":"z","at":"2026-02-15T12:00:00Z","day":"2026-02-15"}"#,
-    r#"{"k":"a","n":7,"i":7,"ratio":2.25,"at":"2026-03-01T00:00:00Z","day":"2026-03-01","flag":true}"#,
+    r#"{"k":"A","price":-1,"tags":"z","at":"2026-02-15T12:00:00Z","day":1771113600}"#,
+    r#"{"k":"a","n":7,"i":7,"ratio":2.25,"at":"2026-03-01T00:00:00Z","day":1772323200,"flag":true}"#,
     r#"{"k":"d","n":7,"price":3.3,"at":"2026-01-02T23:00:00Z","flag":false,"tags":["y"]}"#,
     "{}",
 ];
