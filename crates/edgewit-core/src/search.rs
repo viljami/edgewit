@@ -25,7 +25,7 @@ use std::{
 };
 
 use serde_json::{Map, Value};
-use tantivy::{TantivyDocument, collector::Count, schema::Value as _};
+use tantivy::{TantivyDocument, collector::Count, query::ConstScoreQuery, schema::Value as _};
 
 use self::{
     collect::{Collected, Hit, TopHits, best},
@@ -214,6 +214,8 @@ fn collect_target(
         bases.push(base);
         base += u64::from(reader.max_doc());
     }
+    let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
+    let uncounted = hit_count::uncounted(&request.query, &meta.mappings, &searcher);
     let collector = TopHits {
         fields: Arc::new(plan.fields.to_vec()),
         keep: plan.keep,
@@ -222,9 +224,13 @@ fn collect_target(
         index: Arc::from(meta.name.as_str()),
         target: plan.target,
         bases: Arc::new(bases),
+        constant: query.downcast_ref::<ConstScoreQuery>().is_some(),
+        // Past `track_total_hits` (plus the matches the count leaves out) the total shows only a lower bound.
+        count: request
+            .track_total_hits
+            .unwrap_or(0)
+            .saturating_add(uncounted),
     };
-    let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
-    let uncounted = hit_count::uncounted(&request.query, &meta.mappings, &searcher);
     let Some(aggs) = &request.aggs else {
         let mut collected = searcher.search(&*query, &collector).map_err(io)?;
         collected.total = collected.total.saturating_sub(uncounted);

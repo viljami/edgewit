@@ -5,6 +5,7 @@
 //! A [`TextQuery`] scores clauses (single terms, or phrases) and sums the matching ones in `f32`, in clause order,
 //! which gives OpenSearch's scores to the last bit.
 
+use num_traits::AsPrimitive;
 use tantivy::{
     DocId, DocSet, Score, Searcher, SegmentReader, TERMINATED, Term,
     columnar::{Column, DynamicColumn},
@@ -371,37 +372,18 @@ fn int4_to_long(value: u64) -> u64 {
     }
 }
 
-/// The nearest `f32` (ties to even), as Java's `(float)` cast gives it. Parsing the shortest text can round twice,
-/// so the neighbours of that first guess are checked against the exact value.
+/// The nearest `f32` (ties to even), as Java's `(float)` cast gives it: Rust's numeric cast rounds the same way.
 #[must_use]
 pub fn f32_of(value: f64) -> f32 {
-    let guess: f32 = value.to_string().parse().unwrap_or(f32::MAX);
-    if !guess.is_finite() {
-        return guess;
-    }
-    let below = f32::from_bits(guess.to_bits().wrapping_sub(1));
-    let above = f32::from_bits(guess.to_bits().wrapping_add(1));
-    let mut best = guess;
-    for candidate in [below, above] {
-        let (distance, best_distance) = (
-            (f64::from(candidate) - value).abs(),
-            (f64::from(best) - value).abs(),
-        );
-        if distance < best_distance
-            || (distance.to_bits() == best_distance.to_bits() && candidate.to_bits() % 2 == 0)
-        {
-            best = candidate;
-        }
-    }
-    best
+    value.as_()
 }
 
 fn u64_f64(value: u64) -> f64 {
-    u32::try_from(value).map_or_else(|_| value.to_string().parse().unwrap_or(f64::MAX), f64::from)
+    value.as_()
 }
 
 fn u32_f32(value: u32) -> f32 {
-    u16::try_from(value).map_or_else(|_| value.to_string().parse().unwrap_or(f32::MAX), f32::from)
+    value.as_()
 }
 
 /// Documents and their scores, in order.

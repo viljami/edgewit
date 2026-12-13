@@ -5,11 +5,12 @@
 use std::{cmp::Ordering, sync::Arc};
 
 use tantivy::{
-    DocAddress, DocId, Score, SegmentOrdinal, SegmentReader,
+    DocAddress, DocId, DocSet, Score, SegmentOrdinal, SegmentReader, TERMINATED,
     collector::{Collector, SegmentCollector},
+    query::Weight,
 };
 
-use super::sort::{Key, SegmentKeys, SortField};
+use super::sort::{Key, SegmentKeys, SortField, SortKind};
 
 /// One hit before its document is fetched.
 #[derive(Debug, Clone)]
@@ -41,6 +42,22 @@ pub struct TopHits {
     pub target: usize,
     /// The first global doc id of each segment.
     pub bases: Arc<Vec<u64>>,
+    /// Whether every match scores the same, as a `constant_score`-like query gives it.
+    pub constant: bool,
+    /// How many matches must be counted before a segment may stop early; `u64::MAX` to count every one.
+    pub count: u64,
+}
+
+impl TopHits {
+    /// Whether matches arrive in the sort's own order, so the first `keep` of a segment are its best: the sort only
+    /// has `_doc` ascending, and `_score` when every match scores the same.
+    fn in_doc_order(&self) -> bool {
+        self.fields.iter().all(|field| match field.kind {
+            SortKind::Score => self.constant,
+            SortKind::Doc => !field.spec.descending,
+            _ => false,
+        })
+    }
 }
 
 /// Orders hits by their keys, then by target and doc id.
@@ -90,6 +107,36 @@ impl Collector for TopHits {
         })
     }
 
+    /// Collects as tantivy does, but stops a segment once it holds its best `keep` hits and has counted `count`
+    /// matches, when matches arrive in the sort's order: no later match could enter the hits.
+    fn collect_segment(
+        &self,
+        weight: &dyn Weight,
+        ordinal: SegmentOrdinal,
+        reader: &SegmentReader,
+    ) -> tantivy::Result<Collected> {
+        let mut child = self.for_segment(ordinal, reader)?;
+        let scoring = self.requires_scoring();
+        let early = self.in_doc_order();
+        let alive = reader.alive_bitset();
+        let mut scorer = weight.scorer(reader, 1.0)?;
+        let mut doc = scorer.doc();
+        while doc != TERMINATED {
+            if alive.is_none_or(|alive| alive.is_alive(doc)) {
+                let score = if scoring { scorer.score() } else { 0.0 };
+                child.collect(doc, score);
+                if early
+                    && child.collected.total > self.count
+                    && child.collected.hits.len() >= self.keep
+                {
+                    break;
+                }
+            }
+            doc = scorer.advance();
+        }
+        Ok(child.harvest())
+    }
+
     fn requires_scoring(&self) -> bool {
         // Without hits to keep, no score is shown.
         self.scoring && self.keep > 0
@@ -129,8 +176,8 @@ pub struct SegmentHits {
 }
 
 impl SegmentHits {
-    /// Whether `doc` sorts after the last hit kept on the first sort key alone, so it cannot be kept; a cheap
-    /// check that needs no other key.
+    /// Whether `doc` sorts after the last hit kept on the first sort key alone (or ties it on the only key), so it
+    /// cannot be kept; a cheap check that needs no other key.
     fn behind(&self, doc: DocId, global: u64, score: Score) -> bool {
         let (Some(worst), Some(field)) = (&self.worst, self.fields.first()) else {
             return false;
@@ -138,7 +185,13 @@ impl SegmentHits {
         let first = self
             .keys
             .first_key(&self.fields, doc, global, score, &self.index);
-        matches!((first, worst.first()), (Some(first), Some(bar)) if field.compare(&first, bar) == Ordering::Greater)
+        let only = self.fields.len() == 1;
+        matches!(
+            (first, worst.first()),
+            (Some(first), Some(bar))
+                if field.compare(&first, bar) == Ordering::Greater
+                    || (only && field.compare(&first, bar) == Ordering::Equal)
+        )
     }
 }
 

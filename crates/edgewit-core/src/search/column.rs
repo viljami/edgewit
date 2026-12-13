@@ -3,6 +3,8 @@
 
 use std::{cmp::Ordering, ops::Bound};
 
+use num_traits::AsPrimitive;
+
 use tantivy::{
     BitSet, DocId, Score, SegmentReader,
     columnar::{Column, DynamicColumn, StrColumn},
@@ -28,12 +30,11 @@ impl Num {
         }
     }
 
-    /// The value as `f64`. An integer goes through its text: mixed comparisons are rare (a `u64` past `i64::MAX`),
-    /// and this keeps the conversion exact to the nearest `f64` without a lossy cast.
+    /// The value as `f64`: an integer rounds to the nearest `f64`, ties to even.
     #[must_use]
     pub fn as_f64(self) -> f64 {
         match self {
-            Self::Int(n) => n.to_string().parse().unwrap_or(f64::NAN),
+            Self::Int(n) => n.as_(),
             Self::Float(n) => n,
         }
     }
@@ -115,6 +116,30 @@ enum NumColumn {
     F64(Column<f64>),
 }
 
+/// The values of one of a document's number columns, without boxing an iterator per document.
+enum OneOf<A, B, C> {
+    I64(A),
+    U64(B),
+    F64(C),
+}
+
+impl<A, B, C> Iterator for OneOf<A, B, C>
+where
+    A: Iterator<Item = Num>,
+    B: Iterator<Item = Num>,
+    C: Iterator<Item = Num>,
+{
+    type Item = Num;
+
+    fn next(&mut self) -> Option<Num> {
+        match self {
+            Self::I64(values) => values.next(),
+            Self::U64(values) => values.next(),
+            Self::F64(values) => values.next(),
+        }
+    }
+}
+
 impl Columns {
     /// The columns of `path` (a dotted path inside `_fields`).
     ///
@@ -154,20 +179,15 @@ impl Columns {
 
     /// The numbers of `doc`.
     pub fn numbers(&self, doc: DocId) -> impl Iterator<Item = Num> + '_ {
-        self.numbers
-            .iter()
-            .flat_map(move |column| -> Box<dyn Iterator<Item = Num> + '_> {
-                match column {
-                    NumColumn::I64(column) => Box::new(column.values_for_doc(doc).map(Num::Int)),
-                    NumColumn::U64(column) => Box::new(column.values_for_doc(doc).map(|n| {
-                        i64::try_from(n).map_or_else(
-                            |_| Num::Float(n.to_string().parse().unwrap_or(f64::NAN)),
-                            Num::Int,
-                        )
-                    })),
-                    NumColumn::F64(column) => Box::new(column.values_for_doc(doc).map(Num::Float)),
-                }
-            })
+        self.numbers.iter().flat_map(move |column| match column {
+            NumColumn::I64(column) => OneOf::I64(column.values_for_doc(doc).map(Num::Int)),
+            NumColumn::U64(column) => OneOf::U64(
+                column
+                    .values_for_doc(doc)
+                    .map(|n| i64::try_from(n).map_or_else(|_| Num::Float(n.as_()), Num::Int)),
+            ),
+            NumColumn::F64(column) => OneOf::F64(column.values_for_doc(doc).map(Num::Float)),
+        })
     }
 
     /// The booleans of `doc`.

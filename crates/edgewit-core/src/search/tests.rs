@@ -132,6 +132,24 @@ fn track_total_hits_caps_the_count(items: Items) {
     assert_eq!(untracked.total, None);
 }
 
+/// A constant-score query sorted by score, or a `_doc` sort, stops once its hits and its count are settled; the
+/// hits and the total are those of a full collection.
+#[rstest]
+#[case::match_all(json!({"size": 1, "track_total_hits": 2}), &["1"], Some((2, false)))]
+#[case::untracked(json!({"size": 2, "track_total_hits": false, "sort": ["_doc"]}), &["1", "2"], None)]
+#[case::doc_descending(json!({"size": 1, "track_total_hits": 2, "sort": [{"_doc": "desc"}]}), &["5"], Some((2, false)))]
+#[case::exact_below_the_cap(json!({"size": 1, "track_total_hits": 5, "query": {"range": {"n": {"gte": 1}}}}), &["1"], Some((3, true)))]
+#[case::exists_on_text(json!({"size": 1, "track_total_hits": 3, "query": {"exists": {"field": "t"}}}), &["1"], Some((3, true)))]
+fn collection_stops_early_without_changing_the_answer(
+    items: Items,
+    #[case] body: Value,
+    #[case] expected: &[&str],
+    #[case] total: Option<(u64, bool)>,
+) {
+    assert_eq!(items.ids(&body), expected);
+    assert_eq!(items.search(&body).unwrap().total, total);
+}
+
 #[rstest]
 fn field_sort_leaves_hits_unscored(items: Items) {
     let result = items.search(&json!({"sort": [{"k": "asc"}]})).unwrap();
