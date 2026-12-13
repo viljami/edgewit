@@ -2,7 +2,7 @@
 //! `search_after`), and the best score (ADR 0008). Once it holds `from + size` hits, a document that sorts after the
 //! last of them is dropped before its other sort keys are read.
 
-use std::{cmp::Ordering, sync::Arc};
+use std::{cmp::Ordering, ops::Bound, sync::Arc};
 
 use tantivy::{
     DocAddress, DocId, DocSet, Score, SegmentOrdinal, SegmentReader, TERMINATED,
@@ -10,7 +10,13 @@ use tantivy::{
     query::Weight,
 };
 
-use super::sort::{Key, SegmentKeys, SortField, SortKind};
+use super::{
+    column::{Num, Test},
+    sort::{Key, SegmentKeys, SortField, SortKind},
+};
+
+/// How many documents one value-range lookup of a sort column covers.
+const BLOCK: DocId = 4096;
 
 /// One hit before its document is fetched.
 #[derive(Debug, Clone)]
@@ -104,6 +110,9 @@ impl Collector for TopHits {
             base,
             collected: Collected::default(),
             worst: None,
+            max_doc: reader.max_doc(),
+            block: None,
+            lookup: true,
         })
     }
 
@@ -173,12 +182,21 @@ pub struct SegmentHits {
     collected: Collected,
     /// The keys of the last hit kept, once `keep` hits are kept: a later document must sort before them.
     worst: Option<Vec<Key>>,
+    max_doc: DocId,
+    /// The end of the current block of documents and those of its documents whose first sort value could still be
+    /// kept, from the column's value-range lookup; `None` until a block is read or when the column has no lookup.
+    block: Option<(DocId, Vec<DocId>)>,
+    /// Whether the first sort field may still have a value-range lookup.
+    lookup: bool,
 }
 
 impl SegmentHits {
     /// Whether `doc` sorts after the last hit kept on the first sort key alone (or ties it on the only key), so it
     /// cannot be kept; a cheap check that needs no other key.
-    fn behind(&self, doc: DocId, global: u64, score: Score) -> bool {
+    fn behind(&mut self, doc: DocId, global: u64, score: Score) -> bool {
+        if self.outside_block(doc) {
+            return true;
+        }
         let (Some(worst), Some(field)) = (&self.worst, self.fields.first()) else {
             return false;
         };
@@ -192,6 +210,44 @@ impl SegmentHits {
                 if field.compare(&first, bar) == Ordering::Greater
                     || (only && field.compare(&first, bar) == Ordering::Equal)
         )
+    }
+
+    /// Whether `doc`'s first sort value, a number, is past the last hit kept, judged a block of documents at a
+    /// time through the column's value-range lookup, which reads values far faster than one document at a time.
+    /// Every document sorting before the bound is in the block's list, so a miss can be skipped.
+    fn outside_block(&mut self, doc: DocId) -> bool {
+        let (true, Some(worst), Some(field)) = (self.lookup, &self.worst, self.fields.first())
+        else {
+            return false;
+        };
+        let bound = match worst.first() {
+            // A missing value has no place in the column's lookup.
+            _ if field.spec.missing_first => return false,
+            Some(key @ Key::Long(n)) if *key != field.missing() => Num::Int(*n),
+            Some(key @ Key::Double(n)) if *key != field.missing() => Num::Float(*n),
+            _ => return false,
+        };
+        if self.block.as_ref().is_none_or(|(end, _)| doc >= *end) {
+            let end = doc.saturating_add(BLOCK).min(self.max_doc);
+            let test = if field.spec.descending {
+                Test::Between(Bound::Included(bound), Bound::Unbounded)
+            } else {
+                Test::Between(Bound::Unbounded, Bound::Included(bound))
+            };
+            let Some(docs) = self
+                .keys
+                .first_columns()
+                .and_then(|columns| columns.by_value(doc..end, &test))
+            else {
+                // This column has no lookup: stop asking.
+                self.lookup = false;
+                return false;
+            };
+            self.block = Some((end, docs));
+        }
+        self.block
+            .as_ref()
+            .is_some_and(|(_, docs)| docs.binary_search(&doc).is_err())
     }
 }
 

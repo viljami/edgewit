@@ -4,20 +4,17 @@
 //! <https://docs.opensearch.org/3.10/query-dsl/term/prefix/>
 //! <https://docs.opensearch.org/3.10/query-dsl/term/wildcard/>
 
-use std::collections::BTreeSet;
-
 use serde_json::Value;
 use tantivy::{
-    DocId, Score, SegmentReader, Term,
+    BitSet, DocId, Score, SegmentReader, Term,
     query::{
-        ConstScoreQuery, EmptyQuery, EnableScoring, Explanation, Query as TantivyQuery, Scorer,
-        Weight,
+        BitSetDocSet, ConstScoreQuery, ConstScorer, EmptyQuery, EnableScoring, Explanation,
+        Query as TantivyQuery, Scorer, Weight,
     },
     schema::{Field, IndexRecordOption},
 };
 
 use super::{
-    bm25::Scored,
     compile::{Compiled, Context, shard_error},
     full_text::{one_field, text},
     query::{Query, boost, unsupported},
@@ -242,13 +239,14 @@ impl TantivyQuery for TermScan {
 }
 
 impl TermScan {
-    fn docs(&self, reader: &SegmentReader) -> tantivy::Result<Scored> {
+    /// The documents with a matching term, as a bit set: terms share documents, so a set takes each once.
+    fn docs(&self, reader: &SegmentReader) -> tantivy::Result<ConstScorer<BitSetDocSet>> {
         use tantivy::{DocSet, TERMINATED};
         let index = reader.inverted_index(self.field)?;
         let mut start = self.base.clone();
         start.extend_from_slice(self.matcher.literal_prefix().as_bytes());
         let mut stream = index.terms().range().ge(&start).into_stream()?;
-        let mut docs = BTreeSet::new();
+        let mut docs = BitSet::with_max_value(reader.max_doc());
         while stream.advance() {
             if !stream.key().starts_with(&start) {
                 break;
@@ -265,9 +263,7 @@ impl TermScan {
                 doc = postings.advance();
             }
         }
-        Ok(Scored::new(
-            docs.into_iter().map(|doc| (doc, 1.0)).collect(),
-        ))
+        Ok(ConstScorer::new(BitSetDocSet::from(docs), 1.0))
     }
 }
 

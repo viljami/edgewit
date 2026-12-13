@@ -135,7 +135,8 @@ impl SortField {
     }
 
     /// The value missing documents sort as: last unless `missing: _first`.
-    fn missing(&self) -> Key {
+    #[must_use]
+    pub fn missing(&self) -> Key {
         let high = self.spec.descending == self.spec.missing_first;
         match self.kind {
             SortKind::Long => Key::Long(if high { i64::MAX } else { i64::MIN }),
@@ -283,6 +284,12 @@ impl SegmentKeys {
             .zip(&self.columns)
             .map(|(field, columns)| key(field, columns.as_ref(), doc, global, score, index))
             .collect()
+    }
+
+    /// The columns of the first field of the sort, when it reads any.
+    #[must_use]
+    pub fn first_columns(&self) -> Option<&Columns> {
+        self.columns.first().and_then(Option::as_ref)
     }
 
     /// The key of `doc` for the first field of the sort alone, as [`keys`](Self::keys) gives it; `None` for no sort.

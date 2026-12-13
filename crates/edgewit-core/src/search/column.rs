@@ -1,7 +1,10 @@
 //! Matching documents by the fast column of one `_fields` path (ADR 0008): numbers, dates, booleans and keyword
 //! ranges. A segment's column is scanned once per query; keyword equality uses the term index instead.
 
-use std::{cmp::Ordering, ops::Bound};
+use std::{
+    cmp::Ordering,
+    ops::{Bound, Range, RangeInclusive},
+};
 
 use num_traits::AsPrimitive;
 
@@ -98,9 +101,47 @@ fn matching(
     test: &Test,
 ) -> tantivy::Result<Vec<DocId>> {
     let columns = Columns::open_in(reader, root, path)?;
+    if let Some(docs) = columns.by_value(0..reader.max_doc(), test) {
+        return Ok(docs);
+    }
     Ok((0..reader.max_doc())
         .filter(|&doc| columns.any(doc, test))
         .collect())
+}
+
+/// `lower..=upper` as `i64`s, from bounds that are integers; `None` when a bound is not one. The range is empty when
+/// no integer lies within.
+fn int_range(lower: &Bound<Num>, upper: &Bound<Num>) -> Option<RangeInclusive<i64>> {
+    let low = match lower {
+        Bound::Unbounded => Some(i64::MIN),
+        Bound::Included(Num::Int(n)) => Some(*n),
+        Bound::Excluded(Num::Int(n)) => n.checked_add(1),
+        _ => return None,
+    };
+    let high = match upper {
+        Bound::Unbounded => Some(i64::MAX),
+        Bound::Included(Num::Int(n)) => Some(*n),
+        Bound::Excluded(Num::Int(n)) => n.checked_sub(1),
+        _ => return None,
+    };
+    // A bound past the end of `i64` leaves nothing within: an empty range.
+    let (low, high) = low.zip(high).unwrap_or((i64::MAX, i64::MIN));
+    Some(low..=high)
+}
+
+/// `lower..=upper` as `f64`s, ordered as [`Num::compare`] orders them; `None` when no value lies within.
+fn float_range(lower: &Bound<Num>, upper: &Bound<Num>) -> Option<RangeInclusive<f64>> {
+    let low = match lower {
+        Bound::Unbounded => f64::NEG_INFINITY,
+        Bound::Included(n) => n.as_f64(),
+        Bound::Excluded(n) => n.as_f64().next_up(),
+    };
+    let high = match upper {
+        Bound::Unbounded => f64::INFINITY,
+        Bound::Included(n) => n.as_f64(),
+        Bound::Excluded(n) => n.as_f64().next_down(),
+    };
+    (low.total_cmp(&high) != Ordering::Greater).then_some(low..=high)
 }
 
 /// Every column of one `_fields` path in a segment: one per value type tantivy stored there.
@@ -210,6 +251,68 @@ impl Columns {
                 column.ord_to_str(ord, &mut text).ok()?.then_some(text)
             })
             .collect()
+    }
+
+    /// The documents in `within` with a number that passes `test`, in order, found through each column's
+    /// value-range lookup rather than document by document; `None` when the test or a column needs the
+    /// per-document scan.
+    #[must_use]
+    pub fn by_value(&self, within: Range<DocId>, test: &Test) -> Option<Vec<DocId>> {
+        let ranges: Vec<(Bound<Num>, Bound<Num>)> = match test {
+            Test::Between(lower, upper) => vec![(*lower, *upper)],
+            Test::AnyOf(values) => values
+                .iter()
+                .map(|value| (Bound::Included(*value), Bound::Included(*value)))
+                .collect(),
+            _ => return None,
+        };
+        let mut docs = Vec::new();
+        let mut found = Vec::new();
+        for column in &self.numbers {
+            for (lower, upper) in &ranges {
+                match column {
+                    NumColumn::I64(column) => {
+                        let range = int_range(lower, upper)?;
+                        // Within the column's own values: the codecs do not expect bounds far outside them.
+                        let low = (*range.start()).max(column.min_value());
+                        let high = (*range.end()).min(column.max_value());
+                        if low <= high {
+                            column.get_docids_for_value_range(
+                                low..=high,
+                                within.clone(),
+                                &mut found,
+                            );
+                        }
+                    }
+                    NumColumn::F64(column) => {
+                        if let Some(range) = float_range(lower, upper) {
+                            let low = if range.start().total_cmp(&column.min_value()).is_lt() {
+                                column.min_value()
+                            } else {
+                                *range.start()
+                            };
+                            let high = if range.end().total_cmp(&column.max_value()).is_gt() {
+                                column.max_value()
+                            } else {
+                                *range.end()
+                            };
+                            if low.total_cmp(&high).is_le() {
+                                column.get_docids_for_value_range(
+                                    low..=high,
+                                    within.clone(),
+                                    &mut found,
+                                );
+                            }
+                        }
+                    }
+                    NumColumn::U64(_) => return None,
+                }
+                docs.append(&mut found);
+            }
+        }
+        docs.sort_unstable();
+        docs.dedup();
+        Some(docs)
     }
 
     fn any(&self, doc: DocId, test: &Test) -> bool {
