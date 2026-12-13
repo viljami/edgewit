@@ -65,7 +65,7 @@ servers report the same `hits.total` for every search.
 - **Caches:** OpenSearch's searches carry `request_cache=false`, because one search repeated 50 times would otherwise
   measure its shard request cache. Its node query cache stays on, as in production.
 - **Baseline:** [`bench/compare/results/2026-12-13-baseline.md`](../bench/compare/results/2026-12-13-baseline.md),
-  the full 2.7M documents before any optimization.
+  the full 2.7M documents before any optimization; later rounds are beside it in [`bench/compare/results`](../bench/compare/results).
 
 To run it (needs Docker, about 3 GB of disk and 10 minutes):
 
