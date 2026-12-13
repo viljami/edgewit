@@ -208,19 +208,27 @@ fn collect_one(
         }
         State::Cardinality(keys) => keys.extend(values.iter().map(Val::key)),
         State::Buckets(buckets) => {
+            let mut add = |key: Key| {
+                let bucket = buckets
+                    .entry(key)
+                    .or_insert_with(|| Bucket::new(&agg.subs, true));
+                bucket.count += 1;
+                collect(&agg.subs, &plan.subs, &mut bucket.subs, columns, doc);
+            };
+            // Most documents have one value: no list of keys to build, sort and deduplicate.
+            if let [value] = values {
+                if let Some(key) = bucket_key(agg, value) {
+                    add(key);
+                }
+                return;
+            }
             let mut keys: Vec<Key> = values
                 .iter()
                 .filter_map(|value| bucket_key(agg, value))
                 .collect();
             keys.sort();
             keys.dedup();
-            for key in keys {
-                let bucket = buckets
-                    .entry(key)
-                    .or_insert_with(|| Bucket::new(&agg.subs, true));
-                bucket.count += 1;
-                collect(&agg.subs, &plan.subs, &mut bucket.subs, columns, doc);
-            }
+            keys.into_iter().for_each(add);
         }
         State::Ranges(buckets) => {
             for (bucket, (from, to)) in buckets.iter_mut().zip(&plan.ranges) {
