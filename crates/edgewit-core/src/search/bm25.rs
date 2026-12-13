@@ -5,8 +5,6 @@
 //! A [`TextQuery`] scores clauses (single terms, or phrases) and sums the matching ones in `f32`, in clause order,
 //! which gives OpenSearch's scores to the last bit.
 
-use std::collections::BTreeMap;
-
 use tantivy::{
     DocId, DocSet, Score, Searcher, SegmentReader, TERMINATED, Term,
     columnar::{Column, DynamicColumn},
@@ -182,26 +180,34 @@ impl TextQuery {
         let index = reader.inverted_index(self.field)?;
         let norms = norms(reader, &self.path);
         let cache = norm_cache(self.stats.avgdl());
-        // Per document: how many clauses matched, and the sum of their scores.
-        let mut docs: BTreeMap<DocId, (usize, f64)> = BTreeMap::new();
+        // Every clause's (document, score) in clause order; a stable sort by document keeps that order per document,
+        // so each document's scores add up in clause order, as before.
+        let mut matches: Vec<(DocId, f32)> = Vec::new();
         for clause in &self.clauses {
             // Lucene's `BM25Scorer.weight`: the boosts, then the idf, in `f32`.
             let weight = boost * clause.boost * clause.idf;
-            for (doc, freq) in clause_freqs(&index, clause)? {
-                let length = norms.as_ref().map_or(0, |column| column.first(doc));
-                let norm_inverse = cache[usize::from(int_to_byte4(length))];
-                let score = weight - weight / (1.0 + freq * norm_inverse);
-                let entry = docs.entry(doc).or_insert((0, 0.0));
-                entry.0 += 1;
-                entry.1 += f64::from(score);
+            matches.extend(
+                clause_freqs(&index, clause)?
+                    .into_iter()
+                    .map(|(doc, freq)| {
+                        let length = norms.as_ref().map_or(0, |column| column.first(doc));
+                        let norm_inverse = cache[usize::from(int_to_byte4(length))];
+                        (doc, weight - weight / (1.0 + freq * norm_inverse))
+                    }),
+            );
+        }
+        if self.clauses.len() > 1 {
+            matches.sort_by_key(|(doc, _)| *doc);
+        }
+        let minimum = self.minimum.max(1);
+        let mut docs = Vec::new();
+        for group in matches.chunk_by(|a, b| a.0 == b.0) {
+            if group.len() >= minimum {
+                let score: f64 = group.iter().map(|(_, score)| f64::from(*score)).sum();
+                docs.push((group[0].0, f32_of(score)));
             }
         }
-        Ok(Scored::new(
-            docs.into_iter()
-                .filter(|(_, (matched, _))| *matched >= self.minimum.max(1))
-                .map(|(doc, (_, score))| (doc, f32_of(score)))
-                .collect(),
-        ))
+        Ok(Scored::new(docs))
     }
 }
 
@@ -419,6 +425,12 @@ impl DocSet for Scored {
 
     fn doc(&self) -> DocId {
         self.docs.get(self.at).map_or(TERMINATED, |(doc, _)| *doc)
+    }
+
+    fn seek(&mut self, target: DocId) -> DocId {
+        let rest = self.docs.get(self.at..).unwrap_or_default();
+        self.at += rest.partition_point(|(doc, _)| *doc < target);
+        self.doc()
     }
 
     fn size_hint(&self) -> u32 {

@@ -281,37 +281,64 @@ impl SegmentKeys {
         fields
             .iter()
             .zip(&self.columns)
-            .map(|(field, columns)| match (field.kind, columns) {
-                (SortKind::Score, _) => Key::Score(score),
-                (SortKind::Doc, _) => Key::Doc(global),
-                (SortKind::Index, _) => Key::Index(index.to_owned()),
-                (SortKind::Keyword, Some(columns)) => {
-                    let texts = columns.texts(doc);
-                    let pick = if field.spec.descending {
-                        texts.into_iter().max()
-                    } else {
-                        texts.into_iter().min()
-                    };
-                    pick.map_or_else(|| field.missing(), |text| Key::Text(Some(text)))
-                }
-                (_, Some(columns)) => {
-                    let numbers = columns
-                        .numbers(doc)
-                        .chain(columns.bools(doc).map(|flag| Num::Int(i64::from(flag))));
-                    let pick = if field.spec.descending {
-                        numbers.max_by(|a, b| a.compare(*b))
-                    } else {
-                        numbers.min_by(|a, b| a.compare(*b))
-                    };
-                    match (pick, field.kind) {
-                        (None, _) => field.missing(),
-                        (Some(Num::Int(n)), SortKind::Long | SortKind::Int) => Key::Long(n),
-                        (Some(n), _) => Key::Double(n.as_f64()),
-                    }
-                }
-                (_, None) => field.missing(),
-            })
+            .map(|(field, columns)| key(field, columns.as_ref(), doc, global, score, index))
             .collect()
+    }
+
+    /// The key of `doc` for the first field of the sort alone, as [`keys`](Self::keys) gives it; `None` for no sort.
+    #[must_use]
+    pub fn first_key(
+        &self,
+        fields: &[SortField],
+        doc: DocId,
+        global: u64,
+        score: f32,
+        index: &str,
+    ) -> Option<Key> {
+        let field = fields.first()?;
+        let columns = self.columns.first().and_then(Option::as_ref);
+        Some(key(field, columns, doc, global, score, index))
+    }
+}
+
+/// The key of `doc` for `field`, read from its `columns`.
+fn key(
+    field: &SortField,
+    columns: Option<&Columns>,
+    doc: DocId,
+    global: u64,
+    score: f32,
+    index: &str,
+) -> Key {
+    match (field.kind, columns) {
+        (SortKind::Score, _) => Key::Score(score),
+        (SortKind::Doc, _) => Key::Doc(global),
+        (SortKind::Index, _) => Key::Index(index.to_owned()),
+        (SortKind::Keyword, Some(columns)) => {
+            let texts = columns.texts(doc);
+            let pick = if field.spec.descending {
+                texts.into_iter().max()
+            } else {
+                texts.into_iter().min()
+            };
+            pick.map_or_else(|| field.missing(), |text| Key::Text(Some(text)))
+        }
+        (_, Some(columns)) => {
+            let numbers = columns
+                .numbers(doc)
+                .chain(columns.bools(doc).map(|flag| Num::Int(i64::from(flag))));
+            let pick = if field.spec.descending {
+                numbers.max_by(|a, b| a.compare(*b))
+            } else {
+                numbers.min_by(|a, b| a.compare(*b))
+            };
+            match (pick, field.kind) {
+                (None, _) => field.missing(),
+                (Some(Num::Int(n)), SortKind::Long | SortKind::Int) => Key::Long(n),
+                (Some(n), _) => Key::Double(n.as_f64()),
+            }
+        }
+        (_, None) => field.missing(),
     }
 }
 

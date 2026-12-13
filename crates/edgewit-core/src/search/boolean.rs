@@ -3,8 +3,6 @@
 //! clauses are each summed in `f64` and rounded to `f32` (conjunction and disjunction scorers), and the two sums
 //! are added in `f32` (`ReqOptSumScorer`). `filter` and `must_not` add nothing.
 
-use std::collections::{BTreeMap, BTreeSet};
-
 use tantivy::{
     DocId, DocSet, Score, SegmentReader, TERMINATED,
     query::{
@@ -186,79 +184,108 @@ struct SumBoolWeight {
     boost: f32,
 }
 
-/// Every document of `weight`'s scorer in a segment, with its score.
+/// Every document of `weight`'s scorer in a segment, with its score, in document order.
 pub(super) fn scores(
     weight: &dyn Weight,
     reader: &SegmentReader,
     boost: Score,
-) -> tantivy::Result<BTreeMap<DocId, Score>> {
+) -> tantivy::Result<Vec<(DocId, Score)>> {
     let mut scorer = weight.scorer(reader, boost)?;
-    let mut out = BTreeMap::new();
+    let mut out = Vec::new();
     let mut doc = scorer.doc();
     while doc != TERMINATED {
-        out.insert(doc, scorer.score());
+        out.push((doc, scorer.score()));
         doc = scorer.advance();
     }
     Ok(out)
 }
 
+/// Moves `scorer` to its first document at or after `target` and returns it; never moves it back.
+fn align(scorer: &mut dyn Scorer, target: DocId) -> DocId {
+    if scorer.doc() < target {
+        scorer.seek(target)
+    } else {
+        scorer.doc()
+    }
+}
+
+/// The first document at or after `target` that every scorer of `must` and `filter` matches.
+fn conjunction(
+    must: &mut [Box<dyn Scorer>],
+    filter: &mut [Box<dyn Scorer>],
+    mut target: DocId,
+) -> DocId {
+    loop {
+        let mut agreed = true;
+        for scorer in must.iter_mut().chain(filter.iter_mut()) {
+            let doc = align(scorer.as_mut(), target);
+            if doc > target {
+                target = doc;
+                agreed = false;
+            }
+        }
+        if agreed || target == TERMINATED {
+            return target;
+        }
+    }
+}
+
 impl SumBoolWeight {
     fn score_segment(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Scored> {
         let boost = boost * self.boost;
-        let all = |weights: &[Box<dyn Weight>]| -> tantivy::Result<Vec<BTreeMap<DocId, Score>>> {
+        let open = |weights: &[Box<dyn Weight>]| -> tantivy::Result<Vec<Box<dyn Scorer>>> {
             weights
                 .iter()
-                .map(|weight| scores(weight.as_ref(), reader, boost))
+                .map(|weight| weight.scorer(reader, boost))
                 .collect()
         };
-        let must = all(&self.must)?;
-        let filter = all(&self.filter)?;
-        let must_not = all(&self.must_not)?;
-        let should = all(&self.should)?;
-        let excluded: BTreeSet<DocId> = must_not
-            .iter()
-            .flat_map(|docs| docs.keys().copied())
-            .collect();
-        let required: Vec<&BTreeMap<DocId, Score>> = must.iter().chain(&filter).collect();
-        let candidates: BTreeSet<DocId> = match required.split_first() {
-            Some((first, rest)) => first
-                .keys()
-                .copied()
-                .filter(|doc| rest.iter().all(|docs| docs.contains_key(doc)))
-                .collect(),
-            None => should
-                .iter()
-                .flat_map(|docs| docs.keys().copied())
-                .collect(),
-        };
+        let mut must = open(&self.must)?;
+        let mut filter = open(&self.filter)?;
+        let mut must_not = open(&self.must_not)?;
+        let mut should = open(&self.should)?;
+        let required = !must.is_empty() || !filter.is_empty();
         let mut docs = Vec::new();
-        for doc in candidates {
-            if excluded.contains(&doc) {
-                continue;
-            }
-            let matched: Vec<Score> = should
-                .iter()
-                .filter_map(|docs| docs.get(&doc).copied())
-                .collect();
-            if matched.len() < self.minimum {
-                continue;
-            }
-            let optional = (!matched.is_empty()).then(|| {
-                f32_of(
-                    matched
-                        .iter()
-                        .fold(0.0, |sum, &score| sum + f64::from(score)),
-                )
-            });
-            let score = if required.is_empty() {
-                optional.unwrap_or(0.0)
+        let mut target = 0;
+        loop {
+            // The next candidate: every required clause matches it, or else some `should` clause does.
+            let doc = if required {
+                conjunction(&mut must, &mut filter, target)
             } else {
+                should
+                    .iter_mut()
+                    .map(|scorer| align(scorer.as_mut(), target))
+                    .min()
+                    .unwrap_or(TERMINATED)
+            };
+            if doc == TERMINATED {
+                break;
+            }
+            target = doc + 1;
+            if must_not
+                .iter_mut()
+                .any(|scorer| align(scorer.as_mut(), doc) == doc)
+            {
+                continue;
+            }
+            let (mut matched, mut optional) = (0, 0.0);
+            for scorer in &mut should {
+                if align(scorer.as_mut(), doc) == doc {
+                    matched += 1;
+                    optional += f64::from(scorer.score());
+                }
+            }
+            if matched < self.minimum {
+                continue;
+            }
+            let optional = (matched > 0).then(|| f32_of(optional));
+            let score = if required {
                 let req = f32_of(
-                    must.iter()
-                        .filter_map(|docs| docs.get(&doc))
-                        .fold(0.0, |sum, &score| sum + f64::from(score)),
+                    must.iter_mut()
+                        .fold(0.0, |sum, scorer| sum + f64::from(scorer.score())),
                 );
                 optional.map_or(req, |opt| req + opt)
+            } else {
+                optional.unwrap_or(0.0)
             };
             docs.push((doc, score));
         }

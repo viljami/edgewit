@@ -1,5 +1,6 @@
 //! The collector of a shard's hits: counts every match, keeps the best `from + size` by the sort (after
-//! `search_after`), and the best score (ADR 0008).
+//! `search_after`), and the best score (ADR 0008). Once it holds `from + size` hits, a document that sorts after the
+//! last of them is dropped before its other sort keys are read.
 
 use std::{cmp::Ordering, sync::Arc};
 
@@ -85,11 +86,13 @@ impl Collector for TopHits {
             ordinal,
             base,
             collected: Collected::default(),
+            worst: None,
         })
     }
 
     fn requires_scoring(&self) -> bool {
-        self.scoring
+        // Without hits to keep, no score is shown.
+        self.scoring && self.keep > 0
     }
 
     fn merge_fruits(&self, fruits: Vec<Collected>) -> tantivy::Result<Collected> {
@@ -121,6 +124,22 @@ pub struct SegmentHits {
     ordinal: SegmentOrdinal,
     base: u64,
     collected: Collected,
+    /// The keys of the last hit kept, once `keep` hits are kept: a later document must sort before them.
+    worst: Option<Vec<Key>>,
+}
+
+impl SegmentHits {
+    /// Whether `doc` sorts after the last hit kept on the first sort key alone, so it cannot be kept; a cheap
+    /// check that needs no other key.
+    fn behind(&self, doc: DocId, global: u64, score: Score) -> bool {
+        let (Some(worst), Some(field)) = (&self.worst, self.fields.first()) else {
+            return false;
+        };
+        let first = self
+            .keys
+            .first_key(&self.fields, doc, global, score, &self.index);
+        matches!((first, worst.first()), (Some(first), Some(bar)) if field.compare(&first, bar) == Ordering::Greater)
+    }
 }
 
 impl SegmentCollector for SegmentHits {
@@ -133,11 +152,20 @@ impl SegmentCollector for SegmentHits {
             return;
         }
         let global = self.base + u64::from(doc);
+        if self.behind(doc, global, score) {
+            return;
+        }
         let keys = self
             .keys
             .keys(&self.fields, doc, global, score, &self.index);
         if let Some(after) = &self.after
             && compare_keys(&self.fields, &keys, after) != Ordering::Greater
+        {
+            return;
+        }
+        // Documents come in doc id order, so one that ties the last hit kept sorts after it.
+        if let Some(worst) = &self.worst
+            && compare_keys(&self.fields, &keys, worst) != Ordering::Less
         {
             return;
         }
@@ -150,6 +178,7 @@ impl SegmentCollector for SegmentHits {
         });
         if self.collected.hits.len() >= self.keep.saturating_mul(2).max(64) {
             best(&self.fields, &mut self.collected.hits, self.keep);
+            self.worst = self.collected.hits.last().map(|hit| hit.keys.clone());
         }
     }
 

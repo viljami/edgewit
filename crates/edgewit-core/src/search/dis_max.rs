@@ -1,8 +1,6 @@
 //! Lucene's `DisjunctionMaxQuery`, as `multi_match` combines its fields (ADR 0011): a document scores its best
 //! clause's score plus `tie_breaker` times the others', summed in `f64` and rounded to `f32` as Lucene does.
 
-use std::collections::BTreeMap;
-
 use tantivy::{
     DocId, DocSet, Score, SegmentReader,
     query::{EnableScoring, Explanation, Query, Scorer, Weight},
@@ -58,25 +56,30 @@ struct DisMaxWeight {
 
 impl DisMaxWeight {
     fn score_segment(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Scored> {
-        // Per document: the best score and the sum of the others, as Lucene's `DisjunctionMaxScorer`.
-        let mut docs: BTreeMap<DocId, (Score, f64)> = BTreeMap::new();
+        // Every clause's (document, score) in clause order; a stable sort by document keeps that order per document.
+        let mut matches = Vec::new();
         for weight in &self.weights {
-            for (doc, score) in scores(weight.as_ref(), reader, boost)? {
-                let (max, others) = docs.entry(doc).or_insert((0.0, 0.0));
-                if score >= *max {
-                    *others += f64::from(*max);
-                    *max = score;
-                } else {
-                    *others += f64::from(score);
-                }
-            }
+            matches.extend(scores(weight.as_ref(), reader, boost)?);
+        }
+        if self.weights.len() > 1 {
+            matches.sort_by_key(|(doc, _)| *doc);
         }
         let tie_breaker = f64::from(self.tie_breaker);
-        Ok(Scored::new(
-            docs.into_iter()
-                .map(|(doc, (max, others))| (doc, combine(max, others, tie_breaker)))
-                .collect(),
-        ))
+        let mut docs = Vec::new();
+        for group in matches.chunk_by(|a, b| a.0 == b.0) {
+            // The best score and the sum of the others, as Lucene's `DisjunctionMaxScorer`.
+            let (mut max, mut others) = (0.0, 0.0);
+            for &(_, score) in group {
+                if score >= max {
+                    others += f64::from(max);
+                    max = score;
+                } else {
+                    others += f64::from(score);
+                }
+            }
+            docs.push((group[0].0, combine(max, others, tie_breaker)));
+        }
+        Ok(Scored::new(docs))
     }
 }
 

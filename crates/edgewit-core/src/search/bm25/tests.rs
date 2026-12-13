@@ -61,3 +61,26 @@ fn norm_cache_scales_by_length_over_average() {
     assert!((cache[4] - 1.0 / K1).abs() < f32::EPSILON);
     assert!(cache[2] > cache[4] && cache[4] > cache[8]);
 }
+
+#[rstest]
+#[case::to_a_match(5, 5, 2.0)]
+#[case::between_matches(6, 9, 3.0)]
+#[case::past_the_end(10, TERMINATED, 0.0)]
+fn scored_seeks_to_the_first_document_at_or_after_the_target(
+    #[case] target: DocId,
+    #[case] doc: DocId,
+    #[case] score: Score,
+) {
+    let mut scored = Scored::new(vec![(1, 1.0), (5, 2.0), (9, 3.0)]);
+    assert_eq!(scored.seek(target), doc);
+    assert_eq!(scored.doc(), doc);
+    assert!((scored.score() - score).abs() < f32::EPSILON);
+}
+
+#[test]
+fn scored_keeps_its_place_after_a_seek() {
+    let mut scored = Scored::new(vec![(1, 1.0), (5, 2.0), (9, 3.0)]);
+    scored.seek(5);
+    assert_eq!(scored.advance(), 9);
+    assert_eq!(scored.advance(), TERMINATED);
+}
