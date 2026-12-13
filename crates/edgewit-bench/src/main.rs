@@ -5,13 +5,19 @@
 //! its cgroup) and the data directory's size. It replaces this architecture's rows in the CSV and prints the idle RSS
 //! after the last commit.
 //!
+//! `edgewit-bench compare --data PATH ...` loads OpenSearch Benchmark's `http_logs` corpus into Edgewit and OpenSearch
+//! and compares ingest, search latency, memory and disk (`compare`, `docs/benchmarks.md`).
+//!
 //! `edgewit-bench chart PATH` prints the CSV as Mermaid `xychart`s, one per architecture, for the CI job summary and
 //! `docs/benchmarks.md`.
 
 mod cgroup;
 mod chart;
+mod compare;
 mod container;
 mod dataset;
+mod report;
+mod workload;
 
 use std::{env, error::Error, fs, process::ExitCode, time::Duration};
 
@@ -37,13 +43,29 @@ fn main() -> ExitCode {
                 .build()?
                 .block_on(run(&options))
         }),
+        Some("compare") => compare::options(&args[1..]).and_then(|options| {
+            let report = tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .build()?
+                .block_on(compare::run(&options))?;
+            if let Some(dir) = std::path::Path::new(&options.out).parent() {
+                fs::create_dir_all(dir)?;
+            }
+            fs::write(&options.out, &report)?;
+            print!("{report}");
+            Ok(())
+        }),
         Some("chart") if args.len() == 2 => fs::read_to_string(&args[1])
             .map_err(Into::into)
             .and_then(|csv| {
                 print!("{}", chart::render(&chart::parse(&csv)?));
                 Ok(())
             }),
-        _ => Err("usage: edgewit-bench run [--image IMAGE] [--docs N] [--step N] [--csv PATH] | chart PATH".into()),
+        _ => Err("usage: edgewit-bench run [--image IMAGE] [--docs N] [--step N] [--csv PATH] | chart PATH | \
+                  compare --data PATH [--docs N] [--bulk N] [--clients N] [--warmup N] [--iterations N] \
+                  [--edgewit URL|none] [--opensearch URL|none] [--edgewit-container NAME] \
+                  [--opensearch-container NAME] [--skip-ingest true] [--out PATH]"
+            .into()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

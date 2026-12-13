@@ -1,0 +1,47 @@
+use super::*;
+
+fn args(text: &str) -> Vec<String> {
+    text.split_whitespace().map(str::to_owned).collect()
+}
+
+#[test]
+fn flags_set_targets_and_limits() {
+    let options = options(&args(
+        "--data d.json --docs 1000 --clients 2 --edgewit http://e:1 --edgewit-container ew --opensearch-container os",
+    ))
+    .unwrap();
+    assert_eq!(options.data, "d.json");
+    assert_eq!(options.docs, Some(1000));
+    assert_eq!(options.clients, 2);
+    assert_eq!(options.targets[0].url, "http://e:1");
+    assert_eq!(options.targets[0].container.as_deref(), Some("ew"));
+    assert_eq!(options.targets[1].container.as_deref(), Some("os"));
+}
+
+#[test]
+fn a_server_can_be_left_out() {
+    let options = options(&args("--data d.json --opensearch none")).unwrap();
+    assert_eq!(options.targets.len(), 1);
+    assert_eq!(options.targets[0].name, "edgewit");
+}
+
+#[test]
+fn bad_flags_are_refused() {
+    assert!(options(&args("--docs 5")).is_err());
+    assert!(options(&args("--data d --nope 1")).is_err());
+    assert!(options(&args("--data d --bulk 0")).is_err());
+    assert!(options(&args("--data")).is_err());
+}
+
+#[test]
+fn summaries_show_totals_or_errors() {
+    assert_eq!(
+        summary(r#"{"hits":{"total":{"value":10000,"relation":"gte"}}}"#),
+        "10000 gte"
+    );
+    assert_eq!(
+        summary(r#"{"error":{"type":"parsing_exception"}}"#),
+        "error parsing_exception"
+    );
+    assert_eq!(summary("nope"), "not JSON");
+}

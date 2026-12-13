@@ -56,7 +56,7 @@ impl Drop for Container {
 }
 
 /// Runs `docker args…` and returns its trimmed stdout.
-fn docker(args: &[&str]) -> Result<String, Box<dyn Error>> {
+pub fn docker(args: &[&str]) -> Result<String, Box<dyn Error>> {
     let output = Command::new("docker").args(args).output()?;
     if !output.status.success() {
         return Err(format!(

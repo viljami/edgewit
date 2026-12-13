@@ -1,0 +1,38 @@
+# Edgewit and OpenSearch side by side for `edgewit-bench compare` (docs/benchmarks.md).
+# Both get the same CPU and memory limits; OpenSearch's heap is half its limit, as its docs advise.
+#
+#   EDGEWIT_IMAGE=edgewit:local docker compose -f bench/compare/docker-compose.yaml up -d
+#   docker compose -f bench/compare/docker-compose.yaml down -v
+name: edgewit-compare
+
+services:
+  edgewit:
+    image: ${EDGEWIT_IMAGE:-edgewit:local}
+    container_name: compare-edgewit
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - edgewit-data:/data
+    cpus: ${BENCH_CPUS:-2}
+    mem_limit: ${BENCH_MEMORY:-2g}
+
+  opensearch:
+    image: opensearchproject/opensearch:${OPENSEARCH_VERSION:-3.10.1}
+    container_name: compare-opensearch
+    ports:
+      - "127.0.0.1:9201:9200"
+    environment:
+      - discovery.type=single-node
+      - DISABLE_SECURITY_PLUGIN=true
+      - DISABLE_INSTALL_DEMO_CONFIG=true
+      # Edgewit has no disk watermarks; without this a fuller disk blocks index creation.
+      - cluster.routing.allocation.disk.threshold_enabled=false
+      - OPENSEARCH_JAVA_OPTS=-Xms${BENCH_HEAP:-1g} -Xmx${BENCH_HEAP:-1g}
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    cpus: ${BENCH_CPUS:-2}
+    mem_limit: ${BENCH_MEMORY:-2g}
+
+volumes:
+  edgewit-data:
+  opensearch-data:
