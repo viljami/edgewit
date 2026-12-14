@@ -8,6 +8,7 @@ use std::{
     error::Error,
     fs::File,
     io::{BufRead, BufReader},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -15,7 +16,7 @@ use serde_json::Value;
 use tokio::task::JoinSet;
 
 use crate::{
-    cgroup, container,
+    cgroup, container, load,
     report::{Run, Timing},
     workload,
 };
@@ -49,6 +50,10 @@ pub struct Options {
     pub iterations: u32,
     /// Keep each server's index and only run the searches.
     pub skip_ingest: bool,
+    /// Client counts for the load runs (`--load 1,4,16`); none skips them.
+    pub load: Vec<usize>,
+    /// How long each load run lasts.
+    pub load_time: Duration,
     pub out: String,
 }
 
@@ -78,6 +83,8 @@ impl Default for Options {
             warmup: 10,
             iterations: 50,
             skip_ingest: false,
+            load: Vec::new(),
+            load_time: Duration::from_secs(20),
             out: "bench/compare.md".to_owned(),
         }
     }
@@ -103,6 +110,10 @@ pub fn options(args: &[String]) -> Result<Options, Box<dyn Error>> {
             "--warmup" => options.warmup = value.parse()?,
             "--iterations" => options.iterations = value.parse()?,
             "--skip-ingest" => options.skip_ingest = value.parse()?,
+            "--load" => {
+                options.load = value.split(',').map(str::parse).collect::<Result<_, _>>()?;
+            }
+            "--load-seconds" => options.load_time = Duration::from_secs(value.parse()?),
             "--out" => options.out.clone_from(value),
             flag => {
                 let Some(found) = options.targets.iter_mut().find(|found| {
@@ -122,6 +133,9 @@ pub fn options(args: &[String]) -> Result<Options, Box<dyn Error>> {
     options.targets.retain(|target| target.url != "none");
     if options.data.is_empty() && !options.skip_ingest {
         return Err("--data PATH is required unless --skip-ingest true".into());
+    }
+    if options.load.contains(&0) {
+        return Err("--load client counts must be positive".into());
     }
     if options.bulk == 0 || options.clients == 0 || options.iterations == 0 {
         return Err("--bulk, --clients and --iterations must be positive".into());
@@ -160,6 +174,25 @@ pub async fn run(options: &Options) -> Result<String, Box<dyn Error>> {
         for search in workload::searches() {
             run.timings
                 .push(measure(&client, target, &search, options).await?);
+        }
+        let workload = Arc::new(load::Workload {
+            url: search_url(target),
+            bodies: workload::searches()
+                .iter()
+                .map(|search| search.body.to_string())
+                .collect(),
+        });
+        for &clients in &options.load {
+            let measured =
+                load::run(&client, Arc::clone(&workload), clients, options.load_time).await;
+            eprintln!(
+                "load {clients:>3} clients: {:.1} requests/s, p50 {:.2} ms, p99 {:.2} ms, {} errors",
+                measured.throughput(),
+                millis(measured.percentile(50)),
+                millis(measured.percentile(99)),
+                measured.errors
+            );
+            run.loads.push(measured);
         }
         run.rss_after_searches = rss(target)?;
         runs.push(run);
@@ -253,12 +286,7 @@ async fn measure(
     search: &workload::Search,
     options: &Options,
 ) -> Result<Timing, Box<dyn Error>> {
-    let url = format!(
-        "{}/{}/_search{}",
-        target.url,
-        workload::INDEX,
-        target.search_params
-    );
+    let url = search_url(target);
     let body = search.body.to_string();
     let mut latencies = Vec::new();
     let mut total = String::new();
@@ -291,6 +319,16 @@ async fn measure(
         timing.total
     );
     Ok(timing)
+}
+
+/// The `_search` URL of the workload's index on `target`, with its search parameters.
+fn search_url(target: &Target) -> String {
+    format!(
+        "{}/{}/_search{}",
+        target.url,
+        workload::INDEX,
+        target.search_params
+    )
 }
 
 fn millis(duration: Duration) -> f64 {

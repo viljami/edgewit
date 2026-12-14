@@ -16,6 +16,7 @@ mod chart;
 mod compare;
 mod container;
 mod dataset;
+mod load;
 mod report;
 mod workload;
 
@@ -64,7 +65,8 @@ fn main() -> ExitCode {
         _ => Err("usage: edgewit-bench run [--image IMAGE] [--docs N] [--step N] [--csv PATH] | chart PATH | \
                   compare --data PATH [--docs N] [--bulk N] [--clients N] [--warmup N] [--iterations N] \
                   [--edgewit URL|none] [--opensearch URL|none] [--edgewit-container NAME] \
-                  [--opensearch-container NAME] [--skip-ingest true] [--out PATH]"
+                  [--opensearch-container NAME] [--skip-ingest true] [--load 1,4,16] \
+                  [--load-seconds N] [--out PATH]"
             .into()),
     };
     match result {

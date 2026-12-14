@@ -16,12 +16,42 @@ impl Timing {
     /// The latency below which `percent` of the runs fall (nearest rank).
     #[must_use]
     pub fn percentile(&self, percent: u32) -> Duration {
-        if self.latencies.is_empty() {
-            return Duration::ZERO;
-        }
-        let count = self.latencies.len();
-        let rank = (count * usize::try_from(percent).unwrap_or(100)).div_ceil(100);
-        self.latencies[rank.clamp(1, count) - 1]
+        nearest_rank(&self.latencies, percent)
+    }
+}
+
+/// The value below which `percent` of the sorted `latencies` fall (nearest rank); zero for none.
+fn nearest_rank(latencies: &[Duration], percent: u32) -> Duration {
+    if latencies.is_empty() {
+        return Duration::ZERO;
+    }
+    let count = latencies.len();
+    let rank = (count * usize::try_from(percent).unwrap_or(100)).div_ceil(100);
+    latencies[rank.clamp(1, count) - 1]
+}
+
+/// The whole workload sent by several clients at once for a fixed time.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Load {
+    pub clients: usize,
+    pub elapsed: Duration,
+    /// Latencies of the requests that succeeded, sorted.
+    pub latencies: Vec<Duration>,
+    pub errors: u64,
+}
+
+impl Load {
+    /// Successful requests per second.
+    #[must_use]
+    pub fn throughput(&self) -> f64 {
+        let seconds = self.elapsed.as_secs_f64();
+        let done = u32::try_from(self.latencies.len()).map_or(f64::MAX, f64::from);
+        if seconds > 0.0 { done / seconds } else { 0.0 }
+    }
+
+    #[must_use]
+    pub fn percentile(&self, percent: u32) -> Duration {
+        nearest_rank(&self.latencies, percent)
     }
 }
 
@@ -36,6 +66,8 @@ pub struct Run {
     pub rss_after_searches: Option<u64>,
     pub disk_bytes: Option<u64>,
     pub timings: Vec<Timing>,
+    /// The load runs, one per client count, when `--load` asked for them.
+    pub loads: Vec<Load>,
 }
 
 fn millis(duration: Duration) -> String {
@@ -139,7 +171,39 @@ pub fn markdown(runs: &[Run]) -> String {
             }
         );
     }
+    load_table(&mut out, runs);
     out
+}
+
+/// The load runs: requests per second and latency percentiles, by client count, server beside server.
+fn load_table(out: &mut String, runs: &[Run]) {
+    if runs.iter().all(|run| run.loads.is_empty()) {
+        return;
+    }
+    out.push_str(
+        "\n## Mixed load (every search, round-robin)\n\n| clients | server | requests/s | p50 ms | p99 ms | errors |\n|---:|---|---:|---:|---:|---:|\n",
+    );
+    let mut counts: Vec<usize> = runs
+        .iter()
+        .flat_map(|run| run.loads.iter().map(|load| load.clients))
+        .collect();
+    counts.sort_unstable();
+    counts.dedup();
+    for clients in counts {
+        for run in runs {
+            if let Some(load) = run.loads.iter().find(|load| load.clients == clients) {
+                let _ = writeln!(
+                    out,
+                    "| {clients} | {} | {:.1} | {} | {} | {} |",
+                    run.server,
+                    load.throughput(),
+                    millis(load.percentile(50)),
+                    millis(load.percentile(99)),
+                    load.errors
+                );
+            }
+        }
+    }
 }
 
 /// The differing totals, server by server.

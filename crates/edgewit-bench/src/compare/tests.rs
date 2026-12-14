@@ -45,3 +45,11 @@ fn summaries_show_totals_or_errors() {
     );
     assert_eq!(summary("nope"), "not JSON");
 }
+
+#[test]
+fn load_flags_set_client_counts_and_duration() {
+    let parsed = options(&args("--skip-ingest true --load 1,4,16 --load-seconds 5")).unwrap();
+    assert_eq!(parsed.load, [1, 4, 16]);
+    assert_eq!(parsed.load_time, Duration::from_secs(5));
+    assert!(options(&args("--skip-ingest true --load 0,4")).is_err());
+}

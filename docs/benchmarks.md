@@ -65,7 +65,8 @@ servers report the same `hits.total` for every search.
 - **Caches:** OpenSearch's searches carry `request_cache=false`, because one search repeated 50 times would otherwise
   measure its shard request cache. Its node query cache stays on, as in production.
 - **Baseline:** [`bench/compare/results/2026-12-13-baseline.md`](../bench/compare/results/2026-12-13-baseline.md),
-  the full 2.7M documents before any optimization; later rounds are beside it in [`bench/compare/results`](../bench/compare/results).
+  the full 2.7M documents before any optimization; later rounds are beside it in [`bench/compare/results`](../bench/compare/results), and the first mixed-load run is
+  [`2026-12-14-mixed-load.md`](../bench/compare/results/2026-12-14-mixed-load.md).
 
 To run it (needs Docker, about 3 GB of disk and 10 minutes):
 
@@ -81,4 +82,6 @@ docker compose -f bench/compare/docker-compose.yaml down -v
 Other flags: `--docs N` loads only the first N documents, `--clients N` sets how many `_bulk` requests are in
 flight (4), `--bulk N` the documents per request (5000), `--warmup N` and `--iterations N` the runs per search
 (10 and 50), `--skip-ingest true` searches the indices already loaded, and `--edgewit none` or
-`--opensearch none` measures one server only.
+`--opensearch none` measures one server only. `--load 1,4,16` adds a mixed-load table: for each client count,
+that many clients send every search round-robin for `--load-seconds N` (20), and the table gives requests per
+second, p50 and p99 latency and errors per server.

@@ -38,6 +38,7 @@ fn report_compares_servers_side_by_side() {
         rss_after_searches: None,
         disk_bytes: Some(10 << 20),
         timings: vec![timing("term", &[ms], total)],
+        loads: Vec::new(),
     };
     let report = markdown(&[run("edgewit", 2, "5 eq"), run("opensearch", 6, "5 eq")]);
     assert!(
@@ -54,4 +55,33 @@ fn report_compares_servers_side_by_side() {
         differing.contains("edgewit: 5 eq, opensearch: 7 eq"),
         "{differing}"
     );
+}
+
+#[test]
+fn load_runs_report_throughput_and_tail_latency() {
+    let load = |clients: usize, millis: &[u64]| Load {
+        clients,
+        elapsed: Duration::from_secs(2),
+        latencies: millis.iter().map(|&ms| Duration::from_millis(ms)).collect(),
+        errors: 1,
+    };
+    let run = Run {
+        server: "edgewit".to_owned(),
+        loads: vec![load(1, &[1, 2, 3, 4]), load(4, &[5; 100])],
+        ..Run::default()
+    };
+    let report = markdown(&[run]);
+    assert!(
+        report.contains("| 1 | edgewit | 2.0 | 2.00 | 4.00 | 1 |"),
+        "{report}"
+    );
+    assert!(
+        report.contains("| 4 | edgewit | 50.0 | 5.00 | 5.00 | 1 |"),
+        "{report}"
+    );
+}
+
+#[test]
+fn no_load_runs_leave_the_table_out() {
+    assert!(!markdown(&[Run::default()]).contains("Mixed load"));
 }
