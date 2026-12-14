@@ -55,6 +55,15 @@ pub struct TopHits {
 }
 
 impl TopHits {
+    /// Whether the query may skip matches that cannot enter the hits: they are sorted by score alone, best first, and
+    /// nothing else needs every match.
+    fn prunable(&self) -> bool {
+        self.scoring
+            && self.keep > 0
+            && self.after.is_none()
+            && matches!(self.fields.as_slice(), [field] if field.kind == SortKind::Score && field.spec.descending)
+    }
+
     /// Whether matches arrive in the sort's own order, so the first `keep` of a segment are its best: the sort only
     /// has `_doc` ascending, and `_score` when every match scores the same.
     fn in_doc_order(&self) -> bool {
@@ -125,6 +134,16 @@ impl Collector for TopHits {
         reader: &SegmentReader,
     ) -> tantivy::Result<Collected> {
         let mut child = self.for_segment(ordinal, reader)?;
+        if self.prunable() {
+            let alive = reader.alive_bitset();
+            weight.for_each_pruning(f32::NEG_INFINITY, reader, &mut |doc, score| {
+                if alive.is_none_or(|alive| alive.is_alive(doc)) {
+                    child.collect(doc, score);
+                }
+                child.threshold(self.count, self.keep)
+            })?;
+            return Ok(child.harvest());
+        }
         let scoring = self.requires_scoring();
         let early = self.in_doc_order();
         let alive = reader.alive_bitset();
@@ -191,6 +210,18 @@ pub struct SegmentHits {
 }
 
 impl SegmentHits {
+    /// The score a match must beat to matter: none until `count` matches are counted and `keep` hits kept (so the
+    /// total stays exact up to `track_total_hits`), then the last hit kept's, which a later match only ties at best.
+    fn threshold(&self, count: u64, keep: usize) -> Score {
+        if self.collected.total <= count || self.collected.hits.len() < keep {
+            return f32::NEG_INFINITY;
+        }
+        match self.worst.as_ref().and_then(|keys| keys.first()) {
+            Some(Key::Score(score)) => *score,
+            _ => f32::NEG_INFINITY,
+        }
+    }
+
     /// Whether `doc` sorts after the last hit kept on the first sort key alone (or ties it on the only key), so it
     /// cannot be kept; a cheap check that needs no other key.
     fn behind(&mut self, doc: DocId, global: u64, score: Score) -> bool {

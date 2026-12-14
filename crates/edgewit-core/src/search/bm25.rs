@@ -21,6 +21,7 @@ use tantivy::{
 
 use crate::store::NORMS;
 
+mod impacts;
 mod scorer;
 
 use scorer::{ClauseDocs, TextScorer};
@@ -204,6 +205,41 @@ impl Query for TextQuery {
 impl Weight for TextQuery {
     fn scorer(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Box<dyn Scorer>> {
         Ok(Box::new(self.score_segment(reader, boost)?))
+    }
+
+    /// A single term skips the blocks of its postings that cannot beat the threshold (see [`impacts`]); any other
+    /// clause shape scores every match.
+    fn for_each_pruning(
+        &self,
+        threshold: Score,
+        reader: &SegmentReader,
+        callback: &mut dyn FnMut(DocId, Score) -> Score,
+    ) -> tantivy::Result<()> {
+        if let [clause] = self.clauses.as_slice()
+            && let [(term, _)] = clause.terms.as_slice()
+        {
+            let norms = norms(reader, &self.path);
+            if let Some(blocks) = impacts::blocks(reader, term, norms.as_ref())? {
+                let cache = norm_cache(self.stats.avgdl());
+                let scoring = impacts::Scoring {
+                    weight: clause.boost * clause.idf,
+                    norms: norms.as_ref(),
+                    cache: &cache,
+                };
+                return impacts::prune(reader, term, &blocks, &scoring, threshold, callback);
+            }
+        }
+        let mut scorer = self.score_segment(reader, 1.0)?;
+        let mut threshold = threshold;
+        let mut doc = scorer.doc();
+        while doc != TERMINATED {
+            let score = scorer.score();
+            if score > threshold {
+                threshold = callback(doc, score);
+            }
+            doc = scorer.advance();
+        }
+        Ok(())
     }
 
     fn explain(&self, reader: &SegmentReader, doc: DocId) -> tantivy::Result<Explanation> {
