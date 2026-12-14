@@ -56,9 +56,11 @@ pub struct TopHits {
 
 impl TopHits {
     /// Whether the query may skip matches that cannot enter the hits: they are sorted by score alone, best first, and
-    /// nothing else needs every match.
+    /// nothing else needs every match. When every match scores the same, stopping early (see
+    /// [`Self::in_doc_order`]) does better.
     fn prunable(&self) -> bool {
         self.scoring
+            && !self.constant
             && self.keep > 0
             && self.after.is_none()
             && matches!(self.fields.as_slice(), [field] if field.kind == SortKind::Score && field.spec.descending)
