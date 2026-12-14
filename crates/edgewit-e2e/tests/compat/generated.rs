@@ -22,10 +22,10 @@ const WORDS: [&str; 24] = [
 const FIELDS: [&str; 4] = ["t", "s", "w", "m"];
 
 /// Xorshift64: small, deterministic and good enough to pick words.
-struct Random(u64);
+pub struct Random(pub u64);
 
 impl Random {
-    fn below(&mut self, n: usize) -> usize {
+    pub fn below(&mut self, n: usize) -> usize {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
@@ -33,19 +33,19 @@ impl Random {
     }
 
     /// True `percent` times in a hundred.
-    fn chance(&mut self, percent: usize) -> bool {
+    pub fn chance(&mut self, percent: usize) -> bool {
         self.below(100) < percent
     }
 
-    fn between(&mut self, low: usize, high: usize) -> usize {
+    pub fn between(&mut self, low: usize, high: usize) -> usize {
         low + self.below(high - low + 1)
     }
 
-    fn pick<T: Clone>(&mut self, items: &[T]) -> T {
+    pub fn pick<T: Clone>(&mut self, items: &[T]) -> T {
         items[self.below(items.len())].clone()
     }
 
-    fn sentence(&mut self, low: usize, high: usize) -> String {
+    pub fn sentence(&mut self, low: usize, high: usize) -> String {
         let n = self.between(low, high);
         (0..n)
             .map(|_| self.pick(&WORDS))
