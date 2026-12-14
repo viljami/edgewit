@@ -23,6 +23,7 @@ mod encoded_names;
 mod full_text;
 mod generated;
 mod generated_aggs;
+mod generated_sorts;
 mod health;
 mod index_names;
 mod indices;
