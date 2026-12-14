@@ -1,10 +1,10 @@
-//! Skipping for several clauses, as Lucene's `MaxScoreBulkScorer` and `BlockMaxConjunctionScorer` do: the documents
-//! go by in windows, and in each window every clause's score is bounded by its blocks' bounds there (see
-//! [`impacts`](super::super::impacts)), or by its weight when it has none.
+//! Skipping for several clauses that any may match (`OR`), as Lucene's `MaxScoreBulkScorer` does: the documents go
+//! by in windows, and in each window every clause's score is bounded by its blocks' bounds there (see
+//! [`impacts`](super::super::impacts)), or by its weight when it has none. The clauses whose bounds together cannot
+//! beat the threshold only add to the score of a document another clause found, and only while it can still win.
 //!
-//! - When any clause may match (`OR`), the clauses whose bounds together cannot beat the threshold only add to the
-//!   score of a document another clause found, and only while it can still win.
-//! - When every clause must match (`AND`), a window whose bounds together cannot beat the threshold is skipped.
+//! When every clause must match, the postings intersection costs more than the scoring, and skipping windows did
+//! not pay for itself on the benchmark's logs, so those queries score every match.
 //!
 //! Scores are summed exactly as [`TextScorer`](super::TextScorer) sums them, so the hits are the same.
 
@@ -65,11 +65,10 @@ impl Lane {
     }
 }
 
-/// The documents where any clause (`all` false) or every clause (`all` true) matches, each passed to `callback` when
-/// its score beats the threshold `callback` last returned (starting from `threshold`).
+/// The documents where any clause matches, each passed to `callback` when its score beats the threshold `callback`
+/// last returned (starting from `threshold`).
 pub fn run(
     clauses: Vec<Bounded>,
-    all: bool,
     norms: Option<&Norms>,
     cache: &[f32; 256],
     mut threshold: f32,
@@ -98,19 +97,19 @@ pub fn run(
             }
         })
         .collect();
-    let mut rarest: Vec<usize> = (0..lanes.len()).collect();
-    rarest.sort_by_key(|&index| lanes[index].docs.size_hint());
     let mut window = Window {
         lanes: &mut lanes,
         norms,
         cache,
         order: Vec::new(),
-        rarest,
     };
     loop {
-        let docs = window.lanes.iter().map(|lane| lane.docs.doc);
-        // Every clause must match, so nothing matches before the furthest one.
-        let start = if all { docs.max() } else { docs.min() }.unwrap_or(TERMINATED);
+        let start = window
+            .lanes
+            .iter()
+            .map(|lane| lane.docs.doc)
+            .min()
+            .unwrap_or(TERMINATED);
         if start == TERMINATED {
             return;
         }
@@ -118,11 +117,7 @@ pub fn run(
         for lane in window.lanes.iter_mut() {
             lane.max = lane.bound(start, end);
         }
-        if all {
-            window.all(start, end, &mut threshold, callback);
-        } else {
-            window.any(end, &mut threshold, callback);
-        }
+        window.any(end, &mut threshold, callback);
         for lane in window.lanes.iter_mut() {
             lane.docs.seek(end + 1);
         }
@@ -135,8 +130,6 @@ struct Window<'a> {
     cache: &'a [f32; 256],
     /// Lane indexes by their bound, smallest first.
     order: Vec<usize>,
-    /// Lane indexes by their documents, fewest first: the rarest clause leads when every clause must match.
-    rarest: Vec<usize>,
 }
 
 impl Window<'_> {
@@ -228,48 +221,6 @@ impl Window<'_> {
             }
         }
         Some(self.total())
-    }
-
-    /// Scores the documents in `start..=end` where every clause matches, unless their bounds cannot beat the
-    /// threshold together.
-    fn all(
-        &mut self,
-        start: DocId,
-        end: DocId,
-        threshold: &mut f32,
-        callback: &mut dyn FnMut(DocId, f32) -> f32,
-    ) {
-        self.clear();
-        for lane in self.lanes.iter_mut() {
-            lane.pending = true;
-        }
-        let bound = self.total();
-        self.clear();
-        let mut target = start;
-        while bound > *threshold {
-            let mut agreed = true;
-            for &index in &self.rarest {
-                let doc = self.lanes[index].docs.seek(target);
-                if doc > target {
-                    target = doc;
-                    agreed = false;
-                }
-            }
-            if target > end {
-                return;
-            }
-            if agreed {
-                let norm_inverse = self.norm_inverse(target);
-                for lane in self.lanes.iter_mut() {
-                    lane.score = Some(lane.docs.score(norm_inverse));
-                }
-                let score = self.total();
-                if score > *threshold {
-                    *threshold = callback(target, score);
-                }
-                target += 1;
-            }
-        }
     }
 
     fn clear(&mut self) {

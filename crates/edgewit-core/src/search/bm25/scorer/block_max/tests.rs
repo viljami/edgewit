@@ -66,21 +66,18 @@ fn best(mut hits: Vec<(f32, DocId)>, keep: usize) -> Vec<(f32, DocId)> {
 }
 
 #[rstest]
-#[case::any_of_two(2, false)]
-#[case::any_of_three(3, false)]
-#[case::all_of_two(2, true)]
-#[case::all_of_three(3, true)]
-fn skipping_keeps_the_same_best_hits(#[case] count: usize, #[case] all: bool) {
+#[case::two(2)]
+#[case::three(3)]
+fn skipping_keeps_the_same_best_hits(#[case] count: usize) {
     let (index, field) = segment();
     let searcher = index.reader().unwrap().searcher();
     let reader = searcher.segment_reader(0);
     let cache = norm_cache(3.0);
-    let minimum = if all { count } else { 1 };
     let docs = clauses(reader, field, count)
         .into_iter()
         .map(|clause| clause.docs)
         .collect();
-    let mut scorer = TextScorer::new(docs, minimum, None, &cache);
+    let mut scorer = TextScorer::new(docs, 1, None, &cache);
     let mut every = Vec::new();
     while scorer.doc() != TERMINATED {
         every.push((scorer.score(), scorer.doc()));
@@ -90,7 +87,6 @@ fn skipping_keeps_the_same_best_hits(#[case] count: usize, #[case] all: bool) {
     let mut called = 0;
     run(
         clauses(reader, field, count),
-        all,
         None,
         &cache,
         f32::NEG_INFINITY,
@@ -128,7 +124,6 @@ fn without_a_threshold_every_match_is_passed() {
     let mut passed = Vec::new();
     run(
         clauses(reader, field, 3),
-        false,
         None,
         &cache,
         f32::NEG_INFINITY,

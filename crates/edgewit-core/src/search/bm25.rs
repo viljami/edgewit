@@ -208,8 +208,8 @@ impl Weight for TextQuery {
     }
 
     /// A single term skips the blocks of its postings that cannot beat the threshold (see [`impacts`]); several
-    /// clauses that any or all must match skip by their bounds together (see [`scorer::block_max`]); any other
-    /// shape scores every match.
+    /// clauses that any may match skip by their bounds together (see [`scorer::block_max`]); any other shape scores
+    /// every match.
     fn for_each_pruning(
         &self,
         threshold: Score,
@@ -230,9 +230,8 @@ impl Weight for TextQuery {
                 return impacts::prune(reader, term, &blocks, &scoring, threshold, callback);
             }
         }
-        // More than every clause matches nothing: scored below.
-        let all = self.minimum == self.clauses.len();
-        if self.clauses.len() > 1 && (all || self.minimum <= 1) {
+        // A minimum of 1 or none: any clause may match.
+        if self.clauses.len() > 1 && self.minimum <= 1 {
             let norms = norms(reader, &self.path);
             let mut bounded = Vec::with_capacity(self.clauses.len());
             for (clause, docs) in self.clauses.iter().zip(self.clause_docs(reader, 1.0)?) {
@@ -243,7 +242,7 @@ impl Weight for TextQuery {
                 bounded.push(Bounded { docs, blocks });
             }
             let cache = norm_cache(self.stats.avgdl());
-            scorer::block_max(bounded, all, norms.as_ref(), &cache, threshold, callback);
+            scorer::block_max(bounded, norms.as_ref(), &cache, threshold, callback);
             return Ok(());
         }
         let mut scorer = self.score_segment(reader, 1.0)?;
