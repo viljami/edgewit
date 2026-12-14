@@ -1,7 +1,8 @@
 //! Collecting a block of a segment's matching documents at once: a column is read for the whole block, a bucket
 //! aggregation sorts the block into its buckets and hands each bucket's documents to the aggregations nested in it,
 //! and a metric adds the block's values in one loop. Each state still sees its documents in doc id order, so sums
-//! and digests come out exactly as one document at a time gives them. Whatever a block cannot do (several values in
+//! and digests come out exactly as one document at a time gives them. A whole block of the segment whose values all
+//! fall in one bucket (see [`crate::search::column::spans`]) goes to it without reading a value. Whatever a block cannot do (several values in
 //! a document, a missing value, a keyword metric) goes one document at a time.
 
 use tantivy::DocId;
@@ -29,6 +30,25 @@ pub fn collect(
     for (((agg, plan), reader), state) in aggs.iter().zip(plans).zip(readers).zip(states) {
         let done = match state {
             State::Buckets(buckets) => {
+                if let Some((slot, raw)) = reader.block_slot(docs) {
+                    let (segment, count) = (reader.segment, reader.slot_count());
+                    let bucket = buckets.slot(
+                        segment,
+                        count,
+                        slot,
+                        || reader.key(agg, raw),
+                        || Bucket::new(&agg.subs, true),
+                    );
+                    bucket.count += u64::try_from(docs.len()).unwrap_or(u64::MAX);
+                    collect(
+                        &agg.subs,
+                        &plan.subs,
+                        &mut reader.subs,
+                        &mut bucket.subs,
+                        docs,
+                    );
+                    continue;
+                }
                 reader.block_slots(docs) && {
                     buckets_block(agg, plan, reader, buckets, docs);
                     true

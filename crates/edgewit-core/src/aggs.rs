@@ -65,7 +65,9 @@ impl Collector for Matching {
         segment: SegmentOrdinal,
         reader: &SegmentReader,
     ) -> tantivy::Result<(SegmentOrdinal, Vec<DocId>)> {
-        let mut docs = Vec::new();
+        // Room for every live document up front: growing the list as matches come would copy it again and again.
+        // Pages never written are never touched, so a few matches cost no more.
+        let mut docs = Vec::with_capacity(usize::try_from(reader.num_docs()).unwrap_or(0));
         match reader.alive_bitset() {
             None => weight.for_each_no_score(reader, &mut |block| docs.extend_from_slice(block))?,
             Some(alive) => weight.for_each_no_score(reader, &mut |block| {

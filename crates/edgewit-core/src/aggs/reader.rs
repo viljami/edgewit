@@ -2,6 +2,8 @@
 //! document, and for bucket aggregations the rule that maps a value to its slot (see [`super::keyed`]).
 
 use num_traits::AsPrimitive;
+use std::sync::Arc;
+
 use tantivy::{
     DocId, SegmentOrdinal, SegmentReader,
     columnar::{Cardinality, Column},
@@ -15,7 +17,10 @@ use super::{
     state::bucket_key,
     values::{Key, Typed, Val, to_f64},
 };
-use crate::search::column::Columns;
+use crate::search::column::{
+    Columns,
+    spans::{self, BLOCK, Span},
+};
 
 /// How a number maps to its bucket's index, before the segment's smallest is taken away.
 #[derive(Debug, Clone, Copy)]
@@ -78,6 +83,9 @@ pub struct Reader {
     /// A block's first values, one per document.
     firsts: Vec<Option<i64>>,
     ords: Vec<Option<u64>>,
+    /// The column's spans (see [`spans`]), when whole blocks of documents may share a bucket.
+    spans: Option<Arc<Vec<Span>>>,
+    max_doc: DocId,
     pub subs: Vec<Reader>,
 }
 
@@ -101,9 +109,21 @@ impl Reader {
                 } else {
                     Columns::open(reader, &plan.path)?
                 };
+                let slotting = slotting(agg, &plan.typed, &columns);
+                let spans = match (slotting, columns.only_i64()) {
+                    (Slotting::Numbers { rule, .. }, Some(column))
+                        if !matches!(rule, Rule::Identity)
+                            && column.get_cardinality() == Cardinality::Full =>
+                    {
+                        Some(spans::spans(reader, &plan.path, column))
+                    }
+                    _ => None,
+                };
                 Ok(Self {
                     segment,
-                    slotting: slotting(agg, &plan.typed, &columns),
+                    slotting,
+                    spans,
+                    max_doc: reader.max_doc(),
                     columns,
                     values: Vec::new(),
                     slots: Vec::new(),
@@ -222,6 +242,32 @@ impl Reader {
                 true
             }
         }
+    }
+
+    /// The slot of every one of `docs`, and a value in it, when they are a whole block of the segment whose values
+    /// all fall in one bucket (see [`spans`]): then no value needs reading.
+    #[must_use]
+    pub fn block_slot(&self, docs: &[DocId]) -> Option<(usize, i64)> {
+        let (Slotting::Numbers { rule, base, count }, Some(spans)) = (self.slotting, &self.spans)
+        else {
+            return None;
+        };
+        let (&first, &last) = (docs.first()?, docs.last()?);
+        let len = DocId::try_from(docs.len()).ok()?;
+        // Sorted and distinct, so `len` documents from `first` to `last` are every one between.
+        let whole = first % BLOCK == 0
+            && last - first + 1 == len
+            && (len == BLOCK || first + len == self.max_doc);
+        let span = spans.get(usize::try_from(first / BLOCK).ok()?)?;
+        let (low, high) = span.values.filter(|_| whole && !span.missing)?;
+        let index = rule.index(low);
+        if rule.index(high) != index {
+            return None;
+        }
+        let slot = usize::try_from(index.saturating_sub(base))
+            .ok()
+            .filter(|slot| *slot < count)?;
+        Some((slot, low))
     }
 
     /// The first values of `docs`, one per document, when the path holds whole numbers alone and at most one per

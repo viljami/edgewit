@@ -15,6 +15,8 @@ use super::{
     sort::{Key, SegmentKeys, SortField, SortKind},
 };
 
+mod by_blocks;
+
 /// How many documents one value-range lookup of a sort column covers.
 const BLOCK: DocId = 4096;
 
@@ -135,6 +137,9 @@ impl Collector for TopHits {
         ordinal: SegmentOrdinal,
         reader: &SegmentReader,
     ) -> tantivy::Result<Collected> {
+        if let Some(collected) = self.by_blocks(weight, ordinal, reader)? {
+            return Ok(collected);
+        }
         let mut child = self.for_segment(ordinal, reader)?;
         if self.prunable() {
             let alive = reader.alive_bitset();

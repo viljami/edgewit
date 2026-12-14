@@ -17,6 +17,7 @@ use tantivy::{
 use crate::store::FIELDS;
 
 mod scan;
+pub mod spans;
 
 use scan::ColumnScan;
 

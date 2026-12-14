@@ -1,0 +1,192 @@
+//! Hits sorted by a whole-number field (`long`, `date`, `integer`, ...), read from the best blocks of documents
+//! first, as Lucene's numeric sort optimization skips by points: every 1024 documents of a segment get the lowest and
+//! highest value they hold (and whether one lacks the field, see [`spans`]), so the blocks go by best bound first,
+//! and once a block's bound sorts after the last hit kept, no later block holds a better one.
+//!
+//! The total is counted separately, up to `track_total_hits`, as the plain path counts it.
+
+use std::{cmp::Ordering, sync::Arc};
+
+use tantivy::{
+    DocId, DocSet, SegmentOrdinal, SegmentReader, TERMINATED,
+    collector::Collector,
+    query::{Scorer, Weight},
+};
+
+use super::{Collected, Hit, SegmentHits, TopHits, best, compare_keys};
+use crate::search::{
+    column::spans::{BLOCK, spans},
+    sort::{Key, SortKind},
+};
+
+impl TopHits {
+    /// The segment's hits and count read best block first, when the first sort field is a whole-number column and
+    /// no score is needed; `None` otherwise.
+    pub(super) fn by_blocks(
+        &self,
+        weight: &dyn Weight,
+        ordinal: SegmentOrdinal,
+        reader: &SegmentReader,
+    ) -> tantivy::Result<Option<Collected>> {
+        let Some(field) = self.fields.first() else {
+            return Ok(None);
+        };
+        if self.scoring
+            || self.keep == 0
+            || self.after.is_some()
+            || !matches!(field.kind, SortKind::Long | SortKind::Int)
+        {
+            return Ok(None);
+        }
+        let mut child = self.for_segment(ordinal, reader)?;
+        let Some(column) = child
+            .keys
+            .first_columns()
+            .and_then(|columns| columns.only_i64())
+        else {
+            return Ok(None);
+        };
+        let spans = spans(reader, &field.spec.field, column);
+        let total = self.count_matches(weight, reader)?;
+        if total == 0 {
+            return Ok(Some(Collected::default()));
+        }
+        // Each block's best key: its best value, or the missing key when that sorts first.
+        let bounds: Vec<Key> = spans
+            .iter()
+            .map(|span| {
+                let value = span
+                    .values
+                    .map(|(low, high)| Key::Long(if field.spec.descending { high } else { low }));
+                let missing = span.missing.then(|| field.missing());
+                match (value, missing) {
+                    (Some(value), Some(missing)) => {
+                        if field.compare(&missing, &value) == Ordering::Less {
+                            missing
+                        } else {
+                            value
+                        }
+                    }
+                    (value, missing) => value.or(missing).unwrap_or_else(|| field.missing()),
+                }
+            })
+            .collect();
+        let mut order: Vec<usize> = (0..bounds.len()).collect();
+        order.sort_by(|&a, &b| field.compare(&bounds[a], &bounds[b]).then(a.cmp(&b)));
+        let mut reading = Reading {
+            child: &mut child,
+            scorer: weight.scorer(reader, 1.0)?,
+            weight,
+            reader,
+            worst: None,
+        };
+        for index in order {
+            let start = DocId::try_from(index)
+                .unwrap_or(DocId::MAX)
+                .saturating_mul(BLOCK);
+            if let Some((keys, global)) = &reading.worst {
+                match field.compare(&bounds[index], &keys[0]) {
+                    Ordering::Greater => break,
+                    // A tie goes to the earlier document: a block after the last hit kept cannot win it.
+                    Ordering::Equal
+                        if self.fields.len() == 1
+                            && reading.child.base + u64::from(start) > *global =>
+                    {
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            reading.block(start, start.saturating_add(BLOCK))?;
+        }
+        best(&self.fields, &mut child.collected.hits, self.keep);
+        child.collected.total = total;
+        child.collected.max_score = Some(0.0);
+        Ok(Some(child.collected))
+    }
+
+    /// The segment's live matches, counted up to one past `count`.
+    fn count_matches(&self, weight: &dyn Weight, reader: &SegmentReader) -> tantivy::Result<u64> {
+        let alive = reader.alive_bitset();
+        let mut scorer = weight.scorer(reader, 1.0)?;
+        let mut total = 0;
+        let mut doc = scorer.doc();
+        while doc != TERMINATED && total <= self.count {
+            if alive.is_none_or(|alive| alive.is_alive(doc)) {
+                total += 1;
+            }
+            doc = scorer.advance();
+        }
+        Ok(total)
+    }
+}
+
+/// Reads blocks of one segment into its hits.
+struct Reading<'a> {
+    child: &'a mut SegmentHits,
+    scorer: Box<dyn Scorer>,
+    weight: &'a dyn Weight,
+    reader: &'a SegmentReader,
+    /// The keys and global doc id of the last hit kept, once `keep` hits are kept.
+    worst: Option<(Vec<Key>, u64)>,
+}
+
+impl Reading<'_> {
+    /// Keeps the matches in `start..end` that sort before the last hit kept.
+    fn block(&mut self, start: DocId, end: DocId) -> tantivy::Result<()> {
+        if self.scorer.doc() > start {
+            // A block before the scorer's place: the scorer only goes forward.
+            self.scorer = self.weight.scorer(self.reader, 1.0)?;
+        }
+        let alive = self.reader.alive_bitset();
+        let child = &mut *self.child;
+        let fields = Arc::clone(&child.fields);
+        let mut doc = self.scorer.seek(start);
+        while doc < end {
+            if alive.is_none_or(|alive| alive.is_alive(doc)) {
+                let global = child.base + u64::from(doc);
+                let keep = self.worst.as_ref().is_none_or(|(worst, worst_global)| {
+                    let first = child
+                        .keys
+                        .first_key(&fields, doc, global, 0.0, &child.index);
+                    if first.is_some_and(|first| {
+                        fields[0].compare(&first, &worst[0]) == Ordering::Greater
+                    }) {
+                        return false;
+                    }
+                    let keys = child.keys.keys(&fields, doc, global, 0.0, &child.index);
+                    compare_keys(&fields, &keys, worst).then(global.cmp(worst_global))
+                        == Ordering::Less
+                });
+                if keep {
+                    child.collected.hits.push(Hit {
+                        keys: child.keys.keys(&fields, doc, global, 0.0, &child.index),
+                        score: 0.0,
+                        address: tantivy::DocAddress::new(child.ordinal, doc),
+                        global,
+                        target: child.target,
+                    });
+                    if child.collected.hits.len() >= child.keep.saturating_mul(2).max(64) {
+                        self.worst = prune(child);
+                    }
+                }
+            }
+            doc = self.scorer.advance();
+        }
+        // Between blocks, as soon as there are enough hits: the next block may be skipped whole.
+        if child.collected.hits.len() >= child.keep {
+            self.worst = prune(child);
+        }
+        Ok(())
+    }
+}
+
+/// Keeps `child`'s best `keep` hits; the keys and global doc id of the last.
+fn prune(child: &mut SegmentHits) -> Option<(Vec<Key>, u64)> {
+    best(&child.fields, &mut child.collected.hits, child.keep);
+    child
+        .collected
+        .hits
+        .last()
+        .map(|hit| (hit.keys.clone(), hit.global))
+}
