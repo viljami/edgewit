@@ -8,6 +8,10 @@ use tantivy::{
     query::Scorer,
 };
 
+mod block_max;
+
+pub use block_max::{Bounded, run as block_max};
+
 use super::{Clause, Norms, f32_of, int_to_byte4, phrase_freq, sloppy_freq, u32_f32};
 
 /// One clause's documents: a term's, or those where a phrase's terms all occur (in order, within the slop).

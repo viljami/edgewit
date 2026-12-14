@@ -24,7 +24,7 @@ use crate::store::NORMS;
 mod impacts;
 mod scorer;
 
-use scorer::{ClauseDocs, TextScorer};
+use scorer::{Bounded, ClauseDocs, TextScorer};
 
 /// Lucene's `BM25Similarity` defaults.
 const K1: f32 = 1.2;
@@ -207,8 +207,9 @@ impl Weight for TextQuery {
         Ok(Box::new(self.score_segment(reader, boost)?))
     }
 
-    /// A single term skips the blocks of its postings that cannot beat the threshold (see [`impacts`]); any other
-    /// clause shape scores every match.
+    /// A single term skips the blocks of its postings that cannot beat the threshold (see [`impacts`]); several
+    /// clauses that any or all must match skip by their bounds together (see [`scorer::block_max`]); any other
+    /// shape scores every match.
     fn for_each_pruning(
         &self,
         threshold: Score,
@@ -228,6 +229,22 @@ impl Weight for TextQuery {
                 };
                 return impacts::prune(reader, term, &blocks, &scoring, threshold, callback);
             }
+        }
+        // More than every clause matches nothing: scored below.
+        let all = self.minimum == self.clauses.len();
+        if self.clauses.len() > 1 && (all || self.minimum <= 1) {
+            let norms = norms(reader, &self.path);
+            let mut bounded = Vec::with_capacity(self.clauses.len());
+            for (clause, docs) in self.clauses.iter().zip(self.clause_docs(reader, 1.0)?) {
+                let blocks = match clause.terms.as_slice() {
+                    [(term, _)] => impacts::blocks(reader, term, norms.as_ref())?,
+                    _ => None,
+                };
+                bounded.push(Bounded { docs, blocks });
+            }
+            let cache = norm_cache(self.stats.avgdl());
+            scorer::block_max(bounded, all, norms.as_ref(), &cache, threshold, callback);
+            return Ok(());
         }
         let mut scorer = self.score_segment(reader, 1.0)?;
         let mut threshold = threshold;
@@ -255,6 +272,20 @@ impl Weight for TextQuery {
 
 impl TextQuery {
     fn score_segment(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<TextScorer> {
+        Ok(TextScorer::new(
+            self.clause_docs(reader, boost)?,
+            self.minimum,
+            norms(reader, &self.path),
+            &norm_cache(self.stats.avgdl()),
+        ))
+    }
+
+    /// Each clause's documents in the segment `reader`, in clause order.
+    fn clause_docs(
+        &self,
+        reader: &SegmentReader,
+        boost: Score,
+    ) -> tantivy::Result<Vec<ClauseDocs>> {
         let index = reader.inverted_index(self.field)?;
         let mut clauses = Vec::with_capacity(self.clauses.len());
         for clause in &self.clauses {
@@ -276,12 +307,7 @@ impl TextQuery {
             let weight = boost * clause.boost * clause.idf;
             clauses.push(ClauseDocs::new(postings, clause.clone(), weight));
         }
-        Ok(TextScorer::new(
-            clauses,
-            self.minimum,
-            norms(reader, &self.path),
-            &norm_cache(self.stats.avgdl()),
-        ))
+        Ok(clauses)
     }
 }
 

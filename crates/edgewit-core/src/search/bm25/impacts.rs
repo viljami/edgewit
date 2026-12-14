@@ -118,7 +118,7 @@ impl Scoring<'_> {
 
     /// The score of `freq` occurrences at encoded length `length`, as the [`TextScorer`](super::scorer::TextScorer)
     /// gives it for one term.
-    fn score(&self, freq: u32, length: u8) -> f32 {
+    pub(super) fn score(&self, freq: u32, length: u8) -> f32 {
         let norm_inverse = self.cache[usize::from(length)];
         let freq: f32 = super::u32_f32(freq);
         super::f32_of(f64::from(
