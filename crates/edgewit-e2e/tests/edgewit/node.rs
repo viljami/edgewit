@@ -64,9 +64,12 @@ impl Node {
         self.base = format!("http://127.0.0.1:{}", self.container.host_port(9200).await);
         let started = Instant::now();
         loop {
-            let (_, health) = self
-                .send(reqwest::Method::GET, "/_cluster/health", None)
-                .await;
+            // Just after a restart a request can still fail to connect or time out: that is not yet recovered,
+            // not a failure, until the 30 s are up.
+            let health = match self.client.get(self.url("/_cluster/health")).send().await {
+                Ok(response) => response.json().await.unwrap_or(Value::Null),
+                Err(err) => Value::String(err.to_string()),
+            };
             if health["status"] == "green" {
                 return;
             }
