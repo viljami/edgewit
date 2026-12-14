@@ -187,8 +187,14 @@ fn bool_query(random: &mut Random, depth: usize) -> Value {
     json!({"bool": clauses})
 }
 
-/// Loads the seeded corpus into a fresh index, runs 40 queries from `generate` and returns one line per query.
-async fn run(prefix: &str, seed: u64, generate: fn(&mut Random) -> Value) -> Vec<String> {
+/// Loads the seeded corpus into a fresh index, runs 40 queries from `generate`, each in a body with the fields of
+/// `window` (`size`, `track_total_hits`), and returns one line per query.
+async fn run(
+    prefix: &str,
+    seed: u64,
+    generate: fn(&mut Random) -> Value,
+    window: &Value,
+) -> Vec<String> {
     let mut random = Random(seed);
     let mut t = Transcript::create(prefix, &mapping()).await;
     let mut bulk = String::new();
@@ -199,7 +205,8 @@ async fn run(prefix: &str, seed: u64, generate: fn(&mut Random) -> Value) -> Vec
     let mut lines = Vec::new();
     for _ in 0..40 {
         let query = generate(&mut random);
-        let body = json!({"query": query, "size": 100});
+        let mut body = window.clone();
+        body["query"] = query.clone();
         let response = t
             .send("POST", "/{index}/_search", Some(&body.to_string()))
             .await;
@@ -237,20 +244,56 @@ fn summary(response: &Value) -> String {
 
 #[tokio::test]
 async fn generated_match_queries_score_like_opensearch() {
-    assert_json_snapshot!(run("gen-match", 0x5eed_0001, match_query).await);
+    assert_json_snapshot!(run("gen-match", 0x5eed_0001, match_query, &all()).await);
 }
 
 #[tokio::test]
 async fn generated_phrase_queries_score_like_opensearch() {
-    assert_json_snapshot!(run("gen-phrase", 0x5eed_0002, phrase_query).await);
+    assert_json_snapshot!(run("gen-phrase", 0x5eed_0002, phrase_query, &all()).await);
 }
 
 #[tokio::test]
 async fn generated_multi_match_queries_score_like_opensearch() {
-    assert_json_snapshot!(run("gen-multi", 0x5eed_0003, multi_match_query).await);
+    assert_json_snapshot!(run("gen-multi", 0x5eed_0003, multi_match_query, &all()).await);
 }
 
 #[tokio::test]
 async fn generated_bool_queries_score_like_opensearch() {
-    assert_json_snapshot!(run("gen-bool", 0x5eed_0004, |random| bool_query(random, 1)).await);
+    assert_json_snapshot!(
+        run(
+            "gen-bool",
+            0x5eed_0004,
+            |random| bool_query(random, 1),
+            &all()
+        )
+        .await
+    );
+}
+
+/// Every hit.
+fn all() -> Value {
+    json!({"size": 100})
+}
+
+/// The best three hits, with the count exact only up to five: the search may skip matches that cannot be among them.
+fn best_three() -> Value {
+    json!({"size": 3, "track_total_hits": 5})
+}
+
+#[tokio::test]
+async fn generated_match_queries_keep_the_best_hits_once_counting_stops() {
+    assert_json_snapshot!(run("gen-match-top", 0x5eed_0005, match_query, &best_three()).await);
+}
+
+#[tokio::test]
+async fn generated_bool_queries_keep_the_best_hits_once_counting_stops() {
+    assert_json_snapshot!(
+        run(
+            "gen-bool-top",
+            0x5eed_0006,
+            |random| bool_query(random, 1),
+            &best_three()
+        )
+        .await
+    );
 }
