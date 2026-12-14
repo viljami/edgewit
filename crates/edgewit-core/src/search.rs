@@ -25,7 +25,7 @@ use std::{
 };
 
 use serde_json::{Map, Value};
-use tantivy::{TantivyDocument, collector::Count, query::ConstScoreQuery, schema::Value as _};
+use tantivy::{TantivyDocument, collector::Count, schema::Value as _};
 
 use self::{
     collect::{Collected, Hit, TopHits, best},
@@ -224,7 +224,7 @@ fn collect_target(
         index: Arc::from(meta.name.as_str()),
         target: plan.target,
         bases: Arc::new(bases),
-        constant: query.downcast_ref::<ConstScoreQuery>().is_some(),
+        constant: boolean::constant_score(&*query),
         // Past `track_total_hits` (plus the matches the count leaves out) the total shows only a lower bound.
         count: request
             .track_total_hits

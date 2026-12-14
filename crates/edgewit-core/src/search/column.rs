@@ -9,12 +9,16 @@ use std::{
 use num_traits::AsPrimitive;
 
 use tantivy::{
-    BitSet, DocId, Score, SegmentReader,
+    DocId, Score, SegmentReader,
     columnar::{Column, DynamicColumn, StrColumn},
-    query::{BitSetDocSet, ConstScorer, EnableScoring, Explanation, Query, Scorer, Weight},
+    query::{EnableScoring, Explanation, Query, Scorer, Weight},
 };
 
 use crate::store::FIELDS;
+
+mod scan;
+
+use scan::ColumnScan;
 
 /// A number as a column holds it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -74,12 +78,11 @@ impl Query for ColumnQuery {
 
 impl Weight for ColumnQuery {
     fn scorer(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Box<dyn Scorer>> {
-        let mut matches = BitSet::with_max_value(reader.max_doc());
-        for doc in matching(reader, self.root, &self.path, &self.test)? {
-            matches.insert(doc);
-        }
-        Ok(Box::new(ConstScorer::new(
-            BitSetDocSet::from(matches),
+        let columns = Columns::open_in(reader, self.root, &self.path)?;
+        Ok(Box::new(ColumnScan::new(
+            columns,
+            self.test.clone(),
+            reader.max_doc(),
             boost,
         )))
     }
@@ -335,7 +338,9 @@ impl Columns {
         Some(docs)
     }
 
-    fn any(&self, doc: DocId, test: &Test) -> bool {
+    /// Whether a value of `doc` passes `test`.
+    #[must_use]
+    pub fn any(&self, doc: DocId, test: &Test) -> bool {
         match test {
             Test::Between(lower, upper) => self.numbers(doc).any(|n| within(n, lower, upper)),
             Test::AnyOf(wanted) => self

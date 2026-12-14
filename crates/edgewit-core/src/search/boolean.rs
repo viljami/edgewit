@@ -12,7 +12,7 @@ use tantivy::{
 };
 
 use super::{
-    bm25::{Scored, f32_of},
+    bm25::f32_of,
     compile::{Compiled, Context, compile},
     query::{Bool, Query},
 };
@@ -124,6 +124,24 @@ pub fn minimum_should_match(spec: &str, count: usize) -> usize {
 }
 
 /// A compiled `bool`.
+/// Whether every document `query` matches gets the same score: a constant-score query, a column test, or a `bool`
+/// without `should` clauses whose `must` clauses all score constantly.
+#[must_use]
+pub fn constant_score(query: &dyn TantivyQuery) -> bool {
+    if query.downcast_ref::<ConstScoreQuery>().is_some()
+        || query.downcast_ref::<super::column::ColumnQuery>().is_some()
+    {
+        return true;
+    }
+    query.downcast_ref::<SumBool>().is_some_and(|bool| {
+        bool.should.is_empty()
+            && bool
+                .must
+                .iter()
+                .all(|clause| constant_score(clause.as_ref()))
+    })
+}
+
 struct SumBool {
     must: Vec<Compiled>,
     filter: Vec<Compiled>,
@@ -231,7 +249,11 @@ fn conjunction(
 }
 
 impl SumBoolWeight {
-    fn score_segment(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Scored> {
+    fn score_segment(
+        &self,
+        reader: &SegmentReader,
+        boost: Score,
+    ) -> tantivy::Result<SumBoolScorer> {
         let boost = boost * self.boost;
         let open = |weights: &[Box<dyn Weight>]| -> tantivy::Result<Vec<Box<dyn Scorer>>> {
             weights
@@ -239,36 +261,61 @@ impl SumBoolWeight {
                 .map(|weight| weight.scorer(reader, boost))
                 .collect()
         };
-        let mut must = open(&self.must)?;
-        let mut filter = open(&self.filter)?;
-        let mut must_not = open(&self.must_not)?;
-        let mut should = open(&self.should)?;
-        let required = !must.is_empty() || !filter.is_empty();
-        let mut docs = Vec::new();
-        let mut target = 0;
+        let mut scorer = SumBoolScorer {
+            must: open(&self.must)?,
+            filter: open(&self.filter)?,
+            must_not: open(&self.must_not)?,
+            should: open(&self.should)?,
+            minimum: self.minimum,
+            doc: 0,
+            score: 0.0,
+        };
+        scorer.next_from(0);
+        Ok(scorer)
+    }
+}
+
+/// A `bool` query's matches in one segment, found one at a time as the collector asks: a collector that stops early
+/// stops the clauses too.
+struct SumBoolScorer {
+    must: Vec<Box<dyn Scorer>>,
+    filter: Vec<Box<dyn Scorer>>,
+    must_not: Vec<Box<dyn Scorer>>,
+    should: Vec<Box<dyn Scorer>>,
+    minimum: usize,
+    doc: DocId,
+    score: Score,
+}
+
+impl SumBoolScorer {
+    /// Moves to the first match at or after `target`, with its score.
+    fn next_from(&mut self, mut target: DocId) -> DocId {
+        let required = !self.must.is_empty() || !self.filter.is_empty();
         loop {
             // The next candidate: every required clause matches it, or else some `should` clause does.
             let doc = if required {
-                conjunction(&mut must, &mut filter, target)
+                conjunction(&mut self.must, &mut self.filter, target)
             } else {
-                should
+                self.should
                     .iter_mut()
                     .map(|scorer| align(scorer.as_mut(), target))
                     .min()
                     .unwrap_or(TERMINATED)
             };
             if doc == TERMINATED {
-                break;
+                self.doc = TERMINATED;
+                return TERMINATED;
             }
             target = doc + 1;
-            if must_not
+            if self
+                .must_not
                 .iter_mut()
                 .any(|scorer| align(scorer.as_mut(), doc) == doc)
             {
                 continue;
             }
             let (mut matched, mut optional) = (0, 0.0);
-            for scorer in &mut should {
+            for scorer in &mut self.should {
                 if align(scorer.as_mut(), doc) == doc {
                     matched += 1;
                     optional += f64::from(scorer.score());
@@ -278,18 +325,60 @@ impl SumBoolWeight {
                 continue;
             }
             let optional = (matched > 0).then(|| f32_of(optional));
-            let score = if required {
+            self.score = if required {
                 let req = f32_of(
-                    must.iter_mut()
+                    self.must
+                        .iter_mut()
                         .fold(0.0, |sum, scorer| sum + f64::from(scorer.score())),
                 );
                 optional.map_or(req, |opt| req + opt)
             } else {
                 optional.unwrap_or(0.0)
             };
-            docs.push((doc, score));
+            self.doc = doc;
+            return doc;
         }
-        Ok(Scored::new(docs))
+    }
+}
+
+impl DocSet for SumBoolScorer {
+    fn advance(&mut self) -> DocId {
+        if self.doc == TERMINATED {
+            return TERMINATED;
+        }
+        self.next_from(self.doc + 1)
+    }
+
+    fn seek(&mut self, target: DocId) -> DocId {
+        if self.doc >= target {
+            return self.doc;
+        }
+        self.next_from(target)
+    }
+
+    fn doc(&self) -> DocId {
+        self.doc
+    }
+
+    fn size_hint(&self) -> u32 {
+        let required = self
+            .must
+            .iter()
+            .chain(&self.filter)
+            .map(DocSet::size_hint)
+            .min();
+        required.unwrap_or_else(|| {
+            self.should
+                .iter()
+                .map(DocSet::size_hint)
+                .fold(0, u32::saturating_add)
+        })
+    }
+}
+
+impl Scorer for SumBoolScorer {
+    fn score(&mut self) -> Score {
+        self.score
     }
 }
 

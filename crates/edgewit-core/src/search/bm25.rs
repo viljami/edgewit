@@ -5,15 +5,25 @@
 //! A [`TextQuery`] scores clauses (single terms, or phrases) and sums the matching ones in `f32`, in clause order,
 //! which gives OpenSearch's scores to the last bit.
 
+use std::{
+    collections::BTreeMap,
+    sync::{Mutex, PoisonError},
+};
+
 use num_traits::AsPrimitive;
 use tantivy::{
     DocId, DocSet, Score, Searcher, SegmentReader, TERMINATED, Term,
     columnar::{Column, DynamicColumn},
+    index::SegmentId,
     query::{EnableScoring, Explanation, Query, Scorer, Weight},
     schema::IndexRecordOption,
 };
 
 use crate::store::NORMS;
+
+mod scorer;
+
+use scorer::{ClauseDocs, TextScorer};
 
 /// Lucene's `BM25Similarity` defaults.
 const K1: f32 = 1.2;
@@ -33,21 +43,13 @@ impl Stats {
     pub fn collect(searcher: &Searcher, path: &str) -> Self {
         let mut stats = Self::default();
         for reader in searcher.segment_readers() {
-            let Some(column) = norms(reader, path) else {
-                continue;
-            };
-            for doc in 0..reader.max_doc() {
-                let length = column.first(doc);
-                if length > 0 {
-                    stats.doc_count += 1;
-                    stats.sum_total_term_freq += u64::try_from(length).unwrap_or(0);
-                }
-            }
+            let lengths = Lengths::of(reader, path);
+            stats.doc_count += lengths.with_text;
+            stats.sum_total_term_freq += lengths.total;
         }
         stats
     }
 
-    /// Lucene's `avgFieldLength`: `(float) (sumTotalTermFreq / (double) docCount)`.
     fn avgdl(self) -> f32 {
         f32_of(u64_f64(self.sum_total_term_freq) / u64_f64(self.doc_count))
     }
@@ -81,15 +83,15 @@ enum Norms {
 }
 
 impl Norms {
-    /// Whether `doc` has a value of length 0.
-    fn is_empty(&self, doc: DocId) -> bool {
+    fn at(&self, doc: DocId) -> Option<i64> {
         match self {
-            Self::I64(column) => column.first(doc) == Some(0),
-            Self::U64(column) => column.first(doc) == Some(0),
+            Self::I64(column) => column.first(doc),
+            Self::U64(column) => column
+                .first(doc)
+                .and_then(|length| i64::try_from(length).ok()),
         }
     }
 
-    /// The length of `doc`'s value, 0 without one.
     fn first(&self, doc: DocId) -> i64 {
         match self {
             Self::I64(column) => column.first(doc).unwrap_or(0),
@@ -109,14 +111,53 @@ pub fn uncounted(searcher: &Searcher, path: &str) -> u64 {
         .segment_readers()
         .iter()
         .filter(|reader| !reader.has_deletes())
-        .filter_map(|reader| Some((reader, norms(reader, path)?)))
-        .map(|(reader, column)| {
-            let empty = (0..reader.max_doc())
-                .filter(|&doc| column.is_empty(doc))
-                .count();
-            u64::try_from(empty).unwrap_or(u64::MAX)
-        })
+        .map(|reader| Lengths::of(reader, path).empty)
         .sum()
+}
+
+/// What a segment's lengths column of one text path holds, read once per segment and path: a segment never changes
+/// once written, and deletes leave its columns as they are.
+#[derive(Debug, Clone, Copy, Default)]
+struct Lengths {
+    /// Documents with text at the path, and their lengths summed.
+    with_text: u64,
+    total: u64,
+    /// Documents whose text at the path has no terms.
+    empty: u64,
+}
+
+impl Lengths {
+    fn of(reader: &SegmentReader, path: &str) -> Self {
+        static CACHE: Mutex<BTreeMap<(SegmentId, String), Lengths>> = Mutex::new(BTreeMap::new());
+        let key = (reader.segment_id(), path.to_owned());
+        if let Some(found) = CACHE
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&key)
+        {
+            return *found;
+        }
+        let mut lengths = Self::default();
+        if let Some(column) = norms(reader, path) {
+            for doc in 0..reader.max_doc() {
+                match column.at(doc) {
+                    Some(0) => lengths.empty += 1,
+                    Some(length) => {
+                        lengths.with_text += 1;
+                        lengths.total += u64::try_from(length).unwrap_or(0);
+                    }
+                    None => {}
+                }
+            }
+        }
+        let mut cache = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+        // Merged-away segments leave entries behind: start over now and then rather than grow without end.
+        if cache.len() >= 4096 {
+            cache.clear();
+        }
+        cache.insert(key, lengths);
+        lengths
+    }
 }
 
 fn norms(reader: &SegmentReader, path: &str) -> Option<Norms> {
@@ -177,92 +218,37 @@ impl Weight for TextQuery {
 }
 
 impl TextQuery {
-    fn score_segment(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Scored> {
+    fn score_segment(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<TextScorer> {
         let index = reader.inverted_index(self.field)?;
-        let norms = norms(reader, &self.path);
-        let cache = norm_cache(self.stats.avgdl());
-        // Every clause's (document, score) in clause order; a stable sort by document keeps that order per document,
-        // so each document's scores add up in clause order, as before.
-        let mut matches: Vec<(DocId, f32)> = Vec::new();
+        let mut clauses = Vec::with_capacity(self.clauses.len());
         for clause in &self.clauses {
+            let option = if clause.terms.len() > 1 {
+                IndexRecordOption::WithFreqsAndPositions
+            } else {
+                IndexRecordOption::WithFreqs
+            };
+            let mut postings = Vec::with_capacity(clause.terms.len());
+            for (term, _) in &clause.terms {
+                if let Some(found) = index.read_postings(term, option)? {
+                    postings.push(found);
+                } else {
+                    postings.clear();
+                    break;
+                }
+            }
             // Lucene's `BM25Scorer.weight`: the boosts, then the idf, in `f32`.
             let weight = boost * clause.boost * clause.idf;
-            matches.extend(
-                clause_freqs(&index, clause)?
-                    .into_iter()
-                    .map(|(doc, freq)| {
-                        let length = norms.as_ref().map_or(0, |column| column.first(doc));
-                        let norm_inverse = cache[usize::from(int_to_byte4(length))];
-                        (doc, weight - weight / (1.0 + freq * norm_inverse))
-                    }),
-            );
+            clauses.push(ClauseDocs::new(postings, clause.clone(), weight));
         }
-        if self.clauses.len() > 1 {
-            matches.sort_by_key(|(doc, _)| *doc);
-        }
-        let minimum = self.minimum.max(1);
-        let mut docs = Vec::new();
-        for group in matches.chunk_by(|a, b| a.0 == b.0) {
-            if group.len() >= minimum {
-                let score: f64 = group.iter().map(|(_, score)| f64::from(*score)).sum();
-                docs.push((group[0].0, f32_of(score)));
-            }
-        }
-        Ok(Scored::new(docs))
+        Ok(TextScorer::new(
+            clauses,
+            self.minimum,
+            norms(reader, &self.path),
+            &norm_cache(self.stats.avgdl()),
+        ))
     }
 }
 
-/// The documents of `clause` and its frequency in each: a term's count, or a phrase's exact matches.
-fn clause_freqs(
-    index: &tantivy::InvertedIndexReader,
-    clause: &Clause,
-) -> tantivy::Result<Vec<(DocId, f32)>> {
-    let with_positions = clause.terms.len() > 1;
-    let option = if with_positions {
-        IndexRecordOption::WithFreqsAndPositions
-    } else {
-        IndexRecordOption::WithFreqs
-    };
-    let mut postings = Vec::with_capacity(clause.terms.len());
-    for (term, _) in &clause.terms {
-        match index.read_postings(term, option)? {
-            Some(found) => postings.push(found),
-            None => return Ok(Vec::new()),
-        }
-    }
-    let mut out = Vec::new();
-    let Some((first, rest)) = postings.split_first_mut() else {
-        return Ok(out);
-    };
-    let mut doc = first.doc();
-    while doc != TERMINATED {
-        // Leapfrog: the first term's next document that every other term has too.
-        let target = rest.iter_mut().fold(doc, |target, other| {
-            if other.doc() < target {
-                other.seek(target);
-            }
-            target.max(other.doc())
-        });
-        if target != doc {
-            doc = first.seek(target);
-            continue;
-        }
-        let freq = if with_positions && clause.slop > 0 {
-            sloppy_freq(first, rest, clause)
-        } else if with_positions {
-            phrase_freq(first, rest, &clause.terms)
-        } else {
-            u32_f32(tantivy::postings::Postings::term_freq(first))
-        };
-        if freq > 0.0 {
-            out.push((doc, freq));
-        }
-        doc = first.advance();
-    }
-    Ok(out)
-}
-
-/// The sloppy frequency of `clause`'s phrase in the current document (`sloppy`).
 fn sloppy_freq(
     first: &mut tantivy::postings::SegmentPostings,
     rest: &mut [tantivy::postings::SegmentPostings],
