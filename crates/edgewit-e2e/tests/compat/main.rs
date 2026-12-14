@@ -21,6 +21,7 @@ mod document_checks;
 mod documents;
 mod encoded_names;
 mod full_text;
+mod generated;
 mod health;
 mod index_names;
 mod indices;
