@@ -237,9 +237,25 @@ fn collect_target(
         return Ok((collected, None));
     };
     let plans = aggs::plan::resolve(aggs, &meta.mappings)?;
-    let (mut collected, matching) = searcher
-        .search(&*query, &(collector, aggs::Matching))
-        .map_err(io)?;
+    let (mut collected, matching) = if plan.keep == 0 {
+        // No hits to keep: the matches the aggregations collect anyway are the count.
+        let matching = searcher.search(&*query, &aggs::Matching).map_err(io)?;
+        let total = matching
+            .iter()
+            .map(|(_, docs)| u64::try_from(docs.len()).unwrap_or(u64::MAX))
+            .sum();
+        (
+            Collected {
+                total,
+                ..Collected::default()
+            },
+            matching,
+        )
+    } else {
+        searcher
+            .search(&*query, &(collector, aggs::Matching))
+            .map_err(io)?
+    };
     collected.total = collected.total.saturating_sub(uncounted);
     let states = aggs::shard(aggs, &plans, &searcher, &matching).map_err(io)?;
     Ok((collected, Some((plans, states))))

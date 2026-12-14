@@ -68,7 +68,7 @@ fn one(agg: &Agg, plan: &Plan, state: State) -> Value {
         (AggKind::Range { ranges, keyed }, State::Ranges(buckets)) => {
             range(agg, plan, ranges, buckets, *keyed)
         }
-        (_, State::Buckets(buckets)) => bucketed(agg, plan, buckets.into_iter().collect()),
+        (_, State::Buckets(buckets)) => bucketed(agg, plan, buckets.into_sorted()),
         _ => Value::Null,
     }
 }

@@ -3,6 +3,8 @@
 
 use std::cmp::Ordering;
 
+use num_traits::AsPrimitive;
+
 use serde_json::Value;
 use tantivy::DocId;
 
@@ -51,24 +53,20 @@ impl Typed {
         }
     }
 
-    /// The values of `doc`.
-    #[must_use]
-    pub fn values(&self, columns: &Columns, doc: DocId) -> Vec<Val> {
+    /// Replaces `out` with the values of `doc`.
+    pub fn values_into(&self, columns: &Columns, doc: DocId, out: &mut Vec<Val>) {
+        out.clear();
         match self {
-            Self::Unmapped => Vec::new(),
-            Self::Keyword => columns.texts(doc).into_iter().map(Val::Text).collect(),
-            Self::Bool => columns.bools(doc).map(|b| Val::Int(i64::from(b))).collect(),
-            Self::Integer | Self::Date(_) => columns
-                .numbers(doc)
-                .map(|n| match n {
-                    Num::Int(n) => Val::Int(n),
-                    Num::Float(f) => Val::Float(f),
-                })
-                .collect(),
-            Self::Double | Self::Float => columns
-                .numbers(doc)
-                .map(|n| Val::Float(n.as_f64()))
-                .collect(),
+            Self::Unmapped => {}
+            Self::Keyword => out.extend(columns.texts(doc).into_iter().map(Val::Text)),
+            Self::Bool => out.extend(columns.bools(doc).map(|b| Val::Int(i64::from(b)))),
+            Self::Integer | Self::Date(_) => out.extend(columns.numbers(doc).map(|n| match n {
+                Num::Int(n) => Val::Int(n),
+                Num::Float(f) => Val::Float(f),
+            })),
+            Self::Double | Self::Float => {
+                out.extend(columns.numbers(doc).map(|n| Val::Float(n.as_f64())));
+            }
         }
     }
 
@@ -179,14 +177,10 @@ impl PartialEq for Key {
 
 impl Eq for Key {}
 
-/// An `i64` as the nearest `f64`, as Java's `(double)` widening gives it: the high half is exact, and adding the
-/// low half rounds once.
+/// An `i64` as the nearest `f64` (ties to even), as Java's `(double)` widening gives it.
 #[must_use]
 pub fn to_f64(n: i64) -> f64 {
-    const HALF: i64 = 1 << 32;
-    let high = i32::try_from(n.div_euclid(HALF)).unwrap_or(0);
-    let low = u32::try_from(n.rem_euclid(HALF)).unwrap_or(0);
-    f64::from(high) * 4_294_967_296.0 + f64::from(low)
+    n.as_()
 }
 
 /// An `f64` rounded toward negative infinity, as an `i64` (saturating).

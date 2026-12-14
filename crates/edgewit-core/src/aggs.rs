@@ -4,28 +4,30 @@
 //! shards' states as OpenSearch's coordinating node does.
 //! <https://docs.opensearch.org/3.10/aggregations/>
 
+pub mod block;
 pub mod body;
 pub mod calendar;
+pub mod keyed;
 pub mod plan;
+pub mod reader;
 pub mod render;
 pub mod request;
 pub mod state;
 pub mod tdigest;
 pub mod values;
 
-use std::collections::BTreeMap;
-
 use serde_json::{Map, Value};
 
 use tantivy::{
     DocId, Score, Searcher, SegmentOrdinal, SegmentReader,
     collector::{Collector, SegmentCollector},
+    query::Weight,
 };
 
 pub use request::{Agg, parse};
 
-use crate::search::column::Columns;
 use plan::Plan;
+use reader::Reader;
 use state::State;
 
 /// Collects the documents a query matches, segment by segment.
@@ -54,6 +56,23 @@ impl Collector for Matching {
 
     fn requires_scoring(&self) -> bool {
         false
+    }
+
+    /// Takes the matches a block at a time, as the query finds them, rather than one call per document.
+    fn collect_segment(
+        &self,
+        weight: &dyn Weight,
+        segment: SegmentOrdinal,
+        reader: &SegmentReader,
+    ) -> tantivy::Result<(SegmentOrdinal, Vec<DocId>)> {
+        let mut docs = Vec::new();
+        match reader.alive_bitset() {
+            None => weight.for_each_no_score(reader, &mut |block| docs.extend_from_slice(block))?,
+            Some(alive) => weight.for_each_no_score(reader, &mut |block| {
+                docs.extend(block.iter().filter(|doc| alive.is_alive(**doc)));
+            })?,
+        }
+        Ok((segment, docs))
     }
 
     fn merge_fruits(
@@ -90,15 +109,10 @@ pub fn shard(
     matching: &[(SegmentOrdinal, Vec<DocId>)],
 ) -> tantivy::Result<Vec<State>> {
     let mut states = State::all(aggs, true);
-    let paths = plan::paths(plans);
     for (segment, docs) in matching {
-        let reader = searcher.segment_reader(*segment);
-        let mut columns = BTreeMap::new();
-        for path in &paths {
-            columns.insert(path.clone(), Columns::open(reader, path)?);
-        }
-        for doc in docs {
-            state::collect(aggs, plans, &mut states, &columns, *doc);
+        let mut readers = Reader::open(aggs, plans, searcher.segment_reader(*segment), *segment)?;
+        for docs in docs.chunks(block::BLOCK) {
+            block::collect(aggs, plans, &mut readers, &mut states, docs);
         }
     }
     Ok(states)

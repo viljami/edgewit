@@ -1,0 +1,331 @@
+//! One aggregation's view of one segment: the columns it reads, opened once, buffers reused from document to
+//! document, and for bucket aggregations the rule that maps a value to its slot (see [`super::keyed`]).
+
+use num_traits::AsPrimitive;
+use tantivy::{
+    DocId, SegmentOrdinal, SegmentReader,
+    columnar::{Cardinality, Column},
+};
+
+use super::{
+    calendar::{DAY, HOUR, MINUTE},
+    keyed::MAX_SLOTS,
+    plan::Plan,
+    request::{Agg, AggKind, Calendar, Interval},
+    state::bucket_key,
+    values::{Key, Typed, Val, to_f64},
+};
+use crate::search::column::Columns;
+
+/// How a number maps to its bucket's index, before the segment's smallest is taken away.
+#[derive(Debug, Clone, Copy)]
+enum Rule {
+    /// `terms`: each value its own bucket.
+    Identity,
+    /// Buckets `width` wide, starting at `phase`.
+    Width { phase: i64, width: i64 },
+    /// A `histogram`'s floating-point buckets.
+    Histogram { interval: f64, offset: f64 },
+}
+
+impl Rule {
+    fn index(self, x: i64) -> i64 {
+        match self {
+            Self::Identity => x,
+            Self::Width { phase, width } => x.saturating_sub(phase).div_euclid(width),
+            Self::Histogram { interval, offset } => ((to_f64(x) - offset) / interval).floor().as_(),
+        }
+    }
+
+    /// The smallest and largest values with bucket index `index`, when they are cheap to know.
+    fn span(self, index: i64) -> Option<(i64, i64)> {
+        match self {
+            Self::Identity => Some((index, index)),
+            Self::Width { phase, width } => {
+                let low = index.checked_mul(width)?.checked_add(phase)?;
+                Some((low, low.checked_add(width - 1)?))
+            }
+            Self::Histogram { .. } => None,
+        }
+    }
+}
+
+/// How a document's values map to slots in this segment.
+#[derive(Debug, Clone, Copy)]
+enum Slotting {
+    None,
+    /// A keyword column's ordinals.
+    Ordinals {
+        count: usize,
+    },
+    /// A whole-number column's values through `rule`, less `base`.
+    Numbers {
+        rule: Rule,
+        base: i64,
+        count: usize,
+    },
+}
+
+/// One aggregation's columns in a segment, and those of the aggregations nested in it.
+pub struct Reader {
+    pub segment: SegmentOrdinal,
+    pub columns: Columns,
+    slotting: Slotting,
+    /// The document's values, for aggregations without slots.
+    pub values: Vec<Val>,
+    /// The document's slots and the value or ordinal each came from.
+    pub slots: Vec<(usize, i64)>,
+    /// A block's first values, one per document.
+    firsts: Vec<Option<i64>>,
+    ords: Vec<Option<u64>>,
+    pub subs: Vec<Reader>,
+}
+
+impl Reader {
+    /// The readers of `aggs`, resolved as `plans`, in segment `segment` of `reader`.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure opening a column.
+    pub fn open(
+        aggs: &[Agg],
+        plans: &[Plan],
+        reader: &SegmentReader,
+        segment: SegmentOrdinal,
+    ) -> tantivy::Result<Vec<Self>> {
+        aggs.iter()
+            .zip(plans)
+            .map(|(agg, plan)| {
+                let columns = if plan.path.is_empty() {
+                    Columns::default()
+                } else {
+                    Columns::open(reader, &plan.path)?
+                };
+                Ok(Self {
+                    segment,
+                    slotting: slotting(agg, &plan.typed, &columns),
+                    columns,
+                    values: Vec::new(),
+                    slots: Vec::new(),
+                    firsts: Vec::new(),
+                    ords: Vec::new(),
+                    subs: Self::open(&agg.subs, &plan.subs, reader, segment)?,
+                })
+            })
+            .collect()
+    }
+
+    /// Fills `values` with the values of `doc`, or the `missing` value when it has none.
+    pub fn read_values(&mut self, plan: &Plan, doc: DocId) {
+        plan.typed.values_into(&self.columns, doc, &mut self.values);
+        if self.values.is_empty()
+            && let Some(missing) = &plan.missing
+        {
+            self.values.push(missing.clone());
+        }
+    }
+
+    /// Fills `slots` with the distinct slots of `doc`, in order. False when this reader has no slots, `doc` has no
+    /// values, or a value falls outside the segment's slots: then the values must be read instead.
+    pub fn read_slots(&mut self, doc: DocId) -> bool {
+        self.slots.clear();
+        match self.slotting {
+            Slotting::None => return false,
+            Slotting::Ordinals { .. } => {
+                let Some(column) = self.columns.only_text() else {
+                    return false;
+                };
+                for ord in column.term_ords(doc) {
+                    let (Ok(slot), Ok(raw)) = (usize::try_from(ord), i64::try_from(ord)) else {
+                        return false;
+                    };
+                    self.slots.push((slot, raw));
+                }
+            }
+            Slotting::Numbers { rule, base, count } => {
+                let Some(column) = self.columns.only_i64() else {
+                    return false;
+                };
+                for x in column.values_for_doc(doc) {
+                    match usize::try_from(rule.index(x).saturating_sub(base)) {
+                        Ok(slot) if slot < count => self.slots.push((slot, x)),
+                        _ => return false,
+                    }
+                }
+            }
+        }
+        if self.slots.len() > 1 {
+            self.slots.sort_unstable_by_key(|(slot, _)| *slot);
+            self.slots.dedup_by_key(|(slot, _)| *slot);
+        }
+        !self.slots.is_empty()
+    }
+
+    /// Fills `slots` with the slot of each of `docs`, in order, reading the column a block at a time. False when
+    /// this reader has no slots, the column may hold several values per document, or a document has no value or
+    /// one outside the segment's slots: then each document must be read alone.
+    pub fn block_slots(&mut self, docs: &[DocId]) -> bool {
+        self.slots.clear();
+        match self.slotting {
+            Slotting::None => false,
+            Slotting::Ordinals { .. } => {
+                let Some(column) = self
+                    .columns
+                    .only_text()
+                    .map(|text| text.ords())
+                    .filter(|c| single(c))
+                else {
+                    return false;
+                };
+                self.ords.clear();
+                self.ords.resize(docs.len(), None);
+                column.first_vals(docs, &mut self.ords);
+                for ord in &self.ords {
+                    let Some((Ok(slot), Ok(raw))) =
+                        ord.map(|ord| (usize::try_from(ord), i64::try_from(ord)))
+                    else {
+                        return false;
+                    };
+                    self.slots.push((slot, raw));
+                }
+                true
+            }
+            Slotting::Numbers { rule, base, count } => {
+                let Some(column) = self.columns.only_i64().filter(|column| single(column)) else {
+                    return false;
+                };
+                self.firsts.clear();
+                self.firsts.resize(docs.len(), None);
+                column.first_vals(docs, &mut self.firsts);
+                // Neighbouring documents mostly share a bucket: the last one's values skip the division.
+                let mut last: Option<(i64, i64, usize)> = None;
+                for x in &self.firsts {
+                    let Some(x) = *x else {
+                        return false;
+                    };
+                    if let Some((low, high, slot)) = last
+                        && low <= x
+                        && x <= high
+                    {
+                        self.slots.push((slot, x));
+                        continue;
+                    }
+                    let index = rule.index(x);
+                    match usize::try_from(index.saturating_sub(base)) {
+                        Ok(slot) if slot < count => {
+                            last = rule.span(index).map(|(low, high)| (low, high, slot));
+                            self.slots.push((slot, x));
+                        }
+                        _ => return false,
+                    }
+                }
+                true
+            }
+        }
+    }
+
+    /// The first values of `docs`, one per document, when the path holds whole numbers alone and at most one per
+    /// document.
+    pub fn block_numbers(&mut self, docs: &[DocId]) -> Option<&[Option<i64>]> {
+        let column = self.columns.only_i64().filter(|column| single(column))?;
+        self.firsts.clear();
+        self.firsts.resize(docs.len(), None);
+        column.first_vals(docs, &mut self.firsts);
+        Some(&self.firsts)
+    }
+
+    /// How many slots this segment has (0 without slots).
+    #[must_use]
+    pub fn slot_count(&self) -> usize {
+        match self.slotting {
+            Slotting::None => 0,
+            Slotting::Ordinals { count } | Slotting::Numbers { count, .. } => count,
+        }
+    }
+
+    /// The bucket key of a slot's value or ordinal `raw`.
+    #[must_use]
+    pub fn key(&self, agg: &Agg, raw: i64) -> Key {
+        if let Slotting::Ordinals { .. } = self.slotting {
+            let mut text = String::new();
+            if let (Some(column), Ok(ord)) = (self.columns.only_text(), u64::try_from(raw)) {
+                let _ = column.ord_to_str(ord, &mut text);
+            }
+            return Key::Text(text);
+        }
+        bucket_key(agg, &Val::Int(raw)).unwrap_or(Key::Long(raw))
+    }
+}
+
+/// Whether a column holds at most one value per document.
+fn single<T: PartialOrd + Copy + std::fmt::Debug + Send + Sync + 'static>(
+    column: &Column<T>,
+) -> bool {
+    column.get_cardinality() != Cardinality::Multivalued
+}
+
+/// The slots of `agg` over `columns`: only for a keyword column alone, or a whole-number column alone with a rule
+/// that keeps the slots few.
+fn slotting(agg: &Agg, typed: &Typed, columns: &Columns) -> Slotting {
+    let rule = match (&agg.kind, typed) {
+        (AggKind::Terms { .. }, Typed::Keyword) => {
+            return match columns.only_text().map(|column| column.num_terms()) {
+                Some(count) if count <= MAX_SLOTS => Slotting::Ordinals { count },
+                _ => Slotting::None,
+            };
+        }
+        (AggKind::Terms { .. }, Typed::Integer | Typed::Date(_)) => Rule::Identity,
+        (
+            AggKind::Histogram {
+                interval, offset, ..
+            },
+            Typed::Integer | Typed::Date(_),
+        ) => Rule::Histogram {
+            interval: *interval,
+            offset: *offset,
+        },
+        (
+            AggKind::DateHistogram {
+                interval: Some(interval),
+                ..
+            },
+            Typed::Integer | Typed::Date(_),
+        ) => match width(*interval) {
+            Some((phase, width)) => Rule::Width { phase, width },
+            None => return Slotting::None,
+        },
+        _ => return Slotting::None,
+    };
+    let Some(column) = columns.only_i64() else {
+        return Slotting::None;
+    };
+    let (low, high) = (
+        rule.index(column.min_value()),
+        rule.index(column.max_value()),
+    );
+    high.checked_sub(low)
+        .and_then(|span| usize::try_from(span).ok())
+        .map(|span| span + 1)
+        .filter(|count| *count <= MAX_SLOTS)
+        .map_or(Slotting::None, |count| Slotting::Numbers {
+            rule,
+            base: low,
+            count,
+        })
+}
+
+/// The phase and width of an interval whose buckets all have the same length in UTC.
+fn width(interval: Interval) -> Option<(i64, i64)> {
+    match interval {
+        Interval::Fixed(span) if span > 0 => Some((0, span)),
+        Interval::Calendar(Calendar::Minute) => Some((0, MINUTE)),
+        Interval::Calendar(Calendar::Hour) => Some((0, HOUR)),
+        Interval::Calendar(Calendar::Day) => Some((0, DAY)),
+        // Weeks start on Monday, and 1970-01-01 was a Thursday.
+        Interval::Calendar(Calendar::Week) => Some((-3 * DAY, 7 * DAY)),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests;

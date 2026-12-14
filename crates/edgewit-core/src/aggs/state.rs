@@ -2,18 +2,19 @@
 //! states, and the response reduces them into fresh ones in shard order, as OpenSearch's coordinating node does, so
 //! sums and percentiles round as OpenSearch's.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use tantivy::DocId;
 
 use super::{
     calendar,
+    keyed::Keyed,
     plan::Plan,
+    reader::Reader,
     request::{Agg, AggKind},
     tdigest::{COMPRESSION, Digest},
     values::{Key, Val, to_f64},
 };
-use crate::search::column::Columns;
 
 /// A sum with Kahan compensation, as OpenSearch's `CompensatedSum`.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -49,7 +50,7 @@ pub enum State {
     Percentiles(Vec<Digest>),
     Cardinality(BTreeSet<Key>),
     /// `terms`, `histogram` and `date_histogram`.
-    Buckets(BTreeMap<Key, Bucket>),
+    Buckets(Keyed),
     Ranges(Vec<Bucket>),
 }
 
@@ -61,7 +62,8 @@ pub struct Bucket {
 }
 
 impl Bucket {
-    fn new(aggs: &[Agg], shard: bool) -> Self {
+    #[must_use]
+    pub fn new(aggs: &[Agg], shard: bool) -> Self {
         Self {
             count: 0,
             subs: State::all(aggs, shard),
@@ -91,7 +93,7 @@ impl State {
             }),
             AggKind::Cardinality => Self::Cardinality(BTreeSet::new()),
             AggKind::Terms { .. } | AggKind::Histogram { .. } | AggKind::DateHistogram { .. } => {
-                Self::Buckets(BTreeMap::new())
+                Self::Buckets(Keyed::default())
             }
             AggKind::Range { ranges, .. } => Self::Ranges(
                 ranges
@@ -127,10 +129,9 @@ impl State {
             (Self::Percentiles(digests), Self::Percentiles(more)) => digests.extend(more),
             (Self::Cardinality(keys), Self::Cardinality(more)) => keys.extend(more),
             (Self::Buckets(buckets), Self::Buckets(more)) => {
-                for (key, bucket) in more {
+                for (key, bucket) in more.into_sorted() {
                     buckets
-                        .entry(key)
-                        .or_insert_with(|| Bucket::new(&agg.subs, false))
+                        .bucket(key, || Bucket::new(&agg.subs, false))
                         .merge(bucket, agg);
                 }
             }
@@ -153,34 +154,57 @@ impl Bucket {
     }
 }
 
-/// Adds document `doc` of a segment, whose columns are `columns`, to the `states` of `aggs`.
+/// Adds document `doc` of a segment, read through `readers`, to the `states` of `aggs`.
 pub fn collect(
     aggs: &[Agg],
     plans: &[Plan],
+    readers: &mut [Reader],
     states: &mut [State],
-    columns: &BTreeMap<String, Columns>,
     doc: DocId,
 ) {
-    for ((agg, plan), state) in aggs.iter().zip(plans).zip(states.iter_mut()) {
-        let mut values = columns
-            .get(&plan.path)
-            .map(|columns| plan.typed.values(columns, doc))
-            .unwrap_or_default();
-        if values.is_empty()
-            && let Some(missing) = &plan.missing
-        {
-            values.push(missing.clone());
-        }
-        collect_one(agg, plan, state, &values, columns, doc);
+    for (((agg, plan), reader), state) in aggs.iter().zip(plans).zip(readers).zip(states) {
+        collect_doc(agg, plan, reader, state, doc);
     }
+}
+
+/// Adds document `doc` to the state of one aggregation.
+pub fn collect_doc(agg: &Agg, plan: &Plan, reader: &mut Reader, state: &mut State, doc: DocId) {
+    if let State::Buckets(buckets) = state
+        && reader.read_slots(doc)
+    {
+        let slots = std::mem::take(&mut reader.slots);
+        for &(slot, raw) in &slots {
+            let bucket = buckets.slot(
+                reader.segment,
+                reader.slot_count(),
+                slot,
+                || reader.key(agg, raw),
+                || Bucket::new(&agg.subs, true),
+            );
+            bucket.count += 1;
+            collect(
+                &agg.subs,
+                &plan.subs,
+                &mut reader.subs,
+                &mut bucket.subs,
+                doc,
+            );
+        }
+        reader.slots = slots;
+        return;
+    }
+    reader.read_values(plan, doc);
+    let values = std::mem::take(&mut reader.values);
+    collect_one(agg, plan, reader, state, &values, doc);
+    reader.values = values;
 }
 
 fn collect_one(
     agg: &Agg,
     plan: &Plan,
+    reader: &mut Reader,
     state: &mut State,
     values: &[Val],
-    columns: &BTreeMap<String, Columns>,
     doc: DocId,
 ) {
     match state {
@@ -208,27 +232,23 @@ fn collect_one(
         }
         State::Cardinality(keys) => keys.extend(values.iter().map(Val::key)),
         State::Buckets(buckets) => {
-            let mut add = |key: Key| {
-                let bucket = buckets
-                    .entry(key)
-                    .or_insert_with(|| Bucket::new(&agg.subs, true));
-                bucket.count += 1;
-                collect(&agg.subs, &plan.subs, &mut bucket.subs, columns, doc);
-            };
-            // Most documents have one value: no list of keys to build, sort and deduplicate.
-            if let [value] = values {
-                if let Some(key) = bucket_key(agg, value) {
-                    add(key);
-                }
-                return;
-            }
             let mut keys: Vec<Key> = values
                 .iter()
                 .filter_map(|value| bucket_key(agg, value))
                 .collect();
             keys.sort();
             keys.dedup();
-            keys.into_iter().for_each(add);
+            for key in keys {
+                let bucket = buckets.bucket(key, || Bucket::new(&agg.subs, true));
+                bucket.count += 1;
+                collect(
+                    &agg.subs,
+                    &plan.subs,
+                    &mut reader.subs,
+                    &mut bucket.subs,
+                    doc,
+                );
+            }
         }
         State::Ranges(buckets) => {
             for (bucket, (from, to)) in buckets.iter_mut().zip(&plan.ranges) {
@@ -238,7 +258,13 @@ fn collect_one(
                     .any(|x| from.is_none_or(|from| x >= from) && to.is_none_or(|to| x < to));
                 if inside {
                     bucket.count += 1;
-                    collect(&agg.subs, &plan.subs, &mut bucket.subs, columns, doc);
+                    collect(
+                        &agg.subs,
+                        &plan.subs,
+                        &mut reader.subs,
+                        &mut bucket.subs,
+                        doc,
+                    );
                 }
             }
         }
@@ -246,7 +272,8 @@ fn collect_one(
 }
 
 /// The bucket a value falls in.
-fn bucket_key(agg: &Agg, value: &Val) -> Option<Key> {
+#[must_use]
+pub fn bucket_key(agg: &Agg, value: &Val) -> Option<Key> {
     match &agg.kind {
         AggKind::Histogram {
             interval, offset, ..

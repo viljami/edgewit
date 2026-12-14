@@ -4,9 +4,9 @@
 use super::request::{Calendar, Interval};
 use crate::date_format::{civil_from_days, days_from_civil};
 
-const MINUTE: i64 = 60_000;
-const HOUR: i64 = 3_600_000;
-const DAY: i64 = 86_400_000;
+pub const MINUTE: i64 = 60_000;
+pub const HOUR: i64 = 3_600_000;
+pub const DAY: i64 = 86_400_000;
 
 /// The key of the bucket `millis` falls in.
 #[must_use]

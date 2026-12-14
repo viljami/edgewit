@@ -145,6 +145,7 @@ fn float_range(lower: &Bound<Num>, upper: &Bound<Num>) -> Option<RangeInclusive<
 }
 
 /// Every column of one `_fields` path in a segment: one per value type tantivy stored there.
+#[derive(Default)]
 pub struct Columns {
     numbers: Vec<NumColumn>,
     bools: Vec<Column<bool>>,
@@ -229,6 +230,25 @@ impl Columns {
             ),
             NumColumn::F64(column) => OneOf::F64(column.values_for_doc(doc).map(Num::Float)),
         })
+    }
+
+    /// The path's only column when it holds whole numbers alone (no floats, booleans or keywords).
+    #[must_use]
+    pub fn only_i64(&self) -> Option<&Column<i64>> {
+        match self.numbers.as_slice() {
+            [NumColumn::I64(column)] if self.bools.is_empty() && self.text.is_none() => {
+                Some(column)
+            }
+            _ => None,
+        }
+    }
+
+    /// The path's keyword column when it holds keywords alone.
+    #[must_use]
+    pub fn only_text(&self) -> Option<&StrColumn> {
+        self.text
+            .as_ref()
+            .filter(|_| self.numbers.is_empty() && self.bools.is_empty())
     }
 
     /// The booleans of `doc`.

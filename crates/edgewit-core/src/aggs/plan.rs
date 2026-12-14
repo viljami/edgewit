@@ -150,20 +150,3 @@ fn check_order(agg: &Agg, order: &[Order]) -> Result<(), IndexError> {
     }
     Ok(())
 }
-
-/// Every `_fields` path the plans read.
-#[must_use]
-pub fn paths(plans: &[Plan]) -> Vec<String> {
-    let mut out = Vec::new();
-    for plan in plans {
-        if !plan.path.is_empty() && !out.contains(&plan.path) {
-            out.push(plan.path.clone());
-        }
-        for path in paths(&plan.subs) {
-            if !out.contains(&path) {
-                out.push(path);
-            }
-        }
-    }
-    out
-}
