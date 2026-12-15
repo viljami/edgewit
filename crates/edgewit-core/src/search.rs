@@ -230,6 +230,7 @@ fn collect_target(
             .track_total_hits
             .unwrap_or(0)
             .saturating_add(uncounted),
+        counted: Arc::default(),
     };
     let Some(aggs) = &request.aggs else {
         let mut collected = searcher.search(&*query, &collector).map_err(io)?;

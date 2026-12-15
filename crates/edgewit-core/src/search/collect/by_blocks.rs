@@ -79,6 +79,7 @@ impl TopHits {
             weight,
             reader,
             worst: None,
+            read_to: 0,
         };
         for index in order {
             let start = DocId::try_from(index)
@@ -105,13 +106,13 @@ impl TopHits {
         Ok(Some(child.collected))
     }
 
-    /// The segment's live matches, counted up to one past `count`.
+    /// The segment's live matches, counted up to one past what the shard still has to count.
     fn count_matches(&self, weight: &dyn Weight, reader: &SegmentReader) -> tantivy::Result<u64> {
         let alive = reader.alive_bitset();
         let mut scorer = weight.scorer(reader, 1.0)?;
-        let mut total = 0;
+        let (mut total, count) = (0, self.remaining());
         let mut doc = scorer.doc();
-        while doc != TERMINATED && total <= self.count {
+        while doc != TERMINATED && total <= count {
             if alive.is_none_or(|alive| alive.is_alive(doc)) {
                 total += 1;
             }
@@ -129,19 +130,27 @@ struct Reading<'a> {
     reader: &'a SegmentReader,
     /// The keys and global doc id of the last hit kept, once `keep` hits are kept.
     worst: Option<(Vec<Key>, u64)>,
+    /// Where the scorer's last block ended: it has passed every match before.
+    read_to: DocId,
 }
 
 impl Reading<'_> {
     /// Keeps the matches in `start..end` that sort before the last hit kept.
     fn block(&mut self, start: DocId, end: DocId) -> tantivy::Result<()> {
-        if self.scorer.doc() > start {
-            // A block before the scorer's place: the scorer only goes forward.
+        if start < self.read_to {
+            // A block before what the scorer has read: it only goes forward.
             self.scorer = self.weight.scorer(self.reader, 1.0)?;
         }
+        self.read_to = end;
         let alive = self.reader.alive_bitset();
         let child = &mut *self.child;
         let fields = Arc::clone(&child.fields);
-        let mut doc = self.scorer.seek(start);
+        // A scorer already past `start` is on its first match at or after it; seeking back is not allowed.
+        let mut doc = if self.scorer.doc() >= start {
+            self.scorer.doc()
+        } else {
+            self.scorer.seek(start)
+        };
         while doc < end {
             if alive.is_none_or(|alive| alive.is_alive(doc)) {
                 let global = child.base + u64::from(doc);

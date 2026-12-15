@@ -5,6 +5,7 @@
 
 use std::{
     collections::BTreeMap,
+    ops::RangeInclusive,
     sync::{Arc, Mutex, PoisonError},
 };
 
@@ -86,6 +87,78 @@ pub fn measure(column: &Column<i64>, max_doc: DocId) -> Vec<Span> {
             span
         })
         .collect()
+}
+
+/// Which blocks of a segment a test on whole numbers can match, from the column's spans: a block whose values all
+/// fall outside every range is skipped unread, and one whose values all fall inside a range matches whole.
+pub struct Bounds {
+    spans: Arc<Vec<Span>>,
+    ranges: Vec<RangeInclusive<i64>>,
+}
+
+impl Bounds {
+    /// The bounds of `test` over `columns`, whose spans `spans` gives; `None` unless the path holds whole numbers
+    /// alone and the test takes whole-number ranges.
+    pub fn of(
+        columns: &super::Columns,
+        test: &super::Test,
+        spans: impl FnOnce(&Column<i64>) -> Arc<Vec<Span>>,
+    ) -> Option<Self> {
+        let column = columns.only_i64()?;
+        let ranges = match test {
+            super::Test::Between(lower, upper) => vec![super::int_range(lower, upper)?],
+            super::Test::AnyOf(values) => values
+                .iter()
+                .map(|value| match value {
+                    super::Num::Int(n) => Some(*n..=*n),
+                    super::Num::Float(_) => None,
+                })
+                .collect::<Option<_>>()?,
+            _ => return None,
+        };
+        Some(Self {
+            spans: spans(column),
+            ranges,
+        })
+    }
+
+    fn reachable(&self, span: &Span) -> bool {
+        span.values.is_some_and(|(low, high)| {
+            self.ranges
+                .iter()
+                .any(|range| low <= *range.end() && high >= *range.start())
+        })
+    }
+
+    /// The first document at or after `start` in a block that may hold a match; past the spans when none does.
+    #[must_use]
+    pub fn next_candidate(&self, start: DocId) -> DocId {
+        let first = usize::try_from(start / BLOCK).unwrap_or(usize::MAX);
+        match self
+            .spans
+            .iter()
+            .skip(first)
+            .position(|span| self.reachable(span))
+        {
+            Some(0) => start,
+            Some(skipped) => DocId::try_from(first + skipped)
+                .map_or(DocId::MAX, |block| block.saturating_mul(BLOCK)),
+            None => DocId::MAX,
+        }
+    }
+
+    /// The end of the block holding `doc` when every document of it matches.
+    #[must_use]
+    pub fn whole(&self, doc: DocId) -> Option<DocId> {
+        let span = self.spans.get(usize::try_from(doc / BLOCK).ok()?)?;
+        let (low, high) = span.values?;
+        (!span.missing
+            && self
+                .ranges
+                .iter()
+                .any(|range| *range.start() <= low && high <= *range.end()))
+        .then(|| (doc / BLOCK + 1).saturating_mul(BLOCK))
+    }
 }
 
 #[cfg(test)]

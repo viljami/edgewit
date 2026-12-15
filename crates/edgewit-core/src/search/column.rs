@@ -80,9 +80,18 @@ impl Query for ColumnQuery {
 impl Weight for ColumnQuery {
     fn scorer(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Box<dyn Scorer>> {
         let columns = Columns::open_in(reader, self.root, &self.path)?;
+        // The spans are kept for `_fields` paths alone, under the path as sorts and aggregations name it.
+        let bounds = (self.root == FIELDS)
+            .then(|| {
+                spans::Bounds::of(&columns, &self.test, |column| {
+                    spans::spans(reader, &self.path, column)
+                })
+            })
+            .flatten();
         Ok(Box::new(ColumnScan::new(
             columns,
             self.test.clone(),
+            bounds,
             reader.max_doc(),
             boost,
         )))
