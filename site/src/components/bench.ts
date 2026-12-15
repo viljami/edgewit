@@ -81,13 +81,13 @@ function find(run: typeof latest | typeof baseline, name: string) {
 	return run.searches.find((s) => s.search === name);
 }
 
-/** A group's searches with their speedup against OpenSearch now, and Edgewit's own speedup since the baseline. */
+/** A group's searches with their ratio against OpenSearch now and in the baseline run, each within its own run. */
 export function groupRows(group: (typeof GROUPS)[number]) {
 	return group.searches
 		.map((name) => {
 			const now = find(latest, name);
 			const before = find(baseline, name);
-			return now && { ...now, ratio: speedup(now), sinceBaseline: before ? before.edgewit_p50 / now.edgewit_p50 : null };
+			return now && { ...now, ratio: speedup(now), baselineRatio: before ? speedup(before) : null };
 		})
 		.filter((row) => row !== undefined);
 }
@@ -108,13 +108,6 @@ export const summary = {
 	geomeanVsOpenSearch: geomean(ratios),
 	/** The same for the baseline run, before any optimization. */
 	geomeanBaselineVsOpenSearch: geomean(baseline.searches.map(speedup)),
-	/** Geometric mean of Edgewit's own speedup since the baseline, over the searches both runs have. */
-	geomeanSinceBaseline: geomean(
-		latest.searches.flatMap((s) => {
-			const before = find(baseline, s.search);
-			return before ? [before.edgewit_p50 / s.edgewit_p50] : [];
-		}),
-	),
 	allTotalsAgree: latest.searches.every((s) => s.totals_agree !== false),
 	maxClients,
 	edgewitRps: load(maxClients, 'edgewit')?.requests_per_s ?? null,

@@ -11,7 +11,7 @@ import SpeedChart from '../../../components/SpeedChart.astro';
 import SearchTable from '../../../components/SearchTable.astro';
 import LoadTable from '../../../components/LoadTable.astro';
 import BenchSource from '../../../components/BenchSource.astro';
-import { summary, times, int, fmt } from '../../../components/bench';
+import { summary, versus, int, fmt } from '../../../components/bench';
 
 Edgewit is open source today, under the MIT license.
 
@@ -45,9 +45,9 @@ both. Both servers returned the same `hits.total` for every search.
   searched: about {fmt(summary.opensearchRss / summary.edgewitRss)} times less.
 - **Faster than OpenSearch on {summary.edgewitFaster} of {summary.searches} searches**, and slower on
   {summary.opensearchFaster}. Across all of them, the geometric mean of Edgewit's p50 latency against OpenSearch's
-  is {times(summary.geomeanVsOpenSearch)}.
-- **{fmt(summary.geomeanSinceBaseline, 0)} times faster than our own first measurement**, on the geometric mean. That
-  first run was {times(summary.geomeanBaselineVsOpenSearch)} than OpenSearch.
+  is {versus(summary.geomeanVsOpenSearch)}.
+- **From {versus(summary.geomeanBaselineVsOpenSearch)} to {versus(summary.geomeanVsOpenSearch)}:** that is the same
+  mean in our first comparison, before any optimization.
 
 <SpeedChart />
 
@@ -60,7 +60,7 @@ full-text searches, phrases and leading wildcards, which we cover below.
 ### How it got here
 
 The first comparison was humbling: Edgewit answered most searches tens of times slower than OpenSearch. Making it
-work came first. Then seven rounds of profiling and measured changes closed most of the gap. In every run, both servers
+work came first. Then eight rounds of profiling and measured changes closed most of the gap. In every run, both servers
 reported the same `hits.total` for every search. The rounds were:
 
 1. **Streaming scorers.** `bool` walks its clauses side by side, and the hits collector drops a document that cannot
@@ -74,6 +74,8 @@ reported the same `hits.total` for every search. The rounds were:
    that cannot reach the top hits.
 7. **Block min/max.** Every 1024 values keep their lowest and highest, so a sort reads the best blocks first and stops
    early, and a date histogram counts a whole block that falls in one bucket without reading its values.
+8. **Shared counting.** A shard's segments share one count toward `track_total_hits`, and range filters skip or take
+   whole blocks by their min/max.
 
 Each round has its own results file with before and after numbers, linked from the
 [benchmarks page](../../reference/benchmarks/).

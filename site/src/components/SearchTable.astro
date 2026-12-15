@@ -1,5 +1,6 @@
 ---
-// Every search of the latest run, grouped, with Edgewit's speedup since the baseline. The chart's table view.
+// Every search of the latest run, grouped, and how the same search compared with OpenSearch in the first run. Each
+// ratio compares the two servers within one run: machines differ between runs, so raw times across runs do not.
 import { GROUPS, groupRows, SEARCH_KIND, ms, versus } from './bench';
 ---
 
@@ -11,7 +12,7 @@ import { GROUPS, groupRows, SEARCH_KIND, ms, versus } from './bench';
 				<th class="num">Edgewit p50 ms</th>
 				<th class="num">OpenSearch p50 ms</th>
 				<th class="num">Edgewit vs OpenSearch</th>
-				<th class="num">vs first run</th>
+				<th class="num">at first run</th>
 			</tr>
 		</thead>
 		{
@@ -31,7 +32,7 @@ import { GROUPS, groupRows, SEARCH_KIND, ms, versus } from './bench';
 							<td class={`num ${row.ratio >= 1.1 ? 'faster' : row.ratio <= 1 / 1.1 ? 'slower' : ''}`}>
 								{versus(row.ratio)}
 							</td>
-							<td class="num">{row.sinceBaseline === null ? 'n/a' : `${row.sinceBaseline.toFixed(0)}× faster`}</td>
+							<td class="num">{row.baselineRatio === null ? 'n/a' : versus(row.baselineRatio)}</td>
 						</tr>
 					))}
 				</tbody>
