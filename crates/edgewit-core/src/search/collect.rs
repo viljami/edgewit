@@ -2,7 +2,14 @@
 //! `search_after`), and the best score (ADR 0008). Once it holds `from + size` hits, a document that sorts after the
 //! last of them is dropped before its other sort keys are read.
 
-use std::{cmp::Ordering, ops::Bound, sync::Arc};
+use std::{
+    cmp::Ordering,
+    ops::Bound,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering::Relaxed},
+    },
+};
 
 use tantivy::{
     DocAddress, DocId, DocSet, Score, SegmentOrdinal, SegmentReader, TERMINATED,
@@ -54,6 +61,9 @@ pub struct TopHits {
     pub constant: bool,
     /// How many matches must be counted before a segment may stop early; `u64::MAX` to count every one.
     pub count: u64,
+    /// The matches counted by the segments already collected, so a later segment stops as soon as it holds its
+    /// hits once the shard has counted `count`, as Lucene's shared total-hits threshold does.
+    pub counted: Arc<AtomicU64>,
 }
 
 impl TopHits {
@@ -129,47 +139,17 @@ impl Collector for TopHits {
         })
     }
 
-    /// Collects as tantivy does, but stops a segment once it holds its best `keep` hits and has counted `count`
-    /// matches, when matches arrive in the sort's order: no later match could enter the hits.
+    /// Collects as tantivy does, but stops a segment once it holds its best `keep` hits and the shard has counted
+    /// `count` matches, when matches arrive in the sort's order: no later match could enter the hits.
     fn collect_segment(
         &self,
         weight: &dyn Weight,
         ordinal: SegmentOrdinal,
         reader: &SegmentReader,
     ) -> tantivy::Result<Collected> {
-        if let Some(collected) = self.by_blocks(weight, ordinal, reader)? {
-            return Ok(collected);
-        }
-        let mut child = self.for_segment(ordinal, reader)?;
-        if self.prunable() {
-            let alive = reader.alive_bitset();
-            weight.for_each_pruning(f32::NEG_INFINITY, reader, &mut |doc, score| {
-                if alive.is_none_or(|alive| alive.is_alive(doc)) {
-                    child.collect(doc, score);
-                }
-                child.threshold(self.count, self.keep)
-            })?;
-            return Ok(child.harvest());
-        }
-        let scoring = self.requires_scoring();
-        let early = self.in_doc_order();
-        let alive = reader.alive_bitset();
-        let mut scorer = weight.scorer(reader, 1.0)?;
-        let mut doc = scorer.doc();
-        while doc != TERMINATED {
-            if alive.is_none_or(|alive| alive.is_alive(doc)) {
-                let score = if scoring { scorer.score() } else { 0.0 };
-                child.collect(doc, score);
-                if early
-                    && child.collected.total > self.count
-                    && child.collected.hits.len() >= self.keep
-                {
-                    break;
-                }
-            }
-            doc = scorer.advance();
-        }
-        Ok(child.harvest())
+        let collected = self.collect_rest(weight, ordinal, reader)?;
+        self.counted.fetch_add(collected.total, Relaxed);
+        Ok(collected)
     }
 
     fn requires_scoring(&self) -> bool {
@@ -186,6 +166,53 @@ impl Collector for TopHits {
         }
         best(&self.fields, &mut merged.hits, self.keep);
         Ok(merged)
+    }
+}
+
+impl TopHits {
+    /// How many more matches this segment must count: `count` less those counted before it.
+    fn remaining(&self) -> u64 {
+        self.count.saturating_sub(self.counted.load(Relaxed))
+    }
+
+    fn collect_rest(
+        &self,
+        weight: &dyn Weight,
+        ordinal: SegmentOrdinal,
+        reader: &SegmentReader,
+    ) -> tantivy::Result<Collected> {
+        if let Some(collected) = self.by_blocks(weight, ordinal, reader)? {
+            return Ok(collected);
+        }
+        let count = self.remaining();
+        let mut child = self.for_segment(ordinal, reader)?;
+        if self.prunable() {
+            let alive = reader.alive_bitset();
+            weight.for_each_pruning(f32::NEG_INFINITY, reader, &mut |doc, score| {
+                if alive.is_none_or(|alive| alive.is_alive(doc)) {
+                    child.collect(doc, score);
+                }
+                child.threshold(count, self.keep)
+            })?;
+            return Ok(child.harvest());
+        }
+        let scoring = self.requires_scoring();
+        let early = self.in_doc_order();
+        let alive = reader.alive_bitset();
+        let mut scorer = weight.scorer(reader, 1.0)?;
+        let mut doc = scorer.doc();
+        while doc != TERMINATED {
+            if alive.is_none_or(|alive| alive.is_alive(doc)) {
+                let score = if scoring { scorer.score() } else { 0.0 };
+                child.collect(doc, score);
+                if early && child.collected.total > count && child.collected.hits.len() >= self.keep
+                {
+                    break;
+                }
+            }
+            doc = scorer.advance();
+        }
+        Ok(child.harvest())
     }
 }
 
