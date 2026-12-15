@@ -52,6 +52,38 @@ async fn index_get_and_delete_a_document() {
 }
 
 #[tokio::test]
+async fn writes_accept_a_timeout() {
+    let mut t = Transcript::create("docs-timeout", &strict_index()).await;
+    t.send(
+        "PUT",
+        "/{index}/_doc/1?timeout=30s",
+        Some(r#"{"title":"a"}"#),
+    )
+    .await;
+    t.send(
+        "PUT",
+        "/{index}/_create/2?timeout=1m",
+        Some(r#"{"title":"b"}"#),
+    )
+    .await;
+    t.send(
+        "POST",
+        "/{index}/_update/1?timeout=500ms",
+        Some(r#"{"doc":{"n":1}}"#),
+    )
+    .await;
+    t.send("DELETE", "/{index}/_doc/2?timeout=1m", None).await;
+    t.send(
+        "PUT",
+        "/{index}/_doc/3?timeout=soon",
+        Some(r#"{"title":"c"}"#),
+    )
+    .await;
+    t.send("GET", "/{index}/_doc/1", None).await;
+    assert_json_snapshot!(t.finish().await);
+}
+
+#[tokio::test]
 async fn create_refuses_an_existing_id() {
     let mut t = Transcript::create("docs-create", &strict_index()).await;
     t.send("PUT", "/{index}/_create/1", Some(r#"{"title":"a"}"#))

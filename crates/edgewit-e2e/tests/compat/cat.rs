@@ -3,12 +3,15 @@
 //!
 //! Other tests' indices may exist on the shared server, so only rows under this test's own prefix are asserted.
 
+use insta::assert_json_snapshot;
 use reqwest::{StatusCode, header::CONTENT_TYPE};
 use serde_json::{Value, json};
 
 use crate::{
+    documents::strict_index,
     index::{delete_index_quietly, get_index, put_index, unique_name},
     response::get,
+    transcript::Transcript,
 };
 
 async fn create(name: &str) {
@@ -197,4 +200,26 @@ async fn cat_indices_text_lists_one_line_per_index() {
         selected_lines,
         [vec!["index", "pri"], vec![name.as_str(), "1"]]
     );
+}
+
+#[tokio::test]
+async fn cat_indices_counts_refreshed_documents() {
+    let mut t = Transcript::create("cat-count", &strict_index()).await;
+    let columns = "/_cat/indices/{index}?format=json&h=docs.count";
+    t.send("GET", columns, None).await;
+    let body = "{\"index\":{\"_id\":\"1\"}}\n{\"title\":\"a\"}\n{\"index\":{\"_id\":\"2\"}}\n{\"title\":\"b\"}\n\
+                {\"index\":{\"_id\":\"3\"}}\n{\"title\":\"c\"}\n{\"index\":{\"_id\":\"4\"}}\n{\"title\":\"d\"}\n";
+    t.setup("POST", "/{index}/_bulk?refresh=true", body).await;
+    let refreshed = t.send("GET", columns, None).await;
+    t.send("PUT", "/{index}/_doc/5", Some(r#"{"title":"e"}"#))
+        .await;
+    let unrefreshed = t.send("GET", columns, None).await;
+    t.send("DELETE", "/{index}/_doc/1?refresh=true", None).await;
+    let deleted = t.send("GET", columns, None).await;
+    let snapshot = t.finish().await;
+
+    assert_eq!(refreshed[0]["docs.count"], "4", "{refreshed}");
+    assert_eq!(unrefreshed[0]["docs.count"], "4", "{unrefreshed}");
+    assert_eq!(deleted[0]["docs.count"], "4", "{deleted}");
+    assert_json_snapshot!(snapshot);
 }

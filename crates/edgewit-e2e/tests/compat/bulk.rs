@@ -160,3 +160,27 @@ async fn bulk_items_report_bad_documents() {
         "[3].body.items[1].create._id" => "[id]",
     });
 }
+
+#[tokio::test]
+async fn bulk_accepts_a_timeout() {
+    let mut t = Transcript::create("bulk-timeout", &strict_index()).await;
+    let body = ndjson(&[r#"{"index":{"_id":"1"}}"#, r#"{"title":"a"}"#]);
+    t.send("POST", "/{index}/_bulk?timeout=60s", Some(&body))
+        .await;
+    let body = ndjson(&[
+        r#"{"index":{"_index":"{index}","_id":"2"}}"#,
+        r#"{"title":"b"}"#,
+    ]);
+    t.send("POST", "/_bulk?timeout=1m&refresh=true", Some(&body))
+        .await;
+    for timeout in ["5S", "0", "-1", "bogus", "10", "1.5s", "-5s", ""] {
+        t.send(
+            "POST",
+            &format!("/{{index}}/_bulk?timeout={timeout}"),
+            Some(&body),
+        )
+        .await;
+    }
+    t.send("GET", "/{index}/_doc/2", None).await;
+    assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
+}
