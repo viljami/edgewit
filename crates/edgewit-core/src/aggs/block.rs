@@ -27,6 +27,8 @@ pub fn collect(
     states: &mut [State],
     docs: &[DocId],
 ) {
+    // Sibling metrics on the same path (`min`, `max`, `avg` of one field) read and summarize its block once.
+    let mut shared: Option<(&str, Option<Summary>)> = None;
     for (((agg, plan), reader), state) in aggs.iter().zip(plans).zip(readers).zip(states) {
         let done = match state {
             State::Buckets(buckets) => {
@@ -54,7 +56,7 @@ pub fn collect(
                     true
                 }
             }
-            State::Stats { .. } => stats_block(plan, reader, state, docs),
+            State::Stats { .. } => stats_block(plan, reader, state, docs, &mut shared),
             _ => false,
         };
         if !done {
@@ -100,9 +102,54 @@ fn buckets_block(agg: &Agg, plan: &Plan, reader: &mut Reader, buckets: &mut Keye
     reader.slots = slots;
 }
 
+/// A block's whole numbers, at most one per document.
+#[derive(Debug, Clone, Copy)]
+struct Summary {
+    low: i64,
+    high: i64,
+    added: u64,
+    total: i64,
+    /// The sum of the values' magnitudes, saturating.
+    magnitude: u64,
+    /// Whether a document has no value.
+    gaps: bool,
+}
+
+impl Summary {
+    fn of(values: &[Option<i64>]) -> Self {
+        let mut summary = Self {
+            low: i64::MAX,
+            high: i64::MIN,
+            added: 0,
+            total: 0,
+            magnitude: 0,
+            gaps: false,
+        };
+        for value in values {
+            let Some(x) = *value else {
+                summary.gaps = true;
+                continue;
+            };
+            summary.low = summary.low.min(x);
+            summary.high = summary.high.max(x);
+            summary.added += 1;
+            summary.total = summary.total.wrapping_add(x);
+            summary.magnitude = summary.magnitude.saturating_add(x.unsigned_abs());
+        }
+        summary
+    }
+}
+
 /// Adds the values of `docs` to a metric's `state` when they are whole numbers, at most one per document, and no
-/// document needs the `missing` value. False, having added nothing, otherwise.
-fn stats_block(plan: &Plan, reader: &mut Reader, state: &mut State, docs: &[DocId]) -> bool {
+/// document needs the `missing` value. False, having added nothing, otherwise. `shared` keeps the last path's
+/// summary for the next sibling.
+fn stats_block<'a>(
+    plan: &'a Plan,
+    reader: &mut Reader,
+    state: &mut State,
+    docs: &[DocId],
+    shared: &mut Option<(&'a str, Option<Summary>)>,
+) -> bool {
     if !matches!(plan.typed, Typed::Integer | Typed::Date(_)) {
         return false;
     }
@@ -115,18 +162,37 @@ fn stats_block(plan: &Plan, reader: &mut Reader, state: &mut State, docs: &[DocI
     else {
         return false;
     };
-    let Some(values) = reader.block_numbers(docs) else {
+    let summary = match shared {
+        Some((path, summary)) if *path == plan.path => *summary,
+        _ => {
+            let summary = reader.block_numbers(docs).map(Summary::of);
+            *shared = Some((&plan.path, summary));
+            summary
+        }
+    };
+    let Some(summary) = summary else {
         return false;
     };
-    if plan.missing.is_some() && values.iter().any(Option::is_none) {
+    if plan.missing.is_some() && summary.gaps {
         return false;
     }
-    for x in values.iter().flatten() {
-        let x = to_f64(*x);
-        *count += 1;
-        sum.add(x);
-        *min = min.min(x);
-        *max = max.max(x);
+    if summary.added == 0 {
+        return true;
+    }
+    *count += summary.added;
+    // `f64` keeps the order of whole numbers, so the extremes convert once.
+    *min = min.min(to_f64(summary.low));
+    *max = max.max(to_f64(summary.high));
+    if sum.exact_whole() && summary.magnitude < EXACT {
+        // Every partial sum is a whole number below 2^53, so each Kahan step would add exactly: one addition does.
+        sum.value += to_f64(summary.total);
+    } else if let Some(values) = reader.block_numbers(docs) {
+        for &x in values.iter().flatten() {
+            sum.add(to_f64(x));
+        }
     }
     true
 }
+
+/// Whole numbers up to this size, and sums of them, are exact in `f64` (2^52, leaving room for the running sum).
+const EXACT: u64 = 1 << 52;
