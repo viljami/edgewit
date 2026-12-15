@@ -4,13 +4,14 @@
 use std::{
     cmp::Ordering,
     ops::{Bound, Range, RangeInclusive},
+    sync::Arc,
 };
 
 use num_traits::AsPrimitive;
 
 use tantivy::{
     DocId, Score, SegmentReader,
-    columnar::{Column, DynamicColumn, StrColumn},
+    columnar::{Cardinality, Column, DynamicColumn, StrColumn},
     query::{EnableScoring, Explanation, Query, Scorer, Weight},
 };
 
@@ -60,6 +61,36 @@ pub enum Test {
     Text(Bound<String>, Bound<String>),
     /// Any value at all.
     Exists,
+    /// A keyword whose ordinal in this segment's column is in the set (built per segment, as by a pattern).
+    Ords(Arc<Ords>),
+}
+
+/// A set of keyword ordinals of one segment's column.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Ords(Vec<u64>);
+
+impl Ords {
+    pub fn insert(&mut self, ord: u64) {
+        let (word, bit) = (usize::try_from(ord / 64).unwrap_or(usize::MAX), ord % 64);
+        if self.0.len() <= word {
+            self.0.resize(word + 1, 0);
+        }
+        self.0[word] |= 1 << bit;
+    }
+
+    #[must_use]
+    pub fn contains(&self, ord: u64) -> bool {
+        usize::try_from(ord / 64)
+            .ok()
+            .and_then(|word| self.0.get(word))
+            .is_some_and(|bits| bits & (1 << (ord % 64)) != 0)
+    }
+}
+
+/// The documents of a segment of `max_doc` documents whose `columns` pass `test`, found lazily a block at a time.
+#[must_use]
+pub fn scan(columns: Columns, test: Test, max_doc: DocId, boost: Score) -> Box<dyn Scorer> {
+    Box::new(ColumnScan::new(columns, test, None, max_doc, boost))
 }
 
 /// Documents with a value at `path` (in the JSON field `root`, `_fields` or `_norms`) that passes `test`; every
@@ -291,6 +322,9 @@ impl Columns {
     /// per-document scan.
     #[must_use]
     pub fn by_value(&self, within: Range<DocId>, test: &Test) -> Option<Vec<DocId>> {
+        if let Test::Ords(ords) = test {
+            return self.by_ord(within, ords);
+        }
         let ranges: Vec<(Bound<Num>, Bound<Num>)> = match test {
             Test::Between(lower, upper) => vec![(*lower, *upper)],
             Test::AnyOf(values) => values
@@ -348,6 +382,24 @@ impl Columns {
         Some(docs)
     }
 
+    /// The documents in `within` whose keyword ordinal is in `ords`, read a block at a time; `None` when a
+    /// document may hold several keywords.
+    fn by_ord(&self, within: Range<DocId>, ords: &Ords) -> Option<Vec<DocId>> {
+        let column = self.only_text()?.ords();
+        if column.get_cardinality() == Cardinality::Multivalued {
+            return None;
+        }
+        let docs: Vec<DocId> = within.collect();
+        let mut found = vec![None; docs.len()];
+        column.first_vals(&docs, &mut found);
+        Some(
+            docs.into_iter()
+                .zip(found)
+                .filter_map(|(doc, ord)| ord.filter(|ord| ords.contains(*ord)).map(|_| doc))
+                .collect(),
+        )
+    }
+
     /// Whether a value of `doc` passes `test`.
     #[must_use]
     pub fn any(&self, doc: DocId, test: &Test) -> bool {
@@ -361,6 +413,10 @@ impl Columns {
                 above(text.as_str(), lower.as_ref().map(String::as_str), Ord::cmp)
                     && below(text.as_str(), upper.as_ref().map(String::as_str), Ord::cmp)
             }),
+            Test::Ords(ords) => self
+                .text
+                .as_ref()
+                .is_some_and(|column| column.term_ords(doc).any(|ord| ords.contains(ord))),
             Test::Exists => {
                 self.numbers(doc).next().is_some()
                     || self.bools(doc).next().is_some()

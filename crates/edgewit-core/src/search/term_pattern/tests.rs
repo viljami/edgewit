@@ -101,3 +101,47 @@ fn refused(
     assert_eq!(err.kind, error);
     assert_eq!(err.reason, reason);
 }
+
+#[rstest]
+#[case::suffix("*.gif HTTP/1.0", "GET /images/a.gif HTTP/1.0", true)]
+#[case::suffix_miss("*.gif HTTP/1.0", "GET /images/a.gif HTTP/1.1", false)]
+#[case::backtracks("*ab*abc", "xabyababc", true)]
+#[case::backtracks_miss("*ab*abc", "xabyababd", false)]
+#[case::stars_only("**", "", true)]
+#[case::one_after_star("*?", "", false)]
+#[case::multibyte("*é?", "caféx", true)]
+fn wildcards_back_up_to_the_last_star(
+    #[case] value: &str,
+    #[case] text: &str,
+    #[case] expected: bool,
+) {
+    assert_eq!(
+        pattern(Kind::Wildcard, value, false).matches(text),
+        expected
+    );
+}
+
+#[rstest]
+#[case::suffix("*.gif HTTP/1.0", Some(Shape::Suffix))]
+#[case::contains("*images*", Some(Shape::Contains))]
+#[case::exact("GET /", Some(Shape::Exact))]
+#[case::stars("**", Some(Shape::Contains))]
+#[case::glob("*.gif?", None)]
+#[case::middle("GET*gif", None)]
+fn simple_patterns_compare_bytes(#[case] value: &str, #[case] expected: Option<Shape>) {
+    let matcher = pattern(Kind::Wildcard, value, false);
+    assert_eq!(matcher.shape.as_ref().map(|(shape, _)| *shape), expected);
+    for text in [
+        "GET /images/a.gif HTTP/1.0",
+        "GET /",
+        "x.gif",
+        "",
+        "GET /english/gif",
+    ] {
+        assert_eq!(
+            matcher.matches_bytes(text.as_bytes()),
+            matcher.matches(text),
+            "{value} on {text}"
+        );
+    }
+}
