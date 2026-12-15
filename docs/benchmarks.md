@@ -67,7 +67,7 @@ servers report the same `hits.total` for every search.
 - **Baseline:** [`bench/compare/results/2026-12-13-baseline.md`](../bench/compare/results/2026-12-13-baseline.md),
   the full 2.7M documents before any optimization; later rounds are beside it in [`bench/compare/results`](../bench/compare/results), and the first mixed-load run is
   [`2026-12-14-mixed-load.md`](../bench/compare/results/2026-12-14-mixed-load.md).
-  The latest is [`2026-12-14-block-ranges.md`](../bench/compare/results/2026-12-14-block-ranges.md).
+  The latest is [`2026-12-15-shared-count.md`](../bench/compare/results/2026-12-15-shared-count.md).
 
 To run it (needs Docker, about 3 GB of disk and 10 minutes):
 
