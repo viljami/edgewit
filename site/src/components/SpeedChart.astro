@@ -1,0 +1,127 @@
+---
+// Edgewit against OpenSearch, one bar per search: a diverging bar on a log scale around "the same speed". Right of the
+// middle (blue) Edgewit answers faster at p50, left (red) OpenSearch does. The SearchTable below it is the table view.
+import { latest, speedup, SEARCH_KIND, versus, ms } from './bench';
+
+const rows = latest.searches
+	.map((s) => ({ ...s, ratio: speedup(s) }))
+	.sort((a, b) => b.ratio - a.ratio);
+
+const LIMIT = 16; // the axis runs from 1/16× to 16×; longer bars are clipped and say so in their label
+const width = 720;
+const labelWidth = 250;
+const valueWidth = 120;
+const plot = width - labelWidth - valueWidth;
+const mid = labelWidth + plot / 2;
+const rowHeight = 26;
+const top = 34;
+const height = top + rows.length * rowHeight + 30;
+const x = (ratio: number) => mid + (Math.max(-1, Math.min(1, Math.log(ratio) / Math.log(LIMIT))) * plot) / 2;
+const ticks = [1 / 16, 1 / 4, 1, 4, 16];
+const tickLabel = (t: number) => (t >= 1 ? `${t}×` : `1/${1 / t}×`);
+---
+
+<figure class="speed-chart not-content">
+	<svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="speed-chart-title">
+		<title id="speed-chart-title">
+			Edgewit p50 latency against OpenSearch for each benchmark search, as times faster or slower
+		</title>
+		<text class="axis-note" x={mid - 8} y="14" text-anchor="end">◀ OpenSearch faster</text>
+		<text class="axis-note" x={mid + 8} y="14">Edgewit faster ▶</text>
+		{
+			ticks.map((t) => (
+				<g>
+					<line class={t === 1 ? 'zero' : 'grid'} x1={x(t)} x2={x(t)} y1={top - 8} y2={height - 24} />
+					<text class="tick" x={x(t)} y={height - 8} text-anchor="middle">
+						{tickLabel(t)}
+					</text>
+				</g>
+			))
+		}
+		{
+			rows.map((row, i) => {
+				const y = top + i * rowHeight;
+				const x0 = Math.min(mid, x(row.ratio));
+				const w = Math.max(2, Math.abs(x(row.ratio) - mid));
+				const label = versus(row.ratio);
+				return (
+					<g class="row">
+						<title>
+							{`${row.search} (${SEARCH_KIND[row.search] ?? ''}): Edgewit ${ms(row.edgewit_p50)} ms, OpenSearch ${ms(row.opensearch_p50)} ms, ${label}`}
+						</title>
+						<rect class="hit" x="0" y={y} width={width} height={rowHeight} />
+						<text class="name" x={labelWidth - 10} y={y + rowHeight / 2 + 4} text-anchor="end">
+							{row.search}
+						</text>
+						<rect
+							class={row.ratio >= 1 ? 'bar edgewit' : 'bar opensearch'}
+							x={x0}
+							y={y + 6}
+							width={w}
+							height={rowHeight - 12}
+							rx="3"
+						/>
+						<text class="value" x={labelWidth + plot + 8} y={y + rowHeight / 2 + 4}>
+							{label}
+						</text>
+					</g>
+				);
+			})
+		}
+	</svg>
+	<figcaption>
+		p50 latency, one client, {latest.searches.length} searches over 2.7M http_logs documents. Log scale; the
+		middle line is the same speed. Hover a row for both latencies, or see the table below.
+	</figcaption>
+</figure>
+
+<style>
+	.speed-chart {
+		--edgewit: #257de0;
+		--opensearch: #ec4647;
+		margin: 1.5rem 0;
+	}
+	:global([data-theme='dark']) .speed-chart {
+		--edgewit: #338ced;
+		--opensearch: #eb6263;
+	}
+	svg {
+		width: 100%;
+		height: auto;
+		font-family: var(--sl-font);
+	}
+	.bar.edgewit {
+		fill: var(--edgewit);
+	}
+	.bar.opensearch {
+		fill: var(--opensearch);
+	}
+	.grid {
+		stroke: var(--sl-color-gray-5);
+		stroke-width: 1;
+	}
+	.zero {
+		stroke: var(--sl-color-gray-3);
+		stroke-width: 1.5;
+	}
+	.name,
+	.value {
+		font-size: 13px;
+		fill: var(--sl-color-white);
+	}
+	.tick,
+	.axis-note {
+		font-size: 12px;
+		fill: var(--sl-color-gray-3);
+	}
+	.hit {
+		fill: transparent;
+	}
+	.row:hover .hit {
+		fill: var(--sl-color-gray-6);
+	}
+	figcaption {
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-3);
+	}
+</style>

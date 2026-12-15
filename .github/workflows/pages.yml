@@ -1,0 +1,71 @@
+# The website: docs, blog and the API reference generated from the server's own OpenAPI document (site/).
+#
+# - Pull requests that touch the site or the server build it, so a broken page or link fails before merge.
+# - Publishing is manual: run this workflow from the Actions tab ("Run workflow" on main). It deploys to GitHub Pages
+#   (Settings > Pages > Source: GitHub Actions). Nothing is published on push.
+name: Pages
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'bench/compare/results/**'
+      - 'docs/benchmarks.md'
+      - 'crates/edgewit/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: pages-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: pages
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      # The API reference comes from the server, so it lists exactly the routes this commit serves.
+      - name: OpenAPI document from the server
+        run: npm run openapi
+      - name: Benchmark numbers from the results files
+        run: npm run bench
+      - run: npm run build
+      - name: Internal links resolve
+        run: python3 scripts/check-links.py dist
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          path: site/dist
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

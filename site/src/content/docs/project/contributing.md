@@ -1,0 +1,31 @@
+---
+title: Contributing and discussion
+description: Where to ask, propose and report, and how changes get into Edgewit.
+---
+
+Edgewit is MIT-licensed and developed in the open at
+[github.com/viljami/edgewit](https://github.com/viljami/edgewit).
+
+## Talk to us
+
+- **Questions, ideas and use cases:** [GitHub Discussions](https://github.com/viljami/edgewit/discussions). Tell us
+  what you run Edgewit on and what you would need next; the [roadmap](../roadmap/)'s later items are ordered by that.
+- **Bugs:** [open an issue](https://github.com/viljami/edgewit/issues/new) with the request, what Edgewit answered,
+  and, if you can, what OpenSearch 3.10.1 answers to the same request. A difference from OpenSearch is a bug unless
+  it is listed under [documented differences](../../reference/compatibility/#documented-differences).
+- **Security issues:** please do not open a public issue. Use GitHub's
+  [private vulnerability reporting](https://github.com/viljami/edgewit/security/advisories/new).
+
+## How changes are made
+
+- **OpenSearch is the source of truth.** A new endpoint or behavior starts from the OpenSearch documentation, and its
+  compatibility tests run against a real OpenSearch first.
+- **Small pull requests.** One behavior per PR, with tests. `make lint test` must pass: formatting, clippy pedantic
+  with no suppressions, no `unsafe`, and no `.rs` file over 500 lines.
+- **The spec** in [`docs/spec.md`](https://github.com/viljami/edgewit/blob/main/docs/spec.md) says what Edgewit
+  builds; architecture decisions are in [`docs/adr`](https://github.com/viljami/edgewit/tree/main/docs/adr).
+
+## The website
+
+This site lives in [`site/`](https://github.com/viljami/edgewit/tree/main/site). Every page has an "Edit page" link,
+and a pull request is the way to fix a typo or add an example.

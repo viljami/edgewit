@@ -1,0 +1,111 @@
+---
+title: 'Introducing Edgewit: OpenSearch-compatible search for the edge'
+description: Edgewit is open source. A durable, OpenSearch-compatible search and analytics server in one small Rust binary, and how it compares with OpenSearch.
+date: 2026-12-15
+authors: edgewit
+tags: [release, benchmarks]
+excerpt: Edgewit is open source today. A durable, OpenSearch-compatible search and analytics server in one small Rust binary, for private networks and edge devices, with benchmark numbers against OpenSearch 3.10.1.
+---
+
+import SpeedChart from '../../../components/SpeedChart.astro';
+import SearchTable from '../../../components/SearchTable.astro';
+import LoadTable from '../../../components/LoadTable.astro';
+import BenchSource from '../../../components/BenchSource.astro';
+import { summary, times, int, fmt } from '../../../components/bench';
+
+Edgewit is open source today, under the MIT license.
+
+Edgewit is a search and analytics server that speaks the OpenSearch REST API, in one Rust binary built on
+[tantivy](https://github.com/quickwit-oss/tantivy). It is made for the places where a JVM cluster is too much: a
+private network, a small VPC, a gateway on a factory floor, a Raspberry Pi. Your OpenSearch clients, log shippers
+and queries keep working; what you run underneath gets a lot smaller.
+
+## What is in it
+
+- **The OpenSearch API you use most:** indices with explicit mappings, documents, streamed `_bulk`, `_search`,
+  `_count`, the common structured and full-text queries, and the common bucket and metric aggregations. Every
+  endpoint is tested against a real OpenSearch 3.10.1, on amd64 and arm64.
+- **Durability first:** a write is acknowledged only after it is fsync'd to a write-ahead log, and a crash test
+  `kill -9`s the server over and over in CI to prove nothing acknowledged is lost.
+- **Small operations:** one TOML file or environment variables, token auth that OpenSearch clients understand,
+  index definition files for devices you flash and forget, and an OpenAPI reference served by the server itself.
+
+The [compatibility page](../../reference/compatibility/) lists exactly what is supported and the few places where
+Edgewit differs on purpose.
+
+## How it compares with OpenSearch
+
+We loaded {int(summary.docs)} web server logs from OpenSearch Benchmark's `http_logs` into Edgewit and into
+OpenSearch 3.10.1, each in Docker with 2 CPUs and 2 GiB of memory, and ran the same {summary.searches} searches on
+both. Both servers returned the same `hits.total` for every search.
+
+**The short version:**
+
+- **{int(summary.edgewitRss)} MiB of memory against {int(summary.opensearchRss)} MiB**, with the same data loaded and
+  searched: about {fmt(summary.opensearchRss / summary.edgewitRss)} times less.
+- **Faster than OpenSearch on {summary.edgewitFaster} of {summary.searches} searches**, and slower on
+  {summary.opensearchFaster}. Across all of them, the geometric mean of Edgewit's p50 latency against OpenSearch's
+  is {times(summary.geomeanVsOpenSearch)}.
+- **{fmt(summary.geomeanSinceBaseline, 0)} times faster than our own first measurement**, on the geometric mean. That
+  first run was {times(summary.geomeanBaselineVsOpenSearch)} than OpenSearch.
+
+<SpeedChart />
+
+Edgewit leads where logs and metrics dashboards spend their time: sorting by time, and aggregating with filters
+and metrics. Most filters and ranges are within a few milliseconds of OpenSearch either way. The clear gaps are two
+full-text searches, phrases and leading wildcards, which we cover below.
+
+<SearchTable />
+
+### How it got here
+
+The first comparison was humbling: Edgewit answered most searches tens of times slower than OpenSearch. Making it
+work came first. Then seven rounds of profiling and measured changes closed most of the gap. In every run, both servers
+reported the same `hits.total` for every search. The rounds were:
+
+1. **Streaming scorers.** `bool` walks its clauses side by side, and the hits collector drops a document that cannot
+   make the page before reading the rest of it.
+2. **Early stops.** A segment stops once it holds its best hits and has counted `track_total_hits` matches.
+3. **Value-range lookups.** Ranges and numeric terms find documents through the column's value ranges.
+4. **Columnar aggregations.** Buckets are counted by slot, a block of 1024 documents at a time, instead of building a
+   key for every document.
+5. **Lazy scorers.** Filters read their columns lazily and seek; `match` scores straight from the postings.
+6. **Block-max skipping for BM25.** Every 128 postings of a common term keep a score bound, so a `match` skips blocks
+   that cannot reach the top hits.
+7. **Block min/max.** Every 1024 values keep their lowest and highest, so a sort reads the best blocks first and stops
+   early, and a date histogram counts a whole block that falls in one bucket without reading its values.
+
+Each round has its own results file with before and after numbers, linked from the
+[benchmarks page](../../reference/benchmarks/).
+
+### Throughput
+
+With several clients sending every search in turn, OpenSearch still serves more requests per second. Raising
+Edgewit's throughput under concurrent load is the work in progress now.
+
+<LoadTable />
+
+<BenchSource />
+
+## What comes next
+
+- **Phrase and wildcard searches.** We profiled both and wrote down what we would change, in order:
+  [Phrase and wildcard searches: what comes next](../phrase-and-wildcard-next/).
+- **Throughput under load**, as above.
+- **Clustering is on the roadmap**, and we would rather build the one you need than guess. The plan and the open
+  questions are in [Clustering Edgewit: the plan, and a question for you](../clustering-plan/).
+- **Streams in through sidecars.** `_bulk` is the ingestion contract, and a first-party sidecar for Apache Iggy is
+  planned. See the [roadmap](../../project/roadmap/).
+
+## Try it, and tell us
+
+```sh
+docker run -d --name edgewit -p 9200:9200 -v edgewit-data:/data ghcr.io/viljami/edgewit:latest
+```
+
+Then follow the [quick start](../../getting-started/quick-start/), or one of the examples:
+[searching from Python](../example-python-client/) and [a locked-down device setup](../example-secure-device/).
+
+The code is at [github.com/viljami/edgewit](https://github.com/viljami/edgewit). Questions, use cases, and "it
+broke on my device" are all welcome in [GitHub Discussions](https://github.com/viljami/edgewit/discussions), and a
+star helps others find it.

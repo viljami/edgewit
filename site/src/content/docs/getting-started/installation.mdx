@@ -1,0 +1,99 @@
+---
+title: Installation
+description: Run Edgewit from the container image or build it from source, on amd64 or arm64.
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+Edgewit runs on Linux, on `amd64` and `arm64` (including the Raspberry Pi 4 and 5 with 64-bit OS). There is no
+`armv7` build.
+
+## Container image
+
+The image is published to GitHub Container Registry as one multi-architecture tag, so the same name works on a laptop
+and on a Pi:
+
+```sh
+docker pull ghcr.io/viljami/edgewit:latest
+```
+
+| Tag | What it is |
+|---|---|
+| `latest`, `main` | The newest build of `main` that passed every gate |
+| `2.0.0`, `2.0` | A release, from a `v2.0.0` git tag, and the newest patch of a minor version |
+| `2.0.0-alpha.45` style | The Cargo version of a `main` build |
+| `sha-<commit>` | One exact commit |
+
+The image runs as an unprivileged `edgewit` user, keeps its data in the `/data` volume and listens on port 9200.
+Arguments that start with `-` go to the server, so `docker run ghcr.io/viljami/edgewit --version` prints the version.
+
+<Tabs>
+<TabItem label="docker run">
+
+```sh
+docker run -d --name edgewit --restart unless-stopped \
+  -p 9200:9200 \
+  -v edgewit-data:/data \
+  -e EDGEWIT_LOG__LEVEL=info \
+  ghcr.io/viljami/edgewit:latest
+```
+
+</TabItem>
+<TabItem label="Docker Compose">
+
+```yaml
+services:
+  edgewit:
+    image: ghcr.io/viljami/edgewit:latest
+    ports:
+      - "9200:9200"
+    volumes:
+      - edgewit-data:/data
+    environment:
+      EDGEWIT_LOG__LEVEL: info
+    restart: unless-stopped
+    # Optional: try a Raspberry Pi sized budget on your laptop.
+    # deploy:
+    #   resources:
+    #     limits: { cpus: "2", memory: 1g }
+
+volumes:
+  edgewit-data:
+```
+
+</TabItem>
+</Tabs>
+
+`docker stop` is safe: on `SIGTERM` Edgewit stops accepting connections, lets requests in flight finish for up to five
+seconds, commits every index and exits, so the next start replays nothing.
+
+## From source
+
+You need Rust; `rustup` installs the version pinned in `rust-toolchain.toml` on the first build.
+
+```sh
+git clone https://github.com/viljami/edgewit
+cd edgewit
+cargo build --release -p edgewit
+EDGEWIT_DATA_DIR=./data ./target/release/edgewit
+```
+
+Or build the image yourself, natively on the architecture you run:
+
+```sh
+docker build -t edgewit:local .
+```
+
+<Aside>
+Edgewit uses the system allocator on purpose: jemalloc crashes on the 16K-page kernels of the Raspberry Pi 5, so it
+is banned from the dependency tree.
+</Aside>
+
+## Checking it runs
+
+```sh
+curl -s localhost:9200/_cluster/health
+```
+
+`status` is `red` while recovery replays the write-ahead log after a start, and `green` once it is done. Document APIs
+answer `503` until then.

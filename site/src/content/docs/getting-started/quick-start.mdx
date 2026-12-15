@@ -1,0 +1,148 @@
+---
+title: Quick start
+description: Run Edgewit, create an index, load documents, search and aggregate.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+This takes about five minutes and needs Docker and `curl`. Every command and answer below was run against a real
+Edgewit; your `took` and `_score` values may differ.
+
+<Steps>
+
+1. **Start Edgewit.** Data goes to a named volume, and port 9200 is OpenSearch's, so clients find it where they
+   expect.
+
+   ```sh
+   docker run -d --name edgewit -p 9200:9200 -v edgewit-data:/data ghcr.io/viljami/edgewit:latest
+   ```
+
+   Check that it answers. It reports the OpenSearch version it follows, which is how clients detect what they talk
+   to:
+
+   ```sh
+   curl -s 'localhost:9200/?pretty'
+   ```
+
+   ```json
+   {
+     "cluster_name": "edgewit",
+     "name": "edgewit",
+     "tagline": "The OpenSearch Project: https://opensearch.org/",
+     "version": {
+       "distribution": "opensearch",
+       "number": "3.10.1",
+       ...
+     }
+   }
+   ```
+
+2. **Create an index.** Mappings are explicit: every field you search or aggregate on is declared.
+
+   ```sh
+   curl -s -X PUT localhost:9200/logs -H 'content-type: application/json' -d '{
+     "mappings": {
+       "properties": {
+         "@timestamp": { "type": "date" },
+         "level":      { "type": "keyword" },
+         "service":    { "type": "keyword" },
+         "latency_ms": { "type": "long" },
+         "message":    { "type": "text" }
+       }
+     }
+   }'
+   ```
+
+   ```json
+   {"acknowledged":true,"index":"logs","shards_acknowledged":true}
+   ```
+
+3. **Load documents with `_bulk`.** `refresh=true` makes them searchable before the response returns.
+
+   ```sh
+   printf '%s\n' \
+     '{"index":{"_id":"1"}}' \
+     '{"@timestamp":"2026-12-15T08:00:00Z","level":"info","service":"api","latency_ms":12,"message":"GET /orders returned 200"}' \
+     '{"index":{"_id":"2"}}' \
+     '{"@timestamp":"2026-12-15T08:00:01Z","level":"error","service":"api","latency_ms":950,"message":"GET /orders timed out talking to the database"}' \
+     '{"index":{"_id":"3"}}' \
+     '{"@timestamp":"2026-12-15T08:00:02Z","level":"info","service":"worker","latency_ms":40,"message":"order 1042 shipped"}' \
+   | curl -s -X POST 'localhost:9200/logs/_bulk?refresh=true' \
+       -H 'content-type: application/x-ndjson' --data-binary @-
+   ```
+
+   Each item reports `"result":"created"` and `"errors":false` at the top. A document is acknowledged only after it
+   is fsync'd to the write-ahead log.
+
+4. **Search.** Full text and filters combine in a `bool` query, as in OpenSearch:
+
+   ```sh
+   curl -s 'localhost:9200/logs/_search?pretty' -H 'content-type: application/json' -d '{
+     "query": {
+       "bool": {
+         "must":   { "match": { "message": "orders" } },
+         "filter": { "term":  { "level": "error" } }
+       }
+     }
+   }'
+   ```
+
+   ```json
+   "hits": {
+     "total": { "value": 1, "relation": "eq" },
+     "max_score": 0.17153415,
+     "hits": [
+       {
+         "_index": "logs",
+         "_id": "2",
+         "_score": 0.17153415,
+         "_source": { "level": "error", "message": "GET /orders timed out talking to the database", ... }
+       }
+     ]
+   }
+   ```
+
+5. **Aggregate.** The 95th percentile latency per service:
+
+   ```sh
+   curl -s 'localhost:9200/logs/_search?pretty' -H 'content-type: application/json' -d '{
+     "size": 0,
+     "aggs": {
+       "by_service": {
+         "terms": { "field": "service" },
+         "aggs": { "p95": { "percentiles": { "field": "latency_ms", "percents": [95] } } }
+       }
+     }
+   }'
+   ```
+
+   ```json
+   "aggregations": {
+     "by_service": {
+       "buckets": [
+         { "key": "api",    "doc_count": 2, "p95": { "values": { "95.0": 950.0 } } },
+         { "key": "worker", "doc_count": 1, "p95": { "values": { "95.0": 40.0 } } }
+       ],
+       "doc_count_error_upper_bound": 0,
+       "sum_other_doc_count": 0
+     }
+   }
+   ```
+
+6. **Browse the API.** A running server serves its own reference at
+   [localhost:9200/_edgewit/docs](http://localhost:9200/_edgewit/docs), with no internet access needed, and the
+   OpenAPI document at `/_edgewit/openapi.json`. The same reference is [on this site](../../api/).
+
+</Steps>
+
+<Aside type="caution" title="Before you expose it">
+Auth is off by default, and Edgewit logs a warning when it listens on a non-loopback address without it. Turn on
+[token auth](../../guides/authentication/) before anything else can reach port 9200, and put a TLS proxy in front
+for traffic that leaves the host.
+</Aside>
+
+## Next steps
+
+- [Configure](../../guides/configuration/) the data directory, memory and limits.
+- Point an [OpenSearch client or log shipper](../../guides/clients/) at Edgewit.
+- Read the [examples](../../blog/tags/example/) on the blog.

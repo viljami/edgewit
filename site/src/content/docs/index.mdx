@@ -1,0 +1,49 @@
+---
+title: Edgewit
+description: A small, durable, OpenSearch-compatible search and analytics server for private networks and edge devices.
+template: splash
+hero:
+  tagline: OpenSearch-compatible search and analytics in one small Rust binary. Built for private networks, edge devices and the Raspberry Pi.
+  actions:
+    - text: Quick start
+      link: getting-started/quick-start/
+      icon: right-arrow
+    - text: Read the release post
+      link: blog/introducing-edgewit/
+      variant: minimal
+    - text: GitHub
+      link: https://github.com/viljami/edgewit
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import { summary, fmt, int } from '../../components/bench';
+
+<CardGrid stagger>
+	<Card title="Speaks OpenSearch" icon="puzzle">
+		The same REST API, query DSL and error shapes as OpenSearch 3.10.1 for every endpoint it implements, so
+		existing OpenSearch clients work unchanged.
+	</Card>
+	<Card title="Small" icon="laptop">
+		One binary on amd64 and arm64. About {int(summary.edgewitRss)} MiB resident with {int(summary.docs)} log
+		documents loaded, where OpenSearch used {int(summary.opensearchRss)} MiB.
+	</Card>
+	<Card title="Durable" icon="approve-check">
+		An acknowledged write is in an fsync'd write-ahead log first. It survives `kill -9` and power loss, and CI
+		proves it with a crash test.
+	</Card>
+	<Card title="Fast where it counts" icon="rocket">
+		Faster than OpenSearch on {summary.edgewitFaster} of {summary.searches} benchmark searches, including time
+		sorts and aggregations. See the [benchmarks](reference/benchmarks/).
+	</Card>
+</CardGrid>
+
+## Start here
+
+<CardGrid>
+	<LinkCard title="Quick start" description="Run Edgewit, create an index, load documents and search, in five minutes." href="getting-started/quick-start/" />
+	<LinkCard title="Configuration" description="Every setting, environment variable and default." href="guides/configuration/" />
+	<LinkCard title="API reference" description="Generated from the server's own routes." href="api/" />
+	<LinkCard title="Roadmap" description="What comes next, and where we want your input." href="project/roadmap/" />
+</CardGrid>

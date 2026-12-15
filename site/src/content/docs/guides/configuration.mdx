@@ -1,0 +1,113 @@
+---
+title: Configuration
+description: Every Edgewit setting, its environment variable and its default.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Edgewit reads one TOML file and the environment. Later sources win:
+
+1. built-in defaults,
+2. the file given with `--config <path>` or `EDGEWIT_CONFIG`,
+3. `EDGEWIT_*` environment variables.
+
+Only `data_dir` is required. Everything else may be left out.
+
+## A complete file
+
+```toml title="edgewit.toml"
+# Address and port to listen on. 9200 is OpenSearch's port, so clients find it by default.
+bind = "0.0.0.0:9200"
+
+# Where indices, the write-ahead log and the catalog live. Required.
+data_dir = "/var/lib/edgewit"
+
+# A directory of {index}.json files, created at startup when missing. See "Index definition files".
+# index_definitions_dir = "/etc/edgewit/indices"
+
+# Memory for each index's writer, in MiB. More means fewer, larger segments while loading.
+writer_memory_mb = 50
+
+[limits]
+# Largest request body, in bytes. OpenSearch's http.max_content_length default (100 MB).
+max_body_bytes = 104857600
+max_concurrent_streams = 100
+
+[log]
+level = "info"          # error, warn, info, debug or trace
+
+[auth]
+enabled = false
+# token_file = "/run/secrets/edgewit-token"
+basic_username = "edgewit"
+```
+
+Run it with:
+
+```sh
+edgewit --config edgewit.toml
+```
+
+## Settings
+
+| Key | Environment variable | Default | What it does |
+|---|---|---|---|
+| `bind` | `EDGEWIT_BIND` | `0.0.0.0:9200` | Address and port to listen on, for HTTP/1.1 and HTTP/2 cleartext (h2c) |
+| `data_dir` | `EDGEWIT_DATA_DIR` | **required** (`/data` in the image) | Indices, write-ahead log and catalog |
+| `index_definitions_dir` | `EDGEWIT_INDEX_DEFINITIONS_DIR` | unset | [Index definition files](../index-definitions/) applied at startup |
+| `writer_memory_mb` | `EDGEWIT_WRITER_MEMORY_MB` | `50` | Writer memory per index in MiB; at least `15` (tantivy's minimum) |
+| `limits.max_body_bytes` | `EDGEWIT_LIMITS__MAX_BODY_BYTES` | `104857600` | Largest request body; larger requests get a 413 |
+| `limits.max_concurrent_streams` | `EDGEWIT_LIMITS__MAX_CONCURRENT_STREAMS` | `100` | Reserved for the HTTP/2 stream limit per connection. Validated, not yet applied |
+| `log.level` | `EDGEWIT_LOG__LEVEL` | `info` | `error`, `warn`, `info`, `debug` or `trace` |
+| `auth.enabled` | `EDGEWIT_AUTH__ENABLED` | `false` | Require a token on every request but `GET /` and `GET /_cluster/health` |
+| `auth.token_file` | `EDGEWIT_AUTH__TOKEN_FILE` | unset | File that holds the token |
+| `auth.basic_username` | `EDGEWIT_AUTH__BASIC_USERNAME` | `edgewit` | User name accepted with HTTP Basic |
+
+Two more variables are not keys: `EDGEWIT_CONFIG` names the config file, and `EDGEWIT_AUTH_TOKEN` holds the token
+when no `auth.token_file` is set. See [Authentication](../authentication/).
+
+The environment variable for a key is `EDGEWIT_` and the key in upper case, with `__` (two underscores) for each
+level of nesting: `log.level` is `EDGEWIT_LOG__LEVEL`.
+
+## Fail fast
+
+Edgewit refuses to start, with exit code 1 and a message that names the culprit, when:
+
+- the file has a key that is not in the table above, or an `EDGEWIT_*` variable is not one of the names above;
+- a value has the wrong type or is out of range;
+- `data_dir` is set nowhere;
+- the config file cannot be read or parsed.
+
+A typo never turns into a silently ignored setting:
+
+```console
+$ EDGEWIT_WRITER_MEMORY_MB=10 edgewit --config edgewit.toml
+edgewit: invalid config: writer_memory_mb (from EDGEWIT_WRITER_MEMORY_MB) = 10: must be at least 15
+
+$ EDGEWIT_LOG__LEVEL=loud edgewit --config edgewit.toml
+edgewit: invalid config: log.level (from EDGEWIT_LOG__LEVEL) = "loud": unknown variant `loud`, expected one of `error`, `warn`, `info`, `debug`, `trace`
+
+$ EDGEWIT_PORT=9300 edgewit --config edgewit.toml
+edgewit: unknown environment variable: EDGEWIT_PORT
+```
+
+<Aside type="caution">
+Because unknown `EDGEWIT_*` variables are errors, do not reuse the prefix for your own scripts' settings.
+</Aside>
+
+## Index settings
+
+Per-index settings live in the create-index body, as in OpenSearch, not in this file. Edgewit accepts
+`number_of_shards` (must be `1`), `number_of_replicas` (`0` or `1`, stored and reported) and `refresh_interval`
+(default `1s`). Any other setting is refused with OpenSearch's `settings_exception`, so nothing is silently ignored.
+See [OpenSearch compatibility](../../reference/compatibility/).
+
+## Sizing for small devices
+
+- **Memory:** resident memory grows with the data loaded and the searches run. In the
+  [benchmark](../../reference/benchmarks/), 2.7M web server log documents took about 400 to 470 MiB, and
+  [1M synthetic documents](https://github.com/viljami/edgewit/blob/main/docs/benchmarks.md) about 335 MiB.
+- **`writer_memory_mb`:** lower it toward 15 on very small devices to cap the indexing buffer per index; raise it
+  when bulk loading speed matters more than memory.
+- **Disk:** the write-ahead log is fsync'd on every acknowledged write. Prefer an SSD or a good SD card; group many
+  documents into each `_bulk` request so they share one fsync.

@@ -1,0 +1,21 @@
+{
+  "name": "edgewit-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "node scripts/openapi-tidy.mjs",
+    "dev": "astro dev",
+    "prebuild": "node scripts/openapi-tidy.mjs",
+    "build": "astro build",
+    "preview": "astro preview",
+    "bench": "node scripts/bench-to-json.mjs",
+    "openapi": "sh scripts/openapi.sh && node scripts/openapi-tidy.mjs"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.3",
+    "astro": "7.5.1",
+    "sharp": "0.35.6",
+    "starlight-blog": "0.31.1",
+    "starlight-openapi": "0.27.2"
+  }
+}

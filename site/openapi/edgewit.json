@@ -1,0 +1,864 @@
+{
+  "components": {},
+  "info": {
+    "description": "OpenSearch-compatible search for the edge.",
+    "license": {
+      "identifier": "MIT",
+      "name": "MIT"
+    },
+    "title": "Edgewit",
+    "version": "2.0.0-alpha.45"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/": {
+      "get": {
+        "description": "# Errors\n\nA 400 response for an unrecognized parameter or when `?pretty` is not a boolean.",
+        "operationId": "root",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Cluster information."
+          }
+        },
+        "summary": "Handles `GET /`. axum answers `HEAD /` with the same headers and no body."
+      },
+      "head": {
+        "description": "# Errors\n\nA 400 response for an unrecognized parameter or when `?pretty` is not a boolean.",
+        "operationId": "root",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Cluster information."
+          }
+        },
+        "summary": "Handles `GET /`. axum answers `HEAD /` with the same headers and no body."
+      }
+    },
+    "/_bulk": {
+      "post": {
+        "description": "# Errors\n\nOpenSearch's request-level 400s (empty body, malformed or unterminated NDJSON, a missing index or id), and 503\nduring recovery. Failures of single operations are items of a 200.",
+        "operationId": "post_all",
+        "requestBody": {
+          "content": {
+            "application/x-ndjson": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Action and source lines.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "One item per operation; `errors` tells whether any failed."
+          }
+        },
+        "summary": "Handles `POST /_bulk`: each action names its index."
+      },
+      "put": {
+        "description": "# Errors\n\nThose of `POST /_bulk`.",
+        "operationId": "put_all",
+        "requestBody": {
+          "content": {
+            "application/x-ndjson": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Action and source lines.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "One item per operation; `errors` tells whether any failed."
+          }
+        },
+        "summary": "Handles `PUT /_bulk`, the same as `POST`."
+      }
+    },
+    "/_cat/indices": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, a bad `format`, `v`, `h` or `?pretty`.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "Every index, as a text table or a JSON array (`?format=json`)."
+          }
+        },
+        "summary": "Handles `GET /_cat/indices`: every index."
+      }
+    },
+    "/_cat/indices/{index}": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`], and a 404 when a concrete name does not exist.",
+        "operationId": "some",
+        "parameters": [
+          {
+            "description": "A comma list of index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The indices, as a text table or a JSON array (`?format=json`)."
+          },
+          "404": {
+            "description": "A concrete name does not exist."
+          }
+        },
+        "summary": "Handles `GET /_cat/indices/{index}`: the indices a multi-target expression resolves to."
+      }
+    },
+    "/_cluster/health": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or an invalid value.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Cluster health."
+          }
+        },
+        "summary": "Handles `GET /_cluster/health`. The single node is green once recovery has ended and red before (spec §3 D3),\nand `wait_for_status` returns at once. The shard counts come from the catalog: one primary per index, active\nonce recovered."
+      }
+    },
+    "/_edgewit/docs": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter.",
+        "operationId": "docs",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {}
+            },
+            "description": "The interactive API reference."
+          }
+        },
+        "summary": "Handles `GET /_edgewit/docs`: the interactive API reference."
+      }
+    },
+    "/_edgewit/openapi.json": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or when `?pretty` is not a boolean.",
+        "operationId": "document",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "This OpenAPI 3.1 document."
+          }
+        },
+        "summary": "Handles `GET /_edgewit/openapi.json`."
+      }
+    },
+    "/_refresh": {
+      "get": {
+        "description": "# Errors\n\nThose of `POST /_refresh`.",
+        "operationId": "get_all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Refreshed; `_shards` counts the copies."
+          }
+        },
+        "summary": "Handles `GET /_refresh`, the same as `POST`."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter, 503 during recovery.",
+        "operationId": "post_all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Refreshed; `_shards` counts the copies."
+          }
+        },
+        "summary": "Handles `POST /_refresh`: every index, like `POST /_all/_refresh`."
+      }
+    },
+    "/{index}": {
+      "delete": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, a non-boolean `?pretty` or an index defined by a file (spec §6, Q9); a 404\nwhen a concrete name does not exist. On either nothing is deleted. A 500 when the commit fails.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "A comma list of index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The indices were deleted."
+          },
+          "400": {
+            "description": "A resolved index is defined by a file in `index_definitions_dir`; nothing was deleted."
+          },
+          "404": {
+            "description": "A concrete name does not exist; nothing was deleted."
+          }
+        },
+        "summary": "Handles `DELETE /{index}`: every resolved index goes in one catalog commit, and the 200 is sent only after it;\ntheir documents go after it (ADR 0006).\nA wildcard or `_all` may delete every index, as with OpenSearch's default `action.destructive_requires_name: false`."
+      },
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or a non-boolean `?pretty`; a 404 when a concrete name does not exist.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "A comma list of index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The indices' aliases, mappings and settings."
+          }
+        },
+        "summary": "Handles `GET /{index}`."
+      },
+      "head": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or a non-boolean `?pretty`; a 404 when a concrete name does not exist.",
+        "operationId": "head",
+        "parameters": [
+          {
+            "description": "A comma list of index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Every concrete name in the expression exists."
+          },
+          "400": {
+            "description": "An unrecognized parameter, a non-boolean `pretty` or an invalid name such as `_all` in a comma list."
+          },
+          "404": {
+            "description": "A concrete name does not exist."
+          }
+        },
+        "summary": "Handles `HEAD /{index}` with the same resolver as GET: a wildcard that matches nothing is not missing.\nEvery answer has an empty body, errors included."
+      },
+      "put": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, a non-boolean `?pretty`, a refused body or an existing index; a 500 when the\ncommit fails.",
+        "operationId": "create",
+        "parameters": [
+          {
+            "description": "The name of the index to create.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The index was created."
+          }
+        },
+        "summary": "Handles `PUT /{index}`. The 200 is sent only after the catalog commit returned. The body's `settings`,\n`mappings` and `aliases` are read; a refused body creates nothing."
+      }
+    },
+    "/{index}/_bulk": {
+      "post": {
+        "description": "# Errors\n\nThose of `POST /_bulk`.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "The index for actions that name none.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-ndjson": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Action and source lines.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "One item per operation; `errors` tells whether any failed."
+          }
+        },
+        "summary": "Handles `POST /{index}/_bulk`: actions without `_index` write to `index`."
+      },
+      "put": {
+        "description": "# Errors\n\nThose of `POST /_bulk`.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "The index for actions that name none.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-ndjson": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Action and source lines.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "One item per operation; `errors` tells whether any failed."
+          }
+        },
+        "summary": "Handles `PUT /{index}/_bulk`, the same as `POST`."
+      }
+    },
+    "/{index}/_count": {
+      "get": {
+        "description": "# Errors\n\nAs `POST /{index}/_count`.",
+        "operationId": "count_get",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`count`: the documents the query matches."
+          }
+        },
+        "summary": "Handles `GET /{index}/_count`, the same as `POST`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `POST /{index}/_search`.",
+        "operationId": "count_post",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`count`: the documents the query matches."
+          }
+        },
+        "summary": "Handles `POST /{index}/_count`."
+      }
+    },
+    "/{index}/_create/{id}": {
+      "post": {
+        "description": "# Errors\n\nThose of `PUT /{index}/_create/{id}`.",
+        "operationId": "create_post",
+        "parameters": [
+          {
+            "description": "The index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The document id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created."
+          },
+          "409": {
+            "description": "The document exists."
+          }
+        },
+        "summary": "Handles `POST /{index}/_create/{id}`, the same as `PUT`."
+      },
+      "put": {
+        "description": "# Errors\n\nThose of `PUT /{index}/_doc/{id}`, and 409 `version_conflict_engine_exception` when the document exists.",
+        "operationId": "create_put",
+        "parameters": [
+          {
+            "description": "The index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The document id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created."
+          },
+          "409": {
+            "description": "The document exists."
+          }
+        },
+        "summary": "Handles `PUT /{index}/_create/{id}`: creates only."
+      }
+    },
+    "/{index}/_doc": {
+      "post": {
+        "description": "# Errors\n\nThose of `PUT /{index}/_doc/{id}`.",
+        "operationId": "post_auto_id",
+        "parameters": [
+          {
+            "description": "The index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created under a generated `_id`."
+          }
+        },
+        "summary": "Handles `POST /{index}/_doc`: indexes under a generated id."
+      }
+    },
+    "/{index}/_doc/{id}": {
+      "delete": {
+        "description": "# Errors\n\n400 for a bad parameter or id, 404 for a missing index, 503 during recovery.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The document id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted."
+          },
+          "404": {
+            "description": "No such document."
+          }
+        },
+        "summary": "Handles `DELETE /{index}/_doc/{id}`. A missing document is a 404 with `result: not_found`, which still takes a\n`_seq_no`, as in OpenSearch."
+      },
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing index, 503 during recovery.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The document id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The document."
+          },
+          "404": {
+            "description": "No such document."
+          }
+        },
+        "summary": "Handles `GET /{index}/_doc/{id}`: real-time (spec §3 D6), so it sees every acknowledged write."
+      },
+      "head": {
+        "description": "# Errors\n\nThe statuses of `GET`, without a body.",
+        "operationId": "head",
+        "parameters": [
+          {
+            "description": "The index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The document id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The document exists."
+          },
+          "404": {
+            "description": "No such document or index."
+          }
+        },
+        "summary": "Handles `HEAD /{index}/_doc/{id}`: 200 when the document exists, 404 when not; never a body."
+      },
+      "post": {
+        "description": "# Errors\n\nThose of `PUT /{index}/_doc/{id}`.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "The index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The document id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Replaced."
+          },
+          "201": {
+            "description": "Created."
+          }
+        },
+        "summary": "Handles `POST /{index}/_doc/{id}`, the same as `PUT`."
+      },
+      "put": {
+        "description": "# Errors\n\nOpenSearch's errors: 400 for a bad parameter, id or document, 404 for a missing index, 503 during recovery.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "The index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The document id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Replaced."
+          },
+          "201": {
+            "description": "Created."
+          }
+        },
+        "summary": "Handles `PUT /{index}/_doc/{id}`."
+      }
+    },
+    "/{index}/_mapping": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or a non-boolean `?pretty`; a 404 when a concrete name does not exist.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "A comma list of index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Each index's mappings."
+          }
+        },
+        "summary": "Handles `GET /{index}/_mapping`: each resolved index's mappings, as `GET /{index}` shows them."
+      },
+      "put": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, a non-boolean `?pretty`, a refused body or a conflicting field; a 404 when a\nconcrete name does not exist; a 500 when the commit fails.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "A comma list of index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The fields were added."
+          },
+          "400": {
+            "description": "A refused body or a field that conflicts with an existing one."
+          },
+          "404": {
+            "description": "A concrete name does not exist; nothing was changed."
+          }
+        },
+        "summary": "Handles `PUT /{index}/_mapping`: merges the body into every resolved index in one catalog commit, and answers\nonly after it. A refused body or any conflict changes nothing."
+      }
+    },
+    "/{index}/_refresh": {
+      "get": {
+        "description": "# Errors\n\nThose of `POST /{index}/_refresh`.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "A comma list of index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Refreshed; `_shards` counts the copies."
+          }
+        },
+        "summary": "Handles `GET /{index}/_refresh`, the same as `POST`."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 when a concrete name does not exist, 503 during recovery.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "A comma list of index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Refreshed; `_shards` counts the copies."
+          }
+        },
+        "summary": "Handles `POST /{index}/_refresh` for a multi-target expression."
+      }
+    },
+    "/{index}/_search": {
+      "get": {
+        "description": "# Errors\n\nThose of `POST /{index}/_search`.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The hits, `hits.total` and `max_score`."
+          }
+        },
+        "summary": "Handles `GET /{index}/_search`, the same as `POST` (a body is allowed)."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a request OpenSearch refuses (with its `parsing_exception`, `x_content_parse_exception` or\n`search_phase_execution_exception`), 404 for a missing index, 503 during recovery.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The hits, `hits.total` and `max_score`."
+          }
+        },
+        "summary": "Handles `POST /{index}/_search`."
+      }
+    },
+    "/{index}/_update/{id}": {
+      "post": {
+        "description": "# Errors\n\nOpenSearch's errors: 400 for a bad parameter, body or merged document, 404 for a missing index or document\n(`document_missing_exception`), 503 during recovery. `script` is a 400: Edgewit has no scripts.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "The index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The document id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated, or `noop` when nothing changed."
+          },
+          "201": {
+            "description": "Created from `upsert` or `doc_as_upsert`."
+          },
+          "404": {
+            "description": "No such document and no upsert."
+          }
+        },
+        "summary": "Handles `POST /{index}/_update/{id}`. Reads the current document, merges `doc` into it (or inserts the upsert)\nand writes the result as one operation; an update that changes nothing is a `noop` and takes no `_seq_no`."
+      }
+    }
+  }
+}

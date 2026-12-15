@@ -1,0 +1,71 @@
+---
+title: Benchmarks
+description: Edgewit against OpenSearch on 2.7 million web server logs, with the method and the raw results.
+---
+
+import SpeedChart from '../../../components/SpeedChart.astro';
+import SearchTable from '../../../components/SearchTable.astro';
+import LoadTable from '../../../components/LoadTable.astro';
+import BenchSource from '../../../components/BenchSource.astro';
+import { summary, latest, fmt, int } from '../../../components/bench';
+
+`edgewit-bench compare` loads the same corpus into Edgewit and into OpenSearch, with the same mapping and the same
+resource limits, runs the same searches on each, and checks that both report the same `hits.total` for every search.
+{summary.allTotalsAgree ? 'In the latest run they agreed on every search.' : 'In the latest run some totals differed; see the results file.'}
+
+## Latency, one client
+
+<SpeedChart />
+
+<SearchTable />
+
+## Throughput under load
+
+Each client sends every search in turn for 20 seconds, so this mixes cheap and expensive searches the way a dashboard
+does.
+
+<LoadTable />
+
+## Memory, disk and ingest
+
+| | Edgewit | OpenSearch |
+|---|---:|---:|
+| Resident memory after searches | {int(summary.edgewitRss)} MiB | {int(summary.opensearchRss)} MiB |
+| Data on disk after loading | {int(summary.edgewitDisk)} MiB | {int(summary.opensearchDisk)} MiB |
+| `_bulk` ingest | {int(summary.edgewitDocsPerS)} docs/s | {int(summary.opensearchDocsPerS)} docs/s |
+
+OpenSearch's disk shrinks once its background merges finish. Memory is read from each
+container's cgroup.
+
+<BenchSource />
+
+## Method
+
+- **Corpus:** OpenSearch Benchmark's [`http_logs`](https://github.com/opensearch-project/opensearch-benchmark-workloads/tree/main/http_logs),
+  file `documents-181998`: {int(summary.docs)} web server log lines.
+- **Mapping:** `http_logs`' own, cut to the types both servers have (`clientip` is a `keyword`, `request` is `text`
+  with a `keyword` sub-field).
+- **Searches:** `http_logs`' search operations (term, bool filter, ranges, hourly `date_histogram` with and without
+  metrics, sorts), a `terms` aggregation in place of `multi_terms`, and full-text searches on `request`. The bodies
+  are in [`workload.rs`](https://github.com/viljami/edgewit/blob/main/crates/edgewit-bench/src/workload.rs).
+- **Servers:** Docker, 2 CPUs and 2 GiB each; OpenSearch with a 1 GiB heap. OpenSearch's shard request cache is off
+  (`request_cache=false`), because one search repeated 50 times would otherwise measure the cache; its node query
+  cache stays on, as in production.
+- **Timing:** 10 warm-up and 50 measured runs per search; p50 and p90 as one client sees them.
+
+## Run it yourself
+
+You need Docker, about 3 GB of disk and ten minutes:
+
+```sh
+docker build -t edgewit:local .
+docker compose -f bench/compare/docker-compose.yaml up -d
+data=$(bench/compare/fetch.sh)
+cargo run --release -p edgewit-bench -- compare --data "$data" \
+  --edgewit-container compare-edgewit --opensearch-container compare-opensearch \
+  --load 1,4,16 --out bench/compare.md
+docker compose -f bench/compare/docker-compose.yaml down -v
+```
+
+Every run we publish is in [`bench/compare/results`](https://github.com/viljami/edgewit/tree/main/bench/compare/results),
+with what changed since the one before.

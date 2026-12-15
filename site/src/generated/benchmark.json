@@ -1,0 +1,451 @@
+{
+	"generated_by": "site/scripts/bench-to-json.mjs",
+	"latest": {
+		"source": "bench/compare/results/2026-12-14-block-ranges.md",
+		"title": "Numeric sorts and date histograms by block min/max",
+		"date": "2026-12-14",
+		"version": null,
+		"searches": [
+			{
+				"search": "match-all",
+				"edgewit_p50": 2.58,
+				"edgewit_p90": 3.52,
+				"opensearch_p50": 1.76,
+				"opensearch_p90": 2.4,
+				"totals_agree": true
+			},
+			{
+				"search": "term",
+				"edgewit_p50": 1.17,
+				"edgewit_p90": 1.46,
+				"opensearch_p50": 1.6,
+				"opensearch_p90": 1.95,
+				"totals_agree": true
+			},
+			{
+				"search": "multi-term-filter",
+				"edgewit_p50": 4.01,
+				"edgewit_p90": 5.01,
+				"opensearch_p50": 2.2,
+				"opensearch_p90": 2.65,
+				"totals_agree": true
+			},
+			{
+				"search": "range",
+				"edgewit_p50": 1.65,
+				"edgewit_p90": 2.01,
+				"opensearch_p50": 1.91,
+				"opensearch_p90": 2.12,
+				"totals_agree": true
+			},
+			{
+				"search": "200s-in-range",
+				"edgewit_p50": 3.53,
+				"edgewit_p90": 3.85,
+				"opensearch_p50": 3.08,
+				"opensearch_p90": 3.63,
+				"totals_agree": true
+			},
+			{
+				"search": "400s-in-range",
+				"edgewit_p50": 6.51,
+				"edgewit_p90": 8.41,
+				"opensearch_p50": 1.96,
+				"opensearch_p90": 2.19,
+				"totals_agree": true
+			},
+			{
+				"search": "hourly-agg",
+				"edgewit_p50": 4.62,
+				"edgewit_p90": 5.89,
+				"opensearch_p50": 2.48,
+				"opensearch_p90": 3.16,
+				"totals_agree": true
+			},
+			{
+				"search": "hourly-agg-with-filter-and-metrics",
+				"edgewit_p50": 88.17,
+				"edgewit_p90": 92.82,
+				"opensearch_p50": 105.47,
+				"opensearch_p90": 118.71,
+				"totals_agree": true
+			},
+			{
+				"search": "status-terms-agg",
+				"edgewit_p50": 25.69,
+				"edgewit_p90": 30.21,
+				"opensearch_p50": 44.08,
+				"opensearch_p90": 52.94,
+				"totals_agree": true
+			},
+			{
+				"search": "desc-sort-size",
+				"edgewit_p50": 5.61,
+				"edgewit_p90": 7.18,
+				"opensearch_p50": 2.39,
+				"opensearch_p90": 2.92,
+				"totals_agree": true
+			},
+			{
+				"search": "asc-sort-size",
+				"edgewit_p50": 2.36,
+				"edgewit_p90": 3.18,
+				"opensearch_p50": 1.89,
+				"opensearch_p90": 2.1,
+				"totals_agree": true
+			},
+			{
+				"search": "range-size",
+				"edgewit_p50": 10.86,
+				"edgewit_p90": 12.63,
+				"opensearch_p50": 2.06,
+				"opensearch_p90": 2.41,
+				"totals_agree": true
+			},
+			{
+				"search": "desc-sort-timestamp",
+				"edgewit_p50": 3.14,
+				"edgewit_p90": 3.74,
+				"opensearch_p50": 20.53,
+				"opensearch_p90": 26.39,
+				"totals_agree": true
+			},
+			{
+				"search": "asc-sort-timestamp",
+				"edgewit_p50": 2.18,
+				"edgewit_p90": 2.98,
+				"opensearch_p50": 14.16,
+				"opensearch_p90": 16.08,
+				"totals_agree": true
+			},
+			{
+				"search": "match-request",
+				"edgewit_p50": 5.83,
+				"edgewit_p90": 6.87,
+				"opensearch_p50": 1.86,
+				"opensearch_p90": 2.06,
+				"totals_agree": true
+			},
+			{
+				"search": "match-request-and",
+				"edgewit_p50": 22.52,
+				"edgewit_p90": 27.02,
+				"opensearch_p50": 12.66,
+				"opensearch_p90": 14.96,
+				"totals_agree": true
+			},
+			{
+				"search": "match-phrase-request",
+				"edgewit_p50": 114.46,
+				"edgewit_p90": 125.12,
+				"opensearch_p50": 31.14,
+				"opensearch_p90": 34.46,
+				"totals_agree": true
+			},
+			{
+				"search": "multi-match-request",
+				"edgewit_p50": 7.08,
+				"edgewit_p90": 8.75,
+				"opensearch_p50": 2.25,
+				"opensearch_p90": 2.84,
+				"totals_agree": true
+			},
+			{
+				"search": "prefix-request",
+				"edgewit_p50": 2.11,
+				"edgewit_p90": 2.96,
+				"opensearch_p50": 1.68,
+				"opensearch_p90": 1.93,
+				"totals_agree": true
+			},
+			{
+				"search": "wildcard-request-raw",
+				"edgewit_p50": 91.5,
+				"edgewit_p90": 100.56,
+				"opensearch_p50": 8.14,
+				"opensearch_p90": 9.81,
+				"totals_agree": true
+			},
+			{
+				"search": "match-with-sort",
+				"edgewit_p50": 4.25,
+				"edgewit_p90": 5.44,
+				"opensearch_p50": 18.46,
+				"opensearch_p90": 20.47,
+				"totals_agree": true
+			}
+		],
+		"load": [
+			{
+				"clients": 1,
+				"server": "edgewit",
+				"requests_per_s": 51.3,
+				"p50_ms": 5.15,
+				"p99_ms": 122.46,
+				"errors": 0
+			},
+			{
+				"clients": 1,
+				"server": "opensearch",
+				"requests_per_s": 70,
+				"p50_ms": 2.82,
+				"p99_ms": 120.28,
+				"errors": 0
+			},
+			{
+				"clients": 4,
+				"server": "edgewit",
+				"requests_per_s": 97.6,
+				"p50_ms": 7.13,
+				"p99_ms": 271.02,
+				"errors": 0
+			},
+			{
+				"clients": 4,
+				"server": "opensearch",
+				"requests_per_s": 125.5,
+				"p50_ms": 2.82,
+				"p99_ms": 294.6,
+				"errors": 0
+			},
+			{
+				"clients": 16,
+				"server": "edgewit",
+				"requests_per_s": 97.4,
+				"p50_ms": 26.46,
+				"p99_ms": 1267.68,
+				"errors": 0
+			},
+			{
+				"clients": 16,
+				"server": "opensearch",
+				"requests_per_s": 124.6,
+				"p50_ms": 103.49,
+				"p99_ms": 421.27,
+				"errors": 0
+			}
+		],
+		"ingest": []
+	},
+	"baseline": {
+		"source": "bench/compare/results/2026-12-13-baseline.md",
+		"title": "Baseline: Edgewit 2.0.0-alpha.34 against OpenSearch 3.10.1",
+		"date": "2026-12-13",
+		"version": "2.0.0-alpha.34",
+		"searches": [
+			{
+				"search": "match-all",
+				"edgewit_p50": 105.67,
+				"edgewit_p90": 111,
+				"opensearch_p50": 1.75,
+				"opensearch_p90": 1.88,
+				"totals_agree": null
+			},
+			{
+				"search": "term",
+				"edgewit_p50": 1.79,
+				"edgewit_p90": 2.13,
+				"opensearch_p50": 1.77,
+				"opensearch_p90": 2.06,
+				"totals_agree": null
+			},
+			{
+				"search": "multi-term-filter",
+				"edgewit_p50": 287.08,
+				"edgewit_p90": 301.31,
+				"opensearch_p50": 2.42,
+				"opensearch_p90": 2.69,
+				"totals_agree": null
+			},
+			{
+				"search": "range",
+				"edgewit_p50": 117.82,
+				"edgewit_p90": 123.07,
+				"opensearch_p50": 1.97,
+				"opensearch_p90": 2.21,
+				"totals_agree": null
+			},
+			{
+				"search": "200s-in-range",
+				"edgewit_p50": 735.35,
+				"edgewit_p90": 769.66,
+				"opensearch_p50": 3.14,
+				"opensearch_p90": 3.53,
+				"totals_agree": null
+			},
+			{
+				"search": "400s-in-range",
+				"edgewit_p50": 235.72,
+				"edgewit_p90": 246.18,
+				"opensearch_p50": 2.01,
+				"opensearch_p90": 2.43,
+				"totals_agree": null
+			},
+			{
+				"search": "hourly-agg",
+				"edgewit_p50": 222.72,
+				"edgewit_p90": 232.5,
+				"opensearch_p50": 3.09,
+				"opensearch_p90": 3.55,
+				"totals_agree": null
+			},
+			{
+				"search": "hourly-agg-with-filter-and-metrics",
+				"edgewit_p50": 616.95,
+				"edgewit_p90": 640.87,
+				"opensearch_p50": 101.91,
+				"opensearch_p90": 107.07,
+				"totals_agree": null
+			},
+			{
+				"search": "status-terms-agg",
+				"edgewit_p50": 209.74,
+				"edgewit_p90": 221.83,
+				"opensearch_p50": 42.21,
+				"opensearch_p90": 45.19,
+				"totals_agree": null
+			},
+			{
+				"search": "desc-sort-size",
+				"edgewit_p50": 303.44,
+				"edgewit_p90": 321.23,
+				"opensearch_p50": 2.3,
+				"opensearch_p90": 2.61,
+				"totals_agree": null
+			},
+			{
+				"search": "asc-sort-size",
+				"edgewit_p50": 302.96,
+				"edgewit_p90": 314.11,
+				"opensearch_p50": 1.9,
+				"opensearch_p90": 2.26,
+				"totals_agree": null
+			},
+			{
+				"search": "range-size",
+				"edgewit_p50": 100.05,
+				"edgewit_p90": 104.2,
+				"opensearch_p50": 2.15,
+				"opensearch_p90": 2.6,
+				"totals_agree": null
+			},
+			{
+				"search": "desc-sort-timestamp",
+				"edgewit_p50": 288.47,
+				"edgewit_p90": 299.44,
+				"opensearch_p50": 17.36,
+				"opensearch_p90": 19.18,
+				"totals_agree": null
+			},
+			{
+				"search": "asc-sort-timestamp",
+				"edgewit_p50": 193.73,
+				"edgewit_p90": 204.31,
+				"opensearch_p50": 11.03,
+				"opensearch_p90": 11.65,
+				"totals_agree": null
+			},
+			{
+				"search": "match-request",
+				"edgewit_p50": 759.75,
+				"edgewit_p90": 777.59,
+				"opensearch_p50": 2,
+				"opensearch_p90": 2.75,
+				"totals_agree": null
+			},
+			{
+				"search": "match-request-and",
+				"edgewit_p50": 395.53,
+				"edgewit_p90": 410.59,
+				"opensearch_p50": 11.91,
+				"opensearch_p90": 13.22,
+				"totals_agree": null
+			},
+			{
+				"search": "match-phrase-request",
+				"edgewit_p50": 260.86,
+				"edgewit_p90": 273.4,
+				"opensearch_p50": 33.24,
+				"opensearch_p90": 35.22,
+				"totals_agree": null
+			},
+			{
+				"search": "multi-match-request",
+				"edgewit_p50": 128.07,
+				"edgewit_p90": 131.47,
+				"opensearch_p50": 2.35,
+				"opensearch_p90": 2.6,
+				"totals_agree": null
+			},
+			{
+				"search": "prefix-request",
+				"edgewit_p50": 7.44,
+				"edgewit_p90": 8.4,
+				"opensearch_p50": 2.03,
+				"opensearch_p90": 2.26,
+				"totals_agree": null
+			},
+			{
+				"search": "wildcard-request-raw",
+				"edgewit_p50": 329.83,
+				"edgewit_p90": 344.36,
+				"opensearch_p50": 7.78,
+				"opensearch_p90": 8.34,
+				"totals_agree": null
+			},
+			{
+				"search": "match-with-sort",
+				"edgewit_p50": 826.22,
+				"edgewit_p90": 866.21,
+				"opensearch_p50": 16.58,
+				"opensearch_p90": 17.34,
+				"totals_agree": null
+			}
+		],
+		"load": [],
+		"ingest": [
+			{
+				"server": "edgewit",
+				"docs": 2708746,
+				"ingest_s": 88.1,
+				"docs_per_s": 30758,
+				"rss_after_ingest_mib": 403,
+				"rss_after_searches_mib": 467,
+				"disk_mib": 253
+			},
+			{
+				"server": "opensearch",
+				"docs": 2708746,
+				"ingest_s": 40.5,
+				"docs_per_s": 66860,
+				"rss_after_ingest_mib": 1473,
+				"rss_after_searches_mib": 1472,
+				"disk_mib": 394
+			}
+		]
+	},
+	"ingest": {
+		"source": "bench/compare/results/2026-12-13-baseline.md",
+		"version": "2.0.0-alpha.34",
+		"rows": [
+			{
+				"server": "edgewit",
+				"docs": 2708746,
+				"ingest_s": 88.1,
+				"docs_per_s": 30758,
+				"rss_after_ingest_mib": 403,
+				"rss_after_searches_mib": 467,
+				"disk_mib": 253
+			},
+			{
+				"server": "opensearch",
+				"docs": 2708746,
+				"ingest_s": 40.5,
+				"docs_per_s": 66860,
+				"rss_after_ingest_mib": 1473,
+				"rss_after_searches_mib": 1472,
+				"disk_mib": 394
+			}
+		]
+	}
+}
