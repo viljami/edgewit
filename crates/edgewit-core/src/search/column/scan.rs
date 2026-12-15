@@ -5,7 +5,7 @@
 
 use tantivy::{DocId, DocSet, Score, TERMINATED, query::Scorer};
 
-use super::{Columns, Test};
+use super::{Columns, Test, spans::Bounds};
 
 /// How many documents one block covers when iterating.
 const BLOCK: DocId = 4096;
@@ -16,6 +16,8 @@ const PROBE: DocId = 64;
 pub struct ColumnScan {
     columns: Columns,
     test: Test,
+    /// Which blocks can match, when the column's spans tell.
+    bounds: Option<Bounds>,
     max_doc: DocId,
     boost: Score,
     /// The matches found in `start..end` from the last block read, in order.
@@ -28,10 +30,17 @@ pub struct ColumnScan {
 
 impl ColumnScan {
     /// Positioned on the first match.
-    pub fn new(columns: Columns, test: Test, max_doc: DocId, boost: Score) -> Self {
+    pub fn new(
+        columns: Columns,
+        test: Test,
+        bounds: Option<Bounds>,
+        max_doc: DocId,
+        boost: Score,
+    ) -> Self {
         let mut scan = Self {
             columns,
             test,
+            bounds,
             max_doc,
             boost,
             found: Vec::new(),
@@ -48,13 +57,33 @@ impl ColumnScan {
     fn read_from(&mut self, start: DocId, size: DocId) -> DocId {
         let (mut start, mut size) = (start, size);
         while start < self.max_doc {
-            let end = start.saturating_add(size).min(self.max_doc);
+            let mut end = start.saturating_add(size).min(self.max_doc);
             size = (size * 2).min(BLOCK);
-            self.found = match self.columns.by_value(start..end, &self.test) {
-                Some(found) => found,
-                None => (start..end)
-                    .filter(|&doc| self.columns.any(doc, &self.test))
-                    .collect(),
+            let mut whole = None;
+            if let Some(bounds) = &self.bounds {
+                // Blocks whose values all miss are skipped unread; a block whose values all match is taken whole.
+                let candidate = bounds.next_candidate(start);
+                if candidate >= self.max_doc {
+                    break;
+                }
+                if candidate > start {
+                    start = candidate;
+                    end = start.saturating_add(size).min(self.max_doc);
+                }
+                whole = bounds
+                    .whole(start)
+                    .map(|block_end| block_end.min(self.max_doc));
+            }
+            self.found = if let Some(block_end) = whole {
+                end = block_end;
+                (start..end).collect()
+            } else {
+                match self.columns.by_value(start..end, &self.test) {
+                    Some(found) => found,
+                    None => (start..end)
+                        .filter(|&doc| self.columns.any(doc, &self.test))
+                        .collect(),
+                }
             };
             self.end = end;
             if let Some(&first) = self.found.first() {

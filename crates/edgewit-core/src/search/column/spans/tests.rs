@@ -73,3 +73,24 @@ fn sparse_and_multivalued_columns_cover_every_value_and_the_missing() {
         ]
     );
 }
+
+#[test]
+fn bounds_skip_blocks_that_cannot_match_and_take_those_that_all_do() {
+    let (column, max_doc) = column(4000, |d| match d {
+        0..1024 => vec![i64::from(d)],
+        1024..2048 => vec![5000],
+        2048..3072 => vec![i64::from(d) + 10_000],
+        _ => vec![],
+    });
+    let spans = Arc::new(measure(&column, max_doc));
+    let bounds = Bounds {
+        spans,
+        ranges: vec![4000..=6000],
+    };
+    assert_eq!(bounds.next_candidate(0), 1024);
+    assert_eq!(bounds.next_candidate(1500), 1500);
+    assert_eq!(bounds.next_candidate(2048), DocId::MAX);
+    assert_eq!(bounds.whole(1100), Some(2048));
+    assert_eq!(bounds.whole(10), None);
+    assert_eq!(bounds.whole(3500), None);
+}

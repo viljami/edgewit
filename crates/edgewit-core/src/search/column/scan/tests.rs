@@ -3,6 +3,8 @@ use tantivy::{
     schema::{JsonObjectOptions, Schema},
 };
 
+use std::{ops::Bound, sync::Arc};
+
 use super::*;
 use crate::{search::column::Num, store::FIELDS};
 
@@ -26,7 +28,7 @@ fn scan(docs: u32, test: Test) -> ColumnScan {
     let reader = index.reader().unwrap().searcher();
     let segment = reader.segment_reader(0);
     let columns = Columns::open(segment, "n").unwrap();
-    ColumnScan::new(columns, test, segment.max_doc(), 1.0)
+    ColumnScan::new(columns, test, None, segment.max_doc(), 1.0)
 }
 
 fn expected(docs: u32) -> Vec<DocId> {
@@ -110,4 +112,65 @@ fn galloping_counts_the_documents_before_the_target() {
         );
     }
     assert_eq!(gallop(&[], 5), 0);
+}
+
+/// A segment of `docs` documents where document `d` has `n: d / 100` (so blocks hold narrow ranges), except
+/// documents 2000 to 2099, which have none; scanned with or without the column's span bounds.
+fn sorted_scan(docs: u32, test: &Test, bounded: bool) -> Vec<DocId> {
+    let mut schema = Schema::builder();
+    let field = schema.add_json_field(FIELDS, JsonObjectOptions::default().set_fast("raw"));
+    let index = Index::create_in_ram(schema.build());
+    let mut writer: IndexWriter = index.writer_with_num_threads(1, 15_000_000).unwrap();
+    for d in 0..docs {
+        let mut doc = TantivyDocument::new();
+        let value = if (2000..2100).contains(&d) {
+            serde_json::json!({})
+        } else {
+            serde_json::json!({"n": d / 100})
+        };
+        doc.add_object(field, serde_json::from_value(value).unwrap());
+        writer.add_document(doc).unwrap();
+    }
+    writer.commit().unwrap();
+    let reader = index.reader().unwrap().searcher();
+    let segment = reader.segment_reader(0);
+    let columns = Columns::open(segment, "n").unwrap();
+    let bounds = bounded
+        .then(|| {
+            Bounds::of(&columns, test, |column| {
+                Arc::new(super::super::spans::measure(column, segment.max_doc()))
+            })
+        })
+        .flatten();
+    assert_eq!(bounds.is_some(), bounded);
+    let mut scan = ColumnScan::new(columns, test.clone(), bounds, segment.max_doc(), 1.0);
+    let mut found = Vec::new();
+    // Advance, and now and then seek ahead, as a conjunction would.
+    while scan.doc() != TERMINATED {
+        found.push(scan.doc());
+        if scan.doc().is_multiple_of(97) {
+            scan.seek(scan.doc() + 300);
+        } else {
+            scan.advance();
+        }
+    }
+    found
+}
+
+#[test]
+fn span_bounds_skip_and_take_blocks_without_changing_matches() {
+    let docs = 6 * BLOCK + 5;
+    for test in [
+        Test::Between(Bound::Included(Num::Int(40)), Bound::Excluded(Num::Int(43))),
+        Test::Between(Bound::Included(Num::Int(19)), Bound::Included(Num::Int(21))),
+        Test::Between(Bound::Unbounded, Bound::Included(Num::Int(3))),
+        Test::Between(Bound::Included(Num::Int(500)), Bound::Unbounded),
+        Test::AnyOf(vec![Num::Int(7), Num::Int(150), Num::Int(240)]),
+    ] {
+        let plain = sorted_scan(docs, &test, false);
+        assert!(
+            !plain.is_empty() || matches!(test, Test::Between(Bound::Included(Num::Int(500)), _))
+        );
+        assert_eq!(sorted_scan(docs, &test, true), plain, "{test:?}");
+    }
 }
