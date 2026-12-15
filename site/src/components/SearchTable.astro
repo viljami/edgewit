@@ -1,0 +1,41 @@
+---
+// Every search of the latest run, grouped, with Edgewit's speedup since the baseline. The chart's table view.
+import { GROUPS, groupRows, SEARCH_KIND, ms, versus } from './bench';
+---
+
+<div class="bench-scroll">
+	<table class="bench-table">
+		<thead>
+			<tr>
+				<th>search</th>
+				<th class="num">Edgewit p50 ms</th>
+				<th class="num">OpenSearch p50 ms</th>
+				<th class="num">Edgewit vs OpenSearch</th>
+				<th class="num">vs first run</th>
+			</tr>
+		</thead>
+		{
+			GROUPS.map((group) => (
+				<tbody>
+					<tr>
+						<th colspan="5">{group.name}</th>
+					</tr>
+					{groupRows(group).map((row) => (
+						<tr>
+							<td>
+								<code class="search-name">{row.search}</code>
+								<span class="search-kind">{SEARCH_KIND[row.search]}</span>
+							</td>
+							<td class="num">{ms(row.edgewit_p50)}</td>
+							<td class="num">{ms(row.opensearch_p50)}</td>
+							<td class={`num ${row.ratio >= 1.1 ? 'faster' : row.ratio <= 1 / 1.1 ? 'slower' : ''}`}>
+								{versus(row.ratio)}
+							</td>
+							<td class="num">{row.sinceBaseline === null ? 'n/a' : `${row.sinceBaseline.toFixed(0)}× faster`}</td>
+						</tr>
+					))}
+				</tbody>
+			))
+		}
+	</table>
+</div>

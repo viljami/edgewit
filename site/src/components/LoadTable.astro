@@ -1,0 +1,42 @@
+---
+// The mixed-load table of the latest run: every search round-robin, at each client count.
+import { latest } from './bench';
+
+const clients = [...new Set(latest.load.map((row) => row.clients))];
+const row = (n: number, server: string) => latest.load.find((r) => r.clients === n && r.server === server);
+---
+
+<table class="bench-table">
+	<thead>
+		<tr>
+			<th class="num">clients</th>
+			<th class="num">Edgewit requests/s</th>
+			<th class="num">OpenSearch requests/s</th>
+			<th class="num">Edgewit p50 / p99 ms</th>
+			<th class="num">OpenSearch p50 / p99 ms</th>
+			<th class="num">errors</th>
+		</tr>
+	</thead>
+	<tbody>
+		{
+			clients.map((n) => {
+				const e = row(n, 'edgewit');
+				const o = row(n, 'opensearch');
+				return (
+					<tr>
+						<td class="num">{n}</td>
+						<td class="num">{e?.requests_per_s}</td>
+						<td class="num">{o?.requests_per_s}</td>
+						<td class="num">
+							{e?.p50_ms} / {e?.p99_ms}
+						</td>
+						<td class="num">
+							{o?.p50_ms} / {o?.p99_ms}
+						</td>
+						<td class="num">{(e?.errors ?? 0) + (o?.errors ?? 0)}</td>
+					</tr>
+				);
+			})
+		}
+	</tbody>
+</table>

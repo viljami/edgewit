@@ -1,0 +1,72 @@
+---
+title: Authentication
+description: Require a token with Bearer or HTTP Basic auth, the way OpenSearch clients expect.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Auth is off by default. With it on, every request needs the token, except `GET /` and `GET /_cluster/health`, which
+clients and load balancers probe before they authenticate.
+
+## Turn it on
+
+The token never goes in the config file. Put it in a file, or in the `EDGEWIT_AUTH_TOKEN` variable, but not both:
+
+```toml title="edgewit.toml"
+data_dir = "/var/lib/edgewit"
+
+[auth]
+enabled = true
+token_file = "/run/secrets/edgewit-token"
+```
+
+```sh
+# Generate a long random token once and keep it out of version control.
+openssl rand -hex 32 > /run/secrets/edgewit-token
+chmod 600 /run/secrets/edgewit-token
+```
+
+Or with the image:
+
+```sh
+docker run -d -p 9200:9200 -v edgewit-data:/data \
+  -e EDGEWIT_AUTH__ENABLED=true \
+  -e EDGEWIT_AUTH_TOKEN="$(cat edgewit-token)" \
+  ghcr.io/viljami/edgewit:latest
+```
+
+Surrounding whitespace, such as the final newline of a file, is dropped. Edgewit will not start when auth is on and
+the token is missing, empty or unreadable.
+
+## Send the token
+
+Two forms are accepted:
+
+```sh
+# Bearer
+curl -H "Authorization: Bearer $TOKEN" localhost:9200/logs/_search
+
+# HTTP Basic: any OpenSearch client's user name and password fields.
+# The user name is auth.basic_username ("edgewit" by default), the password is the token.
+curl -u "edgewit:$TOKEN" localhost:9200/logs/_search
+```
+
+Basic is the form most OpenSearch tools offer (Grafana, Fluent Bit, Vector, Logstash), because it is what
+OpenSearch's security plugin accepts. Tokens are compared in constant time.
+
+A missing or wrong token gets a `401` with `WWW-Authenticate` challenges for Basic and Bearer.
+
+<Aside type="caution" title="Use TLS for traffic that leaves the host">
+Edgewit does not terminate TLS. Basic and Bearer tokens travel in clear text over plain HTTP, so put a reverse proxy
+(Caddy, nginx, Traefik) with TLS in front of Edgewit for anything that crosses a network you do not trust.
+</Aside>
+
+## The startup warning
+
+With auth off and `bind` on a non-loopback address, Edgewit logs:
+
+```
+WARN edgewit: auth is disabled and 0.0.0.0:9200 is not a loopback address: anyone who can reach it can read and change every index
+```
+
+Bind to `127.0.0.1:9200`, or turn auth on, to make it go away.

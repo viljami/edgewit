@@ -1,0 +1,152 @@
+---
+title: 'Example: a locked-down Edgewit on a small device'
+description: Configure Edgewit for a device you flash and forget, with a config file, index definition files and token auth.
+date: 2026-12-15
+authors: edgewit
+tags: [example]
+excerpt: One config file, one index definition and a token. Edgewit starts with the index it needs, refuses documents that do not fit, and answers only to clients that know the token.
+---
+
+import { FileTree } from '@astrojs/starlight/components';
+
+A device in a cabinet should come up the same way every time, without someone running `curl` to create indices.
+This example sets up Edgewit for a fleet of Raspberry Pis that report their own health:
+
+- a config file instead of command-line flags,
+- an index definition file, so the index exists before the first write,
+- token auth, so only clients with the token can read or write.
+
+We tested it with the Edgewit binary; the container image runs the same binary with the same settings.
+
+## The files
+
+<FileTree>
+- etc/edgewit/
+  - edgewit.toml
+  - indices/
+    - metrics.json
+- run/secrets/
+  - edgewit-token
+</FileTree>
+
+```toml title="etc/edgewit/edgewit.toml"
+bind = "0.0.0.0:9200"
+data_dir = "/data"
+index_definitions_dir = "/etc/edgewit/indices"
+# A smaller indexing buffer per index for a device with little memory.
+writer_memory_mb = 32
+
+[log]
+level = "info"
+
+[auth]
+enabled = true
+token_file = "/run/secrets/edgewit-token"
+```
+
+```json title="etc/edgewit/indices/metrics.json"
+{
+  "settings": { "refresh_interval": "5s" },
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "@timestamp": { "type": "date" },
+      "device":     { "type": "keyword" },
+      "cpu_temp_c": { "type": "float" },
+      "load_1m":    { "type": "float" }
+    }
+  }
+}
+```
+
+Create the token once, and keep it out of version control:
+
+```sh
+mkdir -p run/secrets
+openssl rand -hex 32 > run/secrets/edgewit-token
+chmod 600 run/secrets/edgewit-token
+```
+
+## Run it
+
+```yaml title="compose.yaml"
+services:
+  edgewit:
+    image: ghcr.io/viljami/edgewit:latest
+    command: ["edgewit", "--config", "/etc/edgewit/edgewit.toml"]
+    ports:
+      - "9200:9200"
+    volumes:
+      - ./etc/edgewit:/etc/edgewit:ro
+      - ./run/secrets/edgewit-token:/run/secrets/edgewit-token:ro
+      - edgewit-data:/data
+    restart: unless-stopped
+
+volumes:
+  edgewit-data:
+```
+
+On start, the log says the index was created:
+
+```
+INFO edgewit: index [metrics] created from its definition file
+INFO edgewit: listening on 0.0.0.0:9200
+INFO edgewit: recovery done
+```
+
+## Use it
+
+Health checks need no token, so a load balancer or a monitoring probe can use them:
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' localhost:9200/_cluster/health   # 200
+curl -s -o /dev/null -w '%{http_code}\n' localhost:9200/metrics/_count    # 401
+```
+
+Everything else needs the token, as Bearer or as the Basic password of the user `edgewit`. Each device reports its
+own numbers:
+
+```sh
+TOKEN=$(cat run/secrets/edgewit-token)
+curl -s -u "edgewit:$TOKEN" -X POST 'localhost:9200/metrics/_doc' \
+  -H 'content-type: application/json' \
+  -d "{\"@timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"device\":\"$(hostname)\",\"cpu_temp_c\":48.3,\"load_1m\":0.42}"
+```
+
+A document with a field the definition does not have is refused, so a typo in one device's script cannot pollute the
+index:
+
+```json
+{
+  "error": {
+    "type": "strict_dynamic_mapping_exception",
+    "reason": "mapping set to strict, dynamic introduction of [fan_rpm] within [_doc] is not allowed"
+  },
+  "status": 400
+}
+```
+
+And the index cannot be deleted by accident while its definition file exists:
+
+```json
+{
+  "error": {
+    "type": "illegal_argument_exception",
+    "reason": "index [metrics] is defined by a file in index_definitions_dir and cannot be deleted"
+  },
+  "status": 400
+}
+```
+
+## Changing the mapping later
+
+Add a field to `metrics.json` and restart: Edgewit adds it to the index and logs
+`index [metrics] mappings updated from its definition file`. Changing an existing field's type stops startup with a
+clear error instead, because OpenSearch mappings cannot change a field's type. See
+[Index definition files](../../guides/index-definitions/).
+
+## Before it leaves your desk
+
+- Edgewit speaks plain HTTP. If the device's port is reachable from a network you do not trust, put a TLS proxy in
+  front of it.
+- Rotate the token by replacing the file and restarting; the old token stops working at once.

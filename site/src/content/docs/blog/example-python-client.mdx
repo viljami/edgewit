@@ -1,0 +1,104 @@
+---
+title: 'Example: search Edgewit from Python'
+description: Use the official opensearch-py client with Edgewit to create an index, bulk load sensor readings, aggregate and sort.
+date: 2026-12-15
+authors: edgewit
+tags: [example]
+excerpt: The official OpenSearch Python client works with Edgewit unchanged. Index sensor readings from a few Raspberry Pis and summarize them per device.
+---
+
+Edgewit speaks the OpenSearch REST API, so the official
+[`opensearch-py`](https://pypi.org/project/opensearch-py/) client works without changes. This example stores
+temperature readings from a few devices and summarizes them. It was tested with `opensearch-py` 3.2.0.
+
+## Set up
+
+Start Edgewit (see the [quick start](../../getting-started/quick-start/)), then install the client:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install opensearch-py
+```
+
+## The script
+
+```python title="sensors.py"
+from datetime import datetime, timedelta, timezone
+
+from opensearchpy import OpenSearch, helpers
+
+client = OpenSearch(
+    hosts=[{"host": "localhost", "port": 9200}],
+    use_ssl=False,
+    # With auth on: http_auth=("edgewit", token),
+)
+
+print("talking to OpenSearch", client.info()["version"]["number"])
+
+# Mappings are explicit in Edgewit: declare every field you search or aggregate on.
+if not client.indices.exists(index="sensors"):
+    client.indices.create(
+        index="sensors",
+        body={
+            "mappings": {
+                "properties": {
+                    "@timestamp": {"type": "date"},
+                    "device": {"type": "keyword"},
+                    "temperature": {"type": "double"},
+                }
+            }
+        },
+    )
+
+now = datetime.now(timezone.utc)
+ago = lambda minutes: (now - timedelta(minutes=minutes)).isoformat()
+readings = [
+    {"@timestamp": ago(10), "device": "pi-kitchen", "temperature": 21.5},
+    {"@timestamp": ago(10), "device": "pi-garage", "temperature": 4.0},
+    {"@timestamp": ago(5), "device": "pi-kitchen", "temperature": 22.1},
+    {"@timestamp": ago(5), "device": "pi-garage", "temperature": 3.5},
+]
+ok, errors = helpers.bulk(
+    client,
+    ({"_index": "sensors", "_source": doc} for doc in readings),
+    refresh=True,
+)
+print(f"indexed {ok}, errors {errors}")
+
+# Min, max and average per device over the last hour.
+response = client.search(
+    index="sensors",
+    body={
+        "size": 0,
+        "query": {"range": {"@timestamp": {"gte": "now-1h"}}},
+        "aggs": {
+            "per_device": {
+                "terms": {"field": "device"},
+                "aggs": {"stats": {"stats": {"field": "temperature"}}},
+            }
+        },
+    },
+)
+for bucket in response["aggregations"]["per_device"]["buckets"]:
+    stats = bucket["stats"]
+    print(f'{bucket["key"]}: min {stats["min"]} max {stats["max"]} avg {stats["avg"]:.2f}')
+```
+
+```console
+$ .venv/bin/python sensors.py
+talking to OpenSearch 3.10.1
+indexed 4, errors []
+pi-garage: min 3.5 max 4.0 avg 3.75
+pi-kitchen: min 21.5 max 22.1 avg 21.80
+```
+
+`helpers.bulk` sends one `_bulk` request, so the four readings share one fsync of Edgewit's write-ahead log. For a
+steady stream of readings, send them in batches of a few hundred to a few thousand.
+
+## Things to know
+
+- `client.info()` reports the OpenSearch version Edgewit follows (3.10.1); that is what clients use to pick request
+  formats.
+- Writing to an index that does not exist is a `404`, as with OpenSearch's `action.auto_create_index: false`. Create
+  indices first, or ship them as [index definition files](../../guides/index-definitions/).
+- With [auth](../../guides/authentication/) on, pass `http_auth=("edgewit", token)`.

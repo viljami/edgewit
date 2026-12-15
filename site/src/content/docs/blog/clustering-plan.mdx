@@ -1,0 +1,89 @@
+---
+title: 'Clustering Edgewit: the plan, and a question for you'
+description: Edgewit is a single node today. Here is how it could become a cluster, the two shapes we weighed, what we suggest, and what we need to hear from you first.
+date: 2026-12-15
+authors: edgewit
+tags: [roadmap, clustering]
+excerpt: Edgewit is a single node today. Clustering is on the roadmap, and before we build it we want to know which kind of cluster you would actually run.
+---
+
+Edgewit runs as one node with one shard per index. For an edge device or a small service that is the point: nothing
+to coordinate, nothing to split-brain. But "can it scale out?" is the first question many people ask, so clustering
+is on the roadmap. This post is the plan, and a request: tell us which shape you need before we build one.
+
+## Why not now
+
+Clustering is the largest piece of work Edgewit could take on, several times the size of any milestone so far, and
+the riskiest. Its bugs are not slow queries but lost acknowledged writes. We would rather build it for real users
+with real requirements than guess, so it waits for demand. Until then the single node keeps getting faster and
+smaller.
+
+## The step every plan shares
+
+Whatever shape a cluster takes, it starts on one node:
+
+- **Indices with more than one shard**, and an exact reduce: merging top hits across shards, summing totals, and
+  merging aggregations, the way OpenSearch does in its query-then-fetch. This can be built and tested against
+  OpenSearch on a single node, before any networking exists.
+- **A shard handle** that search and writes go through. It is always local today; a cluster adds a remote one.
+- **One cluster view** that `_cluster/health`, `_cat/indices` and `_cat/shards` render from.
+
+These are cheap to add, useful on their own (a multi-core node can search shards in parallel), and needed by every
+option below.
+
+## Two shapes
+
+### A. An OpenSearch-style cluster
+
+Nodes elect a manager, hold a shared cluster state, and replicate every write from a primary shard to its replicas.
+Clients write with `_bulk` to any node, and replicas, `_cluster/health` and `_cat/shards` behave as they expect.
+
+- **For:** the true drop-in. A team can replace an OpenSearch cluster and keep everything else, tools and runbooks
+  included.
+- **Against:** it is most of what makes OpenSearch hard to run: coordination over a Raft-style protocol, shard
+  allocation, replication with sequence numbers and primary terms, peer recovery, and a fault-injection test harness
+  to trust it all. We estimate it at eight to ten milestones. tantivy's immutable segments help (copying segment files
+  is simpler than replaying operations), and Edgewit already has `_seq_no` and a write-ahead log to build on.
+
+### B. Stream-fed nodes behind a search router
+
+Each node reads its shard's partition from a durable stream and indexes it locally. The stream is the source of
+truth, so every node reading the same partition holds the same data, with no replication protocol between them. A
+small, data-less router accepts the OpenSearch API, fans each search out to the nodes, and merges the answers with the
+same reduce as step one.
+
+- **For:** much smaller and safer. A node that falls behind or restarts rereads the stream from its last committed
+  offset. OpenSearch 3.x itself added this model as pull-based ingestion (`ingestion_source`), so it is an OpenSearch
+  API, not an invention. We estimate three to four milestones.
+- **Against:** you need a stream, writes go to the stream rather than to `_bulk` on a node, and copies are eventually
+  consistent with each other.
+
+## What we suggest
+
+1. **Multi-shard indices with an exact reduce** on one node (about one milestone).
+2. **The search router** over several nodes (one to one and a half milestones). Fed by a [sidecar](#and-ingestion)
+   per node, this is already a working cluster for search-heavy, append-mostly data such as logs and metrics.
+3. **Then choose how copies stay in sync**, stream-fed replicas (B) or OpenSearch-style replication (A), based on
+   what the people running Edgewit tell us.
+
+Steps 1 and 2 are the same under either choice, so nothing is thrown away whichever way step 3 goes.
+
+## And ingestion
+
+Separately from clustering, we decided how data streams into Edgewit: through sidecars that read a stream, transform
+each message, and push documents with `_bulk`. A sidecar commits its stream offset only after `_bulk` returns (which
+is after Edgewit's fsync) and uses a stable `_id`, so retries never duplicate a document. Existing tools such as
+Vector already work this way. Our first planned connector is a small sidecar for [Apache Iggy](https://iggy.apache.org/),
+with room for custom per-message transforms, WebAssembly later among them.
+
+## Tell us
+
+Please answer in [GitHub Discussions](https://github.com/viljami/edgewit/discussions), even with one line:
+
+- **Would you run more than one node?** For capacity, for availability, or both?
+- **How do writes reach your search engine today?** `_bulk` from a shipper, a client library, or a stream such as
+  Kafka or Iggy?
+- **Do you need to replace an existing OpenSearch cluster as is**, or is a new deployment where a stream is fine?
+- **How much data, and on what hardware?**
+
+The answers decide whether step 3 is A or B, and when step 1 starts.

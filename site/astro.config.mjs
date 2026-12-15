@@ -1,0 +1,84 @@
+// @ts-check
+import starlight from '@astrojs/starlight';
+import { defineConfig } from 'astro/config';
+import starlightBlog from 'starlight-blog';
+import starlightOpenAPI, { openAPISidebarGroups } from 'starlight-openapi';
+
+// The GitHub Pages address. A project site lives under /<repository>/.
+const site = 'https://viljami.github.io';
+const base = '/edgewit';
+const repository = 'https://github.com/viljami/edgewit';
+
+export default defineConfig({
+	site,
+	base,
+	integrations: [
+		starlight({
+			title: 'Edgewit',
+			description:
+				'A small, durable, OpenSearch-compatible search and analytics server for private networks and edge devices.',
+			logo: { src: './src/assets/logo.svg', replacesTitle: false },
+			favicon: '/favicon.svg',
+			social: [
+				{ icon: 'github', label: 'GitHub', href: repository },
+				{ icon: 'comment-alt', label: 'Discussions', href: `${repository}/discussions` },
+			],
+			editLink: { baseUrl: `${repository}/edit/main/site/` },
+			lastUpdated: true,
+			customCss: ['./src/styles/custom.css'],
+			plugins: [
+				starlightBlog({
+					title: 'Blog',
+					postCount: 10,
+					recentPostCount: 8,
+					authors: {
+						edgewit: { name: 'The Edgewit team', url: repository },
+					},
+				}),
+				starlightOpenAPI([
+					{
+						base: 'api',
+						schema: './openapi/edgewit.site.json',
+						sidebar: { label: 'API reference', collapsed: true, operations: { badges: true } },
+					},
+				]),
+			],
+			sidebar: [
+				{
+					label: 'Getting started',
+					items: [
+						{ label: 'What is Edgewit?', slug: 'getting-started/introduction' },
+						{ label: 'Quick start', slug: 'getting-started/quick-start' },
+						{ label: 'Installation', slug: 'getting-started/installation' },
+					],
+				},
+				{
+					label: 'Guides',
+					items: [
+						{ label: 'Configuration', slug: 'guides/configuration' },
+						{ label: 'Authentication', slug: 'guides/authentication' },
+						{ label: 'Index definition files', slug: 'guides/index-definitions' },
+						{ label: 'Using OpenSearch clients and tools', slug: 'guides/clients' },
+						{ label: 'Examples', link: '/blog/tags/example/' },
+					],
+				},
+				{
+					label: 'Reference',
+					items: [
+						{ label: 'OpenSearch compatibility', slug: 'reference/compatibility' },
+						{ label: 'Durability', slug: 'reference/durability' },
+						{ label: 'Benchmarks', slug: 'reference/benchmarks' },
+					],
+				},
+				...openAPISidebarGroups,
+				{
+					label: 'Project',
+					items: [
+						{ label: 'Roadmap', slug: 'project/roadmap' },
+						{ label: 'Contributing and discussion', slug: 'project/contributing' },
+					],
+				},
+			],
+		}),
+	],
+});

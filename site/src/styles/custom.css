@@ -1,0 +1,41 @@
+:root {
+	--sl-color-accent-low: #0b2e2a;
+	--sl-color-accent: #0f8a7d;
+	--sl-color-accent-high: #a7ece2;
+}
+:root[data-theme='light'] {
+	--sl-color-accent-low: #c9f2ec;
+	--sl-color-accent: #0c7468;
+	--sl-color-accent-high: #063d37;
+}
+
+.bench-table td.num,
+.bench-table th.num {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+.bench-table .faster {
+	color: var(--sl-color-green-high);
+	font-weight: 600;
+}
+.bench-table .slower {
+	color: var(--sl-color-orange-high);
+}
+.bench-source {
+	font-size: var(--sl-text-sm);
+	color: var(--sl-color-gray-3);
+}
+.bench-scroll {
+	overflow-x: auto;
+}
+.bench-table .search-name {
+	white-space: nowrap;
+}
+.bench-table .search-kind {
+	display: block;
+	font-size: var(--sl-text-xs);
+	color: var(--sl-color-gray-3);
+}
+.bench-table td.num {
+	white-space: nowrap;
+}
