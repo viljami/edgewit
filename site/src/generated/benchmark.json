@@ -1,177 +1,177 @@
 {
 	"generated_by": "site/scripts/bench-to-json.mjs",
 	"latest": {
-		"source": "bench/compare/results/2026-12-15-shared-count.md",
-		"title": "Shared count, range blocks and sibling metrics",
+		"source": "bench/compare/results/2026-12-15-phrase-wildcard.md",
+		"title": "Phrase and wildcard",
 		"date": "2026-12-15",
 		"version": null,
 		"searches": [
 			{
 				"search": "match-all",
-				"edgewit_p50": 0.43,
-				"edgewit_p90": 0.48,
-				"opensearch_p50": 1.35,
-				"opensearch_p90": 1.45,
+				"edgewit_p50": 0.52,
+				"edgewit_p90": 0.68,
+				"opensearch_p50": 1.52,
+				"opensearch_p90": 1.96,
 				"totals_agree": true
 			},
 			{
 				"search": "term",
-				"edgewit_p50": 0.5,
-				"edgewit_p90": 0.66,
-				"opensearch_p50": 1.34,
-				"opensearch_p90": 1.61,
-				"totals_agree": true
-			},
-			{
-				"search": "multi-term-filter",
-				"edgewit_p50": 1.91,
-				"edgewit_p90": 2.63,
-				"opensearch_p50": 1.43,
-				"opensearch_p90": 1.58,
-				"totals_agree": true
-			},
-			{
-				"search": "range",
-				"edgewit_p50": 0.78,
-				"edgewit_p90": 1.2,
-				"opensearch_p50": 1.24,
-				"opensearch_p90": 1.43,
-				"totals_agree": true
-			},
-			{
-				"search": "200s-in-range",
-				"edgewit_p50": 1.5,
-				"edgewit_p90": 1.6,
-				"opensearch_p50": 1.99,
-				"opensearch_p90": 2.3,
-				"totals_agree": true
-			},
-			{
-				"search": "400s-in-range",
-				"edgewit_p50": 4.18,
-				"edgewit_p90": 4.42,
-				"opensearch_p50": 1.14,
+				"edgewit_p50": 0.61,
+				"edgewit_p90": 0.76,
+				"opensearch_p50": 1.47,
 				"opensearch_p90": 1.74,
 				"totals_agree": true
 			},
 			{
+				"search": "multi-term-filter",
+				"edgewit_p50": 2.27,
+				"edgewit_p90": 3,
+				"opensearch_p50": 1.53,
+				"opensearch_p90": 1.7,
+				"totals_agree": true
+			},
+			{
+				"search": "range",
+				"edgewit_p50": 1.21,
+				"edgewit_p90": 1.52,
+				"opensearch_p50": 1.56,
+				"opensearch_p90": 1.83,
+				"totals_agree": true
+			},
+			{
+				"search": "200s-in-range",
+				"edgewit_p50": 2.4,
+				"edgewit_p90": 2.62,
+				"opensearch_p50": 2.86,
+				"opensearch_p90": 3.07,
+				"totals_agree": true
+			},
+			{
+				"search": "400s-in-range",
+				"edgewit_p50": 4.49,
+				"edgewit_p90": 5.27,
+				"opensearch_p50": 1.53,
+				"opensearch_p90": 1.73,
+				"totals_agree": true
+			},
+			{
 				"search": "hourly-agg",
-				"edgewit_p50": 3.79,
-				"edgewit_p90": 6,
-				"opensearch_p50": 1.5,
-				"opensearch_p90": 1.61,
+				"edgewit_p50": 3.83,
+				"edgewit_p90": 6.41,
+				"opensearch_p50": 1.93,
+				"opensearch_p90": 2.25,
 				"totals_agree": true
 			},
 			{
 				"search": "hourly-agg-with-filter-and-metrics",
-				"edgewit_p50": 42.01,
+				"edgewit_p50": 43.57,
 				"edgewit_p90": 46.75,
-				"opensearch_p50": 82.18,
-				"opensearch_p90": 89.93,
+				"opensearch_p50": 123.89,
+				"opensearch_p90": 153.83,
 				"totals_agree": true
 			},
 			{
 				"search": "status-terms-agg",
-				"edgewit_p50": 20.8,
-				"edgewit_p90": 23.6,
-				"opensearch_p50": 31.27,
-				"opensearch_p90": 31.99,
+				"edgewit_p50": 20.3,
+				"edgewit_p90": 23.02,
+				"opensearch_p50": 49.04,
+				"opensearch_p90": 54.81,
 				"totals_agree": true
 			},
 			{
 				"search": "desc-sort-size",
-				"edgewit_p50": 3.69,
-				"edgewit_p90": 4.56,
-				"opensearch_p50": 1.13,
-				"opensearch_p90": 1.27,
+				"edgewit_p50": 3.5,
+				"edgewit_p90": 3.68,
+				"opensearch_p50": 1.56,
+				"opensearch_p90": 1.8,
 				"totals_agree": true
 			},
 			{
 				"search": "asc-sort-size",
-				"edgewit_p50": 1.35,
-				"edgewit_p90": 1.83,
-				"opensearch_p50": 0.81,
-				"opensearch_p90": 0.9,
+				"edgewit_p50": 1.13,
+				"edgewit_p90": 1.23,
+				"opensearch_p50": 1.38,
+				"opensearch_p90": 1.68,
 				"totals_agree": true
 			},
 			{
 				"search": "range-size",
-				"edgewit_p50": 1.82,
-				"edgewit_p90": 1.92,
-				"opensearch_p50": 1.24,
-				"opensearch_p90": 1.4,
+				"edgewit_p50": 1.8,
+				"edgewit_p90": 1.93,
+				"opensearch_p50": 1.65,
+				"opensearch_p90": 1.86,
 				"totals_agree": true
 			},
 			{
 				"search": "desc-sort-timestamp",
-				"edgewit_p50": 1.76,
-				"edgewit_p90": 2,
-				"opensearch_p50": 13.14,
-				"opensearch_p90": 13.82,
+				"edgewit_p50": 1.67,
+				"edgewit_p90": 1.98,
+				"opensearch_p50": 20.54,
+				"opensearch_p90": 21.75,
 				"totals_agree": true
 			},
 			{
 				"search": "asc-sort-timestamp",
 				"edgewit_p50": 1.11,
-				"edgewit_p90": 1.42,
-				"opensearch_p50": 8.19,
-				"opensearch_p90": 8.47,
+				"edgewit_p90": 1.24,
+				"opensearch_p50": 10.38,
+				"opensearch_p90": 12.25,
 				"totals_agree": true
 			},
 			{
 				"search": "match-request",
-				"edgewit_p50": 1.96,
-				"edgewit_p90": 2.28,
-				"opensearch_p50": 1.04,
-				"opensearch_p90": 1.16,
+				"edgewit_p50": 1.79,
+				"edgewit_p90": 1.95,
+				"opensearch_p50": 1.33,
+				"opensearch_p90": 1.55,
 				"totals_agree": true
 			},
 			{
 				"search": "match-request-and",
-				"edgewit_p50": 15.86,
-				"edgewit_p90": 17.11,
-				"opensearch_p50": 9.37,
-				"opensearch_p90": 10.51,
+				"edgewit_p50": 16.59,
+				"edgewit_p90": 17.89,
+				"opensearch_p50": 11.66,
+				"opensearch_p90": 14.63,
 				"totals_agree": true
 			},
 			{
 				"search": "match-phrase-request",
-				"edgewit_p50": 94.15,
-				"edgewit_p90": 100.52,
-				"opensearch_p50": 24.3,
-				"opensearch_p90": 25.93,
+				"edgewit_p50": 23.37,
+				"edgewit_p90": 29.57,
+				"opensearch_p50": 29.95,
+				"opensearch_p90": 37.04,
 				"totals_agree": true
 			},
 			{
 				"search": "multi-match-request",
-				"edgewit_p50": 4.64,
-				"edgewit_p90": 5.85,
-				"opensearch_p50": 1.47,
-				"opensearch_p90": 1.64,
+				"edgewit_p50": 5.29,
+				"edgewit_p90": 8.27,
+				"opensearch_p50": 1.83,
+				"opensearch_p90": 2.17,
 				"totals_agree": true
 			},
 			{
 				"search": "prefix-request",
-				"edgewit_p50": 0.87,
-				"edgewit_p90": 1.11,
-				"opensearch_p50": 1.1,
-				"opensearch_p90": 1.26,
+				"edgewit_p50": 0.92,
+				"edgewit_p90": 1.14,
+				"opensearch_p50": 1.45,
+				"opensearch_p90": 1.79,
 				"totals_agree": true
 			},
 			{
 				"search": "wildcard-request-raw",
-				"edgewit_p50": 71.26,
-				"edgewit_p90": 73.96,
-				"opensearch_p50": 5.89,
-				"opensearch_p90": 6.64,
+				"edgewit_p50": 18.55,
+				"edgewit_p90": 20.3,
+				"opensearch_p50": 6.65,
+				"opensearch_p90": 11.33,
 				"totals_agree": true
 			},
 			{
 				"search": "match-with-sort",
-				"edgewit_p50": 2.19,
-				"edgewit_p90": 2.89,
-				"opensearch_p50": 12.74,
-				"opensearch_p90": 13.79,
+				"edgewit_p50": 2.2,
+				"edgewit_p90": 3.22,
+				"opensearch_p50": 13.89,
+				"opensearch_p90": 17.04,
 				"totals_agree": true
 			}
 		],
@@ -179,53 +179,72 @@
 			{
 				"clients": 1,
 				"server": "edgewit",
-				"requests_per_s": 74.1,
-				"p50_ms": 2.3,
-				"p99_ms": 97.58,
+				"requests_per_s": 117.1,
+				"p50_ms": 2.74,
+				"p99_ms": 51.42,
 				"errors": 0
 			},
 			{
 				"clients": 1,
 				"server": "opensearch",
-				"requests_per_s": 101.2,
-				"p50_ms": 1.84,
-				"p99_ms": 82.73,
+				"requests_per_s": 77.7,
+				"p50_ms": 2.55,
+				"p99_ms": 127.23,
 				"errors": 0
 			},
 			{
 				"clients": 4,
 				"server": "edgewit",
-				"requests_per_s": 152.2,
-				"p50_ms": 4.04,
-				"p99_ms": 189.69,
+				"requests_per_s": 242.3,
+				"p50_ms": 4.48,
+				"p99_ms": 100.87,
 				"errors": 0
 			},
 			{
 				"clients": 4,
 				"server": "opensearch",
-				"requests_per_s": 199.8,
-				"p50_ms": 1.98,
-				"p99_ms": 180.13,
+				"requests_per_s": 151,
+				"p50_ms": 2.91,
+				"p99_ms": 265.08,
 				"errors": 0
 			},
 			{
 				"clients": 16,
 				"server": "edgewit",
-				"requests_per_s": 151.8,
-				"p50_ms": 8.27,
-				"p99_ms": 908.54,
+				"requests_per_s": 249.2,
+				"p50_ms": 9.91,
+				"p99_ms": 492.12,
 				"errors": 0
 			},
 			{
 				"clients": 16,
 				"server": "opensearch",
-				"requests_per_s": 210.4,
-				"p50_ms": 78.26,
-				"p99_ms": 274.46,
+				"requests_per_s": 159.6,
+				"p50_ms": 90.47,
+				"p99_ms": 384.5,
 				"errors": 0
 			}
 		],
-		"ingest": []
+		"ingest": [
+			{
+				"server": "edgewit",
+				"docs": 2708746,
+				"ingest_s": 0,
+				"docs_per_s": null,
+				"rss_after_ingest_mib": 263,
+				"rss_after_searches_mib": 274,
+				"disk_mib": 253
+			},
+			{
+				"server": "opensearch",
+				"docs": 2708746,
+				"ingest_s": 0,
+				"docs_per_s": null,
+				"rss_after_ingest_mib": 1526,
+				"rss_after_searches_mib": 1534,
+				"disk_mib": 177
+			}
+		]
 	},
 	"baseline": {
 		"source": "bench/compare/results/2026-12-13-baseline.md",
@@ -421,6 +440,30 @@
 				"rss_after_ingest_mib": 1473,
 				"rss_after_searches_mib": 1472,
 				"disk_mib": 394
+			}
+		]
+	},
+	"memory": {
+		"source": "bench/compare/results/2026-12-15-phrase-wildcard.md",
+		"version": null,
+		"rows": [
+			{
+				"server": "edgewit",
+				"docs": 2708746,
+				"ingest_s": 0,
+				"docs_per_s": null,
+				"rss_after_ingest_mib": 263,
+				"rss_after_searches_mib": 274,
+				"disk_mib": 253
+			},
+			{
+				"server": "opensearch",
+				"docs": 2708746,
+				"ingest_s": 0,
+				"docs_per_s": null,
+				"rss_after_ingest_mib": 1526,
+				"rss_after_searches_mib": 1534,
+				"disk_mib": 177
 			}
 		]
 	},

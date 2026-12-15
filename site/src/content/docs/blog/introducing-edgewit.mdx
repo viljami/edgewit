@@ -51,16 +51,16 @@ both. Both servers returned the same `hits.total` for every search.
 
 <SpeedChart />
 
-Edgewit leads where logs and metrics dashboards spend their time: sorting by time, and aggregating with filters
-and metrics. Most filters and ranges are within a few milliseconds of OpenSearch either way. The clear gaps are two
-full-text searches, phrases and leading wildcards, which we cover below.
+Edgewit leads where logs and metrics dashboards spend their time: sorting by time, filtered aggregations with
+metrics, and the common term and range filters. It still trails on some numeric ranges and sorts, on multi-field and
+all-words `match` queries, and on leading wildcards, by a few milliseconds each.
 
 <SearchTable />
 
 ### How it got here
 
 The first comparison was humbling: Edgewit answered most searches tens of times slower than OpenSearch. Making it
-work came first. Then eight rounds of profiling and measured changes closed most of the gap. In every run, both servers
+work came first. Then nine rounds of profiling and measured changes closed most of the gap. In every run, both servers
 reported the same `hits.total` for every search. The rounds were:
 
 1. **Streaming scorers.** `bool` walks its clauses side by side, and the hits collector drops a document that cannot
@@ -76,14 +76,24 @@ reported the same `hits.total` for every search. The rounds were:
    early, and a date histogram counts a whole block that falls in one bucket without reading its values.
 8. **Shared counting.** A shard's segments share one count toward `track_total_hits`, and range filters skip or take
    whole blocks by their min/max.
+9. **Phrases and wildcards.** A phrase bounds each candidate's score by its rarest term before reading positions, as
+   Lucene does; wildcard patterns match terms without allocating, and broad ones read the keyword column instead of
+   merging postings.
 
 Each round has its own results file with before and after numbers, linked from the
 [benchmarks page](../../reference/benchmarks/).
 
 ### Throughput
 
-With several clients sending every search in turn, OpenSearch still serves more requests per second. Raising
-Edgewit's throughput under concurrent load is the work in progress now.
+Each client sends every search in turn, so the load mixes cheap and expensive searches the way a busy dashboard does.
+{summary.edgewitAheadAt.length === summary.loadClients.length
+	? `Edgewit served more requests per second than OpenSearch at every load we tried: ${int(summary.edgewitRps)} against ${int(summary.opensearchRps)} at ${summary.maxClients} clients.`
+	: `Edgewit served more requests per second than OpenSearch at ${summary.edgewitAheadAt.length} of ${summary.loadClients.length} loads; at ${summary.maxClients} clients, ${int(summary.edgewitRps)} against ${int(summary.opensearchRps)}.`}{' '}
+Its tail latency is the part to improve: at {summary.maxClients} clients its p99 was {int(summary.edgewitP99)} ms
+against OpenSearch's {int(summary.opensearchP99)}, because the slowest searches wait behind each other.
+
+The machine's speed varies between runs (OpenSearch's own throughput moved by a quarter between two of ours, with the
+same build), so compare the two servers within one run, as every table here does.
 
 <LoadTable />
 
@@ -91,9 +101,9 @@ Edgewit's throughput under concurrent load is the work in progress now.
 
 ## What comes next
 
-- **Phrase and wildcard searches.** We profiled both and wrote down what we would change, in order:
-  [Phrase and wildcard searches: what comes next](../phrase-and-wildcard-next/).
-- **Throughput under load**, as above.
+- **Leading wildcards and tail latency.** Phrase search caught up in round 9; leading wildcards still trail, and the
+  remaining ideas are in [Phrase and wildcard searches: what landed and what comes next](../phrase-and-wildcard-next/).
+  Under heavy load, the slowest searches should stop holding up the rest.
 - **Clustering is on the roadmap**, and we would rather build the one you need than guess. The plan and the open
   questions are in [Clustering Edgewit: the plan, and a question for you](../clustering-plan/).
 - **Streams in through sidecars.** `_bulk` is the ingestion contract, and a first-party sidecar for Apache Iggy is

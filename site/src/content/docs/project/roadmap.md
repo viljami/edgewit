@@ -13,16 +13,16 @@ order of the later items.
   text, tested against OpenSearch 3.10.1 on amd64 and arm64.
 - Durable writes with a write-ahead log, crash recovery and graceful shutdown.
 - Token auth (Bearer and Basic) and index definition files.
-- Seven rounds of performance work, among them columnar aggregations, lazy scorers, block-max skipping for BM25 and block
-  min/max for sorts and histograms. See the [release post](../../blog/introducing-edgewit/).
+- Nine rounds of performance work, among them columnar aggregations, block-max skipping for BM25, block min/max for
+  sorts and histograms, and faster phrases and wildcards. Edgewit now serves more requests per second than OpenSearch
+  in our benchmark. See the [release post](../../blog/introducing-edgewit/).
 
 ## Next
 
-- **Throughput under concurrent load.** One client is close to OpenSearch or ahead of it on most searches; with many
-  clients OpenSearch still serves more requests per second. That is the current work.
-- **Phrase and wildcard searches.** The two searches where Edgewit is furthest behind. The ideas are written up in
-  [Phrase and wildcard searches: what comes next](../../blog/phrase-and-wildcard-next/); implementing them is
-  scheduled after the throughput work.
+- **Tail latency under load.** Edgewit's throughput is ahead, but its p99 with many clients is higher than
+  OpenSearch's: the slowest searches hold up the rest.
+- **Leading wildcards.** The search where Edgewit is furthest behind. The remaining ideas, such as a reversed or n-gram
+  term index, are in [Phrase and wildcard searches](../../blog/phrase-and-wildcard-next/).
 - **Streams in through sidecars.** `_bulk` becomes the documented ingestion contract for sidecars: commit the stream
   offset only after `_bulk` returns, use a stable `_id` so retries are harmless. A first-party sidecar for
   [Apache Iggy](https://iggy.apache.org/) is the first planned connector.

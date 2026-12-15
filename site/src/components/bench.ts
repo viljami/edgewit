@@ -10,6 +10,7 @@ export const sourceUrl = (path: string) => `${repository}/blob/main/${path}`;
 export const latest = data.latest;
 export const baseline = data.baseline;
 export const ingest = data.ingest;
+export const memory = data.memory;
 
 /** What each benchmark search does, for readers who do not know http_logs. */
 export const SEARCH_KIND: Record<string, string> = {
@@ -97,6 +98,7 @@ const load = (clients: number, server: string) =>
 	latest.load.find((row) => row.clients === clients && row.server === server);
 const maxClients = Math.max(...latest.load.map((row) => row.clients));
 const ingestRow = (server: string) => ingest.rows.find((row) => row.server === server);
+const memoryRow = (server: string) => memory.rows.find((row) => row.server === server);
 
 /** The aggregate numbers the release post quotes. */
 export const summary = {
@@ -112,13 +114,20 @@ export const summary = {
 	maxClients,
 	edgewitRps: load(maxClients, 'edgewit')?.requests_per_s ?? null,
 	opensearchRps: load(maxClients, 'opensearch')?.requests_per_s ?? null,
-	edgewitRss: ingestRow('edgewit')?.rss_after_searches_mib ?? null,
-	opensearchRss: ingestRow('opensearch')?.rss_after_searches_mib ?? null,
-	edgewitDisk: ingestRow('edgewit')?.disk_mib ?? null,
-	opensearchDisk: ingestRow('opensearch')?.disk_mib ?? null,
+	edgewitP99: load(maxClients, 'edgewit')?.p99_ms ?? null,
+	opensearchP99: load(maxClients, 'opensearch')?.p99_ms ?? null,
+	/** Client counts at which Edgewit served more requests per second than OpenSearch. */
+	edgewitAheadAt: [...new Set(latest.load.map((row) => row.clients))].filter(
+		(n) => (load(n, 'edgewit')?.requests_per_s ?? 0) > (load(n, 'opensearch')?.requests_per_s ?? 0),
+	),
+	loadClients: [...new Set(latest.load.map((row) => row.clients))],
+	edgewitRss: memoryRow('edgewit')?.rss_after_searches_mib ?? null,
+	opensearchRss: memoryRow('opensearch')?.rss_after_searches_mib ?? null,
+	edgewitDisk: memoryRow('edgewit')?.disk_mib ?? null,
+	opensearchDisk: memoryRow('opensearch')?.disk_mib ?? null,
 	edgewitDocsPerS: ingestRow('edgewit')?.docs_per_s ?? null,
 	opensearchDocsPerS: ingestRow('opensearch')?.docs_per_s ?? null,
-	docs: ingestRow('edgewit')?.docs ?? null,
+	docs: memoryRow('edgewit')?.docs ?? null,
 };
 
 /** A ratio as the words a reader expects: "1.3× slower", "2.0× faster". */
