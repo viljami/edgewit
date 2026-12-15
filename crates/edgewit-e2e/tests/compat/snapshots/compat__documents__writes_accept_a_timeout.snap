@@ -1,0 +1,113 @@
+---
+source: crates/edgewit-e2e/tests/compat/documents.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1?timeout=30s {\"title\":\"a\"}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/2",
+    "request": "PUT /{index}/_create/2?timeout=1m {\"title\":\"b\"}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 2,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1?timeout=500ms {\"doc\":{\"n\":1}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 3,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 2,
+      "result": "deleted"
+    },
+    "location": null,
+    "request": "DELETE /{index}/_doc/2?timeout=1m",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse setting [timeout] with value [soon] as a time value: unit is missing or unrecognized",
+        "root_cause": [
+          {
+            "reason": "failed to parse setting [timeout] with value [soon] as a time value: unit is missing or unrecognized",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/3?timeout=soon {\"title\":\"c\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_source": {
+        "n": 1,
+        "title": "a"
+      },
+      "_version": 2,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1",
+    "status": 200
+  }
+]

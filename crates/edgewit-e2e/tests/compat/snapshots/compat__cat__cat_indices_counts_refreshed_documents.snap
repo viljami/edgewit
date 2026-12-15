@@ -1,0 +1,83 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat.rs
+expression: snapshot
+---
+[
+  {
+    "body": [
+      {
+        "docs.count": "0"
+      }
+    ],
+    "location": null,
+    "request": "GET /_cat/indices/{index}?format=json&h=docs.count",
+    "status": 200
+  },
+  {
+    "body": [
+      {
+        "docs.count": "4"
+      }
+    ],
+    "location": null,
+    "request": "GET /_cat/indices/{index}?format=json&h=docs.count",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "5",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 4,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/5",
+    "request": "PUT /{index}/_doc/5 {\"title\":\"e\"}",
+    "status": 201
+  },
+  {
+    "body": [
+      {
+        "docs.count": "4"
+      }
+    ],
+    "location": null,
+    "request": "GET /_cat/indices/{index}?format=json&h=docs.count",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 5,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 2,
+      "forced_refresh": true,
+      "result": "deleted"
+    },
+    "location": null,
+    "request": "DELETE /{index}/_doc/1?refresh=true",
+    "status": 200
+  },
+  {
+    "body": [
+      {
+        "docs.count": "4"
+      }
+    ],
+    "location": null,
+    "request": "GET /_cat/indices/{index}?format=json&h=docs.count",
+    "status": 200
+  }
+]
