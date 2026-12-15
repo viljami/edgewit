@@ -8,7 +8,7 @@ use axum::{
     http::{Uri, header::CONTENT_TYPE},
     response::{IntoResponse, Response},
 };
-use edgewit_core::catalog::{Catalog, IndexMeta};
+use edgewit_core::{catalog::IndexMeta, engine::Engine};
 use serde_json::{Map, Value};
 
 use crate::{error::OpenSearchError, indices::blocking, params, render};
@@ -40,11 +40,11 @@ const COLUMNS: [&str; 10] = [
     responses((status = 200, description = "Every index, as a text table or a JSON array (`?format=json`)."))
 )]
 pub async fn all(
-    State(catalog): State<Arc<Catalog>>,
+    State(engine): State<Arc<Engine>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    indices(catalog, "_all".to_owned(), &uri, &query).await
+    indices(engine, "_all".to_owned(), &uri, &query).await
 }
 
 /// Handles `GET /_cat/indices/{index}`: the indices a multi-target expression resolves to.
@@ -62,12 +62,12 @@ pub async fn all(
     )
 )]
 pub async fn some(
-    State(catalog): State<Arc<Catalog>>,
+    State(engine): State<Arc<Engine>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    indices(catalog, index, &uri, &query).await
+    indices(engine, index, &uri, &query).await
 }
 
 /// How the answer is rendered.
@@ -76,8 +76,14 @@ enum Format {
     Json { pretty: bool },
 }
 
+/// An index and how many documents its last refresh made searchable.
+struct Row {
+    meta: IndexMeta,
+    docs: u64,
+}
+
 async fn indices(
-    catalog: Arc<Catalog>,
+    engine: Arc<Engine>,
     expr: String,
     uri: &Uri,
     query: &[(String, String)],
@@ -85,22 +91,37 @@ async fn indices(
     params::check(uri, query, PARAMS)?;
     let format = format(query)?;
     let columns = columns(params::last(query, "h"))?;
-    let indices = blocking(move || {
-        let names = catalog.resolve(&expr)?;
-        Ok(names
-            .iter()
-            .filter_map(|name| catalog.get(name))
-            .collect::<Vec<_>>())
-    })
-    .await?;
+    let indices = blocking(move || rows(&engine, &expr)).await?;
     let rows: Vec<Vec<String>> = indices
         .iter()
-        .map(|meta| columns.iter().map(|column| cell(meta, column)).collect())
+        .map(|row| columns.iter().map(|column| cell(row, column)).collect())
         .collect();
     Ok(match format {
         Format::Json { pretty } => render::json(&json_rows(&columns, &rows), pretty),
         Format::Text { header } => text(&columns, &rows, header),
     })
+}
+
+/// The indices `expr` resolves to, with their searchable document counts. While recovery replays the shards, the
+/// catalog alone answers and every count is zero.
+fn rows(engine: &Engine, expr: &str) -> Result<Vec<Row>, edgewit_core::error::IndexError> {
+    if !engine.is_recovered() {
+        let catalog = engine.catalog();
+        return Ok(catalog
+            .resolve(expr)?
+            .iter()
+            .filter_map(|name| catalog.get(name))
+            .map(|meta| Row { meta, docs: 0 })
+            .collect());
+    }
+    Ok(engine
+        .targets(expr)?
+        .into_iter()
+        .map(|(meta, shard)| Row {
+            meta,
+            docs: shard.searcher().num_docs(),
+        })
+        .collect())
 }
 
 fn format(query: &[(String, String)]) -> Result<Format, Response> {
@@ -138,8 +159,8 @@ fn columns(selected: Option<&str>) -> Result<Vec<&'static str>, OpenSearchError>
         .collect()
 }
 
-/// One cell. Every index has one green, open primary; documents and sizes stay zero until M3.
-fn cell(meta: &IndexMeta, column: &str) -> String {
+/// One cell. Every index has one green, open primary; deleted documents and sizes stay zero.
+fn cell(Row { meta, docs }: &Row, column: &str) -> String {
     match column {
         "health" => "green".to_owned(),
         "status" => "open".to_owned(),
@@ -147,6 +168,7 @@ fn cell(meta: &IndexMeta, column: &str) -> String {
         "uuid" => meta.uuid.clone(),
         "pri" => "1".to_owned(),
         "rep" => meta.settings.number_of_replicas.to_string(),
+        "docs.count" => docs.to_string(),
         "store.size" | "pri.store.size" => "0b".to_owned(),
         _ => "0".to_owned(),
     }

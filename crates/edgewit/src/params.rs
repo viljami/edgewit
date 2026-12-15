@@ -35,6 +35,52 @@ pub fn boolean(params: &[(String, String)], name: &str) -> Result<Option<bool>, 
         .transpose()
 }
 
+/// `TimeValue` units, in the order OpenSearch tries them, so `ms` is not read as `s`.
+const TIME_UNITS: &[&str] = &["nanos", "micros", "ms", "s", "m", "h", "d"];
+
+/// Checks the last `name` as OpenSearch's `TimeValue.parseTimeValue` does: `-1`, `0`, or a whole number of at least
+/// `-1` with a unit, like `5s` or `100ms`, case-insensitive. The value itself is not used: one node waits for nothing.
+///
+/// # Errors
+///
+/// A 400 with OpenSearch's message when the value is not a time value.
+pub fn time_value(params: &[(String, String)], name: &str) -> Result<(), OpenSearchError> {
+    let Some(value) = last(params, name) else {
+        return Ok(());
+    };
+    let normalized = value.to_ascii_lowercase();
+    let normalized = normalized.trim();
+    let setting =
+        || format!("failed to parse setting [{name}] with value [{value}] as a time value");
+    let Some(number) = TIME_UNITS
+        .iter()
+        .find_map(|unit| normalized.strip_suffix(unit))
+    else {
+        return if normalized == "-1" || normalized == "0" {
+            Ok(())
+        } else {
+            Err(OpenSearchError::illegal_argument(format!(
+                "{}: unit is missing or unrecognized",
+                setting()
+            )))
+        };
+    };
+    let number = number.trim();
+    match number.parse::<i64>() {
+        Ok(count) if count < -1 => Err(OpenSearchError::illegal_argument(format!(
+            "{}: negative durations are not supported",
+            setting()
+        ))),
+        Ok(_) => Ok(()),
+        Err(_) if number.parse::<f64>().is_ok() => Err(OpenSearchError::illegal_argument(format!(
+            "failed to parse [{value}], fractional time values are not supported"
+        ))),
+        Err(_) => Err(OpenSearchError::illegal_argument(format!(
+            "failed to parse [{value}]"
+        ))),
+    }
+}
+
 /// Rejects any parameter that is neither global nor in `allowed`, with OpenSearch's wording.
 ///
 /// # Errors

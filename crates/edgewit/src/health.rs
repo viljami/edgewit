@@ -23,9 +23,6 @@ const ALLOWED: &[&str] = &[
     "cluster_manager_timeout",
 ];
 
-/// `TimeValue` units, longest suffix first so `ms` is not read as `s`.
-const TIME_UNITS: &[&str] = &["nanos", "micros", "ms", "s", "m", "h", "d"];
-
 /// Handles `GET /_cluster/health`. The single node is green once recovery has ended and red before (spec §3 D3),
 /// and `wait_for_status` returns at once. The shard counts come from the catalog: one primary per index, active
 /// once recovered.
@@ -90,13 +87,8 @@ fn validate(query: &[(String, String)]) -> Result<(), OpenSearchError> {
             "unknown cluster health status [{status}]"
         )));
     }
-    for name in ["timeout", "cluster_manager_timeout"] {
-        if let Some(value) = invalid(name, is_time_value) {
-            return Err(OpenSearchError::illegal_argument(format!(
-                "failed to parse setting [{name}] with value [{value}] as a time value: unit is missing or unrecognized"
-            )));
-        }
-    }
+    params::time_value(query, "timeout")?;
+    params::time_value(query, "cluster_manager_timeout")?;
     params::boolean(query, "local")?;
     if let Some(level) = invalid("level", |level| level == "cluster") {
         return Err(OpenSearchError::illegal_argument(format!(
@@ -104,16 +96,4 @@ fn validate(query: &[(String, String)]) -> Result<(), OpenSearchError> {
         )));
     }
     Ok(())
-}
-
-/// Whether `value` is an OpenSearch `TimeValue`: `-1`, `0`, or a whole number with a unit, like `5s` or `100ms`.
-fn is_time_value(value: &str) -> bool {
-    let value = value.trim().to_ascii_lowercase();
-    value == "-1"
-        || value == "0"
-        || TIME_UNITS.iter().any(|unit| {
-            value
-                .strip_suffix(unit)
-                .is_some_and(|number| number.trim().parse::<u64>().is_ok())
-        })
 }

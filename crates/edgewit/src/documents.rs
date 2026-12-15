@@ -28,7 +28,7 @@ use crate::{
 };
 
 /// The parameters of every write besides the global ones.
-pub(crate) const WRITE_PARAMS: &[&str] = &["refresh"];
+pub(crate) const WRITE_PARAMS: &[&str] = &["refresh", "timeout"];
 
 /// What a write asks for after it is acknowledged (spec §3 D6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,8 +41,10 @@ pub(crate) enum Refresh {
 }
 
 impl Refresh {
-    /// The last `refresh` parameter, with OpenSearch's error for any other value.
+    /// The last `refresh` parameter, with OpenSearch's error for any other value. Also checks `timeout`, which
+    /// every write accepts and a single node never waits for.
     pub(crate) fn parse(query: &[(String, String)]) -> Result<Self, OpenSearchError> {
+        params::time_value(query, "timeout")?;
         match params::last(query, "refresh") {
             None | Some("false") => Ok(Self::No),
             Some("" | "true") => Ok(Self::Yes),
