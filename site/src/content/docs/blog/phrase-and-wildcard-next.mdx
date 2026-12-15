@@ -1,40 +1,43 @@
 ---
-title: 'Phrase and wildcard searches: what comes next'
-description: The two benchmark searches where Edgewit is still behind OpenSearch, what the profiles show, and the changes we plan, in order.
+title: 'Phrase and wildcard searches: what landed and what comes next'
+description: Phrase and leading-wildcard searches were Edgewit's two biggest gaps against OpenSearch. What the profiles showed, what we changed, and what is left.
 date: 2026-12-15
 authors: edgewit
 tags: [performance, roadmap]
-excerpt: Phrase and leading-wildcard searches are the two places where Edgewit is still clearly slower than OpenSearch. Here is what the profiles show and what we plan to change.
+excerpt: Phrase and leading-wildcard searches were Edgewit's two biggest gaps against OpenSearch. Phrases are now faster than OpenSearch; leading wildcards still trail. What we changed, and what is left.
 ---
 
-import { latest, ms } from '../../../components/bench';
+import { latest, ms, versus } from '../../../components/bench';
 
 export const row = (name) => latest.searches.find((s) => s.search === name);
 export const phrase = row('match-phrase-request');
 export const wildcard = row('wildcard-request-raw');
 
-Of the searches in our [benchmark](../../reference/benchmarks/), two stand out: a phrase and a leading wildcard.
-Everything else is close to OpenSearch or ahead of it. We profiled both and wrote down what we would change. We have
-not built these changes yet: the current work is throughput under concurrent load, and these come after it.
+Phrase and leading-wildcard searches were the two places where Edgewit was furthest behind OpenSearch in our
+[benchmark](../../reference/benchmarks/), and together they cost most of its CPU under load. We profiled both, wrote
+down what we would change, and then built the cheapest, exact changes first. Today:
 
-| search | body | Edgewit p50 ms | OpenSearch p50 ms |
-|---|---|---:|---:|
-| `match-phrase-request` | `{"match_phrase": {"request": "english images"}}` | {ms(phrase.edgewit_p50)} | {ms(phrase.opensearch_p50)} |
-| `wildcard-request-raw` | `{"wildcard": {"request.raw": "*.gif HTTP/1.0"}}` | {ms(wildcard.edgewit_p50)} | {ms(wildcard.opensearch_p50)} |
+| search | body | Edgewit p50 ms | OpenSearch p50 ms | Edgewit |
+|---|---|---:|---:|---|
+| `match-phrase-request` | `{"match_phrase": {"request": "english images"}}` | {ms(phrase.edgewit_p50)} | {ms(phrase.opensearch_p50)} | {versus(phrase.opensearch_p50 / phrase.edgewit_p50)} |
+| `wildcard-request-raw` | `{"wildcard": {"request.raw": "*.gif HTTP/1.0"}}` | {ms(wildcard.edgewit_p50)} | {ms(wildcard.opensearch_p50)} | {versus(wildcard.opensearch_p50 / wildcard.edgewit_p50)} |
+
+Below is the plan as we wrote it, with what has landed marked. Before these changes, Edgewit took 114 ms on the phrase
+and 92 ms on the wildcard, against OpenSearch's 31 and 8 in the same run.
 
 ## Phrases
 
-A phrase search checks word positions in every document that has both words, and today it allocates fresh buffers
-for each one. "english images" matches 543,710 documents, and the search scores every one of them to find the best
-10. A native profile puts 28% of the time in decoding positions, about 35% in allocating and freeing memory, and 16%
+A phrase search checks word positions in every document that has both words, and it used to allocate fresh
+buffers for each one. "english images" matches 543,710 documents, and the search scored every one of them to find the best
+10. A native profile put 28% of the time in decoding positions, about 35% in allocating and freeing memory, and 16%
 in leapfrogging between the two words.
 
-| # | Idea | Expected gain | Effort |
-|---|---|---|---|
-| 1 | Reuse position buffers across documents | 25 to 35% | small |
-| 2 | Block-max skipping for phrases | 5 to 10× on common words | medium |
-| 3 | Check positions last | 10 to 20% | small |
-| 4 | Two-word shingles at index time (OpenSearch's `index_phrases`) | 10× or more for two-word phrases | large |
+| # | Idea | Expected gain | Effort | Status |
+|---|---|---|---|---|
+| 1 | Reuse position buffers across documents | 25 to 35% | small | **landed** |
+| 2 | Block-max skipping for phrases | 5 to 10× on common words | medium | **landed** as a bound per document |
+| 3 | Check positions last | 10 to 20% | small | **landed** |
+| 4 | Two-word shingles at index time (OpenSearch's `index_phrases`) | 10× or more for two-word phrases | large | not needed for now |
 
 - **Block-max skipping** builds on the score bounds Edgewit already keeps for `match`. A phrase occurs at most as
   often as its rarest word, so the smaller of the two words' block bounds also bounds the phrase's score. Once enough
@@ -45,22 +48,25 @@ in leapfrogging between the two words.
 - **Shingles** turn a two-word phrase into one term lookup with no positions at all, at the cost of a larger index
   and a mapping option that has to match OpenSearch's.
 
-Ideas 1 to 3 change no stored data and keep scores exact, so they come first.
+Ideas 1 to 3 change no stored data and keep scores exact, so they came first. What landed bounds each candidate
+document's phrase score by its least frequent term there and the document's length, as Lucene's
+`ExactPhraseMatcher` does, and reads positions only where that bound can still make the page. A native profile went
+from 96 to 34 ms, and in Docker the phrase search is now faster than OpenSearch's.
 
 ## Wildcards
 
-The wildcard search tests every term of `request.raw` with a general matcher, then decodes the postings of every
+The wildcard search tested every term of `request.raw` with a general matcher, then decoded the postings of every
 matching term into a bit set. `*.gif HTTP/1.0` matches 1,628,068 documents, but with the default
 `track_total_hits` of 10,000 and a constant score, only the first 10,001 matches are ever needed. A native profile
-puts 53% of the time in the term scan and filling the bit set, and about 35% in allocation: the matcher allocates
-two vectors per pattern character for every term it tests.
+put 53% of the time in the term scan and filling the bit set, and about 35% in allocation: the matcher allocated
+two vectors per pattern character for every term it tested.
 
-| # | Idea | Expected gain | Effort |
-|---|---|---|---|
-| 1 | Compile the pattern once into a byte automaton (or a plain suffix or substring search for `*literal` and `*literal*`) | 3 to 5× on the term scan | small |
-| 2 | Match through the keyword column instead of postings, and stop after 10,001 matches | 5 to 10× for broad patterns | medium |
-| 3 | Pick postings or the column by expected cost | keeps narrow patterns fast | small, after 2 |
-| 4 | A reversed or n-gram term index for leading wildcards (OpenSearch's `wildcard` field type) | 10× or more on the term scan | large |
+| # | Idea | Expected gain | Effort | Status |
+|---|---|---|---|---|
+| 1 | Match terms without allocating, with fast paths for `literal`, `*literal` and `*literal*` | 3 to 5× on the term scan | small | **landed** |
+| 2 | Match through the keyword column instead of postings | 5 to 10× for broad patterns | medium | **landed** |
+| 3 | Pick postings or the column by expected cost | keeps narrow patterns fast | small, after 2 | **landed**: the column for patterns covering more than a sixteenth of a segment |
+| 4 | A reversed or n-gram term index for leading wildcards (OpenSearch's `wildcard` field type) | 10× or more on the term scan | large | next, if the gap matters to users |
 
 - **The column walk** marks the matching term ordinals once, then walks documents in order, checking each one's
   ordinal, and stops when it has the 10 hits and 10,001 matches. It is the lazy column scan Edgewit already uses for
@@ -70,16 +76,15 @@ two vectors per pattern character for every term it tests.
 - OpenSearch's speed here most likely comes from the same early stop on a constant score that idea 2 adds. We have not
   ruled out that its node query cache helps too, because the benchmark repeats one body 50 times.
 
-## The order
+## What is left
 
-1. Wildcard ideas 1 and 2: the automaton, then the column walk with an early stop. This is the biggest gap, and it
-   stores nothing new.
-2. Phrase ideas 1 and 3: reused buffers, and positions read last.
-3. Phrase idea 2: block-max skipping for phrases.
-4. Index-time options (shingles, a reversed or n-gram index) only if 1 to 3 still leave a gap. They change the index
-   format and need mapping options that match OpenSearch's.
+A native profile of the wildcard went from 80 to 20 ms, but OpenSearch is still faster on it. What remains:
 
-Each step will be measured the way the earlier rounds were: a native A/B against the previous build, a check that
+1. **A reversed or n-gram term index** for leading wildcards (idea 4). It changes the index format and needs a
+   mapping option that matches OpenSearch's, so we will build it when users tell us leading wildcards matter to them.
+2. **Shingles for phrases** (phrase idea 4), only if a real workload needs phrases faster than they are now.
+
+Each step is measured the way the earlier rounds were: a native A/B against the previous build, a check that
 hits and totals stay identical, compatibility tests recorded from OpenSearch (phrases with slop, wildcard patterns
 with `?`, `*`, escapes and `case_insensitive`), and a Docker comparison published in
 [`bench/compare/results`](https://github.com/viljami/edgewit/tree/main/bench/compare/results).

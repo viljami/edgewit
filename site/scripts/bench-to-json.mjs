@@ -49,7 +49,11 @@ function tablesUnder(markdown, heading) {
 	return tables.map((table) => table.rows);
 }
 
-const number = (value) => (value === undefined ? null : Number(String(value).replace(/[^0-9.]/g, '')));
+/** A table cell as a number; null when the cell is missing or holds no number (such as "–"). */
+function number(value) {
+	const digits = value === undefined ? '' : String(value).replace(/[^0-9.]/g, '');
+	return digits === '' ? null : Number(digits);
+}
 
 function parse(path) {
 	const markdown = readFileSync(join(repoDir, path), 'utf8');
@@ -90,15 +94,19 @@ function parse(path) {
 const [latestArg, baselineArg] = process.argv.slice(2);
 const latest = parse(latestArg ?? linkedFrom('The latest is'));
 const baseline = parse(baselineArg ?? linkedFrom('\\*\\*Baseline:\\*\\*'));
-// Ingest runs are rare (later rounds search the indices already loaded), so the newest run that has an ingest table
-// supplies the ingest and memory numbers.
-const ingestFrom = latest.ingest.length > 0 ? latest : baseline;
+// Memory and disk come from the newest run that measured them. Ingest speed needs a run that loaded the corpus:
+// later rounds search the indices already loaded (`--skip-ingest`) and report no docs/s.
+const memoryFrom = latest.ingest.length > 0 ? latest : baseline;
+const loaded = (run) => run.ingest.some((row) => row.docs_per_s);
+const ingestFrom = loaded(latest) ? latest : baseline;
+const pick = (run) => ({ source: run.source, version: run.version, rows: run.ingest });
 
 const data = {
 	generated_by: 'site/scripts/bench-to-json.mjs',
 	latest,
 	baseline,
-	ingest: { source: ingestFrom.source, version: ingestFrom.version, rows: ingestFrom.ingest },
+	memory: pick(memoryFrom),
+	ingest: pick(ingestFrom),
 };
 writeFileSync(out, `${JSON.stringify(data, null, '\t')}\n`);
 console.log(`wrote ${relative(repoDir, out)} from ${latest.source} (baseline ${baseline.source})`);
