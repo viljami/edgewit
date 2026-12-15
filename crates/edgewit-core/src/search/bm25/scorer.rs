@@ -9,8 +9,10 @@ use tantivy::{
 };
 
 mod block_max;
+mod phrase;
 
 pub use block_max::{Bounded, run as block_max};
+pub use phrase::run as phrase;
 
 use super::{Clause, Norms, f32_of, int_to_byte4, phrase_freq, sloppy_freq, u32_f32};
 
@@ -23,6 +25,8 @@ pub struct ClauseDocs {
     weight: f32,
     doc: DocId,
     freq: f32,
+    /// Each term's positions in the document being checked, kept to reuse their memory.
+    positions: Vec<Vec<u32>>,
 }
 
 impl ClauseDocs {
@@ -34,6 +38,7 @@ impl ClauseDocs {
             weight,
             doc: 0,
             freq: 0.0,
+            positions: Vec::new(),
         };
         let first = docs.postings.first().map_or(TERMINATED, DocSet::doc);
         docs.settle(first);
@@ -50,16 +55,28 @@ impl ClauseDocs {
             }
             return doc;
         }
-        let with_positions = self.postings.len() > 1;
         loop {
+            doc = self.candidate(doc);
             if doc == TERMINATED {
                 self.doc = TERMINATED;
                 return TERMINATED;
             }
-            let Some((first, rest)) = self.postings.split_first_mut() else {
-                self.doc = TERMINATED;
-                return TERMINATED;
-            };
+            let freq = self.freq_here();
+            if freq > 0.0 {
+                self.doc = doc;
+                self.freq = freq;
+                return doc;
+            }
+            doc = self.advance_lead();
+        }
+    }
+
+    /// From the lead's document `doc`, the first document at or after it that holds every term, in any places.
+    fn candidate(&mut self, mut doc: DocId) -> DocId {
+        let Some((first, rest)) = self.postings.split_first_mut() else {
+            return TERMINATED;
+        };
+        while doc != TERMINATED {
             // Leapfrog: the lead's next document that every other term has too.
             let target = rest.iter_mut().fold(doc, |target, other| {
                 if other.doc() < target {
@@ -67,24 +84,32 @@ impl ClauseDocs {
                 }
                 target.max(other.doc())
             });
-            if target != doc {
-                doc = first.seek(target);
-                continue;
-            }
-            let freq = if with_positions && self.clause.slop > 0 {
-                sloppy_freq(first, rest, &self.clause)
-            } else if with_positions {
-                phrase_freq(first, rest, &self.clause.terms)
-            } else {
-                u32_f32(first.term_freq())
-            };
-            if freq > 0.0 {
-                self.doc = doc;
-                self.freq = freq;
+            if target == doc {
                 return doc;
             }
-            doc = first.advance();
+            doc = first.seek(target);
         }
+        TERMINATED
+    }
+
+    /// How often the terms occur in their places in the document every term is on.
+    fn freq_here(&mut self) -> f32 {
+        let Some((first, rest)) = self.postings.split_first_mut() else {
+            return 0.0;
+        };
+        if rest.is_empty() {
+            u32_f32(first.term_freq())
+        } else if self.clause.slop > 0 {
+            sloppy_freq(first, rest, &self.clause, &mut self.positions)
+        } else {
+            phrase_freq(first, rest, &self.clause.terms, &mut self.positions)
+        }
+    }
+
+    fn advance_lead(&mut self) -> DocId {
+        self.postings
+            .first_mut()
+            .map_or(TERMINATED, DocSet::advance)
     }
 
     fn seek(&mut self, target: DocId) -> DocId {

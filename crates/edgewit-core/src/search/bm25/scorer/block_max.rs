@@ -22,10 +22,11 @@ use super::ClauseDocs;
 /// Documents per window when no clause has blocks to set one.
 const WINDOW: DocId = 4096;
 
-/// One clause and the blocks of its term, if it is a single term with blocks.
+/// One clause and the blocks of each of its terms that has them. A phrase occurs in a document at most as often as
+/// each of its terms, so every term's bound also bounds the phrase, and the clause takes the smallest.
 pub struct Bounded {
     pub docs: ClauseDocs,
-    pub blocks: Option<Arc<Vec<Block>>>,
+    pub blocks: Vec<Arc<Vec<Block>>>,
 }
 
 struct Lane {
@@ -82,12 +83,20 @@ pub fn run(
                 norms,
                 cache,
             };
-            let bounds = clause.blocks.map_or_else(Vec::new, |blocks| {
-                blocks
+            let bounds = tightest(
+                clause
+                    .blocks
                     .iter()
-                    .map(|block| (block.last, scoring.score(block.max_freq, block.min_length)))
-                    .collect()
-            });
+                    .map(|blocks| {
+                        blocks
+                            .iter()
+                            .map(|block| {
+                                (block.last, scoring.score(block.max_freq, block.min_length))
+                            })
+                            .collect()
+                    })
+                    .collect(),
+            );
             Lane {
                 docs: clause.docs,
                 bounds,
@@ -120,6 +129,33 @@ pub fn run(
         window.any(end, &mut threshold, callback);
         for lane in window.lanes.iter_mut() {
             lane.docs.seek(end + 1);
+        }
+    }
+}
+
+/// The smallest of several terms' bounds, as one list of each stretch's last document and bound. It ends where the
+/// first list ends: past that, a term is missing, so the clause matches nothing.
+fn tightest(mut lists: Vec<Vec<(DocId, f32)>>) -> Vec<(DocId, f32)> {
+    if lists.len() < 2 {
+        return lists.pop().unwrap_or_default();
+    }
+    let mut at = vec![0; lists.len()];
+    let mut merged = Vec::new();
+    loop {
+        let mut last = TERMINATED;
+        let mut bound = f32::MAX;
+        for (list, &index) in lists.iter().zip(&at) {
+            let Some(&(end, found)) = list.get(index) else {
+                return merged;
+            };
+            last = last.min(end);
+            bound = bound.min(found);
+        }
+        merged.push((last, bound));
+        for (list, index) in lists.iter().zip(&mut at) {
+            if list[*index].0 == last {
+                *index += 1;
+            }
         }
     }
 }
