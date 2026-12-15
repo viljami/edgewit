@@ -4,6 +4,8 @@
 //! <https://docs.opensearch.org/3.10/query-dsl/term/prefix/>
 //! <https://docs.opensearch.org/3.10/query-dsl/term/wildcard/>
 
+use std::sync::Arc;
+
 use serde_json::Value;
 use tantivy::{
     BitSet, DocId, Score, SegmentReader, Term,
@@ -15,6 +17,7 @@ use tantivy::{
 };
 
 use super::{
+    column::{self, Columns, Ords, Test},
     compile::{Compiled, Context, shard_error},
     full_text::{one_field, text},
     query::{Query, boost, unsupported},
@@ -128,6 +131,8 @@ pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, Index
         field,
         base: base.serialized_value_bytes().to_vec(),
         matcher: Matcher::new(query),
+        // A keyword's column can stand in for its postings when a pattern matches many documents.
+        column: (field == ctx.schema.fields).then(|| query.field.clone()),
     };
     Ok(Box::new(ConstScoreQuery::new(Box::new(scan), query.boost)))
 }
@@ -145,6 +150,17 @@ enum Piece {
 struct Matcher {
     pieces: Vec<Piece>,
     case_insensitive: bool,
+    /// The literal the pattern reduces to, when it is `*literal`, `*literal*` or `literal`, matched case-sensitively
+    /// on bytes without the glob walk.
+    shape: Option<(Shape, String)>,
+}
+
+/// A pattern simple enough for a byte comparison.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    Exact,
+    Suffix,
+    Contains,
 }
 
 impl Matcher {
@@ -175,9 +191,11 @@ impl Matcher {
                 }
             }
         }
+        let shape = (!query.case_insensitive).then(|| shape(&pieces)).flatten();
         Self {
             pieces,
             case_insensitive: query.case_insensitive,
+            shape,
         }
     }
 
@@ -195,32 +213,86 @@ impl Matcher {
             .collect()
     }
 
-    fn matches(&self, text: &str) -> bool {
-        let chars: Vec<char> = text
-            .chars()
-            .map(|c| {
-                if self.case_insensitive {
-                    c.to_lowercase().next().unwrap_or(c)
-                } else {
-                    c
-                }
-            })
-            .collect();
-        // `reachable[i]`: the pieces so far can match the first `i` characters.
-        let mut reachable = vec![false; chars.len() + 1];
-        reachable[0] = true;
-        for piece in &self.pieces {
-            let mut next = vec![false; chars.len() + 1];
-            for i in 0..=chars.len() {
-                match piece {
-                    Piece::Any => next[i] = reachable[i] || (i > 0 && next[i - 1]),
-                    Piece::One => next[i] = i > 0 && reachable[i - 1],
-                    Piece::Char(c) => next[i] = i > 0 && reachable[i - 1] && chars[i - 1] == *c,
-                }
+    /// Whether the term `bytes` matches.
+    fn matches_bytes(&self, bytes: &[u8]) -> bool {
+        match &self.shape {
+            Some((Shape::Exact, literal)) => bytes == literal.as_bytes(),
+            Some((Shape::Suffix, literal)) => bytes.ends_with(literal.as_bytes()),
+            Some((Shape::Contains, literal)) => {
+                let literal = literal.as_bytes();
+                literal.is_empty() || bytes.windows(literal.len()).any(|window| window == literal)
             }
-            reachable = next;
+            None => self.matches(&String::from_utf8_lossy(bytes)),
         }
-        reachable[chars.len()]
+    }
+
+    /// Whether `text` matches, by the greedy glob walk that backs up to the last `*`: no allocation, so the scan of
+    /// a large term dictionary costs a few comparisons per term.
+    fn matches(&self, text: &str) -> bool {
+        let fold = |c: char| {
+            if self.case_insensitive {
+                c.to_lowercase().next().unwrap_or(c)
+            } else {
+                c
+            }
+        };
+        let next = |at: usize| text.get(at..).and_then(|rest| rest.chars().next());
+        let (mut piece, mut at) = (0, 0);
+        // After a `*`: the piece after it, and where in the text it is tried next.
+        let mut star: Option<(usize, usize)> = None;
+        loop {
+            match self.pieces.get(piece) {
+                Some(Piece::Any) => {
+                    piece += 1;
+                    star = Some((piece, at));
+                    continue;
+                }
+                Some(Piece::One) => {
+                    if let Some(c) = next(at) {
+                        piece += 1;
+                        at += c.len_utf8();
+                        continue;
+                    }
+                }
+                Some(Piece::Char(want)) => {
+                    if let Some(c) = next(at).filter(|c| fold(*c) == *want) {
+                        piece += 1;
+                        at += c.len_utf8();
+                        continue;
+                    }
+                }
+                None if at == text.len() => return true,
+                None => {}
+            }
+            // A mismatch: the last `*` takes one more character, or nothing can match.
+            let Some((after, from)) = star else {
+                return false;
+            };
+            let Some(c) = next(from) else {
+                return false;
+            };
+            star = Some((after, from + c.len_utf8()));
+            piece = after;
+            at = from + c.len_utf8();
+        }
+    }
+}
+
+/// The literal of a pattern that is `literal`, `*literal` or `*literal*`.
+fn shape(pieces: &[Piece]) -> Option<(Shape, String)> {
+    let literal = |pieces: &[Piece]| -> Option<String> {
+        pieces
+            .iter()
+            .map(|piece| match piece {
+                Piece::Char(c) => Some(*c),
+                _ => None,
+            })
+            .collect()
+    };
+    match pieces {
+        [Piece::Any, inner @ .., Piece::Any] => Some((Shape::Contains, literal(inner)?)),
+        [Piece::Any, rest @ ..] => Some((Shape::Suffix, literal(rest)?)),
+        all => Some((Shape::Exact, literal(all)?)),
     }
 }
 
@@ -230,6 +302,8 @@ struct TermScan {
     field: Field,
     base: Vec<u8>,
     matcher: Matcher,
+    /// The keyword's `_fields` path, when it has a column.
+    column: Option<String>,
 }
 
 impl TantivyQuery for TermScan {
@@ -238,38 +312,83 @@ impl TantivyQuery for TermScan {
     }
 }
 
+/// Patterns matching more than this share of a segment's documents walk the keyword column instead of reading
+/// every matching term's postings: the walk stops with the collector, and costs a block read per 4096 documents.
+const WALK_SHARE: u64 = 16;
+
 impl TermScan {
-    /// The documents with a matching term, as a bit set: terms share documents, so a set takes each once.
-    fn docs(&self, reader: &SegmentReader) -> tantivy::Result<ConstScorer<BitSetDocSet>> {
+    /// The documents with a matching term: through the keyword column when the terms cover many documents, else
+    /// as a bit set of their postings (terms share documents, so a set takes each once).
+    fn docs(&self, reader: &SegmentReader) -> tantivy::Result<Box<dyn Scorer>> {
         use tantivy::{DocSet, TERMINATED};
         let index = reader.inverted_index(self.field)?;
         let mut start = self.base.clone();
         start.extend_from_slice(self.matcher.literal_prefix().as_bytes());
         let mut stream = index.terms().range().ge(&start).into_stream()?;
-        let mut docs = BitSet::with_max_value(reader.max_doc());
+        let mut terms = Vec::new();
+        let mut covered = 0_u64;
         while stream.advance() {
             if !stream.key().starts_with(&start) {
                 break;
             }
-            let text = String::from_utf8_lossy(&stream.key()[self.base.len()..]);
-            if !self.matcher.matches(&text) {
-                continue;
+            if self.matcher.matches_bytes(&stream.key()[self.base.len()..]) {
+                covered += u64::from(stream.value().doc_freq);
+                terms.push(stream.value().clone());
             }
-            let mut postings =
-                index.read_postings_from_terminfo(stream.value(), IndexRecordOption::Basic)?;
+        }
+        if covered > u64::from(reader.max_doc()) / WALK_SHARE
+            && let Some(walk) = self.walk(reader)?
+        {
+            return Ok(walk);
+        }
+        let mut docs = BitSet::with_max_value(reader.max_doc());
+        for info in &terms {
+            let mut postings = index.read_postings_from_terminfo(info, IndexRecordOption::Basic)?;
             let mut doc = postings.doc();
             while doc != TERMINATED {
                 docs.insert(doc);
                 doc = postings.advance();
             }
         }
-        Ok(ConstScorer::new(BitSetDocSet::from(docs), 1.0))
+        Ok(Box::new(ConstScorer::new(BitSetDocSet::from(docs), 1.0)))
+    }
+
+    /// The documents whose keyword column holds a matching keyword, walked lazily; `None` without a column.
+    fn walk(&self, reader: &SegmentReader) -> tantivy::Result<Option<Box<dyn Scorer>>> {
+        let Some(path) = &self.column else {
+            return Ok(None);
+        };
+        let columns = Columns::open(reader, path)?;
+        let Some(text) = columns.only_text() else {
+            return Ok(None);
+        };
+        let prefix = self.matcher.literal_prefix();
+        let mut stream = text
+            .dictionary()
+            .range()
+            .ge(prefix.as_bytes())
+            .into_stream()?;
+        let mut ords = Ords::default();
+        while stream.advance() {
+            if !stream.key().starts_with(prefix.as_bytes()) {
+                break;
+            }
+            if self.matcher.matches_bytes(stream.key()) {
+                ords.insert(stream.term_ord());
+            }
+        }
+        Ok(Some(column::scan(
+            columns,
+            Test::Ords(Arc::new(ords)),
+            reader.max_doc(),
+            1.0,
+        )))
     }
 }
 
 impl Weight for TermScan {
     fn scorer(&self, reader: &SegmentReader, _: Score) -> tantivy::Result<Box<dyn Scorer>> {
-        Ok(Box::new(self.docs(reader)?))
+        self.docs(reader)
     }
 
     fn explain(&self, reader: &SegmentReader, doc: DocId) -> tantivy::Result<Explanation> {

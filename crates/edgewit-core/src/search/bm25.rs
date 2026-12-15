@@ -207,9 +207,10 @@ impl Weight for TextQuery {
         Ok(Box::new(self.score_segment(reader, boost)?))
     }
 
-    /// A single term skips the blocks of its postings that cannot beat the threshold (see [`impacts`]); several
-    /// clauses that any may match skip by their bounds together (see [`scorer::block_max`]); any other shape scores
-    /// every match.
+    /// A single term skips the blocks of its postings that cannot beat the threshold (see [`impacts`]); an exact
+    /// phrase reads positions only where its terms' frequencies could beat it (see [`scorer::phrase`]); a sloppy
+    /// phrase, or several clauses that any may match, skip by their bounds together (see [`scorer::block_max`]); any
+    /// other shape scores every match.
     fn for_each_pruning(
         &self,
         threshold: Score,
@@ -230,15 +231,26 @@ impl Weight for TextQuery {
                 return impacts::prune(reader, term, &blocks, &scoring, threshold, callback);
             }
         }
-        // A minimum of 1 or none: any clause may match.
-        if self.clauses.len() > 1 && self.minimum <= 1 {
+        if let [clause] = self.clauses.as_slice()
+            && clause.terms.len() > 1
+            && clause.slop == 0
+        {
+            let norms = norms(reader, &self.path);
+            let cache = norm_cache(self.stats.avgdl());
+            for docs in self.clause_docs(reader, 1.0)? {
+                scorer::phrase(docs, norms.as_ref(), &cache, threshold, callback);
+            }
+            return Ok(());
+        }
+        // A minimum of 1 or none, or a single clause such as a sloppy phrase: any clause may match.
+        if self.minimum <= 1 || self.clauses.len() == 1 {
             let norms = norms(reader, &self.path);
             let mut bounded = Vec::with_capacity(self.clauses.len());
             for (clause, docs) in self.clauses.iter().zip(self.clause_docs(reader, 1.0)?) {
-                let blocks = match clause.terms.as_slice() {
-                    [(term, _)] => impacts::blocks(reader, term, norms.as_ref())?,
-                    _ => None,
-                };
+                let mut blocks = Vec::with_capacity(clause.terms.len());
+                for (term, _) in &clause.terms {
+                    blocks.extend(impacts::blocks(reader, term, norms.as_ref())?);
+                }
                 bounded.push(Bounded { docs, blocks });
             }
             let cache = norm_cache(self.stats.avgdl());
@@ -310,19 +322,30 @@ impl TextQuery {
     }
 }
 
+/// Reads each term's positions in the current document into `buffers`, one per term, reusing their memory.
+fn read_positions(
+    first: &mut tantivy::postings::SegmentPostings,
+    rest: &mut [tantivy::postings::SegmentPostings],
+    buffers: &mut Vec<Vec<u32>>,
+) {
+    use tantivy::postings::Postings;
+    buffers.resize_with(rest.len() + 1, Vec::new);
+    for (postings, buffer) in std::iter::once(first)
+        .chain(rest.iter_mut())
+        .zip(buffers.iter_mut())
+    {
+        postings.positions(buffer);
+    }
+}
+
 fn sloppy_freq(
     first: &mut tantivy::postings::SegmentPostings,
     rest: &mut [tantivy::postings::SegmentPostings],
     clause: &Clause,
+    buffers: &mut Vec<Vec<u32>>,
 ) -> f32 {
-    use tantivy::postings::Postings;
-    let mut positions = Vec::with_capacity(clause.terms.len());
-    for postings in std::iter::once(first).chain(rest.iter_mut()) {
-        let mut found = Vec::new();
-        postings.positions(&mut found);
-        positions.push(found);
-    }
-    let terms: Vec<(&[u32], u32, usize)> = positions
+    read_positions(first, rest, buffers);
+    let terms: Vec<(&[u32], u32, usize)> = buffers
         .iter()
         .zip(&clause.terms)
         .map(|(found, (term, offset))| {
@@ -342,24 +365,21 @@ fn phrase_freq(
     first: &mut tantivy::postings::SegmentPostings,
     rest: &mut [tantivy::postings::SegmentPostings],
     terms: &[(Term, u32)],
+    buffers: &mut Vec<Vec<u32>>,
 ) -> f32 {
-    use tantivy::postings::Postings;
-    let mut starts = Vec::new();
-    first.positions(&mut starts);
+    read_positions(first, rest, buffers);
+    let Some((starts, others)) = buffers.split_first() else {
+        return 0.0;
+    };
     let offset0 = terms[0].1;
-    let mut others: Vec<(Vec<u32>, u32)> = Vec::with_capacity(rest.len());
-    for (postings, (_, offset)) in rest.iter_mut().zip(&terms[1..]) {
-        let mut positions = Vec::new();
-        postings.positions(&mut positions);
-        others.push((positions, *offset));
-    }
     let count = starts
         .iter()
         .filter_map(|&position| position.checked_sub(offset0))
         .filter(|&start| {
             others
                 .iter()
-                .all(|(positions, offset)| positions.binary_search(&(start + offset)).is_ok())
+                .zip(&terms[1..])
+                .all(|(positions, (_, offset))| positions.binary_search(&(start + offset)).is_ok())
         })
         .count();
     u32::try_from(count).map_or(f32::MAX, u32_f32)
