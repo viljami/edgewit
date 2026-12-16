@@ -1,0 +1,94 @@
+use rstest::rstest;
+use serde_json::json;
+
+use super::{ActionKind, Condition, Policy};
+use crate::rollover::Condition as RolloverCondition;
+
+fn parse(body: &serde_json::Value) -> Result<Policy, String> {
+    Policy::parse("p", body.to_string().as_bytes(), 7).map_err(|err| err.reason)
+}
+
+#[test]
+fn a_policy_is_parsed_and_rendered_with_the_plugins_defaults() {
+    let policy = parse(&json!({"policy": {
+        "description": "d",
+        "default_state": "hot",
+        "states": [
+            {"name": "hot", "actions": [{"timeout": "1h", "rollover": {"min_doc_count": 5, "copy_alias": true}}],
+             "transitions": [{"state_name": "gone", "conditions": {"min_rollover_age": "1d"}}, {"state_name": "gone"}]},
+            {"name": "gone", "actions": [{"retry": {"count": 1}, "delete": {}}]},
+        ],
+        "ism_template": {"index_patterns": ["logs-*"]},
+    }}))
+    .unwrap();
+    assert_eq!(
+        policy.states[0].transitions[0].conditions,
+        Some(Condition::MinRolloverAge("1d".to_owned()))
+    );
+    assert!(matches!(
+        policy.states[1].actions[0].kind,
+        ActionKind::Delete
+    ));
+    assert_eq!(
+        policy.render(31),
+        json!({
+            "policy_id": "p", "description": "d", "last_updated_time": 7, "schema_version": 31,
+            "error_notification": null, "default_state": "hot",
+            "states": [
+                {"name": "hot",
+                 "actions": [{"timeout": "1h", "retry": {"count": 3, "backoff": "exponential", "delay": "1m"},
+                              "rollover": {"min_doc_count": 5, "copy_alias": true}}],
+                 "transitions": [{"state_name": "gone", "conditions": {"min_rollover_age": "1d"}},
+                                 {"state_name": "gone"}]},
+                {"name": "gone",
+                 "actions": [{"retry": {"count": 1, "backoff": "exponential", "delay": "1m"}, "delete": {}}],
+                 "transitions": []},
+            ],
+            "ism_template": [{"index_patterns": ["logs-*"], "priority": 0, "last_updated_time": 7}],
+        })
+    );
+}
+
+#[test]
+fn rollover_action_conditions_become_rollover_thresholds() {
+    let policy = parse(&json!({"policy": {"description": "d", "default_state": "hot", "states": [{"name": "hot",
+        "actions": [{"rollover": {"min_index_age": "1m", "min_doc_count": 2, "min_size": "1kb"}}]}]}}))
+    .unwrap();
+    let ActionKind::Rollover(rollover) = &policy.states[0].actions[0].kind else {
+        panic!("a rollover action");
+    };
+    assert_eq!(
+        rollover.conditions(),
+        [
+            RolloverCondition::MaxAge {
+                text: "1m".to_owned(),
+                ms: 60_000
+            },
+            RolloverCondition::MaxDocs(2),
+            RolloverCondition::MaxSize {
+                key: "max_size".to_owned(),
+                text: "1kb".to_owned(),
+                bytes: 1024
+            },
+        ]
+    );
+}
+
+#[rstest]
+#[case::unsupported_action(
+    json!([{"name": "hot", "actions": [{"read_only": {}}]}]),
+    "Edgewit runs the ISM actions [rollover] and [delete]; the [read_only] action is not supported"
+)]
+#[case::cron(
+    json!([{"name": "hot", "transitions": [{"state_name": "hot", "conditions": {"cron": {}}}]}]),
+    "Edgewit does not support the [cron] transition condition"
+)]
+#[case::bad_size(
+    json!([{"name": "hot", "actions": [{"rollover": {"min_size": "lots"}}]}]),
+    "failed to parse setting [min_size] with value [lots] as a size in bytes: unit is missing or unrecognized"
+)]
+#[case::unknown_state_field(json!([{"name": "hot", "x": 1}]), "Invalid field: [x] found in State.")]
+fn refused_policies(#[case] states: serde_json::Value, #[case] reason: &str) {
+    let body = json!({"policy": {"description": "d", "default_state": "hot", "states": states}});
+    assert_eq!(parse(&body).unwrap_err(), reason);
+}

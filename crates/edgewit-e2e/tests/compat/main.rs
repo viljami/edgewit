@@ -33,6 +33,7 @@ mod generated_sorts;
 mod health;
 mod index_names;
 mod indices;
+mod ism;
 mod mapping_api;
 mod mappings;
 mod multi_match;

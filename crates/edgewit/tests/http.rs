@@ -97,6 +97,12 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/_plugins/_rollup/jobs/{id}/_start",
             "/_plugins/_rollup/jobs/{id}/_stop",
             "/_plugins/_rollup/jobs/{id}/_explain",
+            "/_plugins/_ism/policies",
+            "/_plugins/_ism/policies/{id}",
+            "/_plugins/_ism/add/{index}",
+            "/_plugins/_ism/remove/{index}",
+            "/_plugins/_ism/explain",
+            "/_plugins/_ism/explain/{index}",
             OPENAPI_PATH,
             DOCS_PATH
         ])
@@ -142,6 +148,12 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
         ("/_plugins/_rollup/jobs/{id}/_start", &["post"][..]),
         ("/_plugins/_rollup/jobs/{id}/_stop", &["post"][..]),
         ("/_plugins/_rollup/jobs/{id}/_explain", &["get"][..]),
+        ("/_plugins/_ism/policies", &["get"][..]),
+        ("/_plugins/_ism/policies/{id}", &["delete", "get", "put"][..]),
+        ("/_plugins/_ism/add/{index}", &["post"][..]),
+        ("/_plugins/_ism/remove/{index}", &["post"][..]),
+        ("/_plugins/_ism/explain", &["get"][..]),
+        ("/_plugins/_ism/explain/{index}", &["get"][..]),
         (OPENAPI_PATH, &["get"][..]),
         (DOCS_PATH, &["get"][..]),
     ] {
