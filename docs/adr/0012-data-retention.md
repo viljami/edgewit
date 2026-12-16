@@ -48,10 +48,15 @@ compatible route is ISM (`_plugins/_ism`) deleting whole indices, which still ne
   `Shard::expire` (lock, commit, expire, commit), `Engine::expire` (every index with retention, given `now`, so unit
   tests need no clock) in `edgewit-core`; the timer in `edgewit`'s `main`, next to the refresh scheduler.
 
+- **Changing it later (#144).** `PUT /{index}/_settings` sets, lowers or removes (`null`) retention on existing
+  indices, with names, lists and wildcards, as AWS documents. It reuses the create body's setting parser, so values
+  and errors are the same; the timestamp check runs against each index's own mappings. `timestamp_field` stays fixed
+  at creation: changing it would change which documents an index's past sweeps kept, and AWS documents no way to
+  change it. Both it and `number_of_shards` get OpenSearch's "Can't update non dynamic settings" error. A new value
+  applies from the next sweep.
+
 ## Later (own milestones)
 
-- `GET`/`PUT /{index}/_settings`, to set, lower or remove (`null`) retention on an existing index, with names, lists
-  and wildcards, as AWS documents.
 - Index templates, when Edgewit has them.
 - Measuring range-query speed on one large index against monthly indices, before Ruuvi Home Lite moves to one index.
 

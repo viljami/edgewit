@@ -108,7 +108,8 @@ with Lucene's sums and rewrites; `search::hit_count` applies Lucene's `exists` c
 
 `edgewit-core::settings` reads `index.data.retention` and `index.timestamp_field`; `Engine::expire` sweeps every index
 with retention (`Shard::expire` → `Store::expire`: count, one `delete_query`, commit, so fully expired segments are
-dropped). `edgewit`'s `main` runs it every `retention.check_interval_secs`.
+dropped). `edgewit`'s `main` runs it every `retention.check_interval_secs`. `crates/edgewit::settings` serves
+`GET`/`PUT /{index}/_settings`; `settings::Update` parses the body and `IndexSettings::update` applies it.
 
 ## Request path
 
