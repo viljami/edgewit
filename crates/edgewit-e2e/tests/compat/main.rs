@@ -36,6 +36,7 @@ mod indices;
 mod ism;
 mod mapping_api;
 mod mappings;
+mod msearch;
 mod multi_match;
 mod params;
 mod phrase;
