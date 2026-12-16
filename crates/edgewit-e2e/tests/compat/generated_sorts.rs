@@ -1,5 +1,5 @@
-//! Generated field sorts: a fixed pseudo-random corpus of 3000 documents in one refresh, so that its segment spans
-//! several blocks of 1024 documents, and a fixed pseudo-random set of sorted searches over it. Hand-written cases
+//! Generated field sorts: a fixed pseudo-random corpus of 3000 documents in two refreshes, so that each segment spans
+//! more than one block of 1024 documents, and a fixed pseudo-random set of sorted searches over it. Hand-written cases
 //! name the behaviors; these catch the combinations nobody wrote: ties across blocks, a missing
 //! value first or last, several values in a document, dates that grow with the document id (so the best block is
 //! the last one), a filter that leaves blocks empty, `from`, and a count that stops early.
@@ -98,17 +98,19 @@ fn summary(response: &Value) -> String {
     format!("{} {}", response["hits"]["total"], hits.join(" "))
 }
 
-/// Loads the seeded corpus in one refresh into a fresh index and returns one line per generated search. One
-/// segment: ties between segments follow their order, which Edgewit does not keep yet (#134).
+/// Loads the seeded corpus in two refreshes into a fresh index and returns one line per generated search. Ties
+/// between the two segments follow the order they were written in, as Lucene's doc ids do (#134).
 async fn run(prefix: &str, seed: u64) -> Vec<String> {
     let mut random = Random(seed);
     let mut t = Transcript::create(prefix, &mapping()).await;
-    let mut bulk = String::new();
-    for id in 0..3_000 {
-        let doc = document(&mut random, id);
-        writeln!(bulk, "{{\"index\":{{\"_id\":\"{id}\"}}}}\n{doc}").unwrap();
+    for ids in [0..1_500, 1_500..3_000] {
+        let mut bulk = String::new();
+        for id in ids {
+            let doc = document(&mut random, id);
+            writeln!(bulk, "{{\"index\":{{\"_id\":\"{id}\"}}}}\n{doc}").unwrap();
+        }
+        t.setup("POST", "/{index}/_bulk?refresh=true", &bulk).await;
     }
-    t.setup("POST", "/{index}/_bulk?refresh=true", &bulk).await;
     let mut lines = Vec::new();
     // Ties on the first key whose winners hide in later blocks, before the generated searches.
     let fixed = [
