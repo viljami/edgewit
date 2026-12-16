@@ -35,6 +35,7 @@ pub struct Engine {
     shards: RwLock<HashMap<String, Arc<Shard>>>,
     recovered: AtomicBool,
     rollups: Jobs,
+    templates: crate::template::Templates,
 }
 
 impl Engine {
@@ -49,6 +50,7 @@ impl Engine {
             shards: RwLock::new(HashMap::new()),
             recovered: AtomicBool::new(false),
             rollups: Jobs::new(data_dir),
+            templates: crate::template::Templates::new(data_dir),
         }
     }
 
@@ -273,6 +275,12 @@ impl Engine {
             }
         }
         expired
+    }
+
+    /// The index templates (T-149).
+    #[must_use]
+    pub fn templates(&self) -> &crate::template::Templates {
+        &self.templates
     }
 
     /// The rollup jobs (ADR 0013).
