@@ -3,6 +3,8 @@
 //! Snapshots here are recorded from real OpenSearch (`INSTA_UPDATE=always make oracle`), so matching them on
 //! Edgewit is the compatibility proof.
 
+#[path = "../common/call.rs"]
+mod call;
 #[path = "../common/index.rs"]
 mod index;
 #[path = "../common/rejection.rs"]
@@ -13,6 +15,7 @@ mod response;
 mod transcript;
 
 mod aggregations;
+mod aliases;
 mod bulk;
 mod cat;
 mod create_body;

@@ -55,6 +55,13 @@ fn index_error(kind: ErrorKind) -> IndexError {
             "Aggregator [a] of type [avg] cannot accept sub-aggregations",
         ),
         ErrorKind::QueryShardException => IndexError::of(kind, "failed to create query: x"),
+        ErrorKind::InvalidAliasNameException => {
+            IndexError::invalid_alias("_a", ": must not start with '_', '-', or '+'")
+        }
+        ErrorKind::AliasesNotFoundException => IndexError::aliases_not_found("a"),
+        ErrorKind::IllegalStateException => {
+            IndexError::of(kind, "alias [a] has more than one write index [x,y]")
+        }
         ErrorKind::SearchPhaseExecutionException => {
             IndexError::parsing("unknown query [nope]", AT).on_shard("logs")
         }
@@ -92,6 +99,9 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::query_shard(ErrorKind::QueryShardException, StatusCode::BAD_REQUEST)]
 #[case::number_format(ErrorKind::NumberFormatException, StatusCode::BAD_REQUEST)]
 #[case::search_phase(ErrorKind::SearchPhaseExecutionException, StatusCode::BAD_REQUEST)]
+#[case::invalid_alias(ErrorKind::InvalidAliasNameException, StatusCode::BAD_REQUEST)]
+#[case::missing_alias(ErrorKind::AliasesNotFoundException, StatusCode::NOT_FOUND)]
+#[case::illegal_state(ErrorKind::IllegalStateException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::aggregation_execution(
     ErrorKind::AggregationExecutionException,
     StatusCode::INTERNAL_SERVER_ERROR
