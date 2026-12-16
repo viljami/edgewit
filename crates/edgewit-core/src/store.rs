@@ -397,9 +397,16 @@ impl Store {
 
     fn writer(&mut self) -> io::Result<&mut IndexWriter> {
         if self.writer.is_none() {
-            let writer = self
+            let writer: IndexWriter = self
                 .index
                 .writer_with_num_threads(1, self.memory)
+                .map_err(io::Error::other)?;
+            // A `kill -9` inside a commit can leave files its meta.json never named, such as delete files; the
+            // replay of the same operations would write files of the same names, which tantivy refuses. Tantivy
+            // collects them only after a commit, so collect them before the first write.
+            writer
+                .garbage_collect_files()
+                .wait()
                 .map_err(io::Error::other)?;
             self.writer = Some(writer);
         }
