@@ -1,0 +1,42 @@
+# Milestone 7 of the Ruuvi Home Lite findings work: top_hits and collapse (row 5).
+
+id = "T-153"
+issue = 153
+title = "top_hits aggregation and field collapse"
+kind = "feature"
+parent = ""
+depends_on = []
+source = "#153"
+spec_refs = ["spec §5 v1 aggregations: top_hits", "spec §5 Field collapsing", "ADR 0017"]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/aggregations/metric/top-hits/",
+  "https://docs.opensearch.org/3.10/search-plugins/collapse-search/",
+]
+
+goal = """
+A client gets the latest document of each group (sensor) in one search, with a top_hits under terms or with collapse.
+"""
+
+interfaces = [
+  "edgewit-core `aggs::top_hits::{parse, strip, fill}`, `AggKind::TopHits`; `search::collapse::{Collapse, parse, search}`; `SearchRequest::collapse`.",
+]
+
+out_of_scope = ["`collapse` with `search_after`.", "`top_hits` options beyond from, size, sort and _source."]
+
+[[acceptance]]
+id = "AC1"
+given = "readings of two sensors"
+when = "top_hits under terms (sorted, filtered _source), under histogram, and at the top level with from; an unknown key; sub-aggregations"
+then = "the oracle's buckets and hits; 400 parsing_exception; 500 aggregation_initialization_exception"
+check = "cargo test -p edgewit-e2e --test compat top_hits_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC2"
+given = "readings of two sensors"
+when = "collapse on the sensor with inner_hits, sorted by time; paged; on an unmapped field; with an unknown key"
+then = "one hit per sensor with fields and inner_hits as the oracle answers; the oracle's errors"
+check = "cargo test -p edgewit-e2e --test compat collapse_   # with make e2e AND make oracle"
+
+[budget]
+max_builder_iterations = 2
+max_files_changed = 12
