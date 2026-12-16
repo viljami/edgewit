@@ -1,0 +1,48 @@
+# Milestone 4 of the Ruuvi Home Lite findings work: rollover (row 1).
+
+id = "T-150"
+issue = 150
+title = "Rollover (POST /{alias}/_rollover)"
+kind = "feature"
+parent = ""
+depends_on = ["T-147", "T-149"]
+source = "#150"
+spec_refs = ["spec §4 Rollover", "spec §5 API table: _rollover", "ADR 0015"]
+opensearch_refs = ["https://docs.opensearch.org/3.10/api-reference/index-apis/rollover/"]
+
+goal = """
+A client writes through one alias and rolls it over to a fresh index (with the template's mapping) when the current
+one is old or big enough, instead of creating each month's index itself. ISM's rollover action (#151) builds on it.
+"""
+
+interfaces = [
+  "edgewit-core `rollover::{parse, run, next_name, Condition, Request, Outcome}`; `Catalog::transact`; `Engine::{new_index, stats_of}`; `units::{time_ms, bytes}`.",
+  "crates/edgewit `rollover::{post, post_named}`.",
+]
+
+out_of_scope = ["Data streams.", "`min_*` conditions (OpenSearch 3.10.1 refuses them too)."]
+
+[[acceptance]]
+id = "AC1"
+given = "a template mapping x on {p}-*, and {p}-000001 with write alias {p}-w (is_write_index true)"
+when = "rollover with max_docs 1 before and after a document; dry_run with three conditions; rollover without conditions"
+then = "the oracle's answers; the alias moves to {p}-000002 (old one false) which has the template's mapping; writes go there"
+check = "cargo test -p edgewit-e2e --test compat rollover_moves_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC2"
+given = "{p}-000005, the only index of an alias without is_write_index"
+when = "rollover to a named index with settings and aliases; rollover to an existing name"
+then = "the alias leaves the old index for the new one, which has the given settings and aliases; 400 resource_already_exists_exception"
+check = "cargo test -p edgewit-e2e --test compat rollover_of_an_implicit_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC3"
+given = "aliases over {p}-000001 and over an index without a trailing number"
+when = "an unknown condition, a bad max_age, a missing target, a concrete index as target, the alias without a number"
+then = "the oracle's status, type and reason"
+check = "cargo test -p edgewit-e2e --test compat rollover_refuses_   # with make e2e AND make oracle"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 12
