@@ -129,6 +129,7 @@ fn update_changes_only_what_it_names_and_null_resets() {
         retention_days: Some(30),
         timestamp_field: None,
         rollup_index: false,
+        rollover_alias: None,
     };
     let lowered = updated(&start, r#"{"index.data.retention":"7"}"#).unwrap();
     assert_eq!(
