@@ -20,7 +20,7 @@ fn create(engine: &Engine, name: &str) -> IndexMeta {
 }
 
 fn put(engine: &Engine, index: &str, id: &str, source: &str) -> Outcome {
-    let (_, shard) = engine.index(index).unwrap();
+    let (_, shard) = engine.index_for(index, id).unwrap();
     let source = source.to_owned();
     shard
         .write(id, |_| Ok(Change::Index(source)))
@@ -29,7 +29,7 @@ fn put(engine: &Engine, index: &str, id: &str, source: &str) -> Outcome {
 }
 
 fn source(engine: &Engine, index: &str, id: &str) -> Option<String> {
-    let (_, shard) = engine.index(index).unwrap();
+    let (_, shard) = engine.read_index_for(index, id).unwrap();
     shard.get(id).unwrap().map(|doc| doc.source)
 }
 
@@ -183,7 +183,7 @@ fn at(millis: i64) -> String {
 }
 
 fn segments(engine: &Engine, index: &str) -> usize {
-    let (_, shard) = engine.index(index).unwrap();
+    let (_, shard) = engine.index_for(index, "0").unwrap();
     shard.searcher().segment_readers().len()
 }
 
@@ -271,4 +271,104 @@ fn expire_leaves_indices_without_retention_alone() {
 
     assert_eq!(engine.expire(NOW), Vec::new());
     assert_eq!(source(&engine, "keep", "old"), Some(at(NOW - 10 * DAY)));
+}
+
+/// An index of `shards` shards holding the documents `0`..`count`, each `{"t":"fox"}`, refreshed.
+fn sharded(engine: &Engine, shards: u32, count: u32) -> IndexMeta {
+    let mut meta = IndexMeta::new("many").unwrap();
+    meta.settings.number_of_shards = shards;
+    meta.mappings = crate::mapping::Mappings::parse(
+        &serde_json::json!({"properties": {"t": {"type": "text"}}}),
+    )
+    .unwrap();
+    engine.catalog().create(meta.clone()).unwrap();
+    for id in 0..count {
+        put(engine, "many", &id.to_string(), r#"{"t":"fox"}"#);
+    }
+    engine.refresh("many").unwrap();
+    meta
+}
+
+#[test]
+fn documents_go_to_the_shard_opensearch_routes_them_to() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    engine.recover().unwrap();
+    let meta = sharded(&engine, 3, 30);
+    let mut counts = [0_u64; 3];
+    for (_, shard) in engine.targets("many").unwrap() {
+        counts[usize::try_from(shard.number()).unwrap()] = shard.searcher().num_docs();
+    }
+    let mut expected = [0_u64; 3];
+    for id in 0..30 {
+        expected[usize::try_from(crate::routing::shard_of(&id.to_string(), 3)).unwrap()] += 1;
+    }
+    assert_eq!(counts, expected);
+    assert!(counts.iter().all(|count| *count > 0), "{counts:?}");
+    assert!(
+        dir.path()
+            .join("indices")
+            .join(&meta.uuid)
+            .join("shards")
+            .join("2")
+            .is_dir()
+    );
+}
+
+#[test]
+fn every_shard_is_recovered_after_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let first = engine(dir.path());
+        first.recover().unwrap();
+        sharded(&first, 4, 20);
+    }
+    let second = engine(dir.path());
+    second.recover().unwrap();
+    for id in 0..20 {
+        assert_eq!(
+            source(&second, "many", &id.to_string()).as_deref(),
+            Some(r#"{"t":"fox"}"#),
+            "{id}"
+        );
+    }
+    let (_, docs, _) = second.stats_of("many").unwrap();
+    assert_eq!(docs, 20);
+}
+
+#[test]
+fn a_search_reduces_every_shard_and_dfs_scores_as_one_shard() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    engine.recover().unwrap();
+    sharded(&engine, 5, 7);
+    let body = crate::json_tree::parse(r#"{"query":{"match":{"t":"fox"}}}"#).unwrap();
+    let mut request = crate::search::request::search(Some(&body), None, None).unwrap();
+    let targets = engine.targets("many").unwrap();
+    assert_eq!(targets.len(), 5);
+    let scores = |request: &crate::search::request::SearchRequest| -> Vec<f64> {
+        let result = crate::search::search(&targets, request).unwrap();
+        assert_eq!(result.total, Some((7, true)));
+        assert_eq!(result.shards, 5);
+        result
+            .hits
+            .iter()
+            .map(|hit| hit["_score"].as_f64().unwrap())
+            .collect()
+    };
+    let per_shard = scores(&request);
+    request.dfs = true;
+    let global = scores(&request);
+    assert!(
+        per_shard
+            .windows(2)
+            .any(|pair| pair[0].to_bits() != pair[1].to_bits()),
+        "{per_shard:?}"
+    );
+    assert!(
+        global
+            .windows(2)
+            .all(|pair| pair[0].to_bits() == pair[1].to_bits()),
+        "{global:?}"
+    );
 }

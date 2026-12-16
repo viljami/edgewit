@@ -1,0 +1,75 @@
+use rstest::rstest;
+use serde_json::json;
+
+use super::*;
+
+fn flat(value: &Value) -> Map<String, Value> {
+    let mut out = Map::new();
+    flatten("", value, &mut out);
+    out
+}
+
+#[test]
+fn nested_and_dotted_names_flatten_alike() {
+    assert_eq!(
+        flat(
+            &json!({"cluster": {"routing.allocation": {"enable": "none"}}, "search.max_buckets": 10})
+        ),
+        flat(&json!({"cluster.routing.allocation.enable": "none", "search": {"max_buckets": 10}}))
+    );
+}
+
+#[test]
+fn flat_settings_nest_by_their_dotted_names() {
+    let settings = flat(&json!({
+        "cluster.routing.allocation.enable": "none",
+        "cluster.max_shards_per_node": "10",
+    }));
+    assert_eq!(
+        shape(&settings, false),
+        json!({"cluster": {"max_shards_per_node": "10", "routing": {"allocation": {"enable": "none"}}}})
+    );
+    assert_eq!(shape(&settings, true), Value::Object(settings));
+}
+
+#[test]
+fn values_are_kept_as_text_and_null_removes() {
+    let changes = changes(
+        &json!({"persistent": {"search.max_buckets": 100, "action.destructive_requires_name": null}}),
+        "persistent",
+    )
+    .unwrap();
+    assert_eq!(
+        Value::Object(changes.clone()),
+        json!({"search.max_buckets": "100", "action.destructive_requires_name": null})
+    );
+    let mut values = flat(&json!({"action.destructive_requires_name": "true"}));
+    apply(&mut values, &changes);
+    assert_eq!(Value::Object(values), json!({"search.max_buckets": "100"}));
+}
+
+#[rstest]
+#[case::unknown(json!({"transient": {"cluster.nope": 1}}), "transient", "transient setting [cluster.nope], not recognized")]
+#[case::not_a_bool(json!({"persistent": {"action.destructive_requires_name": "yes"}}), "persistent", "illegal value [yes]")]
+#[case::below_minimum(json!({"persistent": {"cluster.max_shards_per_node": 0}}), "persistent", "must be >= 1")]
+#[case::not_a_number(json!({"persistent": {"search.max_buckets": "many"}}), "persistent", "Failed to parse value [many]")]
+#[case::not_an_option(json!({"persistent": {"cluster.routing.allocation.enable": "some"}}), "persistent", "illegal value [some]")]
+fn refused(#[case] body: Value, #[case] section: &str, #[case] reason: &str) {
+    let err = changes(&body, section).unwrap_err().body();
+    let text = err["error"]["reason"].as_str().unwrap();
+    assert!(text.contains(reason), "{text}");
+}
+
+#[test]
+fn persistent_settings_survive_a_reload() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::load(dir.path()).unwrap();
+    assert!(store.values().persistent.is_empty());
+    let bytes = serde_json::to_vec(&json!({"search.max_buckets": "7"})).unwrap();
+    edgewit_core::atomic_file::write(dir.path(), FILE, &bytes).unwrap();
+    let reloaded = Store::load(dir.path()).unwrap();
+    assert_eq!(
+        Value::Object(reloaded.values().persistent),
+        json!({"search.max_buckets": "7"})
+    );
+}

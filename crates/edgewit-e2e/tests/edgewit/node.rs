@@ -58,7 +58,7 @@ impl Node {
         node
     }
 
-    /// Waits for `GET /`, then for recovery to end (health `green`, spec §3 D3), each within 30 s.
+    /// Waits for `GET /`, then for recovery to end (health no longer `red`, spec §3 D3), each within 30 s.
     pub async fn wait_until_up(&mut self) {
         assert_eq!(self.container.wait_for_root(9200).await, 200);
         self.base = format!("http://127.0.0.1:{}", self.container.host_port(9200).await);
@@ -70,7 +70,7 @@ impl Node {
                 Ok(response) => response.json().await.unwrap_or(Value::Null),
                 Err(err) => Value::String(err.to_string()),
             };
-            if health["status"] == "green" {
+            if matches!(health["status"].as_str(), Some("green" | "yellow")) {
                 return;
             }
             assert!(

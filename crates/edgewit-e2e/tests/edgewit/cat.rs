@@ -50,10 +50,15 @@ async fn cat_indices_lists_every_index_and_refuses_other_formats() {
         })
         .collect();
     seen.sort();
-    let expected: Vec<(String, String, String)> = [("a", "0"), ("b", "1"), ("c", "1")]
-        .iter()
-        .map(|(name, rep)| ((*name).to_owned(), "green".to_owned(), (*rep).to_owned()))
-        .collect();
+    // One node cannot assign a replica, so an index that asks for one is yellow, as on OpenSearch.
+    let expected: Vec<(String, String, String)> = [
+        ("a", "green", "0"),
+        ("b", "yellow", "1"),
+        ("c", "yellow", "1"),
+    ]
+    .iter()
+    .map(|(name, health, rep)| ((*name).to_owned(), (*health).to_owned(), (*rep).to_owned()))
+    .collect();
     assert_eq!(seen, expected);
     assert_eq!(yaml_status, StatusCode::BAD_REQUEST);
     assert_eq!(yaml["error"]["type"], "illegal_argument_exception");

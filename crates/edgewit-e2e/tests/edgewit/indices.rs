@@ -100,19 +100,11 @@ async fn get_shows_index_identity_settings() {
     );
 }
 
-/// Spec §4: bodies OpenSearch accepts but Edgewit refuses (one shard, no replicas beyond 1, no alias routing).
+/// Spec §4: bodies OpenSearch accepts but Edgewit refuses (no alias routing).
 #[rstest]
-#[case::two_shards(
-    r#"{"settings":{"number_of_shards":2}}"#,
-    "Edgewit supports exactly one shard per index: [index.number_of_shards] must be 1, got [2]"
-)]
 #[case::alias_routing(
     r#"{"aliases":{"a":{"routing":"1"}}}"#,
     "alias setting [routing] is not supported by Edgewit"
-)]
-#[case::two_replicas(
-    r#"{"settings":{"number_of_replicas":2}}"#,
-    "Edgewit supports [index.number_of_replicas] 0 or 1, got [2]"
 )]
 #[tokio::test]
 async fn create_rejects_body_beyond_edgewit_limits(#[case] body: &str, #[case] reason: &str) {
@@ -128,6 +120,16 @@ async fn create_rejects_body_beyond_edgewit_limits(#[case] body: &str, #[case] r
     json!({"settings": {"number_of_replicas": 1}}),
     "/settings/index/number_of_replicas",
     json!("1")
+)]
+#[case::two_replicas(
+    json!({"settings": {"number_of_replicas": 2}}),
+    "/settings/index/number_of_replicas",
+    json!("2")
+)]
+#[case::three_shards(
+    json!({"settings": {"number_of_shards": 3}}),
+    "/settings/index/number_of_shards",
+    json!("3")
 )]
 #[tokio::test]
 async fn create_accepts_body_within_edgewit_limits(

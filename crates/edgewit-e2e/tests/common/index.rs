@@ -38,8 +38,9 @@ pub fn unique_name(prefix: &str) -> String {
     format!("{prefix}-{}-{nanos}-{n}", process::id())
 }
 
-/// `PUT /{name}`, with `body` as JSON when given. Returns once the cluster is green again (or after 10 s), so a
-/// [`quiet_cluster`] holder never sees the new index's start-up yellow.
+/// `PUT /{name}`, with `body` as JSON when given. Returns once the new index's primaries have started (or after
+/// 10 s), so a [`quiet_cluster`] holder never sees them initializing. A one-node cluster stays yellow while an index
+/// asks for replicas, so it waits for yellow, not green.
 pub async fn put_index(name: &str, body: Option<&Value>) -> Response {
     let _creating = CLUSTER.read().await;
     let client = reqwest::Client::new();
@@ -51,7 +52,7 @@ pub async fn put_index(name: &str, body: Option<&Value>) -> Response {
     let response = request.send().await.unwrap();
     let _ = client
         .get(format!(
-            "{}/_cluster/health?wait_for_status=green&timeout=10s",
+            "{}/_cluster/health?wait_for_status=yellow&wait_for_no_initializing_shards=true&timeout=10s",
             base_url()
         ))
         .send()

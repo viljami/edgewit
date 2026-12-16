@@ -58,7 +58,7 @@ fn indices() -> Indices {
         }))
         .unwrap();
         engine.catalog().create(meta).unwrap();
-        let (_, shard) = engine.index(name).unwrap();
+        let (_, shard) = engine.index_for(name, "0").unwrap();
         for (id, doc) in docs.iter().enumerate() {
             let source = doc.to_string();
             shard

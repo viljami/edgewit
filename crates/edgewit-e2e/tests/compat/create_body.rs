@@ -83,6 +83,13 @@ enum Reason {
     "illegal_argument_exception",
     Reason::Exact("Failed to parse value [0] for setting [index.number_of_shards] must be >= 1")
 )]
+#[case::too_many_shards(
+    r#"{"settings":{"number_of_shards":1025}}"#,
+    "illegal_argument_exception",
+    Reason::Exact(
+        "Failed to parse value [1025] for setting [index.number_of_shards] must be <= 1024"
+    )
+)]
 #[case::invalid_json("{not json", "parse_exception", Reason::Unspecified)]
 #[tokio::test]
 async fn create_rejects_invalid_body(
