@@ -73,7 +73,7 @@ struct CatalogFile {
     indices: Vec<IndexMeta>,
 }
 
-pub(crate) type Indices = BTreeMap<String, IndexMeta>;
+pub type Indices = BTreeMap<String, IndexMeta>;
 
 #[derive(Debug)]
 pub struct Catalog {
@@ -305,6 +305,24 @@ impl Catalog {
             )?;
         }
         self.replace(&mut indices, next)
+    }
+
+    /// Applies `change` to the indices in one commit, or not at all when it fails; afterwards the alias rules
+    /// ([`alias::check`]) must still hold. For changes that touch several indices at once, such as a rollover.
+    ///
+    /// # Errors
+    ///
+    /// The error `change` returns, those of [`alias::check`], or `i_o_exception`.
+    pub fn transact<T>(
+        &self,
+        change: impl FnOnce(&mut Indices) -> Result<T, IndexError>,
+    ) -> Result<T, IndexError> {
+        let mut indices = self.lock();
+        let mut next = indices.clone();
+        let result = change(&mut next)?;
+        alias::check(&next)?;
+        self.replace(&mut indices, next)?;
+        Ok(result)
     }
 
     /// Marks `names` as defined by files: [`Catalog::delete`] and [`Catalog::delete_resolved`] refuse them from now on.

@@ -18,6 +18,7 @@ pub mod openapi;
 pub mod params;
 pub mod refresh;
 pub mod render;
+pub mod rollover;
 pub mod rollups;
 pub mod search;
 mod serve;
@@ -141,7 +142,7 @@ fn documented_routes() -> OpenApiRouter<AppState> {
         .routes(documented(&[Method::GET], routes!(openapi::docs)))
 }
 
-/// The template (T-149) and alias routes (T-147), and the plugin routes (`_plugins/…`).
+/// The template (T-149), rollover (T-150) and alias routes (T-147), and the plugin routes (`_plugins/…`).
 fn alias_and_plugin_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     router
         .routes(documented(
@@ -161,6 +162,8 @@ fn alias_and_plugin_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<App
             ),
         ))
         .routes(documented(&[Method::GET], routes!(templates::get_all)))
+        .routes(documented(&[Method::POST], routes!(rollover::post)))
+        .routes(documented(&[Method::POST], routes!(rollover::post_named)))
         .routes(documented(&[Method::POST], routes!(aliases::update)))
         .routes(documented(
             &[

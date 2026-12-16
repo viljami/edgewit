@@ -12,12 +12,7 @@ use axum::{
     http::{Method, StatusCode, Uri, header},
     response::{IntoResponse, Response},
 };
-use edgewit_core::{
-    catalog::{Catalog, IndexMeta},
-    create_body::CreateBody,
-    engine::Engine,
-    error::IndexError,
-};
+use edgewit_core::{catalog::Catalog, engine::Engine, error::IndexError};
 use serde_json::{Map, json};
 
 use crate::{
@@ -63,28 +58,13 @@ pub async fn create(
     Ok(render::json(&answer, pretty))
 }
 
-/// Creates index `name` from a create body, with the matching index template under it (T-149). Rollover creates its
-/// new index with this too.
+/// Creates index `name` from a create body, with the matching index template under it (T-149).
 ///
 /// # Errors
 ///
-/// The create body's errors, those of [`Catalog::create`], or `i_o_exception`.
+/// Those of [`Engine::new_index`] and [`Catalog::create`].
 pub(crate) fn create_index(engine: &Engine, name: &str, body: &[u8]) -> Result<(), IndexError> {
-    let merged = match engine.templates().matching(name)? {
-        Some(template) => edgewit_core::template::merge(&template, body),
-        None => body.to_vec(),
-    };
-    let CreateBody {
-        settings,
-        mappings,
-        aliases,
-    } = CreateBody::parse(&merged)?;
-    engine.catalog().create(IndexMeta {
-        settings,
-        mappings,
-        aliases,
-        ..IndexMeta::new(name)?
-    })
+    engine.catalog().create(engine.new_index(name, body)?)
 }
 
 /// Handles `GET /{index}`.
