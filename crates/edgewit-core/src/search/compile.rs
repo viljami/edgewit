@@ -35,6 +35,9 @@ pub struct Context<'a> {
     pub now: i64,
     pub index: &'a str,
     pub uuid: &'a str,
+    /// With `dfs_query_then_fetch` (ADR 0019): every shard the search runs on, whose term and collection statistics
+    /// score text together. Empty: this shard's own statistics, as `query_then_fetch` scores.
+    pub peers: &'a [Searcher],
 }
 
 pub(super) type Compiled = Box<dyn TantivyQuery>;

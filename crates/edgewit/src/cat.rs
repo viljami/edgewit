@@ -1,5 +1,9 @@
-//! `GET /_cat/indices` and `GET /_cat/indices/{index}`: OpenSearch's index list, as JSON or as a text table.
+//! `GET /_cat/indices` and `GET /_cat/indices/{index}`: OpenSearch's index list, as JSON or as a text table, and the
+//! table rendering the other `_cat` APIs share ([`answer`]).
 //! <https://docs.opensearch.org/3.10/api-reference/cat/cat-indices/>
+
+pub mod cluster;
+pub mod count;
 
 use std::sync::Arc;
 
@@ -13,7 +17,8 @@ use serde_json::{Map, Value};
 
 use crate::{error::OpenSearchError, indices::blocking, params, render};
 
-const PARAMS: &[&str] = &["format", "v", "h"];
+/// The parameters every `_cat` API takes besides the global ones.
+pub(crate) const PARAMS: &[&str] = &["format", "v", "h"];
 
 /// Every column, in OpenSearch's order.
 const COLUMNS: [&str; 10] = [
@@ -89,17 +94,79 @@ async fn indices(
     query: &[(String, String)],
 ) -> Result<Response, Response> {
     params::check(uri, query, PARAMS)?;
-    let format = format(query)?;
-    let columns = columns(params::last(query, "h"))?;
     let indices = blocking(move || rows(&engine, &expr)).await?;
-    let rows: Vec<Vec<String>> = indices
+    answer(query, "indices", &COLUMNS, &indices, |row, column| {
+        Some(cell(row, column))
+    })
+}
+
+/// A `_cat` answer: `rows` in the columns `h` selects from `all` (every one without `h`), as a text table or as JSON
+/// with `format=json`. `cell` gives a row's value in a column.
+pub(crate) fn answer<R>(
+    query: &[(String, String)],
+    api: &str,
+    all: &[&'static str],
+    rows: &[R],
+    cell: impl Fn(&R, &str) -> Option<String>,
+) -> Result<Response, Response> {
+    let format = format(query)?;
+    let columns = select(all, params::last(query, "h"), api)?;
+    let rows: Vec<Vec<Option<String>>> = rows
         .iter()
         .map(|row| columns.iter().map(|column| cell(row, column)).collect())
         .collect();
     Ok(match format {
         Format::Json { pretty } => render::json(&json_rows(&columns, &rows), pretty),
-        Format::Text { header } => text(&columns, &rows, header),
+        Format::Text { header } => {
+            let rows: Vec<Vec<String>> = rows
+                .into_iter()
+                .map(|row| row.into_iter().map(Option::unwrap_or_default).collect())
+                .collect();
+            text(&columns, &rows, header)
+        }
     })
+}
+
+/// A size as OpenSearch's `_cat` APIs write it: bytes below 1 KiB (`208b`), else one decimal of the largest unit
+/// without a trailing `.0` (`4.5kb`, `12mb`).
+#[must_use]
+pub(crate) fn bytes_text(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["kb", "mb", "gb", "tb", "pb"];
+    if bytes < 1024 {
+        return format!("{bytes}b");
+    }
+    let mut unit = 0;
+    let mut scale: u64 = 1024;
+    while unit + 1 < UNITS.len() && bytes >= scale.saturating_mul(1024) {
+        scale = scale.saturating_mul(1024);
+        unit += 1;
+    }
+    // Tenths of the unit, rounded half up, in whole numbers so no float is needed.
+    let tenths = (bytes.saturating_mul(10) + scale / 2) / scale;
+    let (whole, tenth) = (tenths / 10, tenths % 10);
+    if tenth == 0 {
+        format!("{whole}{}", UNITS[unit])
+    } else {
+        format!("{whole}.{tenth}{}", UNITS[unit])
+    }
+}
+
+/// Epoch seconds and `HH:MM:SS` in UTC, as the `epoch` and `timestamp` columns show the time of the answer.
+#[must_use]
+pub(crate) fn epoch_and_time() -> (String, String) {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs());
+    let of_day = seconds % 86_400;
+    (
+        seconds.to_string(),
+        format!(
+            "{:02}:{:02}:{:02}",
+            of_day / 3600,
+            of_day % 3600 / 60,
+            of_day % 60
+        ),
+    )
 }
 
 /// The indices `expr` resolves to, with their searchable document counts. While recovery replays the shards, the
@@ -114,14 +181,15 @@ fn rows(engine: &Engine, expr: &str) -> Result<Vec<Row>, edgewit_core::error::In
             .map(|meta| Row { meta, docs: 0 })
             .collect());
     }
-    Ok(engine
-        .targets(expr)?
-        .into_iter()
-        .map(|(meta, shard)| Row {
-            meta,
-            docs: shard.searcher().num_docs(),
-        })
-        .collect())
+    let mut rows: Vec<Row> = Vec::new();
+    for (meta, shard) in engine.targets(expr)? {
+        let docs = shard.searcher().num_docs();
+        match rows.last_mut() {
+            Some(row) if row.meta.uuid == meta.uuid => row.docs += docs,
+            _ => rows.push(Row { meta, docs }),
+        }
+    }
+    Ok(rows)
 }
 
 fn format(query: &[(String, String)]) -> Result<Format, Response> {
@@ -138,35 +206,45 @@ fn format(query: &[(String, String)]) -> Result<Format, Response> {
     }
 }
 
-/// The columns `h` selects, in its order; all of them without `h`.
+/// The `_cat/indices` columns `h` selects, in its order; all of them without `h`.
+#[cfg(test)]
 fn columns(selected: Option<&str>) -> Result<Vec<&'static str>, OpenSearchError> {
+    select(&COLUMNS, selected, "indices")
+}
+
+/// The columns of `all` that `h` selects, in its order; all of them without `h`.
+fn select(
+    all: &[&'static str],
+    selected: Option<&str>,
+    api: &str,
+) -> Result<Vec<&'static str>, OpenSearchError> {
     let Some(selected) = selected else {
-        return Ok(COLUMNS.to_vec());
+        return Ok(all.to_vec());
     };
     selected
         .split(',')
         .map(|name| {
-            COLUMNS
-                .iter()
+            all.iter()
                 .find(|column| **column == name)
                 .copied()
                 .ok_or_else(|| {
                     OpenSearchError::illegal_argument(format!(
-                        "Edgewit does not support _cat/indices column [{name}]"
+                        "Edgewit does not support _cat/{api} column [{name}]"
                     ))
                 })
         })
         .collect()
 }
 
-/// One cell. Every index has one green, open primary; deleted documents and sizes stay zero.
+/// One cell. Every index is open with its primaries assigned; it is yellow when it asks for replicas, which one node
+/// cannot assign (ADR 0019). Deleted documents and sizes stay zero.
 fn cell(Row { meta, docs }: &Row, column: &str) -> String {
     match column {
-        "health" => "green".to_owned(),
+        "health" => crate::health::index_status(meta).to_owned(),
         "status" => "open".to_owned(),
         "index" => meta.name.clone(),
         "uuid" => meta.uuid.clone(),
-        "pri" => "1".to_owned(),
+        "pri" => meta.settings.number_of_shards.to_string(),
         "rep" => meta.settings.number_of_replicas.to_string(),
         "docs.count" => docs.to_string(),
         "store.size" | "pri.store.size" => "0b".to_owned(),
@@ -174,13 +252,16 @@ fn cell(Row { meta, docs }: &Row, column: &str) -> String {
     }
 }
 
-fn json_rows(columns: &[&str], rows: &[Vec<String>]) -> Value {
+fn json_rows(columns: &[&str], rows: &[Vec<Option<String>>]) -> Value {
     rows.iter()
         .map(|row| {
             let object: Map<String, Value> = columns
                 .iter()
                 .zip(row)
-                .map(|(column, value)| ((*column).to_owned(), value.as_str().into()))
+                .map(|(column, value)| {
+                    let value = value.as_deref().map_or(Value::Null, Value::from);
+                    ((*column).to_owned(), value)
+                })
                 .collect();
             Value::Object(object)
         })

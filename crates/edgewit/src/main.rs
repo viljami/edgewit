@@ -57,6 +57,13 @@ async fn main() -> ExitCode {
         eprintln!("edgewit: {err}");
         return ExitCode::FAILURE;
     }
+    let node = match edgewit::node::Node::load(&config) {
+        Ok(node) => node,
+        Err(err) => {
+            eprintln!("edgewit: cannot load the node identity from data_dir: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
     let listener = match TcpListener::bind(config.bind).await {
         Ok(listener) => listener,
         Err(err) => {
@@ -78,7 +85,7 @@ async fn main() -> ExitCode {
         Arc::clone(&engine),
         Duration::from_secs(config.ism.job_interval_secs),
     ));
-    let app = edgewit::app(Arc::clone(&engine));
+    let app = edgewit::app_with(Arc::clone(&engine), Arc::new(node));
     let app = match guard {
         Some(guard) => edgewit::auth::protect(app, guard),
         None => app,

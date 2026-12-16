@@ -35,6 +35,8 @@ pub struct SearchRequest {
     pub collapse: Option<super::collapse::Collapse>,
     /// Alias filters by index (T-147); not part of the body.
     pub filters: super::Filters,
+    /// `search_type=dfs_query_then_fetch` (ADR 0019): score text with the statistics of every shard searched.
+    pub dfs: bool,
 }
 
 /// One `sort` entry as given: a field (or `_doc`, `_score`, `_index`), its order and where missing values go.
@@ -60,6 +62,7 @@ impl Default for SearchRequest {
             aggs: None,
             collapse: None,
             filters: super::Filters::new(),
+            dfs: false,
         }
     }
 }

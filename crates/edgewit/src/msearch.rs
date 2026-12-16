@@ -128,7 +128,14 @@ async fn run(
             .into_iter()
             .map(|mut item| {
                 let one = Instant::now();
-                match answer(&engine, &item.index, &mut item.parsed, &item.raw, None) {
+                match answer(
+                    &engine,
+                    &item.index,
+                    &mut item.parsed,
+                    &item.raw,
+                    None,
+                    None,
+                ) {
                     Ok(mut answer) => {
                         answer["took"] = json!(millis(one));
                         answer["status"] = json!(200);

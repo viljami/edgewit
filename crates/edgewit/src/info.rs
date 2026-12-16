@@ -1,10 +1,16 @@
 //! `GET /` and `HEAD /`: OpenSearch's cluster information API.
 //! <https://docs.opensearch.org/3.10/api-reference/cluster-api/info/>
 
-use axum::{extract::Query, http::Uri, response::Response};
+use std::sync::Arc;
+
+use axum::{
+    extract::{Query, State},
+    http::Uri,
+    response::Response,
+};
 use serde_json::json;
 
-use crate::{params, render};
+use crate::{node::Node, params, render};
 
 /// The OpenSearch version Edgewit is compatible with and reports (spec §1).
 pub const OPENSEARCH_VERSION: &str = "3.10.1";
@@ -13,7 +19,7 @@ pub const OPENSEARCH_VERSION: &str = "3.10.1";
 const MINIMUM_WIRE_COMPATIBILITY_VERSION: &str = "2.19.0";
 const MINIMUM_INDEX_COMPATIBILITY_VERSION: &str = "2.0.0";
 
-const BUILD_HASH: &str = match option_env!("EDGEWIT_BUILD_HASH") {
+pub(crate) const BUILD_HASH: &str = match option_env!("EDGEWIT_BUILD_HASH") {
     Some(hash) => hash,
     None => "unknown",
 };
@@ -34,15 +40,16 @@ const BUILD_DATE: &str = match option_env!("EDGEWIT_BUILD_DATE") {
     responses((status = 200, description = "Cluster information.", content_type = "application/json"))
 )]
 pub async fn root(
+    State(node): State<Arc<Node>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
     let body = json!({
-        "name": "edgewit",
-        "cluster_name": "edgewit",
-        "cluster_uuid": "edgewit-single-node",
+        "name": node.name,
+        "cluster_name": node.cluster_name,
+        "cluster_uuid": node.cluster_uuid,
         "version": {
             "distribution": "opensearch",
             "number": OPENSEARCH_VERSION,

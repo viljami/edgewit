@@ -262,7 +262,7 @@ pub async fn delete(
     let refresh = Refresh::parse(&query)?;
     let (meta, written) = blocking(move || {
         id::check(&id)?;
-        let (meta, shard) = engine.index(&index)?;
+        let (meta, shard) = engine.index_for(&index, &id)?;
         let written = shard.write(&id, |_| Ok(Change::Delete))?;
         refresh.apply(&shard)?;
         Ok((meta, (id, written)))
@@ -351,7 +351,7 @@ type Found = (String, String, Option<(u64, u64, Value)>);
 
 async fn lookup(engine: Arc<Engine>, index: String, id: String) -> Result<Found, OpenSearchError> {
     blocking(move || {
-        let (meta, shard) = engine.read_index(&index)?;
+        let (meta, shard) = engine.read_index_for(&index, &id)?;
         let found = match shard.get(&id)? {
             Some(doc) => {
                 let source = serde_json::from_str(&doc.source).map_err(std::io::Error::other)?;
@@ -401,7 +401,7 @@ async fn index_document(
             }
             None => id::generate()?,
         };
-        let (meta, shard) = engine.index(&index)?;
+        let (meta, shard) = engine.index_for(&index, &id)?;
         let fields = document::parse(&body)?;
         document::check(&meta.mappings, &id, &fields)?;
         let source = String::from_utf8_lossy(&body).into_owned();

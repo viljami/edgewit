@@ -1,5 +1,7 @@
-//! Documents across indices (ADR 0006): one [`Shard`] per index, in `<data_dir>/indices/<uuid>/`, next to the
-//! [`Catalog`] that defines the indices.
+//! Documents across indices (ADR 0006): `number_of_shards` [`Shard`]s per index (ADR 0019), next to the [`Catalog`]
+//! that defines the indices. Shard 0 lives in `<data_dir>/indices/<uuid>/`, as every index did before multi-shard
+//! support, and shard `n` in `<data_dir>/indices/<uuid>/shards/<n>/`. A document's shard is
+//! [`routing::shard_of`] its `_id`.
 //!
 //! Document APIs wait for [`Engine::recover`]: until it ends they get `cluster_block_exception` (spec §3 D3).
 
@@ -16,23 +18,22 @@ use std::{
 use crate::{
     catalog::{Catalog, IndexMeta},
     error::IndexError,
-    rollup::{
-        jobs::{Jobs, Status},
-        run,
-    },
+    rollup::jobs::Jobs,
     shard::{Shard, WAL_DIR},
     wal,
 };
 
 const INDICES_DIR: &str = "indices";
+/// The directory of an index's shards after the first, inside the index's directory.
+const SHARDS_DIR: &str = "shards";
 
 #[derive(Debug)]
 pub struct Engine {
     catalog: Arc<Catalog>,
     indices_dir: PathBuf,
     writer_memory: usize,
-    /// Open shards by index uuid.
-    shards: RwLock<HashMap<String, Arc<Shard>>>,
+    /// Open shards by index uuid and shard number.
+    shards: RwLock<HashMap<(String, u32), Arc<Shard>>>,
     recovered: AtomicBool,
     rollups: Jobs,
     templates: crate::template::Templates,
@@ -89,50 +90,82 @@ impl Engine {
             }
         }
         for meta in &known {
-            if !wal::has_records(&self.indices_dir.join(&meta.uuid).join(WAL_DIR))? {
-                continue;
+            for number in 0..meta.settings.number_of_shards {
+                if !wal::has_records(&self.shard_dir(meta, number).join(WAL_DIR))? {
+                    continue;
+                }
+                self.open_shard(meta, number).map_err(|err| {
+                    io::Error::other(format!(
+                        "index [{}] shard [{number}]: {}",
+                        meta.name, err.reason
+                    ))
+                })?;
             }
-            self.open_shard(meta).map_err(|err| {
-                io::Error::other(format!("index [{}]: {}", meta.name, err.reason))
-            })?;
         }
         self.rollups.load()?;
         self.recovered.store(true, Ordering::Release);
         Ok(())
     }
 
-    /// The index named `name` and its shard, for a document API.
+    /// The index a write to `name` goes to: the index itself, or an alias's write index (T-147).
     ///
     /// # Errors
     ///
-    /// `cluster_block_exception` before recovery ends, `index_not_found_exception` (as document APIs report it) when
-    /// there is no such index, or `i_o_exception` when its shard cannot be opened.
-    pub fn index(&self, name: &str) -> Result<(IndexMeta, Arc<Shard>), IndexError> {
+    /// `cluster_block_exception` before recovery ends, or `index_not_found_exception` (as document APIs report it)
+    /// when there is no such index.
+    pub fn index(&self, name: &str) -> Result<IndexMeta, IndexError> {
         if !self.is_recovered() {
             return Err(IndexError::recovering());
         }
         self.exact(&self.catalog.write_index(name)?)
     }
 
-    /// The index a single-document read of `name` goes to: the index itself, or an alias's only index (T-147).
+    /// The index named `name` and the shard document `id` lives in, for a document write.
     ///
     /// # Errors
     ///
-    /// Those of [`Engine::index`], and `illegal_argument_exception` for an alias with more than one index.
-    pub fn read_index(&self, name: &str) -> Result<(IndexMeta, Arc<Shard>), IndexError> {
+    /// Those of [`Engine::index`], or `i_o_exception` when the shard cannot be opened.
+    pub fn index_for(&self, name: &str, id: &str) -> Result<(IndexMeta, Arc<Shard>), IndexError> {
+        let meta = self.index(name)?;
+        let shard = self.shard_for(&meta, id)?;
+        Ok((meta, shard))
+    }
+
+    /// The index a single-document read of `name` goes to, the index itself or an alias's only index (T-147), and
+    /// the shard document `id` lives in.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Engine::index_for`], and `illegal_argument_exception` for an alias with more than one index.
+    pub fn read_index_for(
+        &self,
+        name: &str,
+        id: &str,
+    ) -> Result<(IndexMeta, Arc<Shard>), IndexError> {
         if !self.is_recovered() {
             return Err(IndexError::recovering());
         }
-        self.exact(&self.catalog.single_index(name)?)
+        let meta = self.exact(&self.catalog.single_index(name)?)?;
+        let shard = self.shard_for(&meta, id)?;
+        Ok((meta, shard))
     }
 
-    fn exact(&self, name: &str) -> Result<(IndexMeta, Arc<Shard>), IndexError> {
-        let meta = self
-            .catalog
+    /// The shard of `meta` that document `id` lives in (ADR 0019).
+    ///
+    /// # Errors
+    ///
+    /// `i_o_exception` when the shard cannot be opened.
+    pub fn shard_for(&self, meta: &IndexMeta, id: &str) -> Result<Arc<Shard>, IndexError> {
+        self.open_shard(
+            meta,
+            crate::routing::shard_of(id, meta.settings.number_of_shards),
+        )
+    }
+
+    fn exact(&self, name: &str) -> Result<IndexMeta, IndexError> {
+        self.catalog
             .get(name)
-            .ok_or_else(|| IndexError::not_found(name).for_documents())?;
-        let shard = self.open_shard(&meta)?;
-        Ok((meta, shard))
+            .ok_or_else(|| IndexError::not_found(name).for_documents())
     }
 
     /// The targets of a search on `expr`, and the alias filters of those reached only through filtered aliases
@@ -162,8 +195,9 @@ impl Engine {
         Ok(())
     }
 
-    /// The indices `expr` resolves to (like [`Catalog::resolve`]) with their shards, sorted by name, for a search.
-    /// An index deleted after the resolution is left out, as if it had been deleted before.
+    /// The indices `expr` resolves to (like [`Catalog::resolve`]) with their shards, one target per shard, sorted by
+    /// index name and shard number, for a search. An index deleted after the resolution is left out, as if it had
+    /// been deleted before.
     ///
     /// # Errors
     ///
@@ -177,25 +211,28 @@ impl Engine {
         names.sort();
         let mut targets = Vec::with_capacity(names.len());
         for meta in names.iter().filter_map(|name| self.catalog.get(name)) {
-            match self.open_shard(&meta) {
-                Ok(shard) => targets.push((meta, shard)),
-                Err(_) if self.is_deleted(&meta) => {}
-                Err(err) => return Err(err),
+            for number in 0..meta.settings.number_of_shards {
+                match self.open_shard(&meta, number) {
+                    Ok(shard) => targets.push((meta.clone(), shard)),
+                    Err(_) if self.is_deleted(&meta) => break,
+                    Err(err) => return Err(err),
+                }
             }
         }
         Ok(targets)
     }
 
-    /// Resolves `expr` like [`Catalog::resolve`] and refreshes every result (spec §3 D6). Returns the indices. An
-    /// index deleted while this runs is left out, as if it had been deleted before.
+    /// Resolves `expr` like [`Catalog::resolve`] and refreshes every shard of every result (spec §3 D6). Returns the
+    /// indices. An index deleted while this runs is left out, as if it had been deleted before.
     ///
     /// # Errors
     ///
     /// `cluster_block_exception` before recovery ends, those of [`Catalog::resolve`], or `i_o_exception`.
     pub fn refresh(&self, expr: &str) -> Result<Vec<IndexMeta>, IndexError> {
-        let mut refreshed = Vec::new();
+        let mut refreshed: Vec<IndexMeta> = Vec::new();
         for (meta, shard) in self.targets(expr)? {
             match shard.refresh() {
+                Ok(()) if refreshed.last().is_some_and(|last| last.uuid == meta.uuid) => {}
                 Ok(()) => refreshed.push(meta),
                 Err(_) if self.is_deleted(&meta) => {}
                 Err(err) => return Err(err.into()),
@@ -226,7 +263,7 @@ impl Engine {
     fn drop_shards(&self, deleted: &[IndexMeta]) {
         let mut shards = self.write_shards();
         for meta in deleted {
-            shards.remove(&meta.uuid);
+            shards.retain(|(uuid, _), _| *uuid != meta.uuid);
             let dir = self.indices_dir.join(&meta.uuid);
             if let Err(err) = fs::remove_dir_all(&dir)
                 && err.kind() != io::ErrorKind::NotFound
@@ -240,11 +277,20 @@ impl Engine {
     /// Refreshes every open index whose `refresh_interval` has passed since its last refresh (the scheduler tick).
     pub fn refresh_due(&self) {
         for meta in self.catalog.list() {
-            let Some(shard) = self.read_shards().get(&meta.uuid).cloned() else {
-                continue;
-            };
-            if let Err(err) = shard.refresh_if_due(meta.settings.refresh_every()) {
-                tracing::error!("refreshing index [{}] failed: {err}", meta.name);
+            for number in 0..meta.settings.number_of_shards {
+                let Some(shard) = self
+                    .read_shards()
+                    .get(&(meta.uuid.clone(), number))
+                    .cloned()
+                else {
+                    continue;
+                };
+                if let Err(err) = shard.refresh_if_due(meta.settings.refresh_every()) {
+                    tracing::error!(
+                        "refreshing index [{}] shard [{number}] failed: {err}",
+                        meta.name
+                    );
+                }
             }
         }
     }
@@ -263,10 +309,12 @@ impl Engine {
                 continue;
             };
             let cutoff = now_ms.saturating_sub(i64::from(days) * DAY_MS);
-            let result = self
-                .open_shard(&meta)
-                .map_err(|err| io::Error::other(err.reason))
-                .and_then(|shard| shard.expire(meta.settings.timestamp_field(), cutoff));
+            let result = (0..meta.settings.number_of_shards).try_fold(0, |sum, number| {
+                self.open_shard(&meta, number)
+                    .map_err(|err| io::Error::other(err.reason))
+                    .and_then(|shard| shard.expire(meta.settings.timestamp_field(), cutoff))
+                    .map(|n| sum + n)
+            });
             match result {
                 Ok(0) => {}
                 Ok(n) => expired.push((meta.name, n)),
@@ -314,8 +362,10 @@ impl Engine {
             .catalog
             .get(name)
             .ok_or_else(|| IndexError::not_found(name))?;
-        let shard = self.open_shard(&meta)?;
-        let docs = shard.searcher().num_docs();
+        let mut docs = 0;
+        for number in 0..meta.settings.number_of_shards {
+            docs += self.open_shard(&meta, number)?.searcher().num_docs();
+        }
         Ok((
             meta.creation_date,
             docs,
@@ -358,54 +408,6 @@ impl Engine {
         &self.rollups
     }
 
-    /// Runs every rollup job due at `now_ms` and records each outcome for `_explain` (ADR 0013). A job that is not
-    /// continuous is disabled once it has run, as OpenSearch does; a failed job is disabled until `_start`.
-    pub fn run_rollups(&self, now_ms: i64) {
-        if !self.is_recovered() {
-            return;
-        }
-        for entry in self.rollups.due(now_ms).unwrap_or_default() {
-            let job = &entry.job;
-            let from = job
-                .continuous
-                .then_some(entry.meta.next_window_start)
-                .flatten();
-            let result = run::run(self, job, from, now_ms);
-            if let Err(reason) = &result {
-                tracing::warn!("rollup job [{}] failed: {reason}", job.id);
-            }
-            let recorded = self.rollups.finish_run(&job.id, now_ms, |entry| {
-                let meta = &mut entry.meta;
-                if meta.metadata_id.is_none() {
-                    meta.metadata_id = crate::id::generate().ok();
-                }
-                match result {
-                    Ok(outcome) => {
-                        meta.stats.add(outcome.stats);
-                        meta.next_window_start = outcome.next_window_start;
-                        meta.failure_reason = None;
-                        meta.status = Some(if entry.job.continuous {
-                            Status::Started
-                        } else {
-                            Status::Finished
-                        });
-                    }
-                    Err(reason) => {
-                        meta.failure_reason = Some(reason);
-                        meta.status = Some(Status::Failed);
-                    }
-                }
-                if meta.status != Some(Status::Started) {
-                    entry.job.enabled = false;
-                    entry.job.enabled_time = None;
-                }
-            });
-            if let Err(err) = recorded {
-                tracing::error!("recording rollup job [{}] failed: {}", job.id, err.reason);
-            }
-        }
-    }
-
     /// Commits every open index (spec §3 D7), so the next start replays nothing. Called once serving has stopped.
     ///
     /// # Errors
@@ -421,27 +423,41 @@ impl Engine {
         first_error.map_or(Ok(()), Err)
     }
 
-    /// The open shard of `meta`, or opens (and so creates or recovers) it. A shard is opened only while the catalog
-    /// still names `meta`, so a concurrent delete cannot leave a directory behind.
-    fn open_shard(&self, meta: &IndexMeta) -> Result<Arc<Shard>, IndexError> {
-        if let Some(shard) = self.read_shards().get(&meta.uuid) {
+    /// Where shard `number` of `meta` keeps its files.
+    fn shard_dir(&self, meta: &IndexMeta, number: u32) -> PathBuf {
+        let index_dir = self.indices_dir.join(&meta.uuid);
+        if number == 0 {
+            index_dir
+        } else {
+            index_dir.join(SHARDS_DIR).join(number.to_string())
+        }
+    }
+
+    /// Shard `number` of `meta`, open, or opens (and so creates or recovers) it. A shard is opened only while the
+    /// catalog still names `meta`, so a concurrent delete cannot leave a directory behind.
+    fn open_shard(&self, meta: &IndexMeta, number: u32) -> Result<Arc<Shard>, IndexError> {
+        let key = (meta.uuid.clone(), number);
+        if let Some(shard) = self.read_shards().get(&key) {
             shard.use_mappings(&meta.mappings);
             return Ok(Arc::clone(shard));
         }
         let mut shards = self.write_shards();
-        if let Some(shard) = shards.get(&meta.uuid) {
+        if let Some(shard) = shards.get(&key) {
             shard.use_mappings(&meta.mappings);
             return Ok(Arc::clone(shard));
         }
         if self.is_deleted(meta) {
             return Err(IndexError::not_found(&meta.name).for_documents());
         }
-        let shard = Arc::new(Shard::open(
-            &self.indices_dir.join(&meta.uuid),
-            self.writer_memory,
-            &meta.mappings,
-        )?);
-        shards.insert(meta.uuid.clone(), Arc::clone(&shard));
+        let shard = Arc::new(
+            Shard::open(
+                &self.shard_dir(meta, number),
+                self.writer_memory,
+                &meta.mappings,
+            )?
+            .with_number(number),
+        );
+        shards.insert(key, Arc::clone(&shard));
         Ok(shard)
     }
 
@@ -451,13 +467,13 @@ impl Engine {
         self.read_shards().len()
     }
 
-    fn read_shards(&self) -> std::sync::RwLockReadGuard<'_, HashMap<String, Arc<Shard>>> {
+    fn read_shards(&self) -> std::sync::RwLockReadGuard<'_, HashMap<(String, u32), Arc<Shard>>> {
         self.shards
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    fn write_shards(&self) -> std::sync::RwLockWriteGuard<'_, HashMap<String, Arc<Shard>>> {
+    fn write_shards(&self) -> std::sync::RwLockWriteGuard<'_, HashMap<(String, u32), Arc<Shard>>> {
         self.shards
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -465,7 +481,7 @@ impl Engine {
 }
 
 /// The bytes of every file under `dir`; what cannot be read counts as nothing.
-fn dir_size(dir: &Path) -> u64 {
+pub(crate) fn dir_size(dir: &Path) -> u64 {
     fs::read_dir(dir).map_or(0, |entries| {
         entries
             .filter_map(Result::ok)
@@ -478,5 +494,6 @@ fn dir_size(dir: &Path) -> u64 {
     })
 }
 
+mod jobs;
 #[cfg(test)]
 mod tests;

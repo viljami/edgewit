@@ -1,0 +1,150 @@
+//! The node's identity (ADR 0019): its cluster and node names, roles and attributes from the config, and the cluster
+//! uuid and node id OpenSearch generates once and keeps, here in `<data_dir>/node.json`, and the cluster settings. `GET /`, `_cluster/health`,
+//! `_nodes` and the `_cat` APIs render from it.
+
+use std::{collections::BTreeMap, io, net::SocketAddr, path::Path, sync::Arc};
+
+use serde::{Deserialize, Serialize};
+
+use crate::config::cluster;
+
+/// The file under `data_dir` that keeps the generated ids across restarts.
+const NODE_FILE: &str = "node.json";
+
+/// What makes this node itself.
+#[derive(Debug, Clone)]
+pub struct Node {
+    pub cluster_name: String,
+    pub cluster_uuid: String,
+    pub name: String,
+    pub id: String,
+    pub roles: Vec<String>,
+    pub attributes: BTreeMap<String, String>,
+    /// The HTTP address, as `_nodes` and `_cat/nodes` report it.
+    pub bind: SocketAddr,
+    /// `limits.max_body_bytes`, reported as `http.max_content_length_in_bytes`.
+    pub max_content_length: u64,
+    /// The cluster settings `PUT /_cluster/settings` keeps.
+    pub settings: Arc<crate::cluster_settings::Store>,
+}
+
+/// The generated part of the identity, kept in `node.json`.
+#[derive(Debug, Serialize, Deserialize)]
+struct Ids {
+    cluster_uuid: String,
+    node_id: String,
+}
+
+impl Default for Node {
+    /// The identity of a node with the default config and fixed ids, for tests and tools that build the router
+    /// without a data directory.
+    fn default() -> Self {
+        let config_node = cluster::Node::default();
+        Self {
+            cluster_name: cluster::Cluster::default().name,
+            cluster_uuid: "edgewit-single-node".to_owned(),
+            name: config_node.name,
+            id: "edgewit".to_owned(),
+            roles: config_node.roles,
+            attributes: config_node.attr,
+            bind: SocketAddr::from(([127, 0, 0, 1], 9200)),
+            max_content_length: 104_857_600,
+            settings: Arc::default(),
+        }
+    }
+}
+
+impl Node {
+    /// The identity the config describes, with the ids from `data_dir/node.json`, generated and written on the first
+    /// start.
+    ///
+    /// # Errors
+    ///
+    /// `node.json` cannot be read, parsed or written.
+    pub fn load(config: &crate::config::Config) -> io::Result<Self> {
+        let ids = ids(&config.data_dir)?;
+        Ok(Self {
+            cluster_name: config.cluster.name.clone(),
+            cluster_uuid: ids.cluster_uuid,
+            name: config.node.name.clone(),
+            id: ids.node_id,
+            roles: config.node.roles.clone(),
+            attributes: config.node.attr.clone(),
+            bind: config.bind,
+            max_content_length: config.limits.max_body_bytes,
+            settings: Arc::new(crate::cluster_settings::Store::load(&config.data_dir)?),
+        })
+    }
+
+    /// The roles as `_cat/nodes` abbreviates them in `node.role`, sorted: `d` data, `i` ingest, `m` cluster manager,
+    /// `r` remote cluster client, `s` search, `w` warm.
+    #[must_use]
+    pub fn role_letters(&self) -> String {
+        let mut letters: Vec<char> = self
+            .roles
+            .iter()
+            .filter_map(|role| match role.as_str() {
+                "data" => Some('d'),
+                "ingest" => Some('i'),
+                "cluster_manager" | "master" => Some('m'),
+                "remote_cluster_client" => Some('r'),
+                "search" => Some('s'),
+                "warm" => Some('w'),
+                _ => None,
+            })
+            .collect();
+        letters.sort_unstable();
+        letters.dedup();
+        letters.into_iter().collect()
+    }
+
+    /// The roles, sorted, with `master` named `cluster_manager` as OpenSearch 3 reports it.
+    #[must_use]
+    pub fn sorted_roles(&self) -> Vec<String> {
+        let mut roles: Vec<String> = self
+            .roles
+            .iter()
+            .map(|role| {
+                if role == "master" {
+                    "cluster_manager".to_owned()
+                } else {
+                    role.clone()
+                }
+            })
+            .collect();
+        roles.sort();
+        roles.dedup();
+        roles
+    }
+
+    /// The address clients reach this node at: the bind address, or loopback for an unspecified one.
+    #[must_use]
+    pub fn publish_address(&self) -> SocketAddr {
+        let mut address = self.bind;
+        if address.ip().is_unspecified() {
+            address.set_ip(std::net::Ipv4Addr::LOCALHOST.into());
+        }
+        address
+    }
+}
+
+/// The ids in `dir/node.json`, generated and written durably when the file does not exist yet.
+fn ids(dir: &Path) -> io::Result<Ids> {
+    match std::fs::read(dir.join(NODE_FILE)) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => {
+            let ids = Ids {
+                cluster_uuid: edgewit_core::id::generate()?,
+                node_id: edgewit_core::id::generate()?,
+            };
+            std::fs::create_dir_all(dir)?;
+            let bytes = serde_json::to_vec_pretty(&ids).map_err(io::Error::other)?;
+            edgewit_core::atomic_file::write(dir, NODE_FILE, &bytes)?;
+            Ok(ids)
+        }
+        Err(err) => Err(err),
+    }
+}
+
+#[cfg(test)]
+mod tests;
