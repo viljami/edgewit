@@ -6,11 +6,19 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::error::IndexError;
+use crate::{
+    error::IndexError,
+    mapping::{FieldType, Mappings},
+};
 
 const SHARDS: &str = "index.number_of_shards";
 const REPLICAS: &str = "index.number_of_replicas";
 const REFRESH_INTERVAL: &str = "index.refresh_interval";
+/// Amazon OpenSearch Serverless's retention and timestamp settings (ADR 0012).
+const RETENTION: &str = "index.data.retention";
+const TIMESTAMP_FIELD: &str = "index.timestamp_field";
+const DEFAULT_TIMESTAMP_FIELD: &str = "@timestamp";
+const MAX_RETENTION_DAYS: u16 = 3650;
 
 /// The settings an index stores. `number_of_shards` is always 1, so it is not stored (ADR 0005).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,6 +28,12 @@ pub struct IndexSettings {
     /// Stored as given; it takes effect with documents (M3).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refresh_interval: Option<String>,
+    /// `index.data.retention`: documents older than this many days (1 to 3650) are deleted (ADR 0012).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retention_days: Option<u16>,
+    /// `index.timestamp_field`: the top-level date field that gives a document's age; `@timestamp` when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timestamp_field: Option<String>,
 }
 
 /// OpenSearch's default: one replica, no `refresh_interval` shown.
@@ -28,11 +42,40 @@ impl Default for IndexSettings {
         Self {
             number_of_replicas: 1,
             refresh_interval: None,
+            retention_days: None,
+            timestamp_field: None,
         }
     }
 }
 
 impl IndexSettings {
+    /// The field whose date gives a document's age: `timestamp_field`, `@timestamp` when unset.
+    #[must_use]
+    pub fn timestamp_field(&self) -> &str {
+        self.timestamp_field
+            .as_deref()
+            .unwrap_or(DEFAULT_TIMESTAMP_FIELD)
+    }
+
+    /// Checks that retention, when set, has a top-level `date` field to read ages from in `mappings`.
+    ///
+    /// # Errors
+    ///
+    /// `illegal_argument_exception` naming the field.
+    pub fn check_mappings(&self, mappings: &Mappings) -> Result<(), IndexError> {
+        if self.retention_days.is_none() {
+            return Ok(());
+        }
+        let field = self.timestamp_field();
+        match mappings.properties.get(field) {
+            Some(FieldType::Date(_)) => Ok(()),
+            _ => Err(IndexError::illegal_argument(format!(
+                "[{RETENTION}] needs the timestamp field [{field}] (set by [{TIMESTAMP_FIELD}]) mapped as a \
+                 top-level date field"
+            ))),
+        }
+    }
+
     /// How often the index refreshes (spec §3 D6): `refresh_interval`, `1s` when unset, `None` for `-1` (never).
     /// A value it cannot read counts as unset.
     #[must_use]
@@ -100,6 +143,9 @@ impl IndexSettings {
                     };
                 }
                 REFRESH_INTERVAL => settings.refresh_interval = Some(value),
+                RETENTION if value == "null" => settings.retention_days = None,
+                RETENTION => settings.retention_days = Some(retention_days(&value)?),
+                TIMESTAMP_FIELD => settings.timestamp_field = Some(value),
                 _ => {
                     return Err(IndexError::settings(format!(
                         "unknown setting [{key}] please check that any required plugins are installed, or check the \
@@ -129,6 +175,21 @@ fn flatten(prefix: &str, value: &Value, out: &mut Vec<(String, String)>) {
         Value::String(text) => out.push((prefix.to_owned(), text.clone())),
         other => out.push((prefix.to_owned(), other.to_string())),
     }
+}
+
+/// `index.data.retention` as a number of days, with Amazon OpenSearch Serverless's messages.
+fn retention_days(value: &str) -> Result<u16, IndexError> {
+    let days: i64 = value.parse().map_err(|_| {
+        IndexError::illegal_argument("Data retention must be a valid integer representing days")
+    })?;
+    u16::try_from(days)
+        .ok()
+        .filter(|days| (1..=MAX_RETENTION_DAYS).contains(days))
+        .ok_or_else(|| {
+            IndexError::illegal_argument(format!(
+                "Data retention days must be between 1 and {MAX_RETENTION_DAYS}"
+            ))
+        })
 }
 
 /// An integer setting with OpenSearch's lower bound and its messages.

@@ -224,6 +224,25 @@ impl Shard {
         Ok(())
     }
 
+    /// Deletes every document whose `field` dates are all before `cutoff_ms` (ADR 0012): commits pending writes, so
+    /// they count too, then deletes and commits again when anything expired. Returns how many documents expired.
+    /// Expiry takes no WAL record and no `_seq_no`: a crash before the commit loses nothing the next sweep would not
+    /// delete again.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy or I/O failure.
+    pub fn expire(&self, field: &str, cutoff_ms: i64) -> io::Result<u64> {
+        let mut inner = self.lock();
+        inner.commit()?;
+        let expired = inner.store.expire(field, cutoff_ms)?;
+        if expired > 0 {
+            let next_seq_no = inner.next_seq_no;
+            inner.store.commit(next_seq_no)?;
+        }
+        Ok(expired)
+    }
+
     /// Indexes the next writes with `mappings`, the index's mappings as they are now (`PUT /{index}/_mapping` adds
     /// fields; documents written before keep only the fields mapped then, as in OpenSearch).
     pub fn use_mappings(&self, mappings: &Mappings) {

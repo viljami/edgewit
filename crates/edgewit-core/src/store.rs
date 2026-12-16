@@ -10,14 +10,14 @@
 //! The writer exists only between the first write after a commit and that commit: a tantivy writer holds an
 //! indexing thread and a merge pool, too much to keep for every idle index.
 
-use std::{collections::BTreeMap, fs, io, path::Path};
+use std::{collections::BTreeMap, fs, io, ops::Bound, path::Path};
 
 use serde::{Deserialize, Serialize};
 use tantivy::{
     Index, IndexReader, IndexSettings, IndexWriter, ReloadPolicy, TantivyDocument, Term,
-    collector::DocSetCollector,
+    collector::{Count, DocSetCollector},
     directory::MmapDirectory,
-    query::TermQuery,
+    query::{BooleanQuery, Occur, Query, TermQuery},
     schema::{
         Field, IndexRecordOption, JsonObjectOptions, OwnedValue, STORED, STRING, Schema,
         TextFieldIndexing, Value,
@@ -27,6 +27,7 @@ use tantivy::{
 use crate::{
     fields::{self, Indexed},
     mapping::Mappings,
+    search::column::{ColumnQuery, Num, Test},
 };
 
 /// The JSON field of mapped values.
@@ -310,6 +311,50 @@ impl Store {
         let term = self.term(id);
         self.writer()?.delete_term(term);
         Ok(())
+    }
+
+    /// Deletes, in the next commit, every document whose values at `field` (a `_fields` date path) are all before
+    /// `cutoff_ms` (ADR 0012). Returns how many there are; with none, no writer is opened, so nothing is committed.
+    /// A segment left without documents is dropped at the commit, without a merge.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn expire(&mut self, field: &str, cutoff_ms: i64) -> io::Result<u64> {
+        let column = |test| -> Box<dyn Query> {
+            Box::new(ColumnQuery {
+                root: FIELDS,
+                path: field.to_owned(),
+                test,
+            })
+        };
+        let query = BooleanQuery::new(vec![
+            (
+                Occur::Must,
+                column(Test::Between(
+                    Bound::Unbounded,
+                    Bound::Excluded(Num::Int(cutoff_ms)),
+                )),
+            ),
+            (
+                Occur::MustNot,
+                column(Test::Between(
+                    Bound::Included(Num::Int(cutoff_ms)),
+                    Bound::Unbounded,
+                )),
+            ),
+        ]);
+        let expired = self
+            .reader
+            .searcher()
+            .search(&query, &Count)
+            .map_err(io::Error::other)?;
+        if expired > 0 {
+            self.writer()?
+                .delete_query(Box::new(query))
+                .map_err(io::Error::other)?;
+        }
+        Ok(expired as u64)
     }
 
     /// Commits the writes since the last commit (tantivy fsyncs it) with `next_seq_no` as the payload, makes them

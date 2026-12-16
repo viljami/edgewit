@@ -18,8 +18,9 @@ impl CreateBody {
     /// # Errors
     ///
     /// `parse_exception` for a body that is not a JSON object or has an unknown key, `illegal_argument_exception` for
-    /// non-empty `aliases`, the errors of [`IndexSettings::parse`], and those of [`Mappings::parse`] wrapped as
-    /// OpenSearch wraps them (`Failed to parse mapping [_doc]: ...`, the mapper's message as the root cause).
+    /// non-empty `aliases` or retention without its timestamp field (ADR 0012), the errors of
+    /// [`IndexSettings::parse`], and those of [`Mappings::parse`] wrapped as OpenSearch wraps them (`Failed to parse
+    /// mapping [_doc]: ...`, the mapper's message as the root cause).
     pub fn parse(body: &[u8]) -> Result<Self, IndexError> {
         if body.iter().all(u8::is_ascii_whitespace) {
             return Ok(Self::default());
@@ -50,6 +51,7 @@ impl CreateBody {
                 }
             }
         }
+        parsed.settings.check_mappings(&parsed.mappings)?;
         Ok(parsed)
     }
 }

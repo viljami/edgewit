@@ -17,6 +17,7 @@ const TOML_TYPED_KEYS: &[&str] = &[
     "limits.max_body_bytes",
     "limits.max_concurrent_streams",
     "auth.enabled",
+    "retention.check_interval_secs",
 ];
 
 /// The config file path from `EDGEWIT_CONFIG`.

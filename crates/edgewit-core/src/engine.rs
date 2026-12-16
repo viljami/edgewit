@@ -190,6 +190,36 @@ impl Engine {
         }
     }
 
+    /// Deletes the expired documents of every index with `index.data.retention` (ADR 0012), as of `now_ms` (epoch
+    /// milliseconds). Returns each index that lost documents, with how many. Does nothing before recovery ends. An
+    /// index that fails is logged and skipped: the next sweep tries again.
+    pub fn expire(&self, now_ms: i64) -> Vec<(String, u64)> {
+        const DAY_MS: i64 = 86_400_000;
+        let mut expired = Vec::new();
+        if !self.is_recovered() {
+            return expired;
+        }
+        for meta in self.catalog.list() {
+            let Some(days) = meta.settings.retention_days else {
+                continue;
+            };
+            let cutoff = now_ms.saturating_sub(i64::from(days) * DAY_MS);
+            let result = self
+                .open_shard(&meta)
+                .map_err(|err| io::Error::other(err.reason))
+                .and_then(|shard| shard.expire(meta.settings.timestamp_field(), cutoff));
+            match result {
+                Ok(0) => {}
+                Ok(n) => expired.push((meta.name, n)),
+                Err(_) if self.is_deleted(&meta) => {}
+                Err(err) => {
+                    tracing::error!("expiring documents of index [{}] failed: {err}", meta.name);
+                }
+            }
+        }
+        expired
+    }
+
     /// Commits every open index (spec §3 D7), so the next start replays nothing. Called once serving has stopped.
     ///
     /// # Errors

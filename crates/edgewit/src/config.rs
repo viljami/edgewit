@@ -21,6 +21,7 @@ const KEYS: &[&str] = &[
     "auth.enabled",
     "auth.token_file",
     "auth.basic_username",
+    "retention.check_interval_secs",
 ];
 
 /// tantivy's minimum writer memory budget.
@@ -42,6 +43,24 @@ pub struct Config {
     pub log: Log,
     #[serde(default)]
     pub auth: Auth,
+    #[serde(default)]
+    pub retention: Retention,
+}
+
+/// `retention.*` (ADR 0012).
+#[derive(Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Retention {
+    /// How often indices with `index.data.retention` are swept, in seconds.
+    pub check_interval_secs: u64,
+}
+
+impl Default for Retention {
+    fn default() -> Self {
+        Self {
+            check_interval_secs: 3600,
+        }
+    }
 }
 
 /// `limits.*`.
@@ -152,6 +171,14 @@ pub fn load(
             &sources,
             "writer_memory_mb",
             format!("must be at least {MIN_WRITER_MEMORY_MB}"),
+        ));
+    }
+    if config.retention.check_interval_secs == 0 {
+        return Err(invalid(
+            &table,
+            &sources,
+            "retention.check_interval_secs",
+            "must be at least 1",
         ));
     }
     Ok(config)
