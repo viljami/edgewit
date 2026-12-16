@@ -44,7 +44,7 @@ One module per file, 500 lines or fewer; unit tests in `src/<module>/tests.rs`.
 | `name` | Index name rules | T-40 split |
 
 `crates/edgewit` adds `indices` (`/{index}`), `mappings` (`/{index}/_mapping`) and `cat` (`/_cat/indices`). `health`
-counts one primary shard per index.
+counts one active primary per shard and one unassigned copy per replica (ADR 0019).
 
 ## Documents (M3, ADR 0006)
 
@@ -52,8 +52,9 @@ counts one primary shard per index.
 
 | Module | Responsibility |
 |---|---|
-| `engine` | `Engine`: the catalog plus one `Shard` per index in `<data_dir>/indices/<uuid>/`; recovery gate, refresh scheduler tick, commit on shutdown |
-| `shard` | One index's documents: writes serialized under one lock, `_version`/`_seq_no`, live map for real-time GET, tombstones, refresh = commit |
+| `engine` | `Engine`: the catalog plus one `Shard` per index shard, shard 0 in `<data_dir>/indices/<uuid>/` and shard `n` in `<uuid>/shards/<n>/` (ADR 0019); recovery gate, refresh scheduler tick, commit on shutdown |
+| `routing` | The shard OpenSearch routes an `_id` to (murmur3 of the UTF-16 id, `routing_num_shards`) |
+| `shard` | One shard's documents: writes serialized under one lock, `_version`/`_seq_no`, live map for real-time GET, tombstones, refresh = commit |
 | `store` | The tantivy index: fixed schema (`_id`, `_source`, `_version`, `_seq_no`), commit payload with the next `_seq_no` |
 | `wal` | Write-ahead log segments: CRC-framed JSON records, fsync per append, torn-tail truncation, truncate after commit |
 | `document` | A document body and its fields against the mapping, with OpenSearch's errors |
@@ -119,6 +120,14 @@ dropped). `edgewit`'s `main` runs it every `retention.check_interval_secs`. `cra
 `main` ticks the scheduler every second; `search::run_search` sends searches on rollup targets through
 `rollup::search`, which rewrites the request and folds the answer back into the source's shape.
 
+## Node and cluster APIs (ADR 0019)
+
+`crates/edgewit::node` is the node's identity (config names plus ids from `<data_dir>/node.json`) and holds the
+`cluster_settings::Store`; it is router state next to the engine. `nodes` answers `_nodes`, `cluster_settings`
+`_cluster/settings`, `cat::cluster` `_cat/health`, `_cat/nodes` and `_cat/shards`, `cat::count` `_cat/count` and
+`_cat/aliases`, and `mget` `_mget`. `config::cluster` checks the cluster keys; `config::env` reads OpenSearch's
+variable names.
+
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `limits::limit_body`
@@ -130,7 +139,7 @@ handler → `render` (JSON, `?pretty`) or `OpenSearchError`. Unmatched paths and
 
 `main` → `--version` short-circuit → `config::load(args, env)` (errors: stderr, exit 1) → `logging::init(level)` →
 `auth::Guard::load` (errors: stderr, exit 1) and the exposure warning → `Catalog::open(data_dir)` (errors: stderr,
-exit 1) → `definitions::read_dir` and `apply` when `index_definitions_dir` is set (errors: stderr, exit 1) → bind `config.bind` → log `listening on <addr>` at info → spawn
+exit 1) → `definitions::read_dir` and `apply` when `index_definitions_dir` is set (errors: stderr, exit 1) → `Node::load` (errors: stderr, exit 1) → bind `config.bind` → log `listening on <addr>` at info → spawn
 recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler → serve (behind `auth::protect` when auth is enabled) → after serving stops,
 `Engine::commit_all` (spec §3 D7).
 
@@ -149,3 +158,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0011](adr/0011-full-text-search.md) Full-text search: analyzers, text fields and BM25
 - [0012](adr/0012-data-retention.md) Data retention: `index.data.retention`, a sweep that drops whole segments
 - [0013](adr/0013-index-rollups.md) Index rollups: `_plugins/_rollup` jobs, run in-process, searched through a rewrite
+- [0019](adr/0019-cluster-identity-and-shards.md) One node with OpenSearch's cluster identity, and indices of several shards
