@@ -111,6 +111,14 @@ with retention (`Shard::expire` → `Store::expire`: count, one `delete_query`, 
 dropped). `edgewit`'s `main` runs it every `retention.check_interval_secs`. `crates/edgewit::settings` serves
 `GET`/`PUT /{index}/_settings`; `settings::Update` parses the body and `IndexSettings::update` applies it.
 
+## Index rollups (ADR 0013)
+
+`edgewit-core::rollup` parses and renders jobs; `rollup::jobs` keeps them and their state in `rollups.json`
+(`atomic_file::write`, loaded by `Engine::recover`); `Engine::run_rollups` runs due jobs through `rollup::run`
+(pages of source aggregations → `_bulk` into the target). `crates/edgewit::rollups` serves `_plugins/_rollup`;
+`main` ticks the scheduler every second; `search::run_search` sends searches on rollup targets through
+`rollup::search`, which rewrites the request and folds the answer back into the source's shape.
+
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `limits::limit_body`
@@ -140,3 +148,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0010](adr/0010-auth-and-index-definitions.md) Token auth and index definition files
 - [0011](adr/0011-full-text-search.md) Full-text search: analyzers, text fields and BM25
 - [0012](adr/0012-data-retention.md) Data retention: `index.data.retention`, a sweep that drops whole segments
+- [0013](adr/0013-index-rollups.md) Index rollups: `_plugins/_rollup` jobs, run in-process, searched through a rewrite
