@@ -58,13 +58,17 @@ pub async fn create(
     edgewit_core::name::validate(&index).map_err(OpenSearchError::from)?;
     params::check(&uri, &query, CREATE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
-    let CreateBody { settings, mappings } =
-        CreateBody::parse(&body).map_err(OpenSearchError::from)?;
+    let CreateBody {
+        settings,
+        mappings,
+        aliases,
+    } = CreateBody::parse(&body).map_err(OpenSearchError::from)?;
     let body = json!({ "acknowledged": true, "shards_acknowledged": true, "index": index });
     blocking(move || {
         catalog.create(IndexMeta {
             settings,
             mappings,
+            aliases,
             ..IndexMeta::new(&index)?
         })
     })

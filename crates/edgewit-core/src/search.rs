@@ -20,6 +20,8 @@ pub mod term_pattern;
 pub mod text;
 
 use std::{
+    borrow::Cow,
+    collections::BTreeMap,
     sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -43,6 +45,23 @@ use crate::{
 
 /// The index and shard a search runs on.
 pub type Target = (IndexMeta, Arc<Shard>);
+
+/// The alias filters of a search, by index name (T-147): an index named here sees only what its filter matches.
+pub type Filters = BTreeMap<String, Query>;
+
+/// `query` as it runs on `index`: with the index's alias filter, if it has one, as a non-scoring clause.
+#[must_use]
+pub fn filtered<'a>(query: &'a Query, filters: &Filters, index: &str) -> Cow<'a, Query> {
+    match filters.get(index) {
+        Some(filter) => Cow::Owned(Query::Bool(query::Bool {
+            must: vec![query.clone()],
+            filter: vec![filter.clone()],
+            boost: 1.0,
+            ..query::Bool::default()
+        })),
+        None => Cow::Borrowed(query),
+    }
+}
 
 /// A search's result, ready to render.
 #[derive(Debug, Clone, PartialEq)]
@@ -207,7 +226,8 @@ fn collect_target(
         index: &meta.name,
         uuid: &meta.uuid,
     };
-    let query = compile::compile(&request.query, &ctx)?;
+    let effective = filtered(&request.query, &request.filters, &meta.name);
+    let query = compile::compile(&effective, &ctx)?;
     let mut bases = Vec::new();
     let mut base = 0;
     for reader in searcher.segment_readers() {
@@ -215,7 +235,7 @@ fn collect_target(
         base += u64::from(reader.max_doc());
     }
     let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
-    let uncounted = hit_count::uncounted(&request.query, &meta.mappings, &searcher);
+    let uncounted = hit_count::uncounted(&effective, &meta.mappings, &searcher);
     let collector = TopHits {
         fields: Arc::new(plan.fields.to_vec()),
         keep: plan.keep,
@@ -323,9 +343,23 @@ fn render_hit(
 ///
 /// As [`search`] for a query a field cannot hold.
 pub fn count(targets: &[Target], query: &Query) -> Result<u64, IndexError> {
+    count_filtered(targets, query, &Filters::new())
+}
+
+/// Counts the documents `query` matches on `targets`, each through its alias filter (T-147).
+///
+/// # Errors
+///
+/// As [`search`] for a query a field cannot hold.
+pub fn count_filtered(
+    targets: &[Target],
+    query: &Query,
+    filters: &Filters,
+) -> Result<u64, IndexError> {
     let now = now();
     let mut total = 0;
     for (meta, shard) in targets {
+        let query = &*filtered(query, filters, &meta.name);
         let searcher = shard.searcher();
         let ctx = Context {
             mappings: &meta.mappings,

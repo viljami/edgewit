@@ -107,12 +107,55 @@ impl Engine {
         if !self.is_recovered() {
             return Err(IndexError::recovering());
         }
+        self.exact(&self.catalog.write_index(name)?)
+    }
+
+    /// The index a single-document read of `name` goes to: the index itself, or an alias's only index (T-147).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Engine::index`], and `illegal_argument_exception` for an alias with more than one index.
+    pub fn read_index(&self, name: &str) -> Result<(IndexMeta, Arc<Shard>), IndexError> {
+        if !self.is_recovered() {
+            return Err(IndexError::recovering());
+        }
+        self.exact(&self.catalog.single_index(name)?)
+    }
+
+    fn exact(&self, name: &str) -> Result<(IndexMeta, Arc<Shard>), IndexError> {
         let meta = self
             .catalog
             .get(name)
             .ok_or_else(|| IndexError::not_found(name).for_documents())?;
         let shard = self.open_shard(&meta)?;
         Ok((meta, shard))
+    }
+
+    /// The targets of a search on `expr`, and the alias filters of those reached only through filtered aliases
+    /// ([`Catalog::resolve_filtered`]).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Engine::targets`].
+    pub fn search_targets(
+        &self,
+        expr: &str,
+    ) -> Result<(Vec<crate::search::Target>, crate::search::Filters), IndexError> {
+        let targets = self.targets(expr)?;
+        let (_, filters) = self.catalog.resolve_filtered(expr)?;
+        Ok((targets, filters))
+    }
+
+    /// Applies `POST /_aliases` actions in one catalog commit (T-147), then removes the documents of the indices a
+    /// `remove_index` deleted.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Catalog::update_aliases`]; nothing changes then.
+    pub fn update_aliases(&self, actions: &[crate::alias::Action]) -> Result<(), IndexError> {
+        let deleted = self.catalog.update_aliases(actions)?;
+        self.drop_shards(&deleted);
+        Ok(())
     }
 
     /// The indices `expr` resolves to (like [`Catalog::resolve`]) with their shards, sorted by name, for a search.
@@ -171,8 +214,14 @@ impl Engine {
     /// Those of [`Catalog::delete_resolved`]; nothing is deleted then.
     pub fn delete_indices(&self, expr: &str) -> Result<Vec<String>, IndexError> {
         let deleted = self.catalog.delete_resolved(expr)?;
+        self.drop_shards(&deleted);
+        Ok(deleted.into_iter().map(|meta| meta.name).collect())
+    }
+
+    /// Closes the shards of `deleted` indices and removes their directories.
+    fn drop_shards(&self, deleted: &[IndexMeta]) {
         let mut shards = self.write_shards();
-        for meta in &deleted {
+        for meta in deleted {
             shards.remove(&meta.uuid);
             let dir = self.indices_dir.join(&meta.uuid);
             if let Err(err) = fs::remove_dir_all(&dir)
@@ -182,7 +231,6 @@ impl Engine {
                 tracing::warn!("cannot remove {}: {err}", dir.display());
             }
         }
-        Ok(deleted.into_iter().map(|meta| meta.name).collect())
     }
 
     /// Refreshes every open index whose `refresh_interval` has passed since its last refresh (the scheduler tick).

@@ -11,7 +11,17 @@ use std::{
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 
-use crate::{atomic_file, error::IndexError, mapping::Mappings, settings::IndexSettings};
+use crate::{
+    alias::{
+        self, Alias,
+        actions::{self, Action},
+    },
+    atomic_file,
+    error::IndexError,
+    mapping::Mappings,
+    search::query::Query,
+    settings::IndexSettings,
+};
 
 const CATALOG_FILE: &str = "catalog.json";
 
@@ -27,6 +37,9 @@ pub struct IndexMeta {
     /// Catalogs written before T-53 have none: they get the default, `dynamic: strict` without fields.
     #[serde(default)]
     pub mappings: Mappings,
+    /// The aliases that point to this index (T-147). Catalogs written before have none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub aliases: BTreeMap<String, Alias>,
 }
 
 impl IndexMeta {
@@ -49,6 +62,7 @@ impl IndexMeta {
             creation_date: u64::try_from(creation_date).map_err(io::Error::other)?,
             settings: IndexSettings::default(),
             mappings: Mappings::default(),
+            aliases: BTreeMap::new(),
         })
     }
 }
@@ -59,7 +73,7 @@ struct CatalogFile {
     indices: Vec<IndexMeta>,
 }
 
-type Indices = BTreeMap<String, IndexMeta>;
+pub(crate) type Indices = BTreeMap<String, IndexMeta>;
 
 #[derive(Debug)]
 pub struct Catalog {
@@ -101,8 +115,15 @@ impl Catalog {
                 &existing.uuid,
             ));
         }
+        if alias::exists(&indices, &meta.name) {
+            return Err(IndexError {
+                index_uuid: Some("_na_".to_owned()),
+                ..IndexError::invalid_new_name(&meta.name, "already exists as alias")
+            });
+        }
         let mut next = indices.clone();
         next.insert(meta.name.clone(), meta);
+        alias::check(&next)?;
         self.replace(&mut indices, next)
     }
 
@@ -133,7 +154,71 @@ impl Catalog {
     /// reads it as a concrete name; otherwise `index_not_found_exception` for the first part that is neither a glob nor
     /// an existing name.
     pub fn resolve(&self, expr: &str) -> Result<Vec<String>, IndexError> {
-        resolve_in(&self.lock(), expr)
+        resolve_in(&self.lock(), expr, true)
+    }
+
+    /// Resolves `expr` like [`Catalog::resolve`] and returns, for each index that is reached only through aliases
+    /// with filters, the query those filters make ([`alias::filters`]).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Catalog::resolve`].
+    pub fn resolve_filtered(
+        &self,
+        expr: &str,
+    ) -> Result<(Vec<String>, BTreeMap<String, Query>), IndexError> {
+        let indices = self.lock();
+        let names = resolve_in(&indices, expr, true)?;
+        Ok((names, alias::filters(&indices, expr)))
+    }
+
+    /// The index a write to `name` (an index or an alias) goes to ([`alias::write_index`]).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`alias::write_index`].
+    pub fn write_index(&self, name: &str) -> Result<String, IndexError> {
+        alias::write_index(&self.lock(), name)
+    }
+
+    /// The index a single-document read of `name` (an index or an alias) goes to ([`alias::single_index`]).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`alias::single_index`].
+    pub fn single_index(&self, name: &str) -> Result<String, IndexError> {
+        alias::single_index(&self.lock(), name)
+    }
+
+    /// Applies the actions of `POST /_aliases` in one commit, or none of them ([`actions::apply`]). Returns the
+    /// indices `remove_index` deleted, so their documents can go too.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`actions::apply`], or `i_o_exception`.
+    pub fn update_aliases(&self, list: &[Action]) -> Result<Vec<IndexMeta>, IndexError> {
+        let mut indices = self.lock();
+        let mut next = indices.clone();
+        let deleted = actions::apply(&mut next, list, |names| self.check_deletable(names))?;
+        self.replace(&mut indices, next)?;
+        Ok(deleted)
+    }
+
+    /// Removes the aliases matching any of `patterns` (names, `*` globs, `_all`) from the indices `expr` resolves
+    /// to, in one commit.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Catalog::resolve`], `aliases_not_found_exception` when nothing matched, or `i_o_exception`.
+    pub fn remove_aliases(&self, expr: &str, patterns: &str) -> Result<(), IndexError> {
+        let mut indices = self.lock();
+        let names = resolve_in(&indices, expr, true)?;
+        let mut next = indices.clone();
+        let patterns: Vec<String> = patterns.split(',').map(str::to_owned).collect();
+        if !actions::remove(&mut next, &names, &patterns) {
+            return Err(IndexError::aliases_not_found(&patterns.join(",")));
+        }
+        self.replace(&mut indices, next)
     }
 
     /// Resolves `expr` like [`Catalog::resolve`] and deletes the result in one commit, under one lock, so a
@@ -145,7 +230,15 @@ impl Catalog {
     /// deleted), or `i_o_exception`.
     pub fn delete_resolved(&self, expr: &str) -> Result<Vec<IndexMeta>, IndexError> {
         let mut indices = self.lock();
-        let names = resolve_in(&indices, expr)?;
+        for part in expr.split(',') {
+            if !indices.contains_key(part) && alias::exists(&indices, part) {
+                return Err(IndexError::illegal_argument(format!(
+                    "The provided expression [{part}] matches an alias, specify the corresponding concrete indices \
+                     instead."
+                )));
+            }
+        }
+        let names = resolve_in(&indices, expr, false)?;
         self.check_deletable(&names)?;
         let mut next = indices.clone();
         let deleted = names.iter().filter_map(|name| next.remove(name)).collect();
@@ -182,7 +275,7 @@ impl Catalog {
         change: impl Fn(&mut IndexMeta) -> Result<(), IndexError>,
     ) -> Result<Vec<String>, IndexError> {
         let mut indices = self.lock();
-        let names = resolve_in(&indices, expr)?;
+        let names = resolve_in(&indices, expr, true)?;
         let mut next = indices.clone();
         for name in &names {
             if let Some(meta) = next.get_mut(name) {
@@ -220,7 +313,7 @@ impl Catalog {
     }
 
     /// `illegal_argument_exception` for the first protected name in `names`.
-    fn check_deletable(&self, names: &[String]) -> Result<(), IndexError> {
+    pub(crate) fn check_deletable(&self, names: &[String]) -> Result<(), IndexError> {
         let protected = lock(&self.protected);
         match names.iter().find(|name| protected.contains(*name)) {
             Some(name) => Err(IndexError::illegal_argument(format!(
@@ -249,8 +342,13 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// [`Catalog::resolve`] over `indices`, for callers that already hold the lock.
-fn resolve_in(indices: &Indices, expr: &str) -> Result<Vec<String>, IndexError> {
+/// [`Catalog::resolve`] over `indices`, for callers that already hold the lock. With `aliases`, a name or glob also
+/// matches aliases, standing for their indices.
+pub(crate) fn resolve_in(
+    indices: &Indices,
+    expr: &str,
+    aliases: bool,
+) -> Result<Vec<String>, IndexError> {
     let mut names = BTreeSet::new();
     let is_list = expr.contains(',');
     for part in expr.split(',') {
@@ -264,8 +362,22 @@ fn resolve_in(indices: &Indices, expr: &str) -> Result<Vec<String>, IndexError> 
                     .filter(|name| glob_matches(part, name))
                     .cloned(),
             );
+            if aliases && part != "_all" {
+                names.extend(
+                    indices
+                        .values()
+                        .filter(|meta| meta.aliases.keys().any(|name| glob_matches(part, name)))
+                        .map(|meta| meta.name.clone()),
+                );
+            }
         } else if indices.contains_key(part) {
             names.insert(part.to_owned());
+        } else if aliases && alias::exists(indices, part) {
+            names.extend(
+                alias::members(indices, part)
+                    .into_iter()
+                    .map(|meta| meta.name.clone()),
+            );
         } else {
             return Err(IndexError::not_found(part));
         }
@@ -274,7 +386,8 @@ fn resolve_in(indices: &Indices, expr: &str) -> Result<Vec<String>, IndexError> 
 }
 
 /// Whether `name` matches `pattern`, where each `*` matches any run of characters. `_all` matches everything.
-fn glob_matches(pattern: &str, name: &str) -> bool {
+#[must_use]
+pub fn glob_matches(pattern: &str, name: &str) -> bool {
     if pattern == "_all" {
         return true;
     }

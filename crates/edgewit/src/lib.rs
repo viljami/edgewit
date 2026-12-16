@@ -1,5 +1,6 @@
 //! Edgewit HTTP server: the axum router shared by the binary and the integration tests (ADR 0001).
 
+pub mod aliases;
 pub mod auth;
 pub mod bulk;
 pub mod cat;
@@ -59,7 +60,7 @@ pub fn app(engine: Arc<Engine>) -> Router {
 
 /// The routes listed in the `OpenAPI` document (ADR 0004). Each `allowed` list matches its handler's `#[utoipa::path]`.
 fn documented_routes() -> OpenApiRouter<AppState> {
-    OpenApiRouter::with_openapi(openapi::ApiDoc::openapi())
+    alias_and_plugin_routes(OpenApiRouter::with_openapi(openapi::ApiDoc::openapi()))
         .routes(documented(
             &[Method::GET, Method::HEAD],
             routes!(info::root),
@@ -82,14 +83,6 @@ fn documented_routes() -> OpenApiRouter<AppState> {
             &[Method::GET, Method::PUT],
             routes!(settings::get, settings::put),
         ))
-        .routes(documented(&[Method::GET], routes!(rollups::list)))
-        .routes(documented(
-            &[Method::GET, Method::PUT, Method::DELETE],
-            routes!(rollups::get, rollups::put, rollups::delete),
-        ))
-        .routes(documented(&[Method::POST], routes!(rollups::start)))
-        .routes(documented(&[Method::POST], routes!(rollups::stop)))
-        .routes(documented(&[Method::GET], routes!(rollups::explain)))
         .routes(documented(
             &[
                 Method::GET,
@@ -143,6 +136,42 @@ fn documented_routes() -> OpenApiRouter<AppState> {
         .routes(documented(&[Method::GET], routes!(cat::some)))
         .routes(documented(&[Method::GET], routes!(openapi::document)))
         .routes(documented(&[Method::GET], routes!(openapi::docs)))
+}
+
+/// The alias routes (T-147) and the plugin routes (`_plugins/…`).
+fn alias_and_plugin_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    router
+        .routes(documented(&[Method::POST], routes!(aliases::update)))
+        .routes(documented(
+            &[
+                Method::GET,
+                Method::HEAD,
+                Method::PUT,
+                Method::POST,
+                Method::DELETE,
+            ],
+            routes!(
+                aliases::get,
+                aliases::head,
+                aliases::put,
+                aliases::post,
+                aliases::delete
+            ),
+        ))
+        .routes(documented(&[Method::GET], routes!(aliases::get_all)))
+        .routes(documented(
+            &[Method::GET, Method::HEAD],
+            routes!(aliases::get_named, aliases::head_named),
+        ))
+        .routes(documented(&[Method::GET], routes!(aliases::get_of_index)))
+        .routes(documented(&[Method::GET], routes!(rollups::list)))
+        .routes(documented(
+            &[Method::GET, Method::PUT, Method::DELETE],
+            routes!(rollups::get, rollups::put, rollups::delete),
+        ))
+        .routes(documented(&[Method::POST], routes!(rollups::start)))
+        .routes(documented(&[Method::POST], routes!(rollups::stop)))
+        .routes(documented(&[Method::GET], routes!(rollups::explain)))
 }
 
 /// A documented route that answers any method but `allowed` with the structured 405.

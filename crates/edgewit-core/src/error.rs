@@ -37,6 +37,13 @@ pub enum ErrorKind {
     StatusException,
     /// The catalog could not be committed to disk; OpenSearch reports `java.io.IOException` as `i_o_exception`.
     IoException,
+    /// An alias name OpenSearch refuses (400).
+    InvalidAliasNameException,
+    /// An alias that a remove or a delete names does not exist (404).
+    AliasesNotFoundException,
+    /// A request that would leave the cluster in a state OpenSearch forbids, such as two write indices for one
+    /// alias (500, as OpenSearch answers it).
+    IllegalStateException,
 }
 
 impl ErrorKind {
@@ -66,6 +73,9 @@ impl ErrorKind {
             Self::SearchPhaseExecutionException => "search_phase_execution_exception",
             Self::AggregationExecutionException => "aggregation_execution_exception",
             Self::AggregationInitializationException => "aggregation_initialization_exception",
+            Self::InvalidAliasNameException => "invalid_alias_name_exception",
+            Self::AliasesNotFoundException => "aliases_not_found_exception",
+            Self::IllegalStateException => "illegal_state_exception",
         }
     }
 }
@@ -77,6 +87,8 @@ pub enum ResourceType {
     IndexOrAlias,
     /// Document APIs.
     IndexExpression,
+    /// Missing aliases: `resource.id` lists them, and there is no `index`.
+    Aliases,
 }
 
 impl ResourceType {
@@ -85,6 +97,7 @@ impl ResourceType {
         match self {
             Self::IndexOrAlias => "index_or_alias",
             Self::IndexExpression => "index_expression",
+            Self::Aliases => "aliases",
         }
     }
 }
@@ -366,6 +379,30 @@ impl IndexError {
             ErrorKind::ClusterBlockException,
             "blocked by: [SERVICE_UNAVAILABLE/1/state not recovered / initialized];",
         )
+    }
+}
+
+impl IndexError {
+    /// OpenSearch's `invalid_alias_name_exception` for `name`, saying `why`.
+    #[must_use]
+    pub fn invalid_alias(name: &str, why: &str) -> Self {
+        Self::of_kind(
+            ErrorKind::InvalidAliasNameException,
+            format!("Invalid alias name [{name}]{why}"),
+        )
+    }
+
+    /// OpenSearch's 404 `aliases_not_found_exception` for `names` (a comma list).
+    #[must_use]
+    pub fn aliases_not_found(names: &str) -> Self {
+        Self {
+            index: Some(names.to_owned()),
+            resource_type: Some(ResourceType::Aliases),
+            ..Self::of_kind(
+                ErrorKind::AliasesNotFoundException,
+                format!("aliases [{names}] missing"),
+            )
+        }
     }
 }
 

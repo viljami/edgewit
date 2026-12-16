@@ -351,7 +351,7 @@ type Found = (String, String, Option<(u64, u64, Value)>);
 
 async fn lookup(engine: Arc<Engine>, index: String, id: String) -> Result<Found, OpenSearchError> {
     blocking(move || {
-        let (meta, shard) = engine.index(&index)?;
+        let (meta, shard) = engine.read_index(&index)?;
         let found = match shard.get(&id)? {
             Some(doc) => {
                 let source = serde_json::from_str(&doc.source).map_err(std::io::Error::other)?;

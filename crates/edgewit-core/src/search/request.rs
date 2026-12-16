@@ -31,6 +31,8 @@ pub struct SearchRequest {
     pub track_scores: bool,
     /// `aggs` or `aggregations`; the last one given counts.
     pub aggs: Option<Vec<Agg>>,
+    /// Alias filters by index (T-147); not part of the body.
+    pub filters: super::Filters,
 }
 
 /// One `sort` entry as given: a field (or `_doc`, `_score`, `_index`), its order and where missing values go.
@@ -54,6 +56,7 @@ impl Default for SearchRequest {
             track_total_hits: Some(DEFAULT_TRACK_TOTAL_HITS),
             track_scores: false,
             aggs: None,
+            filters: super::Filters::new(),
         }
     }
 }
