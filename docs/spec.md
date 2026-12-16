@@ -90,7 +90,8 @@ An **operation** is an index, create, update or delete of one document. An opera
   - **Documented divergence (one shard):** `number_of_shards` other than `1` returns 400 `illegal_argument_exception`. OpenSearch accepts it.
   - Mappings: `dynamic` at the root only; `properties`; per field `type`, `properties` (objects) and `format` (dates only). `format` accepts the built-in names `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `epoch_millis` and `epoch_second`, joined with `||`; custom patterns are rejected with 400. Any other field parameter returns OpenSearch's `mapper_parsing_exception` ("unknown parameter [x] on mapper [f] of type [t]").
   - **Documented divergence (visible default):** because Edgewit's `dynamic` default differs from OpenSearch's, `GET /{index}` and `GET /{index}/_mapping` always show `"dynamic"` (`"strict"` when the client omitted it).
-- **Multi-target index paths** follow OpenSearch: `{index}` in `GET`, `HEAD` and `DELETE /{index}`, `GET`/`PUT /{index}/_mapping` and `GET /_cat/indices/{index}` takes a comma list, `*` wildcards and `_all`. A missing concrete name returns 404 `index_not_found_exception` (and nothing is changed); a wildcard that matches nothing is not an error. Wildcard and `_all` deletes are allowed, as with OpenSearch's default `action.destructive_requires_name: false`.
+- **Index settings after creation** (OpenSearch's `GET`/`PUT /{index}/_settings`): `GET` shows each index's settings as `GET /{index}` does. `PUT` takes settings in the same forms as the create body, optionally wrapped in `settings`; `number_of_replicas`, `refresh_interval` and `data.retention` may change, and `null` resets a setting to its default. `number_of_shards` and `timestamp_field` are fixed at creation (OpenSearch's "Can't update non dynamic settings …" 400). An empty body is `parse_exception`; a body without settings is `action_request_validation_exception` ("no settings to update"). A change applies to every resolved index in one catalog commit, or to none.
+- **Multi-target index paths** follow OpenSearch: `{index}` in `GET`, `HEAD` and `DELETE /{index}`, `GET`/`PUT /{index}/_mapping`, `GET`/`PUT /{index}/_settings` and `GET /_cat/indices/{index}` takes a comma list, `*` wildcards and `_all`. A missing concrete name returns 404 `index_not_found_exception` (and nothing is changed); a wildcard that matches nothing is not an error. Wildcard and `_all` deletes are allowed, as with OpenSearch's default `action.destructive_requires_name: false`.
 - **Index metadata is durable like documents (D2):** an acknowledged create, delete or mapping change survives `kill -9` and power loss, and an interrupted one never leaves a partly created index behind.
 
 ## 5. API (OpenSearch subset, v1)
@@ -249,7 +250,7 @@ Rule: **make it work first.** No optimization work before M9, unless a gate fail
 ## 10. Later (each needs its own spec section)
 
 - Plugin system. Candidate extension points: analyzers/tokenizers, ingest transforms, auth providers. The mechanism gets decided in an ADR.
-- `dynamic: true`, `_settings` updates (retention first), ILM-like rollover, snapshots, aliases, `_msearch`, `_delete_by_query`, a metrics endpoint.
+- `dynamic: true`, index templates, ILM-like rollover, snapshots, aliases, `_msearch`, `_delete_by_query`, a metrics endpoint.
 - **Review (v2):** the bundled JS/CSS of `GET /_edgewit/docs` grows the image. Remove it, or replace it with a link to hosted API docs.
 
 ## Answered
