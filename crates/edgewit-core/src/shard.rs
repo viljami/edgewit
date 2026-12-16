@@ -4,6 +4,8 @@
 //! A write holds the shard lock from reading the current version to applying the change, so writes to one index are
 //! serialized and each takes the next `_seq_no`. It is acknowledged only after its WAL record is fsynced (D1).
 
+pub mod counters;
+
 use std::{
     collections::HashMap,
     io,
@@ -76,6 +78,8 @@ pub struct Written {
 #[derive(Debug)]
 pub struct Shard {
     inner: Mutex<Inner>,
+    /// What `_stats` reports (T-154).
+    pub counters: counters::Counters,
 }
 
 #[derive(Debug)]
@@ -134,6 +138,7 @@ impl Shard {
         }
         Ok(Self {
             inner: Mutex::new(inner),
+            counters: counters::Counters::default(),
         })
     }
 
@@ -165,6 +170,13 @@ impl Shard {
     /// state the earlier ones in the batch left. Returns one result per operation, in order; a refused operation
     /// changes nothing and the others go on.
     pub fn write_batch(&self, ops: Vec<(String, Decide<'_>)>) -> Vec<Result<Written, IndexError>> {
+        let started = Instant::now();
+        let results = self.write_locked(ops);
+        self.counters.writes(&results, started.elapsed());
+        results
+    }
+
+    fn write_locked(&self, ops: Vec<(String, Decide<'_>)>) -> Vec<Result<Written, IndexError>> {
         let mut inner = self.lock();
         let mut batch = Batch::default();
         let mut results = Vec::with_capacity(ops.len());
@@ -205,6 +217,7 @@ impl Shard {
     ///
     /// Any tantivy or I/O failure.
     pub fn refresh(&self) -> io::Result<()> {
+        self.counters.refresh();
         self.lock().commit()
     }
 
@@ -219,6 +232,7 @@ impl Shard {
         let due = interval.is_some_and(|interval| inner.last_refresh.elapsed() >= interval);
         let changed = !inner.live.is_empty();
         if changed && (due || inner.wal.total_bytes() >= MAX_WAL_BYTES) {
+            self.counters.refresh();
             inner.commit()?;
         }
         Ok(())

@@ -152,9 +152,10 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
             now,
             target,
         };
-        let (collected, shard_aggs) =
-            collect_target(meta, shard, request, engine_aggs.as_deref(), &plan)
-                .map_err(|err| err.on_shard(&meta.name))?;
+        let started = std::time::Instant::now();
+        let shard_result = collect_target(meta, shard, request, engine_aggs.as_deref(), &plan);
+        shard.counters.query(started.elapsed());
+        let (collected, shard_aggs) = shard_result.map_err(|err| err.on_shard(&meta.name))?;
         if let (Some(reduction), Some((plans, states))) = (&mut aggregated, shard_aggs) {
             reduction.add(plans, states);
         }

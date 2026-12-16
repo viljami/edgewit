@@ -27,6 +27,7 @@ mod serve;
 pub mod settings;
 pub mod shutdown;
 pub mod state;
+pub mod stats;
 pub mod templates;
 pub mod update;
 
@@ -142,6 +143,10 @@ fn documented_routes() -> OpenApiRouter<AppState> {
             &[Method::GET, Method::POST],
             routes!(msearch::get_all, msearch::post_all),
         ))
+        .routes(documented(&[Method::GET], routes!(stats::all)))
+        .routes(documented(&[Method::GET], routes!(stats::all_metric)))
+        .routes(documented(&[Method::GET], routes!(stats::index)))
+        .routes(documented(&[Method::GET], routes!(stats::index_metric)))
         .routes(documented(
             &[Method::GET, Method::POST],
             routes!(msearch::get, msearch::post),

@@ -1,0 +1,177 @@
+//! `GET [/{index}]/_stats[/{metric}]` (T-154): per-index statistics in OpenSearch's shape. Edgewit reports `docs`,
+//! `store`, `indexing`, `search` and `refresh`; the operation counters count since the index was opened, as
+//! OpenSearch's count since its node started.
+//! <https://docs.opensearch.org/3.10/api-reference/index-apis/stats/>
+
+use serde_json::{Map, Value, json};
+
+use crate::{engine::Engine, error::IndexError, search::Target};
+
+/// The metrics Edgewit reports, in OpenSearch's order.
+pub const SUPPORTED: &[&str] = &["docs", "store", "indexing", "search", "refresh"];
+
+/// Every metric OpenSearch 3.10.1 knows; the others are accepted and left out of the answer.
+const KNOWN: &[&str] = &[
+    "_all",
+    "completion",
+    "docs",
+    "fielddata",
+    "flush",
+    "get",
+    "indexing",
+    "merge",
+    "query_cache",
+    "recovery",
+    "refresh",
+    "request_cache",
+    "search",
+    "segments",
+    "store",
+    "suggest",
+    "translog",
+    "warmer",
+];
+
+/// The metrics `list` (a comma list, or every one when `None` or `_all`) asks for, of those Edgewit reports.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception` naming the request `path` and the unknown metrics.
+pub fn metrics(path: &str, list: Option<&str>) -> Result<Vec<&'static str>, IndexError> {
+    let Some(list) = list.filter(|list| *list != "_all") else {
+        return Ok(SUPPORTED.to_vec());
+    };
+    let asked: Vec<&str> = list.split(',').collect();
+    let unknown: Vec<&str> = asked
+        .iter()
+        .copied()
+        .filter(|metric| !KNOWN.contains(metric))
+        .collect();
+    match unknown.as_slice() {
+        [] => {}
+        [one] => {
+            return Err(IndexError::illegal_argument(format!(
+                "request [{path}] contains unrecognized metric: [{one}]"
+            )));
+        }
+        many => {
+            return Err(IndexError::illegal_argument(format!(
+                "request [{path}] contains unrecognized metrics: [{}]",
+                many.join(", ")
+            )));
+        }
+    }
+    Ok(SUPPORTED
+        .iter()
+        .copied()
+        .filter(|metric| asked.contains(metric))
+        .collect())
+}
+
+/// One index's statistics, the metrics `metrics` names.
+fn of_index(
+    engine: &Engine,
+    (meta, shard): &Target,
+    metrics: &[&str],
+) -> Result<Map<String, Value>, IndexError> {
+    let searcher = shard.searcher();
+    let deleted: u64 = searcher
+        .segment_readers()
+        .iter()
+        .map(|reader| u64::from(reader.num_deleted_docs()))
+        .sum();
+    let (_, docs, bytes) = engine.stats_of(&meta.name)?;
+    let counters = shard.counters.snapshot();
+    let mut out = Map::new();
+    for metric in metrics {
+        let value = match *metric {
+            "docs" => json!({"count": docs, "deleted": deleted}),
+            "store" => json!({"size_in_bytes": bytes, "reserved_in_bytes": 0}),
+            "indexing" => json!({
+                "index_total": counters.index_total,
+                "index_time_in_millis": counters.index_time_ms,
+                "index_current": 0,
+                "index_failed": counters.index_failed,
+                "delete_total": counters.delete_total,
+                "delete_time_in_millis": 0,
+                "delete_current": 0,
+                "noop_update_total": counters.noop_update_total,
+                "is_throttled": false,
+                "throttle_time_in_millis": 0,
+            }),
+            "search" => json!({
+                "open_contexts": 0,
+                "query_total": counters.query_total,
+                "query_time_in_millis": counters.query_time_ms,
+                "query_current": 0,
+                "fetch_total": counters.query_total,
+                "fetch_time_in_millis": 0,
+                "fetch_current": 0,
+                "scroll_total": 0,
+                "scroll_time_in_millis": 0,
+                "scroll_current": 0,
+                "suggest_total": 0,
+                "suggest_time_in_millis": 0,
+                "suggest_current": 0,
+            }),
+            _ => json!({
+                "total": counters.refresh_total,
+                "total_time_in_millis": 0,
+                "external_total": counters.refresh_total,
+                "external_total_time_in_millis": 0,
+                "listeners": 0,
+            }),
+        };
+        out.insert((*metric).to_owned(), value);
+    }
+    Ok(out)
+}
+
+/// Adds `more` into `sum`: numbers add up, `false` flags stay.
+fn add(sum: &mut Value, more: &Value) {
+    match (sum, more) {
+        (Value::Object(sum), Value::Object(more)) => {
+            for (key, value) in more {
+                match sum.get_mut(key) {
+                    Some(existing) => add(existing, value),
+                    None => {
+                        sum.insert(key.clone(), value.clone());
+                    }
+                }
+            }
+        }
+        (sum @ Value::Number(_), Value::Number(more)) => {
+            *sum = json!(sum.as_u64().unwrap_or(0) + more.as_u64().unwrap_or(0));
+        }
+        _ => {}
+    }
+}
+
+/// The `_stats` answer for the indices `expr` names.
+///
+/// # Errors
+///
+/// 404 `index_not_found_exception` for a missing concrete index; `i_o_exception`.
+pub fn stats(engine: &Engine, expr: &str, metrics: &[&str]) -> Result<Value, IndexError> {
+    let (targets, _) = engine.search_targets(expr)?;
+    let mut all = Value::Object(Map::new());
+    let mut indices = Map::new();
+    let mut shards = 0;
+    for target in &targets {
+        let section = Value::Object(of_index(engine, target, metrics)?);
+        add(&mut all, &section);
+        shards += 1 + u64::from(target.0.settings.number_of_replicas);
+        indices.insert(
+            target.0.name.clone(),
+            json!({"uuid": target.0.uuid, "primaries": section, "total": section}),
+        );
+    }
+    Ok(json!({
+        "_shards": {"total": shards, "successful": targets.len(), "failed": 0},
+        "_all": {"primaries": all, "total": all},
+        "indices": indices,
+    }))
+}
+
+#[cfg(test)]
+mod tests;
