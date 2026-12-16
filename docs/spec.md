@@ -32,7 +32,7 @@ It is built for private networks (VPC, LAN, edge devices such as the Raspberry P
 - Clustering, replication, shards and replicas. Responses report one shard.
 - TLS termination. Put a reverse proxy in front if it is needed.
 - Multi-tenancy and per-user permissions.
-- Scripts (Painless), ingest pipelines, aliases, templates.
+- Scripts (Painless), ingest pipelines.
 - Plugins. They come after v1; see §9.
 - Changing a mapping after an index is created, beyond what §4 allows.
 - `ip`, `nested` and `geo_point` field types.
@@ -84,7 +84,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 - `_version` and `_seq_no` / `_primary_term` are returned as in OpenSearch: `_version` counts per document, and `_seq_no` is a per-index counter.
 - Index names follow OpenSearch's rules: lowercase; none of `\ / * ? " < > | , # :` or spaces; must not start with `-`, `_` or `+`; must not be `.` or `..`; at most 255 bytes.
 - **Supported create-index body (everything else is rejected, never ignored).** Edgewit accepts a small subset and answers the rest with OpenSearch's own 400 error, so nothing is silently dropped:
-  - Top-level keys: `settings`, `mappings`. `aliases` is accepted only when empty (`{}`); a non-empty `aliases` returns 400 `illegal_argument_exception` (aliases are a non-goal); any other key returns OpenSearch's `parse_exception` ("unknown key [x] for create index").
+  - Top-level keys: `settings`, `mappings`, `aliases` (below); any other key returns OpenSearch's `parse_exception` ("unknown key [x] for create index").
   - Settings, in the `index.`-prefixed, nested or plain form: `number_of_shards` (must be `1`), `number_of_replicas` (`0` or `1`, stored and reported; there are no replicas, so health stays `green`), `refresh_interval` (stored; it takes effect with documents, M3). Any other setting returns OpenSearch's `settings_exception` ("unknown setting [index.x] …").
   - **Documented addition (data retention, ADR 0012):** `data.retention` (a whole number of days, `1` to `3650`, as in Amazon OpenSearch Serverless) and `timestamp_field` (default `@timestamp`; must be a top-level `date` field in the mappings when retention is set). A document whose timestamp values are all older than the retention is deleted within `retention.check_interval_secs` (§6). Open-source OpenSearch refuses both settings, so no client written for it sends them.
   - **Documented divergence (one shard):** `number_of_shards` other than `1` returns 400 `illegal_argument_exception`. OpenSearch accepts it.
@@ -92,6 +92,7 @@ An **operation** is an index, create, update or delete of one document. An opera
   - **Documented divergence (visible default):** because Edgewit's `dynamic` default differs from OpenSearch's, `GET /{index}` and `GET /{index}/_mapping` always show `"dynamic"` (`"strict"` when the client omitted it).
 - **Index settings after creation** (OpenSearch's `GET`/`PUT /{index}/_settings`): `GET` shows each index's settings as `GET /{index}` does. `PUT` takes settings in the same forms as the create body, optionally wrapped in `settings`; `number_of_replicas`, `refresh_interval` and `data.retention` may change, and `null` resets a setting to its default. `number_of_shards` and `timestamp_field` are fixed at creation (OpenSearch's "Can't update non dynamic settings …" 400). An empty body is `parse_exception`; a body without settings is `action_request_validation_exception` ("no settings to update"). A change applies to every resolved index in one catalog commit, or to none.
 - **Multi-target index paths** follow OpenSearch: `{index}` in `GET`, `HEAD` and `DELETE /{index}`, `GET`/`PUT /{index}/_mapping`, `GET`/`PUT /{index}/_settings` and `GET /_cat/indices/{index}` takes a comma list, `*` wildcards and `_all`. A missing concrete name returns 404 `index_not_found_exception` (and nothing is changed); a wildcard that matches nothing is not an error. Wildcard and `_all` deletes are allowed, as with OpenSearch's default `action.destructive_requires_name: false`.
+- **Aliases (ADR 0014):** an alias names one or more indices, with an optional `filter` (a query) and `is_write_index`. Aliases come from the create body's `aliases`, `POST /_aliases` (`add`, `remove`, `remove_index`, applied in one catalog commit or not at all) and `PUT|POST|DELETE /{index}/_alias/{name}`. Every multi-target `{index}` above, `_search`, `_count` and `_refresh` resolve an alias to its indices; a search through a filtered alias sees only what its filter matches. Writes go to the alias's write index, or its only index; single-document reads need an alias with one index. Names, collisions with index names, two write indices and `DELETE /{alias}` answer with the 3.10.1 oracle's errors. **Documented divergence:** alias routing and `is_hidden` are refused with 400.
 - **Index metadata is durable like documents (D2):** an acknowledged create, delete or mapping change survives `kill -9` and power loss, and an interrupted one never leaves a partly created index behind.
 
 ## 5. API (OpenSearch subset, v1)
@@ -113,6 +114,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 | `GET\|POST /{index}/_search` | Search (below) |
 | `GET\|POST /{index}/_count` | Count |
 | `POST /{index}/_refresh` | Refresh |
+| `POST /_aliases` · `PUT\|POST\|DELETE /{index}/_alias/{name}` · `GET /_alias[/{name}]` · `GET /{index}/_alias[/{name}]` · `HEAD /_alias/{name}` | Aliases (§4) |
 | `PUT\|GET\|DELETE /_plugins/_rollup/jobs/{id}` · `GET /_plugins/_rollup/jobs` | Create, get, delete and list index rollup jobs (below) |
 | `POST /_plugins/_rollup/jobs/{id}/_start\|_stop` · `GET /_plugins/_rollup/jobs/{ids}/_explain` | Start, stop and explain rollup jobs |
 
@@ -255,7 +257,7 @@ Rule: **make it work first.** No optimization work before M9, unless a gate fail
 ## 10. Later (each needs its own spec section)
 
 - Plugin system. Candidate extension points: analyzers/tokenizers, ingest transforms, auth providers. The mechanism gets decided in an ADR.
-- `dynamic: true`, index templates, ILM-like rollover, snapshots, aliases, `_msearch`, `_delete_by_query`, a metrics endpoint.
+- `dynamic: true`, index templates, ILM-like rollover, snapshots, `_msearch`, `_delete_by_query`, a metrics endpoint.
 - **Review (v2):** the bundled JS/CSS of `GET /_edgewit/docs` grows the image. Remove it, or replace it with a link to hosted API docs.
 
 ## Answered
