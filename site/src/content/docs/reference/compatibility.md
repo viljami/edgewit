@@ -15,22 +15,42 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 
 | Method and path | OpenSearch API |
 |---|---|
-| `GET /`, `HEAD /` | Cluster info |
-| `GET /_cluster/health` | Cluster health (`green`, or `red` while recovering) |
+| `GET /`, `HEAD /` | Cluster info, with the configured `cluster.name` and `node.name` |
+| `GET /_cluster/health` | Cluster health: `green`; `yellow` while an index asks for replicas; `red` while recovering. `wait_for_*` parameters |
+| `GET`, `PUT /_cluster/settings` | Cluster settings (a common subset, validated and kept) |
+| `GET /_nodes[/{node_id}][/{metric}]` | Nodes info: `settings`, `http`, `plugins` |
+| `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases` | `_cat` APIs, as text or `?format=json`, with `v` and `h` |
 | `PUT`, `GET`, `HEAD`, `DELETE /{index}` | Create, get, check and delete indices |
 | `PUT`, `GET /{index}/_mapping` | Add fields; get mappings |
-| `GET /_cat/indices` | List indices (`?format=json` too) |
+| `PUT`, `GET /{index}/_settings` | Get and change index settings |
+| `GET /_stats`, `GET /{index}/_stats[/{metric}]` | Index statistics |
+| `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases, filtered aliases and write indices |
+| `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_index_template/{name}` | Composable index templates |
+| `POST /{alias}/_rollover[/{new_index}]` | Rollover with conditions |
 | `PUT`, `POST /{index}/_doc/{id}`, `POST /{index}/_doc` | Index a document |
 | `PUT`, `POST /{index}/_create/{id}` | Create only; `409` if it exists |
 | `GET`, `HEAD`, `DELETE /{index}/_doc/{id}` | Get (real-time), check and delete a document |
+| `GET`, `POST [/{index}]/_mget` | Multi-get |
 | `POST /{index}/_update/{id}` | Partial update: `doc`, `upsert`, `doc_as_upsert`, `detect_noop` |
+| `POST /{index}/_delete_by_query` | Delete by query |
 | `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions |
-| `GET`, `POST /{index}/_search` | Search |
+| `GET`, `POST /{index}/_search` | Search, with `preference=_shards:…` and `search_type=dfs_query_then_fetch` |
 | `GET`, `POST /{index}/_count` | Count |
+| `GET`, `POST [/{index}]/_msearch` | Multi-search |
 | `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
+| `/_plugins/_rollup/jobs/…` | Index rollups |
+| `/_plugins/_ism/…` | Index State Management: `rollover` and `delete` actions |
 
 Index paths take comma lists, `*` wildcards and `_all`, as in OpenSearch. The full, generated list with parameters
 is in the [API reference](../../api/).
+
+## Shards and the cluster
+
+An index has `number_of_shards` from 1 to 1024. Documents go to the shard OpenSearch's routing puts them on (murmur3
+of the `_id`), so `_cat/shards` and `preference=_shards:…` match OpenSearch. Edgewit is one node: replicas are stored
+and reported unassigned, so an index with replicas is `yellow`, as on a one-node OpenSearch. `cluster.name`,
+`node.name`, `node.roles`, `node.attr.*` and `discovery.type` are read under OpenSearch's names, from the config file
+or the OpenSearch Docker image's environment variables.
 
 ## Field types
 
@@ -44,13 +64,13 @@ formats `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `
   `format`), `exists`, `ids` and `bool` (`must`, `should`, `must_not`, `filter`).
 - **Full text:** `match`, `match_phrase`, `multi_match`, `prefix` and `wildcard`, BM25-scored as OpenSearch scores
   them, with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers.
-- **Paging and sorting:** `from`/`size`, `sort` by field, `_doc` or `_score`, `search_after`, `_source` filtering and
-  `track_total_hits`.
+- **Paging and sorting:** `from`/`size`, `sort` by field, `_doc` or `_score`, `search_after`, `_source` filtering,
+  `track_total_hits` and `collapse` with `inner_hits`.
 
 ## Aggregations
 
 Bucket: `terms`, `histogram`, `date_histogram`, `range`. Metric: `avg`, `min`, `max`, `sum`, `stats`,
-`value_count`, `percentiles`, `cardinality`. Buckets can hold sub-aggregations.
+`value_count`, `percentiles`, `cardinality`, `top_hits`. Buckets can hold sub-aggregations.
 
 ## Documented differences
 
@@ -59,17 +79,20 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Area | OpenSearch | Edgewit |
 |---|---|---|
 | Default `dynamic` mapping | `true` | `strict`: unmapped fields are rejected. `false` keeps them in `_source` unindexed; `true` is refused. `GET /{index}/_mapping` always shows `dynamic` |
-| Shards | any `number_of_shards` | `1` only; replicas are stored and reported, never created |
+| Replicas | assigned to other nodes | one node: stored and reported unassigned (`yellow`) |
+| Routing | `_id` or a custom `routing` value | `_id` only; `routing` is refused |
+| Cluster settings | change the cluster's behavior | a common subset is validated and kept, but changes nothing on one node |
 | Failed `_bulk` | refuses all of it | keeps the batches written before the failure (a batch is 1000 operations or 4 MiB), because bodies are streamed |
 | `cardinality` | approximate past 3000 values | exact |
-| `terms` across indices | may report a count error bound | exact counts, `doc_count_error_upper_bound` is always 0 |
+| `terms` across indices or shards | may report a count error bound | exact counts, `doc_count_error_upper_bound` is always 0 |
 | Errors | include `caused_by` from the JVM parser | leave `caused_by` out; malformed JSON gets Edgewit's own message |
 | Unknown route or method | a plain string error | the structured error shape, with OpenSearch's wording in `reason` |
 | Filtered `_source` | keys in document order | keys sorted |
+| `_cat` text tables | numbers right-aligned | every column left-aligned; JVM gauges in `_cat/nodes` are `-` |
 
 ## Not supported yet
 
-Refused with a 400 that says so: `fuzziness`, custom and language analyzers, `multi_match` types `cross_fields`,
-`phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix` and `wildcard`, `query_string`, scripts, ingest
-pipelines, aliases (other than an empty `aliases: {}`), templates, and the `ip`, `nested` and `geo_point` types.
-See the [roadmap](../../project/roadmap/).
+Refused with a 400: `query_string`, `fuzziness`, custom and language analyzers, `multi_match` types `cross_fields`,
+`phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix` and `wildcard`, highlighting, suggesters, scroll and
+point in time, scripts, ingest pipelines, `_reindex`, `_update_by_query`, component templates, data streams,
+snapshots, and the `ip`, `nested` and `geo_point` types. See the [roadmap](../../project/roadmap/).

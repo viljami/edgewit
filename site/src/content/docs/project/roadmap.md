@@ -13,6 +13,11 @@ order of the later items.
   text, tested against OpenSearch 3.10.1 on amd64 and arm64.
 - Durable writes with a write-ahead log, crash recovery and graceful shutdown.
 - Token auth (Bearer and Basic) and index definition files.
+- Aliases, index templates, rollover, `_msearch`, `_mget`, `_delete_by_query`, `_stats`, data retention, index
+  rollups and Index State Management.
+- Indices with several shards, routed as OpenSearch routes them, and the cluster and node APIs (`_nodes`,
+  `_cluster/settings`, `_cat/health`, `_cat/nodes`, `_cat/shards`). See
+  [where compatibility stands](../../blog/compatibility-status/).
 - Nine rounds of performance work, among them columnar aggregations, block-max skipping for BM25, block min/max for
   sorts and histograms, and faster phrases and wildcards. Edgewit now serves more requests per second than OpenSearch
   in our benchmark. See the [release post](../../blog/introducing-edgewit/).
@@ -34,9 +39,9 @@ order of the later items.
 
 These are designed or sketched, and wait for users who need them:
 
-- **Clustering.** Multi-shard indices first, then a search router over several nodes. Read
+- **Clustering.** Multi-shard indices are done; next would be a search router over several nodes. Read
   [the clustering plan](../../blog/clustering-plan/) and tell us which shape you would run.
 - **A change feed** (`_changes` from a `_seq_no`), so other systems can follow an index.
 - **WebAssembly transforms** in the sidecar, for custom per-message code without rebuilding anything.
-- **More of OpenSearch:** `dynamic: true`, aliases, `_msearch`, `_delete_by_query`, retention and rollover,
-  snapshots, a metrics endpoint, and the `ip`, `nested` and `geo_point` types.
+- **More of OpenSearch:** `dynamic: true`, `_reindex`, `_update_by_query`, component templates, snapshots, a
+  metrics endpoint, and the `ip`, `nested` and `geo_point` types.
