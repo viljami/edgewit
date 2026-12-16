@@ -1,0 +1,74 @@
+# Milestone 1 of #141 (data retention). `_settings` updates and the one-index benchmark are later milestones.
+
+id = "T-141"
+issue = 141
+title = "index.data.retention at index creation, swept every retention.check_interval_secs"
+kind = "feature"
+parent = ""
+depends_on = []
+source = "#141"
+spec_refs = [
+  "spec §4 Supported create-index body: documented addition (data retention)",
+  "spec §6 retention.check_interval_secs",
+  "ADR 0012",
+]
+opensearch_refs = [
+  "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-data-retention.html",
+  "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-timestamp-field.html",
+]
+
+goal = """
+One index can keep time-series data for N days: `settings.index.data.retention` ("1" to "3650") with the age taken
+from `index.timestamp_field` (default `@timestamp`). A background sweep deletes expired documents; segments holding
+only expired documents are dropped whole. Open-source OpenSearch refuses these settings, so this is an addition that
+no existing client sees (ADR 0012).
+"""
+
+interfaces = [
+  "edgewit-core `IndexSettings`: `retention_days: Option<u16>`, `timestamp_field: Option<String>`, `timestamp_field()` (default `@timestamp`); `parse` accepts `index.data.retention` and `index.timestamp_field`; `check_mappings(&Mappings)` requires a top-level date field when retention is set.",
+  "edgewit-core `Store::expire(field, cutoff_ms) -> io::Result<u64>`, `Shard::expire`, `Engine::expire(now_ms) -> Vec<(String, u64)>` (index name, documents deleted).",
+  "crates/edgewit config `retention.check_interval_secs` (default 3600, minimum 1); `main` runs `Engine::expire` on that interval.",
+]
+
+builder_notes = [
+  "Count before deleting, so a sweep that finds nothing opens no writer and commits nothing.",
+  "A document expires only when all its values in the timestamp field are older than the cutoff.",
+]
+
+out_of_scope = [
+  "GET/PUT /{index}/_settings (next milestone of #141).",
+  "Index templates.",
+  "Rejecting documents without a timestamp (AWS NextGen does; Edgewit keeps them).",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "no index {p}"
+when = "PUT /{p} with settings index.data.retention \"7\" and a mapping with @timestamp: date; then GET /{p}"
+then = "200; settings.index.data.retention = \"7\"; timestamp_field absent. The nested form {\"data\":{\"retention\":7}} and timestamp_field \"ts\" with ts: date also work"
+check = "cargo test -p edgewit-e2e --test edgewit retention_settings_   # with make e2e"
+
+[[acceptance]]
+id = "AC2"
+given = "no index {p}"
+when = "PUT /{p} with retention \"0\", \"3651\", \"7d\", or retention \"7\" without a date field @timestamp"
+then = "400 illegal_argument_exception; reasons \"Data retention days must be between 1 and 3650\", \"Data retention must be a valid integer representing days\", and one naming the timestamp field"
+check = "cargo test -p edgewit-e2e --test edgewit retention_settings_   # with make e2e"
+
+[[acceptance]]
+id = "AC3"
+given = "a container with EDGEWIT_RETENTION__CHECK_INTERVAL_SECS=1 and an index with retention \"1\""
+when = "documents dated 10 days ago and now are indexed and refreshed, then a few seconds pass"
+then = "only the recent document is left (_count and GET)"
+check = "cargo test -p edgewit-e2e --test edgewit retention_sweep_   # with make e2e"
+
+[[acceptance]]
+id = "AC4"
+given = "an engine with an index with retention 1 day holding segments of only old documents, and a mixed one"
+when = "Engine::expire(now)"
+then = "every old document is gone, the all-old segments are gone, recent and timestamp-less documents stay; a second sweep deletes nothing and commits nothing"
+check = "cargo test -p edgewit-core expire"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 14
