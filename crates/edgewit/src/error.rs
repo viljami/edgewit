@@ -136,8 +136,10 @@ impl OpenSearchError {
 /// The node id failed shards name: Edgewit is one node.
 const NODE_ID: &str = "edgewit";
 
-impl IntoResponse for OpenSearchError {
-    fn into_response(self) -> Response {
+impl OpenSearchError {
+    /// The error body OpenSearch answers: `error` (with `root_cause`) and `status`.
+    #[must_use]
+    pub fn body(self) -> Value {
         let cause = self.cause();
         let mut error = Map::new();
         let mut root_cause = match self.inner() {
@@ -149,8 +151,14 @@ impl IntoResponse for OpenSearchError {
         }
         error.insert("root_cause".into(), json!([root_cause]));
         error.extend(cause);
-        let body = json!({ "error": error, "status": self.status.as_u16() });
-        (self.status, render::json(&body, false)).into_response()
+        json!({ "error": error, "status": self.status.as_u16() })
+    }
+}
+
+impl IntoResponse for OpenSearchError {
+    fn into_response(self) -> Response {
+        let status = self.status;
+        (status, render::json(&self.body(), false)).into_response()
     }
 }
 

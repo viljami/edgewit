@@ -1,0 +1,229 @@
+//! `GET|POST [/{index}]/_msearch` (T-152): several searches in one request, as newline-delimited JSON pairs of a
+//! header (`index` and search options) and a `_search` body. Each search answers on its own, with its `status`; a
+//! body that does not parse fails the whole request, as in OpenSearch.
+//! <https://docs.opensearch.org/3.10/api-reference/search-apis/multi-search/>
+
+use std::{sync::Arc, time::Instant};
+
+use axum::{
+    body::Bytes,
+    extract::{Path, Query, State},
+    http::Uri,
+    response::Response,
+};
+use edgewit_core::{engine::Engine, error::IndexError, search};
+use serde_json::{Value, json};
+
+use crate::{error::OpenSearchError, indices::blocking, params, render, search::answer};
+
+/// The URL parameters `_msearch` takes; they change nothing on one node.
+const PARAMS: &[&str] = &[
+    "max_concurrent_searches",
+    "max_concurrent_shard_requests",
+    "pre_filter_shard_size",
+    "rest_total_hits_as_int",
+    "typed_keys",
+    "search_type",
+    "ccs_minimize_roundtrips",
+];
+
+/// The header keys OpenSearch accepts; only `index` changes anything here.
+const HEADER_KEYS: &[&str] = &[
+    "index",
+    "indices",
+    "search_type",
+    "preference",
+    "routing",
+    "request_cache",
+    "allow_no_indices",
+    "expand_wildcards",
+    "ignore_unavailable",
+    "ignore_throttled",
+    "allow_partial_search_results",
+    "ccs_minimize_roundtrips",
+    "cancel_after_time_interval",
+    "phase_took",
+];
+
+/// One search: the indices it names, its parsed request, and its body as sent.
+struct Item {
+    index: String,
+    parsed: search::request::SearchRequest,
+    raw: Vec<u8>,
+}
+
+/// The header's indices: a name, an expression, or an array of them; `default` when it names none.
+fn header_index(line: &str, default: &str) -> Result<String, IndexError> {
+    let header: Value = if line.trim().is_empty() {
+        json!({})
+    } else {
+        serde_json::from_str(line)
+            .map_err(|err| IndexError::parse(format!("Failed to parse header: {err}")))?
+    };
+    let Some(header) = header.as_object() else {
+        return Err(IndexError::illegal_argument("the header must be an object"));
+    };
+    if let Some(key) = header
+        .keys()
+        .find(|key| !HEADER_KEYS.contains(&key.as_str()))
+    {
+        return Err(IndexError::illegal_argument(format!(
+            "key [{key}] is not supported in the metadata section"
+        )));
+    }
+    let given = header.get("index").or_else(|| header.get("indices"));
+    Ok(match given {
+        Some(Value::String(name)) => name.clone(),
+        Some(Value::Array(list)) => list
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(","),
+        _ => default.to_owned(),
+    })
+}
+
+/// Splits the body into header and body pairs; a header without a body is dropped, as OpenSearch does.
+fn items(body: &[u8], default: &str) -> Result<Vec<Item>, IndexError> {
+    let text = String::from_utf8_lossy(body);
+    if text.trim().is_empty() {
+        return Err(IndexError::parse(
+            "request body or source parameter is required",
+        ));
+    }
+    if !text.ends_with('\n') {
+        return Err(IndexError::illegal_argument(
+            "The msearch request must be terminated by a newline [\n]",
+        ));
+    }
+    let lines: Vec<&str> = text.lines().collect();
+    lines
+        .chunks_exact(2)
+        .map(|pair| {
+            let index = header_index(pair[0], default)?;
+            let node = search::request::body(pair[1].as_bytes())?;
+            let parsed = search::request::search(node.as_ref(), None, None)?;
+            Ok(Item {
+                index,
+                parsed,
+                raw: pair[1].as_bytes().to_vec(),
+            })
+        })
+        .collect()
+}
+
+async fn run(
+    engine: Arc<Engine>,
+    index: &str,
+    uri: &Uri,
+    query: &[(String, String)],
+    body: &[u8],
+) -> Result<Response, Response> {
+    params::check(uri, query, PARAMS)?;
+    let pretty = render::is_pretty(query)?;
+    let started = Instant::now();
+    let items = items(body, index).map_err(OpenSearchError::from)?;
+    let responses = blocking(move || {
+        Ok(items
+            .into_iter()
+            .map(|mut item| {
+                let one = Instant::now();
+                match answer(&engine, &item.index, &mut item.parsed, &item.raw, None) {
+                    Ok(mut answer) => {
+                        answer["took"] = json!(millis(one));
+                        answer["status"] = json!(200);
+                        answer
+                    }
+                    Err(err) => OpenSearchError::from(err).body(),
+                }
+            })
+            .collect::<Vec<Value>>())
+    })
+    .await?;
+    let body = json!({"took": millis(started), "responses": responses});
+    Ok(render::json(&body, pretty))
+}
+
+fn millis(since: Instant) -> u64 {
+    u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
+}
+
+/// Handles `POST /_msearch`.
+///
+/// # Errors
+///
+/// 400 for an unknown parameter, header key, or a body that does not parse.
+#[utoipa::path(
+    post,
+    path = "/_msearch",
+    responses((status = 200, description = "`responses`: each search's answer and `status`."))
+)]
+pub async fn post_all(
+    State(engine): State<Arc<Engine>>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    run(engine, "_all", &uri, &query, &body).await
+}
+
+/// Handles `GET /_msearch`, the same as `POST`.
+///
+/// # Errors
+///
+/// As `POST /_msearch`.
+#[utoipa::path(
+    get,
+    path = "/_msearch",
+    responses((status = 200, description = "`responses`: each search's answer and `status`."))
+)]
+pub async fn get_all(
+    State(engine): State<Arc<Engine>>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    run(engine, "_all", &uri, &query, &body).await
+}
+
+/// Handles `POST /{index}/_msearch`: `{index}` is the default for headers that name none.
+///
+/// # Errors
+///
+/// As `POST /_msearch`.
+#[utoipa::path(
+    post,
+    path = "/{index}/_msearch",
+    params(("index" = String, Path, description = "The default index expression.")),
+    responses((status = 200, description = "`responses`: each search's answer and `status`."))
+)]
+pub async fn post(
+    State(engine): State<Arc<Engine>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    run(engine, &index, &uri, &query, &body).await
+}
+
+/// Handles `GET /{index}/_msearch`, the same as `POST`.
+///
+/// # Errors
+///
+/// As `POST /_msearch`.
+#[utoipa::path(
+    get,
+    path = "/{index}/_msearch",
+    params(("index" = String, Path, description = "The default index expression.")),
+    responses((status = 200, description = "`responses`: each search's answer and `status`."))
+)]
+pub async fn get(
+    State(engine): State<Arc<Engine>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    run(engine, &index, &uri, &query, &body).await
+}

@@ -15,6 +15,7 @@ pub mod ism;
 pub mod limits;
 pub mod logging;
 pub mod mappings;
+pub mod msearch;
 pub mod openapi;
 pub mod params;
 pub mod refresh;
@@ -136,6 +137,14 @@ fn documented_routes() -> OpenApiRouter<AppState> {
         .routes(documented(
             &[Method::GET, Method::POST],
             routes!(search::count_get, search::count_post),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(msearch::get_all, msearch::post_all),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(msearch::get, msearch::post),
         ))
         .routes(documented(&[Method::GET], routes!(cat::all)))
         .routes(documented(&[Method::GET], routes!(cat::some)))

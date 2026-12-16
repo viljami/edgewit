@@ -188,28 +188,42 @@ async fn run_search(engine: Arc<Engine>, request: Request) -> Result<Response, R
     let mut parsed =
         search::request::search(body.as_ref(), from, size).map_err(OpenSearchError::from)?;
     let index = request.index;
-    let hits_wanted = parsed.size;
     let raw = request.body;
-    let result = blocking(move || {
-        let (targets, filters) = engine.search_targets(&index)?;
-        parsed.filters = filters;
-        // A rollup index is searched in its source's terms (ADR 0013).
-        let jobs: Vec<Job> = if targets.iter().any(|(meta, _)| meta.settings.rollup_index) {
-            engine
-                .rollups()
-                .list()?
-                .into_iter()
-                .map(|entry| entry.job)
-                .collect()
-        } else {
-            Vec::new()
-        };
-        match rollup::search::job_of(&targets, &jobs)? {
-            Some(job) => rollup::search::search(&targets, &job, &raw, size),
-            None => search::search(&targets, &parsed),
-        }
-    })
-    .await?;
+    let mut body = blocking(move || answer(&engine, &index, &mut parsed, &raw, size)).await?;
+    let took = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    body["took"] = json!(took);
+    Ok(render::json(&body, pretty))
+}
+
+/// Runs a parsed search over the indices `index` names: the `_search` answer without `took`. `raw` is the body as
+/// sent, which a rollup index reads in its source's terms (ADR 0013).
+///
+/// # Errors
+///
+/// Those of the search: a missing index, a query that does not fit the mapping.
+pub(crate) fn answer(
+    engine: &Engine,
+    index: &str,
+    parsed: &mut search::request::SearchRequest,
+    raw: &[u8],
+    size: Option<i64>,
+) -> Result<Value, edgewit_core::error::IndexError> {
+    let (targets, filters) = engine.search_targets(index)?;
+    parsed.filters = filters;
+    let jobs: Vec<Job> = if targets.iter().any(|(meta, _)| meta.settings.rollup_index) {
+        engine
+            .rollups()
+            .list()?
+            .into_iter()
+            .map(|entry| entry.job)
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let result = match rollup::search::job_of(&targets, &jobs)? {
+        Some(job) => rollup::search::search(&targets, &job, raw, size)?,
+        None => search::search(&targets, parsed)?,
+    };
     let mut hits = Map::new();
     if let Some((value, exact)) = result.total {
         hits.insert(
@@ -219,21 +233,20 @@ async fn run_search(engine: Arc<Engine>, request: Request) -> Result<Response, R
     }
     hits.insert("max_score".into(), result.max_score.unwrap_or(Value::Null));
     hits.insert("hits".into(), Value::Array(result.hits));
-    let took = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     let mut body = json!({
-        "took": took,
+        "took": 0,
         "timed_out": false,
         "_shards": shards(result.shards),
         "hits": hits,
     });
     if let Some(aggregations) = result.aggregations {
         // OpenSearch's query phase stops collecting hits early when it needs none, and says so.
-        if hits_wanted == 0 {
+        if parsed.size == 0 {
             body["terminated_early"] = Value::Bool(true);
         }
         body["aggregations"] = Value::Object(aggregations);
     }
-    Ok(render::json(&body, pretty))
+    Ok(body)
 }
 
 async fn run_count(engine: Arc<Engine>, request: Request) -> Result<Response, Response> {
