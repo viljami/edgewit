@@ -85,6 +85,8 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/_cat/indices/{index}",
             "/_index_template",
             "/_index_template/{name}",
+            "/{alias}/_rollover",
+            "/{alias}/_rollover/{new_index}",
             "/_aliases",
             "/{index}/_alias/{name}",
             "/_alias",
@@ -125,6 +127,8 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/_index_template/{name}",
             &["delete", "get", "head", "post", "put"][..],
         ),
+        ("/{alias}/_rollover", &["post"][..]),
+        ("/{alias}/_rollover/{new_index}", &["post"][..]),
         ("/_aliases", &["post"][..]),
         (
             "/{index}/_alias/{name}",
