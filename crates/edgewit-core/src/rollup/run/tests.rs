@@ -113,6 +113,11 @@ fn a_run_writes_one_document_per_bucket_with_its_metrics() {
     );
     let target = engine.catalog().get("r-dst").unwrap();
     assert!(target.settings.rollup_index);
+    assert_eq!(
+        target.settings.timestamp_field.as_deref(),
+        Some("t.date_histogram"),
+        "retention can expire old summaries"
+    );
 }
 
 #[test]
