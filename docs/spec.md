@@ -110,6 +110,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 | `GET /{index}/_doc/{id}` · `HEAD /{index}/_doc/{id}` | Get a document; check it exists |
 | `DELETE /{index}/_doc/{id}` | Delete a document |
 | `POST /{index}/_update/{id}` | **Partial update**: `doc` (merged into `_source`), `upsert`, `doc_as_upsert`, `detect_noop`. 404 `document_missing_exception` if the document is missing and there is no upsert. `script` returns 400. |
+| `POST /{index}/_delete_by_query` | Delete the documents a query matches (below) |
 | `POST /_bulk` · `POST /{index}/_bulk` | NDJSON with `index`, `create`, `update` and `delete` actions; per-item results |
 | `GET\|POST /{index}/_search` | Search (below) |
 | `GET\|POST /{index}/_count` | Count |
@@ -117,6 +118,8 @@ An **operation** is an index, create, update or delete of one document. An opera
 | `POST /_aliases` · `PUT\|POST\|DELETE /{index}/_alias/{name}` · `GET /_alias[/{name}]` · `GET /{index}/_alias[/{name}]` · `HEAD /_alias/{name}` | Aliases (§4) |
 | `PUT\|GET\|DELETE /_plugins/_rollup/jobs/{id}` · `GET /_plugins/_rollup/jobs` | Create, get, delete and list index rollup jobs (below) |
 | `POST /_plugins/_rollup/jobs/{id}/_start\|_stop` · `GET /_plugins/_rollup/jobs/{ids}/_explain` | Start, stop and explain rollup jobs |
+
+**Delete by query (T-148):** the body's `query` (required) and `max_docs` are read like a `_search` body; each match is deleted as one document delete, so it is in the WAL and acknowledged like `DELETE /{index}/_doc/{id}` (D1). It sees what the last refresh made searchable, as in OpenSearch; `?refresh=true` refreshes afterwards. `{index}` may name aliases, whose filters apply. `conflicts=proceed` counts documents already gone as `version_conflicts`; otherwise the first one stops the request with 409. `slices`, `scroll_size` and `requests_per_second` are accepted and change nothing. **Documented divergence:** `wait_for_completion=false` is refused with 400 (Edgewit has no tasks API).
 
 **About partial updates:** OpenSearch has no `PATCH` method. Partial updates go through `POST /{index}/_update/{id}`, so Edgewit does the same.
 
@@ -257,7 +260,7 @@ Rule: **make it work first.** No optimization work before M9, unless a gate fail
 ## 10. Later (each needs its own spec section)
 
 - Plugin system. Candidate extension points: analyzers/tokenizers, ingest transforms, auth providers. The mechanism gets decided in an ADR.
-- `dynamic: true`, index templates, ILM-like rollover, snapshots, `_msearch`, `_delete_by_query`, a metrics endpoint.
+- `dynamic: true`, index templates, ILM-like rollover, snapshots, `_msearch`, a metrics endpoint.
 - **Review (v2):** the bundled JS/CSS of `GET /_edgewit/docs` grows the image. Remove it, or replace it with a link to hosted API docs.
 
 ## Answered

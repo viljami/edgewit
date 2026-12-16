@@ -1,0 +1,51 @@
+# Milestone 2 of the Ruuvi Home Lite findings work: _delete_by_query (row 4).
+
+id = "T-148"
+issue = 148
+title = "_delete_by_query"
+kind = "feature"
+parent = ""
+depends_on = ["T-147"]
+source = "#148"
+spec_refs = ["spec §5 API table: _delete_by_query", "spec §5 Delete by query", "spec §3 D1"]
+opensearch_refs = ["https://docs.opensearch.org/3.10/api-reference/document-apis/delete-by-query/"]
+
+goal = """
+A client drops one sensor's readings or a time range with OpenSearch's `_delete_by_query`, durably, instead of only
+whole indices.
+"""
+
+interfaces = [
+  "edgewit-core `delete_by_query::{run, Request, Deleted}`.",
+  "crates/edgewit `delete_by_query::post` on `/{index}/_delete_by_query`.",
+]
+
+out_of_scope = [
+  "`wait_for_completion=false` and the tasks API (refused with 400).",
+  "`q=` (query_string, M10), slicing and throttling (accepted, no effect).",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "an index with five documents"
+when = "delete by a term with refresh=true; the same again; max_docs 1 on a range"
+then = "the oracle's counters (total, deleted, batches, no failures); the documents are gone"
+check = "cargo test -p edgewit-e2e --test compat delete_by_query_deletes_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC2"
+given = "a filtered alias, and two indices"
+when = "delete by query through the alias, and on a comma list"
+then = "the alias's filter limits what is deleted; both indices lose their matches"
+check = "cargo test -p edgewit-e2e --test compat delete_by_query_goes_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC3"
+given = "an index"
+when = "no body, {}, an unknown query, max_docs 0, conflicts=x, an unknown parameter, a missing index, a term that does not fit the field"
+then = "the oracle's status, type and reason, and nothing is deleted"
+check = "cargo test -p edgewit-e2e --test compat delete_by_query_refuses_   # with make e2e AND make oracle"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 8
