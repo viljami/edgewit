@@ -104,6 +104,12 @@ parses and compiles `multi_match` (with `dis_max`), `search::term_pattern` does 
 phrases with `slop`); `search::boolean` combines clauses
 with Lucene's sums and rewrites; `search::hit_count` applies Lucene's `exists` count shortcut.
 
+## Data retention (ADR 0012)
+
+`edgewit-core::settings` reads `index.data.retention` and `index.timestamp_field`; `Engine::expire` sweeps every index
+with retention (`Shard::expire` → `Store::expire`: count, one `delete_query`, commit, so fully expired segments are
+dropped). `edgewit`'s `main` runs it every `retention.check_interval_secs`.
+
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `limits::limit_body`
@@ -132,3 +138,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0009](adr/0009-aggregations.md) Aggregations: Edgewit's own collectors on the indexed fields
 - [0010](adr/0010-auth-and-index-definitions.md) Token auth and index definition files
 - [0011](adr/0011-full-text-search.md) Full-text search: analyzers, text fields and BM25
+- [0012](adr/0012-data-retention.md) Data retention: `index.data.retention`, a sweep that drops whole segments
