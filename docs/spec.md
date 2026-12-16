@@ -86,6 +86,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 - **Supported create-index body (everything else is rejected, never ignored).** Edgewit accepts a small subset and answers the rest with OpenSearch's own 400 error, so nothing is silently dropped:
   - Top-level keys: `settings`, `mappings`. `aliases` is accepted only when empty (`{}`); a non-empty `aliases` returns 400 `illegal_argument_exception` (aliases are a non-goal); any other key returns OpenSearch's `parse_exception` ("unknown key [x] for create index").
   - Settings, in the `index.`-prefixed, nested or plain form: `number_of_shards` (must be `1`), `number_of_replicas` (`0` or `1`, stored and reported; there are no replicas, so health stays `green`), `refresh_interval` (stored; it takes effect with documents, M3). Any other setting returns OpenSearch's `settings_exception` ("unknown setting [index.x] …").
+  - **Documented addition (data retention, ADR 0012):** `data.retention` (a whole number of days, `1` to `3650`, as in Amazon OpenSearch Serverless) and `timestamp_field` (default `@timestamp`; must be a top-level `date` field in the mappings when retention is set). A document whose timestamp values are all older than the retention is deleted within `retention.check_interval_secs` (§6). Open-source OpenSearch refuses both settings, so no client written for it sends them.
   - **Documented divergence (one shard):** `number_of_shards` other than `1` returns 400 `illegal_argument_exception`. OpenSearch accepts it.
   - Mappings: `dynamic` at the root only; `properties`; per field `type`, `properties` (objects) and `format` (dates only). `format` accepts the built-in names `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `epoch_millis` and `epoch_second`, joined with `||`; custom patterns are rejected with 400. Any other field parameter returns OpenSearch's `mapper_parsing_exception` ("unknown parameter [x] on mapper [f] of type [t]").
   - **Documented divergence (visible default):** because Edgewit's `dynamic` default differs from OpenSearch's, `GET /{index}` and `GET /{index}/_mapping` always show `"dynamic"` (`"strict"` when the client omitted it).
@@ -161,6 +162,7 @@ When auth is enabled (M7), these endpoints need a token like every other endpoin
   | `auth.enabled` | `false` |
   | `auth.token_file` | unset |
   | `auth.basic_username` | `edgewit` |
+  | `retention.check_interval_secs` | `3600`; minimum `1`. How often indices with `index.data.retention` are swept (ADR 0012) |
 
 - Environment variables: `EDGEWIT_` + the key in upper case, with `__` for each nesting level (`EDGEWIT_BIND`, `EDGEWIT_LOG__LEVEL`, `EDGEWIT_LIMITS__MAX_BODY_BYTES`). `EDGEWIT_CONFIG` and `EDGEWIT_AUTH_TOKEN` are also recognized.
 - **Fail fast.** Startup exits with code 1 and an error that names the offending key, variable, value or path when:
@@ -247,7 +249,7 @@ Rule: **make it work first.** No optimization work before M9, unless a gate fail
 ## 10. Later (each needs its own spec section)
 
 - Plugin system. Candidate extension points: analyzers/tokenizers, ingest transforms, auth providers. The mechanism gets decided in an ADR.
-- `dynamic: true`, retention and ILM-like rollover, snapshots, aliases, `_msearch`, `_delete_by_query`, a metrics endpoint.
+- `dynamic: true`, `_settings` updates (retention first), ILM-like rollover, snapshots, aliases, `_msearch`, `_delete_by_query`, a metrics endpoint.
 - **Review (v2):** the bundled JS/CSS of `GET /_edgewit/docs` grows the image. Remove it, or replace it with a link to hosted API docs.
 
 ## Answered
