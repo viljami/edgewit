@@ -1,0 +1,66 @@
+# Milestone 1 of the Ruuvi Home Lite findings work: index aliases (row 3).
+
+id = "T-147"
+issue = 147
+title = "Index aliases: _aliases, _alias APIs, writes and searches through an alias"
+kind = "feature"
+parent = ""
+depends_on = []
+source = "#147"
+spec_refs = ["spec §4 Supported create-index body", "spec §4 Aliases", "spec §5 API table: aliases", "ADR 0014"]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/alias/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/update-alias/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/get-alias/",
+]
+
+goal = """
+A client points readers and writers at an alias instead of a wildcard: writes go to the alias's write index, reads
+and searches see every index behind it, a filtered alias shows only what its filter matches, and the alias APIs
+answer as the 3.10.1 oracle does. Aliases are the base for rollover and ISM (#150, #151).
+"""
+
+interfaces = [
+  "edgewit-core `alias::{Alias, Action, parse_actions, parse_map, validate_name, write_index, single_index, filters}`.",
+  "edgewit-core `Catalog::{update_aliases, remove_aliases, write_index, single_index, resolve_filtered}`; `IndexMeta.aliases`.",
+  "edgewit-core `Engine::{read_index, search_targets, update_aliases}`; `search::count_filtered`; `SearchRequest.filters`.",
+  "crates/edgewit `aliases::{update, put, post, delete, get, get_all, get_named, get_of_index, head, head_named}`.",
+]
+
+out_of_scope = [
+  "Alias routing (`routing`, `index_routing`, `search_routing`) and `is_hidden`: refused with 400 (ADR 0014).",
+  "`GET /_cat/aliases`, the plural `/{index}/_aliases/{name}` path, and `GET /_aliases`.",
+  "Jackson's `x_content_parse_exception` positions for malformed `_aliases` bodies: Edgewit answers 400 illegal_argument_exception (ADR 0014).",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "indices {p}-a (aliases {p}-w write index, {p}-f filtered on x=1) and {p}-b (aliases {p}-w, {p}-f)"
+when = "PUT /{p}-w/_doc/1; GET /{p}-w/_doc/1; _search on {p}-f; _count on {p}-f,{p}-a; _refresh and _mapping on {p}-w"
+then = "the write lands in {p}-a; the GET is 400 'has more than one index associated with it'; the search sees x=1 in {p}-a and everything in {p}-b; count 3"
+check = "cargo test -p edgewit-e2e --test compat aliases_route_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC2"
+given = "an alias over two indices without a write index, and an alias with is_write_index false"
+when = "a document is written through each"
+then = "400 illegal_argument_exception 'no write index is defined for alias [...]'"
+check = "cargo test -p edgewit-e2e --test compat aliases_write_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC3"
+given = "indices {p}-a and {p}-b"
+when = "POST /_aliases add (lists, filter, write index), GET /_alias/{name}, GET /{index}/_alias[/{pattern}], HEAD, remove with globs, remove of a missing alias with and without must_exist, PUT and DELETE /{index}/_alias/{name}, remove_index"
+then = "the oracle's bodies; 404 aliases_not_found_exception and 'alias [x] missing' as the oracle answers them"
+check = "cargo test -p edgewit-e2e --test compat aliases_api_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC4"
+given = "an index with a write alias"
+when = "bad alias names, an alias named like an index, an index named like an alias, a second write index, DELETE of an alias, empty and action-less bodies, a missing index, a filter that is not a query"
+then = "the oracle's status, type and reason"
+check = "cargo test -p edgewit-e2e --test compat aliases_refuse_   # with make e2e AND make oracle"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 20
