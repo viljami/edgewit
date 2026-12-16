@@ -97,7 +97,8 @@ impl State {
             } else {
                 Vec::new()
             }),
-            AggKind::Cardinality => Self::Cardinality(BTreeSet::new()),
+            // `top_hits` never reaches the engine (`top_hits::strip`).
+            AggKind::Cardinality | AggKind::TopHits(_) => Self::Cardinality(BTreeSet::new()),
             AggKind::Terms { .. } | AggKind::Histogram { .. } | AggKind::DateHistogram { .. } => {
                 Self::Buckets(Keyed::default())
             }

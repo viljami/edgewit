@@ -4,6 +4,7 @@
 
 pub mod bm25;
 pub mod boolean;
+pub mod collapse;
 pub mod collect;
 pub mod column;
 pub mod compile;
@@ -92,6 +93,9 @@ pub fn now() -> i64 {
 /// OpenSearch's `search_phase_execution_exception` wrapping a shard's failure: a value a field cannot hold, an
 /// unmapped sort field, a result window over 10 000, or a `search_after` that does not fit the sort.
 pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResult, IndexError> {
+    if let Some(collapse) = &request.collapse {
+        return collapse::search(targets, request, collapse);
+    }
     let now = now();
     let window = request.from.saturating_add(request.size);
     let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
@@ -135,7 +139,9 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
     let mut total = 0;
     let mut max_score = None;
     let mut fields = Vec::new();
-    let mut aggregated = request.aggs.as_deref().map(Reduction::new);
+    // `top_hits` runs after the buckets are known (T-153); the engine gets the rest.
+    let engine_aggs = request.aggs.as_deref().map(aggs::top_hits::strip);
+    let mut aggregated = engine_aggs.as_deref().map(Reduction::new);
     for (target, (meta, shard)) in targets.iter().enumerate() {
         fields = SortField::resolve(&specs, &meta.mappings, &meta.name, &meta.uuid)
             .map_err(|err| err.on_shard(&meta.name))?;
@@ -147,7 +153,8 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
             target,
         };
         let (collected, shard_aggs) =
-            collect_target(meta, shard, request, &plan).map_err(|err| err.on_shard(&meta.name))?;
+            collect_target(meta, shard, request, engine_aggs.as_deref(), &plan)
+                .map_err(|err| err.on_shard(&meta.name))?;
         if let (Some(reduction), Some((plans, states))) = (&mut aggregated, shard_aggs) {
             reduction.add(plans, states);
         }
@@ -184,8 +191,23 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
         },
         hits: rendered,
         shards: targets.len(),
-        aggregations: aggregated.map(Reduction::finish),
+        aggregations: finish(targets, request, aggregated)?,
     })
+}
+
+/// The `aggregations` object, with the `top_hits` that run after the buckets are known (T-153).
+fn finish(
+    targets: &[Target],
+    request: &SearchRequest,
+    aggregated: Option<Reduction<'_>>,
+) -> Result<Option<Map<String, Value>>, IndexError> {
+    let Some(mut rendered) = aggregated.map(Reduction::finish) else {
+        return Ok(None);
+    };
+    if let Some(aggs) = &request.aggs {
+        aggs::top_hits::fill(targets, request, aggs, &mut rendered)?;
+    }
+    Ok(Some(rendered))
 }
 
 /// How one shard's hits are collected.
@@ -205,6 +227,7 @@ fn collect_target(
     meta: &IndexMeta,
     shard: &Shard,
     request: &SearchRequest,
+    aggs: Option<&[aggs::Agg]>,
     plan: &Plan<'_>,
 ) -> Result<(Collected, Option<ShardAggs>), IndexError> {
     let after = match &request.search_after {
@@ -252,7 +275,7 @@ fn collect_target(
             .saturating_add(uncounted),
         counted: Arc::default(),
     };
-    let Some(aggs) = &request.aggs else {
+    let Some(aggs) = aggs else {
         let mut collected = searcher.search(&*query, &collector).map_err(io)?;
         collected.total = collected.total.saturating_sub(uncounted);
         return Ok((collected, None));
