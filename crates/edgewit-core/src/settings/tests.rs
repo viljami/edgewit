@@ -74,7 +74,11 @@ fn mappings(properties: &serde_json::Value) -> crate::mapping::Mappings {
 #[case::default_field(serde_json::json!({"data.retention": "7"}), serde_json::json!({"@timestamp": {"type": "date"}}))]
 #[case::own_field(serde_json::json!({"data.retention": "7", "timestamp_field": "ts"}), serde_json::json!({"ts": {"type": "date", "format": "epoch_millis"}}))]
 #[case::no_retention(serde_json::json!({"timestamp_field": "missing"}), serde_json::json!({}))]
-fn the_timestamp_field_is_a_top_level_date_when_retention_is_set(
+#[case::object_field(
+    serde_json::json!({"data.retention": "7", "timestamp_field": "t.date_histogram"}),
+    serde_json::json!({"t": {"properties": {"date_histogram": {"type": "date"}}}})
+)]
+fn the_timestamp_field_is_a_date_when_retention_is_set(
     #[case] settings: serde_json::Value,
     #[case] properties: serde_json::Value,
 ) {
@@ -88,7 +92,7 @@ fn the_timestamp_field_is_a_top_level_date_when_retention_is_set(
 #[case::unmapped(serde_json::json!({}))]
 #[case::keyword(serde_json::json!({"@timestamp": {"type": "keyword"}}))]
 #[case::nested(serde_json::json!({"a": {"properties": {"@timestamp": {"type": "date"}}}}))]
-fn retention_without_a_top_level_date_field_is_refused(#[case] properties: serde_json::Value) {
+fn retention_without_the_date_field_is_refused(#[case] properties: serde_json::Value) {
     let err = parse(&serde_json::json!({"data.retention": "7"}))
         .unwrap()
         .check_mappings(&mappings(&properties))
