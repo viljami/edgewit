@@ -1,10 +1,10 @@
 ---
-title: 'Introducing Edgewit: OpenSearch-compatible search for the edge'
-description: Edgewit is open source. A durable, OpenSearch-compatible search and analytics server in one small Rust binary, and how it compares with OpenSearch.
-date: 2026-12-15T12:00:00+02:00
+title: 'Edgewit 2.0.0: OpenSearch-compatible search for the edge'
+description: Edgewit 2.0.0 is out and open source. A durable, OpenSearch-compatible search and analytics server in one small Rust binary, which OpenSearch features it supports and which it does not, and how it compares with OpenSearch.
+date: 2026-12-16T21:00:00+02:00
 authors: edgewit
 tags: [release, benchmarks]
-excerpt: Edgewit is open source today. A durable, OpenSearch-compatible search and analytics server in one small Rust binary, for private networks and edge devices, with benchmark numbers against OpenSearch 3.10.1.
+excerpt: Edgewit 2.0.0 is out, and open source. A durable, OpenSearch-compatible search and analytics server in one small Rust binary, for private networks and edge devices, with benchmark numbers against OpenSearch 3.10.1.
 ---
 
 import SpeedChart from '../../../components/SpeedChart.astro';
@@ -13,7 +13,7 @@ import LoadTable from '../../../components/LoadTable.astro';
 import BenchSource from '../../../components/BenchSource.astro';
 import { summary, versus, int, fmt } from '../../../components/bench';
 
-Edgewit is open source today, under the MIT license.
+Edgewit 2.0.0 is out, and it is open source under the MIT license.
 
 Edgewit is a search and analytics server that speaks the OpenSearch REST API, in one Rust binary built on
 [tantivy](https://github.com/quickwit-oss/tantivy). It is made for the places where a JVM cluster is too much: a
@@ -22,16 +22,52 @@ and queries keep working; what you run underneath gets a lot smaller.
 
 ## What is in it
 
-- **The OpenSearch API you use most:** indices with explicit mappings, documents, streamed `_bulk`, `_search`,
-  `_count`, the common structured and full-text queries, and the common bucket and metric aggregations. Every
-  endpoint is tested against a real OpenSearch 3.10.1, on amd64 and arm64.
+- **The OpenSearch API you use most**, tested against a real OpenSearch 3.10.1 on amd64 and arm64. The full lists are
+  below.
 - **Durability first:** a write is acknowledged only after it is fsync'd to a write-ahead log, and a crash test
   `kill -9`s the server over and over in CI to prove nothing acknowledged is lost.
-- **Small operations:** one TOML file or environment variables, token auth that OpenSearch clients understand,
-  index definition files for devices you flash and forget, and an OpenAPI reference served by the server itself.
+- **Small operations:** one TOML file or environment variables (the OpenSearch Docker image's variables work too),
+  token auth that OpenSearch clients understand, index definition files for devices you flash and forget, and an
+  OpenAPI reference served by the server itself.
 
-The [compatibility page](../../reference/compatibility/) lists exactly what is supported and the few places where
-Edgewit differs on purpose.
+## What is compatible with OpenSearch
+
+Every endpoint below follows the OpenSearch 3.10.1 documentation: request format, response fields, status codes and
+error types. `GET /` reports version 3.10.1, so clients such as Grafana pick the right query format.
+
+| Area | Supported |
+|---|---|
+| Cluster and node | `GET /`, `_cluster/health`, `_cluster/settings`, `_nodes`, and `_cat/indices`, `health`, `nodes`, `shards`, `count`, `aliases` |
+| Indices | Create, get, check and delete; `_mapping`, `_settings`, `_refresh`, `_stats`; 1 to 1024 shards, routed as OpenSearch routes them |
+| Aliases and templates | `_aliases` and `_alias`, filtered aliases, write indices, composable `_index_template`, `_rollover` |
+| Documents | `_doc`, `_create`, `_update`, `_mget`, `_delete_by_query`, streamed `_bulk` with all four actions |
+| Search | `match_all`, `term`, `terms`, `range`, `exists`, `ids`, `bool`, `match`, `match_phrase`, `multi_match`, `prefix`, `wildcard` (BM25 as OpenSearch scores it); sorting, paging, `search_after`, `_source` filtering, `collapse`, `_count`, `_msearch` |
+| Aggregations | `terms`, `histogram`, `date_histogram`, `range`; `avg`, `min`, `max`, `sum`, `stats`, `value_count`, `percentiles`, `cardinality`, `top_hits`; nested to any depth |
+| Field types | `keyword`, `text`, `long`, `integer`, `short`, `byte`, `double`, `float`, `boolean`, `date`, `object` |
+| Plugins | Index rollups (`_plugins/_rollup`) and Index State Management (`_plugins/_ism`, `rollover` and `delete` actions) |
+
+## What is not compatible
+
+These are not in 2.0.0. A request that uses one of them gets OpenSearch's error shape and a reason that says it is
+not supported, never a silently different answer:
+
+- **Clustering.** Edgewit is one node. An index can have many shards, but they all live on that node, and replicas
+  are reported unassigned, so an index with replicas is `yellow`, as on a one-node OpenSearch. A configuration that
+  asks for several nodes stops startup with a clear message. The [clustering plan](../clustering-plan/) is open for
+  your input.
+- **Queries:** `query_string`, `simple_query_string`, `fuzziness`, `match_phrase_prefix`, `nested`, `geo_*`,
+  `function_score`, scripts, highlighting, suggesters, `post_filter`, `rescore`, scroll and point in time.
+- **Text analysis:** custom and language analyzers.
+- **Field types and mappings:** `ip`, `nested`, `geo_point`, and `dynamic: true`. Mappings are strict by default:
+  `dynamic: false` keeps unmapped fields in `_source` unindexed.
+- **APIs:** `_reindex`, `_update_by_query`, `_tasks`, legacy and component templates, data streams, ingest pipelines,
+  snapshots, and a metrics endpoint.
+- **Security:** no TLS and no per-user permissions. Put a reverse proxy with TLS in front, and use Edgewit's token.
+
+A few things also behave a little differently on purpose: `cardinality` and `terms` counts are exact, a `_bulk` that
+fails partway keeps the batches it already wrote, and routing comes from the `_id` only. The
+[compatibility page](../../reference/compatibility/) lists every difference, and
+[where compatibility stands](../compatibility-status/) tells the story behind them.
 
 ## How it compares with OpenSearch
 

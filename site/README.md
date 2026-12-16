@@ -41,9 +41,9 @@ Nothing is published on push. The `Pages` workflow builds the site on pull reque
 the workflow by hand on `main` from the Actions tab. The repository's Settings > Pages > Source must be "GitHub
 Actions".
 
-Before the first release:
+Before a release:
 
-- Set the post dates in `src/content/docs/blog/*.mdx` to the release day.
+- Set the release post's date (`src/content/docs/blog/introducing-edgewit.mdx`) to the release day.
 - Run a fresh benchmark with ingest (`edgewit-bench compare` without `--skip-ingest`), so memory and ingest numbers
-  come from the released version, then `npm run bench`.
-- Turn on GitHub Discussions and private vulnerability reporting; the site links to both.
+  come from the released version, then `npm run bench`. The 2.0.0 site's ingest numbers are from 2.0.0-alpha.34.
+- Keep GitHub Discussions and private vulnerability reporting on; the site links to both.
