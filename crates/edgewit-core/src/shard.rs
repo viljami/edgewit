@@ -296,6 +296,15 @@ impl Shard {
         self.lock().store.searcher()
     }
 
+    /// Each segment's first global doc id in `searcher`, with the segments in the order they were written (#134).
+    ///
+    /// # Errors
+    ///
+    /// When a segment's first document cannot be read.
+    pub fn bases(&self, searcher: &tantivy::Searcher) -> std::io::Result<Vec<u64>> {
+        self.lock().store.bases(searcher)
+    }
+
     /// The fields of the shard's schema that searches read.
     #[must_use]
     pub fn schema_fields(&self) -> crate::store::SchemaFields {

@@ -10,7 +10,12 @@
 //! The writer exists only between the first write after a commit and that commit: a tantivy writer holds an
 //! indexing thread and a merge pool, too much to keep for every idle index.
 
-use std::{collections::BTreeMap, fs, io, ops::Bound, path::Path};
+use std::{
+    collections::{BTreeMap, HashMap},
+    fs, io,
+    ops::Bound,
+    path::Path,
+};
 
 use serde::{Deserialize, Serialize};
 use tantivy::{
@@ -76,6 +81,8 @@ pub struct Store {
     fields: Field,
     text: Field,
     norms: Field,
+    /// The `_seq_no` of each segment's first document, read once per segment (#134).
+    first_seq_nos: HashMap<tantivy::index::SegmentId, u64>,
 }
 
 impl Store {
@@ -193,6 +200,7 @@ impl Store {
             fields,
             text,
             norms,
+            first_seq_nos: HashMap::new(),
         };
         Ok((store, next_seq_no))
     }
@@ -445,6 +453,7 @@ impl std::fmt::Debug for Store {
     }
 }
 
+mod order;
 #[cfg(test)]
 mod tests;
 mod text;

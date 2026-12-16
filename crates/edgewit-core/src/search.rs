@@ -271,12 +271,7 @@ fn collect_target(
     };
     let effective = filtered(&request.query, &request.filters, &meta.name);
     let query = compile::compile(&effective, &ctx)?;
-    let mut bases = Vec::new();
-    let mut base = 0;
-    for reader in searcher.segment_readers() {
-        bases.push(base);
-        base += u64::from(reader.max_doc());
-    }
+    let bases = shard.bases(&searcher)?;
     let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
     let uncounted = hit_count::uncounted(&effective, &meta.mappings, &searcher);
     let collector = TopHits {
