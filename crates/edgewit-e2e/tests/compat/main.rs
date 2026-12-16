@@ -37,5 +37,6 @@ mod phrase;
 mod refresh;
 mod root;
 mod search;
+mod settings_api;
 mod term_pattern;
 mod update;
