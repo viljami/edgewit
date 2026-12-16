@@ -1,11 +1,77 @@
 # Edgewit
 
-A small, durable search and analytics server over [tantivy](https://github.com/quickwit-oss/tantivy), for private networks and edge devices (amd64 and arm64, including Raspberry Pi).
+A small, durable search and analytics server that speaks the OpenSearch REST API, built on
+[tantivy](https://github.com/quickwit-oss/tantivy). It is one Rust binary for private networks and edge devices, on
+amd64 and arm64 (including the Raspberry Pi 4 and 5).
 
-> A from-scratch rebuild. Nothing here is usable yet.
-> The previous implementation is in the history of `main`, at commit `a4660f8`.
+**Docs, guides and blog:** [viljami.github.io/edgewit](https://viljami.github.io/edgewit/)
 
-- What we are building: [`docs/spec.md`](docs/spec.md)
-- How we build it (agent workflow): [`docs/workflow.md`](docs/workflow.md)
+## What it does
 
-License: MIT
+- **OpenSearch-compatible.** Every endpoint Edgewit implements follows the OpenSearch 3.10.1 documentation: request
+  format, response fields, status codes and error types. Existing OpenSearch clients and tools work unchanged for
+  that subset. CI runs each compatibility test against a real OpenSearch 3.10.1 and against the Edgewit image, on
+  amd64 and arm64.
+- **Indices and documents:** explicit mappings, `_doc`, `_create`, `_update`, `_mget`, streamed `_bulk` with
+  backpressure, `_delete_by_query`, and indices with several shards, routed as OpenSearch routes them.
+- **Search:** structured and full-text queries (`match`, `match_phrase`, `multi_match`, `prefix`, `wildcard`) scored
+  with BM25 as OpenSearch scores them, sorting, `search_after`, `collapse`, `_count` and `_msearch`.
+- **Aggregations:** `terms`, `histogram`, `date_histogram`, `range` and metrics including `percentiles`,
+  `cardinality` and `top_hits`, with sub-aggregations.
+- **Index management:** aliases, composable index templates, rollover, Index State Management, index rollups, data
+  retention, `_stats`, and the cluster, node and `_cat` APIs.
+- **Durable:** every acknowledged write is fsync'd to a write-ahead log first, and recovery replays it after a crash.
+- **Simple to run:** one TOML file or environment variables, optional token auth, index definition files, and an
+  OpenAPI document served by the server itself.
+
+The full list of endpoints, and the few places where Edgewit differs from OpenSearch on purpose, is on the
+[compatibility page](https://viljami.github.io/edgewit/reference/compatibility/).
+
+Edgewit is one node. It is not meant to face the public internet on its own: put a reverse proxy with TLS in front of
+it.
+
+## Quick start
+
+```sh
+docker run -d --name edgewit -p 9200:9200 -v edgewit-data:/data ghcr.io/viljami/edgewit:latest
+curl localhost:9200
+```
+
+Then follow the [quick start](https://viljami.github.io/edgewit/getting-started/quick-start/), or see
+[installation](https://viljami.github.io/edgewit/getting-started/installation/) to build from source.
+
+## Building from source
+
+Needs Rust (the version in `rust-toolchain.toml`) and, for the image and end-to-end tests, Docker.
+
+```sh
+make lint test   # fmt, clippy pedantic, the 500-line limit, unit tests
+make image       # the container image
+make e2e         # end-to-end tests against the image
+make oracle      # the compatibility tests against a real OpenSearch
+```
+
+## Repository layout
+
+| Path | What |
+|---|---|
+| `crates/edgewit-core` | The library: indices, durable writes, search, aggregations. No HTTP |
+| `crates/edgewit` | The server: the OpenSearch HTTP API, configuration and auth |
+| `crates/edgewit-e2e` | Compatibility and end-to-end tests, run against OpenSearch and Edgewit |
+| `crates/edgewit-bench` | Memory and comparison benchmarks ([`docs/benchmarks.md`](docs/benchmarks.md)) |
+| `docs/spec.md` | What Edgewit builds |
+| `docs/architecture.md`, `docs/adr/` | How the code is laid out, and why |
+| `docs/workflow.md` | How it is built: an agent workflow with role boundaries and CI gates |
+| `site/` | The website ([`site/README.md`](site/README.md)) |
+
+## Contributing
+
+Questions and ideas go to [GitHub Discussions](https://github.com/viljami/edgewit/discussions), bugs to
+[issues](https://github.com/viljami/edgewit/issues). Please report security issues privately through
+[GitHub's vulnerability reporting](https://github.com/viljami/edgewit/security/advisories/new). See
+[contributing](https://viljami.github.io/edgewit/project/contributing/) and the
+[roadmap](https://viljami.github.io/edgewit/project/roadmap/).
+
+## License
+
+[MIT](LICENSE)

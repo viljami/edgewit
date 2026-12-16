@@ -12,14 +12,16 @@ or 5. It is **not** meant to face the public internet on its own; put a reverse 
 
 ## What you get
 
-- **Documents and indices:** create indices with explicit mappings, index, get, update and delete documents, and
-  stream large `_bulk` loads with backpressure.
+- **Documents and indices:** create indices with explicit mappings and one or more shards, index, get, update and
+  delete documents, `_mget`, `_delete_by_query`, and stream large `_bulk` loads with backpressure.
 - **Search:** `match_all`, `term`, `terms`, `range` (with date math), `exists`, `ids`, `bool`, sorting, paging,
-  `search_after`, `_source` filtering and `track_total_hits`.
+  `search_after`, `_source` filtering, `track_total_hits`, `collapse` and `_msearch`.
 - **Full text:** the `text` type with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers;
   `match`, `match_phrase`, `multi_match`, `prefix` and `wildcard`, scored with BM25 as OpenSearch scores them.
 - **Aggregations:** `terms`, `histogram`, `date_histogram`, `range`, and the metrics `avg`, `min`, `max`, `sum`,
-  `stats`, `value_count`, `percentiles` and `cardinality`, with sub-aggregations.
+  `stats`, `value_count`, `percentiles`, `cardinality` and `top_hits`, with sub-aggregations.
+- **Index management:** aliases, composable index templates, rollover, Index State Management, index rollups, data
+  retention and `_stats`.
 - **Durability:** every acknowledged write is fsync'd to a write-ahead log first, and recovery replays it after a
   crash. See [Durability](../../reference/durability/).
 - **Operations:** one TOML file or environment variables, optional token auth (Bearer or Basic), index definition
