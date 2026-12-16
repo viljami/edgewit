@@ -31,7 +31,7 @@ e2e: image
 oracle:
 	docker rm -f opensearch-oracle >/dev/null 2>&1 || true
 	docker run -d --name opensearch-oracle -p 9201:9200 -e discovery.type=single-node \
-	  -e search.concurrent_segment_search.mode=none \
+	  -e search.concurrent.max_slice_count=1 \
 	  -e DISABLE_SECURITY_PLUGIN=true -e DISABLE_INSTALL_DEMO_CONFIG=true \
 	  -e OPENSEARCH_JAVA_OPTS="-Xms512m -Xmx512m" opensearchproject/opensearch:$(OPENSEARCH_VERSION)
 	until curl -fs http://localhost:9201/_cluster/health >/dev/null; do sleep 2; done
