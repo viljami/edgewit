@@ -28,8 +28,8 @@ fn refresh_every_reads_time_values(
     assert_eq!(settings.refresh_every(), expected);
 }
 
-fn parse(value: serde_json::Value) -> Result<IndexSettings, crate::error::IndexError> {
-    IndexSettings::parse(&value)
+fn parse(value: &serde_json::Value) -> Result<IndexSettings, crate::error::IndexError> {
+    IndexSettings::parse(value)
 }
 
 #[rstest]
@@ -42,7 +42,7 @@ fn retention_is_a_whole_number_of_days(
     #[case] value: serde_json::Value,
     #[case] days: Option<u16>,
 ) {
-    assert_eq!(parse(value).unwrap().retention_days, days);
+    assert_eq!(parse(&value).unwrap().retention_days, days);
 }
 
 #[rstest]
@@ -53,7 +53,7 @@ fn retention_is_a_whole_number_of_days(
 #[case("1.5", "Data retention must be a valid integer representing days")]
 #[case("", "Data retention must be a valid integer representing days")]
 fn retention_out_of_range_or_not_an_integer_is_refused(#[case] value: &str, #[case] reason: &str) {
-    let err = parse(serde_json::json!({"index.data.retention": value})).unwrap_err();
+    let err = parse(&serde_json::json!({"index.data.retention": value})).unwrap_err();
     assert_eq!(err.kind, crate::error::ErrorKind::IllegalArgumentException);
     assert_eq!(err.reason, reason);
 }
@@ -61,12 +61,12 @@ fn retention_out_of_range_or_not_an_integer_is_refused(#[case] value: &str, #[ca
 #[test]
 fn timestamp_field_defaults_to_at_timestamp() {
     assert_eq!(IndexSettings::default().timestamp_field(), "@timestamp");
-    let settings = parse(serde_json::json!({"index": {"timestamp_field": "ts"}})).unwrap();
+    let settings = parse(&serde_json::json!({"index": {"timestamp_field": "ts"}})).unwrap();
     assert_eq!(settings.timestamp_field.as_deref(), Some("ts"));
     assert_eq!(settings.timestamp_field(), "ts");
 }
 
-fn mappings(properties: serde_json::Value) -> crate::mapping::Mappings {
+fn mappings(properties: &serde_json::Value) -> crate::mapping::Mappings {
     crate::mapping::Mappings::parse(&serde_json::json!({ "properties": properties })).unwrap()
 }
 
@@ -78,9 +78,9 @@ fn the_timestamp_field_is_a_top_level_date_when_retention_is_set(
     #[case] settings: serde_json::Value,
     #[case] properties: serde_json::Value,
 ) {
-    parse(settings)
+    parse(&settings)
         .unwrap()
-        .check_mappings(&mappings(properties))
+        .check_mappings(&mappings(&properties))
         .unwrap();
 }
 
@@ -89,9 +89,9 @@ fn the_timestamp_field_is_a_top_level_date_when_retention_is_set(
 #[case::keyword(serde_json::json!({"@timestamp": {"type": "keyword"}}))]
 #[case::nested(serde_json::json!({"a": {"properties": {"@timestamp": {"type": "date"}}}}))]
 fn retention_without_a_top_level_date_field_is_refused(#[case] properties: serde_json::Value) {
-    let err = parse(serde_json::json!({"data.retention": "7"}))
+    let err = parse(&serde_json::json!({"data.retention": "7"}))
         .unwrap()
-        .check_mappings(&mappings(properties))
+        .check_mappings(&mappings(&properties))
         .unwrap_err();
     assert_eq!(err.kind, crate::error::ErrorKind::IllegalArgumentException);
     assert!(err.reason.contains("[@timestamp]"), "{}", err.reason);
