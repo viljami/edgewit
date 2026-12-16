@@ -4,6 +4,7 @@ pub mod aliases;
 pub mod auth;
 pub mod bulk;
 pub mod cat;
+pub mod cluster_settings;
 pub mod config;
 pub mod delete_by_query;
 pub mod documents;
@@ -15,7 +16,10 @@ pub mod ism;
 pub mod limits;
 pub mod logging;
 pub mod mappings;
+pub mod mget;
 pub mod msearch;
+pub mod node;
+pub mod nodes;
 pub mod openapi;
 pub mod params;
 pub mod refresh;
@@ -50,9 +54,15 @@ use utoipa_axum::{
 
 use crate::state::AppState;
 
-/// The router with every route Edgewit serves, and the structured-error fallbacks (ADR 0002). Handlers reach the
-/// engine and its catalog as axum state (ADR 0005, 0006).
+/// The router with every route Edgewit serves, and the structured-error fallbacks (ADR 0002), for a node with the
+/// default identity ([`node::Node::default`]).
 pub fn app(engine: Arc<Engine>) -> Router {
+    app_with(engine, Arc::new(node::Node::default()))
+}
+
+/// The router for the node `node`. Handlers reach the engine, its catalog and the node as axum state (ADR 0005,
+/// 0006, 0019).
+pub fn app_with(engine: Arc<Engine>, node: Arc<node::Node>) -> Router {
     Router::from(documented_routes())
         .route(
             "/_edgewit/docs/{*file}",
@@ -61,100 +71,139 @@ pub fn app(engine: Arc<Engine>) -> Router {
         .fallback(error::no_handler)
         // `limits::limit_body` replaces axum's 2 MB default with `limits.max_body_bytes`.
         .layer(DefaultBodyLimit::disable())
-        .with_state(AppState { engine })
+        .with_state(AppState { engine, node })
 }
 
 /// The routes listed in the `OpenAPI` document (ADR 0004). Each `allowed` list matches its handler's `#[utoipa::path]`.
 fn documented_routes() -> OpenApiRouter<AppState> {
-    alias_and_plugin_routes(OpenApiRouter::with_openapi(openapi::ApiDoc::openapi()))
-        .routes(documented(
-            &[Method::GET, Method::HEAD],
-            routes!(info::root),
-        ))
-        .routes(documented(&[Method::GET], routes!(health::health)))
-        .routes(documented(
-            &[Method::GET, Method::HEAD, Method::PUT, Method::DELETE],
-            routes!(
-                indices::get,
-                indices::head,
-                indices::create,
-                indices::delete
-            ),
-        ))
+    cluster_routes(alias_and_plugin_routes(OpenApiRouter::with_openapi(
+        openapi::ApiDoc::openapi(),
+    )))
+    .routes(documented(
+        &[Method::GET, Method::HEAD],
+        routes!(info::root),
+    ))
+    .routes(documented(&[Method::GET], routes!(health::health)))
+    .routes(documented(
+        &[Method::GET, Method::HEAD, Method::PUT, Method::DELETE],
+        routes!(
+            indices::get,
+            indices::head,
+            indices::create,
+            indices::delete
+        ),
+    ))
+    .routes(documented(
+        &[Method::GET, Method::PUT],
+        routes!(mappings::get, mappings::put),
+    ))
+    .routes(documented(
+        &[Method::GET, Method::PUT],
+        routes!(settings::get, settings::put),
+    ))
+    .routes(documented(
+        &[
+            Method::GET,
+            Method::HEAD,
+            Method::PUT,
+            Method::POST,
+            Method::DELETE,
+        ],
+        routes!(
+            documents::get,
+            documents::head,
+            documents::put,
+            documents::post,
+            documents::delete
+        ),
+    ))
+    .routes(documented(
+        &[Method::POST],
+        routes!(documents::post_auto_id),
+    ))
+    .routes(documented(
+        &[Method::PUT, Method::POST],
+        routes!(documents::create_put, documents::create_post),
+    ))
+    .routes(documented(&[Method::POST], routes!(update::update)))
+    .routes(documented(&[Method::POST], routes!(delete_by_query::post)))
+    .routes(documented(
+        &[Method::PUT, Method::POST],
+        routes!(bulk::put_all, bulk::post_all),
+    ))
+    .routes(documented(
+        &[Method::PUT, Method::POST],
+        routes!(bulk::put, bulk::post),
+    ))
+    .routes(documented(
+        &[Method::GET, Method::POST],
+        routes!(refresh::get_all, refresh::post_all),
+    ))
+    .routes(documented(
+        &[Method::GET, Method::POST],
+        routes!(refresh::get, refresh::post),
+    ))
+    .routes(documented(
+        &[Method::GET, Method::POST],
+        routes!(search::get, search::post),
+    ))
+    .routes(documented(
+        &[Method::GET, Method::POST],
+        routes!(search::count_get, search::count_post),
+    ))
+    .routes(documented(
+        &[Method::GET, Method::POST],
+        routes!(msearch::get_all, msearch::post_all),
+    ))
+    .routes(documented(&[Method::GET], routes!(stats::all)))
+    .routes(documented(&[Method::GET], routes!(stats::all_metric)))
+    .routes(documented(&[Method::GET], routes!(stats::index)))
+    .routes(documented(&[Method::GET], routes!(stats::index_metric)))
+    .routes(documented(
+        &[Method::GET, Method::POST],
+        routes!(msearch::get, msearch::post),
+    ))
+    .routes(documented(&[Method::GET], routes!(cat::all)))
+    .routes(documented(&[Method::GET], routes!(cat::some)))
+    .routes(documented(&[Method::GET], routes!(openapi::document)))
+    .routes(documented(&[Method::GET], routes!(openapi::docs)))
+}
+
+/// The cluster and node APIs (ADR 0019), the `_cat` APIs besides `indices`, and multi-get.
+fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    router
         .routes(documented(
             &[Method::GET, Method::PUT],
-            routes!(mappings::get, mappings::put),
+            routes!(cluster_settings::get, cluster_settings::put),
+        ))
+        .routes(documented(&[Method::GET], routes!(nodes::all)))
+        .routes(documented(&[Method::GET], routes!(nodes::one)))
+        .routes(documented(&[Method::GET], routes!(nodes::with_metrics)))
+        .routes(documented(&[Method::GET], routes!(cat::cluster::health)))
+        .routes(documented(&[Method::GET], routes!(cat::cluster::nodes)))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::cluster::shards_all),
         ))
         .routes(documented(
-            &[Method::GET, Method::PUT],
-            routes!(settings::get, settings::put),
+            &[Method::GET],
+            routes!(cat::cluster::shards_some),
         ))
+        .routes(documented(&[Method::GET], routes!(cat::count::count_all)))
+        .routes(documented(&[Method::GET], routes!(cat::count::count_some)))
+        .routes(documented(&[Method::GET], routes!(cat::count::aliases_all)))
         .routes(documented(
-            &[
-                Method::GET,
-                Method::HEAD,
-                Method::PUT,
-                Method::POST,
-                Method::DELETE,
-            ],
-            routes!(
-                documents::get,
-                documents::head,
-                documents::put,
-                documents::post,
-                documents::delete
-            ),
-        ))
-        .routes(documented(
-            &[Method::POST],
-            routes!(documents::post_auto_id),
-        ))
-        .routes(documented(
-            &[Method::PUT, Method::POST],
-            routes!(documents::create_put, documents::create_post),
-        ))
-        .routes(documented(&[Method::POST], routes!(update::update)))
-        .routes(documented(&[Method::POST], routes!(delete_by_query::post)))
-        .routes(documented(
-            &[Method::PUT, Method::POST],
-            routes!(bulk::put_all, bulk::post_all),
-        ))
-        .routes(documented(
-            &[Method::PUT, Method::POST],
-            routes!(bulk::put, bulk::post),
+            &[Method::GET],
+            routes!(cat::count::aliases_some),
         ))
         .routes(documented(
             &[Method::GET, Method::POST],
-            routes!(refresh::get_all, refresh::post_all),
+            routes!(mget::get_all, mget::post_all),
         ))
         .routes(documented(
             &[Method::GET, Method::POST],
-            routes!(refresh::get, refresh::post),
+            routes!(mget::get, mget::post),
         ))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(search::get, search::post),
-        ))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(search::count_get, search::count_post),
-        ))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(msearch::get_all, msearch::post_all),
-        ))
-        .routes(documented(&[Method::GET], routes!(stats::all)))
-        .routes(documented(&[Method::GET], routes!(stats::all_metric)))
-        .routes(documented(&[Method::GET], routes!(stats::index)))
-        .routes(documented(&[Method::GET], routes!(stats::index_metric)))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(msearch::get, msearch::post),
-        ))
-        .routes(documented(&[Method::GET], routes!(cat::all)))
-        .routes(documented(&[Method::GET], routes!(cat::some)))
-        .routes(documented(&[Method::GET], routes!(openapi::document)))
-        .routes(documented(&[Method::GET], routes!(openapi::docs)))
 }
 
 /// The template (T-149), rollover (T-150) and alias routes (T-147), and the plugin routes (`_plugins/…`).

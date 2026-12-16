@@ -1,4 +1,6 @@
 //! `EDGEWIT_*` environment variables: `EDGEWIT_` + the dotted key in upper case, `__` per nesting level (spec §6).
+//! The OpenSearch Docker image's own variables for the cluster settings (`cluster.name=…`, `discovery.type=…`,
+//! `node.attr.zone=…`) are read too, under the `EDGEWIT_*` ones (ADR 0019).
 
 use std::collections::HashMap;
 
@@ -11,6 +13,34 @@ const PREFIX: &str = "EDGEWIT_";
 const CONFIG: &str = "EDGEWIT_CONFIG";
 /// Read by auth (spec §6), never part of the config and never echoed.
 const AUTH_TOKEN: &str = "EDGEWIT_AUTH_TOKEN";
+/// The keys whose value is a list; an environment variable gives them comma-separated.
+const LIST_KEYS: &[&str] = &[
+    "node.roles",
+    "discovery.seed_hosts",
+    "cluster.initial_cluster_manager_nodes",
+];
+
+/// The OpenSearch Docker image's variables Edgewit reads, by the key each sets. `cluster.initial_master_nodes` is the
+/// deprecated name of `cluster.initial_cluster_manager_nodes`.
+const OPENSEARCH_VARS: &[(&str, &str)] = &[
+    ("cluster.name", "cluster.name"),
+    ("node.name", "node.name"),
+    ("node.roles", "node.roles"),
+    ("discovery.type", "discovery.type"),
+    ("discovery.seed_hosts", "discovery.seed_hosts"),
+    (
+        "cluster.initial_cluster_manager_nodes",
+        "cluster.initial_cluster_manager_nodes",
+    ),
+    (
+        "cluster.initial_master_nodes",
+        "cluster.initial_cluster_manager_nodes",
+    ),
+];
+
+/// The prefix of the OpenSearch Docker image's node attribute variables (`node.attr.zone=a`).
+const NODE_ATTR: &str = "node.attr.";
+
 /// The numeric and boolean keys; every other key in `KEYS` is a string or a path.
 const TOML_TYPED_KEYS: &[&str] = &[
     "writer_memory_mb",
@@ -33,12 +63,13 @@ pub(super) fn apply(
     env: &[(String, String)],
     table: &mut Table,
 ) -> Result<HashMap<String, String>, ConfigError> {
+    let mut sources = HashMap::new();
+    apply_opensearch(env, table, &mut sources);
     let mut vars: Vec<&(String, String)> = env
         .iter()
         .filter(|(name, _)| name.starts_with(PREFIX) && name != CONFIG && name != AUTH_TOKEN)
         .collect();
     vars.sort();
-    let mut sources = HashMap::new();
     for (name, raw) in vars {
         let key = KEYS
             .iter()
@@ -53,10 +84,39 @@ pub(super) fn apply(
     Ok(sources)
 }
 
+/// Sets the keys the OpenSearch Docker image's variables name; `EDGEWIT_*` variables are applied after, so they win.
+fn apply_opensearch(
+    env: &[(String, String)],
+    table: &mut Table,
+    sources: &mut HashMap<String, String>,
+) {
+    let mut vars: Vec<&(String, String)> = env.iter().collect();
+    vars.sort();
+    for (name, raw) in vars {
+        if let Some(attribute) = name.strip_prefix(NODE_ATTR).filter(|attr| !attr.is_empty()) {
+            let key = format!("node.attr.{attribute}");
+            set(table, &key, Value::String(raw.clone()));
+            sources.insert(key, name.clone());
+        } else if let Some((_, key)) = OPENSEARCH_VARS.iter().find(|(var, _)| var == name) {
+            set(table, key, parse(key, raw));
+            sources.insert((*key).to_owned(), name.clone());
+        }
+    }
+}
+
 /// A variable's value for `key`. An env value is always text, so string and path keys take it verbatim
 /// (`EDGEWIT_AUTH__BASIC_USERNAME=123` is the user "123"); only numeric and boolean keys parse it as TOML, so a wrong
 /// type still fails deserialization with the key's error.
 fn parse(key: &str, raw: &str) -> Value {
+    if LIST_KEYS.contains(&key) {
+        return Value::Array(
+            raw.split(',')
+                .map(str::trim)
+                .filter(|item| !item.is_empty())
+                .map(|item| Value::String(item.to_owned()))
+                .collect(),
+        );
+    }
     TOML_TYPED_KEYS
         .contains(&key)
         .then(|| raw.parse().ok())

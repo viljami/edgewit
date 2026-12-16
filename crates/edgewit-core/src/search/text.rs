@@ -21,7 +21,7 @@ use crate::{
 /// `term` on a `text` field: the exact token, scored with BM25.
 #[must_use]
 pub fn term(ctx: &Context<'_>, path: &str, token: &str, boost: f32) -> Compiled {
-    let stats = Stats::collect(ctx.searcher, path);
+    let stats = stats_of(ctx, path);
     let clause = clause(ctx, path, &stats, &[(token, 0)], boost);
     Box::new(TextQuery {
         field: ctx.schema.text,
@@ -106,7 +106,7 @@ pub fn match_phrase(
         .iter()
         .map(|token| (token.text.as_str(), token.position - start))
         .collect();
-    let stats = Stats::collect(ctx.searcher, path);
+    let stats = stats_of(ctx, path);
     let mut clause = clause(ctx, path, &stats, &terms, query.boost);
     clause.slop = query.slop;
     Ok(Box::new(TextQuery {
@@ -139,7 +139,7 @@ pub fn match_query(ctx: &Context<'_>, query: &Match) -> Result<Compiled, crate::
         Analyzed::Done(compiled) => return Ok(compiled),
     };
     let path = query.field.as_str();
-    let stats = Stats::collect(ctx.searcher, path);
+    let stats = stats_of(ctx, path);
     // How many clauses must match; `None` for all. One token is a term query, which `minimum_should_match`
     // leaves alone; with `and` it counts the optional clauses, of which there are none.
     let minimum = match (&query.minimum_should_match, query.operator) {
@@ -212,7 +212,7 @@ pub fn disjunction_parts(
     if repeated.len() < 2 {
         return Ok(None);
     }
-    let stats = Stats::collect(ctx.searcher, &query.field);
+    let stats = stats_of(ctx, &query.field);
     Ok(Some(
         repeated
             .into_iter()
@@ -281,10 +281,7 @@ fn clause(
         .iter()
         .map(|(text, position)| (text_term(ctx, path, text), *position))
         .collect();
-    let doc_freqs: Vec<u64> = terms
-        .iter()
-        .map(|(term, _)| ctx.searcher.doc_freq(term).unwrap_or(0))
-        .collect();
+    let doc_freqs: Vec<u64> = terms.iter().map(|(term, _)| doc_freq(ctx, term)).collect();
     let idf = match doc_freqs.as_slice() {
         [doc_freq] => stats.idf(*doc_freq),
         _ => stats.phrase_idf(&doc_freqs),
@@ -295,6 +292,31 @@ fn clause(
         idf,
         slop: 0,
     }
+}
+
+/// The collection statistics text scores with: this shard's, or with `dfs_query_then_fetch` every shard's summed.
+fn stats_of(ctx: &Context<'_>, path: &str) -> Stats {
+    if ctx.peers.is_empty() {
+        return Stats::collect(ctx.searcher, path);
+    }
+    ctx.peers
+        .iter()
+        .map(|searcher| Stats::collect(searcher, path))
+        .fold(Stats::default(), |sum, stats| Stats {
+            doc_count: sum.doc_count + stats.doc_count,
+            sum_total_term_freq: sum.sum_total_term_freq + stats.sum_total_term_freq,
+        })
+}
+
+/// How many documents hold `term`: on this shard, or with `dfs_query_then_fetch` on every shard.
+fn doc_freq(ctx: &Context<'_>, term: &Term) -> u64 {
+    if ctx.peers.is_empty() {
+        return ctx.searcher.doc_freq(term).unwrap_or(0);
+    }
+    ctx.peers
+        .iter()
+        .map(|searcher| searcher.doc_freq(term).unwrap_or(0))
+        .sum()
 }
 
 /// The `_text` term of `token` at `path`.

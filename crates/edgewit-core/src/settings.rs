@@ -22,11 +22,15 @@ const ROLLOVER_ALIAS: &str = "index.plugins.index_state_management.rollover_alia
 const DEFAULT_TIMESTAMP_FIELD: &str = "@timestamp";
 const MAX_RETENTION_DAYS: u16 = 3650;
 
-/// The settings an index stores. `number_of_shards` is always 1, so it is not stored (ADR 0005).
+/// The settings an index stores.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IndexSettings {
-    /// 0 or 1. There are no replicas; the value is only stored and reported.
-    pub number_of_replicas: u8,
+    /// 1 to 1024, fixed at creation (ADR 0019). Indices from before multi-shard support have 1.
+    #[serde(default = "one")]
+    pub number_of_shards: u32,
+    /// Stored and reported. A single node cannot hold a copy of its own shards, so replicas stay unassigned and
+    /// health is `yellow` when this is above 0, as on a one-node OpenSearch (ADR 0019).
+    pub number_of_replicas: u32,
     /// Stored as given; it takes effect with documents (M3).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refresh_interval: Option<String>,
@@ -49,6 +53,7 @@ pub struct IndexSettings {
 impl Default for IndexSettings {
     fn default() -> Self {
         Self {
+            number_of_shards: 1,
             number_of_replicas: 1,
             refresh_interval: None,
             retention_days: None,
@@ -167,25 +172,27 @@ impl IndexSettings {
     fn set(&mut self, key: &str, value: Option<&str>) -> Result<(), IndexError> {
         let default = Self::default();
         match (key, value) {
-            (SHARDS, None) => {}
-            (SHARDS, Some(value)) => match at_least(SHARDS, value, 1)? {
-                1 => {}
-                n => {
-                    return Err(IndexError::illegal_argument(format!(
-                        "Edgewit supports exactly one shard per index: [{SHARDS}] must be 1, got [{n}]"
-                    )));
-                }
-            },
+            (SHARDS, None) => self.number_of_shards = default.number_of_shards,
+            (SHARDS, Some(value)) => {
+                let shards = at_least(SHARDS, value, 1)?;
+                self.number_of_shards = u32::try_from(shards)
+                    .ok()
+                    .filter(|shards| *shards <= crate::routing::MAX_SHARDS)
+                    .ok_or_else(|| {
+                        IndexError::illegal_argument(format!(
+                            "Failed to parse value [{value}] for setting [{SHARDS}] must be <= {}",
+                            crate::routing::MAX_SHARDS
+                        ))
+                    })?;
+            }
             (REPLICAS, None) => self.number_of_replicas = default.number_of_replicas,
             (REPLICAS, Some(value)) => {
-                self.number_of_replicas = match at_least(REPLICAS, value, 0)? {
-                    n @ (0 | 1) => u8::try_from(n).unwrap_or(1),
-                    n => {
-                        return Err(IndexError::illegal_argument(format!(
-                            "Edgewit supports [{REPLICAS}] 0 or 1, got [{n}]"
-                        )));
-                    }
-                };
+                let replicas = at_least(REPLICAS, value, 0)?;
+                self.number_of_replicas = u32::try_from(replicas).map_err(|_| {
+                    IndexError::illegal_argument(format!(
+                        "Failed to parse value [{value}] for setting [{REPLICAS}]"
+                    ))
+                })?;
             }
             (REFRESH_INTERVAL, value) => self.refresh_interval = value.map(str::to_owned),
             (RETENTION, value) => self.retention_days = value.map(retention_days).transpose()?,
@@ -277,6 +284,10 @@ fn flatten(prefix: &str, value: &Value, out: &mut Vec<(String, Option<String>)>)
         Value::Null => out.push((prefix.to_owned(), None)),
         other => out.push((prefix.to_owned(), Some(other.to_string()))),
     }
+}
+
+fn one() -> u32 {
+    1
 }
 
 /// `index.data.retention` as a number of days, with Amazon OpenSearch Serverless's messages.

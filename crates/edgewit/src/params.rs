@@ -39,7 +39,7 @@ pub fn boolean(params: &[(String, String)], name: &str) -> Result<Option<bool>, 
 const TIME_UNITS: &[&str] = &["nanos", "micros", "ms", "s", "m", "h", "d"];
 
 /// Checks the last `name` as OpenSearch's `TimeValue.parseTimeValue` does: `-1`, `0`, or a whole number of at least
-/// `-1` with a unit, like `5s` or `100ms`, case-insensitive. The value itself is not used: one node waits for nothing.
+/// `-1` with a unit, like `5s` or `100ms`, case-insensitive. [`duration`] reads the accepted value.
 ///
 /// # Errors
 ///
@@ -108,4 +108,27 @@ pub fn check(
         uri.path(),
         names.join(", ")
     )))
+}
+
+/// A time value that [`time_value`] accepted, as a duration; `None` for `-1`, which waits forever in OpenSearch and
+/// here waits as long as the default.
+#[must_use]
+pub fn duration(value: &str) -> Option<std::time::Duration> {
+    let normalized = value.trim().to_ascii_lowercase();
+    if normalized == "0" {
+        return Some(std::time::Duration::ZERO);
+    }
+    let (number, unit) = TIME_UNITS
+        .iter()
+        .find_map(|unit| normalized.strip_suffix(unit).map(|number| (number, *unit)))?;
+    let count: u64 = number.trim().parse().ok()?;
+    Some(match unit {
+        "nanos" => std::time::Duration::from_nanos(count),
+        "micros" => std::time::Duration::from_micros(count),
+        "ms" => std::time::Duration::from_millis(count),
+        "s" => std::time::Duration::from_secs(count),
+        "m" => std::time::Duration::from_secs(count.saturating_mul(60)),
+        "h" => std::time::Duration::from_secs(count.saturating_mul(3600)),
+        _ => std::time::Duration::from_secs(count.saturating_mul(86_400)),
+    })
 }

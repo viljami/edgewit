@@ -106,10 +106,13 @@ async fn refresh(
     params::check(uri, query, &[])?;
     let pretty = render::is_pretty(query)?;
     let refreshed = blocking(move || engine.refresh(&index)).await?;
+    let primaries =
+        |meta: &edgewit_core::catalog::IndexMeta| u64::from(meta.settings.number_of_shards);
     let total: u64 = refreshed
         .iter()
-        .map(|meta| 1 + u64::from(meta.settings.number_of_replicas))
+        .map(|meta| primaries(meta) * (1 + u64::from(meta.settings.number_of_replicas)))
         .sum();
-    let body = json!({"_shards": {"total": total, "successful": refreshed.len(), "failed": 0}});
+    let successful: u64 = refreshed.iter().map(primaries).sum();
+    let body = json!({"_shards": {"total": total, "successful": successful, "failed": 0}});
     Ok(render::json(&body, pretty))
 }

@@ -1,4 +1,5 @@
-//! The router's state: the document engine, and through it the catalog (ADR 0005, 0006). Index handlers take
+//! The router's state: the document engine, and through it the catalog (ADR 0005, 0006), and the node's identity
+//! (ADR 0019). Index handlers take
 //! `State<Arc<Catalog>>`, document handlers `State<Arc<Engine>>`.
 
 use std::sync::Arc;
@@ -9,6 +10,14 @@ use edgewit_core::{catalog::Catalog, engine::Engine};
 #[derive(Debug, Clone)]
 pub struct AppState {
     pub engine: Arc<Engine>,
+    /// The node's identity (ADR 0019).
+    pub node: Arc<crate::node::Node>,
+}
+
+impl FromRef<AppState> for Arc<crate::node::Node> {
+    fn from_ref(state: &AppState) -> Self {
+        Arc::clone(&state.node)
+    }
 }
 
 impl FromRef<AppState> for Arc<Engine> {

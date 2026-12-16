@@ -227,7 +227,7 @@ pub struct Item {
     pub result: Result<Written, IndexError>,
 }
 
-/// Runs `operations` in order and returns one item each. Operations on one index go to its shard as one batch
+/// Runs `operations` in order and returns one item each. Operations on one shard go to it as one batch
 /// (one WAL append and fsync). With `refresh`, every index written to is refreshed before this returns.
 ///
 /// # Errors
@@ -241,9 +241,9 @@ pub fn execute(
     if !engine.is_recovered() {
         return Err(IndexError::recovering());
     }
-    let mut targets: HashMap<String, Result<(IndexMeta, Arc<Shard>), IndexError>> = HashMap::new();
+    let mut targets: HashMap<String, Result<IndexMeta, IndexError>> = HashMap::new();
     let mut items = Vec::with_capacity(operations.len());
-    let mut batches: HashMap<String, Vec<(usize, String, Decide<'static>)>> = HashMap::new();
+    let mut batches: HashMap<(String, u32), Batch> = HashMap::new();
     for operation in operations {
         let target = targets
             .entry(operation.index.clone())
@@ -255,34 +255,39 @@ pub fn execute(
                 continue;
             }
         };
-        match target {
-            Ok((meta, _)) => {
+        let routed = match target {
+            Ok(meta) => engine
+                .shard_for(meta, &id)
+                .map(|shard| (meta.clone(), shard)),
+            Err(error) => Err(error.clone()),
+        };
+        match routed {
+            Ok((meta, shard)) => {
                 let copies = 1 + u64::from(meta.settings.number_of_replicas);
                 let decide = decider(
-                    meta.clone(),
+                    meta,
                     id.clone(),
                     operation.action,
                     operation.payload.clone(),
                 );
-                batches.entry(operation.index.clone()).or_default().push((
-                    items.len(),
-                    id.clone(),
-                    decide,
-                ));
+                batches
+                    .entry((operation.index.clone(), shard.number()))
+                    .or_insert_with(|| Batch {
+                        shard,
+                        ops: Vec::new(),
+                    })
+                    .ops
+                    .push((items.len(), id.clone(), decide));
                 // Filled in once the batch has run.
                 items.push(item(&operation, id, copies, Err(IndexError::recovering())));
             }
             Err(error) => {
-                let error = error.clone();
                 items.push(item(&operation, id, 0, Err(error)));
             }
         }
     }
-    for (index, batch) in batches {
-        let Some(Ok((_, shard))) = targets.get(&index) else {
-            continue;
-        };
-        let (positions, ops): (Vec<usize>, Vec<(String, Decide<'static>)>) = batch
+    for Batch { shard, ops } in batches.into_values() {
+        let (positions, ops): (Vec<usize>, Vec<(String, Decide<'static>)>) = ops
             .into_iter()
             .map(|(position, id, decide)| (position, (id, decide)))
             .unzip();
@@ -296,9 +301,15 @@ pub fn execute(
     Ok(items)
 }
 
+/// The operations of one bulk request that go to one shard, with their item positions.
+struct Batch {
+    shard: Arc<Shard>,
+    ops: Vec<(usize, String, Decide<'static>)>,
+}
+
 /// The index an operation writes to. A name no index can have is reported as OpenSearch reports it, in place of
 /// "no such index".
-fn resolve(engine: &Engine, name: &str) -> Result<(IndexMeta, Arc<Shard>), IndexError> {
+fn resolve(engine: &Engine, name: &str) -> Result<IndexMeta, IndexError> {
     engine.index(name).map_err(|error| {
         if error.kind != ErrorKind::IndexNotFoundException {
             return error;

@@ -25,7 +25,48 @@ use crate::{
 };
 
 /// The URL parameters `_search` takes besides the global ones.
-const SEARCH_PARAMS: &[&str] = &["from", "size"];
+const SEARCH_PARAMS: &[&str] = &["from", "size", "preference", "search_type"];
+
+/// The URL parameters `_count` takes besides the global ones.
+const COUNT_PARAMS: &[&str] = &["preference"];
+
+/// The shards a `preference` of `_shards:<n>[,<n>…]` limits a search to (ADR 0019). Any other preference picks a
+/// copy among replicas, and one node holds only primaries, so it changes nothing.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception` for a shard number that is not one.
+pub(crate) fn preferred_shards(
+    query: &[(String, String)],
+) -> Result<Option<Vec<u32>>, OpenSearchError> {
+    let Some(list) =
+        params::last(query, "preference").and_then(|value| value.strip_prefix("_shards:"))
+    else {
+        return Ok(None);
+    };
+    let list = list.split('|').next().unwrap_or_default();
+    list.split(',')
+        .map(|number| {
+            number.parse().map_err(|_| {
+                OpenSearchError::illegal_argument(format!(
+                    "Failed to parse int parameter [preference] with value [{number}]"
+                ))
+            })
+        })
+        .collect::<Result<Vec<u32>, _>>()
+        .map(Some)
+}
+
+/// `search_type`: `query_then_fetch`, or `dfs_query_then_fetch` (ADR 0019), with OpenSearch's error otherwise.
+fn search_type(query: &[(String, String)]) -> Result<bool, OpenSearchError> {
+    match params::last(query, "search_type") {
+        None | Some("query_then_fetch") => Ok(false),
+        Some("dfs_query_then_fetch") => Ok(true),
+        Some(other) => Err(OpenSearchError::illegal_argument(format!(
+            "No search type for [{other}]"
+        ))),
+    }
+}
 
 struct Request {
     method: Method,
@@ -183,13 +224,17 @@ async fn run_search(engine: Arc<Engine>, request: Request) -> Result<Response, R
     let pretty = render::is_pretty(&request.query)?;
     let from = number(&request.query, "from")?;
     let size = number(&request.query, "size")?;
+    let only = preferred_shards(&request.query)?;
+    let dfs = search_type(&request.query)?;
     let started = Instant::now();
     let body = search::request::body(&request.body).map_err(OpenSearchError::from)?;
     let mut parsed =
         search::request::search(body.as_ref(), from, size).map_err(OpenSearchError::from)?;
+    parsed.dfs = dfs;
     let index = request.index;
     let raw = request.body;
-    let mut body = blocking(move || answer(&engine, &index, &mut parsed, &raw, size)).await?;
+    let mut body =
+        blocking(move || answer(&engine, &index, &mut parsed, &raw, size, only.as_deref())).await?;
     let took = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     body["took"] = json!(took);
     Ok(render::json(&body, pretty))
@@ -207,8 +252,10 @@ pub(crate) fn answer(
     parsed: &mut search::request::SearchRequest,
     raw: &[u8],
     size: Option<i64>,
+    only: Option<&[u32]>,
 ) -> Result<Value, edgewit_core::error::IndexError> {
     let (targets, filters) = engine.search_targets(index)?;
+    let targets = keep_shards(targets, only);
     parsed.filters = filters;
     let jobs: Vec<Job> = if targets.iter().any(|(meta, _)| meta.settings.rollup_index) {
         engine
@@ -249,15 +296,28 @@ pub(crate) fn answer(
     Ok(body)
 }
 
+/// `targets` without the shards a `preference=_shards:…` leaves out.
+fn keep_shards(targets: Vec<search::Target>, only: Option<&[u32]>) -> Vec<search::Target> {
+    match only {
+        Some(only) => targets
+            .into_iter()
+            .filter(|(_, shard)| only.contains(&shard.number()))
+            .collect(),
+        None => targets,
+    }
+}
+
 async fn run_count(engine: Arc<Engine>, request: Request) -> Result<Response, Response> {
     reject_path(&request.method, request.uri.path(), &request.index)?;
-    params::check(&request.uri, &request.query, &[])?;
+    params::check(&request.uri, &request.query, COUNT_PARAMS)?;
     let pretty = render::is_pretty(&request.query)?;
+    let only = preferred_shards(&request.query)?;
     let body = search::request::body(&request.body).map_err(OpenSearchError::from)?;
     let query = search::request::count(body.as_ref()).map_err(OpenSearchError::from)?;
     let index = request.index;
     let (count, targets) = blocking(move || {
         let (targets, filters) = engine.search_targets(&index)?;
+        let targets = keep_shards(targets, only.as_deref());
         Ok((
             search::count_filtered(&targets, &query, &filters)?,
             targets.len(),

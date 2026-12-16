@@ -1,5 +1,5 @@
-//! `_search` and `_count` over one or more indices (spec §5, ADR 0008). Each index is one shard; its hits are
-//! collected by the sort, merged across indices, and paged with `from` and `size`. Search sees what the last
+//! `_search` and `_count` over one or more indices (spec §5, ADR 0008). Each shard of each index (ADR 0019) collects
+//! its hits by the sort; they are merged across shards and indices, and paged with `from` and `size`. Search sees what the last
 //! refresh committed (D6).
 
 pub mod bm25;
@@ -98,40 +98,7 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
     }
     let now = now();
     let window = request.from.saturating_add(request.size);
-    let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
-    if window > MAX_RESULT_WINDOW {
-        return Err(IndexError::illegal_argument(format!(
-            "Result window is too large, from + size must be less than or equal to: [{MAX_RESULT_WINDOW}] but was \
-             [{window}]. See the scroll api for a more efficient way to request large data sets. This limit can be \
-             set by changing the [index.max_result_window] index level setting."
-        ))
-        .on_shard(first));
-    }
-    let specs = if request.sort.is_empty() {
-        if request.search_after.is_some() {
-            return Err(
-                IndexError::illegal_argument("Sort must contain at least one field.")
-                    .on_shard(first),
-            );
-        }
-        vec![SortSpec {
-            field: "_score".to_owned(),
-            descending: true,
-            missing_first: false,
-        }]
-    } else {
-        request.sort.clone()
-    };
-    if let Some(after) = &request.search_after
-        && after.len() != specs.len()
-    {
-        return Err(IndexError::illegal_argument(format!(
-            "search_after has {} value(s) but sort has {}.",
-            after.len(),
-            specs.len()
-        ))
-        .on_shard(first));
-    }
+    let specs = sort_specs(targets, request, window)?;
     let keep = usize::try_from(window).unwrap_or(usize::MAX);
     let field_sorted = !request.sort.is_empty() && !specs.iter().any(|spec| spec.field == "_score");
     let scoring = !field_sorted || request.track_scores;
@@ -142,6 +109,11 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
     // `top_hits` runs after the buckets are known (T-153); the engine gets the rest.
     let engine_aggs = request.aggs.as_deref().map(aggs::top_hits::strip);
     let mut aggregated = engine_aggs.as_deref().map(Reduction::new);
+    let peers: Vec<tantivy::Searcher> = if request.dfs {
+        targets.iter().map(|(_, shard)| shard.searcher()).collect()
+    } else {
+        Vec::new()
+    };
     for (target, (meta, shard)) in targets.iter().enumerate() {
         fields = SortField::resolve(&specs, &meta.mappings, &meta.name, &meta.uuid)
             .map_err(|err| err.on_shard(&meta.name))?;
@@ -151,6 +123,7 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
             scoring,
             now,
             target,
+            peers: &peers,
         };
         let started = std::time::Instant::now();
         let shard_result = collect_target(meta, shard, request, engine_aggs.as_deref(), &plan);
@@ -196,6 +169,50 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
     })
 }
 
+/// The sort of the request, `_score` descending when it has none, after checking the result window and
+/// `search_after` as OpenSearch does.
+fn sort_specs(
+    targets: &[Target],
+    request: &SearchRequest,
+    window: u64,
+) -> Result<Vec<SortSpec>, IndexError> {
+    let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
+    if window > MAX_RESULT_WINDOW {
+        return Err(IndexError::illegal_argument(format!(
+            "Result window is too large, from + size must be less than or equal to: [{MAX_RESULT_WINDOW}] but was \
+             [{window}]. See the scroll api for a more efficient way to request large data sets. This limit can be \
+             set by changing the [index.max_result_window] index level setting."
+        ))
+        .on_shard(first));
+    }
+    let specs = if request.sort.is_empty() {
+        if request.search_after.is_some() {
+            return Err(
+                IndexError::illegal_argument("Sort must contain at least one field.")
+                    .on_shard(first),
+            );
+        }
+        vec![SortSpec {
+            field: "_score".to_owned(),
+            descending: true,
+            missing_first: false,
+        }]
+    } else {
+        request.sort.clone()
+    };
+    if let Some(after) = &request.search_after
+        && after.len() != specs.len()
+    {
+        return Err(IndexError::illegal_argument(format!(
+            "search_after has {} value(s) but sort has {}.",
+            after.len(),
+            specs.len()
+        ))
+        .on_shard(first));
+    }
+    Ok(specs)
+}
+
 /// The `aggregations` object, with the `top_hits` that run after the buckets are known (T-153).
 fn finish(
     targets: &[Target],
@@ -218,6 +235,7 @@ struct Plan<'a> {
     scoring: bool,
     now: i64,
     target: usize,
+    peers: &'a [tantivy::Searcher],
 }
 
 /// One shard's aggregation plans and states.
@@ -249,6 +267,7 @@ fn collect_target(
         now: plan.now,
         index: &meta.name,
         uuid: &meta.uuid,
+        peers: plan.peers,
     };
     let effective = filtered(&request.query, &request.filters, &meta.name);
     let query = compile::compile(&effective, &ctx)?;
@@ -392,6 +411,7 @@ pub fn count_filtered(
             now,
             index: &meta.name,
             uuid: &meta.uuid,
+            peers: &[],
         };
         let compiled = compile::compile(query, &ctx).map_err(|err| err.on_shard(&meta.name))?;
         let found = searcher

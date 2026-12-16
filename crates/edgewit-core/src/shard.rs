@@ -9,7 +9,7 @@ pub mod counters;
 use std::{
     collections::HashMap,
     io,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Mutex, MutexGuard},
     time::{Duration, Instant},
 };
@@ -80,6 +80,9 @@ pub struct Shard {
     inner: Mutex<Inner>,
     /// What `_stats` reports (T-154).
     pub counters: counters::Counters,
+    /// The shard's number in its index, from 0 (ADR 0019).
+    number: u32,
+    dir: PathBuf,
 }
 
 #[derive(Debug)]
@@ -139,7 +142,28 @@ impl Shard {
         Ok(Self {
             inner: Mutex::new(inner),
             counters: counters::Counters::default(),
+            number: 0,
+            dir: dir.to_path_buf(),
         })
+    }
+
+    /// This shard, as shard `number` of its index.
+    #[must_use]
+    pub fn with_number(self, number: u32) -> Self {
+        Self { number, ..self }
+    }
+
+    /// The shard's number in its index, from 0.
+    #[must_use]
+    pub fn number(&self) -> u32 {
+        self.number
+    }
+
+    /// The bytes the shard holds on disk: its tantivy index and its WAL.
+    #[must_use]
+    pub fn size_on_disk(&self) -> u64 {
+        crate::engine::dir_size(&self.dir.join("tantivy"))
+            + crate::engine::dir_size(&self.dir.join(WAL_DIR))
     }
 
     /// Document `id` as the last acknowledged write left it (D6: real-time).

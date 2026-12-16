@@ -120,6 +120,7 @@ fn matching_ids(
         now: search::now(),
         index: &meta.name,
         uuid: &meta.uuid,
+        peers: &[],
     };
     let effective = search::filtered(query, filters, &meta.name);
     let compiled = compile::compile(&effective, &ctx).map_err(|err| err.on_shard(&meta.name))?;

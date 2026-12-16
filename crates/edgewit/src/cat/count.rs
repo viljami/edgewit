@@ -1,0 +1,182 @@
+//! `GET /_cat/count[/{index}]` and `GET /_cat/aliases[/{alias}]`.
+//! <https://docs.opensearch.org/3.10/api-reference/cat/cat-count/>
+//! <https://docs.opensearch.org/3.10/api-reference/cat/cat-aliases/>
+
+use std::sync::Arc;
+
+use axum::{
+    extract::{Path, Query, State},
+    http::Uri,
+    response::Response,
+};
+use edgewit_core::{alias::Alias, engine::Engine, search};
+
+use super::{PARAMS, answer, epoch_and_time};
+use crate::{indices::blocking, params};
+
+/// `_cat/count`'s columns.
+const COUNT: [&str; 3] = ["epoch", "timestamp", "count"];
+
+/// `_cat/aliases`' columns, in OpenSearch's order.
+const ALIASES: [&str; 6] = [
+    "alias",
+    "index",
+    "filter",
+    "routing.index",
+    "routing.search",
+    "is_write_index",
+];
+
+/// Handles `GET /_cat/count`: the searchable documents of every index.
+///
+/// # Errors
+///
+/// A 400 for an unrecognized parameter, a bad `format`, `v`, `h` or `?pretty`.
+#[utoipa::path(
+    get,
+    path = "/_cat/count",
+    responses((status = 200, description = "The document count, as one row."))
+)]
+pub async fn count_all(
+    State(engine): State<Arc<Engine>>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    count(engine, "_all".to_owned(), &uri, &query).await
+}
+
+/// Handles `GET /_cat/count/{index}`: the searchable documents of the indices an expression resolves to, through
+/// alias filters.
+///
+/// # Errors
+///
+/// As [`count_all`], and a 404 when a concrete name does not exist.
+#[utoipa::path(
+    get,
+    path = "/_cat/count/{index}",
+    params(("index" = String, Path, description = "A comma list of index names, aliases, `*` wildcards or `_all`.")),
+    responses((status = 200, description = "The document count, as one row."))
+)]
+pub async fn count_some(
+    State(engine): State<Arc<Engine>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    count(engine, index, &uri, &query).await
+}
+
+async fn count(
+    engine: Arc<Engine>,
+    expr: String,
+    uri: &Uri,
+    query: &[(String, String)],
+) -> Result<Response, Response> {
+    params::check(uri, query, PARAMS)?;
+    let total = blocking(move || {
+        let (targets, filters) = engine.search_targets(&expr)?;
+        let match_all = search::query::Query::MatchAll { boost: 1.0 };
+        search::count_filtered(&targets, &match_all, &filters)
+    })
+    .await?;
+    let (epoch, timestamp) = epoch_and_time();
+    answer(query, "count", &COUNT, &[total], |total, column| {
+        Some(match column {
+            "epoch" => epoch.clone(),
+            "timestamp" => timestamp.clone(),
+            _ => total.to_string(),
+        })
+    })
+}
+
+/// One alias of one index.
+struct Row {
+    alias: String,
+    index: String,
+    config: Alias,
+}
+
+/// Handles `GET /_cat/aliases`: every alias of every index.
+///
+/// # Errors
+///
+/// As [`count_all`].
+#[utoipa::path(
+    get,
+    path = "/_cat/aliases",
+    responses((status = 200, description = "Every alias of every index, one row each."))
+)]
+pub async fn aliases_all(
+    State(engine): State<Arc<Engine>>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    aliases(engine, None, &uri, &query).await
+}
+
+/// Handles `GET /_cat/aliases/{alias}`: the aliases a comma list of names or `*` patterns matches.
+///
+/// # Errors
+///
+/// As [`count_all`].
+#[utoipa::path(
+    get,
+    path = "/_cat/aliases/{alias}",
+    params(("alias" = String, Path, description = "A comma list of alias names or `*` patterns.")),
+    responses((status = 200, description = "The matching aliases, one row each."))
+)]
+pub async fn aliases_some(
+    State(engine): State<Arc<Engine>>,
+    Path(alias): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    aliases(engine, Some(alias), &uri, &query).await
+}
+
+async fn aliases(
+    engine: Arc<Engine>,
+    names: Option<String>,
+    uri: &Uri,
+    query: &[(String, String)],
+) -> Result<Response, Response> {
+    params::check(uri, query, PARAMS)?;
+    let patterns: Vec<String> = names
+        .filter(|names| names != "_all")
+        .map(|names| names.split(',').map(str::to_owned).collect())
+        .unwrap_or_default();
+    let mut rows: Vec<Row> = blocking(move || {
+        Ok(engine
+            .catalog()
+            .list()
+            .into_iter()
+            .flat_map(|meta| {
+                meta.aliases.into_iter().map(move |(alias, config)| Row {
+                    alias,
+                    index: meta.name.clone(),
+                    config,
+                })
+            })
+            .collect())
+    })
+    .await?;
+    rows.retain(|row| {
+        patterns.is_empty()
+            || patterns
+                .iter()
+                .any(|pattern| edgewit_core::catalog::glob_matches(pattern, &row.alias))
+    });
+    rows.sort_by(|a, b| (&a.alias, &a.index).cmp(&(&b.alias, &b.index)));
+    answer(query, "aliases", &ALIASES, &rows, |row, column| {
+        Some(match column {
+            "alias" => row.alias.clone(),
+            "index" => row.index.clone(),
+            "filter" if row.config.filter.is_some() => "*".to_owned(),
+            "is_write_index" => row
+                .config
+                .is_write_index
+                .map_or_else(|| "-".to_owned(), |write| write.to_string()),
+            _ => "-".to_owned(),
+        })
+    })
+}

@@ -60,7 +60,7 @@ pub async fn update(
             )
         })?;
         let request = UpdateRequest::parse(body)?;
-        let (meta, shard) = engine.index(&index)?;
+        let (meta, shard) = engine.index_for(&index, &id)?;
         let written = shard.write(&id, |current| {
             request.change(&meta.mappings, &id, current, &meta.name, &meta.uuid)
         })?;

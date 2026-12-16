@@ -68,19 +68,16 @@ pub fn metrics(path: &str, list: Option<&str>) -> Result<Vec<&'static str>, Inde
         .collect())
 }
 
-/// One index's statistics, the metrics `metrics` names.
-fn of_index(
-    engine: &Engine,
-    (meta, shard): &Target,
-    metrics: &[&str],
-) -> Result<Map<String, Value>, IndexError> {
+/// One shard's statistics, the metrics `metrics` names; an index's are the sum of its shards'.
+fn of_shard((_, shard): &Target, metrics: &[&str]) -> Map<String, Value> {
     let searcher = shard.searcher();
     let deleted: u64 = searcher
         .segment_readers()
         .iter()
         .map(|reader| u64::from(reader.num_deleted_docs()))
         .sum();
-    let (_, docs, bytes) = engine.stats_of(&meta.name)?;
+    let docs = searcher.num_docs();
+    let bytes = shard.size_on_disk();
     let counters = shard.counters.snapshot();
     let mut out = Map::new();
     for metric in metrics {
@@ -124,7 +121,7 @@ fn of_index(
         };
         out.insert((*metric).to_owned(), value);
     }
-    Ok(out)
+    out
 }
 
 /// Adds `more` into `sum`: numbers add up, `false` flags stay.
@@ -158,13 +155,15 @@ pub fn stats(engine: &Engine, expr: &str, metrics: &[&str]) -> Result<Value, Ind
     let mut indices = Map::new();
     let mut shards = 0;
     for target in &targets {
-        let section = Value::Object(of_index(engine, target, metrics)?);
+        let meta = &target.0;
+        let section = Value::Object(of_shard(target, metrics));
         add(&mut all, &section);
-        shards += 1 + u64::from(target.0.settings.number_of_replicas);
-        indices.insert(
-            target.0.name.clone(),
-            json!({"uuid": target.0.uuid, "primaries": section, "total": section}),
-        );
+        shards += 1 + u64::from(meta.settings.number_of_replicas);
+        let entry = indices
+            .entry(meta.name.clone())
+            .or_insert_with(|| json!({"uuid": meta.uuid, "primaries": {}, "total": {}}));
+        add(&mut entry["primaries"], &section);
+        add(&mut entry["total"], &section);
     }
     Ok(json!({
         "_shards": {"total": shards, "successful": targets.len(), "failed": 0},

@@ -14,7 +14,7 @@ pub fn index(meta: &IndexMeta) -> Value {
     let mut settings = json!({
         "creation_date": meta.creation_date.to_string(),
         "number_of_replicas": meta.settings.number_of_replicas.to_string(),
-        "number_of_shards": "1",
+        "number_of_shards": meta.settings.number_of_shards.to_string(),
         "provided_name": meta.name,
         "replication": { "type": "DOCUMENT" },
         "uuid": meta.uuid,

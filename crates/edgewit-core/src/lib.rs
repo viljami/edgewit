@@ -28,6 +28,7 @@ pub mod name;
 pub mod render;
 pub mod rollover;
 pub mod rollup;
+pub mod routing;
 pub mod search;
 pub mod settings;
 pub mod shard;

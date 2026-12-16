@@ -1,5 +1,6 @@
 //! Configuration (spec §6, ADR 0003): defaults < TOML file < `EDGEWIT_*` environment variables, fail fast.
 
+pub mod cluster;
 mod env;
 #[cfg(test)]
 mod tests;
@@ -23,6 +24,12 @@ const KEYS: &[&str] = &[
     "auth.basic_username",
     "retention.check_interval_secs",
     "ism.job_interval_secs",
+    "cluster.name",
+    "cluster.initial_cluster_manager_nodes",
+    "node.name",
+    "node.roles",
+    "discovery.type",
+    "discovery.seed_hosts",
 ];
 
 /// tantivy's minimum writer memory budget.
@@ -48,6 +55,12 @@ pub struct Config {
     pub retention: Retention,
     #[serde(default)]
     pub ism: Ism,
+    #[serde(default)]
+    pub cluster: cluster::Cluster,
+    #[serde(default)]
+    pub node: cluster::Node,
+    #[serde(default)]
+    pub discovery: cluster::Discovery,
 }
 
 /// `ism.*` (ADR 0016).
@@ -202,6 +215,9 @@ pub fn load(
         if value == 0 {
             return Err(invalid(&table, &sources, key, "must be at least 1"));
         }
+    }
+    if let Some((key, reason)) = cluster::check(&config.cluster, &config.node, &config.discovery) {
+        return Err(invalid(&table, &sources, key, reason));
     }
     Ok(config)
 }
