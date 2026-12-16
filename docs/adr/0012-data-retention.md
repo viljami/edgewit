@@ -58,7 +58,8 @@ compatible route is ISM (`_plugins/_ism`) deleting whole indices, which still ne
 ## Later (own milestones)
 
 - Index templates, when Edgewit has them.
-- Measuring range-query speed on one large index against monthly indices, before Ruuvi Home Lite moves to one index.
+- ~~Measuring range-query speed on one large index against monthly indices.~~ Done in #145: one index is as fast
+  as monthly indices for every window measured (`docs/benchmarks.md`).
 
 ## Rejected
 
