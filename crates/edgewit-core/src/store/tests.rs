@@ -129,3 +129,53 @@ fn mapped_values_are_indexed_by_path() {
     assert_eq!(keyword_hits(&store, "k", "y"), 1);
     assert_eq!(keyword_hits(&store, "k", "z"), 0);
 }
+
+fn copy_dir(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        fs::copy(entry.path(), to.join(entry.file_name())).unwrap();
+    }
+}
+
+/// A `kill -9` between writing a commit's delete files and its `meta.json` leaves those files behind. Replaying the
+/// same deletes after the restart writes files of the same names, which tantivy refuses unless the leftovers are
+/// collected first.
+#[test]
+fn files_a_crashed_commit_left_behind_do_not_block_the_replay() {
+    let dir = tempfile::tempdir().unwrap();
+    let live = dir.path().join("live");
+    let crashed = dir.path().join("crashed");
+    let (mut store, _) = Store::open(&live, MEMORY, &mappings()).unwrap();
+    let doc = StoredDoc {
+        source: r#"{"k":"a"}"#.to_owned(),
+        version: 1,
+        seq_no: 0,
+    };
+    store.put("1", &doc, &[]).unwrap();
+    store
+        .put(
+            "2",
+            &StoredDoc {
+                seq_no: 1,
+                ..doc.clone()
+            },
+            &[],
+        )
+        .unwrap();
+    store.commit(2).unwrap();
+    store.remove("1").unwrap();
+    // The crash: the next commit wrote its delete files, but not its meta.json.
+    let meta = fs::read(live.join("meta.json")).unwrap();
+    store.commit(3).unwrap();
+    drop(store);
+    copy_dir(&live, &crashed);
+    fs::write(crashed.join("meta.json"), meta).unwrap();
+
+    let (mut replayed, next_seq_no) = Store::open(&crashed, MEMORY, &mappings()).unwrap();
+    replayed.remove("1").unwrap();
+    replayed.commit(3).unwrap();
+
+    assert_eq!(next_seq_no, 2);
+    assert_eq!(replayed.lookup("1").unwrap(), None);
+}
