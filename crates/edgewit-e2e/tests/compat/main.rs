@@ -43,5 +43,6 @@ mod rollup_api;
 mod root;
 mod search;
 mod settings_api;
+mod templates;
 mod term_pattern;
 mod update;

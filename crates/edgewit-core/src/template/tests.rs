@@ -1,0 +1,85 @@
+use serde_json::{Value, json};
+
+use super::{Templates, merge, parse};
+use crate::error::ErrorKind;
+
+fn template(body: &Value) -> super::IndexTemplate {
+    parse("t", body.to_string().as_bytes()).unwrap()
+}
+
+#[test]
+fn templates_survive_a_reopen() {
+    let dir = tempfile::tempdir().unwrap();
+    let templates = Templates::new(dir.path());
+    templates
+        .put(
+            "logs",
+            template(&json!({"index_patterns": ["logs-*"]})),
+            false,
+        )
+        .unwrap();
+
+    let reopened = Templates::new(dir.path());
+    let found = reopened.get(None).unwrap();
+
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].0, "logs");
+    assert_eq!(found[0].1.index_patterns, ["logs-*"]);
+}
+
+#[test]
+fn the_highest_priority_template_applies() {
+    let dir = tempfile::tempdir().unwrap();
+    let templates = Templates::new(dir.path());
+    let with = |priority: u64, replicas: u8| {
+        template(&json!({
+            "index_patterns": ["logs-*"],
+            "priority": priority,
+            "template": {"settings": {"number_of_replicas": replicas}},
+        }))
+    };
+    templates.put("low", with(1, 1), false).unwrap();
+    templates.put("high", with(2, 0), false).unwrap();
+
+    let chosen = templates.matching("logs-1").unwrap().unwrap();
+
+    assert_eq!(chosen.priority, Some(2));
+    assert!(templates.matching("metrics-1").unwrap().is_none());
+}
+
+#[test]
+fn the_create_body_wins_over_the_template() {
+    let chosen = template(&json!({
+        "index_patterns": ["logs-*"],
+        "template": {
+            "settings": {"index": {"number_of_replicas": 0, "refresh_interval": "5s"}},
+            "mappings": {"properties": {"a": {"type": "long"}}},
+            "aliases": {"all": {}},
+        },
+    }));
+
+    let merged: Value = serde_json::from_slice(&merge(
+        &chosen,
+        br#"{"settings":{"refresh_interval":"1s"},"mappings":{"properties":{"b":{"type":"keyword"}}},"aliases":{"own":{}}}"#,
+    ))
+    .unwrap();
+
+    assert_eq!(
+        merged,
+        json!({
+            "settings": {"index.number_of_replicas": "0", "index.refresh_interval": "1s"},
+            "mappings": {"properties": {"a": {"type": "long"}, "b": {"type": "keyword"}}},
+            "aliases": {"all": {}, "own": {}},
+        })
+    );
+}
+
+#[test]
+fn a_template_must_be_a_create_body_edgewit_accepts() {
+    let err = parse(
+        "t",
+        br#"{"index_patterns":["x-*"],"template":{"settings":{"number_of_shards":2}}}"#,
+    )
+    .unwrap_err();
+    assert_eq!(err.kind, ErrorKind::IllegalArgumentException);
+}

@@ -59,6 +59,11 @@ fn index_error(kind: ErrorKind) -> IndexError {
             IndexError::invalid_alias("_a", ": must not start with '_', '-', or '+'")
         }
         ErrorKind::AliasesNotFoundException => IndexError::aliases_not_found("a"),
+        ErrorKind::ResourceNotFoundException
+        | ErrorKind::IndexTemplateMissingException
+        | ErrorKind::InvalidIndexTemplateException => {
+            IndexError::of(kind, "index template [t] problem")
+        }
         ErrorKind::IllegalStateException => {
             IndexError::of(kind, "alias [a] has more than one write index [x,y]")
         }
@@ -101,6 +106,9 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::search_phase(ErrorKind::SearchPhaseExecutionException, StatusCode::BAD_REQUEST)]
 #[case::invalid_alias(ErrorKind::InvalidAliasNameException, StatusCode::BAD_REQUEST)]
 #[case::missing_alias(ErrorKind::AliasesNotFoundException, StatusCode::NOT_FOUND)]
+#[case::missing_template(ErrorKind::ResourceNotFoundException, StatusCode::NOT_FOUND)]
+#[case::template_missing(ErrorKind::IndexTemplateMissingException, StatusCode::NOT_FOUND)]
+#[case::invalid_template(ErrorKind::InvalidIndexTemplateException, StatusCode::BAD_REQUEST)]
 #[case::illegal_state(ErrorKind::IllegalStateException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::aggregation_execution(
     ErrorKind::AggregationExecutionException,

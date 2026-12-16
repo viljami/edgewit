@@ -83,6 +83,8 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/{index}/_count",
             "/_cat/indices",
             "/_cat/indices/{index}",
+            "/_index_template",
+            "/_index_template/{name}",
             "/_aliases",
             "/{index}/_alias/{name}",
             "/_alias",
@@ -118,6 +120,11 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
         ("/{index}/_count", &["get", "post"][..]),
         ("/_cat/indices", &["get"][..]),
         ("/_cat/indices/{index}", &["get"][..]),
+        ("/_index_template", &["get"][..]),
+        (
+            "/_index_template/{name}",
+            &["delete", "get", "head", "post", "put"][..],
+        ),
         ("/_aliases", &["post"][..]),
         (
             "/{index}/_alias/{name}",
