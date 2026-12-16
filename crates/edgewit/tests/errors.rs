@@ -46,6 +46,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
             IndexError::of(kind, "[1:2] [UpdateRequest] unknown field [x]")
         }
         ErrorKind::ClusterBlockException => IndexError::recovering(),
+        ErrorKind::StatusException => IndexError::of(kind, "Rollup not found"),
         ErrorKind::ParsingException => IndexError::parsing("unknown query [nope]", AT),
         ErrorKind::NumberFormatException => IndexError::number_format("abc"),
         ErrorKind::AggregationExecutionException
@@ -82,6 +83,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::strict(ErrorKind::StrictDynamicMappingException, StatusCode::BAD_REQUEST)]
 #[case::conflict(ErrorKind::VersionConflictEngineException, StatusCode::CONFLICT)]
 #[case::missing_doc(ErrorKind::DocumentMissingException, StatusCode::NOT_FOUND)]
+#[case::missing_rollup(ErrorKind::StatusException, StatusCode::NOT_FOUND)]
 #[case::validation(ErrorKind::ActionRequestValidationException, StatusCode::BAD_REQUEST)]
 #[case::x_content(ErrorKind::XContentParseException, StatusCode::BAD_REQUEST)]
 #[case::json(ErrorKind::JsonParseException, StatusCode::BAD_REQUEST)]

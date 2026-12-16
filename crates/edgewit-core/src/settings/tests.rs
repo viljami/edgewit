@@ -128,6 +128,7 @@ fn update_changes_only_what_it_names_and_null_resets() {
         refresh_interval: Some("5s".to_owned()),
         retention_days: Some(30),
         timestamp_field: None,
+        rollup_index: false,
     };
     let lowered = updated(&start, r#"{"index.data.retention":"7"}"#).unwrap();
     assert_eq!(
