@@ -1,0 +1,74 @@
+# Milestone 2 of #141 (data retention): change retention on an existing index.
+
+id = "T-144"
+issue = 144
+title = "GET/PUT /{index}/_settings, so retention can change on an existing index"
+kind = "feature"
+parent = ""
+depends_on = ["T-141"]
+source = "#144"
+spec_refs = [
+  "spec §4 Index settings after creation",
+  "spec §4 Supported create-index body: documented addition (data retention)",
+  "ADR 0012",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/get-settings/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/update-settings/",
+  "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-data-retention.html",
+]
+
+goal = """
+Retention can be set, lowered or removed on an index that already holds data, with OpenSearch's
+`PUT /{index}/_settings`, and read back with `GET /{index}/_settings`. The standard settings behave as on the
+3.10.1 oracle.
+"""
+
+interfaces = [
+  "edgewit-core `settings::Update::from_body(&[u8])`; `IndexSettings::update(&Update, name, uuid, &Mappings)`.",
+  "crates/edgewit `settings::get` and `settings::put` on `/{index}/_settings`.",
+]
+
+builder_notes = [
+  "Reuse the create body's per-key parsing, so values and errors match it.",
+  "Apply through `Catalog::update_resolved`: one commit for every resolved index, or none.",
+]
+
+out_of_scope = [
+  "`GET /{index}/_settings/{name}` filters and `flat_settings`.",
+  "Index templates.",
+  "A wildcard that matches nothing: OpenSearch answers 404 for PUT; Edgewit keeps `_mapping`'s behaviour (not pinned).",
+  "Jackson's messages for invalid JSON (ADR 0006).",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "indices {p}-a (number_of_replicas 0) and {p}-b"
+when = "PUT /{p}-a/_settings {\"index\":{\"refresh_interval\":\"5s\"}}; PUT /{p}-a/_settings {\"settings\":{\"number_of_replicas\":1}}; GET /{p}-a/_settings; PUT /{p}-a/_settings {\"refresh_interval\":null}; PUT /{p}-a,{p}-b/_settings {\"number_of_replicas\":\"0\"}; GET /{p}-a,{p}-b/_settings"
+then = "each PUT 200 {\"acknowledged\":true}; GETs show the changed values and no refresh_interval after null (as on the 3.10.1 oracle)"
+check = "cargo test -p edgewit-e2e --test compat settings_api_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC2"
+given = "index {p}-a"
+when = "PUT _settings with number_of_shards 1 or 2, an empty body, {}, {\"settings\":{}}, number_of_replicas -1, an unknown setting; PUT and GET on a missing index"
+then = "400 with the oracle's type and reason (non dynamic settings naming [[{p}-a/<uuid>]], parse_exception, action_request_validation_exception, illegal_argument_exception, settings_exception); 404 index_not_found_exception"
+check = "cargo test -p edgewit-e2e --test compat settings_api_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC3"
+given = "index {p} with @timestamp: date, and index {p}-plain without it"
+when = "PUT /{p}/_settings retention \"30\", then \"0\", then timestamp_field \"x\", then retention null; PUT /{p}-plain/_settings retention \"7\""
+then = "200 and GET shows data.retention \"30\"; 400 range message; 400 non dynamic timestamp_field; 200 and retention gone; 400 naming [@timestamp] with nothing changed"
+check = "cargo test -p edgewit-e2e --test edgewit retention_update_   # with make e2e"
+
+[[acceptance]]
+id = "AC4"
+given = "settings parsed from bodies"
+when = "Update::from_body and IndexSettings::update"
+then = "the forms, the null resets and every refusal above, without an index"
+check = "cargo test -p edgewit-core settings::"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 10
