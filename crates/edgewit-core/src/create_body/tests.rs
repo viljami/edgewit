@@ -90,10 +90,15 @@ fn refresh_interval_is_stored() {
     ErrorKind::IllegalArgumentException,
     "Failed to parse value [x] for setting [index.number_of_replicas]"
 )]
-#[case::aliases(
-    r#"{"aliases":{"a":{}}}"#,
+#[case::alias_routing(
+    r#"{"aliases":{"a":{"routing":"1"}}}"#,
     ErrorKind::IllegalArgumentException,
-    "aliases are not supported by Edgewit"
+    "alias setting [routing] is not supported by Edgewit"
+)]
+#[case::alias_name(
+    r#"{"aliases":{"_a":{}}}"#,
+    ErrorKind::InvalidAliasNameException,
+    "Invalid alias name [_a]: must not start with '_', '-', or '+'"
 )]
 fn refused(#[case] body: &str, #[case] kind: ErrorKind, #[case] reason_prefix: &str) {
     let err = CreateBody::parse(body.as_bytes()).expect_err("refused body");

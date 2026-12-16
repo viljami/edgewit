@@ -100,13 +100,16 @@ async fn get_shows_index_identity_settings() {
     );
 }
 
-/// Spec §4: bodies OpenSearch accepts but Edgewit refuses (one shard, no replicas beyond 1, no aliases).
+/// Spec §4: bodies OpenSearch accepts but Edgewit refuses (one shard, no replicas beyond 1, no alias routing).
 #[rstest]
 #[case::two_shards(
     r#"{"settings":{"number_of_shards":2}}"#,
     "Edgewit supports exactly one shard per index: [index.number_of_shards] must be 1, got [2]"
 )]
-#[case::non_empty_aliases(r#"{"aliases":{"a":{}}}"#, "aliases are not supported by Edgewit")]
+#[case::alias_routing(
+    r#"{"aliases":{"a":{"routing":"1"}}}"#,
+    "alias setting [routing] is not supported by Edgewit"
+)]
 #[case::two_replicas(
     r#"{"settings":{"number_of_replicas":2}}"#,
     "Edgewit supports [index.number_of_replicas] 0 or 1, got [2]"

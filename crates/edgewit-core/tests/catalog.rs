@@ -25,6 +25,7 @@ fn meta(name: &str, uuid: &str, creation_date: u32) -> IndexMeta {
         creation_date: creation_date.into(),
         settings: IndexSettings::default(),
         mappings: Mappings::default(),
+        aliases: std::collections::BTreeMap::new(),
     }
 }
 
