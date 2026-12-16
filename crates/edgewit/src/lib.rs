@@ -18,6 +18,7 @@ pub mod refresh;
 pub mod render;
 pub mod search;
 mod serve;
+pub mod settings;
 pub mod shutdown;
 pub mod state;
 pub mod update;
@@ -75,6 +76,10 @@ fn documented_routes() -> OpenApiRouter<AppState> {
         .routes(documented(
             &[Method::GET, Method::PUT],
             routes!(mappings::get, mappings::put),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::PUT],
+            routes!(settings::get, settings::put),
         ))
         .routes(documented(
             &[

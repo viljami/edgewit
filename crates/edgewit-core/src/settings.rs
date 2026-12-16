@@ -107,60 +107,149 @@ impl IndexSettings {
         })
     }
 
-    /// Parses the create body's `settings` value, in plain, nested or `index.`-prefixed form.
+    /// Parses the create body's `settings` value, in plain, nested or `index.`-prefixed form. `null` is the default.
     ///
     /// # Errors
     ///
     /// OpenSearch's 400 for what it refuses (`settings_exception`, `illegal_argument_exception`), and
     /// `illegal_argument_exception` for what spec §4 refuses beyond OpenSearch.
     pub fn parse(value: &Value) -> Result<Self, IndexError> {
-        let mut flat = Vec::new();
-        flatten("", value, &mut flat);
         let mut settings = Self::default();
-        for (key, value) in flat {
+        for (key, value) in flat(value) {
+            settings.set(&key, value.as_deref())?;
+        }
+        Ok(settings)
+    }
+
+    /// Applies a `PUT /{index}/_settings` change to the settings of index `name` (uuid `uuid`) with `mappings`.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `illegal_argument_exception` for a setting fixed at creation (`number_of_shards`, and
+    /// `timestamp_field`, ADR 0012), those of [`IndexSettings::parse`] and of [`IndexSettings::check_mappings`].
+    pub fn update(
+        &mut self,
+        update: &Update,
+        name: &str,
+        uuid: &str,
+        mappings: &Mappings,
+    ) -> Result<(), IndexError> {
+        let fixed: Vec<&str> = update
+            .0
+            .iter()
+            .map(|(key, _)| key.as_str())
+            .filter(|key| [SHARDS, TIMESTAMP_FIELD].contains(key))
+            .collect();
+        if !fixed.is_empty() {
+            return Err(IndexError::illegal_argument(format!(
+                "Can't update non dynamic settings [[{}]] for open indices [[{name}/{uuid}]]",
+                fixed.join(", ")
+            )));
+        }
+        for (key, value) in &update.0 {
+            self.set(key, value.as_deref())?;
+        }
+        self.check_mappings(mappings)
+    }
+
+    /// Sets the `index.`-prefixed `key` to `value`, or back to its default for `None`.
+    fn set(&mut self, key: &str, value: Option<&str>) -> Result<(), IndexError> {
+        let default = Self::default();
+        match (key, value) {
+            (SHARDS, None) => {}
+            (SHARDS, Some(value)) => match at_least(SHARDS, value, 1)? {
+                1 => {}
+                n => {
+                    return Err(IndexError::illegal_argument(format!(
+                        "Edgewit supports exactly one shard per index: [{SHARDS}] must be 1, got [{n}]"
+                    )));
+                }
+            },
+            (REPLICAS, None) => self.number_of_replicas = default.number_of_replicas,
+            (REPLICAS, Some(value)) => {
+                self.number_of_replicas = match at_least(REPLICAS, value, 0)? {
+                    n @ (0 | 1) => u8::try_from(n).unwrap_or(1),
+                    n => {
+                        return Err(IndexError::illegal_argument(format!(
+                            "Edgewit supports [{REPLICAS}] 0 or 1, got [{n}]"
+                        )));
+                    }
+                };
+            }
+            (REFRESH_INTERVAL, value) => self.refresh_interval = value.map(str::to_owned),
+            (RETENTION, value) => self.retention_days = value.map(retention_days).transpose()?,
+            (TIMESTAMP_FIELD, value) => self.timestamp_field = value.map(str::to_owned),
+            _ => return Err(unknown(key)),
+        }
+        Ok(())
+    }
+}
+
+/// A `PUT /{index}/_settings` body: `index.`-prefixed keys and their values, `None` to reset one to its default.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Update(Vec<(String, Option<String>)>);
+
+impl Update {
+    /// Parses a `PUT /{index}/_settings` body: settings in plain, nested or `index.`-prefixed form, optionally
+    /// wrapped in `settings`, as OpenSearch reads them.
+    ///
+    /// # Errors
+    ///
+    /// `parse_exception` for an empty body or invalid JSON, `action_request_validation_exception` when there is no
+    /// setting, `settings_exception` for an unknown one, and the value errors of [`IndexSettings::parse`] for the
+    /// settings that may change.
+    pub fn from_body(body: &[u8]) -> Result<Self, IndexError> {
+        if body.iter().all(u8::is_ascii_whitespace) {
+            return Err(IndexError::parse("request body is required"));
+        }
+        let value: Value = serde_json::from_slice(body)
+            .map_err(|err| IndexError::parse(format!("Failed to parse content to map: {err}")))?;
+        let value = value.get("settings").unwrap_or(&value);
+        let changes = if value.is_object() {
+            flat(value)
+        } else {
+            Vec::new()
+        };
+        if changes.is_empty() {
+            return Err(IndexError::validation("no settings to update"));
+        }
+        let mut scratch = IndexSettings::default();
+        for (key, value) in &changes {
+            if [SHARDS, TIMESTAMP_FIELD].contains(&key.as_str()) {
+                continue;
+            }
+            scratch.set(key, value.as_deref())?;
+        }
+        Ok(Self(changes))
+    }
+}
+
+fn unknown(key: &str) -> IndexError {
+    IndexError::settings(format!(
+        "unknown setting [{key}] please check that any required plugins are installed, or check the breaking \
+         changes documentation for removed settings"
+    ))
+}
+
+/// `value`'s settings with `index.`-prefixed keys; `None` for a JSON `null`.
+fn flat(value: &Value) -> Vec<(String, Option<String>)> {
+    let mut out = Vec::new();
+    flatten("", value, &mut out);
+    out.into_iter()
+        .map(|(key, value)| {
             let key = if key.starts_with("index.") {
                 key
             } else {
                 format!("index.{key}")
             };
-            match key.as_str() {
-                SHARDS => match at_least(SHARDS, &value, 1)? {
-                    1 => {}
-                    n => {
-                        return Err(IndexError::illegal_argument(format!(
-                            "Edgewit supports exactly one shard per index: [{SHARDS}] must be 1, got [{n}]"
-                        )));
-                    }
-                },
-                REPLICAS => {
-                    settings.number_of_replicas = match at_least(REPLICAS, &value, 0)? {
-                        n @ (0 | 1) => u8::try_from(n).unwrap_or(1),
-                        n => {
-                            return Err(IndexError::illegal_argument(format!(
-                                "Edgewit supports [{REPLICAS}] 0 or 1, got [{n}]"
-                            )));
-                        }
-                    };
-                }
-                REFRESH_INTERVAL => settings.refresh_interval = Some(value),
-                RETENTION if value == "null" => settings.retention_days = None,
-                RETENTION => settings.retention_days = Some(retention_days(&value)?),
-                TIMESTAMP_FIELD => settings.timestamp_field = Some(value),
-                _ => {
-                    return Err(IndexError::settings(format!(
-                        "unknown setting [{key}] please check that any required plugins are installed, or check the \
-                         breaking changes documentation for removed settings"
-                    )));
-                }
-            }
-        }
-        Ok(settings)
-    }
+            (key, value)
+        })
+        .collect()
 }
 
 /// Settings as OpenSearch reads them: nested objects join their keys with `.`, and every value is a string (a JSON
 /// number `1` and `"1"` are the same setting).
-fn flatten(prefix: &str, value: &Value, out: &mut Vec<(String, String)>) {
+fn flatten(prefix: &str, value: &Value, out: &mut Vec<(String, Option<String>)>) {
     match value {
         Value::Object(map) => {
             for (key, value) in map {
@@ -172,8 +261,9 @@ fn flatten(prefix: &str, value: &Value, out: &mut Vec<(String, String)>) {
                 flatten(&key, value, out);
             }
         }
-        Value::String(text) => out.push((prefix.to_owned(), text.clone())),
-        other => out.push((prefix.to_owned(), other.to_string())),
+        Value::String(text) => out.push((prefix.to_owned(), Some(text.clone()))),
+        Value::Null => out.push((prefix.to_owned(), None)),
+        other => out.push((prefix.to_owned(), Some(other.to_string()))),
     }
 }
 
