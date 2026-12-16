@@ -49,7 +49,7 @@ const CREATE_PARAMS: &[&str] = &[
     responses((status = 200, description = "The index was created.", content_type = "application/json"))
 )]
 pub async fn create(
-    State(catalog): State<Arc<Catalog>>,
+    State(engine): State<Arc<Engine>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -58,22 +58,33 @@ pub async fn create(
     edgewit_core::name::validate(&index).map_err(OpenSearchError::from)?;
     params::check(&uri, &query, CREATE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
+    let answer = json!({ "acknowledged": true, "shards_acknowledged": true, "index": index });
+    blocking(move || create_index(&engine, &index, &body)).await?;
+    Ok(render::json(&answer, pretty))
+}
+
+/// Creates index `name` from a create body, with the matching index template under it (T-149). Rollover creates its
+/// new index with this too.
+///
+/// # Errors
+///
+/// The create body's errors, those of [`Catalog::create`], or `i_o_exception`.
+pub(crate) fn create_index(engine: &Engine, name: &str, body: &[u8]) -> Result<(), IndexError> {
+    let merged = match engine.templates().matching(name)? {
+        Some(template) => edgewit_core::template::merge(&template, body),
+        None => body.to_vec(),
+    };
     let CreateBody {
         settings,
         mappings,
         aliases,
-    } = CreateBody::parse(&body).map_err(OpenSearchError::from)?;
-    let body = json!({ "acknowledged": true, "shards_acknowledged": true, "index": index });
-    blocking(move || {
-        catalog.create(IndexMeta {
-            settings,
-            mappings,
-            aliases,
-            ..IndexMeta::new(&index)?
-        })
+    } = CreateBody::parse(&merged)?;
+    engine.catalog().create(IndexMeta {
+        settings,
+        mappings,
+        aliases,
+        ..IndexMeta::new(name)?
     })
-    .await?;
-    Ok(render::json(&body, pretty))
 }
 
 /// Handles `GET /{index}`.

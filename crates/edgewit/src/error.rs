@@ -173,7 +173,9 @@ impl From<IndexError> for OpenSearchError {
             ErrorKind::IndexNotFoundException
             | ErrorKind::DocumentMissingException
             | ErrorKind::StatusException
-            | ErrorKind::AliasesNotFoundException => StatusCode::NOT_FOUND,
+            | ErrorKind::AliasesNotFoundException
+            | ErrorKind::ResourceNotFoundException
+            | ErrorKind::IndexTemplateMissingException => StatusCode::NOT_FOUND,
             ErrorKind::IoException
             | ErrorKind::IllegalStateException
             | ErrorKind::AggregationExecutionException
@@ -183,6 +185,7 @@ impl From<IndexError> for OpenSearchError {
             }
             ErrorKind::IllegalArgumentException
             | ErrorKind::InvalidAliasNameException
+            | ErrorKind::InvalidIndexTemplateException
             | ErrorKind::MapperParsingException
             | ErrorKind::ParseException
             | ErrorKind::SettingsException

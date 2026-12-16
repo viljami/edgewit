@@ -44,6 +44,12 @@ pub enum ErrorKind {
     /// A request that would leave the cluster in a state OpenSearch forbids, such as two write indices for one
     /// alias (500, as OpenSearch answers it).
     IllegalStateException,
+    /// A missing index template on `GET` (404).
+    ResourceNotFoundException,
+    /// A missing index template on `DELETE` (404).
+    IndexTemplateMissingException,
+    /// A template body OpenSearch refuses as invalid (400).
+    InvalidIndexTemplateException,
 }
 
 impl ErrorKind {
@@ -76,6 +82,9 @@ impl ErrorKind {
             Self::InvalidAliasNameException => "invalid_alias_name_exception",
             Self::AliasesNotFoundException => "aliases_not_found_exception",
             Self::IllegalStateException => "illegal_state_exception",
+            Self::ResourceNotFoundException => "resource_not_found_exception",
+            Self::IndexTemplateMissingException => "index_template_missing_exception",
+            Self::InvalidIndexTemplateException => "invalid_index_template_exception",
         }
     }
 }

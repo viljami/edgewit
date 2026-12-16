@@ -24,6 +24,7 @@ mod serve;
 pub mod settings;
 pub mod shutdown;
 pub mod state;
+pub mod templates;
 pub mod update;
 
 pub use serve::serve;
@@ -140,9 +141,26 @@ fn documented_routes() -> OpenApiRouter<AppState> {
         .routes(documented(&[Method::GET], routes!(openapi::docs)))
 }
 
-/// The alias routes (T-147) and the plugin routes (`_plugins/…`).
+/// The template (T-149) and alias routes (T-147), and the plugin routes (`_plugins/…`).
 fn alias_and_plugin_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     router
+        .routes(documented(
+            &[
+                Method::GET,
+                Method::HEAD,
+                Method::PUT,
+                Method::POST,
+                Method::DELETE,
+            ],
+            routes!(
+                templates::get,
+                templates::head,
+                templates::put,
+                templates::post,
+                templates::delete
+            ),
+        ))
+        .routes(documented(&[Method::GET], routes!(templates::get_all)))
         .routes(documented(&[Method::POST], routes!(aliases::update)))
         .routes(documented(
             &[
