@@ -138,6 +138,12 @@ async fn rollup_jobs_are_created_read_stopped_started_and_deleted() {
 
 #[tokio::test]
 async fn missing_rollup_jobs_are_404_status_exceptions() {
+    // Until the first job is created, OpenSearch has no job index and answers 404 `index_not_found_exception` for
+    // `.opendistro-ism-config` instead (ADR 0013); another job makes sure it exists.
+    let other = jobs(&unique_name("rollup-other"));
+    let body = job("rollup-nowhere", "rollup-nowhere-h", "Minutes");
+    let (status, created) = call(Method::PUT, &other, Some(&body)).await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
     let id = unique_name("rollup-missing");
     let path = jobs(&id);
     assert_eq!(
@@ -158,6 +164,7 @@ async fn missing_rollup_jobs_are_404_status_exceptions() {
         call(Method::GET, &format!("{path}/_explain"), None).await,
         (StatusCode::OK, json!({id: null}))
     );
+    call(Method::DELETE, &other, None).await;
 }
 
 #[tokio::test]
