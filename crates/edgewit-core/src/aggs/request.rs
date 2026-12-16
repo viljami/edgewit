@@ -74,6 +74,9 @@ pub enum AggKind {
         ranges: Vec<RangeSpec>,
         keyed: bool,
     },
+    /// The best documents of the bucket (T-153). The aggregation engine never sees it: `top_hits::strip` takes it
+    /// out, and `top_hits::fill` runs it as a search of the bucket's documents.
+    TopHits(Box<crate::search::request::SearchRequest>),
 }
 
 impl AggKind {
@@ -93,6 +96,7 @@ impl AggKind {
             Self::Histogram { .. } => "histogram",
             Self::DateHistogram { .. } => "date_histogram",
             Self::Range { .. } => "range",
+            Self::TopHits(_) => "top_hits",
         }
     }
 
@@ -199,7 +203,11 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
                         part.value.pos,
                     ));
                 }
-                let (kind, source) = body::body(name, &part.value)?;
+                let (kind, source) = if name == "top_hits" {
+                    (super::top_hits::parse(&part.value)?, Source::default())
+                } else {
+                    body::body(name, &part.value)?
+                };
                 typed = Some((name, kind, source));
             }
         }

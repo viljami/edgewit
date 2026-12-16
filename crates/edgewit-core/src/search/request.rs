@@ -31,6 +31,8 @@ pub struct SearchRequest {
     pub track_scores: bool,
     /// `aggs` or `aggregations`; the last one given counts.
     pub aggs: Option<Vec<Agg>>,
+    /// `collapse` (T-153).
+    pub collapse: Option<super::collapse::Collapse>,
     /// Alias filters by index (T-147); not part of the body.
     pub filters: super::Filters,
 }
@@ -56,6 +58,7 @@ impl Default for SearchRequest {
             track_total_hits: Some(DEFAULT_TRACK_TOTAL_HITS),
             track_scores: false,
             aggs: None,
+            collapse: None,
             filters: super::Filters::new(),
         }
     }
@@ -120,6 +123,7 @@ pub fn search(
             }
             "track_scores" => request.track_scores = matches!(field.value.kind, Kind::Bool(true)),
             "aggs" | "aggregations" => request.aggs = Some(aggs::parse(field)?),
+            "collapse" => request.collapse = Some(super::collapse::parse(field)?),
             "timeout" | "version" | "seq_no_primary_term" | "explain" => {}
             _ => return Err(unknown_key(field)),
         }

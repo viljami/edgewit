@@ -14,6 +14,7 @@ pub mod render;
 pub mod request;
 pub mod state;
 pub mod tdigest;
+pub mod top_hits;
 pub mod values;
 
 use serde_json::{Map, Value};
