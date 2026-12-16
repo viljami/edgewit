@@ -35,6 +35,7 @@ mod multi_match;
 mod params;
 mod phrase;
 mod refresh;
+mod rollup_api;
 mod root;
 mod search;
 mod settings_api;

@@ -32,6 +32,7 @@ mod openapi;
 mod params;
 mod raw_http_helper;
 mod retention;
+mod rollups;
 mod root;
 mod search;
 mod shutdown;
