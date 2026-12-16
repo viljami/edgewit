@@ -336,7 +336,7 @@ fn millis(duration: Duration) -> f64 {
 }
 
 /// `hits.total` as `value relation`, or the error's type.
-fn summary(answer: &str) -> String {
+pub(crate) fn summary(answer: &str) -> String {
     let Ok(value) = serde_json::from_str::<Value>(answer) else {
         return "not JSON".to_owned();
     };
@@ -371,7 +371,7 @@ fn disk(target: &Target) -> Result<Option<u64>, Box<dyn Error>> {
     Ok(Some(bytes.parse()?))
 }
 
-async fn request(
+pub(crate) async fn request(
     client: &reqwest::Client,
     method: reqwest::Method,
     url: &str,

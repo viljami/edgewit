@@ -86,3 +86,22 @@ flight (4), `--bulk N` the documents per request (5000), `--warmup N` and `--ite
 `--opensearch none` measures one server only. `--load 1,4,16` adds a mixed-load table: for each client count,
 that many clients send every search round-robin for `--load-seconds N` (20), and the table gives requests per
 second, p50 and p99 latency and errors per server.
+
+## One index against monthly indices
+
+`edgewit-bench layout` loads the same synthetic sensor readings (10 sensors, one reading a minute; `--sensors`,
+`--interval-secs` and `--days` change that) into one index and into one index per month. It then times
+dashboard searches on both layouts: counts and per-sensor `date_histogram` averages over the last day, week, month and
+year, plus the latest reading. On the monthly indices it searches both by pattern (`layout-m-*`) and by naming only
+the months the window touches. It fails if the layouts disagree on `hits.total`. This answers #141's question: does
+one index with `index.data.retention` search as fast as monthly indices?
+
+```sh
+cargo build --release -p edgewit -p edgewit-bench
+EDGEWIT_DATA_DIR=/tmp/layout ./target/release/edgewit &
+./target/release/edgewit-bench layout --url http://127.0.0.1:9200 --out bench/layout.md
+```
+
+First result: [`docs/benchmarks/layout-2026-12-16-one-vs-monthly.md`](benchmarks/layout-2026-12-16-one-vs-monthly.md),
+with 5.26 M readings over one year. One index was as fast as monthly indices for every window, and twice as fast for
+the latest reading.
