@@ -8,6 +8,9 @@
 //! `edgewit-bench compare --data PATH ...` loads OpenSearch Benchmark's `http_logs` corpus into Edgewit and OpenSearch
 //! and compares ingest, search latency, memory and disk (`compare`, `docs/benchmarks.md`).
 //!
+//! `edgewit-bench layout [--url URL] ...` compares range searches on one large index against one index per month
+//! (`layout`, #141).
+//!
 //! `edgewit-bench chart PATH` prints the CSV as Mermaid `xychart`s, one per architecture, for the CI job summary and
 //! `docs/benchmarks.md`.
 
@@ -16,7 +19,9 @@ mod chart;
 mod compare;
 mod container;
 mod dataset;
+mod layout;
 mod load;
+mod readings;
 mod report;
 mod workload;
 
@@ -56,6 +61,18 @@ fn main() -> ExitCode {
             print!("{report}");
             Ok(())
         }),
+        Some("layout") => layout::options(&args[1..]).and_then(|options| {
+            let report = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()?
+                .block_on(layout::run(&options))?;
+            if let Some(dir) = std::path::Path::new(&options.out).parent() {
+                fs::create_dir_all(dir)?;
+            }
+            fs::write(&options.out, &report)?;
+            print!("{report}");
+            Ok(())
+        }),
         Some("chart") if args.len() == 2 => fs::read_to_string(&args[1])
             .map_err(Into::into)
             .and_then(|csv| {
@@ -66,7 +83,8 @@ fn main() -> ExitCode {
                   compare --data PATH [--docs N] [--bulk N] [--clients N] [--warmup N] [--iterations N] \
                   [--edgewit URL|none] [--opensearch URL|none] [--edgewit-container NAME] \
                   [--opensearch-container NAME] [--skip-ingest true] [--load 1,4,16] \
-                  [--load-seconds N] [--out PATH]"
+                  [--load-seconds N] [--out PATH] | layout [--url URL] [--sensors N] [--days N] \
+                  [--interval-secs N] [--bulk N] [--warmup N] [--iterations N] [--skip-ingest true] [--out PATH]"
             .into()),
     };
     match result {
