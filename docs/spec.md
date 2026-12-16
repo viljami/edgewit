@@ -113,6 +113,8 @@ An **operation** is an index, create, update or delete of one document. An opera
 | `GET\|POST /{index}/_search` | Search (below) |
 | `GET\|POST /{index}/_count` | Count |
 | `POST /{index}/_refresh` | Refresh |
+| `PUT\|GET\|DELETE /_plugins/_rollup/jobs/{id}` · `GET /_plugins/_rollup/jobs` | Create, get, delete and list index rollup jobs (below) |
+| `POST /_plugins/_rollup/jobs/{id}/_start\|_stop` · `GET /_plugins/_rollup/jobs/{ids}/_explain` | Start, stop and explain rollup jobs |
 
 **About partial updates:** OpenSearch has no `PATCH` method. Partial updates go through `POST /{index}/_update/{id}`, so Edgewit does the same.
 
@@ -130,6 +132,9 @@ An **operation** is an index, create, update or delete of one document. An opera
   - **Documented divergences (ADR 0009):** `cardinality` is exact (OpenSearch's is approximate past 3000 distinct values); `terms` counts are exact across several indices, so `doc_count_error_upper_bound` is always 0.
 - **Post-v1 (M8):** full text — the `text` type, analyzers, `match`, `match_phrase`, `multi_match`, `prefix`, `wildcard`, scored as OpenSearch scores them (ADR 0011). **Documented divergence:** Edgewit has no fuzzy matching (`fuzziness`), no custom or language analyzers, no `multi_match` types `cross_fields`, `phrase_prefix` and `bool_prefix`, and no scoring `rewrite` for `prefix` and `wildcard`; each is refused with a 400 that says it is not supported by Edgewit.
 - **Last (M9):** `query_string`.
+
+**Index rollups (OpenSearch's index-management plugin, ADR 0013).** A rollup job summarises a source index into a target index: one document per bucket of its dimensions (exactly one `date_histogram` with a `fixed_interval` or `calendar_interval`, then any `terms` and `histogram`), holding the bucket's document count and its metrics (`min`, `max`, `sum`, `avg`, `value_count`). Bodies, rendering, validation messages and 404 `status_exception`s follow the 3.10.1 oracle. Edgewit runs due jobs itself, once a second at most. A job that is not `continuous` rolls everything up once and is then disabled; a continuous one rolls up each bucket once it ended `delay` ago. Jobs and their state survive `kill -9`. The target index is created with `plugins.rollup_index: "true"`. A search on it must have `size: 0`, may filter on dimensions (`match_all`, `bool`, `range`, `term`, `terms`, `exists`) and aggregate with `terms`, `date_histogram` (a multiple of the job's interval), `histogram`, `min`, `max`, `sum`, `avg` and `value_count` on what the job kept; it answers as the same search on the source index would.
+  - **Documented divergences (ADR 0013):** rolled-up metrics are `double` (OpenSearch: `float`); an existing job cannot be updated (409); only `interval` schedules, UTC, and calendar intervals up to a week; a failed run disables the job; searching rollup and plain indices together fails the whole search; the target mapping has no `_meta.rollups`.
 
 **HTTP:**
 

@@ -1,0 +1,90 @@
+# Milestones 4 to 6 of #141/#142 (index rollups): jobs, runs, and searches on rollup indices.
+
+id = "T-142"
+issue = 142
+title = "Index rollup jobs (_plugins/_rollup) and searches on rollup indices"
+kind = "feature"
+parent = ""
+depends_on = ["T-144"]
+source = "#142"
+spec_refs = [
+  "spec §5 API table: _plugins/_rollup",
+  "spec §5 Index rollups",
+  "ADR 0013",
+]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/im-plugin/index-rollups/index/",
+  "https://docs.opensearch.org/3.10/im-plugin/index-rollups/rollup-api/",
+]
+
+goal = """
+A client written for OpenSearch creates a rollup job, Edgewit runs it, and the client asks the rollup index the same
+aggregation it would ask the source and gets the same answer, from far fewer documents. Three usable milestones:
+M4 the job API (jobs kept across restarts), M5 runs (one-off and continuous), M6 searches on the rollup index.
+"""
+
+interfaces = [
+  "edgewit-core `rollup::Job::parse(id, body, now)`, `Job::render`; `rollup::jobs::Jobs` (create, get, list, delete, set_enabled, due, finish_run).",
+  "edgewit-core `rollup::run::run(engine, job, from, now) -> Outcome`; `Engine::run_rollups(now)`.",
+  "edgewit-core `rollup::search::{job_of, search}`.",
+  "crates/edgewit `rollups::{put, get, list, delete, start, stop, explain}`; the scheduler in `main`.",
+]
+
+builder_notes = [
+  "Share the catalog's atomic file replace (`atomic_file::write`) instead of copying it.",
+  "Write rollup documents through `bulk::execute`, so the target index's durability is the normal one.",
+  "Rewrite the search request and answer around `search::search`; leave the aggregation engine unaware of rollups.",
+]
+
+out_of_scope = [
+  "Updating a job (`if_seq_no`/`if_primary_term`): OpenSearch 3.10.1 fails it with a null_pointer_exception.",
+  "`cron` schedules, time zones other than UTC, calendar months, quarters and years.",
+  "`_meta.rollups` in the target mapping.",
+  "Searching rollup and plain indices together (refused as a whole).",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "no job {p}"
+when = "PUT /_plugins/_rollup/jobs/{p} (valid), PUT again, GET, _stop, GET, _start, GET, DELETE, GET"
+then = "201 with the oracle's job shape; 409 version_conflict_engine_exception; versions 1, 2, 3; delete _version 4 from .opendistro-ism-config; 404 status_exception \"Rollup not found\""
+check = "cargo test -p edgewit-e2e --test compat rollup_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC2"
+given = "job bodies with the same source and target, page_size 0, no date histogram, no interval, an unknown metric, an unknown unit, no schedule; and a missing job"
+when = "PUT each; GET, DELETE, _start, _stop and _explain the missing job"
+then = "400 illegal_argument_exception with the plugin's message; 404 status_exception (\"Rollup {id} is not found\" on DELETE); _explain {\"{id}\": null}"
+check = "cargo test -p edgewit-e2e --test compat rollup_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC3"
+given = "two days of readings from three sensors every 10 minutes, and an hourly job by sensor with every metric, run every second"
+when = "the job runs, then the same aggregations go to the source and the rollup index"
+then = "_explain shows finished with the oracle's counts, the job is disabled at version 3, and every aggregation matches the source's within float precision; size absent is refused as a shard failure \"… but found -1\""
+check = "cargo test -p edgewit-e2e --test compat rollup_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC4"
+given = "a continuous hourly job on readings from closed hours and the current hour"
+when = "it runs"
+then = "only closed hours are rolled up, _explain shows the next window, and the job stays enabled"
+check = "cargo test -p edgewit-e2e --test edgewit a_continuous_job_   # with make e2e"
+
+[[acceptance]]
+id = "AC5"
+given = "a stopped job and a deleted job on a node"
+when = "kill -9 and restart"
+then = "the stopped job reads back unchanged, the deleted one is 404, and the list holds one job"
+check = "cargo test -p edgewit-e2e --test edgewit rollup_jobs_survive_   # with make e2e"
+
+[[acceptance]]
+id = "AC6"
+given = "jobs, runs and rollup searches in the engine"
+when = "unit tests"
+then = "parse and render, the registry and its versions, runs (pages, continuous windows, weekly buckets, refusals) and rollup searches equal to source searches, with every refusal"
+check = "cargo test -p edgewit-core rollup::"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 20
