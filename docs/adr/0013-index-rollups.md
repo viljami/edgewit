@@ -72,6 +72,8 @@ Edgewit (`compat/rollup_api.rs`).
 - **`avg` and `value_count` under a `date_histogram` work.** On a one-segment rollup index, the oracle fails
   them with a `null_pointer_exception` in its reduce scripts; the compat tests avoid that combination and the
   unit tests cover it.
+- **No job index.** Before the first job is ever created, OpenSearch has no `.opendistro-ism-config` index and
+  answers a missing job with 404 `index_not_found_exception` for it; Edgewit always answers `status_exception`.
 - **No mapping `_meta`.** OpenSearch records the job in the target mapping's `_meta.rollups`; Edgewit keeps it in
   `rollups.json`, and `GET /{target}/_mapping` shows no `_meta`.
 
