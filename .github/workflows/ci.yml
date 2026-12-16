@@ -178,9 +178,10 @@ jobs:
         image: opensearchproject/opensearch:3.10.1
         env:
           discovery.type: single-node
-          # One search slice per shard, whatever the runner's core count: concurrent segment search reduces slices
-          # approximately (terms error bounds, t-digest merges), so the oracle's answers would depend on the runner.
-          search.concurrent_segment_search.mode: none
+          # One concurrent-search slice per shard, whatever the runner's core count. The default is
+          # max(1, min(cores / 2, 4)) slices, reduced approximately (terms error bounds, t-digest merges), so the
+          # oracle's answers would depend on the runner. Concurrent search itself stays on (it sets terminated_early).
+          search.concurrent.max_slice_count: 1
           DISABLE_SECURITY_PLUGIN: "true"
           DISABLE_INSTALL_DEMO_CONFIG: "true"
           OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
