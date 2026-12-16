@@ -1,0 +1,39 @@
+# Milestone 6 of the Ruuvi Home Lite findings work: _msearch (row 6).
+
+id = "T-152"
+issue = 152
+title = "Multi-search (_msearch)"
+kind = "feature"
+parent = ""
+depends_on = []
+source = "#152"
+spec_refs = ["spec §5 API table: _msearch", "spec §5 Multi-search"]
+opensearch_refs = ["https://docs.opensearch.org/3.10/api-reference/search-apis/multi-search/"]
+
+goal = """
+A client sends the per-sensor searches of one view in one request instead of one request each.
+"""
+
+interfaces = [
+  "crates/edgewit `msearch::{get_all, post_all, get, post}`; `search::answer` (one search's `_search` answer), shared with `_search`; `OpenSearchError::body`.",
+]
+
+out_of_scope = ["Search templates (`_msearch/template`)."]
+
+[[acceptance]]
+id = "AC1"
+given = "readings of two sensors"
+when = "one _msearch holds the latest reading of each, a missing index, a query that fails on a shard, and an aggregation"
+then = "each answer as _search gives it plus status 200, or its error and status"
+check = "cargo test -p edgewit-e2e --test compat msearch_answers_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC2"
+given = "an index"
+when = "an empty body, a body without the final newline, an unknown header key, a body that does not parse, an unknown parameter"
+then = "400 for the whole request, with the oracle's type and reason"
+check = "cargo test -p edgewit-e2e --test compat msearch_refuses_   # with make e2e AND make oracle"
+
+[budget]
+max_builder_iterations = 2
+max_files_changed = 8

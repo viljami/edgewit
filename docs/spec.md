@@ -117,6 +117,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 | `GET\|POST /{index}/_search` | Search (below) |
 | `GET\|POST /{index}/_count` | Count |
 | `POST /{index}/_refresh` | Refresh |
+| `GET\|POST [/{index}]/_msearch` | Multi-search (below) |
 | `PUT\|POST\|GET\|HEAD\|DELETE /_index_template/{name}` · `GET /_index_template` | Index templates (§4) |
 | `POST /{alias}/_rollover[/{new_index}]` | Rollover (§4) |
 | `POST /_aliases` · `PUT\|POST\|DELETE /{index}/_alias/{name}` · `GET /_alias[/{name}]` · `GET /{index}/_alias[/{name}]` · `HEAD /_alias/{name}` | Aliases (§4) |
@@ -128,6 +129,8 @@ An **operation** is an index, create, update or delete of one document. An opera
 **Delete by query (T-148):** the body's `query` (required) and `max_docs` are read like a `_search` body; each match is deleted as one document delete, so it is in the WAL and acknowledged like `DELETE /{index}/_doc/{id}` (D1). It sees what the last refresh made searchable, as in OpenSearch; `?refresh=true` refreshes afterwards. `{index}` may name aliases, whose filters apply. `conflicts=proceed` counts documents already gone as `version_conflicts`; otherwise the first one stops the request with 409. `slices`, `scroll_size` and `requests_per_second` are accepted and change nothing. **Documented divergence:** `wait_for_completion=false` is refused with 400 (Edgewit has no tasks API).
 
 **Index State Management (T-151, ADR 0016):** policies are parsed, refused and rendered as the 3.10.1 index-management plugin does, kept in `ism.json` with the same `_seq_no`/`_version` bookkeeping (`if_seq_no` replaces one). `add`, `remove` and `explain` take index expressions; a policy's `ism_template` puts each index created after it (by `PUT /{index}` or a rollover) under the matching policy with the highest priority. Every `ism.job_interval_secs` (§6) each managed index takes one step: initialize, run the state's next action, check its transitions in order, enter the chosen state. Actions: `rollover` (of the index's `plugins.index_state_management.rollover_alias`, an index setting Edgewit stores, with `min_size`, `min_primary_shard_size`, `min_doc_count`, `min_index_age`) and `delete`. Transition conditions: `min_index_age`, `min_doc_count`, `min_size`, `min_rollover_age`. A failed action is retried on the next runs up to its `retry.count`. **Documented divergences:** the other actions and the `cron` condition are refused with 400; the managed index keeps the policy it was initialized with until it is removed and added again (no change-policy API); `explain` messages beyond the ones the 3.10.1 oracle shows are Edgewit's.
+
+**Multi-search (T-152):** the body is newline-delimited header and `_search` body pairs and must end with a newline. A header's `index` (a name, an expression or an array) defaults to `{index}`, or every index; its other OpenSearch keys are accepted and change nothing, and an unknown key refuses the request. Each search answers like `_search` plus its `status`, or with its error and status; a body that does not parse refuses the whole request, as in OpenSearch.
 
 **About partial updates:** OpenSearch has no `PATCH` method. Partial updates go through `POST /{index}/_update/{id}`, so Edgewit does the same.
 
@@ -269,7 +272,7 @@ Rule: **make it work first.** No optimization work before M9, unless a gate fail
 ## 10. Later (each needs its own spec section)
 
 - Plugin system. Candidate extension points: analyzers/tokenizers, ingest transforms, auth providers. The mechanism gets decided in an ADR.
-- `dynamic: true`, component templates, snapshots, `_msearch`, a metrics endpoint.
+- `dynamic: true`, component templates, snapshots, a metrics endpoint.
 - **Review (v2):** the bundled JS/CSS of `GET /_edgewit/docs` grows the image. Remove it, or replace it with a link to hosted API docs.
 
 ## Answered
