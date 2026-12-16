@@ -1,0 +1,243 @@
+//! OpenSearch's Index State Management API, `_plugins/_ism` (ADR 0016): policies, and putting indices under them.
+//! Policies run in the background (`main`'s ISM scheduler).
+//! <https://docs.opensearch.org/3.10/im-plugin/ism/api/>
+
+use std::sync::Arc;
+
+use axum::{
+    body::Bytes,
+    extract::{Path, Query, State},
+    http::{StatusCode, Uri},
+    response::Response,
+};
+use edgewit_core::{
+    engine::Engine,
+    ism::{Policy, indices},
+    search::now,
+};
+use serde_json::{Value, json};
+
+use crate::{error::OpenSearchError, indices::blocking, params, render, rollups::answer};
+
+/// Handles `PUT /_plugins/_ism/policies/{id}`: creates a policy, or replaces it with `if_seq_no` and
+/// `if_primary_term`.
+///
+/// # Errors
+///
+/// 400 for a refused policy, 409 for a version conflict.
+#[utoipa::path(
+    put,
+    path = "/_plugins/_ism/policies/{id}",
+    params(("id" = String, Path, description = "The policy id.")),
+    responses(
+        (status = 201, description = "The policy was created.", content_type = "application/json"),
+        (status = 200, description = "The policy was replaced.", content_type = "application/json"),
+        (status = 400, description = "A refused policy."),
+        (status = 409, description = "A version conflict."),
+    )
+)]
+pub async fn put_policy(
+    State(engine): State<Arc<Engine>>,
+    Path(id): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    params::check(&uri, &query, &["if_seq_no", "if_primary_term"])?;
+    let pretty = render::is_pretty(&query)?;
+    let if_seq_no = params::last(&query, "if_seq_no")
+        .map(|value| {
+            value.parse::<u64>().map_err(|_| {
+                OpenSearchError::from(edgewit_core::error::IndexError::number_format(value))
+            })
+        })
+        .transpose()?;
+    let policy = Policy::parse(&id, &body, now()).map_err(OpenSearchError::from)?;
+    let (entry, created) = blocking(move || engine.ism().put(policy, if_seq_no)).await?;
+    let mut response = render::json(&entry.render_put(), pretty);
+    if created {
+        *response.status_mut() = StatusCode::CREATED;
+    }
+    Ok(response)
+}
+
+/// Handles `GET /_plugins/_ism/policies/{id}`.
+///
+/// # Errors
+///
+/// 404 `status_exception` for a missing policy.
+#[utoipa::path(
+    get,
+    path = "/_plugins/_ism/policies/{id}",
+    params(("id" = String, Path, description = "The policy id.")),
+    responses((status = 200, description = "The policy.", content_type = "application/json"))
+)]
+pub async fn get_policy(
+    State(engine): State<Arc<Engine>>,
+    Path(id): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    answer(&uri, &query, &[], move || {
+        engine.ism().get(&id).map(|entry| entry.render(true))
+    })
+    .await
+}
+
+/// Handles `GET /_plugins/_ism/policies`: every policy, by id.
+///
+/// # Errors
+///
+/// 400 for an unknown parameter.
+#[utoipa::path(
+    get,
+    path = "/_plugins/_ism/policies",
+    responses((status = 200, description = "Every policy.", content_type = "application/json"))
+)]
+pub async fn list_policies(
+    State(engine): State<Arc<Engine>>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    let allowed = ["queryString", "from", "size", "sortField", "sortOrder"];
+    answer(&uri, &query, &allowed, move || {
+        let policies: Vec<Value> = engine
+            .ism()
+            .list()?
+            .iter()
+            .map(|entry| entry.render(false))
+            .collect();
+        Ok(json!({"policies": policies, "total_policies": policies.len()}))
+    })
+    .await
+}
+
+/// Handles `DELETE /_plugins/_ism/policies/{id}`. Indices it manages keep running their copy, as in OpenSearch.
+///
+/// # Errors
+///
+/// 404 `status_exception` for a missing policy.
+#[utoipa::path(
+    delete,
+    path = "/_plugins/_ism/policies/{id}",
+    params(("id" = String, Path, description = "The policy id.")),
+    responses((status = 200, description = "The policy was deleted.", content_type = "application/json"))
+)]
+pub async fn delete_policy(
+    State(engine): State<Arc<Engine>>,
+    Path(id): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    answer(&uri, &query, &["refresh"], move || {
+        let (version, seq_no) = engine.ism().delete(&id)?;
+        Ok(json!({
+            "_index": ".opendistro-ism-config",
+            "_id": id,
+            "_version": version,
+            "result": "deleted",
+            "forced_refresh": true,
+            "_shards": {"total": 2, "successful": 1, "failed": 0},
+            "_seq_no": seq_no,
+            "_primary_term": 1,
+        }))
+    })
+    .await
+}
+
+/// Handles `POST /_plugins/_ism/add/{index}`: puts the indices under a policy.
+///
+/// # Errors
+///
+/// 404 `status_exception` for a missing policy.
+#[utoipa::path(
+    post,
+    path = "/_plugins/_ism/add/{index}",
+    params(("index" = String, Path, description = "Indices, aliases or globs.")),
+    responses((status = 200, description = "What changed.", content_type = "application/json"))
+)]
+pub async fn add(
+    State(engine): State<Arc<Engine>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    answer(&uri, &query, &[], move || {
+        indices::add(&engine, &index, &body).map(|changed| changed.render())
+    })
+    .await
+}
+
+/// Handles `POST /_plugins/_ism/remove/{index}`: takes the indices out of ISM.
+///
+/// # Errors
+///
+/// 404 `index_not_found_exception` for a missing concrete index.
+#[utoipa::path(
+    post,
+    path = "/_plugins/_ism/remove/{index}",
+    params(("index" = String, Path, description = "Indices, aliases or globs.")),
+    responses((status = 200, description = "What changed.", content_type = "application/json"))
+)]
+pub async fn remove(
+    State(engine): State<Arc<Engine>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    answer(&uri, &query, &[], move || {
+        indices::remove(&engine, &index).map(|changed| changed.render())
+    })
+    .await
+}
+
+fn show_policy(query: &[(String, String)]) -> Result<bool, OpenSearchError> {
+    Ok(params::boolean(query, "show_policy")?.unwrap_or(false))
+}
+
+/// Handles `GET /_plugins/_ism/explain`: every managed index.
+///
+/// # Errors
+///
+/// 400 for an unknown parameter.
+#[utoipa::path(
+    get,
+    path = "/_plugins/_ism/explain",
+    responses((status = 200, description = "Where each managed index is.", content_type = "application/json"))
+)]
+pub async fn explain_all(
+    State(engine): State<Arc<Engine>>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    let show = show_policy(&query)?;
+    answer(&uri, &query, &["show_policy"], move || {
+        indices::explain(&engine, None, show)
+    })
+    .await
+}
+
+/// Handles `GET /_plugins/_ism/explain/{index}`: where each index is in its policy.
+///
+/// # Errors
+///
+/// 400 `action_request_validation_exception` for a missing concrete index.
+#[utoipa::path(
+    get,
+    path = "/_plugins/_ism/explain/{index}",
+    params(("index" = String, Path, description = "Indices, aliases or globs.")),
+    responses((status = 200, description = "Where each index is.", content_type = "application/json"))
+)]
+pub async fn explain(
+    State(engine): State<Arc<Engine>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    let show = show_policy(&query)?;
+    answer(&uri, &query, &["show_policy"], move || {
+        indices::explain(&engine, Some(&index), show)
+    })
+    .await
+}

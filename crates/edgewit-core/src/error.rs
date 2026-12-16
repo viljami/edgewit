@@ -50,6 +50,8 @@ pub enum ErrorKind {
     IndexTemplateMissingException,
     /// A template body OpenSearch refuses as invalid (400).
     InvalidIndexTemplateException,
+    /// An ISM policy the index-management plugin refuses beyond parsing, such as a clashing `ism_template` (400).
+    IndexManagementException,
 }
 
 impl ErrorKind {
@@ -85,6 +87,7 @@ impl ErrorKind {
             Self::ResourceNotFoundException => "resource_not_found_exception",
             Self::IndexTemplateMissingException => "index_template_missing_exception",
             Self::InvalidIndexTemplateException => "invalid_index_template_exception",
+            Self::IndexManagementException => "index_management_exception",
         }
     }
 }

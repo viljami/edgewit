@@ -1,0 +1,322 @@
+//! Steps each managed index through its policy (ADR 0016), one step per run as OpenSearch's ISM runner does:
+//! initialize the policy, run the state's next action, check the state's transitions, enter the next state.
+
+use serde_json::{Map, Value, json};
+
+use super::{
+    ActionKind, Condition, Policy, Rollover,
+    managed::{ActionMeta, Managed, Phase, Step},
+};
+use crate::{
+    catalog::IndexMeta,
+    engine::Engine,
+    error::IndexError,
+    rollover::{self, Request},
+    units,
+};
+
+/// What a step did to the index.
+enum Outcome {
+    /// Keep the updated entry.
+    Keep(Box<Managed>),
+    /// The index was deleted.
+    Deleted,
+}
+
+/// Steps every managed index once as of `now_ms`. Entries of deleted indices are dropped. Returns a line for each
+/// index whose step failed.
+pub fn run_all(engine: &Engine, now_ms: i64) -> Vec<String> {
+    if !engine.is_recovered() {
+        return Vec::new();
+    }
+    let store = engine.ism();
+    let Ok(managed) = store.all_managed() else {
+        return vec!["the ISM state cannot be read".to_owned()];
+    };
+    let mut failures = Vec::new();
+    for (name, entry) in managed {
+        let uuid = entry.uuid.clone();
+        let meta = engine.catalog().get(&name).filter(|meta| meta.uuid == uuid);
+        let result = match meta {
+            None => store.record(&name, &uuid, None),
+            Some(meta) => match step(engine, &meta, entry, now_ms) {
+                Ok(Outcome::Keep(next)) => store.record(&name, &uuid, Some(*next)),
+                Ok(Outcome::Deleted) => store.record(&name, &uuid, None),
+                Err(err) => Err(err),
+            },
+        };
+        if let Err(err) = result {
+            failures.push(format!("index [{name}]: {}", err.reason));
+        }
+    }
+    failures
+}
+
+fn message(text: &str) -> Map<String, Value> {
+    let mut info = Map::new();
+    info.insert("message".to_owned(), json!(text));
+    info
+}
+
+fn step(
+    engine: &Engine,
+    meta: &IndexMeta,
+    mut managed: Managed,
+    now_ms: i64,
+) -> Result<Outcome, IndexError> {
+    let name = &meta.name;
+    let Some(policy) = managed.policy.clone() else {
+        let Some((policy, seq_no)) = engine.ism().policy(&managed.policy_id)? else {
+            managed.failed = true;
+            managed.info = message(&format!(
+                "Fail to load policy: {} with seqNo null primaryTerm null",
+                managed.policy_id
+            ));
+            return Ok(Outcome::Keep(Box::new(managed)));
+        };
+        managed.state = Some(Phase {
+            name: policy.default_state.clone(),
+            start_time: now_ms,
+        });
+        managed.info = message(&format!("Successfully initialized policy: {}", policy.id));
+        managed.policy = Some(policy);
+        managed.policy_seq_no = seq_no;
+        return Ok(Outcome::Keep(Box::new(managed)));
+    };
+    if managed.failed || managed.policy_completed {
+        return Ok(Outcome::Keep(Box::new(managed)));
+    }
+    if let Some(next) = managed.transition_to.take() {
+        managed.state = Some(Phase {
+            name: next,
+            start_time: now_ms,
+        });
+        managed.action = None;
+        managed.step = None;
+    }
+    let state_name = managed
+        .state
+        .as_ref()
+        .map(|state| state.name.clone())
+        .unwrap_or_default();
+    let Some(state) = policy.state(&state_name) else {
+        return Ok(Outcome::Keep(Box::new(managed)));
+    };
+    let next_action = match (&managed.action, &managed.step) {
+        (Some(action), Some(step)) if step.status == "completed" => action.index + 1,
+        (Some(action), _) => action.index,
+        (None, _) => 0,
+    };
+    if let Some(action) = state.actions.get(next_action) {
+        if managed
+            .action
+            .as_ref()
+            .is_none_or(|current| current.index != next_action)
+        {
+            managed.action = Some(ActionMeta {
+                name: action.name().to_owned(),
+                start_time: now_ms,
+                index: next_action,
+                failed: false,
+            });
+            managed.consumed_retries = 0;
+        }
+        return match &action.kind {
+            ActionKind::Delete => {
+                engine.delete_indices(name)?;
+                Ok(Outcome::Deleted)
+            }
+            ActionKind::Rollover(rollover) => {
+                attempt_rollover(
+                    engine,
+                    meta,
+                    &mut managed,
+                    rollover,
+                    action.retry.count,
+                    now_ms,
+                );
+                Ok(Outcome::Keep(Box::new(managed)))
+            }
+        };
+    }
+    transition(engine, meta, &policy, &mut managed, now_ms)?;
+    Ok(Outcome::Keep(Box::new(managed)))
+}
+
+/// Checks the state's transitions in order; the first one met sets the state to enter on the next run.
+fn transition(
+    engine: &Engine,
+    meta: &IndexMeta,
+    policy: &Policy,
+    managed: &mut Managed,
+    now_ms: i64,
+) -> Result<(), IndexError> {
+    let name = &meta.name;
+    let state_name = managed
+        .state
+        .as_ref()
+        .map(|state| state.name.clone())
+        .unwrap_or_default();
+    let Some(state) = policy.state(&state_name) else {
+        return Ok(());
+    };
+    if state.transitions.is_empty() {
+        managed.policy_completed = true;
+        managed.info = message(&format!("Policy has completed. [index={name}]"));
+        return Ok(());
+    }
+    let (_, docs, bytes) = engine.stats_of(name)?;
+    let age = now_ms.saturating_sub(i64::try_from(meta.creation_date).unwrap_or(i64::MAX));
+    let since_rollover = managed.rollover_time.map(|at| now_ms.saturating_sub(at));
+    let millis = |text: &str| {
+        units::time_ms(text)
+            .and_then(|ms| i64::try_from(ms).ok())
+            .unwrap_or(i64::MAX)
+    };
+    let met = |condition: &Option<Condition>| match condition {
+        None | Some(Condition::Always) => true,
+        Some(Condition::MinIndexAge(text)) => age >= millis(text),
+        Some(Condition::MinDocCount(min)) => docs >= *min,
+        Some(Condition::MinSize(text)) => bytes >= units::bytes(text).unwrap_or(u64::MAX),
+        Some(Condition::MinRolloverAge(text)) => {
+            since_rollover.is_some_and(|since| since >= millis(text))
+        }
+    };
+    let chosen = state
+        .transitions
+        .iter()
+        .find(|transition| met(&transition.conditions));
+    let (text, status) = match chosen {
+        Some(transition) => (
+            format!("Transitioning to {} [index={name}]", transition.state_name),
+            "completed",
+        ),
+        None => (
+            format!("Evaluating transition conditions [index={name}]"),
+            "condition_not_met",
+        ),
+    };
+    managed.info = message(&text);
+    managed.transition_to = chosen.map(|transition| transition.state_name.clone());
+    managed.step = Some(Step {
+        name: "attempt_transition_step".to_owned(),
+        start_time: now_ms,
+        status: status.to_owned(),
+    });
+    Ok(())
+}
+
+/// The rollover action: rolls the index's `rollover_alias` over when the index is its write index and a condition is
+/// met. A failure is retried on the next runs, up to the action's `retry.count`.
+fn attempt_rollover(
+    engine: &Engine,
+    meta: &IndexMeta,
+    managed: &mut Managed,
+    action: &Rollover,
+    retries: u64,
+    now_ms: i64,
+) {
+    let name = &meta.name;
+    let mut step = |status: &str| {
+        managed.step = Some(Step {
+            name: "attempt_rollover".to_owned(),
+            start_time: now_ms,
+            status: status.to_owned(),
+        });
+    };
+    if managed.rolled_over {
+        step("completed");
+        managed.info = message(&format!(
+            "Index has already been rolled over [index={name}]"
+        ));
+        return;
+    }
+    let result = match &meta.settings.rollover_alias {
+        None => Err(format!(
+            "Missing rollover_alias index setting [index={name}]"
+        )),
+        Some(alias) => match engine.catalog().write_index(alias) {
+            Ok(write) if write == *name => rollover::run(
+                engine,
+                alias,
+                None,
+                &Request {
+                    conditions: action.conditions(),
+                    create_body: Map::new(),
+                },
+                false,
+                now_ms,
+            )
+            .map_err(|err| format!("Failed to rollover index [index={name}]: {}", err.reason)),
+            _ => Err(format!(
+                "Rollover alias [{alias}] does not point to [index={name}] as its write index"
+            )),
+        },
+    };
+    let conditions = conditions_info(engine, meta, action, now_ms);
+    match result {
+        Ok(outcome) if outcome.rolled_over => {
+            step("completed");
+            managed.rolled_over = true;
+            managed.rollover_time = Some(now_ms);
+            managed.info = message(&format!("Successfully rolled over index [index={name}]"));
+            managed.rolled_over_index_name = Some(outcome.new_index);
+        }
+        Ok(_) => {
+            step("condition_not_met");
+            managed.info = message(&format!("Pending rollover of index [index={name}]"));
+        }
+        Err(reason) => {
+            step("failed");
+            managed.consumed_retries += 1;
+            if managed.consumed_retries > retries {
+                managed.failed = true;
+                if let Some(action) = &mut managed.action {
+                    action.failed = true;
+                }
+            }
+            managed.info = message(&reason);
+            return;
+        }
+    }
+    if !conditions.is_empty() {
+        managed
+            .info
+            .insert("conditions".to_owned(), Value::Object(conditions));
+    }
+}
+
+/// `info.conditions`: each given condition and the index's current value.
+fn conditions_info(
+    engine: &Engine,
+    meta: &IndexMeta,
+    action: &Rollover,
+    now_ms: i64,
+) -> Map<String, Value> {
+    let (_, docs, bytes) = engine.stats_of(&meta.name).unwrap_or_default();
+    let age = now_ms.saturating_sub(i64::try_from(meta.creation_date).unwrap_or(i64::MAX));
+    let mut out = Map::new();
+    let mut put = |key: &str, condition: Value, current: Value| {
+        out.insert(
+            key.to_owned(),
+            json!({"condition": condition, "current": current}),
+        );
+    };
+    if let Some(text) = &action.min_index_age {
+        put("min_index_age", json!(text), json!(format!("{age}ms")));
+    }
+    if let Some(min) = action.min_doc_count {
+        put("min_doc_count", json!(min), json!(docs));
+    }
+    if let Some(text) = &action.min_size {
+        put("min_size", json!(text), json!(format!("{bytes}b")));
+    }
+    if let Some(text) = &action.min_primary_shard_size {
+        put(
+            "min_primary_shard_size",
+            json!(text),
+            json!(format!("{bytes}b")),
+        );
+    }
+    out
+}

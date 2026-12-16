@@ -186,6 +186,7 @@ impl From<IndexError> for OpenSearchError {
             ErrorKind::IllegalArgumentException
             | ErrorKind::InvalidAliasNameException
             | ErrorKind::InvalidIndexTemplateException
+            | ErrorKind::IndexManagementException
             | ErrorKind::MapperParsingException
             | ErrorKind::ParseException
             | ErrorKind::SettingsException

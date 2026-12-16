@@ -1,0 +1,135 @@
+//! Where a managed index is in its policy (ADR 0016), and how `explain` shows it.
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
+
+use super::{Policy, SCHEMA_VERSION};
+
+/// An index a policy manages, and where it is in the policy.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Managed {
+    pub uuid: String,
+    pub policy_id: String,
+    /// The policy as it was when the index was initialized: later changes to the policy do not reach it.
+    pub policy: Option<Policy>,
+    pub policy_seq_no: u64,
+    pub creation_date: i64,
+    pub state: Option<Phase>,
+    /// The state the last transition chose; entered on the next run.
+    pub transition_to: Option<String>,
+    pub action: Option<ActionMeta>,
+    pub step: Option<Step>,
+    pub rolled_over: bool,
+    pub rolled_over_index_name: Option<String>,
+    /// When the index was rolled over, for `min_rollover_age`.
+    pub rollover_time: Option<i64>,
+    pub failed: bool,
+    pub consumed_retries: u64,
+    pub policy_completed: bool,
+    pub info: Map<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Phase {
+    pub name: String,
+    pub start_time: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActionMeta {
+    pub name: String,
+    pub start_time: i64,
+    pub index: usize,
+    pub failed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Step {
+    pub name: String,
+    pub start_time: i64,
+    /// `completed`, `condition_not_met` or `failed`.
+    pub status: String,
+}
+
+impl Managed {
+    /// The index's `explain` entry.
+    #[must_use]
+    pub fn explain(&self, name: &str, show_policy: bool) -> Value {
+        let mut out = Map::new();
+        let mut put = |key: &str, value: Value| {
+            out.insert(key.to_owned(), value);
+        };
+        put(
+            "index.plugins.index_state_management.policy_id",
+            json!(self.policy_id),
+        );
+        put(
+            "index.opendistro.index_state_management.policy_id",
+            json!(self.policy_id),
+        );
+        put("index", json!(name));
+        put("index_uuid", json!(self.uuid));
+        put("policy_id", json!(self.policy_id));
+        if self.policy.is_some() || self.failed {
+            put("policy_seq_no", json!(self.policy_seq_no));
+            put("policy_primary_term", json!(1));
+            if self.rolled_over {
+                put("rolled_over", json!(true));
+                if let Some(next) = &self.rolled_over_index_name {
+                    put("rolled_over_index_name", json!(next));
+                }
+            }
+            put("index_creation_date", json!(self.creation_date));
+            if let Some(next) = &self.transition_to {
+                put("transition_to", json!(next));
+            } else if let Some(state) = &self.state {
+                put(
+                    "state",
+                    json!({"name": state.name, "start_time": state.start_time}),
+                );
+            }
+            if let (None, Some(action)) = (&self.transition_to, &self.action) {
+                put(
+                    "action",
+                    json!({
+                        "name": action.name,
+                        "start_time": action.start_time,
+                        "index": action.index,
+                        "failed": action.failed,
+                        "consumed_retries": self.consumed_retries,
+                        "last_retry_time": 0,
+                    }),
+                );
+            }
+            if let (None, Some(step)) = (&self.transition_to, &self.step) {
+                put(
+                    "step",
+                    json!({"name": step.name, "start_time": step.start_time, "step_status": step.status}),
+                );
+            }
+            if self.policy_completed {
+                put("policy_completed", json!(true));
+            }
+            put(
+                "retry_info",
+                json!({"failed": self.failed, "consumed_retries": self.consumed_retries}),
+            );
+            put("info", Value::Object(self.info.clone()));
+        }
+        put("enabled", json!(true));
+        if show_policy && let Some(policy) = &self.policy {
+            put("policy", policy.render(SCHEMA_VERSION));
+        }
+        Value::Object(out)
+    }
+}
+
+/// The `explain` entry of an index no policy manages.
+#[must_use]
+pub fn unmanaged() -> Value {
+    json!({
+        "index.plugins.index_state_management.policy_id": null,
+        "index.opendistro.index_state_management.policy_id": null,
+        "enabled": null,
+    })
+}

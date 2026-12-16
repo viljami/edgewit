@@ -74,6 +74,10 @@ async fn main() -> ExitCode {
         Arc::clone(&engine),
         Duration::from_secs(config.retention.check_interval_secs),
     ));
+    tokio::spawn(ism_scheduler(
+        Arc::clone(&engine),
+        Duration::from_secs(config.ism.job_interval_secs),
+    ));
     let app = edgewit::app(Arc::clone(&engine));
     let app = match guard {
         Some(guard) => edgewit::auth::protect(app, guard),
@@ -155,6 +159,27 @@ async fn retention_scheduler(engine: Arc<Engine>, every: Duration) {
             Ok(expired) => {
                 for (index, count) in expired {
                     tracing::info!("index [{index}]: {count} documents expired");
+                }
+            }
+            Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
+        }
+    }
+}
+
+/// Steps the indices ISM policies manage every `every` (ADR 0016).
+async fn ism_scheduler(engine: Arc<Engine>, every: Duration) {
+    let mut tick = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tick.tick().await;
+        let engine = Arc::clone(&engine);
+        let now_ms = edgewit_core::search::now();
+        match tokio::task::spawn_blocking(move || edgewit_core::ism::run::run_all(&engine, now_ms))
+            .await
+        {
+            Ok(failures) => {
+                for failure in failures {
+                    tracing::warn!("ISM: {failure}");
                 }
             }
             Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),

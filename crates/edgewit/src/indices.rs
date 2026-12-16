@@ -64,7 +64,7 @@ pub async fn create(
 ///
 /// Those of [`Engine::new_index`] and [`Catalog::create`].
 pub(crate) fn create_index(engine: &Engine, name: &str, body: &[u8]) -> Result<(), IndexError> {
-    engine.catalog().create(engine.new_index(name, body)?)
+    engine.create_index(&engine.new_index(name, body)?)
 }
 
 /// Handles `GET /{index}`.
