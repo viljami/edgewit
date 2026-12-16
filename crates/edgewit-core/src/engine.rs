@@ -277,6 +277,50 @@ impl Engine {
         expired
     }
 
+    /// A new index `name` as a create body defines it, with the matching index template under it (T-149). Creates
+    /// nothing yet.
+    ///
+    /// # Errors
+    ///
+    /// The create body's errors, or `i_o_exception`.
+    pub fn new_index(&self, name: &str, body: &[u8]) -> Result<IndexMeta, IndexError> {
+        let merged = match self.templates.matching(name)? {
+            Some(template) => crate::template::merge(&template, body),
+            None => body.to_vec(),
+        };
+        let crate::create_body::CreateBody {
+            settings,
+            mappings,
+            aliases,
+        } = crate::create_body::CreateBody::parse(&merged)?;
+        Ok(IndexMeta {
+            settings,
+            mappings,
+            aliases,
+            ..IndexMeta::new(name)?
+        })
+    }
+
+    /// Index `name`'s creation date (epoch milliseconds), its searchable document count and its size on disk in
+    /// bytes, for rollover conditions and ISM transitions.
+    ///
+    /// # Errors
+    ///
+    /// `index_not_found_exception`, or `i_o_exception` when its shard cannot be opened.
+    pub fn stats_of(&self, name: &str) -> Result<(u64, u64, u64), IndexError> {
+        let meta = self
+            .catalog
+            .get(name)
+            .ok_or_else(|| IndexError::not_found(name))?;
+        let shard = self.open_shard(&meta)?;
+        let docs = shard.searcher().num_docs();
+        Ok((
+            meta.creation_date,
+            docs,
+            dir_size(&self.indices_dir.join(&meta.uuid)),
+        ))
+    }
+
     /// The index templates (T-149).
     #[must_use]
     pub fn templates(&self) -> &crate::template::Templates {
@@ -393,6 +437,20 @@ impl Engine {
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
+}
+
+/// The bytes of every file under `dir`; what cannot be read counts as nothing.
+fn dir_size(dir: &Path) -> u64 {
+    fs::read_dir(dir).map_or(0, |entries| {
+        entries
+            .filter_map(Result::ok)
+            .map(|entry| match entry.metadata() {
+                Ok(meta) if meta.is_dir() => dir_size(&entry.path()),
+                Ok(meta) => meta.len(),
+                Err(_) => 0,
+            })
+            .sum()
+    })
 }
 
 #[cfg(test)]
