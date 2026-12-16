@@ -5,6 +5,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub mod aggs;
 pub mod analysis;
+pub mod atomic_file;
 pub mod bulk;
 pub mod catalog;
 pub mod create_body;
@@ -21,6 +22,7 @@ pub mod json_tree;
 pub mod mapping;
 pub mod name;
 pub mod render;
+pub mod rollup;
 pub mod search;
 pub mod settings;
 pub mod shard;

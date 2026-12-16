@@ -2,8 +2,7 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs::{self, File},
-    io::{self, Write},
+    fs, io,
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard},
     time::{SystemTime, UNIX_EPOCH},
@@ -12,10 +11,9 @@ use std::{
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 
-use crate::{error::IndexError, mapping::Mappings, settings::IndexSettings};
+use crate::{atomic_file, error::IndexError, mapping::Mappings, settings::IndexSettings};
 
 const CATALOG_FILE: &str = "catalog.json";
-const CATALOG_TMP: &str = "catalog.json.tmp";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IndexMeta {
@@ -311,18 +309,12 @@ fn load(path: &Path) -> io::Result<Indices> {
         .collect())
 }
 
-/// Write tmp, fsync it, rename over `catalog.json`, fsync `dir`: a crash leaves the old or the new file, and the
-/// rename itself is durable only once the directory is synced.
+/// Replaces `catalog.json` atomically and durably ([`atomic_file::write`]).
 fn commit(dir: &Path, indices: &Indices) -> io::Result<()> {
     let file = CatalogFile {
         indices: indices.values().cloned().collect(),
     };
-    let tmp = dir.join(CATALOG_TMP);
-    let mut out = File::create(&tmp)?;
-    out.write_all(&serde_json::to_vec(&file)?)?;
-    out.sync_all()?;
-    fs::rename(&tmp, dir.join(CATALOG_FILE))?;
-    File::open(dir)?.sync_all()
+    atomic_file::write(dir, CATALOG_FILE, &serde_json::to_vec(&file)?)
 }
 
 #[cfg(test)]

@@ -33,6 +33,8 @@ pub enum ErrorKind {
     AggregationInitializationException,
     /// A number parameter given as a string that is not one: Java's `NumberFormatException`.
     NumberFormatException,
+    /// A missing rollup job, as the index-management plugin reports it (404, ADR 0013).
+    StatusException,
     /// The catalog could not be committed to disk; OpenSearch reports `java.io.IOException` as `i_o_exception`.
     IoException,
 }
@@ -57,6 +59,7 @@ impl ErrorKind {
             Self::JsonParseException => "json_parse_exception",
             Self::ClusterBlockException => "cluster_block_exception",
             Self::IoException => "i_o_exception",
+            Self::StatusException => "status_exception",
             Self::NumberFormatException => "number_format_exception",
             Self::ParsingException => "parsing_exception",
             Self::QueryShardException => "query_shard_exception",

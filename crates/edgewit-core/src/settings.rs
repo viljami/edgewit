@@ -34,6 +34,9 @@ pub struct IndexSettings {
     /// `index.timestamp_field`: the top-level date field that gives a document's age; `@timestamp` when unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timestamp_field: Option<String>,
+    /// Set by Edgewit on a rollup job's target index (ADR 0013), shown as `plugins.rollup_index`; no client sets it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rollup_index: bool,
 }
 
 /// OpenSearch's default: one replica, no `refresh_interval` shown.
@@ -44,6 +47,7 @@ impl Default for IndexSettings {
             refresh_interval: None,
             retention_days: None,
             timestamp_field: None,
+            rollup_index: false,
         }
     }
 }
