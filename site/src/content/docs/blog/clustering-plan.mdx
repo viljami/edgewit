@@ -7,6 +7,14 @@ tags: [roadmap, clustering]
 excerpt: Edgewit is a single node today. Clustering is on the roadmap, and before we build it we want to know which kind of cluster you would actually run.
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="note" title="Update">
+The first step below has landed: indices can now have several shards, routed as OpenSearch routes them, and the
+cluster and node APIs answer as on a one-node OpenSearch. See
+[where compatibility stands](../compatibility-status/). The rest of the plan, and the question, still stand.
+</Aside>
+
 Edgewit runs as one node with one shard per index. For an edge device or a small service that is the point: nothing
 to coordinate, nothing to split-brain. But "can it scale out?" is the first question many people ask, so clustering
 is on the roadmap. This post is the plan, and a request: tell us which shape you need before we build one.
