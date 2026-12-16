@@ -272,3 +272,30 @@ fn line_column_counts_lines_and_chars(
 ) {
     assert_eq!(line_column(text, offset), expected);
 }
+
+#[test]
+fn retention_check_interval_defaults_to_an_hour_and_reads_the_environment() {
+    let config = load_env(&[("EDGEWIT_DATA_DIR", "/tmp/x")]).expect("defaults");
+    assert_eq!(config.retention.check_interval_secs, 3600);
+    let config = load_env(&[
+        ("EDGEWIT_DATA_DIR", "/tmp/x"),
+        ("EDGEWIT_RETENTION__CHECK_INTERVAL_SECS", "1"),
+    ])
+    .expect("one second");
+    assert_eq!(config.retention.check_interval_secs, 1);
+}
+
+#[rstest]
+#[case("0")]
+#[case("soon")]
+fn retention_check_interval_is_at_least_one_second(#[case] value: &str) {
+    let err = load_env(&[
+        ("EDGEWIT_DATA_DIR", "/tmp/x"),
+        ("EDGEWIT_RETENTION__CHECK_INTERVAL_SECS", value),
+    ])
+    .expect_err("refused interval");
+    assert_mentions(
+        &err.to_string(),
+        &["EDGEWIT_RETENTION__CHECK_INTERVAL_SECS", value],
+    );
+}

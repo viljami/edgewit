@@ -116,3 +116,12 @@ fn illegal_mapping_argument_is_the_wrapped_root_cause() {
     assert_eq!(err.reason, reason);
     assert_eq!(err.root_cause, None);
 }
+
+#[test]
+fn retention_needs_its_timestamp_field_in_the_same_body() {
+    let body = r#"{"settings":{"index.data.retention":"7"},"mappings":{"properties":{"@timestamp":{"type":"date"}}}}"#;
+    assert_eq!(parsed(body).retention_days, Some(7));
+    let body = r#"{"settings":{"index.data.retention":"7"},"mappings":{"properties":{"t":{"type":"date"}}}}"#;
+    let err = CreateBody::parse(body.as_bytes()).expect_err("refused body");
+    assert_eq!(err.kind, ErrorKind::IllegalArgumentException);
+}

@@ -31,6 +31,7 @@ mod node;
 mod openapi;
 mod params;
 mod raw_http_helper;
+mod retention;
 mod root;
 mod search;
 mod shutdown;
