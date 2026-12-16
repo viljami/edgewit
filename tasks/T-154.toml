@@ -1,0 +1,34 @@
+# Milestone 8 of the Ruuvi Home Lite findings work: a metrics endpoint (row 8).
+
+id = "T-154"
+issue = 154
+title = "Index statistics (_stats)"
+kind = "feature"
+parent = ""
+depends_on = []
+source = "#154"
+spec_refs = ["spec §5 API table: _stats", "spec §5 Index statistics"]
+opensearch_refs = ["https://docs.opensearch.org/3.10/api-reference/index-apis/stats/"]
+
+goal = """
+A client reads document counts, disk size and indexing and search counters per index from Edgewit, OpenSearch's way,
+instead of keeping its own ingest counters.
+"""
+
+interfaces = [
+  "edgewit-core `index_stats::{metrics, stats}`; `shard::counters::{Counters, Snapshot}` (`Shard::counters`).",
+  "crates/edgewit `stats::{all, all_metric, index, index_metric}`.",
+]
+
+out_of_scope = ["Node stats (`_nodes/stats`).", "Prometheus exposition.", "Metrics other than docs, store, indexing, search, refresh."]
+
+[[acceptance]]
+id = "AC1"
+given = "an index with three documents written and one search"
+when = "_stats/docs,store, _stats, /_stats/docs, an unknown metric, a missing index"
+then = "the oracle's shape and counts; 400 unrecognized metric; 404"
+check = "cargo test -p edgewit-e2e --test compat stats_report_   # with make e2e AND make oracle"
+
+[budget]
+max_builder_iterations = 2
+max_files_changed = 10
