@@ -93,6 +93,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 - **Index settings after creation** (OpenSearch's `GET`/`PUT /{index}/_settings`): `GET` shows each index's settings as `GET /{index}` does. `PUT` takes settings in the same forms as the create body, optionally wrapped in `settings`; `number_of_replicas`, `refresh_interval` and `data.retention` may change, and `null` resets a setting to its default. `number_of_shards` and `timestamp_field` are fixed at creation (OpenSearch's "Can't update non dynamic settings …" 400). An empty body is `parse_exception`; a body without settings is `action_request_validation_exception` ("no settings to update"). A change applies to every resolved index in one catalog commit, or to none.
 - **Multi-target index paths** follow OpenSearch: `{index}` in `GET`, `HEAD` and `DELETE /{index}`, `GET`/`PUT /{index}/_mapping`, `GET`/`PUT /{index}/_settings` and `GET /_cat/indices/{index}` takes a comma list, `*` wildcards and `_all`. A missing concrete name returns 404 `index_not_found_exception` (and nothing is changed); a wildcard that matches nothing is not an error. Wildcard and `_all` deletes are allowed, as with OpenSearch's default `action.destructive_requires_name: false`.
 - **Aliases (ADR 0014):** an alias names one or more indices, with an optional `filter` (a query) and `is_write_index`. Aliases come from the create body's `aliases`, `POST /_aliases` (`add`, `remove`, `remove_index`, applied in one catalog commit or not at all) and `PUT|POST|DELETE /{index}/_alias/{name}`. Every multi-target `{index}` above, `_search`, `_count` and `_refresh` resolve an alias to its indices; a search through a filtered alias sees only what its filter matches. Writes go to the alias's write index, or its only index; single-document reads need an alias with one index. Names, collisions with index names, two write indices and `DELETE /{alias}` answer with the 3.10.1 oracle's errors. **Documented divergence:** alias routing and `is_hidden` are refused with 400.
+- **Index templates (T-149):** composable templates (`PUT|POST|GET|HEAD|DELETE /_index_template/{name}`, `GET /_index_template`) with `index_patterns`, `template` (`settings`, `mappings`, `aliases`), `priority`, `version` and `_meta`. When an index is created through the API, the matching template with the highest priority gives it settings, mappings and aliases; the create body's own win (settings key by key, mappings merged field by field, aliases joined). Two templates with the same priority and overlapping patterns, `?create=true` on an existing name, missing templates, bad names and patterns answer with the oracle's errors. Templates live in `<data_dir>/templates.json`, replaced atomically. **Documented divergences:** component templates (`composed_of`) and data streams are not supported; a template's `template` must be a create body Edgewit accepts (one shard, …); `_simulate_index` is not implemented. Templates do not create indices: writing to a missing index is still 404 (Q13).
 - **Index metadata is durable like documents (D2):** an acknowledged create, delete or mapping change survives `kill -9` and power loss, and an interrupted one never leaves a partly created index behind.
 
 ## 5. API (OpenSearch subset, v1)
@@ -115,6 +116,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 | `GET\|POST /{index}/_search` | Search (below) |
 | `GET\|POST /{index}/_count` | Count |
 | `POST /{index}/_refresh` | Refresh |
+| `PUT\|POST\|GET\|HEAD\|DELETE /_index_template/{name}` · `GET /_index_template` | Index templates (§4) |
 | `POST /_aliases` · `PUT\|POST\|DELETE /{index}/_alias/{name}` · `GET /_alias[/{name}]` · `GET /{index}/_alias[/{name}]` · `HEAD /_alias/{name}` | Aliases (§4) |
 | `PUT\|GET\|DELETE /_plugins/_rollup/jobs/{id}` · `GET /_plugins/_rollup/jobs` | Create, get, delete and list index rollup jobs (below) |
 | `POST /_plugins/_rollup/jobs/{id}/_start\|_stop` · `GET /_plugins/_rollup/jobs/{ids}/_explain` | Start, stop and explain rollup jobs |
@@ -260,7 +262,7 @@ Rule: **make it work first.** No optimization work before M9, unless a gate fail
 ## 10. Later (each needs its own spec section)
 
 - Plugin system. Candidate extension points: analyzers/tokenizers, ingest transforms, auth providers. The mechanism gets decided in an ADR.
-- `dynamic: true`, index templates, ILM-like rollover, snapshots, `_msearch`, a metrics endpoint.
+- `dynamic: true`, component templates, ILM-like rollover, snapshots, `_msearch`, a metrics endpoint.
 - **Review (v2):** the bundled JS/CSS of `GET /_edgewit/docs` grows the image. Remove it, or replace it with a link to hosted API docs.
 
 ## Answered
