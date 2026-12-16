@@ -29,6 +29,9 @@ pub fn index(meta: &IndexMeta) -> Value {
     if meta.settings.rollup_index {
         settings["plugins"] = json!({ "rollup_index": "true" });
     }
+    if let Some(alias) = &meta.settings.rollover_alias {
+        settings["plugins"] = json!({ "index_state_management": { "rollover_alias": alias } });
+    }
     if let Some(field) = &meta.settings.timestamp_field {
         settings["timestamp_field"] = field.as_str().into();
     }

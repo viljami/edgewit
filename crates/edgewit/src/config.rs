@@ -22,6 +22,7 @@ const KEYS: &[&str] = &[
     "auth.token_file",
     "auth.basic_username",
     "retention.check_interval_secs",
+    "ism.job_interval_secs",
 ];
 
 /// tantivy's minimum writer memory budget.
@@ -45,6 +46,24 @@ pub struct Config {
     pub auth: Auth,
     #[serde(default)]
     pub retention: Retention,
+    #[serde(default)]
+    pub ism: Ism,
+}
+
+/// `ism.*` (ADR 0016).
+#[derive(Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Ism {
+    /// How often managed indices take their next policy step, in seconds; OpenSearch's `job_interval` is 5 minutes.
+    pub job_interval_secs: u64,
+}
+
+impl Default for Ism {
+    fn default() -> Self {
+        Self {
+            job_interval_secs: 300,
+        }
+    }
 }
 
 /// `retention.*` (ADR 0012).
@@ -173,13 +192,16 @@ pub fn load(
             format!("must be at least {MIN_WRITER_MEMORY_MB}"),
         ));
     }
-    if config.retention.check_interval_secs == 0 {
-        return Err(invalid(
-            &table,
-            &sources,
+    for (key, value) in [
+        (
             "retention.check_interval_secs",
-            "must be at least 1",
-        ));
+            config.retention.check_interval_secs,
+        ),
+        ("ism.job_interval_secs", config.ism.job_interval_secs),
+    ] {
+        if value == 0 {
+            return Err(invalid(&table, &sources, key, "must be at least 1"));
+        }
     }
     Ok(config)
 }

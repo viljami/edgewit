@@ -264,7 +264,14 @@ pub fn run(
     crate::name::validate(&outcome.new_index)?;
     let body = serde_json::to_vec(&request.create_body).map_err(std::io::Error::other)?;
     let new_meta = engine.new_index(&outcome.new_index, &body)?;
-    switch(engine, target, &outcome.old_index, new_meta)?;
+    switch(engine, target, &outcome.old_index, new_meta.clone())?;
+    if let Err(err) = engine.ism().on_created(&new_meta) {
+        tracing::warn!(
+            "index [{}]: no ISM policy attached: {}",
+            new_meta.name,
+            err.reason
+        );
+    }
     outcome.rolled_over = true;
     Ok(outcome)
 }

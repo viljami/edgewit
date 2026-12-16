@@ -36,6 +36,7 @@ pub struct Engine {
     recovered: AtomicBool,
     rollups: Jobs,
     templates: crate::template::Templates,
+    ism: crate::ism::store::Store,
 }
 
 impl Engine {
@@ -51,6 +52,7 @@ impl Engine {
             recovered: AtomicBool::new(false),
             rollups: Jobs::new(data_dir),
             templates: crate::template::Templates::new(data_dir),
+            ism: crate::ism::store::Store::new(data_dir),
         }
     }
 
@@ -319,6 +321,29 @@ impl Engine {
             docs,
             dir_size(&self.indices_dir.join(&meta.uuid)),
         ))
+    }
+
+    /// The ISM policies and managed indices (T-151).
+    #[must_use]
+    pub fn ism(&self) -> &crate::ism::store::Store {
+        &self.ism
+    }
+
+    /// Creates `meta` and puts it under the ISM policy whose `ism_template` matches it (T-151).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Catalog::create`]; a failure to attach a policy is not one, the index exists by then.
+    pub fn create_index(&self, meta: &IndexMeta) -> Result<(), IndexError> {
+        self.catalog.create(meta.clone())?;
+        if let Err(err) = self.ism.on_created(meta) {
+            tracing::warn!(
+                "index [{}]: no ISM policy attached: {}",
+                meta.name,
+                err.reason
+            );
+        }
+        Ok(())
     }
 
     /// The index templates (T-149).

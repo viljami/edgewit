@@ -11,6 +11,7 @@ pub mod error;
 pub mod health;
 pub mod indices;
 pub mod info;
+pub mod ism;
 pub mod limits;
 pub mod logging;
 pub mod mappings;
@@ -195,6 +196,15 @@ fn alias_and_plugin_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<App
         .routes(documented(&[Method::POST], routes!(rollups::start)))
         .routes(documented(&[Method::POST], routes!(rollups::stop)))
         .routes(documented(&[Method::GET], routes!(rollups::explain)))
+        .routes(documented(&[Method::GET], routes!(ism::list_policies)))
+        .routes(documented(
+            &[Method::GET, Method::PUT, Method::DELETE],
+            routes!(ism::get_policy, ism::put_policy, ism::delete_policy),
+        ))
+        .routes(documented(&[Method::POST], routes!(ism::add)))
+        .routes(documented(&[Method::POST], routes!(ism::remove)))
+        .routes(documented(&[Method::GET], routes!(ism::explain_all)))
+        .routes(documented(&[Method::GET], routes!(ism::explain)))
 }
 
 /// A documented route that answers any method but `allowed` with the structured 405.

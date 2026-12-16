@@ -17,6 +17,8 @@ const REFRESH_INTERVAL: &str = "index.refresh_interval";
 /// Amazon OpenSearch Serverless's retention and timestamp settings (ADR 0012).
 const RETENTION: &str = "index.data.retention";
 const TIMESTAMP_FIELD: &str = "index.timestamp_field";
+/// The alias the ISM rollover action rolls over (ADR 0016).
+const ROLLOVER_ALIAS: &str = "index.plugins.index_state_management.rollover_alias";
 const DEFAULT_TIMESTAMP_FIELD: &str = "@timestamp";
 const MAX_RETENTION_DAYS: u16 = 3650;
 
@@ -37,6 +39,9 @@ pub struct IndexSettings {
     /// Set by Edgewit on a rollup job's target index (ADR 0013), shown as `plugins.rollup_index`; no client sets it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub rollup_index: bool,
+    /// `plugins.index_state_management.rollover_alias`: the alias an ISM rollover action rolls over (ADR 0016).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rollover_alias: Option<String>,
 }
 
 /// OpenSearch's default: one replica, no `refresh_interval` shown.
@@ -48,6 +53,7 @@ impl Default for IndexSettings {
             retention_days: None,
             timestamp_field: None,
             rollup_index: false,
+            rollover_alias: None,
         }
     }
 }
@@ -183,6 +189,7 @@ impl IndexSettings {
             (REFRESH_INTERVAL, value) => self.refresh_interval = value.map(str::to_owned),
             (RETENTION, value) => self.retention_days = value.map(retention_days).transpose()?,
             (TIMESTAMP_FIELD, value) => self.timestamp_field = value.map(str::to_owned),
+            (ROLLOVER_ALIAS, value) => self.rollover_alias = value.map(str::to_owned),
             _ => return Err(unknown(key)),
         }
         Ok(())

@@ -16,7 +16,7 @@ use serde_json::{Map, Value, json};
 use crate::{error::OpenSearchError, indices::blocking, params, render};
 
 /// Checks the parameters, runs `call` off the runtime threads and renders its answer.
-async fn answer(
+pub(crate) async fn answer(
     uri: &Uri,
     query: &[(String, String)],
     allowed: &[&str],
