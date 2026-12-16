@@ -26,6 +26,9 @@ pub fn index(meta: &IndexMeta) -> Value {
     if let Some(days) = meta.settings.retention_days {
         settings["data"] = json!({ "retention": days.to_string() });
     }
+    if meta.settings.rollup_index {
+        settings["plugins"] = json!({ "rollup_index": "true" });
+    }
     if let Some(field) = &meta.settings.timestamp_field {
         settings["timestamp_field"] = field.as_str().into();
     }

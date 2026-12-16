@@ -168,9 +168,9 @@ struct Detail {
 impl From<IndexError> for OpenSearchError {
     fn from(error: IndexError) -> Self {
         let status = match error.kind {
-            ErrorKind::IndexNotFoundException | ErrorKind::DocumentMissingException => {
-                StatusCode::NOT_FOUND
-            }
+            ErrorKind::IndexNotFoundException
+            | ErrorKind::DocumentMissingException
+            | ErrorKind::StatusException => StatusCode::NOT_FOUND,
             ErrorKind::IoException
             | ErrorKind::AggregationExecutionException
             | ErrorKind::AggregationInitializationException => StatusCode::INTERNAL_SERVER_ERROR,

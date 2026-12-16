@@ -16,6 +16,7 @@ pub mod openapi;
 pub mod params;
 pub mod refresh;
 pub mod render;
+pub mod rollups;
 pub mod search;
 mod serve;
 pub mod settings;
@@ -81,6 +82,14 @@ fn documented_routes() -> OpenApiRouter<AppState> {
             &[Method::GET, Method::PUT],
             routes!(settings::get, settings::put),
         ))
+        .routes(documented(&[Method::GET], routes!(rollups::list)))
+        .routes(documented(
+            &[Method::GET, Method::PUT, Method::DELETE],
+            routes!(rollups::get, rollups::put, rollups::delete),
+        ))
+        .routes(documented(&[Method::POST], routes!(rollups::start)))
+        .routes(documented(&[Method::POST], routes!(rollups::stop)))
+        .routes(documented(&[Method::GET], routes!(rollups::explain)))
         .routes(documented(
             &[
                 Method::GET,

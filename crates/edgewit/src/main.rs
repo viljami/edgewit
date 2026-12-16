@@ -69,6 +69,7 @@ async fn main() -> ExitCode {
     let engine = Arc::new(Engine::new(catalog, &config.data_dir, writer_memory));
     tokio::spawn(recover(Arc::clone(&engine)));
     tokio::spawn(refresh_scheduler(Arc::clone(&engine)));
+    tokio::spawn(rollup_scheduler(Arc::clone(&engine)));
     tokio::spawn(retention_scheduler(
         Arc::clone(&engine),
         Duration::from_secs(config.retention.check_interval_secs),
@@ -157,6 +158,21 @@ async fn retention_scheduler(engine: Arc<Engine>, every: Duration) {
                 }
             }
             Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
+        }
+    }
+}
+
+/// Runs rollup jobs as their schedules come due (ADR 0013), checking every second.
+async fn rollup_scheduler(engine: Arc<Engine>) {
+    let mut tick = tokio::time::interval(Duration::from_secs(1));
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tick.tick().await;
+        let engine = Arc::clone(&engine);
+        let now_ms = edgewit_core::search::now();
+        if let Err(panicked) = tokio::task::spawn_blocking(move || engine.run_rollups(now_ms)).await
+        {
+            std::panic::resume_unwind(panicked.into_panic());
         }
     }
 }

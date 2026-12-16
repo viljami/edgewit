@@ -11,7 +11,11 @@ use axum::{
     http::{Method, Uri},
     response::Response,
 };
-use edgewit_core::{engine::Engine, search};
+use edgewit_core::{
+    engine::Engine,
+    rollup::{self, Job},
+    search,
+};
 use serde_json::{Map, Value, json};
 
 use crate::{
@@ -185,9 +189,24 @@ async fn run_search(engine: Arc<Engine>, request: Request) -> Result<Response, R
         search::request::search(body.as_ref(), from, size).map_err(OpenSearchError::from)?;
     let index = request.index;
     let hits_wanted = parsed.size;
+    let raw = request.body;
     let result = blocking(move || {
         let targets = engine.targets(&index)?;
-        search::search(&targets, &parsed)
+        // A rollup index is searched in its source's terms (ADR 0013).
+        let jobs: Vec<Job> = if targets.iter().any(|(meta, _)| meta.settings.rollup_index) {
+            engine
+                .rollups()
+                .list()?
+                .into_iter()
+                .map(|entry| entry.job)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        match rollup::search::job_of(&targets, &jobs)? {
+            Some(job) => rollup::search::search(&targets, &job, &raw, size),
+            None => search::search(&targets, &parsed),
+        }
     })
     .await?;
     let mut hits = Map::new();
