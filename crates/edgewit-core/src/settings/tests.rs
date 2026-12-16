@@ -96,3 +96,124 @@ fn retention_without_a_top_level_date_field_is_refused(#[case] properties: serde
     assert_eq!(err.kind, crate::error::ErrorKind::IllegalArgumentException);
     assert!(err.reason.contains("[@timestamp]"), "{}", err.reason);
 }
+
+fn update(body: &str) -> Result<super::Update, crate::error::IndexError> {
+    super::Update::from_body(body.as_bytes())
+}
+
+fn updated(
+    settings: &IndexSettings,
+    body: &str,
+) -> Result<IndexSettings, crate::error::IndexError> {
+    let mut settings = settings.clone();
+    let mappings = mappings(&serde_json::json!({"@timestamp": {"type": "date"}}));
+    settings.update(&update(body)?, "logs", "uuid1", &mappings)?;
+    Ok(settings)
+}
+
+#[rstest]
+#[case::nested(r#"{"index":{"refresh_interval":"5s"}}"#)]
+#[case::wrapped(r#"{"settings":{"refresh_interval":"5s"}}"#)]
+#[case::plain(r#"{"refresh_interval":"5s"}"#)]
+#[case::prefixed(r#"{"index.refresh_interval":"5s"}"#)]
+fn update_reads_every_form(#[case] body: &str) {
+    let settings = updated(&IndexSettings::default(), body).unwrap();
+    assert_eq!(settings.refresh_interval.as_deref(), Some("5s"));
+}
+
+#[test]
+fn update_changes_only_what_it_names_and_null_resets() {
+    let start = IndexSettings {
+        number_of_replicas: 0,
+        refresh_interval: Some("5s".to_owned()),
+        retention_days: Some(30),
+        timestamp_field: None,
+    };
+    let lowered = updated(&start, r#"{"index.data.retention":"7"}"#).unwrap();
+    assert_eq!(
+        lowered,
+        IndexSettings {
+            retention_days: Some(7),
+            ..start.clone()
+        }
+    );
+    let reset = updated(
+        &start,
+        r#"{"refresh_interval":null,"number_of_replicas":null,"data":{"retention":null}}"#,
+    )
+    .unwrap();
+    assert_eq!(reset, IndexSettings::default());
+}
+
+#[rstest]
+#[case(
+    "",
+    crate::error::ErrorKind::ParseException,
+    "request body is required"
+)]
+#[case(
+    "{}",
+    crate::error::ErrorKind::ActionRequestValidationException,
+    "Validation Failed: 1: no settings to update;"
+)]
+#[case(
+    r#"{"settings":{}}"#,
+    crate::error::ErrorKind::ActionRequestValidationException,
+    "Validation Failed: 1: no settings to update;"
+)]
+#[case(
+    "[1]",
+    crate::error::ErrorKind::ActionRequestValidationException,
+    "Validation Failed: 1: no settings to update;"
+)]
+#[case(
+    r#"{"x":1}"#,
+    crate::error::ErrorKind::SettingsException,
+    "unknown setting [index.x] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+)]
+#[case(
+    r#"{"number_of_replicas":-1}"#,
+    crate::error::ErrorKind::IllegalArgumentException,
+    "Failed to parse value [-1] for setting [index.number_of_replicas] must be >= 0"
+)]
+#[case(
+    r#"{"data.retention":"7d"}"#,
+    crate::error::ErrorKind::IllegalArgumentException,
+    "Data retention must be a valid integer representing days"
+)]
+fn update_bodies_opensearch_refuses(
+    #[case] body: &str,
+    #[case] kind: crate::error::ErrorKind,
+    #[case] reason: &str,
+) {
+    let err = update(body).unwrap_err();
+    assert_eq!((err.kind, err.reason.as_str()), (kind, reason));
+}
+
+#[rstest]
+#[case(r#"{"index.number_of_shards":2}"#, "index.number_of_shards")]
+#[case(r#"{"number_of_shards":1}"#, "index.number_of_shards")]
+#[case(r#"{"timestamp_field":"ts"}"#, "index.timestamp_field")]
+fn update_refuses_settings_fixed_at_creation(#[case] body: &str, #[case] key: &str) {
+    let err = updated(&IndexSettings::default(), body).unwrap_err();
+    assert_eq!(err.kind, crate::error::ErrorKind::IllegalArgumentException);
+    assert_eq!(
+        err.reason,
+        format!("Can't update non dynamic settings [[{key}]] for open indices [[logs/uuid1]]")
+    );
+}
+
+#[test]
+fn update_to_retention_needs_the_index_timestamp_field() {
+    let mut settings = IndexSettings::default();
+    let err = settings
+        .update(
+            &update(r#"{"data.retention":"7"}"#).unwrap(),
+            "logs",
+            "uuid1",
+            &mappings(&serde_json::json!({})),
+        )
+        .unwrap_err();
+    assert_eq!(err.kind, crate::error::ErrorKind::IllegalArgumentException);
+    assert!(err.reason.contains("[@timestamp]"), "{}", err.reason);
+}
