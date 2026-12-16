@@ -4,13 +4,8 @@ description: Parse log lines with Vector's VRL and send them to Edgewit through 
 date: 2026-12-15T10:00:00+02:00
 authors: edgewit
 tags: [example]
-draft: true
 excerpt: Vector reads a log file, parses each line with a few lines of VRL, and bulk-loads the result into Edgewit as if it were OpenSearch.
 ---
-
-{/* DRAFT: Vector 0.64 sends `_bulk?timeout=60s`, and Edgewit refuses the `timeout` parameter today (400
-illegal_argument_exception). With that parameter accepted, this example was tested end to end through a proxy that
-drops it. Publish (remove `draft: true`) once Edgewit accepts `timeout` on `_bulk`. */}
 
 [Vector](https://vector.dev/) is a fast, single-binary log and metrics shipper. Its `elasticsearch` sink talks to
 OpenSearch, so it talks to Edgewit: this example tails an application log, parses each line with

@@ -47,4 +47,3 @@ Before the first release:
 - Run a fresh benchmark with ingest (`edgewit-bench compare` without `--skip-ingest`), so memory and ingest numbers
   come from the released version, then `npm run bench`.
 - Turn on GitHub Discussions and private vulnerability reporting; the site links to both.
-- `blog/example-vector-logs.mdx` is a draft (not built) until Edgewit accepts the `timeout` parameter on `_bulk`.

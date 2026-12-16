@@ -7,11 +7,13 @@ What we build is in `docs/spec.md`.
 
 | Crate | Role |
 |---|---|
-| `edgewit-core` | Library: indices, durable writes, search. No HTTP. (Empty until M2.) |
+| `edgewit-core` | Library: indices, durable writes, search, aggregations. No HTTP. |
 | `edgewit` | Library + binary. The library exposes `app()`, the axum router, and `serve()`, the hyper-util accept loop; the binary loads config, starts logging and calls `serve(listener, app())`. |
 | `edgewit-e2e` | Tests only, against a running container (`EDGEWIT_URL`) or real OpenSearch (oracle). |
+| `edgewit-bench` | The memory and comparison benchmarks (`docs/benchmarks.md`). Never shipped. |
+| `edgewit-testkit-snapshot` | Test-only helper for the compat tests' snapshots. Never shipped. |
 
-## `crates/edgewit` modules (M1 target)
+## `crates/edgewit` foundation modules (M1)
 
 One module per file, 500 lines or fewer; unit tests in `src/<module>/tests.rs`.
 
@@ -29,7 +31,7 @@ One module per file, 500 lines or fewer; unit tests in `src/<module>/tests.rs`.
 | `logging` | tracing subscriber from `log.level` | T-006 |
 | `openapi` | utoipa document, `/_edgewit/openapi.json`, `/_edgewit/docs` | T-007 |
 
-## Index lifecycle (M2 target, ADR 0005)
+## Index lifecycle (M2, ADR 0005)
 
 `edgewit-core` modules (one per file, unit tests in sibling `tests.rs`):
 
@@ -120,6 +122,25 @@ dropped). `edgewit`'s `main` runs it every `retention.check_interval_secs`. `cra
 `main` ticks the scheduler every second; `search::run_search` sends searches on rollup targets through
 `rollup::search`, which rewrites the request and folds the answer back into the source's shape.
 
+## Aliases, templates and rollover (ADRs 0014, 0015)
+
+`edgewit-core::alias` keeps aliases on their indices in the catalog (`IndexMeta.aliases`), resolves them in index
+expressions and picks the write index; `template` holds composable index templates, applied when `PUT /{index}` or a
+rollover creates an index; `rollover` checks the conditions and creates the new index and moves the write alias in
+one `Catalog::transact`. `crates/edgewit` adds `aliases`, `templates` and `rollover`.
+
+## Index State Management (ADR 0016)
+
+`edgewit-core::ism` parses policies, keeps them and the managed indices in `<data_dir>/ism.json` and steps each
+managed index once per `ism.job_interval_secs`, with `rollover` and `delete` as the actions. `crates/edgewit::ism`
+serves `_plugins/_ism`.
+
+## More search and document APIs (ADR 0017)
+
+`edgewit-core::aggs::top_hits` and `search::collapse` run as searches per bucket or group; `delete_by_query` deletes
+the matches of a query; `index_stats` counts what `_stats` reports. `crates/edgewit` adds `msearch` (`_msearch`),
+`delete_by_query` and `stats`.
+
 ## Node and cluster APIs (ADR 0019)
 
 `crates/edgewit::node` is the node's identity (config names plus ids from `<data_dir>/node.json`) and holds the
@@ -158,4 +179,9 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0011](adr/0011-full-text-search.md) Full-text search: analyzers, text fields and BM25
 - [0012](adr/0012-data-retention.md) Data retention: `index.data.retention`, a sweep that drops whole segments
 - [0013](adr/0013-index-rollups.md) Index rollups: `_plugins/_rollup` jobs, run in-process, searched through a rewrite
+- [0014](adr/0014-aliases.md) Aliases live on their indices in the catalog
+- [0015](adr/0015-rollover.md) Rollover creates the new index and moves the write alias in one catalog commit
+- [0016](adr/0016-ism.md) ISM policies: a fixed-interval runner with rollover and delete actions
+- [0017](adr/0017-top-hits-and-collapse.md) `top_hits` and `collapse` as searches per group
+- [0018](adr/0018-rollup-target-retention.md) A rollup target's timestamp field is its `date_histogram` dimension
 - [0019](adr/0019-cluster-identity-and-shards.md) One node with OpenSearch's cluster identity, and indices of several shards
