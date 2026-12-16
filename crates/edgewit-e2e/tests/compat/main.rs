@@ -20,6 +20,7 @@ mod bulk;
 mod cat;
 mod create_body;
 mod delete;
+mod delete_by_query;
 mod document_checks;
 mod documents;
 mod encoded_names;
