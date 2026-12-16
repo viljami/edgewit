@@ -122,8 +122,12 @@ An **operation** is an index, create, update or delete of one document. An opera
 | `POST /_aliases` · `PUT\|POST\|DELETE /{index}/_alias/{name}` · `GET /_alias[/{name}]` · `GET /{index}/_alias[/{name}]` · `HEAD /_alias/{name}` | Aliases (§4) |
 | `PUT\|GET\|DELETE /_plugins/_rollup/jobs/{id}` · `GET /_plugins/_rollup/jobs` | Create, get, delete and list index rollup jobs (below) |
 | `POST /_plugins/_rollup/jobs/{id}/_start\|_stop` · `GET /_plugins/_rollup/jobs/{ids}/_explain` | Start, stop and explain rollup jobs |
+| `PUT\|GET\|DELETE /_plugins/_ism/policies/{id}` · `GET /_plugins/_ism/policies` | Create, replace, get, delete and list ISM policies (below) |
+| `POST /_plugins/_ism/add/{index}\|remove/{index}` · `GET /_plugins/_ism/explain[/{index}]` | Put indices under a policy, take them out, explain where they are |
 
 **Delete by query (T-148):** the body's `query` (required) and `max_docs` are read like a `_search` body; each match is deleted as one document delete, so it is in the WAL and acknowledged like `DELETE /{index}/_doc/{id}` (D1). It sees what the last refresh made searchable, as in OpenSearch; `?refresh=true` refreshes afterwards. `{index}` may name aliases, whose filters apply. `conflicts=proceed` counts documents already gone as `version_conflicts`; otherwise the first one stops the request with 409. `slices`, `scroll_size` and `requests_per_second` are accepted and change nothing. **Documented divergence:** `wait_for_completion=false` is refused with 400 (Edgewit has no tasks API).
+
+**Index State Management (T-151, ADR 0016):** policies are parsed, refused and rendered as the 3.10.1 index-management plugin does, kept in `ism.json` with the same `_seq_no`/`_version` bookkeeping (`if_seq_no` replaces one). `add`, `remove` and `explain` take index expressions; a policy's `ism_template` puts each index created after it (by `PUT /{index}` or a rollover) under the matching policy with the highest priority. Every `ism.job_interval_secs` (§6) each managed index takes one step: initialize, run the state's next action, check its transitions in order, enter the chosen state. Actions: `rollover` (of the index's `plugins.index_state_management.rollover_alias`, an index setting Edgewit stores, with `min_size`, `min_primary_shard_size`, `min_doc_count`, `min_index_age`) and `delete`. Transition conditions: `min_index_age`, `min_doc_count`, `min_size`, `min_rollover_age`. A failed action is retried on the next runs up to its `retry.count`. **Documented divergences:** the other actions and the `cron` condition are refused with 400; the managed index keeps the policy it was initialized with until it is removed and added again (no change-policy API); `explain` messages beyond the ones the 3.10.1 oracle shows are Edgewit's.
 
 **About partial updates:** OpenSearch has no `PATCH` method. Partial updates go through `POST /{index}/_update/{id}`, so Edgewit does the same.
 
@@ -178,6 +182,7 @@ When auth is enabled (M7), these endpoints need a token like every other endpoin
   | `auth.token_file` | unset |
   | `auth.basic_username` | `edgewit` |
   | `retention.check_interval_secs` | `3600`; minimum `1`. How often indices with `index.data.retention` are swept (ADR 0012) |
+  | `ism.job_interval_secs` | `300`; minimum `1`. How often each index an ISM policy manages takes its next step (ADR 0016; OpenSearch's `job_interval` is 5 minutes) |
 
 - Environment variables: `EDGEWIT_` + the key in upper case, with `__` for each nesting level (`EDGEWIT_BIND`, `EDGEWIT_LOG__LEVEL`, `EDGEWIT_LIMITS__MAX_BODY_BYTES`). `EDGEWIT_CONFIG` and `EDGEWIT_AUTH_TOKEN` are also recognized.
 - **Fail fast.** Startup exits with code 1 and an error that names the offending key, variable, value or path when:

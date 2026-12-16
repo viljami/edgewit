@@ -1,0 +1,58 @@
+# Milestone 5 of the Ruuvi Home Lite findings work: Index State Management (row 1).
+
+id = "T-151"
+issue = 151
+title = "ISM policies (_plugins/_ism) with rollover and delete actions"
+kind = "feature"
+parent = ""
+depends_on = ["T-150"]
+source = "#151"
+spec_refs = ["spec §5 ISM", "spec §6 ism.job_interval_secs", "ADR 0016"]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/im-plugin/ism/api/",
+  "https://docs.opensearch.org/3.10/im-plugin/ism/policies/",
+]
+
+goal = """
+A client stores an ISM policy once, and Edgewit rolls the write index over and deletes old indices on its own, instead
+of the client running a retention job.
+"""
+
+interfaces = [
+  "edgewit-core `ism::{Policy, parse}`, `ism::store::Store`, `ism::indices::{add, remove, explain}`, `ism::run::run_all`; `Engine::{ism, create_index}`; the `plugins.index_state_management.rollover_alias` index setting.",
+  "crates/edgewit `ism::{put_policy, get_policy, list_policies, delete_policy, add, remove, explain, explain_all}`; config `ism.job_interval_secs`.",
+]
+
+out_of_scope = ["Actions other than rollover and delete.", "The cron transition condition.", "Change-policy and retry APIs."]
+
+[[acceptance]]
+id = "AC1"
+given = "a policy with a rollover and a delete state"
+when = "it is created, read, listed, replaced without and with if_seq_no, deleted, and read again"
+then = "the oracle's answers, 409 conflicts, and 404 status_exception"
+check = "cargo test -p edgewit-e2e --test compat ism_policies_are_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC2"
+given = "policies with errors, and two ism_templates of one priority over the same pattern"
+when = "they are stored"
+then = "400 with the plugin's type and reason"
+check = "cargo test -p edgewit-e2e --test compat ism_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC3"
+given = "an index, and a policy with an ism_template"
+when = "add, add again, add a missing index or policy, explain, remove, remove again; create a matching index"
+then = "the oracle's answers; the matching new index is under the policy"
+check = "cargo test -p edgewit-e2e --test compat ism_add_remove_and_explain_manage_indices ism_template_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC4"
+given = "Edgewit stepping every second, a template with rollover_alias, and logs-000001 under a rollover-then-delete policy"
+when = "a document is written"
+then = "logs-000002 becomes the write index under the policy and logs-000001 is deleted"
+check = "cargo test -p edgewit-e2e --test edgewit ism_policy_rolls_over_and_then_deletes_the_old_index   # with make e2e"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 25
