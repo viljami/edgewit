@@ -17,8 +17,9 @@ Anything that talks to OpenSearch over its REST API can talk to Edgewit, as long
   an [index definition file](../index-definitions/).
 - **Explicit mappings.** Map every field a shipper sends, or create the index with `"dynamic": false` to keep
   unmapped fields in `_source` without indexing them.
-- **No templates or ingest pipelines.** Turn off a shipper's "manage templates" or "ILM" options; transform documents
-  in the shipper instead.
+- **Composable templates and ISM only.** Edgewit has composable index templates (`_index_template`) and Index State
+  Management (`_plugins/_ism`), but no legacy `_template`, component templates, ILM or ingest pipelines. Turn off a
+  shipper's options that manage those; transform documents in the shipper instead.
 
 ## Tested with
 
@@ -26,7 +27,7 @@ Anything that talks to OpenSearch over its REST API can talk to Edgewit, as long
 |---|---|---|
 | `curl` | Works | [Quick start](../../getting-started/quick-start/) |
 | `opensearch-py` 3.2 | Works unchanged | [Search from Python](../../blog/example-python-client/) |
-| Vector 0.64 (`elasticsearch` sink) | Not yet: Vector adds `?timeout=60s` to `_bulk`, which Edgewit refuses today. A fix is planned | |
+| Vector 0.64 (`elasticsearch` sink) | Works | [Ship logs with Vector](../../blog/example-vector-logs/) |
 
 Edgewit refuses query parameters it does not implement, so a tool that always sends an extra parameter fails until
 Edgewit accepts it. Other tools (Fluent Bit, Logstash, Data Prepper, Grafana's OpenSearch data source, OpenSearch Dashboards) should work

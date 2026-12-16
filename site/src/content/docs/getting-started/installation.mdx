@@ -96,4 +96,6 @@ curl -s localhost:9200/_cluster/health
 ```
 
 `status` is `red` while recovery replays the write-ahead log after a start, and `green` once it is done. Document APIs
-answer `503` until then.
+answer `503` until then. An index with `number_of_replicas` above 0 (OpenSearch's default is 1) makes it `yellow`, as
+on a one-node OpenSearch: Edgewit is one node, so replicas stay unassigned. Create indices with
+`"number_of_replicas": 0` for `green`.
