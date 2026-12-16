@@ -33,7 +33,11 @@ pub fn index(meta: &IndexMeta) -> Value {
         settings["timestamp_field"] = field.as_str().into();
     }
     json!({
-        "aliases": {},
+        "aliases": meta
+            .aliases
+            .iter()
+            .map(|(name, alias)| (name.clone(), alias.render()))
+            .collect::<serde_json::Map<_, _>>(),
         "mappings": meta.mappings.render(),
         "settings": { "index": settings }
     })

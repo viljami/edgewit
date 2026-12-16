@@ -116,12 +116,17 @@ pub fn apply(
 }
 
 fn apply_one(catalog: &Catalog, definition: &Definition) -> Result<Applied, IndexError> {
-    let CreateBody { settings, mappings } = &definition.body;
+    let CreateBody {
+        settings,
+        mappings,
+        aliases,
+    } = &definition.body;
     let name = definition.name.clone();
     let Some(existing) = catalog.get(&name) else {
         catalog.create(IndexMeta {
             settings: settings.clone(),
             mappings: mappings.clone(),
+            aliases: aliases.clone(),
             ..IndexMeta::new(&name).map_err(IndexError::from)?
         })?;
         return Ok(Applied {

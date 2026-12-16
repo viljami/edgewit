@@ -185,13 +185,14 @@ async fn run_search(engine: Arc<Engine>, request: Request) -> Result<Response, R
     let size = number(&request.query, "size")?;
     let started = Instant::now();
     let body = search::request::body(&request.body).map_err(OpenSearchError::from)?;
-    let parsed =
+    let mut parsed =
         search::request::search(body.as_ref(), from, size).map_err(OpenSearchError::from)?;
     let index = request.index;
     let hits_wanted = parsed.size;
     let raw = request.body;
     let result = blocking(move || {
-        let targets = engine.targets(&index)?;
+        let (targets, filters) = engine.search_targets(&index)?;
+        parsed.filters = filters;
         // A rollup index is searched in its source's terms (ADR 0013).
         let jobs: Vec<Job> = if targets.iter().any(|(meta, _)| meta.settings.rollup_index) {
             engine
@@ -243,8 +244,11 @@ async fn run_count(engine: Arc<Engine>, request: Request) -> Result<Response, Re
     let query = search::request::count(body.as_ref()).map_err(OpenSearchError::from)?;
     let index = request.index;
     let (count, targets) = blocking(move || {
-        let targets = engine.targets(&index)?;
-        Ok((search::count(&targets, &query)?, targets.len()))
+        let (targets, filters) = engine.search_targets(&index)?;
+        Ok((
+            search::count_filtered(&targets, &query, &filters)?,
+            targets.len(),
+        ))
     })
     .await?;
     Ok(render::json(

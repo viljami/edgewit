@@ -1,0 +1,349 @@
+//! Index aliases (T-147): a name that points to one or more indices, with an optional filter and write index. Aliases
+//! live on their indices in the catalog, so a change commits with them (ADR 0005).
+//! <https://docs.opensearch.org/3.10/api-reference/index-apis/alias/>
+//! <https://docs.opensearch.org/3.10/api-reference/index-apis/update-alias/>
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
+
+pub use self::actions::{Action, parse_actions};
+
+pub mod actions;
+
+use crate::{
+    catalog::{IndexMeta, glob_matches},
+    error::{ErrorKind, IndexError},
+    json_tree,
+    search::query::{self, Bool, Query},
+};
+
+/// An alias as one index has it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Alias {
+    /// A query: searches through the alias see only the documents it matches.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filter: Option<Value>,
+    /// `Some(true)`: writes through the alias go to this index.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_write_index: Option<bool>,
+}
+
+impl Alias {
+    /// Parses an alias body (`{}`, `{"filter": …, "is_write_index": …}`) as the create body and `PUT /{index}/_alias`
+    /// give it.
+    ///
+    /// # Errors
+    ///
+    /// `illegal_argument_exception` for an unknown key, a filter that is not a query, or a setting Edgewit does not
+    /// support (routing, `is_hidden`).
+    pub fn parse(name: &str, body: &Value) -> Result<Self, IndexError> {
+        let Value::Object(fields) = body else {
+            return Err(IndexError::illegal_argument(format!(
+                "failed to parse alias [{name}]"
+            )));
+        };
+        let mut alias = Self::default();
+        for (key, value) in fields {
+            alias.set(name, key, value)?;
+        }
+        Ok(alias)
+    }
+
+    /// Sets one key of an alias body or an `add` action.
+    pub(crate) fn set(&mut self, name: &str, key: &str, value: &Value) -> Result<(), IndexError> {
+        match key {
+            "filter" => self.filter = Some(check_filter(name, value)?),
+            "is_write_index" => {
+                self.is_write_index = match value {
+                    Value::Bool(flag) => Some(*flag),
+                    Value::Null => None,
+                    Value::String(text) if text == "true" || text == "false" => {
+                        Some(text == "true")
+                    }
+                    other => {
+                        return Err(IndexError::illegal_argument(format!(
+                            "Failed to parse value [{}] as only [true] or [false] are allowed.",
+                            other
+                                .as_str()
+                                .map_or_else(|| other.to_string(), str::to_owned)
+                        )));
+                    }
+                };
+            }
+            "routing" | "index_routing" | "search_routing" | "is_hidden" => {
+                return Err(IndexError::illegal_argument(format!(
+                    "alias setting [{key}] is not supported by Edgewit"
+                )));
+            }
+            _ => {
+                return Err(IndexError::illegal_argument(format!(
+                    "unknown field [{key}]"
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// The alias as `GET /{index}` and `GET /_alias` show it.
+    #[must_use]
+    pub fn render(&self) -> Value {
+        let mut out = Map::new();
+        if let Some(filter) = &self.filter {
+            out.insert("filter".into(), filter.clone());
+        }
+        if let Some(flag) = self.is_write_index {
+            out.insert("is_write_index".into(), flag.into());
+        }
+        Value::Object(out)
+    }
+
+    /// The filter as a query.
+    #[must_use]
+    pub fn query(&self) -> Option<Query> {
+        self.filter
+            .as_ref()
+            .and_then(|filter| parse_query(filter).ok())
+    }
+}
+
+/// The aliases of a create body, keyed by name.
+///
+/// # Errors
+///
+/// `invalid_alias_name_exception` for a bad name, and those of [`Alias::parse`].
+pub fn parse_map(body: &Value) -> Result<BTreeMap<String, Alias>, IndexError> {
+    let Value::Object(fields) = body else {
+        return Err(IndexError::parse("failed to parse aliases"));
+    };
+    fields
+        .iter()
+        .map(|(name, value)| {
+            validate_name(name)?;
+            Ok((name.clone(), Alias::parse(name, value)?))
+        })
+        .collect()
+}
+
+/// OpenSearch's rules for an alias name (`AliasValidator`): no `_`, `-` or `+` first, none of the characters index
+/// names refuse, not `.` or `..`. Upper case is allowed.
+///
+/// # Errors
+///
+/// `invalid_alias_name_exception` naming the rule.
+pub fn validate_name(name: &str) -> Result<(), IndexError> {
+    const INVALID: [char; 10] = [' ', '"', '*', '\\', '<', '|', ',', '>', '/', '?'];
+    let why = if name.is_empty() {
+        ": alias name must not be empty"
+    } else if name.contains(INVALID) {
+        r#": must not contain the following characters [ , ", *, \, <, |, ,, >, /, ?]"#
+    } else if name.contains('#') {
+        ": must not contain '#'"
+    } else if name.contains(':') {
+        ": must not contain ':'"
+    } else if name.starts_with(['_', '-', '+']) {
+        ": must not start with '_', '-', or '+'"
+    } else if name == "." || name == ".." {
+        ": must not be '.' or '..'"
+    } else {
+        return Ok(());
+    };
+    Err(IndexError::invalid_alias(name, why))
+}
+
+/// Checks that `filter` is a query Edgewit parses.
+fn check_filter(name: &str, filter: &Value) -> Result<Value, IndexError> {
+    parse_query(filter).map_err(|_| {
+        IndexError::illegal_argument(format!("failed to parse filter for alias [{name}]"))
+    })?;
+    Ok(filter.clone())
+}
+
+fn parse_query(filter: &Value) -> Result<Query, IndexError> {
+    let node = json_tree::parse(&filter.to_string()).map_err(IndexError::parse)?;
+    query::parse(&node)
+}
+
+/// The indices that have alias `name`, sorted.
+#[must_use]
+pub fn members<'a>(indices: &'a BTreeMap<String, IndexMeta>, name: &str) -> Vec<&'a IndexMeta> {
+    indices
+        .values()
+        .filter(|meta| meta.aliases.contains_key(name))
+        .collect()
+}
+
+/// Whether `name` is an alias of some index.
+#[must_use]
+pub fn exists(indices: &BTreeMap<String, IndexMeta>, name: &str) -> bool {
+    indices.values().any(|meta| meta.aliases.contains_key(name))
+}
+
+/// Every alias name, sorted.
+#[must_use]
+pub fn names(indices: &BTreeMap<String, IndexMeta>) -> BTreeSet<String> {
+    indices
+        .values()
+        .flat_map(|meta| meta.aliases.keys().cloned())
+        .collect()
+}
+
+/// The index that writes through `name` go to: `name` itself when it is an index; for an alias, its write index, or
+/// its only index unless that one has `is_write_index: false`.
+///
+/// # Errors
+///
+/// `index_not_found_exception` (as document APIs report it) when `name` is neither, or OpenSearch's
+/// `illegal_argument_exception` when the alias has no write index.
+pub fn write_index(
+    indices: &BTreeMap<String, IndexMeta>,
+    name: &str,
+) -> Result<String, IndexError> {
+    if indices.contains_key(name) {
+        return Ok(name.to_owned());
+    }
+    let members = members(indices, name);
+    if members.is_empty() {
+        return Err(IndexError::not_found(name).for_documents());
+    }
+    let flagged = |meta: &&IndexMeta| meta.aliases[name].is_write_index;
+    if let Some(meta) = members.iter().find(|meta| flagged(meta) == Some(true)) {
+        return Ok(meta.name.clone());
+    }
+    match members.as_slice() {
+        [only] if flagged(only) != Some(false) => Ok(only.name.clone()),
+        _ => Err(IndexError::illegal_argument(format!(
+            "no write index is defined for alias [{name}]. The write index may be explicitly disabled using \
+             is_write_index=false or the alias points to multiple indices without one being designated as a write \
+             index"
+        ))),
+    }
+}
+
+/// The one index a single-document read through `name` goes to.
+///
+/// # Errors
+///
+/// `index_not_found_exception` (as document APIs report it), or OpenSearch's `illegal_argument_exception` when the
+/// alias has more than one index.
+pub fn single_index(
+    indices: &BTreeMap<String, IndexMeta>,
+    name: &str,
+) -> Result<String, IndexError> {
+    if indices.contains_key(name) {
+        return Ok(name.to_owned());
+    }
+    match members(indices, name).as_slice() {
+        [] => Err(IndexError::not_found(name).for_documents()),
+        [only] => Ok(only.name.clone()),
+        many => Err(IndexError::illegal_argument(format!(
+            "alias [{name}] has more than one index associated with it [{}], can't execute a single index op",
+            many.iter()
+                .map(|meta| meta.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ))),
+    }
+}
+
+/// Checks the aliases of `indices` after a change: no alias named like an index, and at most one write index per
+/// alias.
+///
+/// # Errors
+///
+/// `invalid_alias_name_exception` or `illegal_state_exception`.
+pub fn check(indices: &BTreeMap<String, IndexMeta>) -> Result<(), IndexError> {
+    for name in names(indices) {
+        if let Some(index) = indices.get(&name) {
+            return Err(IndexError {
+                index: Some(index.name.clone()),
+                index_uuid: Some(index.uuid.clone()),
+                ..IndexError::invalid_alias(
+                    &name,
+                    ", an index exists with the same name as the alias",
+                )
+            });
+        }
+        let writers: Vec<&str> = members(indices, &name)
+            .into_iter()
+            .filter(|meta| meta.aliases[&name].is_write_index == Some(true))
+            .map(|meta| meta.name.as_str())
+            .collect();
+        if writers.len() > 1 {
+            return Err(IndexError::of(
+                ErrorKind::IllegalStateException,
+                format!(
+                    "alias [{name}] has more than one write index [{}]",
+                    writers.join(",")
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// For each index `expr` reaches only through aliases with filters, the query those filters make: a search through
+/// them sees only what one of them matches. An index also reached by its name, a glob over index names or an alias
+/// without a filter is not filtered.
+#[must_use]
+pub fn filters(indices: &BTreeMap<String, IndexMeta>, expr: &str) -> BTreeMap<String, Query> {
+    let mut filters: BTreeMap<String, Vec<Query>> = BTreeMap::new();
+    let mut unfiltered = BTreeSet::new();
+    for part in expr.split(',') {
+        let pattern = part == "_all" || part.contains('*');
+        for meta in indices.values() {
+            if meta.name == part || pattern && glob_matches(part, &meta.name) {
+                unfiltered.insert(meta.name.clone());
+            }
+            let reached = meta.aliases.iter().filter(|(name, _)| {
+                *name == part || part.contains('*') && glob_matches(part, name)
+            });
+            for (_, alias) in reached {
+                match alias.query() {
+                    Some(query) => filters.entry(meta.name.clone()).or_default().push(query),
+                    None => {
+                        unfiltered.insert(meta.name.clone());
+                    }
+                }
+            }
+        }
+    }
+    filters
+        .into_iter()
+        .filter(|(name, _)| !unfiltered.contains(name))
+        .map(|(name, mut queries)| {
+            let query = if queries.len() == 1 {
+                queries.remove(0)
+            } else {
+                Query::Bool(Bool {
+                    should: queries,
+                    minimum_should_match: Some("1".to_owned()),
+                    boost: 1.0,
+                    ..Bool::default()
+                })
+            };
+            (name, query)
+        })
+        .collect()
+}
+
+/// The `{"<index>": {"aliases": {…}}}` body of `GET /_alias`: for each of `names`, the aliases `wanted` keeps.
+#[must_use]
+pub fn render(metas: &[IndexMeta], wanted: impl Fn(&str) -> bool) -> Map<String, Value> {
+    metas
+        .iter()
+        .map(|meta| {
+            let aliases: Map<String, Value> = meta
+                .aliases
+                .iter()
+                .filter(|(name, _)| wanted(name))
+                .map(|(name, alias)| (name.clone(), alias.render()))
+                .collect();
+            (meta.name.clone(), json!({ "aliases": aliases }))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests;

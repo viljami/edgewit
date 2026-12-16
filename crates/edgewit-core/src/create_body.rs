@@ -1,15 +1,23 @@
 //! The `PUT /{index}` create body (spec §4, ADR 0005): top-level keys, `settings`, `mappings` and `aliases`.
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/>
 
-use serde_json::{Map, Value};
+use std::collections::BTreeMap;
 
-use crate::{error::IndexError, mapping::Mappings, settings::IndexSettings};
+use serde_json::Value;
+
+use crate::{
+    alias::{self, Alias},
+    error::IndexError,
+    mapping::Mappings,
+    settings::IndexSettings,
+};
 
 /// What a create body defines. An absent key is its default.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CreateBody {
     pub settings: IndexSettings,
     pub mappings: Mappings,
+    pub aliases: BTreeMap<String, Alias>,
 }
 
 impl CreateBody {
@@ -17,8 +25,8 @@ impl CreateBody {
     ///
     /// # Errors
     ///
-    /// `parse_exception` for a body that is not a JSON object or has an unknown key, `illegal_argument_exception` for
-    /// non-empty `aliases` or retention without its timestamp field (ADR 0012), the errors of
+    /// `parse_exception` for a body that is not a JSON object or has an unknown key, the errors of
+    /// [`alias::parse_map`], `illegal_argument_exception` for retention without its timestamp field (ADR 0012), the errors of
     /// [`IndexSettings::parse`], and those of [`Mappings::parse`] wrapped as OpenSearch wraps them (`Failed to parse
     /// mapping [_doc]: ...`, the mapper's message as the root cause).
     pub fn parse(body: &[u8]) -> Result<Self, IndexError> {
@@ -38,12 +46,7 @@ impl CreateBody {
                     parsed.mappings = Mappings::parse(value)
                         .map_err(|err| err.wrapped("Failed to parse mapping [_doc]: "))?;
                 }
-                "aliases" if value.as_object().is_some_and(Map::is_empty) => {}
-                "aliases" => {
-                    return Err(IndexError::illegal_argument(
-                        "aliases are not supported by Edgewit",
-                    ));
-                }
+                "aliases" => parsed.aliases = alias::parse_map(value)?,
                 _ => {
                     return Err(IndexError::parse(format!(
                         "unknown key [{key}] for create index"

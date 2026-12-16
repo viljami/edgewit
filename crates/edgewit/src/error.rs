@@ -103,7 +103,9 @@ impl OpenSearchError {
                 cause.insert("resource.type".into(), resource_type.as_str().into());
                 cause.insert("resource.id".into(), index.as_str().into());
             }
-            cause.insert("index".into(), index.as_str().into());
+            if self.resource_type != Some(ResourceType::Aliases) {
+                cause.insert("index".into(), index.as_str().into());
+            }
         }
         if let Some(uuid) = &self.index_uuid {
             cause.insert("index_uuid".into(), uuid.as_str().into());
@@ -170,14 +172,17 @@ impl From<IndexError> for OpenSearchError {
         let status = match error.kind {
             ErrorKind::IndexNotFoundException
             | ErrorKind::DocumentMissingException
-            | ErrorKind::StatusException => StatusCode::NOT_FOUND,
+            | ErrorKind::StatusException
+            | ErrorKind::AliasesNotFoundException => StatusCode::NOT_FOUND,
             ErrorKind::IoException
+            | ErrorKind::IllegalStateException
             | ErrorKind::AggregationExecutionException
             | ErrorKind::AggregationInitializationException => StatusCode::INTERNAL_SERVER_ERROR,
             ErrorKind::InvalidIndexNameException | ErrorKind::ResourceAlreadyExistsException => {
                 StatusCode::BAD_REQUEST
             }
             ErrorKind::IllegalArgumentException
+            | ErrorKind::InvalidAliasNameException
             | ErrorKind::MapperParsingException
             | ErrorKind::ParseException
             | ErrorKind::SettingsException

@@ -4,6 +4,7 @@
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub mod aggs;
+pub mod alias;
 pub mod analysis;
 pub mod atomic_file;
 pub mod bulk;
