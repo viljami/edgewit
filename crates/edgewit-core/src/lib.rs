@@ -20,6 +20,7 @@ pub mod engine;
 pub mod error;
 pub mod fields;
 pub mod id;
+pub mod index_stats;
 pub mod ism;
 pub mod json_tree;
 pub mod mapping;
