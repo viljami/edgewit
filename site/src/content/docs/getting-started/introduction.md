@@ -37,9 +37,9 @@ answers with an OpenSearch-shaped error that says so, never with a silently diff
 
 ## What it is not
 
-- **Not a cluster.** One node, one shard per index. Clustering is [on the roadmap](../../project/roadmap/), and we
-  want to hear from you before we build it.
-- **Not all of OpenSearch.** No scripts (Painless), ingest pipelines, aliases, templates, `ip`, `nested` or
-  `geo_point` fields yet.
+- **Not a cluster.** One node; an index may have several shards, but they all live on it. Clustering across nodes is
+  [on the roadmap](../../project/roadmap/), and we want to hear from you before we build it.
+- **Not all of OpenSearch.** No scripts (Painless), ingest pipelines, `query_string`, `ip`, `nested` or `geo_point`
+  fields yet. See [compatibility](../../reference/compatibility/).
 - **Not dynamic by default.** Mappings are explicit. A document with an unmapped field is rejected unless the index
   says `dynamic: false`.
