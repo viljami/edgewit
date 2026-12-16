@@ -14,6 +14,7 @@ pub mod date_format;
 pub mod date_math;
 pub mod date_render;
 pub mod definitions;
+pub mod delete_by_query;
 pub mod document;
 pub mod engine;
 pub mod error;

@@ -5,6 +5,7 @@ pub mod auth;
 pub mod bulk;
 pub mod cat;
 pub mod config;
+pub mod delete_by_query;
 pub mod documents;
 pub mod error;
 pub mod health;
@@ -108,6 +109,7 @@ fn documented_routes() -> OpenApiRouter<AppState> {
             routes!(documents::create_put, documents::create_post),
         ))
         .routes(documented(&[Method::POST], routes!(update::update)))
+        .routes(documented(&[Method::POST], routes!(delete_by_query::post)))
         .routes(documented(
             &[Method::PUT, Method::POST],
             routes!(bulk::put_all, bulk::post_all),
