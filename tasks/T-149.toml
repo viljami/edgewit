@@ -1,0 +1,54 @@
+# Milestone 3 of the Ruuvi Home Lite findings work: index templates (row 2).
+
+id = "T-149"
+issue = 149
+title = "Index templates (_index_template)"
+kind = "feature"
+parent = ""
+depends_on = ["T-147"]
+source = "#149"
+spec_refs = ["spec §4 Index templates", "spec §5 API table: _index_template", "spec Q13"]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/im-plugin/index-templates/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/create-index-template/",
+]
+
+goal = """
+A client stores the readings mapping once as an index template, and every new index whose name matches gets it, with
+its aliases, so rollover and ISM can create indices without repeating the mapping.
+"""
+
+interfaces = [
+  "edgewit-core `template::{IndexTemplate, Templates, parse, merge}`; `Engine::templates`.",
+  "crates/edgewit `templates::{put, post, get, get_all, head, delete}`; `indices::create_index` applies the template.",
+]
+
+out_of_scope = [
+  "Component templates (`composed_of`), data streams, `_simulate_index` and legacy `_template`.",
+  "Auto-creating an index on write: still 404 (spec Q13).",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "two templates on {p}-* with priorities 5 and 1"
+when = "GET the templates; create {p}-one with its own settings, mappings and aliases; create an index that matches none"
+then = "the oracle's GET body; {p}-one has the priority-5 template's settings, mappings and aliases under its own; the other index has none"
+check = "cargo test -p edgewit-e2e --test compat templates_give_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC2"
+given = "a template"
+when = "HEAD, GET, PUT ?create=true again, DELETE twice, GET after the delete"
+then = "200/404 HEADs; 400 already exists; 404 index_template_missing_exception; 404 resource_not_found_exception"
+check = "cargo test -p edgewit-e2e --test compat templates_are_   # with make e2e AND make oracle"
+
+[[acceptance]]
+id = "AC3"
+given = "a template with priority 4"
+when = "an overlapping template with priority 4, no patterns, an unknown key, a negative priority, an upper-case name, a pattern starting with _, a component template"
+then = "the oracle's status, type and reason"
+check = "cargo test -p edgewit-e2e --test compat templates_refuse_   # with make e2e AND make oracle"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 12
