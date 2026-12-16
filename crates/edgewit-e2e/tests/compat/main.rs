@@ -34,6 +34,7 @@ mod health;
 mod index_names;
 mod indices;
 mod ism;
+mod latest;
 mod mapping_api;
 mod mappings;
 mod msearch;
