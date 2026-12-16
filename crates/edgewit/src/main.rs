@@ -69,6 +69,10 @@ async fn main() -> ExitCode {
     let engine = Arc::new(Engine::new(catalog, &config.data_dir, writer_memory));
     tokio::spawn(recover(Arc::clone(&engine)));
     tokio::spawn(refresh_scheduler(Arc::clone(&engine)));
+    tokio::spawn(retention_scheduler(
+        Arc::clone(&engine),
+        Duration::from_secs(config.retention.check_interval_secs),
+    ));
     let app = edgewit::app(Arc::clone(&engine));
     let app = match guard {
         Some(guard) => edgewit::auth::protect(app, guard),
@@ -130,6 +134,29 @@ async fn refresh_scheduler(engine: Arc<Engine>) {
         let engine = Arc::clone(&engine);
         if let Err(panicked) = tokio::task::spawn_blocking(move || engine.refresh_due()).await {
             std::panic::resume_unwind(panicked.into_panic());
+        }
+    }
+}
+
+/// Deletes expired documents of indices with `index.data.retention` every `every` (ADR 0012).
+async fn retention_scheduler(engine: Arc<Engine>, every: Duration) {
+    let mut tick = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tick.tick().await;
+        let engine = Arc::clone(&engine);
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| {
+                i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
+            });
+        match tokio::task::spawn_blocking(move || engine.expire(now_ms)).await {
+            Ok(expired) => {
+                for (index, count) in expired {
+                    tracing::info!("index [{index}]: {count} documents expired");
+                }
+            }
+            Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
         }
     }
 }

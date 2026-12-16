@@ -23,6 +23,12 @@ pub fn index(meta: &IndexMeta) -> Value {
     if let Some(interval) = &meta.settings.refresh_interval {
         settings["refresh_interval"] = interval.as_str().into();
     }
+    if let Some(days) = meta.settings.retention_days {
+        settings["data"] = json!({ "retention": days.to_string() });
+    }
+    if let Some(field) = &meta.settings.timestamp_field {
+        settings["timestamp_field"] = field.as_str().into();
+    }
     json!({
         "aliases": {},
         "mappings": meta.mappings.render(),
