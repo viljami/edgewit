@@ -33,7 +33,8 @@ pub struct IndexSettings {
     /// `index.data.retention`: documents older than this many days (1 to 3650) are deleted (ADR 0012).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retention_days: Option<u16>,
-    /// `index.timestamp_field`: the top-level date field that gives a document's age; `@timestamp` when unset.
+    /// `index.timestamp_field`: the date field (a dotted path for an object's field) that gives a document's age;
+    /// `@timestamp` when unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timestamp_field: Option<String>,
     /// Set by Edgewit on a rollup job's target index (ADR 0013), shown as `plugins.rollup_index`; no client sets it.
@@ -67,7 +68,7 @@ impl IndexSettings {
             .unwrap_or(DEFAULT_TIMESTAMP_FIELD)
     }
 
-    /// Checks that retention, when set, has a top-level `date` field to read ages from in `mappings`.
+    /// Checks that retention, when set, has a `date` field to read ages from in `mappings`.
     ///
     /// # Errors
     ///
@@ -77,11 +78,11 @@ impl IndexSettings {
             return Ok(());
         }
         let field = self.timestamp_field();
-        match mappings.properties.get(field) {
+        match crate::fields::lookup(mappings, field) {
             Some(FieldType::Date(_)) => Ok(()),
             _ => Err(IndexError::illegal_argument(format!(
                 "[{RETENTION}] needs the timestamp field [{field}] (set by [{TIMESTAMP_FIELD}]) mapped as a \
-                 top-level date field"
+                 date field"
             ))),
         }
     }

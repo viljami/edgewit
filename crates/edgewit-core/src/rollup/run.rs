@@ -403,6 +403,13 @@ fn ensure_target(engine: &Engine, job: &Job, source: &IndexMeta) -> Result<(), S
     let body = json!({"mappings": {"properties": properties}});
     let mut parsed = CreateBody::parse(body.to_string().as_bytes()).map_err(|err| err.reason)?;
     parsed.settings.rollup_index = true;
+    // Retention can then expire old summaries (#146): their age is the bucket's start.
+    parsed.settings.timestamp_field = job.dimensions.iter().find_map(|dimension| match dimension {
+        Dimension::DateHistogram { source_field, .. } => {
+            Some(format!("{source_field}.date_histogram"))
+        }
+        _ => None,
+    });
     let mut meta = IndexMeta::new(&job.target_index).map_err(|err| err.to_string())?;
     meta.settings = parsed.settings;
     meta.mappings = parsed.mappings;
