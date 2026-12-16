@@ -30,7 +30,7 @@ fn engine(dir: &std::path::Path) -> Engine {
 
 /// Indexes readings `(at, sensor, value)` into `src` and refreshes it.
 fn put(engine: &Engine, readings: &[(i64, &str, f64)]) {
-    let (_, shard) = engine.index("src").unwrap();
+    let (_, shard) = engine.index_for("src", "0").unwrap();
     for (at, sensor, value) in readings {
         let source = json!({"t": at, "s": sensor, "v": value}).to_string();
         let id = format!("{at}-{sensor}");

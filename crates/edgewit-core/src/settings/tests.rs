@@ -128,6 +128,7 @@ fn update_reads_every_form(#[case] body: &str) {
 #[test]
 fn update_changes_only_what_it_names_and_null_resets() {
     let start = IndexSettings {
+        number_of_shards: 1,
         number_of_replicas: 0,
         refresh_interval: Some("5s".to_owned()),
         retention_days: Some(30),

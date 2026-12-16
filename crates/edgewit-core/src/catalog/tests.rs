@@ -147,7 +147,7 @@ fn update_resolved_changes_every_match_or_none(catalog_with_a_b_c: (TempDir, Cat
     assert_eq!(changed, ["a", "b"]);
     assert_eq!(refused.expect_err("c refuses").reason, "refused");
     let reopened = Catalog::open(dir.path()).expect("reopen");
-    let replicas: Vec<u8> = reopened
+    let replicas: Vec<u32> = reopened
         .list()
         .iter()
         .map(|meta| meta.settings.number_of_replicas)

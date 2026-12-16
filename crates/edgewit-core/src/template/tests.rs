@@ -78,7 +78,7 @@ fn the_create_body_wins_over_the_template() {
 fn a_template_must_be_a_create_body_edgewit_accepts() {
     let err = parse(
         "t",
-        br#"{"index_patterns":["x-*"],"template":{"settings":{"number_of_shards":2}}}"#,
+        br#"{"index_patterns":["x-*"],"template":{"settings":{"number_of_shards":1025}}}"#,
     )
     .unwrap_err();
     assert_eq!(err.kind, ErrorKind::IllegalArgumentException);

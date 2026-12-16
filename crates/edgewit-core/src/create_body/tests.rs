@@ -51,6 +51,18 @@ fn replicas_in_each_form(#[case] body: &str) {
     assert_eq!(parsed(body).number_of_replicas, 0);
 }
 
+#[rstest]
+#[case::default("{}", 1, 1)]
+#[case::many(r#"{"settings":{"number_of_shards":3,"number_of_replicas":2}}"#, 3, 2)]
+#[case::most(r#"{"settings":{"index.number_of_shards":"1024"}}"#, 1024, 1)]
+fn shards_and_replicas(#[case] body: &str, #[case] shards: u32, #[case] replicas: u32) {
+    let settings = parsed(body);
+    assert_eq!(
+        (settings.number_of_shards, settings.number_of_replicas),
+        (shards, replicas)
+    );
+}
+
 #[test]
 fn refresh_interval_is_stored() {
     let settings = parsed(r#"{"settings":{"index.refresh_interval":"5s"}}"#);
@@ -75,15 +87,10 @@ fn refresh_interval_is_stored() {
     ErrorKind::IllegalArgumentException,
     "Failed to parse value [0] for setting [index.number_of_shards] must be >= 1"
 )]
-#[case::two_shards(
-    r#"{"settings":{"number_of_shards":2}}"#,
+#[case::too_many_shards(
+    r#"{"settings":{"number_of_shards":1025}}"#,
     ErrorKind::IllegalArgumentException,
-    "Edgewit supports exactly one shard per index"
-)]
-#[case::two_replicas(
-    r#"{"settings":{"number_of_replicas":"2"}}"#,
-    ErrorKind::IllegalArgumentException,
-    "Edgewit supports [index.number_of_replicas] 0 or 1, got [2]"
+    "Failed to parse value [1025] for setting [index.number_of_shards] must be <= 1024"
 )]
 #[case::non_numeric_replicas(
     r#"{"settings":{"number_of_replicas":"x"}}"#,

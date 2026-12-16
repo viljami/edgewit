@@ -13,22 +13,32 @@ use edgewit_testkit_snapshot::redacting;
 
 use crate::{container::Container, index::quiet_cluster, raw_http::authority, response::get};
 
-/// The exact health body of a single-node Edgewit (AC8). The shard counts are one per index (T-63), and other tests'
-/// indices come and go on the shared server, so they are redacted here and pinned by `cluster_health_counts_indices`
-/// in a container of its own.
-fn assert_single_green_node(body: &Value) {
+/// The exact health body of a single-node Edgewit (AC8). The shard counts are one per primary (T-63), and other
+/// tests' indices come and go on the shared server, so they are redacted here and pinned by
+/// `cluster_health_counts_indices` in a container of its own. Those indices may ask for replicas, which one node
+/// cannot assign, so the status is green or yellow; it is yellow exactly when a replica is unassigned.
+fn assert_single_node(body: &Value) {
     assert_eq!(
         body["active_shards"], body["active_primary_shards"],
         "{body}"
     );
+    let unassigned = body["unassigned_shards"].as_u64().unwrap();
+    let expected = if unassigned == 0 { "green" } else { "yellow" };
+    assert_eq!(body["status"], expected, "{body}");
     // Several cases or calls share this inline snapshot, which insta rejects unless allowed.
     insta::allow_duplicates! {
-        redacting(&[".active_primary_shards", ".active_shards"]).bind(|| {
+        redacting(&[
+            ".active_primary_shards",
+            ".active_shards",
+            ".active_shards_percent_as_number",
+            ".status",
+            ".unassigned_shards",
+        ]).bind(|| {
         assert_json_snapshot!(body, @r#"
             {
               "active_primary_shards": "[integer]",
               "active_shards": "[integer]",
-              "active_shards_percent_as_number": 100.0,
+              "active_shards_percent_as_number": "[float]",
               "cluster_name": "edgewit",
               "delayed_unassigned_shards": 0,
               "discovered_cluster_manager": true,
@@ -39,10 +49,10 @@ fn assert_single_green_node(body: &Value) {
               "number_of_nodes": 1,
               "number_of_pending_tasks": 0,
               "relocating_shards": 0,
-              "status": "green",
+              "status": "[string]",
               "task_max_waiting_in_queue_millis": 0,
               "timed_out": false,
-              "unassigned_shards": 0
+              "unassigned_shards": "[integer]"
             }
         "#);
         });
@@ -50,16 +60,15 @@ fn assert_single_green_node(body: &Value) {
 }
 
 #[tokio::test]
-async fn t001_ac8_health_reports_single_green_node() {
+async fn t001_ac8_health_reports_a_single_node() {
     let _quiet = quiet_cluster().await;
     let response = get("/_cluster/health").await;
 
     assert_eq!(response.status(), StatusCode::OK);
     let body: Value = response.json().await.unwrap();
     assert_eq!(body["cluster_name"], "edgewit");
-    assert_eq!(body["status"], "green");
     assert_eq!(body["number_of_nodes"], 1);
-    assert_single_green_node(&body);
+    assert_single_node(&body);
 }
 
 /// Sends 5 × `GET /` and 5 × `GET /_cluster/health` as concurrent streams on one h2c connection before reading
@@ -118,7 +127,7 @@ async fn t001_ac5_h2c_multiplexes_ten_streams_on_one_connection() {
         if path == "/" {
             assert_eq!(body, root, "{path}");
         } else {
-            assert_single_green_node(&body);
+            assert_single_node(&body);
         }
     }
     assert!(
@@ -127,8 +136,8 @@ async fn t001_ac5_h2c_multiplexes_ten_streams_on_one_connection() {
     );
 }
 
-/// Every index is one active primary shard, whatever its `number_of_replicas`, so status stays green (T-63). In a
-/// container of its own, so the count is known.
+/// Every primary is active; a replica stays unassigned, so the cluster is yellow while an index asks for one and
+/// green again once none does, as on a one-node OpenSearch. In a container of its own, so the counts are known.
 #[tokio::test]
 async fn cluster_health_counts_indices() {
     let container = Container::start(&["-p", "127.0.0.1::9200"], &[]).await;
@@ -136,8 +145,11 @@ async fn cluster_health_counts_indices() {
     let base = format!("http://127.0.0.1:{}", container.host_port(9200).await);
     let client = reqwest::Client::new();
     for (name, body) in [
-        ("a", "{}"),
-        ("b", r#"{"settings":{"number_of_replicas":1}}"#),
+        (
+            "a",
+            r#"{"settings":{"number_of_replicas":0,"number_of_shards":2}}"#,
+        ),
+        ("b", r#"{"settings":{"number_of_replicas":2}}"#),
         ("c", ""),
     ] {
         let response = client
@@ -155,22 +167,29 @@ async fn cluster_health_counts_indices() {
             .unwrap();
         response.json::<Value>().await.unwrap()
     };
+    let delete = |name: &'static str| {
+        let request = client.delete(format!("{base}/{name}"));
+        async move { request.send().await.unwrap().status() }
+    };
 
-    let three = health().await;
-    let deleted = client
-        .delete(format!("{base}/c"))
-        .send()
-        .await
-        .unwrap()
-        .status();
-    let two = health().await;
+    let all = health().await;
+    let deleted_c = delete("c").await;
+    let without_c = health().await;
+    let deleted_b = delete("b").await;
+    let only_a = health().await;
 
-    for (body, shards) in [(&three, 3), (&two, 2)] {
-        assert_eq!(body["status"], "green", "{body}");
-        assert_eq!(body["active_primary_shards"], shards, "{body}");
-        assert_eq!(body["active_shards"], shards, "{body}");
-        assert_eq!(body["unassigned_shards"], 0, "{body}");
-        assert_eq!(body["active_shards_percent_as_number"], 100.0, "{body}");
+    // (status, active primaries, unassigned replicas)
+    for (body, (status, active, unassigned)) in [
+        (&all, ("yellow", 4, 3)),
+        (&without_c, ("yellow", 3, 2)),
+        (&only_a, ("green", 2, 0)),
+    ] {
+        assert_eq!(body["status"], status, "{body}");
+        assert_eq!(body["active_primary_shards"], active, "{body}");
+        assert_eq!(body["active_shards"], active, "{body}");
+        assert_eq!(body["unassigned_shards"], unassigned, "{body}");
+        let percent = f64::from(active) / f64::from(active + unassigned) * 100.0;
+        assert_eq!(body["active_shards_percent_as_number"], percent, "{body}");
     }
-    assert_eq!(deleted, StatusCode::OK);
+    assert_eq!((deleted_c, deleted_b), (StatusCode::OK, StatusCode::OK));
 }

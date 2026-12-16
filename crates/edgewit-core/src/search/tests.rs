@@ -39,7 +39,7 @@ impl Items {
     }
 
     fn put(&self, id: &str, source: &Value) {
-        let (_, shard) = self.engine.index("items").unwrap();
+        let (_, shard) = self.engine.index_for("items", id).unwrap();
         let source = source.to_string();
         shard.write(id, |_| Ok(Change::Index(source))).unwrap();
     }

@@ -29,7 +29,7 @@ fn rolled_up(dir: &std::path::Path) -> (Engine, Job) {
     }}))
     .unwrap();
     engine.catalog().create(meta).unwrap();
-    let (_, shard) = engine.index("src").unwrap();
+    let (_, shard) = engine.index_for("src", "0").unwrap();
     for step in 0..(2 * 24 * 6) {
         for sensor in 0..3_i64 {
             if (step + sensor) % 7 == 0 {
