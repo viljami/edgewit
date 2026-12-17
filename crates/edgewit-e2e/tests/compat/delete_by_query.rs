@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// An index with documents 1 to 5: `s` is `a` for 1 to 3 and `b` for 4 and 5, `x` is the id.
-async fn index_with_documents(prefix: &str) -> String {
+pub(crate) async fn index_with_documents(prefix: &str) -> String {
     let name = unique_name(prefix);
     let body = json!({
         "settings": {"number_of_replicas": 0},
@@ -30,8 +30,8 @@ async fn index_with_documents(prefix: &str) -> String {
     name
 }
 
-/// The counters of a delete by query answer, without `took`.
-fn counters(answer: &Value) -> Value {
+/// The counters of a by query or reindex answer, without `took`.
+pub(crate) fn counters(answer: &Value) -> Value {
     let mut answer = answer.clone();
     assert!(answer["took"].is_u64(), "{answer}");
     answer.as_object_mut().unwrap().remove("took");
@@ -46,7 +46,7 @@ fn deleted(total: u64, batches: u64) -> Value {
     })
 }
 
-async fn ids(index: &str) -> Vec<String> {
+pub(crate) async fn ids(index: &str) -> Vec<String> {
     let found = ok(
         "POST",
         &format!("/{index}/_search"),
