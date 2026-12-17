@@ -1,0 +1,89 @@
+---
+title: 'Clustering is here: Edgewit nodes, replicas and failover'
+description: Edgewit now runs as an OpenSearch-style cluster. Nodes elect a manager, spread primaries and replicas over the data nodes, keep every acknowledged write when a node is lost, and answer the whole API from any node.
+date: 2026-12-17T19:45:00+02:00
+authors: edgewit
+tags: [release, clustering]
+excerpt: Several Edgewit nodes now form one cluster the way OpenSearch nodes do. Replicas take over from a lost node without losing an acknowledged write, and every API works across the cluster, ISM and rollups included.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+In [the clustering plan](../clustering-plan/) we described two shapes a cluster could take: an OpenSearch-style
+cluster with replication between nodes, or stream-fed nodes behind a search router. We built the first one. Several
+Edgewit nodes now form one cluster the way OpenSearch nodes do, and a client cannot tell the difference: point it at
+any node and the whole API answers.
+
+## What you get
+
+- **An elected cluster manager.** Nodes find each other through `discovery.seed_hosts`, bootstrap from
+  `cluster.initial_cluster_manager_nodes`, and elect a manager among the cluster-manager-eligible nodes. Lose the
+  manager and another is elected in about two seconds, with all the metadata.
+- **Primaries and replicas over the data nodes.** Each copy goes to the data node holding the fewest, and two copies
+  of a shard never share a node.
+- **Failover without lost writes.** A write is acknowledged once its primary and every replica hold it. When a data
+  node is lost, a replica that holds every write takes over, the cluster stays green, and the lost copies are rebuilt
+  on the remaining nodes. When the node returns, it is caught up.
+- **Every API across the cluster.** Searches and aggregations fan out and are merged exactly as one node merges its
+  own shards. `_bulk` and `_mget` are split by node. `_stats` and `_nodes/stats` add up the nodes. Index State
+  Management and rollups run on the manager over the whole cluster, so a rollover condition or a rollup counts every
+  document, wherever it lives.
+- **Operations as in OpenSearch.** `node.roles` (with coordinating-only nodes), `_cluster/health` colors,
+  `_cat/nodes`, `_cat/shards`, and `_cluster/voting_config_exclusions` to take a node out for good.
+- **Mutual TLS between nodes.** With `transport.tls.*` each node presents its certificate and accepts only nodes your
+  authority signed. The same auth token protects the transport as the API.
+
+The settings are OpenSearch's, under OpenSearch's names, so an OpenSearch `docker-compose.yml` mostly needs a new
+image name. [Running a cluster](../../guides/clustering/) has a three-node example.
+
+## How it works
+
+**Consensus.** The nodes run Raft ([openraft](https://github.com/databendlabs/openraft)). The replicated state is
+small: the members and which are live, the index metadata, and where every shard copy is. Allocation runs as each
+Raft entry is applied, and it reads nothing but that state, so every node computes the same placement without
+asking anyone.
+
+**Metadata.** An index change runs on the manager through the very code a single node uses, and the resulting
+metadata files are published as one Raft entry. The manager answers once every live node has applied it, so the
+client's next request, to any node, sees the change.
+
+**Writes.** Edgewit already wrote every operation to a write-ahead log, with its `_seq_no`, before acknowledging it.
+Replication reuses those records: the primary sends each batch's records to its replicas, in order, before it answers.
+A replica applies them with the primary's sequence numbers. If a replica misses a write, the primary first has the
+manager mark it out of sync (a Raft entry), and only then acknowledges, so a replica that missed an acknowledged write
+can never become primary.
+
+**Recovery.** A new replica, or one that fell out of sync, is copied whole from its primary: the primary pauses
+writes to that shard, sends every document with its sequence numbers, and has the replica marked in sync before it
+writes again, so nothing slips between the copy and the claim.
+
+## How we test it
+
+Unit tests drive the allocation through joins, losses, promotions and removals. The integration suite starts real
+Edgewit processes: three data nodes and a coordinating-only node on loopback, and kills and restarts them. It checks
+that a lost primary's replica takes over with no write lost, that writes made while a node is down reach it when it
+returns, that a new manager keeps the metadata, that `_mget`, `_stats`, `_nodes/stats` and ISM see the whole cluster,
+that a node holding the only copy of a shard is not forgotten, and that a TLS cluster forms and refuses plain HTTP.
+Every OpenSearch compatibility test still runs against OpenSearch 3.10.1 and against Edgewit.
+
+## Where it differs
+
+A cluster is for a handful of nodes, and we kept it simple where that was safe:
+
+- Writes wait for every replica, so a slow node slows writes to its shards.
+- Searches read primaries; replicas are there to take over.
+- Shards are not rebalanced: a node that joins gets new copies, not old ones.
+- The transport is HTTP (or HTTPS) between Edgewit nodes, not OpenSearch's binary protocol, so Edgewit and
+  OpenSearch nodes cannot share a cluster.
+- A single node's data cannot be moved into a cluster yet.
+
+<Aside type="tip">
+One node is still the default, and nothing of the cluster runs unless you set seed hosts or initial cluster managers.
+An edge device keeps everything it had.
+</Aside>
+
+## Tell us
+
+If you run it, tell us how in [GitHub Discussions](https://github.com/viljami/edgewit/discussions): how many nodes,
+how much data, and what you missed. Rebalancing, searching replicas and stream-fed replicas are the candidates for
+what comes next, and your answers decide the order.

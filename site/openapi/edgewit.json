@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "2.0.0-alpha.45"
+    "version": "2.2.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -37,6 +37,85 @@
           }
         },
         "summary": "Handles `GET /`. axum answers `HEAD /` with the same headers and no body."
+      }
+    },
+    "/_alias": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "get_all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Every index and its aliases."
+          }
+        },
+        "summary": "Handles `GET /_alias`: every index with its aliases."
+      }
+    },
+    "/_alias/{name}": {
+      "get": {
+        "description": "# Errors\n\n404, with the aliases that were found, when a concrete name matches no alias.",
+        "operationId": "get_named",
+        "parameters": [
+          {
+            "description": "Alias names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The indices with these aliases."
+          }
+        },
+        "summary": "Handles `GET /_alias/{name}`: the indices with a matching alias, and only those aliases."
+      },
+      "head": {
+        "operationId": "head_named",
+        "parameters": [
+          {
+            "description": "Alias names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The alias exists."
+          },
+          "404": {
+            "description": "It does not."
+          }
+        },
+        "summary": "Handles `HEAD /_alias/{name}`: 200 when some index has a matching alias, else 404."
+      }
+    },
+    "/_aliases": {
+      "post": {
+        "description": "# Errors\n\n400 for a refused body or a bad alias name, 404 for a missing index or a remove that finds nothing, 500 for two\nwrite indices.",
+        "operationId": "update",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The actions were applied."
+          }
+        },
+        "summary": "Handles `POST /_aliases`: every action in one catalog commit, or none."
       }
     },
     "/_bulk": {
@@ -83,6 +162,88 @@
         "summary": "Handles `PUT /_bulk`, the same as `POST`."
       }
     },
+    "/_cat/aliases": {
+      "get": {
+        "description": "# Errors\n\nAs [`count_all`].",
+        "operationId": "aliases_all",
+        "responses": {
+          "200": {
+            "description": "Every alias of every index, one row each."
+          }
+        },
+        "summary": "Handles `GET /_cat/aliases`: every alias of every index."
+      }
+    },
+    "/_cat/aliases/{alias}": {
+      "get": {
+        "description": "# Errors\n\nAs [`count_all`].",
+        "operationId": "aliases_some",
+        "parameters": [
+          {
+            "description": "A comma list of alias names or `*` patterns.",
+            "in": "path",
+            "name": "alias",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The matching aliases, one row each."
+          }
+        },
+        "summary": "Handles `GET /_cat/aliases/{alias}`: the aliases a comma list of names or `*` patterns matches."
+      }
+    },
+    "/_cat/count": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, a bad `format`, `v`, `h` or `?pretty`.",
+        "operationId": "count_all",
+        "responses": {
+          "200": {
+            "description": "The document count, as one row."
+          }
+        },
+        "summary": "Handles `GET /_cat/count`: the searchable documents of every index."
+      }
+    },
+    "/_cat/count/{index}": {
+      "get": {
+        "description": "# Errors\n\nAs [`count_all`], and a 404 when a concrete name does not exist.",
+        "operationId": "count_some",
+        "parameters": [
+          {
+            "description": "A comma list of index names, aliases, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The document count, as one row."
+          }
+        },
+        "summary": "Handles `GET /_cat/count/{index}`: the searchable documents of the indices an expression resolves to, through\nalias filters."
+      }
+    },
+    "/_cat/health": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, a bad `format`, `v`, `h` or `?pretty`.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "The cluster's health as one row."
+          }
+        },
+        "summary": "Handles `GET /_cat/health`."
+      }
+    },
     "/_cat/indices": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter, a bad `format`, `v`, `h` or `?pretty`.",
@@ -121,6 +282,53 @@
         "summary": "Handles `GET /_cat/indices/{index}`: the indices a multi-target expression resolves to."
       }
     },
+    "/_cat/nodes": {
+      "get": {
+        "description": "# Errors\n\nAs [`health`].",
+        "operationId": "nodes",
+        "responses": {
+          "200": {
+            "description": "The nodes, one row each."
+          }
+        },
+        "summary": "Handles `GET /_cat/nodes`: this node, or every live member of its cluster."
+      }
+    },
+    "/_cat/shards": {
+      "get": {
+        "description": "# Errors\n\nAs [`health`].",
+        "operationId": "shards_all",
+        "responses": {
+          "200": {
+            "description": "Every shard copy, one row each."
+          }
+        },
+        "summary": "Handles `GET /_cat/shards`: every shard copy of every index."
+      }
+    },
+    "/_cat/shards/{index}": {
+      "get": {
+        "description": "# Errors\n\nAs [`health`], and a 404 when a concrete name does not exist.",
+        "operationId": "shards_some",
+        "parameters": [
+          {
+            "description": "A comma list of index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The shard copies, one row each."
+          }
+        },
+        "summary": "Handles `GET /_cat/shards/{index}`: the shard copies of the indices an expression resolves to."
+      }
+    },
     "/_cluster/health": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter or an invalid value.",
@@ -133,7 +341,85 @@
             "description": "Cluster health."
           }
         },
-        "summary": "Handles `GET /_cluster/health`. The single node is green once recovery has ended and red before (spec §3 D3),\nand `wait_for_status` returns at once. The shard counts come from the catalog: one primary per index, active\nonce recovered."
+        "summary": "Handles `GET /_cluster/health`. With `wait_for_status`, waits up to `timeout` (30 s by default) for the status\nand answers 408 with `timed_out` when it is not reached, as OpenSearch does. The other `wait_for_*` parameters\nare met by one node at once."
+      }
+    },
+    "/_cluster/settings": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or a non-boolean `flat_settings`, `include_defaults` or `?pretty`.",
+        "operationId": "get",
+        "responses": {
+          "200": {
+            "description": "The persistent and transient cluster settings."
+          }
+        },
+        "summary": "Handles `GET /_cluster/settings`."
+      },
+      "put": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, a body that is not JSON, an unknown setting or a refused value; a 500 when\nthe persistent settings cannot be written.",
+        "operationId": "put",
+        "responses": {
+          "200": {
+            "description": "The settings were changed."
+          },
+          "400": {
+            "description": "An unknown setting or a refused value; nothing was changed."
+          }
+        },
+        "summary": "Handles `PUT /_cluster/settings`: sets the settings in `persistent` and `transient`, and removes those set to\n`null`. A refused setting changes nothing."
+      }
+    },
+    "/_cluster/voting_config_exclusions": {
+      "delete": {
+        "description": "# Errors\n\n400 on a single node; 503 when an excluded node does not leave in time, or when a node that left holds the only\ncopy of a shard (it is kept, so its data is not lost).",
+        "operationId": "clear",
+        "parameters": [
+          {
+            "description": "Wait for the excluded nodes to leave first (default true).",
+            "in": "query",
+            "name": "wait_for_removal",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No node is excluded any more."
+          }
+        },
+        "summary": "Handles `DELETE /_cluster/voting_config_exclusions`: excluded nodes that have left are removed from the cluster\nfor good; any still here vote again. With `wait_for_removal` (the default) it first waits for them to leave."
+      },
+      "post": {
+        "description": "# Errors\n\n400 when no node or an unknown node is named, when the exclusions would exceed 10 or leave no voter, or on a\nsingle node.",
+        "operationId": "add",
+        "parameters": [
+          {
+            "description": "The nodes to exclude, by name.",
+            "in": "query",
+            "name": "node_names",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The nodes to exclude, by id.",
+            "in": "query",
+            "name": "node_ids",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The nodes no longer vote."
+          }
+        },
+        "summary": "Handles `POST /_cluster/voting_config_exclusions`: the nodes named stop voting; they stay members."
       }
     },
     "/_edgewit/docs": {
@@ -166,6 +452,783 @@
         "summary": "Handles `GET /_edgewit/openapi.json`."
       }
     },
+    "/_index_template": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "get_all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`index_templates`: every template."
+          }
+        },
+        "summary": "Handles `GET /_index_template`: every template."
+      }
+    },
+    "/_index_template/{name}": {
+      "delete": {
+        "description": "# Errors\n\n404 `index_template_missing_exception`.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The template's name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The template was deleted."
+          }
+        },
+        "summary": "Handles `DELETE /_index_template/{name}`."
+      },
+      "get": {
+        "description": "# Errors\n\n404 `resource_not_found_exception` for a missing concrete name.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "Template names or `*` globs.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`index_templates`: the matching templates."
+          }
+        },
+        "summary": "Handles `GET /_index_template/{name}`: `name` is a comma list of names and `*` globs."
+      },
+      "head": {
+        "operationId": "head",
+        "parameters": [
+          {
+            "description": "The template's name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It exists."
+          },
+          "404": {
+            "description": "It does not."
+          }
+        },
+        "summary": "Handles `HEAD /_index_template/{name}`: 200 when it exists, else 404, without a body."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `PUT`.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "The template's name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The template was stored."
+          }
+        },
+        "summary": "Handles `POST /_index_template/{name}`, the same as `PUT`."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a refused body, an existing name with `create`, or another template with the same priority and\noverlapping patterns.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "The template's name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The template was stored."
+          }
+        },
+        "summary": "Handles `PUT /_index_template/{name}`: creates or replaces the template; with `?create=true` only creates."
+      }
+    },
+    "/_mget": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, a body that is not JSON, no documents or a document without an index.",
+        "operationId": "get_all",
+        "responses": {
+          "200": {
+            "description": "One item per document, in the body's order."
+          }
+        },
+        "summary": "Handles `GET /_mget`: the documents the body names, each with its `_index`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `GET`.",
+        "operationId": "post_all",
+        "responses": {
+          "200": {
+            "description": "One item per document, in the body's order."
+          }
+        },
+        "summary": "Handles `POST /_mget`, the same as `GET`."
+      }
+    },
+    "/_msearch": {
+      "get": {
+        "description": "# Errors\n\nAs `POST /_msearch`.",
+        "operationId": "get_all",
+        "responses": {
+          "200": {
+            "description": "`responses`: each search's answer and `status`."
+          }
+        },
+        "summary": "Handles `GET /_msearch`, the same as `POST`."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for an unknown parameter, header key, or a body that does not parse.",
+        "operationId": "post_all",
+        "responses": {
+          "200": {
+            "description": "`responses`: each search's answer and `status`."
+          }
+        },
+        "summary": "Handles `POST /_msearch`."
+      }
+    },
+    "/_nodes": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or `?pretty` value.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "The node's information."
+          }
+        },
+        "summary": "Handles `GET /_nodes`: every node, every metric."
+      }
+    },
+    "/_nodes/stats": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "The node's statistics."
+          }
+        },
+        "summary": "Handles `GET /_nodes/stats`: every metric."
+      }
+    },
+    "/_nodes/stats/{metric}": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized metric or parameter.",
+        "operationId": "metric",
+        "parameters": [
+          {
+            "description": "A comma list of metrics, or `_all`.",
+            "in": "path",
+            "name": "metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The metrics named."
+          }
+        },
+        "summary": "Handles `GET /_nodes/stats/{metric}`."
+      }
+    },
+    "/_nodes/stats/{metric}/{index_metric}": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized metric, index metric or parameter, or index metrics without `indices`.",
+        "operationId": "index_metric",
+        "parameters": [
+          {
+            "description": "A comma list of metrics, with `indices`.",
+            "in": "path",
+            "name": "metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A comma list of index metrics, or `_all`.",
+            "in": "path",
+            "name": "index_metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The metrics named."
+          }
+        },
+        "summary": "Handles `GET /_nodes/stats/{metric}/{index_metric}`."
+      }
+    },
+    "/_nodes/{node_id}/stats": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`].",
+        "operationId": "node",
+        "parameters": [
+          {
+            "description": "Node ids, names or patterns.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The matching nodes' statistics."
+          }
+        },
+        "summary": "Handles `GET /_nodes/{node_id}/stats`."
+      }
+    },
+    "/_nodes/{node_id}/stats/{metric}": {
+      "get": {
+        "description": "# Errors\n\nAs [`metric`].",
+        "operationId": "node_metric",
+        "parameters": [
+          {
+            "description": "Node ids, names or patterns.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A comma list of metrics, or `_all`.",
+            "in": "path",
+            "name": "metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The matching nodes' metrics."
+          }
+        },
+        "summary": "Handles `GET /_nodes/{node_id}/stats/{metric}`."
+      }
+    },
+    "/_nodes/{node_id}/stats/{metric}/{index_metric}": {
+      "get": {
+        "description": "# Errors\n\nAs [`index_metric`].",
+        "operationId": "node_index_metric",
+        "parameters": [
+          {
+            "description": "Node ids, names or patterns.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A comma list of metrics, with `indices`.",
+            "in": "path",
+            "name": "metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A comma list of index metrics, or `_all`.",
+            "in": "path",
+            "name": "index_metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The matching nodes' metrics."
+          }
+        },
+        "summary": "Handles `GET /_nodes/{node_id}/stats/{metric}/{index_metric}`."
+      }
+    },
+    "/_nodes/{node_id}/{metric}": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`]. An unknown metric is ignored, as OpenSearch ignores it.",
+        "operationId": "with_metrics",
+        "parameters": [
+          {
+            "description": "Node ids, names or patterns.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A comma list of metrics, or `_all`.",
+            "in": "path",
+            "name": "metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The matching nodes' information."
+          }
+        },
+        "summary": "Handles `GET /_nodes/{node_id}/{metric}`."
+      }
+    },
+    "/_nodes/{target}": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`].",
+        "operationId": "one",
+        "parameters": [
+          {
+            "description": "Metrics, or node ids, names and patterns.",
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The matching nodes' information."
+          }
+        },
+        "summary": "Handles `GET /_nodes/{target}`: `target` is a comma list of metrics when every entry is one, else of node ids,\nnames or patterns (`_all`, `_local`, `_cluster_manager`), as OpenSearch reads it."
+      }
+    },
+    "/_plugins/_ism/add/{index}": {
+      "post": {
+        "description": "# Errors\n\n404 `status_exception` for a missing policy.",
+        "operationId": "add",
+        "parameters": [
+          {
+            "description": "Indices, aliases or globs.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "What changed."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ism/add/{index}`: puts the indices under a policy."
+      }
+    },
+    "/_plugins/_ism/explain": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "explain_all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Where each managed index is."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ism/explain`: every managed index."
+      }
+    },
+    "/_plugins/_ism/explain/{index}": {
+      "get": {
+        "description": "# Errors\n\n400 `action_request_validation_exception` for a missing concrete index.",
+        "operationId": "explain",
+        "parameters": [
+          {
+            "description": "Indices, aliases or globs.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Where each index is."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ism/explain/{index}`: where each index is in its policy."
+      }
+    },
+    "/_plugins/_ism/policies": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "list_policies",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Every policy."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ism/policies`: every policy, by id."
+      }
+    },
+    "/_plugins/_ism/policies/{id}": {
+      "delete": {
+        "description": "# Errors\n\n404 `status_exception` for a missing policy.",
+        "operationId": "delete_policy",
+        "parameters": [
+          {
+            "description": "The policy id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The policy was deleted."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_ism/policies/{id}`. Indices it manages keep running their copy, as in OpenSearch."
+      },
+      "get": {
+        "description": "# Errors\n\n404 `status_exception` for a missing policy.",
+        "operationId": "get_policy",
+        "parameters": [
+          {
+            "description": "The policy id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The policy."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ism/policies/{id}`."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a refused policy, 409 for a version conflict.",
+        "operationId": "put_policy",
+        "parameters": [
+          {
+            "description": "The policy id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The policy was replaced."
+          },
+          "201": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The policy was created."
+          },
+          "400": {
+            "description": "A refused policy."
+          },
+          "409": {
+            "description": "A version conflict."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_ism/policies/{id}`: creates a policy, or replaces it with `if_seq_no` and\n`if_primary_term`."
+      }
+    },
+    "/_plugins/_ism/remove/{index}": {
+      "post": {
+        "description": "# Errors\n\n404 `index_not_found_exception` for a missing concrete index.",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "description": "Indices, aliases or globs.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "What changed."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ism/remove/{index}`: takes the indices out of ISM."
+      }
+    },
+    "/_plugins/_rollup/jobs": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Every job."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_rollup/jobs`: every job, by id."
+      }
+    },
+    "/_plugins/_rollup/jobs/{id}": {
+      "delete": {
+        "description": "# Errors\n\n404 `status_exception` for a missing job.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The job id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The job was deleted."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_rollup/jobs/{id}`. The target index and its documents stay, as in OpenSearch."
+      },
+      "get": {
+        "description": "# Errors\n\n404 `status_exception` for a missing job.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The job id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The job."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_rollup/jobs/{id}`."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a refused job, 409 when the id exists.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "The job id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The job was created."
+          },
+          "400": {
+            "description": "A refused job."
+          },
+          "409": {
+            "description": "A job with this id exists."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_rollup/jobs/{id}`: creates a job. Edgewit does not update jobs: a job that exists gets\nOpenSearch's 409, as a `PUT` without `if_seq_no` does there."
+      }
+    },
+    "/_plugins/_rollup/jobs/{id}/_explain": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "explain",
+        "parameters": [
+          {
+            "description": "A comma list of job ids.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Each job's state."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_rollup/jobs/{ids}/_explain`: each job's state (`null` for a missing one), comma list\nallowed."
+      }
+    },
+    "/_plugins/_rollup/jobs/{id}/_start": {
+      "post": {
+        "description": "# Errors\n\n404 `status_exception` for a missing job.",
+        "operationId": "start",
+        "parameters": [
+          {
+            "description": "The job id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The job is enabled."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_rollup/jobs/{id}/_start`: enables the job; it runs at its next scheduled time."
+      }
+    },
+    "/_plugins/_rollup/jobs/{id}/_stop": {
+      "post": {
+        "description": "# Errors\n\n404 `status_exception` for a missing job.",
+        "operationId": "stop",
+        "parameters": [
+          {
+            "description": "The job id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The job is disabled."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_rollup/jobs/{id}/_stop`: disables the job."
+      }
+    },
     "/_refresh": {
       "get": {
         "description": "# Errors\n\nThose of `POST /_refresh`.",
@@ -192,6 +1255,102 @@
           }
         },
         "summary": "Handles `POST /_refresh`: every index, like `POST /_all/_refresh`."
+      }
+    },
+    "/_stats": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "`_all` and each index's `docs`, `store`, `indexing`, `search`, `refresh`."
+          }
+        },
+        "summary": "Handles `GET /_stats`: every index."
+      }
+    },
+    "/_stats/{metric}": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown metric or parameter.",
+        "operationId": "all_metric",
+        "parameters": [
+          {
+            "description": "A comma list of metrics, or `_all`.",
+            "in": "path",
+            "name": "metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The metrics named."
+          }
+        },
+        "summary": "Handles `GET /_stats/{metric}`: the metrics named, of every index."
+      }
+    },
+    "/{alias}/_rollover": {
+      "post": {
+        "description": "# Errors\n\n400 for a target that is not an alias, an old name without a trailing number, a bad body, or an existing new\nindex.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "The alias to roll over.",
+            "in": "path",
+            "name": "alias",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Whether it rolled over, and each condition's result."
+          }
+        },
+        "summary": "Handles `POST /{alias}/_rollover`: the new index is named after the old one's trailing number plus one."
+      }
+    },
+    "/{alias}/_rollover/{new_index}": {
+      "post": {
+        "description": "# Errors\n\nAs `POST /{alias}/_rollover`.",
+        "operationId": "post_named",
+        "parameters": [
+          {
+            "description": "The alias to roll over.",
+            "in": "path",
+            "name": "alias",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The new index's name.",
+            "in": "path",
+            "name": "new_index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Whether it rolled over, and each condition's result."
+          }
+        },
+        "summary": "Handles `POST /{alias}/_rollover/{new_index}`."
       }
     },
     "/{index}": {
@@ -302,6 +1461,198 @@
           }
         },
         "summary": "Handles `PUT /{index}`. The 200 is sent only after the catalog commit returned. The body's `settings`,\n`mappings` and `aliases` are read; a refused body creates nothing."
+      }
+    },
+    "/{index}/_alias": {
+      "get": {
+        "description": "# Errors\n\n404 for a missing index.",
+        "operationId": "get_of_index",
+        "parameters": [
+          {
+            "description": "Index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The indices and their aliases."
+          }
+        },
+        "summary": "Handles `GET /{index}/_alias`."
+      }
+    },
+    "/{index}/_alias/{name}": {
+      "delete": {
+        "description": "# Errors\n\n404 for a missing index, or when no alias matched.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "Index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Alias names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The aliases were removed."
+          }
+        },
+        "summary": "Handles `DELETE /{index}/_alias/{name}`: `name` may be a comma list, `*` globs or `_all`."
+      },
+      "get": {
+        "description": "# Errors\n\nAs `GET /_alias/{name}`, and 404 for a missing index.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "Index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Alias names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The indices with these aliases."
+          }
+        },
+        "summary": "Handles `GET /{index}/_alias/{name}`."
+      },
+      "head": {
+        "operationId": "head",
+        "parameters": [
+          {
+            "description": "Index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Alias names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The alias exists."
+          },
+          "404": {
+            "description": "It does not."
+          }
+        },
+        "summary": "Handles `HEAD /{index}/_alias/{name}`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `PUT`.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "Index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The alias.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The alias was added."
+          }
+        },
+        "summary": "Handles `POST /{index}/_alias/{name}`, the same as `PUT`."
+      },
+      "put": {
+        "description": "# Errors\n\nAs `POST /_aliases`.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "Index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The alias.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The alias was added."
+          }
+        },
+        "summary": "Handles `PUT /{index}/_alias/{name}`: adds alias `name` to every index `{index}` resolves to."
       }
     },
     "/{index}/_bulk": {
@@ -480,6 +1831,29 @@
           }
         },
         "summary": "Handles `PUT /{index}/_create/{id}`: creates only."
+      }
+    },
+    "/{index}/_delete_by_query": {
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter or body (the search errors included), 404 for a missing index, 409 when a document was\nalready gone and `conflicts` is not `proceed`, 503 during recovery.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "An index expression: names, aliases, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`total`, `deleted`, `batches` and the other counters."
+          }
+        },
+        "summary": "Handles `POST /{index}/_delete_by_query`."
       }
     },
     "/{index}/_doc": {
@@ -728,6 +2102,94 @@
         "summary": "Handles `PUT /{index}/_mapping`: merges the body into every resolved index in one catalog commit, and answers\nonly after it. A refused body or any conflict changes nothing."
       }
     },
+    "/{index}/_mget": {
+      "get": {
+        "description": "# Errors\n\nAs `GET /_mget`.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The index of documents that name none.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One item per document, in the body's order."
+          }
+        },
+        "summary": "Handles `GET /{index}/_mget`: documents of `index` by default, also as a plain `ids` list."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `GET`.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "The index of documents that name none.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One item per document, in the body's order."
+          }
+        },
+        "summary": "Handles `POST /{index}/_mget`, the same as `GET`."
+      }
+    },
+    "/{index}/_msearch": {
+      "get": {
+        "description": "# Errors\n\nAs `POST /_msearch`.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The default index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`responses`: each search's answer and `status`."
+          }
+        },
+        "summary": "Handles `GET /{index}/_msearch`, the same as `POST`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `POST /_msearch`.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "The default index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`responses`: each search's answer and `status`."
+          }
+        },
+        "summary": "Handles `POST /{index}/_msearch`: `{index}` is the default for headers that name none."
+      }
+    },
     "/{index}/_refresh": {
       "get": {
         "description": "# Errors\n\nThose of `POST /{index}/_refresh`.",
@@ -820,6 +2282,117 @@
           }
         },
         "summary": "Handles `POST /{index}/_search`."
+      }
+    },
+    "/{index}/_settings": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or a non-boolean `?pretty`; a 404 when a concrete name does not exist.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "A comma list of index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Each index's settings."
+          }
+        },
+        "summary": "Handles `GET /{index}/_settings`: each resolved index's settings, as `GET /{index}` shows them."
+      },
+      "put": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, a non-boolean `?pretty`, a refused body, an unknown setting or one fixed at\ncreation; a 404 when a concrete name does not exist; a 500 when the commit fails.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "A comma list of index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The settings were changed."
+          },
+          "400": {
+            "description": "A refused body or setting; nothing was changed."
+          },
+          "404": {
+            "description": "A concrete name does not exist; nothing was changed."
+          }
+        },
+        "summary": "Handles `PUT /{index}/_settings`: applies the body to every resolved index in one catalog commit, and answers\nonly after it. A refused body or setting changes nothing. A new `refresh_interval` applies from the next\nscheduler tick, a new `data.retention` from the next sweep."
+      }
+    },
+    "/{index}/_stats": {
+      "get": {
+        "description": "# Errors\n\n404 for a missing index.",
+        "operationId": "index",
+        "parameters": [
+          {
+            "description": "An index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The indices' statistics."
+          }
+        },
+        "summary": "Handles `GET /{index}/_stats`."
+      }
+    },
+    "/{index}/_stats/{metric}": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown metric, 404 for a missing index.",
+        "operationId": "index_metric",
+        "parameters": [
+          {
+            "description": "An index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A comma list of metrics, or `_all`.",
+            "in": "path",
+            "name": "metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The metrics named."
+          }
+        },
+        "summary": "Handles `GET /{index}/_stats/{metric}`."
       }
     },
     "/{index}/_update/{id}": {
