@@ -328,3 +328,18 @@ fn tls_needs_both_files(#[case] var: &str, #[case] missing: &str) {
     let err = load_env(&[("EDGEWIT_DATA_DIR", "/tmp/x"), (var, "/certs/x.pem")]).unwrap_err();
     assert!(err.to_string().contains(missing), "{err}");
 }
+
+#[test]
+fn path_repo_is_a_list_from_the_environment_or_the_opensearch_variable() {
+    let ours = load_env(&[("EDGEWIT_DATA_DIR", "/d"), ("EDGEWIT_PATH__REPO", "/a, /b")]).unwrap();
+    assert_eq!(ours.path.repo, [Path::new("/a"), Path::new("/b")]);
+    let theirs = load_env(&[("EDGEWIT_DATA_DIR", "/d"), ("path.repo", "/backups")]).unwrap();
+    assert_eq!(theirs.path.repo, [Path::new("/backups")]);
+    assert!(
+        load_env(&[("EDGEWIT_DATA_DIR", "/d")])
+            .unwrap()
+            .path
+            .repo
+            .is_empty()
+    );
+}
