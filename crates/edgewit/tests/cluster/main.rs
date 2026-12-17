@@ -2,6 +2,7 @@
 //! coordinating-only node, formed from seed hosts and `cluster.initial_cluster_manager_nodes`.
 
 mod apis;
+mod balance;
 mod forming;
 mod replicas;
 mod tls;
@@ -43,7 +44,7 @@ struct Cluster {
     client: Client,
     /// Variables every node gets besides its own.
     env: Vec<(String, String)>,
-    _dir: TempDir,
+    dir: TempDir,
     _serial: MutexGuard<'static, ()>,
 }
 
@@ -109,7 +110,7 @@ impl Cluster {
             name,
             client: Client::new(None),
             env,
-            _dir: dir,
+            dir,
             _serial: serial,
         };
         cluster.wait_for_nodes(0, 4).await;
@@ -214,6 +215,25 @@ impl Cluster {
     async fn stop(&mut self, at: usize) {
         let mut child = self.nodes[at].child.take().expect("a running node");
         child.kill().await.expect("kill the node");
+    }
+
+    /// Starts data node `name`, which joins the running cluster through its seeds; its index.
+    fn add_data_node(&mut self, name: &str) -> usize {
+        let ports = free_ports(2);
+        let node = Node {
+            name: name.to_owned(),
+            http: SocketAddr::from(([127, 0, 0, 1], ports[0])),
+            transport: ports[1],
+            data_dir: self.dir.path().join(name),
+            roles: "data",
+            child: None,
+        };
+        let child = spawn(&node, &self.seeds, &self.name, &self.env);
+        self.nodes.push(Node {
+            child: Some(child),
+            ..node
+        });
+        self.nodes.len() - 1
     }
 
     fn restart(&mut self, at: usize) {
