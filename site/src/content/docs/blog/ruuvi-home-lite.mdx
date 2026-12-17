@@ -1,0 +1,106 @@
+---
+title: 'Edgewit at home: every Ruuvi sensor reading on a Raspberry Pi'
+description: Ruuvi Home Lite keeps every reading from RuuviTag and Ruuvi Air sensors for three years on a Raspberry Pi 5, and indexes them into Edgewit. What it uses, what it changed in Edgewit, and how it ran.
+date: 2026-12-19T10:00:00+02:00
+draft: true
+authors: edgewit
+tags: [example]
+excerpt: Ruuvi Home Lite, a self-hosted dashboard for RuuviTag and Ruuvi Air sensors, keeps every reading for three years on a Raspberry Pi 5 and asks Edgewit for its charts. Here is what it uses and how it ran.
+---
+
+{/*
+  DRAFT. Waiting for a couple of days of real running before publishing.
+  Before publishing:
+  - Replace every [[TODO: ...]] with a number from the run.
+  - Set `date` to the publishing day and remove `draft: true`.
+*/}
+
+[Ruuvi Home Lite](https://viljami.github.io/ruuvi-home-lite/) is a self-hosted dashboard for
+[RuuviTag and Ruuvi Air](https://ruuvi.com/) sensors behind a Ruuvi Gateway. It
+keeps every reading, with no sampling, for three years, on a Raspberry Pi 5 with an SSD. Its charts come from
+Edgewit.
+
+It is also the first real workload Edgewit was shaped by. Several features in 2.0.0 exist because this project asked
+for them, and it has now run on a Pi with a real gateway for [[TODO: days]] days.
+
+## The setup
+
+```text
+Ruuvi Gateway --MQTT--> NATS JetStream (every message, 3 years)
+                           |
+                           v
+                        backend --_bulk--> Edgewit (readings + hourly rollups)
+                           |
+                           v
+                        dashboard: Edgewit queries + live WebSocket
+```
+
+- **NATS JetStream is the source of truth.** The gateway publishes over MQTT, and the `RUUVI` stream keeps every raw
+  message for three years.
+- **Edgewit is the search index.** The backend writes every decoded reading to Edgewit with `_bulk` and acknowledges
+  the stream message only once Edgewit has stored it. Edgewit acknowledges a `_bulk` item only after it is fsync'd,
+  so nothing acknowledged is lost.
+- **Edgewit can always be rebuilt.** Each reading has a deterministic id (`<tag>-<timestamp>-<sequence>`), so a
+  redelivery never makes a duplicate, and `install.sh --reindex` replays the stream into fresh indices. Edgewit holds
+  nothing that needs a backup.
+
+Edgewit runs as one container next to NATS and the app, with [token auth](../../guides/authentication/) on and no
+published port. The installer pulls the published images; nothing is built on the Pi.
+
+## What it uses
+
+Everything goes through the OpenSearch API, so the backend is an ordinary OpenSearch client.
+
+| Need | OpenSearch API in Edgewit |
+| --- | --- |
+| Store every reading | `_bulk` into one index, `ruuvi-readings`, with a strict mapping |
+| Keep three years and no more | The index setting `index.data.retention` (from Amazon OpenSearch Serverless); Edgewit drops whole expired segments about once an hour |
+| Hour and day charts | `terms` on the sensor, `date_histogram`, then `avg`, `min` and `max` |
+| Week, month and year charts | A continuous index rollup job (`_plugins/_rollup`) that writes one summary per sensor per hour to `ruuvi-hourly`, which the same aggregation reads |
+| The latest reading of each sensor | One `terms` aggregation with `top_hits`, and `_msearch` for sensors that went quiet |
+| Health | `_cluster/health` and `_cat/indices` |
+
+## What it changed in Edgewit
+
+Ruuvi Home Lite keeps a list of what it works around in Edgewit, its
+[findings](https://github.com/viljami/ruuvi-home-lite/blob/main/docs/edgewit-findings.md). Most rows are now resolved,
+because Edgewit grew the OpenSearch feature instead:
+
+- **Retention.** The app used to create one index per month and delete old ones with its own daily job. Edgewit
+  took `index.data.retention` and `index.timestamp_field` from Amazon OpenSearch Serverless, and now everything is in
+  one index. Before the switch we [measured one index against monthly ones](https://github.com/viljami/edgewit/blob/main/docs/benchmarks/layout-2026-12-16-one-vs-monthly.md):
+  the same speed for every window, and half the time for the latest reading.
+- **Rollups.** A year is about 490 million readings for 20 tags, and aggregating all of them takes about a minute. The
+  app kept its own hourly rollups, with a reconcile at startup. Edgewit now runs OpenSearch's index rollup jobs
+  in-process, and a rollup index takes a retention too, so the summaries expire like the readings.
+- **The latest reading.** `top_hits` and `collapse` turned one search per sensor into one request.
+
+## How it ran
+
+[[TODO: one or two sentences on the run: hardware (Pi 5, SSD size), Edgewit version, number of tags and Airs, how long
+it has run, anything that went wrong or did not.]]
+
+| | |
+| --- | --- |
+| Days running | [[TODO]] |
+| Sensors (RuuviTags / Ruuvi Airs) | [[TODO]] / [[TODO]] |
+| Readings stored | [[TODO]] |
+| Readings per second, average | [[TODO]] |
+| Edgewit data on disk | [[TODO]] (about [[TODO]] bytes per reading) |
+| Edgewit memory (RSS) | [[TODO]] |
+| Edgewit CPU, average | [[TODO]] % of one core |
+| Day chart, 15-minute buckets, every reading | [[TODO]] ms |
+| Year chart, from the hourly rollups | [[TODO]] ms |
+| Restarts or lost readings | [[TODO]] |
+
+{/* Where to get the numbers: `install.sh --status` and `GET /api/health` (ingest counters, rollup watermark),
+    `GET /_cat/indices?v` for documents and size, `GET /_nodes/stats` for memory and CPU, `docker stats ruuvi-edgewit`,
+    and the browser's network tab for the chart queries. */}
+
+## Try it
+
+If you have a Ruuvi Gateway and a Raspberry Pi 5, the
+[Ruuvi Home Lite website](https://viljami.github.io/ruuvi-home-lite/) has the one-line installer, the gateway settings
+and screenshots. If you want the same pattern for your own data, a durable stream in front and Edgewit as a search
+index you can rebuild, the [Vector example](../example-vector-logs/) and the
+[Python client example](../example-python-client/) are good places to start.
