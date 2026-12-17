@@ -117,8 +117,10 @@ async fn main() -> ExitCode {
     }
 }
 
-/// Starts recovery and the schedulers. In a cluster the manager runs rollups and ISM ([`edgewit::cluster::jobs`]).
+/// Allows `path.repo` and starts recovery and the schedulers. In a cluster the manager runs rollups and ISM
+/// ([`edgewit::cluster::jobs`]).
 fn spawn_background(engine: &Arc<Engine>, config: &edgewit::config::Config, clustered: bool) {
+    engine.repositories().allow(config.path.repo.clone());
     tokio::spawn(recover(Arc::clone(engine)));
     tokio::spawn(refresh_scheduler(Arc::clone(engine)));
     if !clustered {

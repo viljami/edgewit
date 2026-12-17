@@ -635,6 +635,7 @@ dependencies = [
  "insta",
  "postcard",
  "rcgen",
+ "regex",
  "rstest",
  "rustls",
  "serde",

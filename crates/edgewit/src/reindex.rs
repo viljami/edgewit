@@ -87,7 +87,7 @@ pub async fn post(
 }
 
 /// Writes `operations` through the cluster's `_bulk` when `peers` is set, else through this node's.
-fn write(
+pub(crate) fn write(
     engine: &Engine,
     peers: Option<&dyn Peers>,
     operations: Vec<Operation>,

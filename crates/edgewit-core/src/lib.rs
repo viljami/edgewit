@@ -33,6 +33,7 @@ pub mod routing;
 pub mod search;
 pub mod settings;
 pub mod shard;
+pub mod snapshot;
 pub mod store;
 pub mod template;
 pub mod units;

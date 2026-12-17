@@ -6,6 +6,7 @@
 //! `transport.port`.
 
 pub mod bulk;
+pub mod copy;
 pub mod discovery;
 pub mod jobs;
 pub mod launch;

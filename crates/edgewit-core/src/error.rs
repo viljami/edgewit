@@ -54,6 +54,16 @@ pub enum ErrorKind {
     IndexManagementException,
     /// A shard whose node is not live, in a cluster (503, ADR 0022).
     UnavailableShardsException,
+    /// A snapshot repository that cannot be registered or used (500).
+    RepositoryException,
+    /// A snapshot repository that is not registered (404).
+    RepositoryMissingException,
+    /// A snapshot that does not exist (404).
+    SnapshotMissingException,
+    /// A snapshot name OpenSearch refuses, such as one already taken (400).
+    InvalidSnapshotNameException,
+    /// A restore that would overwrite an open index (500).
+    SnapshotRestoreException,
 }
 
 impl ErrorKind {
@@ -91,6 +101,11 @@ impl ErrorKind {
             Self::InvalidIndexTemplateException => "invalid_index_template_exception",
             Self::IndexManagementException => "index_management_exception",
             Self::UnavailableShardsException => "unavailable_shards_exception",
+            Self::RepositoryException => "repository_exception",
+            Self::RepositoryMissingException => "repository_missing_exception",
+            Self::SnapshotMissingException => "snapshot_missing_exception",
+            Self::InvalidSnapshotNameException => "invalid_snapshot_name_exception",
+            Self::SnapshotRestoreException => "snapshot_restore_exception",
         }
     }
 }

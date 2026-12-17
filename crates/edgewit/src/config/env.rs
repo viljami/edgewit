@@ -18,6 +18,7 @@ const LIST_KEYS: &[&str] = &[
     "node.roles",
     "discovery.seed_hosts",
     "cluster.initial_cluster_manager_nodes",
+    "path.repo",
 ];
 
 /// The OpenSearch Docker image's variables Edgewit reads, by the key each sets. `cluster.initial_master_nodes` is the
@@ -39,6 +40,7 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
     ("transport.port", "transport.port"),
     ("transport.host", "transport.host"),
     ("transport.publish_host", "transport.publish_host"),
+    ("path.repo", "path.repo"),
 ];
 
 /// The prefix of the OpenSearch Docker image's node attribute variables (`node.attr.zone=a`).
