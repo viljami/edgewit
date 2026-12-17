@@ -17,6 +17,7 @@ mod transcript;
 mod aggregations;
 mod aliases;
 mod bulk;
+mod cardinality;
 mod cat;
 mod cat_more;
 mod cluster_apis;

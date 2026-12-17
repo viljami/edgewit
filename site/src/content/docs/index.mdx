@@ -30,8 +30,8 @@ import { summary, fmt, int } from '../../components/bench';
 		documents loaded, where OpenSearch used {int(summary.opensearchRss)} MiB.
 	</Card>
 	<Card title="Exact counts" icon="list-format">
-		`terms` bucket counts and `cardinality` are exact on any number of shards, where OpenSearch estimates them.
-		The same answer every time, on every machine.
+		`terms` bucket counts are exact on any number of shards, where OpenSearch estimates them: the same answer
+		every time, on every machine. `cardinality` stays exact up to its `precision_threshold`.
 	</Card>
 	<Card title="Durable" icon="approve-check">
 		An acknowledged write is in an fsync'd write-ahead log first. It survives `kill -9` and power loss, and CI

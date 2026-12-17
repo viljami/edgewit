@@ -244,8 +244,9 @@ const LEFT_OUT: &str = "[approximate across slices]";
 /// - **`percentiles` values.** Each slice builds its own t-digest and the merged digest's estimates differ from one
 ///   digest over all documents. The percent keys stay.
 ///
-/// Everything else (histograms, ranges, counts, sums, minimums, maximums, `value_count`, `cardinality` below its
-/// 3000 precision threshold) merges exactly.
+/// Everything else (histograms, ranges, counts, sums, minimums, maximums, `value_count`, and `cardinality`, whose
+/// at most 240 values here stay under the 3072 that both OpenSearch and Edgewit count exactly, ADR 0020) merges
+/// exactly.
 fn without_slice_estimates(aggs: &Value, shown: &mut Value) {
     let (Some(aggs), Some(shown)) = (aggs.as_object(), shown.as_object_mut()) else {
         return;

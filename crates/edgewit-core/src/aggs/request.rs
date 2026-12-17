@@ -51,7 +51,10 @@ pub enum AggKind {
         percents: Vec<f64>,
         keyed: bool,
     },
-    Cardinality,
+    /// `precision`: the sketch precision `precision_threshold` gives (`distinct::precision`).
+    Cardinality {
+        precision: u32,
+    },
     Terms {
         size: usize,
         min_doc_count: u64,
@@ -91,7 +94,7 @@ impl AggKind {
             Self::Metric(Metric::Stats) => "stats",
             Self::Metric(Metric::ValueCount) => "value_count",
             Self::Percentiles { .. } => "percentiles",
-            Self::Cardinality => "cardinality",
+            Self::Cardinality { .. } => "cardinality",
             Self::Terms { .. } => "terms",
             Self::Histogram { .. } => "histogram",
             Self::DateHistogram { .. } => "date_histogram",

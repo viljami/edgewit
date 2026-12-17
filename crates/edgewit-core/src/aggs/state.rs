@@ -2,12 +2,11 @@
 //! states, and the response reduces them into fresh ones in shard order, as OpenSearch's coordinating node does, so
 //! sums and percentiles round as OpenSearch's.
 
-use std::collections::BTreeSet;
-
 use tantivy::DocId;
 
 use super::{
     calendar,
+    distinct::Distinct,
     keyed::Keyed,
     plan::Plan,
     reader::Reader,
@@ -54,7 +53,7 @@ pub enum State {
     },
     /// One digest per shard.
     Percentiles(Vec<Digest>),
-    Cardinality(BTreeSet<Key>),
+    Cardinality(Distinct),
     /// `terms`, `histogram` and `date_histogram`.
     Buckets(Keyed),
     Ranges(Vec<Bucket>),
@@ -97,8 +96,9 @@ impl State {
             } else {
                 Vec::new()
             }),
+            AggKind::Cardinality { precision } => Self::Cardinality(Distinct::new(*precision)),
             // `top_hits` never reaches the engine (`top_hits::strip`).
-            AggKind::Cardinality | AggKind::TopHits(_) => Self::Cardinality(BTreeSet::new()),
+            AggKind::TopHits(_) => Self::Cardinality(Distinct::new(0)),
             AggKind::Terms { .. } | AggKind::Histogram { .. } | AggKind::DateHistogram { .. } => {
                 Self::Buckets(Keyed::default())
             }
@@ -134,7 +134,7 @@ impl State {
                 *max = max.max(hi);
             }
             (Self::Percentiles(digests), Self::Percentiles(more)) => digests.extend(more),
-            (Self::Cardinality(keys), Self::Cardinality(more)) => keys.extend(more),
+            (Self::Cardinality(distinct), Self::Cardinality(more)) => distinct.merge(more),
             (Self::Buckets(buckets), Self::Buckets(more)) => {
                 for (key, bucket) in more.into_sorted() {
                     buckets
@@ -237,7 +237,11 @@ fn collect_one(
                 }
             }
         }
-        State::Cardinality(keys) => keys.extend(values.iter().map(Val::key)),
+        State::Cardinality(distinct) => {
+            for value in values {
+                distinct.insert(value.key());
+            }
+        }
         State::Buckets(buckets) => {
             let mut keys: Vec<Key> = values
                 .iter()
@@ -338,8 +342,8 @@ pub fn metric_value(aggs: &[Agg], states: &[State], path: &str) -> f64 {
                 _ => f64::NAN,
             }
         }
-        (AggKind::Cardinality, State::Cardinality(keys)) => {
-            to_f64(i64::try_from(keys.len()).unwrap_or(i64::MAX))
+        (AggKind::Cardinality { .. }, State::Cardinality(distinct)) => {
+            to_f64(i64::try_from(distinct.count()).unwrap_or(i64::MAX))
         }
         _ => f64::NAN,
     }

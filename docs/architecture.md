@@ -86,7 +86,7 @@ column scans in `column`), collects and orders hits (`collect`, `sort`) and coun
 ## Aggregations (M6, ADR 0009)
 
 `edgewit-core::aggs` parses `aggs` (`request`, `body`), resolves it per shard (`plan`), reads typed `_fields` values
-(`values`), collects per shard (`state`, with `tdigest` and `calendar`), reduces the shards (`Reduction`) and renders
+(`values`), collects per shard (`state`, with `tdigest`, `distinct` for `cardinality` (ADR 0020) and `calendar`), reduces the shards (`Reduction`) and renders
 the response (`render`). `search::search` runs its `Matching` collector next to the hits collector.
 `date_render` writes dates in a field's format.
 
@@ -185,3 +185,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0017](adr/0017-top-hits-and-collapse.md) `top_hits` and `collapse` as searches per group
 - [0018](adr/0018-rollup-target-retention.md) A rollup target's timestamp field is its `date_histogram` dimension
 - [0019](adr/0019-cluster-identity-and-shards.md) One node with OpenSearch's cluster identity, and indices of several shards
+- [0020](adr/0020-cardinality-precision-threshold.md) `cardinality` is exact up to its `precision_threshold`, then a fixed-size sketch

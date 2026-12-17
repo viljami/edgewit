@@ -158,7 +158,8 @@ An **operation** is an index, create, update or delete of one document. An opera
   - Bucket: `histogram`, `date_histogram`, `range`, `terms`.
   - Metric: `avg`, `min`, `max`, `sum`, `stats`, `value_count`, `percentiles`, `cardinality`, and `top_hits` (T-153, ADR 0017: `from`, `size` (default 3), `sort`, `_source`; under `terms`, `histogram`, `date_histogram`, `range`, or at the top).
   - Sub-aggregations (nesting).
-  - **Documented divergences (ADR 0009):** `cardinality` is exact (OpenSearch's is approximate past 3000 distinct values); `terms` counts are exact across several indices or shards, so `doc_count_error_upper_bound` is always 0.
+  - **Documented divergences (ADR 0009):** `terms` counts are exact across several indices or shards, so `doc_count_error_upper_bound` is always 0.
+  - **`cardinality` (ADR 0020):** `precision_threshold` as in OpenSearch (default 3000): exact up to OpenSearch's switch point (3072 distinct values by default), estimated past it from a sketch of OpenSearch's size. The estimate is within OpenSearch's error but not its exact number.
 - **Post-v1 (M8):** full text — the `text` type, analyzers, `match`, `match_phrase`, `multi_match`, `prefix`, `wildcard`, scored as OpenSearch scores them (ADR 0011). **Documented divergence:** Edgewit has no fuzzy matching (`fuzziness`), no custom or language analyzers, no `multi_match` types `cross_fields`, `phrase_prefix` and `bool_prefix`, and no scoring `rewrite` for `prefix` and `wildcard`; each is refused with a 400 that says it is not supported by Edgewit.
 - **Last (M9):** `query_string`.
 

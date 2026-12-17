@@ -20,9 +20,9 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   `cardinality` and `top_hits`, with sub-aggregations.
 - **Index management:** aliases, composable index templates, rollover, Index State Management, index rollups, data
   retention, `_stats`, and the cluster, node and `_cat` APIs.
-- **Exact counts:** `terms` bucket counts and `cardinality` are exact on any number of shards, where OpenSearch
-  estimates them: no `doc_count_error_upper_bound`, no estimate past 3000 distinct values, and the same answer on
-  every machine.
+- **Exact `terms` counts:** bucket counts are exact on any number of shards, where OpenSearch estimates them: no
+  `doc_count_error_upper_bound`, and the same answer on every machine. `cardinality` is exact up to its
+  `precision_threshold` (3000 by default, as in OpenSearch) and estimated in fixed memory past it.
 - **Durable:** every acknowledged write is fsync'd to a write-ahead log first, and recovery replays it after a crash.
 - **Simple to run:** one TOML file or environment variables, optional token auth, index definition files, and an
   OpenAPI document served by the server itself.
