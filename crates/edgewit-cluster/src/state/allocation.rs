@@ -7,10 +7,15 @@
 //! - Each missing copy goes to the live data node holding the fewest copies (the lowest id among equals) that holds no
 //!   copy of that shard yet, as OpenSearch's balanced allocator spreads a new index. A new replica is not in sync
 //!   until its primary has copied every document to it.
+//! - Once every shard has all its copies in sync, a node that holds at least two copies more than another moves one
+//!   to it (ADR 0024), a replica before a primary, one move in the whole cluster at a time, as OpenSearch's balanced
+//!   allocator evens out a node that joins later. The new copy is copied like a replica; once in sync it takes the
+//!   old one's place. A moved primary hands over with a new primary term, and its other replicas are copied again
+//!   from the new primary, so none keeps a write the new primary never had.
 
 use std::collections::BTreeMap;
 
-use super::{ClusterState, Copies};
+use super::{ClusterState, Copies, Move};
 
 /// Brings the allocation in line with the members, the live set and the metadata.
 pub fn allocate(state: &mut ClusterState) {
@@ -39,6 +44,7 @@ pub fn allocate(state: &mut ClusterState) {
                     .members
                     .contains_key(copies.primary.as_deref().unwrap_or("")),
             );
+            settle(copies);
         }
     }
     for node in state
@@ -66,7 +72,8 @@ pub fn allocate(state: &mut ClusterState) {
             if copies.primary.is_none() {
                 continue;
             }
-            while copies.replicas.len() > wanted {
+            let wanted_here = wanted + usize::from(copies.moving.is_some());
+            while copies.replicas.len() > wanted_here {
                 // The newest replica goes first; one not yet in sync before one that is.
                 let position = copies
                     .replicas
@@ -83,6 +90,105 @@ pub fn allocate(state: &mut ClusterState) {
                 copies.replicas.push(node);
             }
         }
+    }
+    rebalance(state, &load);
+}
+
+/// Ends the move of `copies` once its new copy is in sync, or drops it when either node is gone; the new copy then
+/// stays an ordinary replica, kept when one is wanted.
+fn settle(copies: &mut Copies) {
+    let Some(Move { from, to }) = copies.moving.clone() else {
+        return;
+    };
+    let holds =
+        |node: &String| copies.primary.as_ref() == Some(node) || copies.replicas.contains(node);
+    if !holds(&from) || !copies.replicas.contains(&to) {
+        copies.moving = None;
+        return;
+    }
+    if !copies.in_sync.contains(&to) {
+        return;
+    }
+    copies.replicas.retain(|node| *node != to);
+    if copies.primary.as_ref() == Some(&from) {
+        copies.primary = Some(to);
+        copies.term += 1;
+        copies.in_sync.clear();
+    } else if let Some(slot) = copies.replicas.iter_mut().find(|node| **node == from) {
+        *slot = to;
+        copies.in_sync.remove(&from);
+    }
+    copies.moving = None;
+}
+
+/// Starts one move from a node with the most copies to the one with the fewest, when they differ by two or more
+/// and no shard is moving or missing a copy: a replica when such a node holds one, else a primary.
+fn rebalance(state: &mut ClusterState, load: &BTreeMap<String, usize>) {
+    let indices = &state.metadata.indices;
+    let settled = state.allocation.iter().all(|(uuid, shards)| {
+        let wanted = indices.get(uuid).map_or(0, |index| {
+            usize::try_from(index.replicas).unwrap_or(usize::MAX)
+        });
+        shards.iter().all(|copies| {
+            copies.moving.is_none()
+                && copies.primary.is_some()
+                && copies.replicas.len() == wanted
+                && copies.in_sync.len() == copies.replicas.len()
+        })
+    });
+    if !settled {
+        return;
+    }
+    let mut load: BTreeMap<&String, usize> = load.keys().map(|node| (node, 0)).collect();
+    for node in state
+        .allocation
+        .values()
+        .flatten()
+        .flat_map(|copies| copies.primary.iter().chain(&copies.replicas))
+    {
+        if let Some(count) = load.get_mut(node) {
+            *count += 1;
+        }
+    }
+    let Some(most) = load.values().max().copied() else {
+        return;
+    };
+    let Some((to, fewest)) = load
+        .iter()
+        .min_by(|a, b| a.1.cmp(b.1).then_with(|| a.0.cmp(b.0)))
+    else {
+        return;
+    };
+    if most - fewest < 2 {
+        return;
+    }
+    let to: &String = to;
+    let heavy: Vec<&String> = load
+        .iter()
+        .filter(|(_, count)| **count == most)
+        .map(|(node, _)| *node)
+        .collect();
+    let free =
+        |copies: &Copies| copies.primary.as_ref() != Some(to) && !copies.replicas.contains(to);
+    let find = |on: &dyn Fn(&Copies, &String) -> bool| {
+        heavy.iter().find_map(|from| {
+            let position = state
+                .allocation
+                .values()
+                .flatten()
+                .position(|copies| free(copies) && on(copies, from))?;
+            Some((position, *from))
+        })
+    };
+    let Some((position, from)) = find(&|copies, from| copies.replicas.contains(from))
+        .or_else(|| find(&|copies, from| copies.primary.as_ref() == Some(from)))
+    else {
+        return;
+    };
+    let (from, to) = (from.clone(), to.clone());
+    if let Some(copies) = state.allocation.values_mut().flatten().nth(position) {
+        copies.replicas.push(to.clone());
+        copies.moving = Some(Move { from, to });
     }
 }
 

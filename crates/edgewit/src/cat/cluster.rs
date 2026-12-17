@@ -87,6 +87,7 @@ pub async fn health(
             "shards" => health.active.to_string(),
             "pri" => health.primaries.to_string(),
             "init" => health.initializing.to_string(),
+            "relo" => health.relocating.to_string(),
             "unassign" => health.unassigned.to_string(),
             "max_task_wait_time" => "-".to_owned(),
             "active_shards_percent" => format!("{:.1}%", health.active_percent()),
@@ -301,15 +302,30 @@ async fn cluster_copies(
     let mut copies = Vec::new();
     for meta in metas {
         for number in 0..meta.settings.number_of_shards {
+            // A moving copy is listed once, on its old node, as OpenSearch lists a relocating shard.
+            let moving = state
+                .copies(&meta.uuid, number)
+                .and_then(|copies| copies.moving.as_ref())
+                .and_then(|moving| Some((&moving.from, state.members.get(&moving.to)?)));
             let mut add = |primary: bool, shard_state: ShardState<'_>| {
-                let (label, member) = match shard_state {
+                let (mut label, member) = match shard_state {
                     ShardState::Started(member) => ("STARTED", Some(member)),
                     ShardState::Initializing(member) => ("INITIALIZING", Some(member)),
                     ShardState::Unassigned => ("UNASSIGNED", None),
                 };
-                let placed = member.map(|member| Placed {
-                    ip: host_of(&member.http),
-                    node: member.name.clone(),
+                if member.is_some_and(|member| moving.is_some_and(|(_, to)| to.id == member.id)) {
+                    return;
+                }
+                let placed = member.map(|member| {
+                    let mut node = member.name.clone();
+                    if let Some((_, to)) = moving.filter(|(from, _)| **from == member.id) {
+                        label = "RELOCATING";
+                        node = format!("{node} -> {} {} {}", host_of(&to.http), to.id, to.name);
+                    }
+                    Placed {
+                        ip: host_of(&member.http),
+                        node,
+                    }
                 });
                 let figures = member.and_then(|member| {
                     reported

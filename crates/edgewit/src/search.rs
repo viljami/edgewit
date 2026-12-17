@@ -22,7 +22,9 @@ use crate::{
     cluster::Cluster,
     error::OpenSearchError,
     indices::{blocking, reject_path},
-    params, render,
+    params,
+    preference::Preference,
+    render,
 };
 
 /// The URL parameters `_search` takes besides the global ones.
@@ -30,33 +32,6 @@ const SEARCH_PARAMS: &[&str] = &["from", "size", "preference", "search_type"];
 
 /// The URL parameters `_count` takes besides the global ones.
 const COUNT_PARAMS: &[&str] = &["preference"];
-
-/// The shards a `preference` of `_shards:<n>[,<n>…]` limits a search to (ADR 0019). Any other preference picks a
-/// copy among replicas, and one node holds only primaries, so it changes nothing.
-///
-/// # Errors
-///
-/// OpenSearch's `illegal_argument_exception` for a shard number that is not one.
-pub(crate) fn preferred_shards(
-    query: &[(String, String)],
-) -> Result<Option<Vec<u32>>, OpenSearchError> {
-    let Some(list) =
-        params::last(query, "preference").and_then(|value| value.strip_prefix("_shards:"))
-    else {
-        return Ok(None);
-    };
-    let list = list.split('|').next().unwrap_or_default();
-    list.split(',')
-        .map(|number| {
-            number.parse().map_err(|_| {
-                OpenSearchError::illegal_argument(format!(
-                    "Failed to parse int parameter [preference] with value [{number}]"
-                ))
-            })
-        })
-        .collect::<Result<Vec<u32>, _>>()
-        .map(Some)
-}
 
 /// `search_type`: `query_then_fetch`, or `dfs_query_then_fetch` (ADR 0019), with OpenSearch's error otherwise.
 fn search_type(query: &[(String, String)]) -> Result<bool, OpenSearchError> {
@@ -237,7 +212,7 @@ async fn run_search(
     let pretty = render::is_pretty(&request.query)?;
     let from = number(&request.query, "from")?;
     let size = number(&request.query, "size")?;
-    let only = preferred_shards(&request.query)?;
+    let preference = Preference::parse(&request.query)?;
     let dfs = search_type(&request.query)?;
     let started = Instant::now();
     let body = search::request::body(&request.body).map_err(OpenSearchError::from)?;
@@ -246,15 +221,12 @@ async fn run_search(
     parsed.dfs = dfs;
     let index = request.index;
     let raw = request.body;
-    let mut body = match cluster {
-        Some(cluster) => {
-            crate::cluster::search::answer(&cluster, &engine, &index, parsed, &raw, size, only)
-                .await?
-        }
-        None => {
-            blocking(move || answer(&engine, &index, &mut parsed, &raw, size, only.as_deref()))
-                .await?
-        }
+    let mut body = if let Some(cluster) = cluster {
+        crate::cluster::search::answer(&cluster, &engine, &index, parsed, &raw, size, preference)
+            .await?
+    } else {
+        let only = preference.shards;
+        blocking(move || answer(&engine, &index, &mut parsed, &raw, size, only.as_deref())).await?
     };
     let took = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     body["took"] = json!(took);
@@ -342,18 +314,19 @@ async fn run_count(
     reject_path(&request.method, request.uri.path(), &request.index)?;
     params::check(&request.uri, &request.query, COUNT_PARAMS)?;
     let pretty = render::is_pretty(&request.query)?;
-    let only = preferred_shards(&request.query)?;
+    let preference = Preference::parse(&request.query)?;
     let body = search::request::body(&request.body).map_err(OpenSearchError::from)?;
     let query = search::request::count(body.as_ref()).map_err(OpenSearchError::from)?;
     let index = request.index;
     if let Some(cluster) = cluster {
         let body =
-            crate::cluster::search::count(&cluster, &engine, &index, &request.body, only).await?;
+            crate::cluster::search::count(&cluster, &engine, &index, &request.body, preference)
+                .await?;
         return Ok(render::json(&body, pretty));
     }
     let (count, targets) = blocking(move || {
         let (targets, filters) = engine.search_targets(&index)?;
-        let targets = keep_shards(targets, only.as_deref());
+        let targets = keep_shards(targets, preference.shards.as_deref());
         Ok((
             search::count_filtered(&targets, &query, &filters)?,
             targets.len(),

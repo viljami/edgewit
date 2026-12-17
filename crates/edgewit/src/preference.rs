@@ -1,0 +1,161 @@
+//! The `preference` of a search (ADR 0024): which shards it reads (`_shards:`) and which copy of each, as OpenSearch
+//! lists them. Without one, a cluster spreads searches over each shard's primary and in-sync replicas in turn; a
+//! single node holds primaries only, so only `_shards:` changes anything there.
+//! <https://docs.opensearch.org/3.10/search-plugins/searching-data/search-shard-routing/>
+
+use std::{
+    hash::{DefaultHasher, Hash, Hasher},
+    sync::atomic::{AtomicUsize, Ordering},
+};
+
+use crate::{error::OpenSearchError, params};
+
+/// What a search's `preference` asks for.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Preference {
+    /// `_shards:<n>[,<n>…]`: the only shards searched.
+    pub shards: Option<Vec<u32>>,
+    pub copy: Pick,
+}
+
+/// Which copy of a shard a search reads.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Pick {
+    /// Each copy in turn.
+    #[default]
+    Any,
+    Primary,
+    PrimaryFirst,
+    Replica,
+    ReplicaFirst,
+    /// The coordinating node's own copy when it has one.
+    Local,
+    OnlyNodes(Vec<String>),
+    PreferNodes(Vec<String>),
+    /// The same copy for the same string, while the copies stay the same.
+    Custom(String),
+}
+
+/// One copy a search could read: its node id, and whether it is the primary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Candidate<'a> {
+    pub node: &'a str,
+    pub primary: bool,
+}
+
+/// The turn of the next search without a preference.
+static TURN: AtomicUsize = AtomicUsize::new(0);
+
+impl Preference {
+    /// The last `preference` parameter.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `illegal_argument_exception` for a shard number that is not one, or an unknown `_` preference.
+    pub fn parse(query: &[(String, String)]) -> Result<Self, OpenSearchError> {
+        let Some(value) = params::last(query, "preference") else {
+            return Ok(Self::default());
+        };
+        let (shards, rest) = match value.strip_prefix("_shards:") {
+            Some(list) => {
+                let (list, rest) = list.split_once('|').unwrap_or((list, ""));
+                (Some(shard_numbers(list)?), rest)
+            }
+            None => (None, value),
+        };
+        Ok(Self {
+            shards,
+            copy: Pick::parse(rest)?,
+        })
+    }
+
+    /// A number that picks the copies of one search without a preference: each search starts at the next copy.
+    #[must_use]
+    pub fn turn() -> usize {
+        TURN.fetch_add(1, Ordering::Relaxed)
+    }
+}
+
+fn shard_numbers(list: &str) -> Result<Vec<u32>, OpenSearchError> {
+    list.split(',')
+        .map(|number| {
+            number.parse().map_err(|_| {
+                OpenSearchError::illegal_argument(format!(
+                    "Failed to parse int parameter [preference] with value [{number}]"
+                ))
+            })
+        })
+        .collect()
+}
+
+fn nodes(list: &str) -> Vec<String> {
+    list.split(',')
+        .filter(|node| !node.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+impl Pick {
+    fn parse(value: &str) -> Result<Self, OpenSearchError> {
+        if value.is_empty() {
+            return Ok(Self::Any);
+        }
+        if !value.starts_with('_') {
+            return Ok(Self::Custom(value.to_owned()));
+        }
+        let (kind, list) = value.split_once(':').unwrap_or((value, ""));
+        match kind {
+            "_primary" => Ok(Self::Primary),
+            "_primary_first" => Ok(Self::PrimaryFirst),
+            "_replica" => Ok(Self::Replica),
+            "_replica_first" => Ok(Self::ReplicaFirst),
+            "_local" => Ok(Self::Local),
+            "_only_local" => Ok(Self::OnlyNodes(Vec::new())),
+            "_only_nodes" => Ok(Self::OnlyNodes(nodes(list))),
+            "_prefer_nodes" => Ok(Self::PreferNodes(nodes(list))),
+            _ => Err(OpenSearchError::illegal_argument(format!(
+                "no Preference for [{kind}]"
+            ))),
+        }
+    }
+
+    /// The copy of shard `shard` to read among `candidates` (the live primary and in-sync replicas), for a search
+    /// coordinated by node `local` on `turn`; `None` when this preference leaves none.
+    #[must_use]
+    pub fn pick<'a>(
+        &self,
+        candidates: &[Candidate<'a>],
+        local: &str,
+        shard: u32,
+        turn: usize,
+    ) -> Option<Candidate<'a>> {
+        let among = |keep: &dyn Fn(&Candidate<'a>) -> bool, at: usize| {
+            let kept: Vec<Candidate<'a>> = candidates.iter().copied().filter(keep).collect();
+            (!kept.is_empty()).then(|| kept[at % kept.len()])
+        };
+        let at = turn.wrapping_add(shard as usize);
+        match self {
+            Self::Any => among(&|_| true, at),
+            Self::Primary => among(&|copy| copy.primary, 0),
+            Self::Replica => among(&|copy| !copy.primary, at),
+            Self::PrimaryFirst => among(&|copy| copy.primary, 0).or_else(|| among(&|_| true, at)),
+            Self::ReplicaFirst => among(&|copy| !copy.primary, at).or_else(|| among(&|_| true, at)),
+            Self::Local => among(&|copy| copy.node == local, 0).or_else(|| among(&|_| true, at)),
+            Self::OnlyNodes(only) if only.is_empty() => among(&|copy| copy.node == local, 0),
+            Self::OnlyNodes(only) => among(&|copy| only.iter().any(|node| node == copy.node), at),
+            Self::PreferNodes(preferred) => {
+                among(&|copy| preferred.iter().any(|node| node == copy.node), at)
+                    .or_else(|| among(&|_| true, at))
+            }
+            Self::Custom(value) => {
+                let mut hasher = DefaultHasher::new();
+                (value, shard).hash(&mut hasher);
+                let at = usize::try_from(hasher.finish() % (u64::from(u32::MAX) + 1)).unwrap_or(0);
+                among(&|_| true, at)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

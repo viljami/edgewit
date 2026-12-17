@@ -5,7 +5,7 @@
 //! the search fails.
 
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, HashSet},
     sync::Arc,
     time::Duration,
 };
@@ -16,13 +16,13 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use edgewit_cluster::{Member, state::ShardState};
+use edgewit_cluster::Member;
 use edgewit_core::{
     catalog::IndexMeta,
     engine::Engine,
     error::{ErrorKind, IndexError},
     search::{
-        self, Target,
+        self,
         partial::{self, ShardPartial},
         request::SearchRequest,
     },
@@ -31,7 +31,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{Cluster, route::Context};
-use crate::{error::OpenSearchError, indices::blocking};
+use crate::{
+    error::OpenSearchError,
+    indices::blocking,
+    preference::{Candidate, Pick, Preference},
+};
 
 /// How long a node may take for its shards.
 const SHARD_TIMEOUT: Duration = Duration::from_secs(120);
@@ -64,19 +68,23 @@ pub enum ShardAnswer {
     },
 }
 
-/// The shards of a search, by the node that holds them, and the ones without a live node.
+/// The shards of a search, by the node of the copy each is read from, and the ones without a copy to read.
 struct Plan {
     by_node: BTreeMap<String, (Member, Vec<(String, u32)>)>,
     failed: Vec<(String, u32)>,
     metas: BTreeMap<String, IndexMeta>,
+    /// Whether some shard is read from a replica.
+    replicas: bool,
 }
 
-/// Which node holds each shard of `index` this node searches.
+/// Which copy of each shard of `index` this node searches: among the live primary and in-sync replicas, as `pick`
+/// says (ADR 0024).
 fn plan(
     cluster: &Cluster,
     engine: &Engine,
     index: &str,
     only: Option<&[u32]>,
+    pick: &Pick,
 ) -> Result<Plan, IndexError> {
     if !engine.is_recovered() {
         return Err(IndexError::recovering());
@@ -84,26 +92,51 @@ fn plan(
     let mut names = engine.catalog().resolve(index)?;
     names.sort();
     let state = cluster.state();
+    let turn = Preference::turn();
     let mut plan = Plan {
         by_node: BTreeMap::new(),
         failed: Vec::new(),
         metas: BTreeMap::new(),
+        replicas: false,
     };
     for meta in names.iter().filter_map(|name| engine.catalog().get(name)) {
         for number in
             (0..meta.settings.number_of_shards).filter(|n| only.is_none_or(|only| only.contains(n)))
         {
-            match state.shard(&meta.uuid, number) {
-                ShardState::Started(member) => {
+            let candidates: Vec<Candidate<'_>> = state
+                .copies(&meta.uuid, number)
+                .map(|copies| {
+                    let primary = copies.primary.iter().map(|node| Candidate {
+                        node,
+                        primary: true,
+                    });
+                    let replicas = copies
+                        .replicas
+                        .iter()
+                        .filter(|node| copies.in_sync.contains(*node))
+                        .map(|node| Candidate {
+                            node,
+                            primary: false,
+                        });
+                    primary
+                        .chain(replicas)
+                        .filter(|copy| state.live.contains(copy.node))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let member = pick
+                .pick(&candidates, &cluster.local.id, number, turn)
+                .and_then(|copy| Some((state.members.get(copy.node)?, copy.primary)));
+            match member {
+                Some((member, primary)) => {
+                    plan.replicas |= !primary;
                     plan.by_node
                         .entry(member.id.clone())
                         .or_insert_with(|| (member.clone(), Vec::new()))
                         .1
                         .push((meta.uuid.clone(), number));
                 }
-                ShardState::Unassigned | ShardState::Initializing(_) => {
-                    plan.failed.push((meta.name.clone(), number));
-                }
+                None => plan.failed.push((meta.name.clone(), number)),
             }
         }
         plan.metas.insert(meta.name.clone(), meta);
@@ -123,9 +156,25 @@ pub async fn answer(
     parsed: SearchRequest,
     raw: &[u8],
     size: Option<i64>,
-    only: Option<Vec<u32>>,
+    preference: Preference,
 ) -> Result<Value, Response> {
-    let plan = plan(cluster, engine, index, only.as_deref()).map_err(OpenSearchError::from)?;
+    let only = preference.shards;
+    // Collapse, top_hits and rollups run on one node, over its primaries.
+    let one_node = partial::needs_one_node(&parsed)
+        || engine
+            .catalog()
+            .resolve(index)
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|name| engine.catalog().get(name))
+            .any(|meta| meta.settings.rollup_index);
+    let pick = if one_node {
+        Pick::Primary
+    } else {
+        preference.copy
+    };
+    let plan =
+        plan(cluster, engine, index, only.as_deref(), &pick).map_err(OpenSearchError::from)?;
     let request = ShardSearch {
         index: index.to_owned(),
         body: raw.to_vec(),
@@ -135,9 +184,8 @@ pub async fn answer(
         count: false,
         shards: Vec::new(),
     };
-    let all_here = plan.by_node.keys().all(|id| *id == cluster.local.id);
-    let rollup = plan.metas.values().any(|meta| meta.settings.rollup_index);
-    if all_here && plan.failed.is_empty() || partial::needs_one_node(&parsed) || rollup {
+    let all_here = plan.by_node.keys().all(|id| *id == cluster.local.id) && !plan.replicas;
+    if all_here && plan.failed.is_empty() || one_node {
         if !all_here || !plan.failed.is_empty() {
             return Err(OpenSearchError::illegal_argument(
                 "collapse, top_hits and rollup searches need every searched shard on the coordinating node in this \
@@ -186,9 +234,16 @@ pub async fn count(
     engine: &Arc<Engine>,
     index: &str,
     raw: &[u8],
-    only: Option<Vec<u32>>,
+    preference: Preference,
 ) -> Result<Value, Response> {
-    let plan = plan(cluster, engine, index, only.as_deref()).map_err(OpenSearchError::from)?;
+    let plan = plan(
+        cluster,
+        engine,
+        index,
+        preference.shards.as_deref(),
+        &preference.copy,
+    )
+    .map_err(OpenSearchError::from)?;
     let request = ShardSearch {
         index: index.to_owned(),
         body: raw.to_vec(),
@@ -276,13 +331,9 @@ pub async fn shard_phase(State(context): State<Arc<Context>>, body: Bytes) -> Re
 
 /// Searches (or counts on) the shards `request` names, on this node.
 fn run_shards(engine: &Engine, request: &ShardSearch) -> ShardAnswer {
-    let wanted: BTreeSet<&(String, u32)> = request.shards.iter().collect();
+    let wanted: HashSet<(String, u32)> = request.shards.iter().cloned().collect();
     let run = || -> Result<ShardAnswer, IndexError> {
-        let (targets, filters) = engine.search_targets(&request.index)?;
-        let targets: Vec<Target> = targets
-            .into_iter()
-            .filter(|(meta, shard)| wanted.contains(&(meta.uuid.clone(), shard.number())))
-            .collect();
+        let (targets, filters) = engine.copy_targets(&request.index, &wanted)?;
         let body = search::request::body(&request.body)?;
         if request.count {
             let query = search::request::count(body.as_ref())?;

@@ -58,6 +58,8 @@ pub struct Health {
     pub primaries: u64,
     pub active: u64,
     pub initializing: u64,
+    /// Copies moving to another node to balance the nodes (ADR 0024).
+    pub relocating: u64,
     pub unassigned: u64,
 }
 
@@ -114,6 +116,7 @@ impl Health {
             primaries: if recovered { primaries } else { 0 },
             active: if recovered { primaries } else { 0 },
             initializing: if recovered { 0 } else { primaries },
+            relocating: 0,
             unassigned,
         }
     }
@@ -124,6 +127,7 @@ impl Health {
     pub fn of_cluster(state: &ClusterState) -> Self {
         let (mut primaries, mut missing, mut active, mut initializing, mut unassigned) =
             (0, 0, 0, 0, 0);
+        let mut relocating = 0;
         for (uuid, index) in &state.metadata.indices {
             for number in 0..index.shards {
                 if matches!(state.shard(uuid, number), ShardState::Started(_)) {
@@ -131,7 +135,16 @@ impl Health {
                 } else {
                     missing += 1;
                 }
-                let replicas = state.replicas(uuid, number);
+                // The new copy of a moving shard is counted as relocating, not as a replica.
+                let target = state
+                    .copies(uuid, number)
+                    .and_then(|copies| copies.moving.as_ref())
+                    .map(|moving| moving.to.as_str());
+                relocating += u64::from(target.is_some());
+                let mut replicas = state.replicas(uuid, number);
+                replicas.retain(|replica| {
+                    !matches!(replica, ShardState::Initializing(member) if Some(member.id.as_str()) == target)
+                });
                 for replica in &replicas {
                     match replica {
                         ShardState::Started(_) => active += 1,
@@ -157,6 +170,7 @@ impl Health {
             primaries,
             active: primaries + active,
             initializing,
+            relocating,
             unassigned: missing + unassigned,
         }
     }
@@ -189,8 +203,8 @@ impl Health {
 }
 
 /// Handles `GET /_cluster/health`. With `wait_for_status`, waits up to `timeout` (30 s by default) for the status
-/// and answers 408 with `timed_out` when it is not reached, as OpenSearch does. The other `wait_for_*` parameters
-/// are met by one node at once.
+/// and answers 408 with `timed_out` when it is not reached, as OpenSearch does; `wait_for_no_relocating_shards`
+/// waits the same way until no copy is moving (ADR 0024). The other `wait_for_*` parameters are met at once.
 ///
 /// # Errors
 ///
@@ -210,13 +224,15 @@ pub async fn health(
     params::check(&uri, &query, ALLOWED)?;
     let pretty = render::is_pretty(&query)?;
     let wanted = validate(&query)?;
+    let settled = params::boolean(&query, "wait_for_no_relocating_shards")?.unwrap_or(false);
     let timeout = params::last(&query, "timeout")
         .and_then(params::duration)
         .unwrap_or(DEFAULT_TIMEOUT);
     let deadline = tokio::time::Instant::now() + timeout;
     loop {
         let health = Health::current(Arc::clone(&engine), cluster.as_deref()).await?;
-        let reached = wanted.is_none_or(|wanted| health.status >= wanted);
+        let reached = wanted.is_none_or(|wanted| health.status >= wanted)
+            && (!settled || health.relocating == 0);
         if reached || tokio::time::Instant::now() >= deadline {
             let mut response = render::json(&body(&node, &health, !reached), pretty);
             if !reached {
@@ -240,7 +256,7 @@ fn body(node: &Node, health: &Health, timed_out: bool) -> Value {
         "discovered_master": true,
         "active_primary_shards": health.primaries,
         "active_shards": health.active,
-        "relocating_shards": 0,
+        "relocating_shards": health.relocating,
         "initializing_shards": health.initializing,
         "unassigned_shards": health.unassigned,
         "delayed_unassigned_shards": 0,

@@ -118,6 +118,45 @@ impl Engine {
         Ok((meta, shard))
     }
 
+    /// The targets of a search on `expr` among the shards `wanted` names (index uuid and number), each read from this
+    /// node's copy, primary or replica, and the alias filters, as [`Engine::search_targets`] gives them.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Engine::targets`], and `unavailable_shards_exception` for a wanted shard without a copy here.
+    pub fn copy_targets(
+        &self,
+        expr: &str,
+        wanted: &HashSet<(String, u32)>,
+    ) -> Result<(Vec<crate::search::Target>, crate::search::Filters), IndexError> {
+        let held =
+            |uuid: &str, number: u32| self.is_local(uuid, number) || self.is_replica(uuid, number);
+        if let Some((uuid, number)) = wanted.iter().find(|(uuid, number)| !held(uuid, *number)) {
+            let name = self
+                .catalog
+                .list()
+                .into_iter()
+                .find(|meta| meta.uuid == *uuid)
+                .map_or_else(|| uuid.clone(), |meta| meta.name);
+            return Err(IndexError::shard_unavailable(&name, *number));
+        }
+        let targets = self.targets_where(expr, |uuid, number| {
+            wanted.contains(&(uuid.to_owned(), number))
+        })?;
+        let (_, filters) = self.catalog.resolve_filtered(expr)?;
+        Ok((targets, filters))
+    }
+
+    /// Refreshes this node's copy of shard `number` of index `uuid`, primary or replica.
+    ///
+    /// # Errors
+    ///
+    /// No such copy here, or tantivy fails.
+    pub fn refresh_copy(&self, uuid: &str, number: u32) -> Result<(), IndexError> {
+        let (_, shard) = self.copy_of(uuid, number)?;
+        Ok(shard.refresh()?)
+    }
+
     /// Applies records a primary sent to this node's copy of shard `number` of index `uuid`. Returns the copy's next
     /// `_seq_no`.
     ///

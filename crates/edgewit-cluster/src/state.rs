@@ -133,6 +133,16 @@ pub struct Copies {
     pub term: u64,
     pub replicas: Vec<String>,
     pub in_sync: BTreeSet<String>,
+    /// A copy being moved to balance the nodes (ADR 0024): its new node is among `replicas` until it is in sync.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moving: Option<Move>,
+}
+
+/// A copy of a shard moving from one node to another; the copy on `from` is the primary or a replica.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Move {
+    pub from: String,
+    pub to: String,
 }
 
 /// The state every node holds.

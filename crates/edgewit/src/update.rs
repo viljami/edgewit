@@ -18,6 +18,7 @@ use edgewit_core::{
 };
 
 use crate::{
+    active_shards::ActiveShards,
     documents::{Refresh, WRITE_PARAMS, written_response},
     indices::{blocking, reject_path},
     params, render,
@@ -51,6 +52,7 @@ pub async fn update(
     params::check(&uri, &query, WRITE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let refresh = Refresh::parse(&query)?;
+    let active = ActiveShards::parse(&query)?;
     let (meta, (id, written)) = blocking(move || {
         id::check(&id)?;
         let body = std::str::from_utf8(&body).map_err(|err| {
@@ -61,6 +63,7 @@ pub async fn update(
         })?;
         let request = UpdateRequest::parse(body)?;
         let (meta, shard) = engine.index_for(&index, &id)?;
+        active.wait(&meta, &shard)?;
         let written = shard.write(&id, |current| {
             request.change(&meta.mappings, &id, current, &meta.name, &meta.uuid)
         })?;

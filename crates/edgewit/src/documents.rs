@@ -22,13 +22,14 @@ use edgewit_core::{
 use serde_json::{Value, json};
 
 use crate::{
+    active_shards::ActiveShards,
     error::OpenSearchError,
     indices::{blocking, bodiless, reject_path},
     params, render,
 };
 
 /// The parameters of every write besides the global ones.
-pub(crate) const WRITE_PARAMS: &[&str] = &["refresh", "timeout"];
+pub(crate) const WRITE_PARAMS: &[&str] = &["refresh", "timeout", "wait_for_active_shards"];
 
 /// What a write asks for after it is acknowledged (spec §3 D6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,10 +56,10 @@ impl Refresh {
         }
     }
 
-    /// Refreshes `shard` when asked to.
+    /// Refreshes `shard`, and its replicas in a cluster, when asked to.
     pub(crate) fn apply(self, shard: &Shard) -> Result<(), IndexError> {
         if self != Self::No {
-            shard.refresh()?;
+            shard.refresh_copies()?;
         }
         Ok(())
     }
@@ -260,9 +261,11 @@ pub async fn delete(
     params::check(&uri, &query, WRITE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let refresh = Refresh::parse(&query)?;
+    let active = ActiveShards::parse(&query)?;
     let (meta, written) = blocking(move || {
         id::check(&id)?;
         let (meta, shard) = engine.index_for(&index, &id)?;
+        active.wait(&meta, &shard)?;
         let written = shard.write(&id, |_| Ok(Change::Delete))?;
         refresh.apply(&shard)?;
         Ok((meta, (id, written)))
@@ -393,6 +396,7 @@ async fn index_document(
     params::check(&uri, &query, WRITE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let refresh = Refresh::parse(&query)?;
+    let active = ActiveShards::parse(&query)?;
     let (meta, (id, written)) = blocking(move || {
         let id = match id {
             Some(id) => {
@@ -404,6 +408,7 @@ async fn index_document(
         let (meta, shard) = engine.index_for(&index, &id)?;
         let fields = document::parse(&body)?;
         document::check(&meta.mappings, &id, &fields)?;
+        active.wait(&meta, &shard)?;
         let source = String::from_utf8_lossy(&body).into_owned();
         let written = shard.write(&id, |current| match (mode, current) {
             (Mode::Create, Some(current)) => Err(IndexError::document_exists(
@@ -431,7 +436,11 @@ pub(crate) fn written_response(
 ) -> Response {
     let noop = written.outcome == Outcome::Noop;
     let copies = 1 + u64::from(meta.settings.number_of_replicas);
-    let (total, successful) = if noop { (0, 0) } else { (copies, 1) };
+    let (total, successful) = if noop {
+        (0, 0)
+    } else {
+        (copies, written.copies)
+    };
     let mut body = json!({
         "_index": meta.name,
         "_id": id,

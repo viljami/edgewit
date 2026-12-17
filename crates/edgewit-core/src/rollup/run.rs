@@ -362,7 +362,8 @@ fn write(
             payload: Payload::Source(source.to_string()),
         })
         .collect();
-    let items = bulk::execute(engine, operations, true).map_err(|err| err.reason)?;
+    let items =
+        bulk::execute(engine, operations, true, &|_, _| Ok(())).map_err(|err| err.reason)?;
     if let Some(Err(err)) = items
         .iter()
         .map(|item| &item.result)
