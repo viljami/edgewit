@@ -1,0 +1,45 @@
+# 0026. `query_string` and `dynamic: true`
+
+Status: accepted. Spec §4 (`dynamic: true`), §5 (`query_string`, the `q` URL parameter). Builds on ADRs 0005, 0011
+and 0022.
+
+## Context
+
+Two backlog items kept common OpenSearch clients from working unchanged. Dashboards, log tools and people at a shell
+search with `?q=status:500` or a `query_string` query, and Edgewit had neither (milestone M10). And many tools index
+documents into an index they never mapped, relying on OpenSearch's default `dynamic: true`; Edgewit refused
+`dynamic: true` outright (spec Q11), so those tools needed a mapping written by hand first.
+
+## Decision
+
+- **`query_string` parses into queries Edgewit already runs.** `search::query_string::syntax` is a hand-written
+  parser for Lucene's classic syntax (terms, phrases with slop, field scopes, groups, ranges and `>`/`<` forms,
+  `_exists_`, wildcards, boosts, `+`/`-`/`AND`/`OR`/`NOT`). Per shard, `query_string::expand` turns the parsed tree
+  into `bool`, `match`, `multi_match`, `range`, `exists`, `wildcard` and `match_all`, as Lucene's parser builds
+  `BooleanQuery`s from the same pieces, so scoring, analyzers and field patterns (`multi_match::expand`) are shared.
+  Regular expressions and fuzzy terms need automata Edgewit does not have, so they are refused with a 400.
+- **`q` is a body rewrite.** `_search` and `_count` turn `q` (with `df`, `default_operator`, `analyzer`, `lenient`)
+  into `{"query": {"query_string": ...}}` in the request body before anything else reads it, replacing the body's
+  query as OpenSearch does. A cluster forwards that body unchanged, so nothing else needs to know about `q`.
+- **`dynamic: true` maps before it writes.** `Mappings::dynamic_fields` walks a document and returns the fields it
+  adds, typed as OpenSearch's default dynamic mapping types them. Every write path (`_doc`, `_create`, `_update`,
+  `_bulk`, and `_reindex` through `_bulk`) calls `Engine::map_dynamic` first: on one node it merges the fields into
+  the catalog (`Mappings::merge`, as `PUT _mapping` does); in a cluster it sends them to the manager as a
+  `PUT /{index}/_mapping` through `Peers::put_mapping`, which answers once every node applied the change. The write
+  then runs with the new mappings, so the primary and its replicas index the fields alike. Fields live in tantivy's
+  JSON fields (ADR 0008), so adding one needs no schema change.
+- **`strict` stays the default.** A changed default would make every existing index accept typos silently; `true`
+  is opt-in per index, as it is in an index template.
+
+## Consequences
+
+- The first document with a new field costs one catalog commit (one Raft round in a cluster) before it is written;
+  later documents with the same fields cost nothing. Two writes that map the same new field with different types
+  race: the second gets OpenSearch's `illegal_argument_exception` from the merge, or `mapper_parsing_exception` once
+  the first is mapped.
+- A dynamic `text` field's `keyword` subfield has no `ignore_above: 256`, because Edgewit's `keyword` has no
+  parameters; `GET _mapping` shows that difference, and long strings are indexed whole.
+- No `numeric_detection`, `date_detection: false`, custom `dynamic_date_formats`, dynamic templates, or `dynamic` on
+  an object: each needs mapping parameters Edgewit does not have yet.
+- `query_string` scores can differ from OpenSearch where Lucene rewrites more (for example a multi-field term with
+  `default_operator: AND`); the compat tests compare matching documents, not scores.

@@ -45,7 +45,7 @@ One module per file, 500 lines or fewer; unit tests in `src/<module>/tests.rs`.
 | `create_body` | `PUT /{index}` body: top-level keys, `aliases`; delegates to `settings` and `mapping` | T-53 |
 | `settings` | The create body's `settings` | T-40 split |
 | `render` | An index as `GET /{index}` shows it | T-50 |
-| `mapping` (+ `mapping/merge`) | `Mappings` model, parsing, rendering; `merge` adds fields for `PUT _mapping` | T-53–T-56, T-60 |
+| `mapping` (+ `mapping/merge`, `mapping/dynamic`) | `Mappings` model, parsing, rendering; `merge` adds fields for `PUT _mapping`; `dynamic` infers the fields a document adds under `dynamic: true` (ADR 0026) | T-53–T-56, T-60, T-171 |
 | `name` | Index name rules | T-40 split |
 
 `crates/edgewit` adds `indices` (`/{index}`), `mappings` (`/{index}/_mapping`) and `cat` (`/_cat/indices`). `health`
@@ -109,6 +109,9 @@ parses and compiles `multi_match` (with `dis_max`), `search::term_pattern` does 
 `search::text` compiles them per shard into a `bm25::TextQuery`, which scores as Lucene's BM25 (`sloppy` for
 phrases with `slop`); `search::boolean` combines clauses
 with Lucene's sums and rewrites; `search::hit_count` applies Lucene's `exists` count shortcut.
+`search::query_string` (ADR 0026) parses Lucene's classic syntax (`query_string::syntax`, tree in
+`query_string::ast`) and expands it per shard into those same queries; `crates/edgewit` `search::url_query` turns
+the `q` URL parameter into a `query_string` body before `_search` or `_count` reads it.
 
 ## Data retention (ADR 0012)
 
@@ -197,6 +200,12 @@ destination, and describing a snapshot after every data node wrote its part (`sn
 `cluster::import` moves a single node's indices into the cluster: `prepare` snapshots them into `<data_dir>/import`
 before launch, and `run` restores them once the node holds the cluster state.
 
+## Dynamic mapping (ADR 0026)
+
+Every write path calls `Engine::map_dynamic` (`engine::dynamic`) before it checks a document: under `dynamic: true` it
+merges the fields `Mappings::dynamic_fields` finds into the catalog, or, in a cluster, sends them to the manager as
+a `PUT /{index}/_mapping` through `Peers::put_mapping`, then writes with the index's new mappings.
+
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `limits::limit_body`
@@ -239,3 +248,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0023](adr/0023-replicas-and-cluster-operations.md) Replicas, cluster-wide jobs and APIs, voting exclusions and transport TLS
 - [0024](adr/0024-balance-and-replica-reads.md) Balancing copies over the nodes, searches on replicas, and write consistency
 - [0025](adr/0025-reindex-snapshots-and-joining.md) Reindex and update by query, `fs` snapshots, and a single node joining a cluster
+- [0026](adr/0026-query-string-and-dynamic-mapping.md) `query_string` and `dynamic: true`
