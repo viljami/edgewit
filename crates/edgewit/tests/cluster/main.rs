@@ -4,6 +4,7 @@
 mod apis;
 mod balance;
 mod by_query;
+mod dynamic;
 mod forming;
 mod import;
 mod replicas;

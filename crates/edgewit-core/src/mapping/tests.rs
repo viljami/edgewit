@@ -79,17 +79,9 @@ fn deep_dotted_name_expands_every_level() {
     "Root mapping definition has unsupported parameters:  [bogus : 1]"
 )]
 #[case::root_not_object(json!([]), "Root mapping definition must be an object")]
-#[case::dynamic_true(
-    json!({"dynamic": true}),
-    "dynamic [true] is not supported by Edgewit; use [strict] or [false]"
-)]
-#[case::dynamic_true_string(
-    json!({"dynamic": "true"}),
-    "dynamic [true] is not supported by Edgewit; use [strict] or [false]"
-)]
 #[case::dynamic_other(
     json!({"dynamic": "maybe"}),
-    "Edgewit supports [dynamic] [strict] or [false], got [maybe]"
+    "Edgewit supports [dynamic] [strict], [false] or [true], got [maybe]"
 )]
 #[case::unknown_parameter(
     json!({"properties": {"f": {"type": "keyword", "bogus": 1}}}),
@@ -185,6 +177,15 @@ fn dynamic_false_is_stored_and_shown_as_a_string(#[case] dynamic: Value) {
     let mappings = parsed(&json!({"dynamic": dynamic}));
     assert_eq!(mappings.dynamic, Dynamic::False);
     assert_eq!(mappings.render(), json!({"dynamic": "false"}));
+}
+
+#[rstest]
+#[case::boolean(json!(true))]
+#[case::string(json!("true"))]
+fn dynamic_true_is_stored_and_shown_as_a_string(#[case] dynamic: Value) {
+    let mappings = parsed(&json!({"dynamic": dynamic}));
+    assert_eq!(mappings.dynamic, Dynamic::True);
+    assert_eq!(mappings.render(), json!({"dynamic": "true"}));
 }
 
 #[test]

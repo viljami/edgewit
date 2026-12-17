@@ -137,7 +137,7 @@ fn a_changed_field_type_fails_and_names_the_file_and_field(setup: Setup) {
 #[rstest]
 #[case::invalid_name("Logs.json", "{}", "must be lowercase")]
 #[case::invalid_json("logs.json", "{", "Failed to parse content to map")]
-#[case::refused_body("logs.json", r#"{"mappings": {"dynamic": true}}"#, "dynamic")]
+#[case::refused_body("logs.json", r#"{"mappings": {"dynamic": "runtime"}}"#, "dynamic")]
 fn a_bad_file_fails_and_names_it(
     setup: Setup,
     #[case] file: &str,
