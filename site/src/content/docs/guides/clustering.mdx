@@ -1,6 +1,6 @@
 ---
 title: Running a cluster
-description: Run several Edgewit nodes as one OpenSearch-style cluster, with replicas, failover, voting exclusions and mutual TLS between nodes.
+description: Run several Edgewit nodes as one OpenSearch-style cluster, with replicas, failover, searches on every copy, rebalancing onto new nodes, voting exclusions and mutual TLS between nodes.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -88,7 +88,10 @@ curl -s -XPUT localhost:9200/logs -H 'content-type: application/json' -d '
 curl -s 'localhost:9200/_cat/shards?v'
 ```
 
-A write is acknowledged once its primary and every replica hold it. When a data node is lost, a replica that holds
+A write is acknowledged once its primary and every replica hold it, as in OpenSearch, and `_shards.successful` in the
+answer says how many copies applied it. To make sure enough copies are up before writing, add
+`wait_for_active_shards` (`all` or a number): the write waits up to its `timeout` (one minute by default) and then
+answers `503 unavailable_shards_exception`. When a data node is lost, a replica that holds
 every write takes over as primary, so the cluster stays `green` (or `yellow` while copies are rebuilt) and no
 acknowledged write is lost. The lost node's copies are rebuilt on the remaining nodes when there is room, and when the
 node comes back it is caught up.
@@ -98,6 +101,33 @@ shard in `_shards.failed`, and writes to it answer `503`. Nothing is lost; it al
 
 `_cluster/health` follows OpenSearch's colors: `red` while a primary has no node, `yellow` while a replica has none
 or is being copied, `green` otherwise.
+
+## Searches on every copy
+
+A search reads one copy of each shard: the primary or an in-sync replica, taking each in turn, so replicas carry
+search load too. `preference` picks the copy as in OpenSearch: `_primary`, `_replica`, `_primary_first`,
+`_replica_first`, `_local`, `_only_local`, `_only_nodes:<ids>`, `_prefer_nodes:<ids>`, or any string of your own,
+which reads the same copies every time (handy to page through results without them shifting):
+
+```sh
+curl -s 'localhost:9200/logs/_search?preference=session-42' -H 'content-type: application/json' \
+  -d '{"query": {"match": {"message": "timeout"}}}'
+```
+
+Each copy refreshes on its own `refresh_interval`, so two searches in a row may differ by a second's writes.
+`?refresh=true` on a write and `POST /{index}/_refresh` refresh the replicas too.
+
+## Adding a node
+
+Start a new data node with the same `cluster.name` and seed hosts, and it joins. Once every copy is in sync, Edgewit
+moves copies onto it one at a time (a replica before a primary) until no node holds two more than another, and the
+cluster stays `green` throughout: `_cat/shards` shows the moving copy as `RELOCATING`, and
+
+```sh
+curl -s 'localhost:9200/_cluster/health?wait_for_no_relocating_shards=true&timeout=5m'
+```
+
+answers once the moves are done. A moved copy is copied whole from its primary, and writes keep going while it moves.
 
 ## What runs where
 
@@ -155,8 +185,8 @@ so an Edgewit node only ever talks to other Edgewit nodes.
 
 ## What it does not do yet
 
-- Shards are not rebalanced: a node that joins gets new copies, not old ones.
-- Searches read primaries only; replicas are there for failover.
+- Copies are balanced by count, not by size, disk space or awareness attributes; the `cluster.routing.*` settings
+  are kept but not applied.
 - A single node's data cannot be moved into a cluster: start cluster nodes with empty data directories and write the
   data again.
 - Index definition files are refused in a cluster; create indices through the API.

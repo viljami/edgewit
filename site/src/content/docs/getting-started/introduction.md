@@ -43,8 +43,8 @@ answers with an OpenSearch-shaped error that says so, never with a silently diff
 
 ## What it is not
 
-- **Not a big cluster.** A cluster is for a handful of nodes: copies are written synchronously, shards are not
-  rebalanced onto a node that joins, and searches read primaries only. See
+- **Not a big cluster.** A cluster is for a handful of nodes: copies are written synchronously and balanced by
+  count, one move at a time. See
   [Running a cluster](../../guides/clustering/) for what it does and does not do.
 - **Not all of OpenSearch.** No scripts (Painless), ingest pipelines, `query_string`, `ip`, `nested` or `geo_point`
   fields yet. See [compatibility](../../reference/compatibility/).
