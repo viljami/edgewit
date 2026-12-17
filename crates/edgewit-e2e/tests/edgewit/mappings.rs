@@ -27,10 +27,6 @@ async fn create_rejects_dynamic_on_object_field() {
 }
 
 #[rstest]
-#[case::dynamic_true(
-    r#"{"mappings":{"dynamic":true}}"#,
-    "dynamic [true] is not supported by Edgewit; use [strict] or [false]"
-)]
 #[case::ip(
     r#"{"mappings":{"properties":{"addr":{"type":"ip"}}}}"#,
     "type [ip] on field [addr] is not supported by Edgewit"
@@ -112,8 +108,8 @@ async fn put_mapping_rejects_unsupported_mapping() {
         .unwrap();
     let cases = [
         (
-            json!({"dynamic": true}),
-            "dynamic [true] is not supported by Edgewit; use [strict] or [false]",
+            json!({"dynamic": "runtime"}),
+            "Edgewit supports [dynamic] [strict], [false] or [true], got [runtime]",
         ),
         (
             json!({"properties": {"m": {"type": "ip"}}}),

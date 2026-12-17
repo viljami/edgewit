@@ -2,6 +2,8 @@
 //! them. Only matching ids and counts are compared: scores of the Lucene syntax are not part of the contract.
 //! <https://docs.opensearch.org/3.10/query-dsl/full-text/query-string/>
 
+use std::fmt::Write;
+
 use reqwest::StatusCode;
 use rstest::rstest;
 use serde_json::{Value, json};
@@ -28,11 +30,10 @@ async fn index_with_text(prefix: &str) -> String {
         }},
     });
     assert_eq!(put_index(&name, Some(&body)).await.status(), StatusCode::OK);
-    let bulk: String = DOCUMENTS
-        .iter()
-        .enumerate()
-        .map(|(n, doc)| format!("{{\"index\":{{\"_id\":\"{}\"}}}}\n{doc}\n", n + 1))
-        .collect();
+    let mut bulk = String::new();
+    for (n, doc) in DOCUMENTS.iter().enumerate() {
+        writeln!(bulk, "{{\"index\":{{\"_id\":\"{}\"}}}}\n{doc}", n + 1).unwrap();
+    }
     let (status, answer) = call("POST", &format!("/{name}/_bulk?refresh=true"), Some(&bulk)).await;
     assert_eq!(status, StatusCode::OK, "{answer}");
     name
