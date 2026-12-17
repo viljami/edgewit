@@ -108,7 +108,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
 }
 
 /// `fields`: one name or a list, each `name` or `name^boost`. A repeated name keeps its last boost.
-fn field_list(node: &Node) -> Result<Vec<(String, f32)>, IndexError> {
+pub(super) fn field_list(node: &Node) -> Result<Vec<(String, f32)>, IndexError> {
     let names: Vec<String> = match &node.kind {
         Kind::Array(items) => items.iter().map(text).collect(),
         _ => vec![text(node)],
@@ -157,11 +157,16 @@ fn number(node: &Node) -> Result<f32, IndexError> {
 /// The fields `query` searches on a shard, with their boosts: patterns expanded over the mapped fields, and the
 /// boosts of a field matched more than once multiplied, as OpenSearch's `QueryParserHelper` does.
 fn resolve(ctx: &Context<'_>, query: &MultiMatch) -> Vec<(String, f32)> {
+    expand(ctx, &query.fields)
+}
+
+/// `patterns` (every field when empty) expanded over the mapped fields, with their boosts.
+pub(super) fn expand(ctx: &Context<'_>, patterns: &[(String, f32)]) -> Vec<(String, f32)> {
     let all = [("*".to_owned(), 1.0)];
-    let patterns = if query.fields.is_empty() {
+    let patterns = if patterns.is_empty() {
         &all[..]
     } else {
-        &query.fields[..]
+        patterns
     };
     let leaves = fields::leaves(ctx.mappings);
     let mut resolved: Vec<(String, f32)> = Vec::new();

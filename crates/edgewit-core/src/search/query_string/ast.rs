@@ -1,0 +1,148 @@
+//! What a query string parses into ([`super::syntax`]).
+
+/// How a clause takes part in its group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Occur {
+    Must,
+    Should,
+    MustNot,
+}
+
+/// One clause of the parsed query.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Node {
+    /// A term, analyzed by its field; `text` is unescaped.
+    Term {
+        field: Option<String>,
+        text: String,
+        boost: Option<f32>,
+    },
+    Phrase {
+        field: Option<String>,
+        text: String,
+        slop: u32,
+        boost: Option<f32>,
+    },
+    /// A term with an unescaped `*` or `?`; `pattern` keeps `\` escapes, as wildcard queries read them.
+    Pattern {
+        field: Option<String>,
+        pattern: String,
+        boost: Option<f32>,
+    },
+    Range {
+        field: Option<String>,
+        lower: Option<String>,
+        upper: Option<String>,
+        include_lower: bool,
+        include_upper: bool,
+        boost: Option<f32>,
+    },
+    Exists {
+        field: String,
+    },
+    /// `*` on every field.
+    All,
+    Group {
+        field: Option<String>,
+        clauses: Vec<(Occur, Node)>,
+        boost: Option<f32>,
+    },
+}
+
+/// Whether bare clauses are `OR`ed or `AND`ed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Operator {
+    #[default]
+    Or,
+    And,
+}
+
+/// A word as a term, a pattern, `*` (every document, or a field that exists) or a phrase-free term.
+pub(super) fn term(field: Option<String>, raw: &str) -> Node {
+    if raw == "*" {
+        return match field {
+            Some(field) if field != "*" => Node::Exists { field },
+            _ => Node::All,
+        };
+    }
+    let mut escaped = false;
+    let wild = raw.chars().any(|c| {
+        let special = !escaped && (c == '*' || c == '?');
+        escaped = !escaped && c == '\\';
+        special
+    });
+    if wild {
+        Node::Pattern {
+            field,
+            pattern: raw.to_owned(),
+            boost: None,
+        }
+    } else {
+        Node::Term {
+            field,
+            text: unescape(raw),
+            boost: None,
+        }
+    }
+}
+
+pub(super) fn with_boost(node: Node, value: f32) -> Node {
+    match node {
+        Node::Term { field, text, .. } => Node::Term {
+            field,
+            text,
+            boost: Some(value),
+        },
+        Node::Phrase {
+            field, text, slop, ..
+        } => Node::Phrase {
+            field,
+            text,
+            slop,
+            boost: Some(value),
+        },
+        Node::Pattern { field, pattern, .. } => Node::Pattern {
+            field,
+            pattern,
+            boost: Some(value),
+        },
+        Node::Range {
+            field,
+            lower,
+            upper,
+            include_lower,
+            include_upper,
+            ..
+        } => Node::Range {
+            field,
+            lower,
+            upper,
+            include_lower,
+            include_upper,
+            boost: Some(value),
+        },
+        Node::Group { field, clauses, .. } => Node::Group {
+            field,
+            clauses,
+            boost: Some(value),
+        },
+        other => other,
+    }
+}
+
+/// `text` without its `\` escapes.
+#[must_use]
+pub fn unescape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            if let Some(next) = chars.next() {
+                out.push(next);
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
