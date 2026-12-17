@@ -71,6 +71,10 @@ impl Client {
     }
 
     /// As [`Client::new`], speaking HTTPS with `tls` when it is set.
+    ///
+    /// # Panics
+    ///
+    /// Never: ring, the crate's rustls provider, supports rustls's default protocol versions.
     #[must_use]
     pub fn with_tls(
         authorization: Option<header::HeaderValue>,
@@ -83,7 +87,9 @@ impl Client {
         let scheme = if tls.is_some() { "https" } else { "http" };
         // Without TLS the connector only ever sees `http://`; its TLS config then trusts nothing.
         let config = tls.unwrap_or_else(|| {
-            rustls::ClientConfig::builder()
+            rustls::ClientConfig::builder_with_provider(edgewit_crypto::provider())
+                .with_safe_default_protocol_versions()
+                .expect("ring supports rustls's default protocol versions")
                 .with_root_certificates(rustls::RootCertStore::empty())
                 .with_no_client_auth()
         });
