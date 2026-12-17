@@ -66,7 +66,9 @@ async fn serve_tls_answers_https_and_offers_h2() {
     let mut roots = RootCertStore::empty();
     roots.add(certified.cert.der().clone()).unwrap();
     let connect = |alpn: &[u8]| {
-        let mut config = ClientConfig::builder()
+        let mut config = ClientConfig::builder_with_provider(crate::tls::provider())
+            .with_safe_default_protocol_versions()
+            .unwrap()
             .with_root_certificates(roots.clone())
             .with_no_client_auth();
         config.alpn_protocols = vec![alpn.to_vec()];
