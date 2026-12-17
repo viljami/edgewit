@@ -14,7 +14,7 @@ or 5. It is **not** meant to face the public internet on its own; put a reverse 
 ## What you get
 
 - **Documents and indices:** create indices with explicit mappings and one or more shards, index, get, update and
-  delete documents, `_mget`, `_delete_by_query`, and stream large `_bulk` loads with backpressure.
+  delete documents, `_mget`, `_delete_by_query`, `_update_by_query`, `_reindex`, and stream large `_bulk` loads with backpressure.
 - **Search:** `match_all`, `term`, `terms`, `range` (with date math), `exists`, `ids`, `bool`, sorting, paging,
   `search_after`, `_source` filtering, `track_total_hits`, `collapse` and `_msearch`.
 - **Full text:** the `text` type with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers;

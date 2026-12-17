@@ -93,6 +93,7 @@ edgewit --config edgewit.toml
 | `cluster.initial_cluster_manager_nodes` | the same pattern | empty | The `node.name`s that bootstrap a new cluster |
 | `transport.port`, `transport.host`, `transport.publish_host` | the same pattern | `9300`, the host of `bind`, found from the seed hosts | Where other nodes reach this one |
 | `transport.tls.cert_file`, `transport.tls.key_file`, `transport.tls.ca_file` | `EDGEWIT_TRANSPORT__TLS__CERT_FILE`, … | unset | Mutual TLS between nodes; all three or none |
+| `path.repo` | `EDGEWIT_PATH__REPO` (comma list) or `path.repo` | empty | Directories snapshot repositories may live in; none until set |
 
 Two more variables are not keys: `EDGEWIT_CONFIG` names the config file, and `EDGEWIT_AUTH_TOKEN` holds the token
 when no `auth.token_file` is set. See [Authentication](../authentication/).

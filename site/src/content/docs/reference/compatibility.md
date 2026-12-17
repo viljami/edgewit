@@ -35,6 +35,11 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `GET`, `POST [/{index}]/_mget` | Multi-get |
 | `POST /{index}/_update/{id}` | Partial update: `doc`, `upsert`, `doc_as_upsert`, `detect_noop` |
 | `POST /{index}/_delete_by_query` | Delete by query |
+| `POST /{index}/_update_by_query` | Update by query, without a script: each match is indexed again with its current source |
+| `POST /_reindex` | Reindex within the cluster, without a script: `source` with `query` and `size`, `dest` with `op_type`, `max_docs`, `conflicts` |
+| `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}`, `GET /_snapshot` | Snapshot repositories of type `fs`, under `path.repo` |
+| `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}/{snapshot}` | Take, list and delete snapshots |
+| `POST /_snapshot/{repository}/{snapshot}/_restore` | Restore, with `indices`, `rename_pattern`, `rename_replacement`, `include_aliases`, `index_settings` and `ignore_index_settings` |
 | `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions |
 | `GET`, `POST /{index}/_search` | Search, with `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...) and `search_type=dfs_query_then_fetch` |
 | `GET`, `POST /{index}/_count` | Count |
@@ -52,9 +57,10 @@ An index has `number_of_shards` from 1 to 1024. Documents go to the shard OpenSe
 of the `_id`), so `_cat/shards` and `preference=_shards:…` match OpenSearch. On one node, replicas are stored and
 reported unassigned, so an index with replicas is `yellow`, as on a one-node OpenSearch. In a cluster, primaries and
 replicas are spread over the data nodes, an in-sync replica takes over from a lost primary, and every node answers the
-whole API; see [Running a cluster](../../guides/clustering/). `cluster.name`,
-`node.name`, `node.roles`, `node.attr.*`, `discovery.*`, `cluster.initial_cluster_manager_nodes` and `transport.*`
-are read under OpenSearch's names, from the config file
+whole API; see [Running a cluster](../../guides/clustering/). A node that starts with a single node's data brings it
+into the cluster it joins. `cluster.name`,
+`node.name`, `node.roles`, `node.attr.*`, `discovery.*`, `cluster.initial_cluster_manager_nodes`, `transport.*` and
+`path.repo` are read under OpenSearch's names, from the config file
 or the OpenSearch Docker image's environment variables.
 
 ## Field types
@@ -105,6 +111,8 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned, written synchronously and searched like primaries (round robin, no adaptive replica selection); `_primary_term` in write answers is 1 |
 | Shard balance | rebalanced when nodes join, by count, size, disk and awareness | rebalanced when nodes join, by copy count only, one move at a time |
 | Transport | OpenSearch's binary protocol on 9300 | HTTP on 9300, mutual TLS with `transport.tls.*`; nodes talk only to Edgewit nodes |
+| Reindex destination | created with dynamic mappings | created with its template and the source's mappings, since Edgewit maps no field dynamically |
+| Snapshots | incremental segment copies; restored documents keep their versions | a full copy of the documents each time, restored through indexing, so `_version` starts again at 1; no global state; `fs` repositories only |
 | Routing | `_id` or a custom `routing` value | `_id` only; `routing` is refused |
 | Cluster settings | change the cluster's behavior | a common subset is validated and kept, but changes nothing |
 | Failed `_bulk` | refuses all of it | keeps the batches written before the failure (a batch is 1000 operations or 4 MiB), because bodies are streamed |
@@ -119,8 +127,9 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 
 Refused with a 400: `query_string`, `fuzziness`, custom and language analyzers, `multi_match` types `cross_fields`,
 `phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix` and `wildcard`, highlighting, suggesters, scroll and
-point in time, scripts, ingest pipelines, `_reindex`, `_update_by_query`, component templates, data streams,
-snapshots, and the `ip`, `nested` and `geo_point` types. See the [roadmap](../../project/roadmap/).
+point in time, scripts (also in `_reindex` and `_update_by_query`), remote reindex, ingest pipelines, component
+templates, data streams, snapshot repositories other than `fs`, the snapshot `_status`, `_clone`, `_verify` and
+`_cleanup` APIs, and the `ip`, `nested` and `geo_point` types. See the [roadmap](../../project/roadmap/).
 
 OpenSearch's security plugin is not implemented either: there are no users, roles, role mappings, action groups,
 tenants, API keys, document- or field-level security, field masking or audit logs, and the
