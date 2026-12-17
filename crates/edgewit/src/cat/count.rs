@@ -78,7 +78,14 @@ async fn count(
     params::check(uri, query, PARAMS)?;
     if let Some(cluster) = cluster {
         // In a cluster the count fans out as `_count` does; the shards no node holds are left out.
-        let answer = crate::cluster::search::count(&cluster, &engine, &expr, b"{}", None).await?;
+        let answer = crate::cluster::search::count(
+            &cluster,
+            &engine,
+            &expr,
+            b"{}",
+            crate::preference::Preference::default(),
+        )
+        .await?;
         let total = answer["count"].as_u64().unwrap_or(0);
         return reply(query, total);
     }

@@ -36,6 +36,10 @@ pub fn router(context: Arc<Context>) -> Router {
             post(super::replication::recover),
         )
         .route(
+            super::replication::REFRESH,
+            post(super::replication::refresh),
+        )
+        .route(
             super::replication::PROPOSE,
             post(super::replication::propose),
         )

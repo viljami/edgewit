@@ -228,7 +228,8 @@ pub struct Item {
 }
 
 /// Runs `operations` in order and returns one item each. Operations on one shard go to it as one batch
-/// (one WAL append and fsync). With `refresh`, every index written to is refreshed before this returns.
+/// (one WAL append and fsync), once `ready` lets it (`wait_for_active_shards`); when it refuses, every operation of
+/// that batch fails with its error. With `refresh`, every index written to is refreshed before this returns.
 ///
 /// # Errors
 ///
@@ -237,6 +238,7 @@ pub fn execute(
     engine: &Engine,
     operations: Vec<Operation>,
     refresh: bool,
+    ready: &dyn Fn(&IndexMeta, &Shard) -> Result<(), IndexError>,
 ) -> Result<Vec<Item>, IndexError> {
     if !engine.is_recovered() {
         return Err(IndexError::recovering());
@@ -265,7 +267,7 @@ pub fn execute(
             Ok((meta, shard)) => {
                 let copies = 1 + u64::from(meta.settings.number_of_replicas);
                 let decide = decider(
-                    meta,
+                    meta.clone(),
                     id.clone(),
                     operation.action,
                     operation.payload.clone(),
@@ -273,6 +275,7 @@ pub fn execute(
                 batches
                     .entry((operation.index.clone(), shard.number()))
                     .or_insert_with(|| Batch {
+                        meta,
                         shard,
                         ops: Vec::new(),
                     })
@@ -286,16 +289,22 @@ pub fn execute(
             }
         }
     }
-    for Batch { shard, ops } in batches.into_values() {
+    for Batch { meta, shard, ops } in batches.into_values() {
         let (positions, ops): (Vec<usize>, Vec<(String, Decide<'static>)>) = ops
             .into_iter()
             .map(|(position, id, decide)| (position, (id, decide)))
             .unzip();
+        if let Err(error) = ready(&meta, &shard) {
+            for position in positions {
+                items[position].result = Err(error.clone());
+            }
+            continue;
+        }
         for (position, result) in positions.into_iter().zip(shard.write_batch(ops)) {
             items[position].result = result;
         }
         if refresh {
-            shard.refresh()?;
+            shard.refresh_copies()?;
         }
     }
     Ok(items)
@@ -303,6 +312,7 @@ pub fn execute(
 
 /// The operations of one bulk request that go to one shard, with their item positions.
 struct Batch {
+    meta: IndexMeta,
     shard: Arc<Shard>,
     ops: Vec<(usize, String, Decide<'static>)>,
 }

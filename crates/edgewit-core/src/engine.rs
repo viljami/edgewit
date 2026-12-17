@@ -217,6 +217,15 @@ impl Engine {
     /// `cluster_block_exception` before recovery ends, those of [`Catalog::resolve`], or `i_o_exception` when a
     /// shard cannot be opened.
     pub fn targets(&self, expr: &str) -> Result<Vec<crate::search::Target>, IndexError> {
+        self.targets_where(expr, |uuid, number| self.is_local(uuid, number))
+    }
+
+    /// As [`Engine::targets`], with the copies this node holds of the shards `keep` names (index uuid, number).
+    pub(super) fn targets_where(
+        &self,
+        expr: &str,
+        keep: impl Fn(&str, u32) -> bool,
+    ) -> Result<Vec<crate::search::Target>, IndexError> {
         if !self.is_recovered() {
             return Err(IndexError::recovering());
         }
@@ -224,10 +233,8 @@ impl Engine {
         names.sort();
         let mut targets = Vec::with_capacity(names.len());
         for meta in names.iter().filter_map(|name| self.catalog.get(name)) {
-            for number in
-                (0..meta.settings.number_of_shards).filter(|n| self.is_local(&meta.uuid, *n))
-            {
-                match self.open_shard(&meta, number) {
+            for number in (0..meta.settings.number_of_shards).filter(|n| keep(&meta.uuid, *n)) {
+                match self.open_copy(&meta, number) {
                     Ok(shard) => targets.push((meta.clone(), shard)),
                     Err(_) if self.is_deleted(&meta) => break,
                     Err(err) => return Err(err),
@@ -237,15 +244,17 @@ impl Engine {
         Ok(targets)
     }
 
-    /// Resolves `expr` like [`Catalog::resolve`] and refreshes every shard of every result (spec §3 D6). Returns the
-    /// indices. An index deleted while this runs is left out, as if it had been deleted before.
+    /// Resolves `expr` like [`Catalog::resolve`] and refreshes every copy this node holds of every shard of every
+    /// result, primaries and replicas (spec §3 D6). Returns the indices. An index deleted while this runs is left out, as if it had been deleted before.
     ///
     /// # Errors
     ///
     /// `cluster_block_exception` before recovery ends, those of [`Catalog::resolve`], or `i_o_exception`.
     pub fn refresh(&self, expr: &str) -> Result<Vec<IndexMeta>, IndexError> {
         let mut refreshed: Vec<IndexMeta> = Vec::new();
-        for (meta, shard) in self.targets(expr)? {
+        let held =
+            |uuid: &str, number| self.is_local(uuid, number) || self.is_replica(uuid, number);
+        for (meta, shard) in self.targets_where(expr, held)? {
             match shard.refresh() {
                 Ok(()) if refreshed.last().is_some_and(|last| last.uuid == meta.uuid) => {}
                 Ok(()) => refreshed.push(meta),

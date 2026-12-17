@@ -21,6 +21,7 @@ use http_body_util::BodyExt;
 use serde_json::{Map, Value, json};
 
 use crate::{
+    active_shards::ActiveShards,
     documents::{Refresh, WRITE_PARAMS},
     error::OpenSearchError,
     indices::{blocking, reject_path},
@@ -129,9 +130,17 @@ async fn run(
     }
     params::check(uri, query, WRITE_PARAMS)?;
     let refresh = Refresh::parse(query)?;
+    let active = Arc::new(ActiveShards::parse(query)?);
     let pretty = render::is_pretty(query)?;
     let started = Instant::now();
-    let items = read(&engine, Parser::new(index), body, refresh != Refresh::No).await?;
+    let items = read(
+        &engine,
+        Parser::new(index),
+        body,
+        refresh != Refresh::No,
+        &active,
+    )
+    .await?;
     let errors = items.iter().any(|item| item.result.is_err());
     let items: Vec<Value> = items
         .into_iter()
@@ -150,6 +159,7 @@ async fn read(
     parser: Parser,
     mut body: Body,
     refresh: bool,
+    active: &Arc<ActiveShards>,
 ) -> Result<Vec<Item>, OpenSearchError> {
     let mut items = Vec::new();
     let mut lines = Lines::new(parser);
@@ -165,11 +175,11 @@ async fn read(
             lines.chunk(&chunk)?;
         }
         if lines.is_full() {
-            items.extend(write(engine, lines.take(), refresh).await?);
+            items.extend(write(engine, lines.take(), refresh, active).await?);
         }
     }
     let last = lines.finish(!items.is_empty())?;
-    items.extend(write(engine, last, refresh).await?);
+    items.extend(write(engine, last, refresh, active).await?);
     Ok(items)
 }
 
@@ -241,12 +251,19 @@ async fn write(
     engine: &Arc<Engine>,
     operations: Vec<Operation>,
     refresh: bool,
+    active: &Arc<ActiveShards>,
 ) -> Result<Vec<Item>, OpenSearchError> {
     if operations.is_empty() {
         return Ok(Vec::new());
     }
     let engine = Arc::clone(engine);
-    blocking(move || bulk::execute(&engine, operations, refresh)).await
+    let active = Arc::clone(active);
+    blocking(move || {
+        bulk::execute(&engine, operations, refresh, &|meta, shard| {
+            active.wait(meta, shard)
+        })
+    })
+    .await
 }
 
 /// One entry of `items`: `{"<action>": {...}}` with OpenSearch's fields and the item's HTTP status.
@@ -260,7 +277,7 @@ fn render_item(item: Item, refresh: Refresh) -> Value {
             fields.insert("result".into(), written.outcome.as_str().into());
             fields.insert(
                 "_shards".into(),
-                json!({"total": item.copies, "successful": 1, "failed": 0}),
+                json!({"total": item.copies, "successful": written.copies, "failed": 0}),
             );
             fields.insert("_seq_no".into(), written.seq_no.into());
             fields.insert("_primary_term".into(), 1.into());

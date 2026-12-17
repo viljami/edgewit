@@ -28,11 +28,15 @@ use super::{Cluster, route::Context};
 pub const REPLICATE: &str = "/_cluster_internal/replicate";
 /// The transport path of a whole copy of a shard.
 pub const RECOVER: &str = "/_cluster_internal/recover";
+/// The transport path of a primary's forced refresh, for its replicas.
+pub const REFRESH: &str = "/_cluster_internal/refresh";
 /// The transport path a node asks the cluster manager to record a replica's state on.
 pub const PROPOSE: &str = "/_cluster_internal/propose";
 
 /// How long a replica may take to apply a write.
 const WRITE_TIMEOUT: Duration = Duration::from_secs(30);
+/// How long a replica may take to refresh.
+const REFRESH_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long a replica may take to take a whole copy.
 const RECOVER_TIMEOUT: Duration = Duration::from_secs(600);
 
@@ -51,6 +55,13 @@ pub struct Records {
     pub next_seq_no: Option<u64>,
 }
 
+/// A shard of an index, by the index's uuid.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ShardOf {
+    pub uuid: String,
+    pub shard: u32,
+}
+
 /// The cluster's [`Replicator`]: sends a primary's writes to the replicas of its shard.
 #[derive(Debug)]
 pub struct Replicas {
@@ -58,11 +69,11 @@ pub struct Replicas {
 }
 
 impl Replicator for Replicas {
-    fn replicate(&self, uuid: &str, shard: u32, records: &[Record]) -> Result<(), IndexError> {
+    fn replicate(&self, uuid: &str, shard: u32, records: &[Record]) -> Result<u64, IndexError> {
         let cluster = &self.cluster;
         let state = cluster.state();
         let Some(copies) = state.copies(uuid, shard) else {
-            return Ok(());
+            return Ok(0);
         };
         if copies.primary.as_deref() != Some(cluster.local.id.as_str()) {
             return Err(not_primary(uuid, shard));
@@ -88,18 +99,71 @@ impl Replicator for Replicas {
             })
         });
         let answers = block_on(futures_util::future::join_all(sends));
+        let mut applied = 0;
         for (node, sent) in answers {
-            if let Err(err) = sent
-                && copies.in_sync.contains(&node)
-            {
-                tracing::warn!(
-                    "replica of [{uuid}][{shard}] on [{node}] missed a write: {}",
-                    err.message
-                );
-                mark_stale(cluster, copies, uuid, shard, &node)?;
+            match sent {
+                Ok(_) => applied += 1,
+                Err(err) if copies.in_sync.contains(&node) => {
+                    tracing::warn!(
+                        "replica of [{uuid}][{shard}] on [{node}] missed a write: {}",
+                        err.message
+                    );
+                    mark_stale(cluster, copies, uuid, shard, &node)?;
+                }
+                Err(_) => {}
             }
         }
-        Ok(())
+        Ok(applied)
+    }
+
+    fn refresh(&self, uuid: &str, shard: u32) {
+        let cluster = &self.cluster;
+        let state = cluster.state();
+        let Some(copies) = state.copies(uuid, shard) else {
+            return;
+        };
+        if copies.primary.as_deref() != Some(cluster.local.id.as_str()) {
+            return;
+        }
+        let message = ShardOf {
+            uuid: uuid.to_owned(),
+            shard,
+        };
+        let sends = copies
+            .replicas
+            .iter()
+            .filter(|node| state.live.contains(*node))
+            .filter_map(|node| state.members.get(node))
+            .map(|member| {
+                cluster.client.post_json::<_, ()>(
+                    &member.transport,
+                    REFRESH,
+                    &message,
+                    REFRESH_TIMEOUT,
+                )
+            });
+        for refreshed in block_on(futures_util::future::join_all(sends)) {
+            if let Err(err) = refreshed {
+                tracing::debug!(
+                    "a replica of [{uuid}][{shard}] did not refresh: {}",
+                    err.message
+                );
+            }
+        }
+    }
+
+    fn active_copies(&self, uuid: &str, shard: u32) -> u64 {
+        let state = self.cluster.state();
+        state.copies(uuid, shard).map_or(0, |copies| {
+            let active = |node: &String| state.live.contains(node);
+            let primary = copies.primary.iter().filter(|node| active(node)).count();
+            let replicas = copies
+                .in_sync
+                .iter()
+                .filter(|node| copies.replicas.contains(node) && active(node))
+                .count();
+            u64::try_from(primary + replicas).unwrap_or(u64::MAX)
+        })
     }
 }
 
@@ -187,6 +251,22 @@ pub async fn replicate(
     .await;
     match applied {
         Ok(Ok(next)) => Json(next).into_response(),
+        Ok(Err(err)) => (StatusCode::SERVICE_UNAVAILABLE, err.reason).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// The transport endpoint of a primary's forced refresh: refreshes this node's replica.
+pub async fn refresh(
+    State(context): State<Arc<Context>>,
+    Json(message): Json<ShardOf>,
+) -> Response {
+    let engine = Arc::clone(&context.engine);
+    let refreshed =
+        tokio::task::spawn_blocking(move || engine.refresh_copy(&message.uuid, message.shard))
+            .await;
+    match refreshed {
+        Ok(Ok(())) => Json(()).into_response(),
         Ok(Err(err)) => (StatusCode::SERVICE_UNAVAILABLE, err.reason).into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }

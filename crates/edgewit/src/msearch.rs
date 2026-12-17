@@ -135,7 +135,7 @@ async fn run(
                 item.parsed,
                 &item.raw,
                 None,
-                None,
+                crate::preference::Preference::default(),
             )
             .await;
             responses.push(match answer {

@@ -68,12 +68,14 @@ impl Outcome {
     }
 }
 
-/// The result of a write: what happened, and the document's version and `seq_no` after it.
+/// The result of a write: what happened, the document's version and `seq_no` after it, and how many copies hold it
+/// (the primary and the replicas that applied it: `_shards.successful`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Written {
     pub outcome: Outcome,
     pub version: u64,
     pub seq_no: u64,
+    pub copies: u64,
 }
 
 #[derive(Debug)]
@@ -205,15 +207,19 @@ impl Shard {
         let results = match &self.replication {
             Some(replication) => self.exclusive(|| {
                 let (mut results, records) = self.write_locked(ops);
-                if !records.is_empty()
-                    && let Err(err) =
+                if !records.is_empty() {
+                    let replicated =
                         replication
                             .to
-                            .replicate(&replication.uuid, self.number, &records)
-                {
+                            .replicate(&replication.uuid, self.number, &records);
                     for result in &mut results {
-                        if matches!(result, Ok(written) if written.outcome != Outcome::Noop) {
-                            *result = Err(err.clone());
+                        if let Ok(written) = result
+                            && written.outcome != Outcome::Noop
+                        {
+                            match &replicated {
+                                Ok(replicas) => written.copies += replicas,
+                                Err(err) => *result = Err(err.clone()),
+                            }
                         }
                     }
                 }
@@ -378,6 +384,7 @@ impl Inner {
                     outcome: Outcome::Noop,
                     version: current.map_or(0, |doc| doc.version),
                     seq_no: current.map_or(0, |doc| doc.seq_no),
+                    copies: 0,
                 });
             }
             Change::Index(source) => (Op::Index, Some(source)),
@@ -418,6 +425,7 @@ impl Inner {
             outcome,
             version,
             seq_no,
+            copies: 1,
         })
     }
 

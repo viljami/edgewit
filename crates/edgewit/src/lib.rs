@@ -1,5 +1,6 @@
 //! Edgewit HTTP server: the axum router shared by the binary and the integration tests (ADR 0001).
 
+pub mod active_shards;
 pub mod aliases;
 pub mod auth;
 pub mod bulk;
@@ -24,6 +25,7 @@ pub mod nodes;
 pub mod nodes_stats;
 pub mod openapi;
 pub mod params;
+pub mod preference;
 pub mod refresh;
 pub mod render;
 pub mod rollover;

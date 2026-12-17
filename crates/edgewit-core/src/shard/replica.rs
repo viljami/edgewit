@@ -14,14 +14,22 @@ use super::Shard;
 
 /// Sends a primary's writes to the shard's replicas. Implemented by the cluster; a single node has none.
 pub trait Replicator: Send + Sync + std::fmt::Debug {
-    /// Sends `records`, just written to shard `shard` of index `uuid`, to every in-sync replica. Returns once each
-    /// has them, or once a replica that failed is no longer counted in sync.
+    /// Sends `records`, just written to shard `shard` of index `uuid`, to every in-sync replica. Returns, once each
+    /// has them or a replica that failed is no longer counted in sync, how many replicas applied them.
     ///
     /// # Errors
     ///
     /// The records could not reach a replica and the replica could not be taken out of sync: the write is not
     /// acknowledged.
-    fn replicate(&self, uuid: &str, shard: u32, records: &[Record]) -> Result<(), IndexError>;
+    fn replicate(&self, uuid: &str, shard: u32, records: &[Record]) -> Result<u64, IndexError>;
+
+    /// How many copies of shard `shard` of index `uuid` are active: the primary and its in-sync replicas on live
+    /// nodes (`wait_for_active_shards`).
+    fn active_copies(&self, uuid: &str, shard: u32) -> u64;
+
+    /// Refreshes the replicas of shard `shard` of index `uuid`, after a forced refresh of its primary on this node,
+    /// so a search on any copy sees the write. A replica that misses it refreshes on its own schedule.
+    fn refresh(&self, uuid: &str, shard: u32);
 }
 
 /// Where a shard's writes are replicated.
@@ -39,6 +47,27 @@ impl Shard {
             replication,
             ..self
         }
+    }
+
+    /// How many copies of this shard are active: the primary alone on a single node.
+    #[must_use]
+    pub fn active_copies(&self) -> u64 {
+        self.replication.as_ref().map_or(1, |replication| {
+            replication.to.active_copies(&replication.uuid, self.number)
+        })
+    }
+
+    /// Refreshes this shard and, on a primary in a cluster, its replicas (`?refresh` on a write).
+    ///
+    /// # Errors
+    ///
+    /// This copy's refresh fails.
+    pub fn refresh_copies(&self) -> io::Result<()> {
+        self.refresh()?;
+        if let Some(replication) = &self.replication {
+            replication.to.refresh(&replication.uuid, self.number);
+        }
+        Ok(())
     }
 
     /// Runs `f` while no write reaches this shard: writes and their replication wait, so a copy taken inside sees
