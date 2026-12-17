@@ -46,7 +46,7 @@ answers with an OpenSearch-shaped error that says so, never with a silently diff
 - **Not a big cluster.** A cluster is for a handful of nodes: copies are written synchronously and balanced by
   count, one move at a time. See
   [Running a cluster](../../guides/clustering/) for what it does and does not do.
-- **Not all of OpenSearch.** No scripts (Painless), ingest pipelines, `query_string`, `ip`, `nested` or `geo_point`
+- **Not all of OpenSearch.** No scripts (Painless), ingest pipelines, `ip`, `nested` or `geo_point`
   fields yet. See [compatibility](../../reference/compatibility/).
 - **Not dynamic by default.** Mappings are explicit. A document with an unmapped field is rejected unless the index
-  says `dynamic: false`.
+  says `dynamic: true` (map it, as OpenSearch does) or `dynamic: false` (keep it unindexed).

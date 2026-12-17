@@ -1,0 +1,101 @@
+---
+title: 'Search like a shell, map like OpenSearch: query_string, ?q= and dynamic mappings'
+description: Edgewit now understands Lucene's query string syntax, in query_string queries and in the q URL parameter, and maps new fields on its own when an index asks for dynamic true, on one node and in a cluster.
+date: 2026-12-17T22:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: curl "localhost:9200/logs/_search?q=status:500 AND path:/api*" now works, and an index created with dynamic true maps new fields the way OpenSearch does. Also new since the last post are _reindex, _update_by_query, snapshots, and a single node moving into a cluster.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Two things kept common OpenSearch tools from working with Edgewit unchanged. The first was the quick search people
+type at a shell or into a dashboard's search bar, `?q=status:500`. The second was indexing into an index that no one
+mapped first. Both work now.
+
+## `query_string` and `?q=`
+
+`query_string` takes Lucene's classic syntax, the same syntax OpenSearch Dashboards' search bar uses:
+
+```sh
+curl -s 'localhost:9200/logs/_search?q=status:500'
+curl -s 'localhost:9200/logs/_count?q=level:error%20AND%20service:(api%20OR%20auth)'
+```
+
+```json
+{
+  "query": {
+    "query_string": {
+      "query": "title:\"quick fox\"~2 AND (tags:urgent OR priority:>=3) -_exists_:archived",
+      "default_operator": "AND"
+    }
+  }
+}
+```
+
+Everything you would expect from the syntax is there: `field:value` and `field:(groups)`, `"phrases"` with `~slop`,
+`AND`, `OR`, `NOT`, `+` and `-`, `^boosts`, `*` and `?` wildcards, ranges as `[1 TO 5]`, `{a TO b}` or `>=10`,
+`_exists_:field` and `\` escapes. A query string with no field searches `default_field`, `fields` (with boosts and
+`*` patterns), or every field, as OpenSearch does. On `_search` and `_count`, `q` replaces the body's query, and `df`
+and `default_operator` set the field and operator.
+
+Inside, the parser turns the string into the queries Edgewit already runs (`bool`, `match`, `multi_match`, `range`,
+`exists`, `wildcard`), the way Lucene's own parser builds its query from the same pieces. So analyzers, scoring and
+field patterns are the ones every other query uses.
+
+<Aside type="note">
+Regular expressions (`/err.r/`) and fuzzy terms (`eror~`) are refused with a 400 that says so. Edgewit has neither
+kind of query yet, and a silently different answer would be worse than an error.
+</Aside>
+
+## `dynamic: true`
+
+Edgewit's default stays `strict`, so a typo in a field name is caught instead of mapped. An index that wants
+OpenSearch's behavior now says so:
+
+```sh
+curl -s -X PUT localhost:9200/events -H 'content-type: application/json' \
+  -d '{"mappings": {"dynamic": true}}'
+curl -s -X POST 'localhost:9200/events/_doc?refresh=true' -H 'content-type: application/json' \
+  -d '{"service": "api", "latency_ms": 42, "ok": true, "at": "2026-12-17T21:00:00Z", "user": {"id": 7}}'
+curl -s localhost:9200/events/_mapping
+```
+
+`service` becomes `text` with a `service.keyword` subfield, `latency_ms` a `long`, `ok` a `boolean`, `at` a `date`,
+and `user.id` a `long` inside an `object`: OpenSearch's default dynamic types. The fields are searchable right away. A
+later document that sends `"latency_ms": "slow"` gets OpenSearch's `mapper_parsing_exception`. It works the same for
+`_doc`, `_create`, `_update`, `_bulk` and `_reindex`, and in an index template.
+
+In a cluster, the node holding the document's primary sends the new fields to the cluster manager first, as a
+mapping update, and writes the document only once every node knows them. So a primary and its replicas index the
+document the same way, and a search on any node finds it.
+
+<Aside type="caution">
+One difference shows in `GET _mapping`: the `keyword` subfield has no `ignore_above: 256`, because Edgewit's
+`keyword` has no parameters yet. Long strings are indexed whole. Dynamic templates and `numeric_detection` are not
+supported yet either.
+</Aside>
+
+## Also new since the last post
+
+The release before this one closed the gaps that blocked real upgrades:
+
+- **A single node joins a cluster with its data.** Point an existing node at a cluster and it brings its indices
+  along, so moving from one node to a cluster no longer means writing everything again. See
+  [Running a cluster](../../guides/clustering/).
+- **`_reindex` and `_update_by_query`**, without scripts, on one node and across a cluster.
+- **Snapshots and restore** to a file system repository under `path.repo`, so a cluster has backups.
+
+## How we test it
+
+The compatibility suite runs every new `query_string` and `q` case, and the dynamic mapping cases, against a real
+OpenSearch 3.10.1 and against Edgewit, and compares the matching documents, counts and field types. Unit tests cover
+the parser case by case, malformed strings included, and the type each kind of value gets. A four-node integration
+test indexes new fields through a bulk on a coordinating node and checks that every node shows them and finds the
+documents by them.
+
+## Where it still differs
+
+Scores for a `query_string` can differ from OpenSearch's where Lucene rewrites a query differently, although the same
+documents match. The [compatibility page](../../reference/compatibility/) lists every difference, and the
+[roadmap](../../project/roadmap/) says what comes next.
