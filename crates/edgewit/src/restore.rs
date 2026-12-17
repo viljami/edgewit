@@ -87,16 +87,8 @@ pub async fn post(
         let include_aliases = body["include_aliases"].as_bool().unwrap_or(true);
         let mut shards = 0;
         for (source, target) in &plan {
-            let index = &info.indices[source];
-            create(&engine, target, &index_body(&index.body, &body, include_aliases))?;
-            for number in 0..index.shards {
-                if !layout::has_shard(&location, &name, source, number) {
-                    continue;
-                }
-                let records = layout::read_shard(&location, &name, source, number)?;
-                write(&engine, target, records)?;
-                shards += 1;
-            }
+            let index_body = index_body(&info.indices[source].body, &body, include_aliases);
+            shards += restore_index(&engine, &location, &info, source, target, &index_body)?;
         }
         Ok((plan.into_iter().map(|(_, target)| target).collect::<Vec<_>>(), shards))
     })
@@ -109,6 +101,37 @@ pub async fn post(
         json!({"accepted": true})
     };
     Ok(render::json(&answer, pretty))
+}
+
+/// Restores the snapshot index `source` as `target`: creates it from `body` unless it exists, then writes every
+/// document of the snapshot into it, so running it again after a failure completes it. Returns the shards written.
+///
+/// # Errors
+///
+/// The index cannot be created, a shard cannot be read, or a document cannot be written.
+pub(crate) fn restore_index(
+    engine: &Engine,
+    location: &std::path::Path,
+    info: &Info,
+    source: &str,
+    target: &str,
+    body: &Value,
+) -> Result<u64, IndexError> {
+    if engine.catalog().get(target).is_none() {
+        create(engine, target, body)?;
+    }
+    let mut shards = 0;
+    for number in 0..info.indices[source].shards {
+        if layout::has_shard(location, &info.snapshot, source, number) {
+            write(
+                engine,
+                target,
+                layout::read_shard(location, &info.snapshot, source, number)?,
+            )?;
+            shards += 1;
+        }
+    }
+    Ok(shards)
 }
 
 /// The snapshot's name, from the request path.

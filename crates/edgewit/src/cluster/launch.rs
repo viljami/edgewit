@@ -35,12 +35,13 @@ pub async fn launch(
     guard: Option<&Guard>,
     transport_guard: Option<Guard>,
 ) -> io::Result<Launched> {
-    if !super::has_cluster_files(&config.data_dir) && engine.catalog().count() > 0 {
-        return Err(io::Error::other(
-            "data_dir holds indices of a single node; a node joins a cluster with an empty data_dir \
-             (moving a single node's indices into a cluster is not supported yet)",
-        ));
-    }
+    // A single node's indices wait in `import` while the node joins empty (ADR 0025).
+    let importing = {
+        let (engine, data_dir) = (Arc::clone(&engine), config.data_dir.clone());
+        tokio::task::spawn_blocking(move || super::import::prepare(&engine, &data_dir))
+            .await
+            .map_err(io::Error::other)??
+    };
     let host = config.transport.host.unwrap_or_else(|| config.bind.ip());
     let listener = TcpListener::bind((host, config.transport.port))
         .await
@@ -107,6 +108,12 @@ pub async fn launch(
         )),
     };
     tokio::spawn(discovery::run(Arc::clone(&cluster)));
+    if importing {
+        tokio::spawn(super::import::run(
+            Arc::clone(&context),
+            config.data_dir.clone(),
+        ));
+    }
     engine.set_replicator(Arc::new(replication::Replicas {
         cluster: Arc::clone(&cluster),
     }));
