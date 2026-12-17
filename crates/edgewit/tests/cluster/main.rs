@@ -5,6 +5,7 @@ mod apis;
 mod balance;
 mod by_query;
 mod forming;
+mod import;
 mod replicas;
 mod snapshots;
 mod tls;
