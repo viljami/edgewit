@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "2.2.0"
+    "version": "2.4.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -341,7 +341,7 @@
             "description": "Cluster health."
           }
         },
-        "summary": "Handles `GET /_cluster/health`. With `wait_for_status`, waits up to `timeout` (30 s by default) for the status\nand answers 408 with `timed_out` when it is not reached, as OpenSearch does. The other `wait_for_*` parameters\nare met by one node at once."
+        "summary": "Handles `GET /_cluster/health`. With `wait_for_status`, waits up to `timeout` (30 s by default) for the status\nand answers 408 with `timed_out` when it is not reached, as OpenSearch does; `wait_for_no_relocating_shards`\nwaits the same way until no copy is moving (ADR 0024). The other `wait_for_*` parameters are met at once."
       }
     },
     "/_cluster/settings": {
@@ -1255,6 +1255,270 @@
           }
         },
         "summary": "Handles `POST /_refresh`: every index, like `POST /_all/_refresh`."
+      }
+    },
+    "/_reindex": {
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter or body (a script or a remote source included), 404 for a missing source index, 409 when\na document conflicted and `conflicts` is not `proceed`, 503 during recovery.",
+        "operationId": "post",
+        "responses": {
+          "200": {
+            "description": "`total`, `created`, `updated`, `batches` and the other counters."
+          }
+        },
+        "summary": "Handles `POST /_reindex`. A missing `dest` index is created first, with its matching template and the source's\nmappings; in a cluster the coordinating node has created it already."
+      }
+    },
+    "/_snapshot": {
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter.",
+        "operationId": "get_all",
+        "responses": {
+          "200": {
+            "description": "Each repository's type and settings."
+          }
+        },
+        "summary": "Handles `GET /_snapshot`: every repository."
+      }
+    },
+    "/_snapshot/{repository}": {
+      "delete": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing repository.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "Repository names or `*` patterns.",
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acknowledged."
+          }
+        },
+        "summary": "Handles `DELETE /_snapshot/{repository}`: unregisters the repositories; their snapshots stay on disk."
+      },
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing repository.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "Repository names, `*` patterns or `_all`.",
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Each repository's type and settings."
+          }
+        },
+        "summary": "Handles `GET /_snapshot/{repository}`: the repositories a comma list of names or `*` patterns names."
+      },
+      "post": {
+        "description": "# Errors\n\nAs [`put`].",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "The repository's name.",
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acknowledged."
+          }
+        },
+        "summary": "Handles `POST /_snapshot/{repository}`, as `PUT`."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a bad parameter or body, 500 for a location outside `path.repo` or another type than `fs`.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "The repository's name.",
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acknowledged."
+          }
+        },
+        "summary": "Handles `PUT /_snapshot/{repository}`: registers an `fs` repository whose `location` is inside `path.repo`."
+      }
+    },
+    "/_snapshot/{repository}/{snapshot}": {
+      "delete": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing repository or snapshot.",
+        "operationId": "delete_snapshot",
+        "parameters": [
+          {
+            "description": "The repository.",
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A comma list of snapshot names.",
+            "in": "path",
+            "name": "snapshot",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acknowledged."
+          }
+        },
+        "summary": "Handles `DELETE /_snapshot/{repository}/{snapshot}`: removes the snapshots and their files."
+      },
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing repository or snapshot.",
+        "operationId": "get_snapshots",
+        "parameters": [
+          {
+            "description": "The repository.",
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Snapshot names, `*` patterns or `_all`.",
+            "in": "path",
+            "name": "snapshot",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`snapshots`: each one described."
+          }
+        },
+        "summary": "Handles `GET /_snapshot/{repository}/{snapshot}`: the snapshots a comma list of names, `*` patterns or `_all`\nnames."
+      },
+      "post": {
+        "description": "# Errors\n\nAs [`create`].",
+        "operationId": "create_post",
+        "parameters": [
+          {
+            "description": "The repository.",
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The new snapshot's name.",
+            "in": "path",
+            "name": "snapshot",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The snapshot, or `accepted`."
+          }
+        },
+        "summary": "Handles `POST /_snapshot/{repository}/{snapshot}`, as `PUT`."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a bad parameter or name, or a snapshot that exists; 404 for a missing repository or index.",
+        "operationId": "create",
+        "parameters": [
+          {
+            "description": "The repository.",
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The new snapshot's name.",
+            "in": "path",
+            "name": "snapshot",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The snapshot, or `accepted`."
+          }
+        },
+        "summary": "Handles `PUT /_snapshot/{repository}/{snapshot}`: copies the indices the body names (all by default) into the\nrepository. The copy is done when the answer comes, whatever `wait_for_completion` says."
+      }
+    },
+    "/_snapshot/{repository}/{snapshot}/_restore": {
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter or body, 404 for a missing repository, snapshot or index of the snapshot, 500 when a\nrestored index would replace one that exists (nothing is restored then).",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "The repository.",
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The snapshot to restore.",
+            "in": "path",
+            "name": "snapshot",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The restored indices and shards, or `accepted`."
+          }
+        },
+        "summary": "Handles `POST /_snapshot/{repository}/{snapshot}/_restore`."
       }
     },
     "/_stats": {
@@ -2431,6 +2695,29 @@
           }
         },
         "summary": "Handles `POST /{index}/_update/{id}`. Reads the current document, merges `doc` into it (or inserts the upsert)\nand writes the result as one operation; an update that changes nothing is a `noop` and takes no `_seq_no`."
+      }
+    },
+    "/{index}/_update_by_query": {
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter or body (a script included), 404 for a missing index, 409 when a document was gone by\nthe time it was written and `conflicts` is not `proceed`, 503 during recovery.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "An index expression: names, aliases, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`total`, `updated`, `batches` and the other counters."
+          }
+        },
+        "summary": "Handles `POST /{index}/_update_by_query`, with the parameters of `_delete_by_query`."
       }
     }
   }

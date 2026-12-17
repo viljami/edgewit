@@ -21,7 +21,9 @@ order of the later items.
 - **Clustering:** discovery and an elected cluster manager (Raft), primaries and replicas spread over data nodes,
   failover to an in-sync replica without losing acknowledged writes, `_mget`, `_stats`, ISM and rollups across the
   cluster, voting exclusions, and mutual TLS between nodes. See
-  [Clustering is here](../../blog/clustering-is-here/).
+  [Clustering is here](../../blog/clustering-is-here/). Copies move onto nodes that join, searches read replicas,
+  and a single node's data moves into the cluster it joins.
+- `_reindex`, `_update_by_query`, and snapshots and restore to a file system repository.
 - Nine rounds of performance work, among them columnar aggregations, block-max skipping for BM25, block min/max for
   sorts and histograms, and faster phrases and wildcards. Edgewit now serves more requests per second than OpenSearch
   in our benchmark. See the [release post](../../blog/introducing-edgewit/).
@@ -43,11 +45,11 @@ order of the later items.
 
 These are designed or sketched, and wait for users who need them:
 
-- **More clustering.** Moving a single node's data into a cluster, balancing by shard size and disk space, and stream-fed replicas (shape B of [the clustering plan](../../blog/clustering-plan/)). Tell us
+- **More clustering.** Balancing by shard size and disk space, and stream-fed replicas (shape B of [the clustering plan](../../blog/clustering-plan/)). Tell us
   which you need.
 - **A change feed** (`_changes` from a `_seq_no`), so other systems can follow an index.
 - **WebAssembly transforms** in the sidecar, for custom per-message code without rebuilding anything.
-- **More of OpenSearch:** `dynamic: true`, `_reindex`, `_update_by_query`, component templates, snapshots, a
+- **More of OpenSearch:** `dynamic: true`, component templates, incremental snapshots and other repository types, a
   metrics endpoint, and the `ip`, `nested` and `geo_point` types.
 - **Users and access control,** as in OpenSearch's security plugin: users, roles mapped to index and cluster
   permissions, and read-only access, in place of the one shared token. Document- and field-level security and

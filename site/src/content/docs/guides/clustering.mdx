@@ -183,12 +183,46 @@ Keep keys out of images and repositories: mount them as secrets. The transport i
 so an Edgewit node only ever talks to other Edgewit nodes.
 </Aside>
 
+## Bringing a single node's data along
+
+A node that starts with a single node's `data_dir` joins the cluster and brings its indices with it. Point the old
+node's `data_dir` at a new configuration with `discovery.seed_hosts` (or make it one of
+`cluster.initial_cluster_manager_nodes` to start a new cluster from it) and start it. Before it joins, it copies its
+indices into `<data_dir>/import` and removes them, so it joins empty as every node must; once it holds the cluster
+state it creates each index in the cluster and writes its documents back, spread over the data nodes like any
+other write. The move survives a restart. An index whose name the cluster already uses is left in `import` and
+reported in the log. Moved documents start again at `_version` 1.
+
+## Backups: snapshots
+
+Snapshots go to an `fs` repository, a directory every node sees at the same path (an NFS or other shared mount),
+listed in `path.repo` on every node:
+
+```yaml
+    environment:
+      - path.repo=/backups
+    volumes:
+      - backups:/backups
+```
+
+```sh
+curl -X PUT localhost:9200/_snapshot/nightly -H 'content-type: application/json' \
+  -d '{"type": "fs", "settings": {"location": "nightly"}}'
+curl -X PUT 'localhost:9200/_snapshot/nightly/2026-12-17?wait_for_completion=true'
+curl -X POST 'localhost:9200/_snapshot/nightly/2026-12-17/_restore?wait_for_completion=true' \
+  -H 'content-type: application/json' -d '{"indices": "logs-*", "rename_pattern": "(.+)", "rename_replacement": "restored-$1"}'
+```
+
+Each data node writes its own primaries, so a snapshot is as fast as the slowest node. A snapshot is a full copy
+each time; delete old ones with `DELETE /_snapshot/nightly/<name>`. A restore refuses to replace an existing index:
+delete it first or restore under another name.
+
 ## What it does not do yet
 
 - Copies are balanced by count, not by size, disk space or awareness attributes; the `cluster.routing.*` settings
   are kept but not applied.
-- A single node's data cannot be moved into a cluster: start cluster nodes with empty data directories and write the
-  data again.
+- Templates, ISM policies and rollup jobs of a single node that joins a cluster are not moved with its indices;
+  create them again through the API.
 - Index definition files are refused in a cluster; create indices through the API.
 
 The full list of differences is in [OpenSearch compatibility](../../reference/compatibility/).
