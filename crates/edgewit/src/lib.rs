@@ -34,9 +34,10 @@ pub mod shutdown;
 pub mod state;
 pub mod stats;
 pub mod templates;
+pub mod tls;
 pub mod update;
 
-pub use serve::serve;
+pub use serve::{serve, serve_tls};
 
 use std::sync::Arc;
 

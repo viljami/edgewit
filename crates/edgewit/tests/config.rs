@@ -378,3 +378,20 @@ async fn t001_ac24_log_level_filters_the_listening_line(
         "info line logged at EDGEWIT_LOG__LEVEL=warn: {warn_stderr}"
     );
 }
+
+#[rstest]
+#[case::cert_without_key(&[("EDGEWIT_TLS__CERT_FILE", "/nope/cert.pem")], &["tls.key_file", "is needed with tls.cert_file"])]
+#[case::missing_files(
+    &[("EDGEWIT_TLS__CERT_FILE", "/nope/cert.pem"), ("EDGEWIT_TLS__KEY_FILE", "/nope/key.pem")],
+    &["cannot read tls.cert_file", "/nope/cert.pem"]
+)]
+#[tokio::test]
+async fn unusable_tls_files_fail_startup(
+    temp_dir: TempDir,
+    #[case] tls: &[(&str, &str)],
+    #[case] needles: &[&str],
+) {
+    let stderr = startup_error_with_file(&temp_dir, "", tls).await;
+
+    assert_mentions(&stderr, needles);
+}

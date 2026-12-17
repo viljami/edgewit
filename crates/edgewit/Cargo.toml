@@ -29,6 +29,12 @@ hyper-util = { version = "0.1.21", features = [
     "service",
     "tokio",
 ] }
+# HTTPS (ADR 0021): rustls with ring, both already in the tree; no OpenSSL, no C toolchain for aws-lc.
+rustls = { version = "0.23.48", default-features = false, features = [
+    "ring",
+    "std",
+    "tls12",
+] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["raw_value"] }
 serde_path_to_error = "0.1.20"
@@ -39,6 +45,10 @@ tokio = { version = "1", features = [
     "net",
     "signal",
     "time",
+] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = [
+    "ring",
+    "tls12",
 ] }
 toml = "1.2.3"
 utoipa = "6"
@@ -63,6 +73,7 @@ edgewit-testkit-snapshot = { path = "../edgewit-testkit-snapshot" }
 axum-test = "21.1.0"
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }
 insta = { version = "1", features = ["json", "redactions"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
 rstest = "0.26"
 serde_json = "1"
 tempfile = "3.27.0"

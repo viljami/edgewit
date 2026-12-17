@@ -40,7 +40,14 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    if let Some(warning) = edgewit::auth::exposure_warning(&config.auth, config.bind) {
+    let tls = match edgewit::tls::from_config(&config.tls) {
+        Ok(tls) => tls,
+        Err(err) => {
+            eprintln!("edgewit: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+    for warning in edgewit::auth::startup_warnings(&config.auth, config.bind, tls.is_some()) {
         tracing::warn!("{warning}");
     }
     // Before bind, so a server that cannot persist metadata never accepts a request (ADR 0005).
@@ -71,7 +78,8 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    tracing::info!("listening on {}", config.bind);
+    let https = if tls.is_some() { " (https)" } else { "" };
+    tracing::info!("listening on {}{https}", config.bind);
     let writer_memory = usize::try_from(config.writer_memory_mb << 20).unwrap_or(usize::MAX);
     let engine = Arc::new(Engine::new(catalog, &config.data_dir, writer_memory));
     tokio::spawn(recover(Arc::clone(&engine)));
@@ -91,7 +99,12 @@ async fn main() -> ExitCode {
         None => app,
     };
     let app = edgewit::limits::limit_body(app, config.limits.max_body_bytes);
-    edgewit::serve(listener, app, edgewit::shutdown::signal()).await;
+    match tls {
+        Some(acceptor) => {
+            edgewit::serve_tls(listener, app, acceptor, edgewit::shutdown::signal()).await;
+        }
+        None => edgewit::serve(listener, app, edgewit::shutdown::signal()).await,
+    }
     // Spec §3 D7: commit everything, so the next start replays nothing.
     match tokio::task::spawn_blocking(move || engine.commit_all()).await {
         Ok(Ok(())) => ExitCode::SUCCESS,

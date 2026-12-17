@@ -66,7 +66,8 @@ not supported, never a silently different answer:
   `dynamic: false` keeps unmapped fields in `_source` unindexed.
 - **APIs:** `_reindex`, `_update_by_query`, `_tasks`, legacy and component templates, data streams, ingest pipelines,
   snapshots, and a Prometheus metrics endpoint (node metrics are in `_nodes/stats`).
-- **Security:** no TLS and no per-user permissions. Put a reverse proxy with TLS in front, and use Edgewit's token.
+- **Security:** no per-user permissions and no client certificates. Edgewit serves HTTPS itself from a PEM
+  certificate and key (`tls.cert_file`, `tls.key_file`), and checks one token.
 
 A few things also behave a little differently on purpose: `terms` counts are exact, a `_bulk` that
 fails partway keeps the batches it already wrote, and routing comes from the `_id` only. The

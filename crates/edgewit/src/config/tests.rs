@@ -299,3 +299,32 @@ fn retention_check_interval_is_at_least_one_second(#[case] value: &str) {
         &["EDGEWIT_RETENTION__CHECK_INTERVAL_SECS", value],
     );
 }
+
+#[test]
+fn tls_files_come_from_the_environment_together() {
+    let config = load_env(&[
+        ("EDGEWIT_DATA_DIR", "/tmp/x"),
+        ("EDGEWIT_TLS__CERT_FILE", "/certs/cert.pem"),
+        ("EDGEWIT_TLS__KEY_FILE", "/certs/key.pem"),
+    ])
+    .unwrap();
+    assert_eq!(
+        config.tls.files(),
+        Some((Path::new("/certs/cert.pem"), Path::new("/certs/key.pem")))
+    );
+    assert_eq!(
+        load_env(&[("EDGEWIT_DATA_DIR", "/tmp/x")])
+            .unwrap()
+            .tls
+            .files(),
+        None
+    );
+}
+
+#[rstest]
+#[case::cert_without_key("EDGEWIT_TLS__CERT_FILE", "tls.key_file")]
+#[case::key_without_cert("EDGEWIT_TLS__KEY_FILE", "tls.cert_file")]
+fn tls_needs_both_files(#[case] var: &str, #[case] missing: &str) {
+    let err = load_env(&[("EDGEWIT_DATA_DIR", "/tmp/x"), (var, "/certs/x.pem")]).unwrap_err();
+    assert!(err.to_string().contains(missing), "{err}");
+}
