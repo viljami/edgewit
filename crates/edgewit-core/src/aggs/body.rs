@@ -33,10 +33,7 @@ pub fn body(name: &str, node: &Node) -> Result<(AggKind, Source), IndexError> {
     }
     let kind = match name {
         "percentiles" => percentiles(&rest)?,
-        "cardinality" => {
-            only(name, &rest, &["precision_threshold"])?;
-            AggKind::Cardinality
-        }
+        "cardinality" => cardinality(&rest)?,
         "terms" => terms(&rest)?,
         "histogram" => histogram(&rest)?,
         "date_histogram" => date_histogram(&rest)?,
@@ -125,6 +122,18 @@ fn flag(agg: &str, field: &Field) -> Result<bool, IndexError> {
         Kind::String(text) if text == "true" || text == "false" => Ok(text == "true"),
         _ => Err(invalid(agg, field)),
     }
+}
+
+/// `precision_threshold`: OpenSearch's default when absent, refused below 0.
+fn cardinality(fields: &[&Field]) -> Result<AggKind, IndexError> {
+    only("cardinality", fields, &["precision_threshold"])?;
+    let threshold = match fields.first() {
+        Some(field) => whole("cardinality", field, 0)?,
+        None => super::distinct::DEFAULT_THRESHOLD,
+    };
+    Ok(AggKind::Cardinality {
+        precision: super::distinct::precision(threshold),
+    })
 }
 
 /// OpenSearch's default percents.

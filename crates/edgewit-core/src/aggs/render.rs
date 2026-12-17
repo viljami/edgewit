@@ -64,7 +64,9 @@ fn one(agg: &Agg, plan: &Plan, state: State) -> Value {
                 .collect();
             percentiles(&values, *keyed, &plan.typed)
         }
-        (AggKind::Cardinality, State::Cardinality(keys)) => json!({"value": keys.len()}),
+        (AggKind::Cardinality { .. }, State::Cardinality(distinct)) => {
+            json!({"value": distinct.count()})
+        }
         (AggKind::Range { ranges, keyed }, State::Ranges(buckets)) => {
             range(agg, plan, ranges, buckets, *keyed)
         }

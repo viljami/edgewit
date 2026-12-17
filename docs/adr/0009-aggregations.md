@@ -33,8 +33,8 @@ Status: accepted (M6). Spec §5 v1 aggregations.
 
 ## Divergences
 
-- **`cardinality` is exact.** OpenSearch's HyperLogLog++ is exact up to its `precision_threshold` (3000 by default)
-  and approximate past it; Edgewit counts distinct values exactly, which costs memory per distinct value.
+- ~~**`cardinality` is exact.**~~ Superseded by ADR 0020: `cardinality` is exact up to its `precision_threshold`
+  and estimated from a fixed-size sketch past it, as in OpenSearch.
 - **`terms` counts are exact across indices.** OpenSearch truncates each shard's list to `shard_size` before
   reducing, so a search over several indices may miss counts and reports `doc_count_error_upper_bound`. Edgewit
   keeps every bucket until the end, so the error is always 0. One index is one shard, so a single index behaves as

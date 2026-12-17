@@ -79,8 +79,9 @@ shape and a reason that says what is not supported.
   `_source` without indexing it; `dynamic: true` is not supported yet.
 - **One node.** Replicas stay unassigned, the routing comes from the `_id` only (a custom `routing` parameter is
   refused), and the accepted cluster settings are kept and shown but change nothing yet.
-- **Exact where OpenSearch approximates.** `cardinality` is exact, and `terms` counts across indices or shards are
-  exact, so `doc_count_error_upper_bound` is always 0.
+- **Exact where OpenSearch approximates.** `terms` counts across indices or shards are exact, so
+  `doc_count_error_upper_bound` is always 0. `cardinality` is exact up to its `precision_threshold` and estimated
+  in fixed memory past it, as in OpenSearch.
 - **Streamed `_bulk`.** A bulk that fails partway keeps the batches it already wrote, because the body is never held in
   memory whole.
 - **Smaller details.** Errors leave out `caused_by`, which OpenSearch fills with its JVM parser's messages; an unknown

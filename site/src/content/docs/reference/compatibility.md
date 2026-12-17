@@ -70,20 +70,25 @@ formats `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `
 ## Aggregations
 
 Bucket: `terms`, `histogram`, `date_histogram`, `range`. Metric: `avg`, `min`, `max`, `sum`, `stats`,
-`value_count`, `percentiles`, `cardinality`, `top_hits`. Buckets can hold sub-aggregations.
+`value_count`, `percentiles`, `cardinality` (with `precision_threshold`), `top_hits`. Buckets can hold
+sub-aggregations.
 
 ## Exact counts
 
-OpenSearch estimates some aggregations to save memory across shards and search slices: each shard (and, with
-concurrent segment search, each slice of a shard) returns only its top `shard_size` terms, so a `terms` bucket can
-miss documents and reports `doc_count_error_upper_bound`, and `cardinality` switches to an estimate past 3000
-distinct values. How many slices a search uses depends on the machine's CPU cores, so the same search can return
-different counts on different machines.
+OpenSearch estimates `terms` counts to save work across shards and search slices: each shard (and, with concurrent
+segment search, each slice of a shard) returns only its top `shard_size` terms, so a bucket can miss documents and
+reports `doc_count_error_upper_bound`. How many slices a search uses depends on the machine's CPU cores, so the same
+search can return different counts on different machines.
 
-Edgewit counts exactly instead. `terms` buckets count every matching document on every shard, so
-`doc_count_error_upper_bound` is always 0, and `cardinality` counts every distinct value. Its answers do not depend
-on shards, slices or the machine. On data small enough for OpenSearch to be exact too, the answers are the same,
-and CI checks that against OpenSearch.
+Edgewit counts `terms` exactly instead. Buckets count every matching document on every shard, so
+`doc_count_error_upper_bound` is always 0, and the answer does not depend on shards, slices or the machine. On data
+small enough for OpenSearch to be exact too, the answers are the same, and CI checks that against OpenSearch.
+
+`cardinality` works as in OpenSearch: exact up to its `precision_threshold` (3000 by default; exactly up to 3072
+distinct values, where OpenSearch switches), and estimated past it from a sketch of a fixed size, 16 KiB per bucket
+by default, so memory stops growing with the number of distinct values. Raise `precision_threshold` (up to 40000)
+for exact counts of more values. Past the threshold Edgewit's estimate is within the same error as OpenSearch's,
+about 0.8% by default, but not the same number.
 
 ## Documented differences
 
@@ -96,7 +101,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Routing | `_id` or a custom `routing` value | `_id` only; `routing` is refused |
 | Cluster settings | change the cluster's behavior | a common subset is validated and kept, but changes nothing on one node |
 | Failed `_bulk` | refuses all of it | keeps the batches written before the failure (a batch is 1000 operations or 4 MiB), because bodies are streamed |
-| `cardinality` | approximate past 3000 values | exact |
+| `cardinality` past `precision_threshold` | HyperLogLog++ with bias tables | a sketch of the same size read with Ertl's estimator: the same accuracy, a slightly different number |
 | `terms` across indices or shards | may report a count error bound | exact counts, `doc_count_error_upper_bound` is always 0 |
 | Errors | include `caused_by` from the JVM parser | leave `caused_by` out; malformed JSON gets Edgewit's own message |
 | Unknown route or method | a plain string error | the structured error shape, with OpenSearch's wording in `reason` |

@@ -48,7 +48,7 @@ fn plan(agg: &Agg, mappings: &Mappings) -> Result<Plan, IndexError> {
     let typed = Typed::of(field, agg.source.format.as_deref());
     let numeric = !matches!(
         agg.kind,
-        AggKind::Cardinality
+        AggKind::Cardinality { .. }
             | AggKind::Terms { .. }
             | AggKind::Metric(super::request::Metric::ValueCount)
     );

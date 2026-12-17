@@ -24,9 +24,10 @@ and queries keep working; what you run underneath gets a lot smaller.
 
 - **The OpenSearch API you use most**, tested against a real OpenSearch 3.10.1 on amd64 and arm64. The full lists are
   below.
-- **Exact counts:** `terms` bucket counts and `cardinality` are exact on any number of shards. OpenSearch
-  estimates them, and with concurrent segment search its counts can even differ between machines with different
-  CPU counts. Edgewit gives the same exact answer everywhere.
+- **Exact `terms` counts:** bucket counts are exact on any number of shards. OpenSearch estimates them, and with
+  concurrent segment search its counts can even differ between machines with different CPU counts. Edgewit gives
+  the same exact answer everywhere. `cardinality` is exact up to its `precision_threshold` and then estimated in
+  fixed memory, as in OpenSearch.
 - **Durability first:** a write is acknowledged only after it is fsync'd to a write-ahead log, and a crash test
   `kill -9`s the server over and over in CI to prove nothing acknowledged is lost.
 - **Small operations:** one TOML file or environment variables (the OpenSearch Docker image's variables work too),
@@ -67,7 +68,7 @@ not supported, never a silently different answer:
   snapshots, and a metrics endpoint.
 - **Security:** no TLS and no per-user permissions. Put a reverse proxy with TLS in front, and use Edgewit's token.
 
-A few things also behave a little differently on purpose: `cardinality` and `terms` counts are exact, a `_bulk` that
+A few things also behave a little differently on purpose: `terms` counts are exact, a `_bulk` that
 fails partway keeps the batches it already wrote, and routing comes from the `_id` only. The
 [compatibility page](../../reference/compatibility/) lists every difference, and
 [where compatibility stands](../compatibility-status/) tells the story behind them.
