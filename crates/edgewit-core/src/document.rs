@@ -79,7 +79,7 @@ impl Walk<'_> {
         let Some(field) = properties.get(head) else {
             return match self.dynamic {
                 Dynamic::Strict => Err(IndexError::strict_dynamic_mapping(head, parent(path))),
-                Dynamic::False => Ok(()),
+                Dynamic::False | Dynamic::True => Ok(()),
             };
         };
         match (field, rest) {

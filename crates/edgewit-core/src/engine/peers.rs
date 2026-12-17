@@ -46,6 +46,14 @@ pub trait Peers: Send + Sync + Debug {
     /// The creation's failure reason.
     fn create_index(&self, name: &str, body: Vec<u8>) -> Result<(), String>;
 
+    /// Merges the `PUT /{index}/_mapping` body `body` into index `name` on the cluster manager, and waits until this
+    /// node has it.
+    ///
+    /// # Errors
+    ///
+    /// The update's failure reason.
+    fn put_mapping(&self, name: &str, body: Vec<u8>) -> Result<(), String>;
+
     /// Publishes this node's metadata to the cluster, after a job changed it.
     ///
     /// # Errors
