@@ -267,7 +267,7 @@ async fn write(
 }
 
 /// One entry of `items`: `{"<action>": {...}}` with OpenSearch's fields and the item's HTTP status.
-fn render_item(item: Item, refresh: Refresh) -> Value {
+pub(crate) fn render_item(item: Item, refresh: Refresh) -> Value {
     let mut fields = Map::new();
     fields.insert("_index".into(), item.index.into());
     fields.insert("_id".into(), item.id.into());

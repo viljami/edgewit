@@ -77,8 +77,7 @@ impl Peers for Gateway {
             lines.push_str(&doc.to_string());
             lines.push('\n');
         }
-        let request = request("/_bulk?refresh=true", lines);
-        let answer = block_on(answer(super::bulk::run(&self.context, request)))?;
+        let answer = self.bulk(lines, true)?;
         let failure = answer
             .get("items")
             .and_then(Value::as_array)
@@ -89,6 +88,11 @@ impl Peers for Gateway {
             Some(reason) => Err(format!("indexing into [{index}] failed: {reason}")),
             None => Ok(()),
         }
+    }
+
+    fn bulk(&self, body: String, refresh: bool) -> Result<Value, String> {
+        let request = request(&format!("/_bulk?refresh={refresh}"), body);
+        block_on(answer(super::bulk::run(&self.context, request))).map(Value::Object)
     }
 
     fn publish(&self) -> Result<(), String> {

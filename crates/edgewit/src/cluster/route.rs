@@ -55,8 +55,10 @@ pub enum Kind {
     Bulk,
     Mget,
     Search,
-    /// Runs on every data node: `_refresh`, `_delete_by_query` and `_stats`.
+    /// Runs on every data node: `_refresh`, `_delete_by_query`, `_update_by_query` and `_stats`.
     Broadcast,
+    /// `_reindex`: creates a missing destination, then runs on every data node.
+    Reindex,
     /// Runs on every node it selects.
     NodesStats,
 }
@@ -78,8 +80,12 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         }
         ["_refresh" | "_stats"]
         | ["_stats", _]
-        | [_, "_refresh" | "_delete_by_query" | "_stats"]
+        | [
+            _,
+            "_refresh" | "_delete_by_query" | "_update_by_query" | "_stats",
+        ]
         | [_, "_stats", _] => Kind::Broadcast,
+        ["_reindex"] if method == Method::POST => Kind::Reindex,
         ["_nodes", "stats", ..] | ["_nodes", _, "stats", ..] => Kind::NodesStats,
         ["_mget"] | [_, "_mget"] => Kind::Mget,
         [name] if !name.starts_with('_') && matches!(*method, Method::PUT | Method::DELETE) => {
@@ -128,6 +134,7 @@ async fn coordinate(context: &Arc<Context>, request: Request) -> Response {
         Kind::Bulk => super::bulk::run(context, request).await,
         Kind::Mget => super::mget::run(context, request).await,
         Kind::Broadcast => broadcast(context, request).await,
+        Kind::Reindex => reindex(context, request).await,
         Kind::NodesStats => super::stats::nodes(context, request).await,
     }
 }
@@ -245,7 +252,28 @@ async fn auto_id(context: &Arc<Context>, request: Request, index: &str) -> Respo
     document(context, Request::from_parts(parts, body), index, &id).await
 }
 
-/// `_refresh`, `_delete_by_query` and `_stats`: here, then on every other live data node; counts are summed.
+/// `_reindex`: the destination is created first when it is missing, as a metadata change on the manager, so every
+/// node writes into the same index; then the copy runs on every data node, each copying its own primaries.
+async fn reindex(context: &Arc<Context>, request: Request) -> Response {
+    let (parts, body) = request.into_parts();
+    let Ok(body) = to_bytes(body, usize::MAX).await else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    if let Some((dest, mappings)) = crate::reindex::missing_dest(&context.engine, &body)
+        && let Ok(uri) = format!("/{dest}").parse::<Uri>()
+    {
+        let mut create = Request::new(Body::from(mappings));
+        *create.method_mut() = Method::PUT;
+        *create.uri_mut() = uri;
+        *create.headers_mut() = parts.headers.clone();
+        // A refused name is reported by the copy itself, item by item, as OpenSearch reports it.
+        drop(metadata(context, create).await);
+    }
+    broadcast(context, Request::from_parts(parts, Body::from(body))).await
+}
+
+/// `_refresh`, `_delete_by_query`, `_update_by_query`, `_reindex` and `_stats`: here, then on every other live data
+/// node; counts are summed.
 async fn broadcast(context: &Arc<Context>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let Ok(body) = to_bytes(body, usize::MAX).await else {

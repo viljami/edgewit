@@ -1,7 +1,8 @@
-//! `POST /{index}/_delete_by_query` (T-148): deletes what a query matches, as one document delete each, so every
-//! delete is in the WAL and acknowledged like `DELETE /{index}/_doc/{id}` (spec §3 D1). Like OpenSearch, it sees what
-//! the last refresh made searchable (D6).
+//! `POST /{index}/_delete_by_query` (T-148) and `POST /{index}/_update_by_query`: deletes, or writes again, what a
+//! query matches, as one document write each, so every write is in the WAL and acknowledged like a single document
+//! write (spec §3 D1). Like OpenSearch, they see what the last refresh made searchable (D6).
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/delete-by-query/>
+//! <https://docs.opensearch.org/3.10/api-reference/document-apis/update-by-query/>
 
 use tantivy::{TantivyDocument, collector::DocSetCollector, schema::Value as _};
 
@@ -15,12 +16,14 @@ use crate::{
 /// OpenSearch's default `scroll_size`: one batch deletes at most this many documents.
 pub const BATCH_SIZE: usize = 1000;
 
-/// What a delete by query did, as its response reports it.
+/// What a delete or update by query did, as its response reports it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Deleted {
     /// The documents the query matched (up to `max_docs`).
     pub total: u64,
     pub deleted: u64,
+    /// Documents written again with their current source (`_update_by_query`).
+    pub updated: u64,
     pub batches: u64,
     /// Matched documents that were already gone when their delete came.
     pub version_conflicts: u64,
@@ -28,9 +31,19 @@ pub struct Deleted {
     pub conflict: Option<(String, String)>,
 }
 
-/// The parts of a delete by query request.
+/// What a by query request does to each match.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Rewrite {
+    #[default]
+    Delete,
+    /// Writes the current source again (no scripts), so the document is indexed with today's mappings.
+    Update,
+}
+
+/// The parts of a delete or update by query request.
 #[derive(Debug, Clone)]
 pub struct Request {
+    pub rewrite: Rewrite,
     pub query: Query,
     /// Stop after this many matches.
     pub max_docs: Option<u64>,
@@ -38,8 +51,8 @@ pub struct Request {
     pub proceed: bool,
 }
 
-/// Deletes the documents `request.query` matches on the indices `expr` resolves to (aliases with filters included).
-/// Refreshes each index afterwards when `refresh` is set.
+/// Deletes, or writes again, the documents `request.query` matches on this node's primaries of the indices `expr`
+/// resolves to (aliases with filters included). Refreshes each index afterwards when `refresh` is set.
 ///
 /// # Errors
 ///
@@ -67,19 +80,23 @@ pub fn run(
             let ops: Vec<(String, Decide<'_>)> = chunk
                 .iter()
                 .map(|id| {
-                    let decide: Decide<'_> = Box::new(|current| {
-                        Ok(if current.is_some() {
-                            Change::Delete
-                        } else {
-                            Change::Noop
+                    let rewrite = request.rewrite;
+                    let decide: Decide<'_> = Box::new(move |current| {
+                        Ok(match (current, rewrite) {
+                            (None, _) => Change::Noop,
+                            (Some(_), Rewrite::Delete) => Change::Delete,
+                            (Some(doc), Rewrite::Update) => Change::Index(doc.source.clone()),
                         })
                     });
                     (id.clone(), decide)
                 })
                 .collect();
             for (id, result) in chunk.iter().zip(shard.write_batch(ops)) {
-                if result?.outcome == Outcome::Deleted {
+                let written = result?.outcome;
+                if written == Outcome::Deleted {
                     outcome.deleted += 1;
+                } else if written == Outcome::Updated {
+                    outcome.updated += 1;
                 } else {
                     outcome.version_conflicts += 1;
                     if !request.proceed {
@@ -104,7 +121,7 @@ pub fn run(
 }
 
 /// The `_id`s of up to `limit` documents `query` matches on one index, through its alias filter.
-fn matching_ids(
+pub(crate) fn matching_ids(
     meta: &crate::catalog::IndexMeta,
     shard: &crate::shard::Shard,
     query: &Query,
