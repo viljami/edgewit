@@ -275,9 +275,11 @@ fn render_item(item: Item, refresh: Refresh) -> Value {
         Ok(written) => {
             fields.insert("_version".into(), written.version.into());
             fields.insert("result".into(), written.outcome.as_str().into());
+            // A noop still counts its primary in `_bulk`, as OpenSearch reports it.
+            let successful = written.copies.max(1);
             fields.insert(
                 "_shards".into(),
-                json!({"total": item.copies, "successful": written.copies, "failed": 0}),
+                json!({"total": item.copies, "successful": successful, "failed": 0}),
             );
             fields.insert("_seq_no".into(), written.seq_no.into());
             fields.insert("_primary_term".into(), 1.into());
