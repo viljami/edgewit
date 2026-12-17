@@ -1,8 +1,8 @@
 # The website: docs, blog and the API reference generated from the server's own OpenAPI document (site/).
 #
 # - Pull requests that touch the site or the server build it, so a broken page or link fails before merge.
-# - Publishing is manual: run this workflow from the Actions tab ("Run workflow" on main). It deploys to GitHub Pages
-#   (Settings > Pages > Source: GitHub Actions). Nothing is published on push.
+# - A push to main that changes those same files publishes the site to GitHub Pages (Settings > Pages > Source:
+#   GitHub Actions). To publish without a change, run this workflow from the Actions tab ("Run workflow" on main).
 name: Pages
 
 on:
@@ -14,11 +14,20 @@ on:
       - 'docs/benchmarks.md'
       - 'crates/edgewit/**'
       - '.github/workflows/pages.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'bench/compare/results/**'
+      - 'docs/benchmarks.md'
+      - 'crates/edgewit/**'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 concurrency:
   group: pages-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A newer pull request run replaces an older one; a deploy is never cut off halfway.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -52,12 +61,12 @@ jobs:
       - name: Internal links resolve
         run: python3 scripts/check-links.py dist
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request'
         with:
           path: site/dist
 
   deploy:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
