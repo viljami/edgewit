@@ -112,6 +112,11 @@ pub fn router(context: Arc<Context>) -> Router {
 /// Handles a client's request.
 async fn coordinate(context: &Arc<Context>, request: Request) -> Response {
     let kind = classify(request.method(), request.uri().path());
+    // Reads of this node's own state (health, `_cat`, `GET /`) answer at once; anything routed by the cluster state
+    // waits until this node holds the current one.
+    if kind != Kind::Local && !context.cluster.wait_caught_up().await {
+        return unavailable("this node has not caught up with the cluster state");
+    }
     match kind {
         // A search fans out from its own handler, which sees the cluster ([`super::search`]).
         Kind::Local | Kind::Search => run_here(context, request).await,
