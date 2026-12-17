@@ -29,7 +29,7 @@ It is built for private networks (VPC, LAN, edge devices such as the Raspberry P
 
 ### Non-goals (v1)
 
-- Multi-node clusters and replication. Edgewit is one node (ADR 0019): an index may have several shards, all on this node; replicas are stored and reported unassigned, as a one-node OpenSearch reports them. Multi-node clustering is planned (see the clustering plan on the site).
+- Replication. Edgewit runs as one node (ADR 0019) or as a cluster that spreads the primaries over its data nodes (ADR 0022); replicas are stored and reported unassigned, as OpenSearch reports a replica no node can take. Replicas are planned (see the clustering plan on the site).
 - Multi-tenancy and per-user permissions.
 - Scripts (Painless), ingest pipelines.
 - Plugins. They come after v1; see §9.
@@ -101,9 +101,9 @@ An **operation** is an index, create, update or delete of one document. An opera
 | Method & path | OpenSearch API |
 |---|---|
 | `GET /` | Cluster info (name, `version.number` = `OPENSEARCH_VERSION`, tagline). Clients probe this. |
-| `GET /_cluster/health` | Cluster health (`green`; `yellow` while an index asks for replicas; `red` while recovering). `wait_for_status` waits up to `timeout`, then answers 408 with `timed_out` |
+| `GET /_cluster/health` | Cluster health (`green`; `yellow` while an index asks for replicas; `red` while recovering or, in a cluster, while a primary is unassigned). `wait_for_status` waits up to `timeout`, then answers 408 with `timed_out` |
 | `GET\|PUT /_cluster/settings` | Cluster settings (below) |
-| `GET /_nodes[/{node_id}][/{metric}]` | Nodes info for the one node (below) |
+| `GET /_nodes[/{node_id}][/{metric}]` | Nodes info for the node, or the live members of its cluster (below) |
 | `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats for the one node (below) |
 | `GET /_cat/health` · `GET /_cat/nodes` · `GET /_cat/shards[/{index}]` · `GET /_cat/count[/{index}]` · `GET /_cat/aliases[/{alias}]` | `_cat` APIs, as text or `?format=json`, with `v` and `h` |
 | `GET\|POST [/{index}]/_mget` | Multi-get (below) |
@@ -181,6 +181,8 @@ An **operation** is an index, create, update or delete of one document. An opera
 
 When auth is enabled (M7), these endpoints need a token like every other endpoint.
 
+**Cluster mode (ADR 0022):** with `discovery.type: zen` nodes form a cluster. They find each other through `discovery.seed_hosts`; the nodes named in `cluster.initial_cluster_manager_nodes` bootstrap a new cluster once all of them are found, and elect a cluster manager (Raft) among the cluster-manager-eligible nodes, which a majority of them must reach. The cluster state (members, live members, index metadata and templates, cluster settings, where each primary is) is replicated to every node. Every node answers the whole API: metadata changes run on the elected manager and are visible on the node that sent them when it answers; document requests run on the node of the document's shard; `_bulk` splits by node; `_search`, `_count`, `_msearch` and `_cat/count` fan out to the nodes holding the searched shards and reduce as one node does; `_refresh` and `_delete_by_query` run on every data node. Each primary is allocated to the live data node holding the fewest shards and stays there; while its node is gone the primary is unassigned, the cluster is `red`, searches report the shard in `_shards.failed` and writes to it answer 503 `unavailable_shards_exception`. `_cluster/health`, `_cat/health`, `_cat/nodes`, `_cat/shards`, `_cat/indices`, `_nodes` and `GET /` describe the cluster. Nodes talk over plain HTTP on `transport.port`; with auth enabled the transport needs the same token. **Not in a cluster yet:** ISM and rollups (their APIs answer 400 and nothing runs), `_mget` (400), `index_definitions_dir` (refused at startup), searches with `collapse` or `top_hits` whose shards are on more than one node (400), and moving a single node's data into a cluster (a node whose `data_dir` holds indices but no cluster files refuses to start). **Documented divergences:** no replicas; no transport TLS; no API to remove a member or to exclude voters; `_stats` and `_nodes/stats` report the answering node's shards; rollover conditions measure the manager's shards; `dfs_query_then_fetch` sums term statistics per node.
+
 ## 6. Configuration
 
 - One TOML file, passed with `--config <path>` or `EDGEWIT_CONFIG`. Precedence: defaults < file < `EDGEWIT_*` environment variables.
@@ -203,13 +205,17 @@ When auth is enabled (M7), these endpoints need a token like every other endpoin
   | `ism.job_interval_secs` | `300`; minimum `1`. How often each index an ISM policy manages takes its next step (ADR 0016; OpenSearch's `job_interval` is 5 minutes) |
   | `cluster.name` | `edgewit`; non-empty, no `:` |
   | `node.name` | `edgewit` |
-  | `node.roles` | `["cluster_manager", "data", "ingest", "remote_cluster_client"]`; must hold `data` and `cluster_manager` (or `master`) |
+  | `node.roles` | `["cluster_manager", "data", "ingest", "remote_cluster_client"]`; with `single-node` discovery it must hold `data` and `cluster_manager` (or `master`); in a cluster any roles, `[]` for a coordinating-only node |
   | `node.attr.<name>` | none; free-form attributes reported by `_nodes` |
-  | `discovery.type` | `single-node`, the only value accepted |
-  | `discovery.seed_hosts`, `cluster.initial_cluster_manager_nodes` | empty; must stay empty |
+  | `discovery.type` | `zen` when `discovery.seed_hosts` or `cluster.initial_cluster_manager_nodes` is set, else `single-node`; one of the two |
+  | `discovery.seed_hosts` | empty; `host` or `host:port` (port `9300`) of nodes of the cluster. With `zen`, required unless the node is one of `cluster.initial_cluster_manager_nodes` |
+  | `cluster.initial_cluster_manager_nodes` | empty; the `node.name`s of the cluster-manager-eligible nodes that bootstrap a new cluster (ADR 0022) |
+  | `transport.port` | `9300`; the port other nodes of a cluster reach this one on |
+  | `transport.host` | unset: the host of `bind`; the address the transport listens on |
+  | `transport.publish_host` | unset: the address this machine reaches the first seed host from; the host other nodes connect to |
 
 - Environment variables: `EDGEWIT_` + the key in upper case, with `__` for each nesting level (`EDGEWIT_BIND`, `EDGEWIT_LOG__LEVEL`, `EDGEWIT_LIMITS__MAX_BODY_BYTES`). `EDGEWIT_CONFIG` and `EDGEWIT_AUTH_TOKEN` are also recognized.
-- **OpenSearch's names (ADR 0019):** the variables the OpenSearch Docker image reads set the cluster keys too, so an OpenSearch `docker-compose.yml` runs unchanged: `cluster.name`, `node.name`, `node.roles` (comma list), `node.attr.<name>`, `discovery.type`, `discovery.seed_hosts`, `cluster.initial_cluster_manager_nodes` and its old name `cluster.initial_master_nodes`. `EDGEWIT_*` variables win over them. A value that asks for more than one node (another `discovery.type`, seed hosts, initial cluster managers, a node without the `data` or `cluster_manager` role) stops startup with an error that names the key.
+- **OpenSearch's names (ADR 0019):** the variables the OpenSearch Docker image reads set the cluster keys too, so an OpenSearch `docker-compose.yml` runs unchanged: `cluster.name`, `node.name`, `node.roles` (comma list), `node.attr.<name>`, `discovery.type`, `discovery.seed_hosts`, `cluster.initial_cluster_manager_nodes` and its old name `cluster.initial_master_nodes`, `transport.port`, `transport.host` and `transport.publish_host`. `EDGEWIT_*` variables win over them. Settings that cannot run stop startup with an error that names the key: seed hosts or initial cluster managers with `discovery.type: single-node`, a single node without the `data` or `cluster_manager` role, `zen` without seed hosts on a node that does not bootstrap, an unknown `discovery.type`, and `index_definitions_dir` in a cluster.
 - **Fail fast.** Startup exits with code 1 and an error that names the offending key, variable, value or path when:
   - the config file has a key that is not listed above;
   - an `EDGEWIT_*` environment variable is not recognized;
