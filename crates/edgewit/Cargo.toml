@@ -43,6 +43,8 @@ rustls = { version = "0.23.49", default-features = false, features = [
     "tls12",
 ] }
 serde = { version = "1.0.230", features = ["derive"] }
+# Restore's rename_pattern: a regular expression, as OpenSearch takes it. Already in the tree through tantivy.
+regex = "1.13.2"
 serde_json = { version = "1.0.157", features = ["raw_value"] }
 serde_path_to_error = "0.1.20"
 subtle = { version = "2.6", default-features = false }

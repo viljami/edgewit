@@ -38,6 +38,7 @@ const KEYS: &[&str] = &[
     "transport.tls.cert_file",
     "transport.tls.key_file",
     "transport.tls.ca_file",
+    "path.repo",
 ];
 
 /// tantivy's minimum writer memory budget.
@@ -73,6 +74,17 @@ pub struct Config {
     pub discovery: cluster::Discovery,
     #[serde(default)]
     pub transport: cluster::Transport,
+    #[serde(default)]
+    pub path: Paths,
+}
+
+/// `path.*`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Paths {
+    /// `path.repo`: the directories snapshot repositories may live in (ADR 0025). None by default, so no
+    /// repository can be registered until it is set, as in OpenSearch.
+    pub repo: Vec<PathBuf>,
 }
 
 /// `ism.*` (ADR 0016).

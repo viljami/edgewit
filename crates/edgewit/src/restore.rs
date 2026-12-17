@@ -1,0 +1,266 @@
+//! `POST /_snapshot/{repository}/{snapshot}/_restore` (ADR 0025): creates each selected index of a snapshot again,
+//! under its own name or a renamed one, and writes its documents back through `_bulk`. In a cluster the coordinating
+//! node does it all: it creates the indices through the manager and writes through the cluster's `_bulk`.
+//! <https://docs.opensearch.org/3.10/api-reference/snapshots/restore-snapshot/>
+
+use std::sync::Arc;
+
+use axum::{
+    body::Bytes,
+    extract::{Path, Query, State},
+    http::Uri,
+    response::Response,
+};
+use edgewit_core::{
+    bulk::{Action, Operation, Payload},
+    engine::Engine,
+    error::{ErrorKind, IndexError},
+    reindex::Applied,
+    snapshot::layout::{self, Info},
+};
+use regex::Regex;
+use serde_json::{Value, json};
+
+use crate::{error::OpenSearchError, indices::blocking, params, render};
+
+/// Documents per `_bulk` request.
+const BATCH: usize = 1000;
+
+/// Handles `POST /_snapshot/{repository}/{snapshot}/_restore`.
+///
+/// # Errors
+///
+/// 400 for a bad parameter or body, 404 for a missing repository, snapshot or index of the snapshot, 500 when a
+/// restored index would replace one that exists (nothing is restored then).
+#[utoipa::path(
+    post,
+    path = "/_snapshot/{repository}/{snapshot}/_restore",
+    params(
+        ("repository" = String, Path, description = "The repository."),
+        ("snapshot" = String, Path, description = "The snapshot to restore."),
+    ),
+    responses((status = 200, description = "The restored indices and shards, or `accepted`."))
+)]
+pub async fn post(
+    State(engine): State<Arc<Engine>>,
+    Path((repository, name)): Path<(String, String)>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    params::check(
+        &uri,
+        &query,
+        &[
+            "cluster_manager_timeout",
+            "master_timeout",
+            "wait_for_completion",
+        ],
+    )?;
+    let pretty = render::is_pretty(&query)?;
+    let wait = params::boolean(&query, "wait_for_completion")?.unwrap_or(false);
+    let body: Value = if body.iter().all(u8::is_ascii_whitespace) {
+        json!({})
+    } else {
+        serde_json::from_slice(&body).map_err(|_| {
+            OpenSearchError::from(IndexError::parse("failed to parse the request body"))
+        })?
+    };
+    let rename = rename(&body)?;
+    let (restored, shards) = blocking(move || {
+        let (_, location) = engine.repositories().get(&repository)?;
+        let info = layout::read_info(&location, &repository, &name)?;
+        let plan = plan(&info, &body, rename.as_ref(), &repository)?;
+        for (_, target) in &plan {
+            if engine.catalog().get(target).is_some() {
+                return Err(IndexError::of(
+                    ErrorKind::SnapshotRestoreException,
+                    format!(
+                        "[{repository}:{name}/{}] cannot restore index [{target}] because an open index with same name \
+                         already exists in the cluster. Either close or delete the existing index or restore the \
+                         index under a different name by providing a rename pattern and replacement name",
+                        info.uuid
+                    ),
+                ));
+            }
+        }
+        let include_aliases = body["include_aliases"].as_bool().unwrap_or(true);
+        let mut shards = 0;
+        for (source, target) in &plan {
+            let index = &info.indices[source];
+            create(&engine, target, &index_body(&index.body, &body, include_aliases))?;
+            for number in 0..index.shards {
+                if !layout::has_shard(&location, &name, source, number) {
+                    continue;
+                }
+                let records = layout::read_shard(&location, &name, source, number)?;
+                write(&engine, target, records)?;
+                shards += 1;
+            }
+        }
+        Ok((plan.into_iter().map(|(_, target)| target).collect::<Vec<_>>(), shards))
+    })
+    .await?;
+    let answer = if wait {
+        json!({"snapshot": {"snapshot": name_of(&uri), "indices": restored, "shards": {
+            "total": shards, "failed": 0, "successful": shards,
+        }}})
+    } else {
+        json!({"accepted": true})
+    };
+    Ok(render::json(&answer, pretty))
+}
+
+/// The snapshot's name, from the request path.
+fn name_of(uri: &Uri) -> String {
+    let segments: Vec<&str> = uri.path().split('/').collect();
+    segments
+        .get(segments.len().saturating_sub(2))
+        .map(|name| (*name).to_owned())
+        .unwrap_or_default()
+}
+
+/// `rename_pattern` and `rename_replacement`, when both are set.
+fn rename(body: &Value) -> Result<Option<(Regex, String)>, OpenSearchError> {
+    let (Some(pattern), Some(replacement)) = (
+        body["rename_pattern"].as_str(),
+        body["rename_replacement"].as_str(),
+    ) else {
+        return Ok(None);
+    };
+    let regex = Regex::new(pattern).map_err(|err| {
+        OpenSearchError::illegal_argument(format!("invalid rename_pattern [{pattern}]: {err}"))
+    })?;
+    Ok(Some((regex, replacement.to_owned())))
+}
+
+/// Each snapshot index to restore and the name it gets.
+fn plan(
+    info: &Info,
+    body: &Value,
+    rename: Option<&(Regex, String)>,
+    repository: &str,
+) -> Result<Vec<(String, String)>, IndexError> {
+    let patterns: Vec<String> = match &body["indices"] {
+        Value::String(list) if !list.is_empty() => list.split(',').map(str::to_owned).collect(),
+        Value::Array(list) if !list.is_empty() => list
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect(),
+        _ => vec!["*".to_owned()],
+    };
+    let ignore_unavailable = body["ignore_unavailable"].as_bool().unwrap_or(false);
+    let mut plan: Vec<(String, String)> = Vec::new();
+    for pattern in &patterns {
+        let pattern = if pattern == "_all" {
+            "*"
+        } else {
+            pattern.as_str()
+        };
+        let matching: Vec<&String> = info
+            .indices
+            .keys()
+            .filter(|name| edgewit_core::catalog::glob_matches(pattern, name))
+            .collect();
+        if matching.is_empty() && !pattern.contains('*') && !ignore_unavailable {
+            return Err(IndexError::of(
+                ErrorKind::SnapshotRestoreException,
+                format!(
+                    "[{repository}:{}/{}] index [{pattern}] not found",
+                    info.snapshot, info.uuid
+                ),
+            ));
+        }
+        for name in matching {
+            let target = rename.map_or_else(
+                || name.clone(),
+                |(regex, replacement)| regex.replace_all(name, replacement.as_str()).into_owned(),
+            );
+            if !plan.iter().any(|(source, _)| source == name) {
+                plan.push((name.clone(), target));
+            }
+        }
+    }
+    Ok(plan)
+}
+
+/// A snapshot index's create body with the request's `index_settings` over it, `ignore_index_settings` removed,
+/// and its aliases only with `include_aliases`.
+fn index_body(stored: &Value, request: &Value, include_aliases: bool) -> Value {
+    let mut body = stored.clone();
+    if !include_aliases {
+        body["aliases"] = json!({});
+    }
+    if let Some(settings) = body["settings"]["index"].as_object_mut() {
+        for key in ignored(&request["ignore_index_settings"]) {
+            settings.remove(key.trim_start_matches("index."));
+        }
+        if let Some(overrides) = request["index_settings"].as_object() {
+            for (key, value) in overrides {
+                let key = key.trim_start_matches("index.");
+                if let Some(nested) = value.as_object().filter(|_| key == "index") {
+                    settings.extend(nested.clone());
+                } else {
+                    settings.insert(key.to_owned(), value.clone());
+                }
+            }
+        }
+    }
+    body
+}
+
+fn ignored(value: &Value) -> Vec<&str> {
+    match value {
+        Value::String(list) => list.split(',').collect(),
+        Value::Array(list) => list.iter().filter_map(Value::as_str).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Creates `name` from `body`: through the manager in a cluster, here otherwise.
+fn create(engine: &Engine, name: &str, body: &Value) -> Result<(), IndexError> {
+    let bytes = body.to_string().into_bytes();
+    match engine.peers() {
+        Some(peers) => peers
+            .create_index(name, bytes)
+            .map_err(|reason| IndexError::of(ErrorKind::IoException, reason)),
+        None => crate::indices::create_index(engine, name, &bytes),
+    }
+}
+
+/// Writes a shard's documents into `index`, a batch at a time.
+fn write(
+    engine: &Engine,
+    index: &str,
+    records: Vec<edgewit_core::wal::Record>,
+) -> Result<(), IndexError> {
+    let mut operations: Vec<Operation> = records
+        .into_iter()
+        .filter_map(|record| {
+            Some(Operation {
+                action: Action::Index,
+                index: index.to_owned(),
+                id: Some(record.id),
+                payload: Payload::Source(record.source?),
+            })
+        })
+        .collect();
+    let peers = engine.peers();
+    while !operations.is_empty() {
+        let rest = operations.split_off(operations.len().min(BATCH));
+        let batch = std::mem::replace(&mut operations, rest);
+        for applied in crate::reindex::write(engine, peers.as_deref(), batch, true)? {
+            if let Applied::Failed(failure) = applied {
+                return Err(IndexError::of(
+                    ErrorKind::IoException,
+                    format!(
+                        "restoring [{}] into [{index}] failed: {}",
+                        failure.id, failure.reason
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
+}

@@ -59,6 +59,8 @@ pub enum Kind {
     Broadcast,
     /// `_reindex`: creates a missing destination, then runs on every data node.
     Reindex,
+    /// A new snapshot: every data node writes its primaries, then this node describes it (ADR 0025).
+    Snapshot,
     /// Runs on every node it selects.
     NodesStats,
 }
@@ -70,7 +72,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
     let write = matches!(*method, Method::PUT | Method::POST | Method::DELETE);
     match segments.as_slice() {
         ["_cluster", "settings"] if method == Method::PUT => Kind::Metadata,
-        ["_cluster", "voting_config_exclusions"] if write => Kind::Metadata,
+        ["_cluster", "voting_config_exclusions"] | ["_snapshot", _] if write => Kind::Metadata,
         ["_index_template", ..] | ["_aliases"] | ["_plugins", "_ism" | "_rollup", ..] if write => {
             Kind::Metadata
         }
@@ -86,6 +88,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         ]
         | [_, "_stats", _] => Kind::Broadcast,
         ["_reindex"] if method == Method::POST => Kind::Reindex,
+        ["_snapshot", _, _] if matches!(*method, Method::PUT | Method::POST) => Kind::Snapshot,
         ["_nodes", "stats", ..] | ["_nodes", _, "stats", ..] => Kind::NodesStats,
         ["_mget"] | [_, "_mget"] => Kind::Mget,
         [name] if !name.starts_with('_') && matches!(*method, Method::PUT | Method::DELETE) => {
@@ -116,7 +119,9 @@ pub fn router(context: Arc<Context>) -> Router {
 }
 
 /// Handles a client's request.
-async fn coordinate(context: &Arc<Context>, request: Request) -> Response {
+async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
+    // Only a coordinating node says which part of a snapshot a node does.
+    request.headers_mut().remove(crate::snapshots::PART);
     let kind = classify(request.method(), request.uri().path());
     // Reads of this node's own state (health, `_cat`, `GET /`) answer at once; anything routed by the cluster state
     // waits until this node holds the current one.
@@ -134,7 +139,8 @@ async fn coordinate(context: &Arc<Context>, request: Request) -> Response {
         Kind::Bulk => super::bulk::run(context, request).await,
         Kind::Mget => super::mget::run(context, request).await,
         Kind::Broadcast => broadcast(context, request).await,
-        Kind::Reindex => reindex(context, request).await,
+        Kind::Reindex => super::copy::reindex(context, request).await,
+        Kind::Snapshot => super::copy::snapshot(context, request).await,
         Kind::NodesStats => super::stats::nodes(context, request).await,
     }
 }
@@ -168,7 +174,7 @@ pub async fn run_here(context: &Context, request: Request) -> Response {
 
 /// A metadata change: here when this node is the manager, else on the manager. The answer waits until this node
 /// holds the new state, so the client's next request here sees the change.
-async fn metadata(context: &Arc<Context>, request: Request) -> Response {
+pub(super) async fn metadata(context: &Arc<Context>, request: Request) -> Response {
     if context.cluster.is_leader() {
         return as_manager(context, request).await;
     }
@@ -252,29 +258,9 @@ async fn auto_id(context: &Arc<Context>, request: Request, index: &str) -> Respo
     document(context, Request::from_parts(parts, body), index, &id).await
 }
 
-/// `_reindex`: the destination is created first when it is missing, as a metadata change on the manager, so every
-/// node writes into the same index; then the copy runs on every data node, each copying its own primaries.
-async fn reindex(context: &Arc<Context>, request: Request) -> Response {
-    let (parts, body) = request.into_parts();
-    let Ok(body) = to_bytes(body, usize::MAX).await else {
-        return StatusCode::BAD_REQUEST.into_response();
-    };
-    if let Some((dest, mappings)) = crate::reindex::missing_dest(&context.engine, &body)
-        && let Ok(uri) = format!("/{dest}").parse::<Uri>()
-    {
-        let mut create = Request::new(Body::from(mappings));
-        *create.method_mut() = Method::PUT;
-        *create.uri_mut() = uri;
-        *create.headers_mut() = parts.headers.clone();
-        // A refused name is reported by the copy itself, item by item, as OpenSearch reports it.
-        drop(metadata(context, create).await);
-    }
-    broadcast(context, Request::from_parts(parts, Body::from(body))).await
-}
-
 /// `_refresh`, `_delete_by_query`, `_update_by_query`, `_reindex` and `_stats`: here, then on every other live data
 /// node; counts are summed.
-async fn broadcast(context: &Arc<Context>, request: Request) -> Response {
+pub(super) async fn broadcast(context: &Arc<Context>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let Ok(body) = to_bytes(body, usize::MAX).await else {
         return StatusCode::BAD_REQUEST.into_response();
@@ -365,7 +351,8 @@ pub async fn forward(context: &Context, member: &Member, request: Request) -> Re
         return StatusCode::BAD_REQUEST.into_response();
     };
     let mut headers = HeaderMap::new();
-    for name in [header::CONTENT_TYPE, header::ACCEPT] {
+    let part = header::HeaderName::from_static(crate::snapshots::PART);
+    for name in [header::CONTENT_TYPE, header::ACCEPT, part] {
         if let Some(value) = parts.headers.get(&name) {
             headers.insert(name, value.clone());
         }

@@ -23,6 +23,7 @@ pub const FILES: &[&str] = &[
     "cluster_settings.json",
     "ism.json",
     "rollups.json",
+    edgewit_core::snapshot::FILE,
 ];
 
 /// The metadata as it is on this node's disk.

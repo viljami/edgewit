@@ -39,6 +39,13 @@ pub trait Peers: Send + Sync + Debug {
     /// The request's failure reason.
     fn bulk(&self, body: String, refresh: bool) -> Result<Value, String>;
 
+    /// Creates index `name` from the create body `body` on the cluster manager, and waits until this node has it.
+    ///
+    /// # Errors
+    ///
+    /// The creation's failure reason.
+    fn create_index(&self, name: &str, body: Vec<u8>) -> Result<(), String>;
+
     /// Publishes this node's metadata to the cluster, after a job changed it.
     ///
     /// # Errors

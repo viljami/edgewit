@@ -183,11 +183,15 @@ impl From<IndexError> for OpenSearchError {
             | ErrorKind::StatusException
             | ErrorKind::AliasesNotFoundException
             | ErrorKind::ResourceNotFoundException
-            | ErrorKind::IndexTemplateMissingException => StatusCode::NOT_FOUND,
+            | ErrorKind::IndexTemplateMissingException
+            | ErrorKind::RepositoryMissingException
+            | ErrorKind::SnapshotMissingException => StatusCode::NOT_FOUND,
             ErrorKind::IoException
             | ErrorKind::IllegalStateException
             | ErrorKind::AggregationExecutionException
-            | ErrorKind::AggregationInitializationException => StatusCode::INTERNAL_SERVER_ERROR,
+            | ErrorKind::AggregationInitializationException
+            | ErrorKind::RepositoryException
+            | ErrorKind::SnapshotRestoreException => StatusCode::INTERNAL_SERVER_ERROR,
             ErrorKind::InvalidIndexNameException | ErrorKind::ResourceAlreadyExistsException => {
                 StatusCode::BAD_REQUEST
             }
@@ -204,7 +208,8 @@ impl From<IndexError> for OpenSearchError {
             | ErrorKind::JsonParseException
             | ErrorKind::ParsingException
             | ErrorKind::NumberFormatException
-            | ErrorKind::QueryShardException => StatusCode::BAD_REQUEST,
+            | ErrorKind::QueryShardException
+            | ErrorKind::InvalidSnapshotNameException => StatusCode::BAD_REQUEST,
             ErrorKind::VersionConflictEngineException => StatusCode::CONFLICT,
             ErrorKind::SearchPhaseExecutionException => error
                 .detail

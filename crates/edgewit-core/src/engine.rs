@@ -37,6 +37,7 @@ pub struct Engine {
     recovered: AtomicBool,
     rollups: Jobs,
     templates: crate::template::Templates,
+    repositories: crate::snapshot::Repositories,
     ism: crate::ism::store::Store,
     /// In a cluster, the primaries allocated to this node (ADR 0022); `None` on a single node, which holds them all.
     local: RwLock<Option<std::collections::HashSet<(String, u32)>>>,
@@ -60,6 +61,7 @@ impl Engine {
             recovered: AtomicBool::new(false),
             rollups: Jobs::new(data_dir),
             templates: crate::template::Templates::new(data_dir),
+            repositories: crate::snapshot::Repositories::new(data_dir),
             ism: crate::ism::store::Store::new(data_dir),
             local: RwLock::new(None),
             replicas: RwLock::new(std::collections::HashSet::new()),
@@ -431,6 +433,12 @@ impl Engine {
     #[must_use]
     pub fn templates(&self) -> &crate::template::Templates {
         &self.templates
+    }
+
+    /// The snapshot repositories (ADR 0025).
+    #[must_use]
+    pub fn repositories(&self) -> &crate::snapshot::Repositories {
+        &self.repositories
     }
 
     /// The rollup jobs (ADR 0013).

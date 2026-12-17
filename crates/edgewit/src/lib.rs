@@ -29,12 +29,14 @@ pub mod preference;
 pub mod refresh;
 pub mod reindex;
 pub mod render;
+pub mod restore;
 pub mod rollover;
 pub mod rollups;
 pub mod search;
 mod serve;
 pub mod settings;
 pub mod shutdown;
+pub mod snapshots;
 pub mod state;
 pub mod stats;
 pub mod templates;
@@ -98,8 +100,8 @@ pub fn app_in_cluster(
 
 /// The routes listed in the `OpenAPI` document (ADR 0004). Each `allowed` list matches its handler's `#[utoipa::path]`.
 fn documented_routes() -> OpenApiRouter<AppState> {
-    cluster_routes(alias_and_plugin_routes(OpenApiRouter::with_openapi(
-        openapi::ApiDoc::openapi(),
+    copy_routes(cluster_routes(alias_and_plugin_routes(
+        OpenApiRouter::with_openapi(openapi::ApiDoc::openapi()),
     )))
     .routes(documented(
         &[Method::GET, Method::HEAD],
@@ -148,9 +150,6 @@ fn documented_routes() -> OpenApiRouter<AppState> {
         routes!(documents::create_put, documents::create_post),
     ))
     .routes(documented(&[Method::POST], routes!(update::update)))
-    .routes(documented(&[Method::POST], routes!(delete_by_query::post)))
-    .routes(documented(&[Method::POST], routes!(update_by_query::post)))
-    .routes(documented(&[Method::POST], routes!(reindex::post)))
     .routes(documented(
         &[Method::PUT, Method::POST],
         routes!(bulk::put_all, bulk::post_all),
@@ -191,6 +190,34 @@ fn documented_routes() -> OpenApiRouter<AppState> {
     .routes(documented(&[Method::GET], routes!(cat::some)))
     .routes(documented(&[Method::GET], routes!(openapi::document)))
     .routes(documented(&[Method::GET], routes!(openapi::docs)))
+}
+
+/// The APIs that copy or rewrite documents in bulk: by query, `_reindex`, snapshots and their repositories, restore.
+fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    router
+        .routes(documented(&[Method::POST], routes!(delete_by_query::post)))
+        .routes(documented(&[Method::POST], routes!(update_by_query::post)))
+        .routes(documented(&[Method::POST], routes!(reindex::post)))
+        .routes(documented(&[Method::GET], routes!(snapshots::get_all)))
+        .routes(documented(
+            &[Method::DELETE, Method::GET, Method::POST, Method::PUT],
+            routes!(
+                snapshots::get,
+                snapshots::put,
+                snapshots::post,
+                snapshots::delete
+            ),
+        ))
+        .routes(documented(
+            &[Method::DELETE, Method::GET, Method::POST, Method::PUT],
+            routes!(
+                snapshots::get_snapshots,
+                snapshots::create,
+                snapshots::create_post,
+                snapshots::delete_snapshot
+            ),
+        ))
+        .routes(documented(&[Method::POST], routes!(restore::post)))
 }
 
 /// The cluster and node APIs (ADR 0019), the `_cat` APIs besides `indices`, and multi-get.
