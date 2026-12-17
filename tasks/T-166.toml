@@ -1,40 +1,44 @@
-# Milestones C3 and C4 of the clustering plan, in one pull request, asked for in the project thread.
+# Milestones C3, C4 and C5 of the clustering plan, and the cluster APIs C3/C4 left out, in one pull request, asked
+# for in the project thread.
 
 id = "T-166"
 issue = 166
-title = "Clustering: form a cluster and spread primaries over data nodes"
+title = "Clustering: form a cluster, spread primaries and replicas over data nodes, and run every API in it"
 kind = "feature"
 parent = ""
 depends_on = []
-source = "#166 (clustering plan C3 and C4)"
-spec_refs = ["spec §1 non-goals", "spec §5 Cluster mode", "spec §6 cluster and transport keys"]
+source = "#166 (clustering plan C3, C4 and C5; the APIs and settings C3/C4 refused)"
+spec_refs = ["spec §1 non-goals", "spec §5 Cluster mode", "spec §6 cluster and transport keys", "ADR 0023"]
 opensearch_refs = [
   "https://docs.opensearch.org/3.10/tuning-your-cluster/",
   "https://docs.opensearch.org/3.10/install-and-configure/configuring-opensearch/discovery-gateway-settings/",
   "https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-health/",
+  "https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-voting-configuration-exclusions/",
 ]
 
 goal = """
 Several Edgewit nodes form one cluster the way OpenSearch nodes do: they find each other through seed hosts,
 bootstrap from `cluster.initial_cluster_manager_nodes`, elect a cluster manager and share one cluster state. Primaries
 are spread over the data nodes, every node (coordinating-only nodes included) answers the whole API, and health turns
-red while a node holding a primary is gone and green when it returns with its documents.
+red while a node holding a primary is gone and green when it returns with its documents. Indices with replicas keep
+every acknowledged write when a data node is lost, `_mget`, `_stats`, `_nodes/stats`, ISM and rollups work across the
+cluster, a node can be excluded from voting and removed for good, and nodes can talk over mutual TLS.
 """
 
 interfaces = [
   "crate edgewit-cluster: `ClusterState`, `Command`, `Member`, `Metadata`, `state::ShardState`, `log_store::LogStore`, `state_machine::StateMachine`, `network::Network`, `client::Client`.",
   "crates/edgewit `cluster::{launch, discovery, sync, route, bulk, search, shards, transport}`; `health::Health::of_cluster`.",
   "edgewit-core `search::partial::{ShardPartial, shard_phase, reduce}`; `Engine::{set_local_shards, reload_metadata, forget_indices}`.",
-  "Config keys `discovery.type: zen`, `discovery.seed_hosts`, `cluster.initial_cluster_manager_nodes`, `transport.{port,host,publish_host}`.",
+  "Config keys `discovery.type: zen`, `discovery.seed_hosts`, `cluster.initial_cluster_manager_nodes`, `transport.{port,host,publish_host}`, `transport.tls.{cert_file,key_file,ca_file}`.",
+  "`edgewit_cluster::state::{Copies, CopyOf, allocation}`; `Command::{InSync, Stale, Remove, Exclude}`.",
+  "edgewit-core `shard::replica::{Replicator, Replication}`, `engine::peers::Peers`, `Store::all_docs`.",
+  "crates/edgewit `cluster::{replication, mget, stats, jobs}`, `voting`, `tls::transport`.",
 ]
 
 out_of_scope = [
-  "Replicas (C5).",
-  "Transport TLS.",
-  "Removing a member or voting exclusions through the API.",
-  "ISM, rollups and `_mget` in a cluster.",
   "Moving a single node's data into a cluster.",
-  "Cluster-wide `_stats` and `_nodes/stats`.",
+  "Rebalancing shards onto a node that joins.",
+  "Searching replicas.",
 ]
 
 [[acceptance]]
@@ -65,6 +69,41 @@ when = "seed hosts or initial cluster managers are set, or `discovery.type` is `
 then = "seed hosts or initial managers select `zen`; the impossible combinations stop startup naming the key"
 check = "cargo test -p edgewit --lib config::cluster"
 
+[[acceptance]]
+id = "AC5"
+given = "that cluster with an index of three shards and one replica, ten documents written"
+when = "a data node that is not the manager is stopped, five documents are written, and the node is started again"
+then = "each shard's two copies are on different nodes; while the node is gone health is green on three nodes and every count is ten with no failed shard; after the restart health is green and every node counts fifteen, primaries and replicas alike"
+check = "cargo test -p edgewit --test cluster replicas_take_over_"
+
+[[acceptance]]
+id = "AC6"
+given = "that cluster with ten documents in three shards"
+when = "`_mget`, `_stats` and `_nodes/stats` are called on the coordinating node"
+then = "`_mget` finds the ten documents in request order and reports a missing one; `_stats` counts ten over three shards; `_nodes/stats` lists four nodes whose documents add up to ten, and a node filter selects only the nodes named"
+check = "cargo test -p edgewit --test cluster mget_and_stats_"
+
+[[acceptance]]
+id = "AC7"
+given = "an ISM policy that deletes an index once it holds ten documents"
+when = "an index matching it gets ten documents spread over three nodes"
+then = "the manager counts all of them and the index is deleted on every node"
+check = "cargo test -p edgewit --test cluster ism_moves_"
+
+[[acceptance]]
+id = "AC8"
+given = "that cluster with an index with replicas"
+when = "a data node is excluded from voting, stopped, and the exclusions cleared"
+then = "the node is no longer listed, health returns to green with every copy assigned, and no document is lost; without replicas the clear answers 503 naming the only copy"
+check = "cargo test -p edgewit --test cluster an_excluded_node_ a_node_holding_the_only_copy_"
+
+[[acceptance]]
+id = "AC9"
+given = "nodes started with `transport.tls.*` from one test authority"
+when = "the cluster forms and documents are written"
+then = "every node counts them, and the transport refuses plain HTTP; partial `transport.tls.*` settings stop startup naming the missing key"
+check = "cargo test -p edgewit --test cluster nodes_talk_over_mutual_tls && cargo test -p edgewit --lib config::cluster"
+
 [budget]
 max_builder_iterations = 3
-max_files_changed = 60
+max_files_changed = 100
