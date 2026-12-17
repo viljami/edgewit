@@ -5,7 +5,7 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::{engine::Engine, error::IndexError, search::Target};
+use crate::{engine::Engine, error::IndexError, search::Target, shard::counters::Snapshot};
 
 /// The metrics Edgewit reports, in OpenSearch's order.
 pub const SUPPORTED: &[&str] = &["docs", "store", "indexing", "search", "refresh"];
@@ -76,9 +76,32 @@ fn of_shard((_, shard): &Target, metrics: &[&str]) -> Map<String, Value> {
         .iter()
         .map(|reader| u64::from(reader.num_deleted_docs()))
         .sum();
-    let docs = searcher.num_docs();
-    let bytes = shard.size_on_disk();
-    let counters = shard.counters.snapshot();
+    let figures = Figures {
+        docs: searcher.num_docs(),
+        deleted,
+        bytes: shard.size_on_disk(),
+        counters: shard.counters.snapshot(),
+    };
+    section(&figures, metrics)
+}
+
+/// What one shard's section is made of; zero for a node without indices.
+#[derive(Default)]
+struct Figures {
+    docs: u64,
+    deleted: u64,
+    bytes: u64,
+    counters: Snapshot,
+}
+
+/// The metrics `metrics` names, in OpenSearch's shape.
+fn section(figures: &Figures, metrics: &[&str]) -> Map<String, Value> {
+    let Figures {
+        docs,
+        deleted,
+        bytes,
+        counters,
+    } = figures;
     let mut out = Map::new();
     for metric in metrics {
         let value = match *metric {
@@ -170,6 +193,21 @@ pub fn stats(engine: &Engine, expr: &str, metrics: &[&str]) -> Result<Value, Ind
         "_all": {"primaries": all, "total": all},
         "indices": indices,
     }))
+}
+
+/// The `indices` section of `_nodes/stats`: the metrics `metrics` names, summed over every shard on this node, and
+/// zero when there is none.
+///
+/// # Errors
+///
+/// `i_o_exception` when an index cannot be read.
+pub fn node_totals(engine: &Engine, metrics: &[&str]) -> Result<Value, IndexError> {
+    let (targets, _) = engine.search_targets("_all")?;
+    let mut all = Value::Object(section(&Figures::default(), metrics));
+    for target in &targets {
+        add(&mut all, &Value::Object(of_shard(target, metrics)));
+    }
+    Ok(all)
 }
 
 #[cfg(test)]

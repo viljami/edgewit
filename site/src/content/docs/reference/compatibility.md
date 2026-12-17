@@ -19,6 +19,7 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `GET /_cluster/health` | Cluster health: `green`; `yellow` while an index asks for replicas; `red` while recovering. `wait_for_*` parameters |
 | `GET`, `PUT /_cluster/settings` | Cluster settings (a common subset, validated and kept) |
 | `GET /_nodes[/{node_id}][/{metric}]` | Nodes info: `settings`, `http`, `plugins` |
+| `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`; the JVM, thread pool and transport metrics are left out |
 | `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases` | `_cat` APIs, as text or `?format=json`, with `v` and `h` |
 | `PUT`, `GET`, `HEAD`, `DELETE /{index}` | Create, get, check and delete indices |
 | `PUT`, `GET /{index}/_mapping` | Add fields; get mappings |

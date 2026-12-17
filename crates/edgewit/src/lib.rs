@@ -20,6 +20,7 @@ pub mod mget;
 pub mod msearch;
 pub mod node;
 pub mod nodes;
+pub mod nodes_stats;
 pub mod openapi;
 pub mod params;
 pub mod refresh;
@@ -179,6 +180,21 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(documented(&[Method::GET], routes!(nodes::all)))
         .routes(documented(&[Method::GET], routes!(nodes::one)))
         .routes(documented(&[Method::GET], routes!(nodes::with_metrics)))
+        .routes(documented(&[Method::GET], routes!(nodes_stats::all)))
+        .routes(documented(&[Method::GET], routes!(nodes_stats::metric)))
+        .routes(documented(
+            &[Method::GET],
+            routes!(nodes_stats::index_metric),
+        ))
+        .routes(documented(&[Method::GET], routes!(nodes_stats::node)))
+        .routes(documented(
+            &[Method::GET],
+            routes!(nodes_stats::node_metric),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(nodes_stats::node_index_metric),
+        ))
         .routes(documented(&[Method::GET], routes!(cat::cluster::health)))
         .routes(documented(&[Method::GET], routes!(cat::cluster::nodes)))
         .routes(documented(
