@@ -259,3 +259,6 @@ fn validate(query: &[(String, String)]) -> Result<Option<Status>, OpenSearchErro
     }
     Ok(wanted)
 }
+
+#[cfg(test)]
+mod tests;

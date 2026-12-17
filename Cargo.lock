@@ -673,10 +673,8 @@ dependencies = [
  "hyper",
  "hyper-util",
  "openraft",
- "rstest",
  "serde",
  "serde_json",
- "tempfile",
  "tokio",
  "tracing",
 ]

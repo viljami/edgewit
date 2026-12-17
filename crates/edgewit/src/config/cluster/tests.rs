@@ -72,21 +72,79 @@ fn a_config_file_sets_them_under_their_own_tables() {
 }
 
 #[rstest]
-#[case::zen_discovery(&[("discovery.type", "zen")], &["discovery.type", "single-node", "single node"])]
-#[case::seed_hosts(&[("discovery.seed_hosts", "a:9300,b:9300")], &["discovery.seed_hosts", "single node"])]
-#[case::initial_masters(
-    &[("cluster.initial_master_nodes", "a")],
-    &["cluster.initial_cluster_manager_nodes", "single node"]
+#[case::zen_without_seeds(
+    &[("discovery.type", "zen")],
+    &["discovery.seed_hosts", "must name at least one node"]
 )]
+#[case::seed_hosts_on_a_single_node(
+    &[("discovery.type", "single-node"), ("discovery.seed_hosts", "a:9300,b:9300")],
+    &["discovery.seed_hosts", "[single-node]"]
+)]
+#[case::initial_masters_on_a_single_node(
+    &[("discovery.type", "single-node"), ("cluster.initial_master_nodes", "a")],
+    &["cluster.initial_cluster_manager_nodes", "[single-node]"]
+)]
+#[case::unknown_discovery_type(&[("discovery.type", "multicast")], &["discovery.type", "[multicast]"])]
+#[case::bad_seed_host(&[("discovery.seed_hosts", "http://a")], &["discovery.seed_hosts", "[http://a]"])]
 #[case::no_data_role(&[("node.roles", "cluster_manager")], &["node.roles", "[data]"])]
 #[case::unknown_role(&[("node.roles", "data,cluster_manager,cook")], &["node.roles", "[cook]"])]
 #[case::colon_in_name(&[("cluster.name", "a:b")], &["cluster.name", "':'"])]
-fn settings_one_node_cannot_honour_fail_fast(
-    #[case] vars: &[(&str, &str)],
-    #[case] needles: &[&str],
-) {
+fn settings_that_cannot_run_fail_fast(#[case] vars: &[(&str, &str)], #[case] needles: &[&str]) {
     let message = load_env(vars).unwrap_err().to_string();
     for needle in needles {
         assert!(message.contains(needle), "{needle:?} not in: {message}");
     }
+}
+
+#[rstest]
+#[case::seed_hosts(&[("discovery.seed_hosts", "a,b:9301")])]
+#[case::initial_managers(&[("cluster.initial_cluster_manager_nodes", "edgewit")])]
+#[case::explicit(&[("discovery.type", "zen"), ("discovery.seed_hosts", "a")])]
+fn cluster_settings_select_zen_discovery(#[case] vars: &[(&str, &str)]) {
+    let config = load_env(vars).unwrap();
+
+    assert_eq!(config.discovery.kind, "zen");
+    assert!(config.discovery.is_cluster());
+}
+
+#[test]
+fn a_cluster_node_may_hold_any_roles() {
+    let config = load_env(&[("discovery.seed_hosts", "a"), ("node.roles", "ingest")]).unwrap();
+
+    assert_eq!(config.node.roles, ["ingest"]);
+}
+
+#[test]
+fn transport_keys_come_from_the_opensearch_variables() {
+    let config = load_env(&[
+        ("discovery.seed_hosts", "a"),
+        ("transport.port", "9310"),
+        ("transport.host", "127.0.0.1"),
+        ("transport.publish_host", "edge-1.local"),
+    ])
+    .unwrap();
+
+    assert_eq!(config.transport.port, 9310);
+    assert_eq!(config.transport.host, Some([127, 0, 0, 1].into()));
+    assert_eq!(
+        config.transport.publish_host.as_deref(),
+        Some("edge-1.local")
+    );
+}
+
+#[test]
+fn the_transport_port_defaults_to_opensearchs() {
+    assert_eq!(load_env(&[]).unwrap().transport.port, 9300);
+}
+
+#[test]
+fn index_definition_files_are_refused_in_a_cluster() {
+    let message = load_env(&[
+        ("discovery.seed_hosts", "a"),
+        ("EDGEWIT_INDEX_DEFINITIONS_DIR", "/tmp/definitions"),
+    ])
+    .unwrap_err()
+    .to_string();
+
+    assert!(message.contains("index_definitions_dir"), "{message}");
 }

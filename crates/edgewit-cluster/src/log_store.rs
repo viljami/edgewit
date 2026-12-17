@@ -205,3 +205,6 @@ pub(crate) fn write<T: Serialize>(dir: &Path, name: &str, value: &T) -> io::Resu
     let bytes = serde_json::to_vec(value).map_err(io::Error::other)?;
     edgewit_core::atomic_file::write(dir, name, &bytes)
 }
+
+#[cfg(test)]
+mod tests;
