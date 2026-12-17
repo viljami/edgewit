@@ -117,7 +117,7 @@ async fn main() -> ExitCode {
     }
 }
 
-/// Starts recovery and the schedulers. Rollups and ISM do not run in a cluster yet (ADR 0022).
+/// Starts recovery and the schedulers. In a cluster the manager runs rollups and ISM ([`edgewit::cluster::jobs`]).
 fn spawn_background(engine: &Arc<Engine>, config: &edgewit::config::Config, clustered: bool) {
     tokio::spawn(recover(Arc::clone(engine)));
     tokio::spawn(refresh_scheduler(Arc::clone(engine)));

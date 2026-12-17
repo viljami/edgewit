@@ -37,6 +37,7 @@ pub mod stats;
 pub mod templates;
 pub mod tls;
 pub mod update;
+pub mod voting;
 
 pub use serve::{serve, serve_tls};
 
@@ -192,6 +193,10 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(documented(
             &[Method::GET, Method::PUT],
             routes!(cluster_settings::get, cluster_settings::put),
+        ))
+        .routes(documented(
+            &[Method::POST, Method::DELETE],
+            routes!(voting::add, voting::clear),
         ))
         .routes(documented(&[Method::GET], routes!(nodes::all)))
         .routes(documented(&[Method::GET], routes!(nodes::one)))

@@ -93,7 +93,8 @@ impl Cluster {
                 .map_err(|err| err.to_string())?;
         }
         let voter = membership.voter_ids().any(|id| id == member.raft_id);
-        if member.is_manager() && !voter {
+        let excluded = self.state().voting_exclusions.contains(&member.id);
+        if member.is_manager() && !voter && !excluded {
             self.raft
                 .change_membership(
                     ChangeMembers::AddVoterIds(BTreeSet::from([member.raft_id])),

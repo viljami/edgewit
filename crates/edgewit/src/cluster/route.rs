@@ -53,11 +53,12 @@ pub enum Kind {
         index: String,
     },
     Bulk,
+    Mget,
     Search,
-    /// Runs on every data node: `_refresh` and `_delete_by_query`.
+    /// Runs on every data node: `_refresh`, `_delete_by_query` and `_stats`.
     Broadcast,
-    /// Not available in a cluster yet.
-    Unsupported(&'static str),
+    /// Runs on every node it selects.
+    NodesStats,
 }
 
 /// What `method path` is.
@@ -67,18 +68,20 @@ pub fn classify(method: &Method, path: &str) -> Kind {
     let write = matches!(*method, Method::PUT | Method::POST | Method::DELETE);
     match segments.as_slice() {
         ["_cluster", "settings"] if method == Method::PUT => Kind::Metadata,
-        ["_index_template", ..] | ["_aliases"] if write => Kind::Metadata,
+        ["_cluster", "voting_config_exclusions"] if write => Kind::Metadata,
+        ["_index_template", ..] | ["_aliases"] | ["_plugins", "_ism" | "_rollup", ..] if write => {
+            Kind::Metadata
+        }
         ["_bulk"] | [_, "_bulk"] => Kind::Bulk,
         ["_search" | "_count" | "_msearch"] | [_, "_search" | "_count" | "_msearch"] => {
             Kind::Search
         }
-        ["_refresh"] | [_, "_refresh" | "_delete_by_query"] => Kind::Broadcast,
-        ["_plugins", "_ism" | "_rollup", ..] => Kind::Unsupported(
-            "Index State Management and rollups do not run in a cluster yet (ADR 0022)",
-        ),
-        ["_mget"] | [_, "_mget"] => {
-            Kind::Unsupported("_mget does not run in a cluster yet: use GET /{index}/_doc/{id}")
-        }
+        ["_refresh" | "_stats"]
+        | ["_stats", _]
+        | [_, "_refresh" | "_delete_by_query" | "_stats"]
+        | [_, "_stats", _] => Kind::Broadcast,
+        ["_nodes", "stats", ..] | ["_nodes", _, "stats", ..] => Kind::NodesStats,
+        ["_mget"] | [_, "_mget"] => Kind::Mget,
         [name] if !name.starts_with('_') && matches!(*method, Method::PUT | Method::DELETE) => {
             Kind::Metadata
         }
@@ -118,10 +121,9 @@ async fn coordinate(context: &Arc<Context>, request: Request) -> Response {
         }
         Kind::AutoId { index } => auto_id(context, request, &index).await,
         Kind::Bulk => super::bulk::run(context, request).await,
+        Kind::Mget => super::mget::run(context, request).await,
         Kind::Broadcast => broadcast(context, request).await,
-        Kind::Unsupported(reason) => {
-            OpenSearchError::from(IndexError::illegal_argument(reason)).into_response()
-        }
+        Kind::NodesStats => super::stats::nodes(context, request).await,
     }
 }
 
@@ -179,6 +181,10 @@ async fn as_manager(context: &Context, request: Request) -> Response {
     }
     match super::sync::publish(&context.cluster, &context.engine, &context.node).await {
         Ok(version) => {
+            // Every node then knows the change: a client's next request to any node sees it.
+            if !context.cluster.wait_applied_everywhere(version).await {
+                tracing::warn!("a node has not applied cluster state {version} yet");
+            }
             if let Ok(value) = HeaderValue::from_str(&version.to_string()) {
                 response.headers_mut().insert(STATE_VERSION, value);
             }
@@ -208,7 +214,7 @@ async fn document(context: &Arc<Context>, request: Request, index: &str, id: &st
             run_here(context, request).await
         }
         ShardState::Started(member) => forward(context, &member.clone(), request).await,
-        ShardState::Unassigned => {
+        ShardState::Unassigned | ShardState::Initializing(_) => {
             OpenSearchError::from(IndexError::shard_unavailable(&meta.name, number)).into_response()
         }
     }
@@ -234,7 +240,7 @@ async fn auto_id(context: &Arc<Context>, request: Request, index: &str) -> Respo
     document(context, Request::from_parts(parts, body), index, &id).await
 }
 
-/// `_refresh` and `_delete_by_query`: here, then on every other live data node; counts are summed.
+/// `_refresh`, `_delete_by_query` and `_stats`: here, then on every other live data node; counts are summed.
 async fn broadcast(context: &Arc<Context>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let Ok(body) = to_bytes(body, usize::MAX).await else {

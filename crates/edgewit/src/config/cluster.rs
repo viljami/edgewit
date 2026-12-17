@@ -104,6 +104,8 @@ pub struct Transport {
     /// `transport.publish_host`: the host other nodes connect to; when unset, the address this machine reaches the
     /// first seed host from, or the listen address.
     pub publish_host: Option<String>,
+    /// `transport.tls.*`: mutual TLS between the nodes.
+    pub tls: TransportTls,
 }
 
 impl Default for Transport {
@@ -112,7 +114,57 @@ impl Default for Transport {
             port: 9300,
             host: None,
             publish_host: None,
+            tls: TransportTls::default(),
         }
+    }
+}
+
+/// `transport.tls.*` (ADR 0022): the transport speaks TLS, both ways authenticated. Each node presents its PEM
+/// certificate chain (`cert_file`, with its `key_file`) and accepts only nodes whose certificates `ca_file`'s
+/// authorities signed. All three or none.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TransportTls {
+    pub cert_file: Option<std::path::PathBuf>,
+    pub key_file: Option<std::path::PathBuf>,
+    pub ca_file: Option<std::path::PathBuf>,
+}
+
+/// The files of transport TLS.
+pub struct TlsFiles<'a> {
+    pub cert: &'a std::path::Path,
+    pub key: &'a std::path::Path,
+    pub ca: &'a std::path::Path,
+}
+
+impl TransportTls {
+    /// The files, when transport TLS is on.
+    #[must_use]
+    pub fn files(&self) -> Option<TlsFiles<'_>> {
+        Some(TlsFiles {
+            cert: self.cert_file.as_deref()?,
+            key: self.key_file.as_deref()?,
+            ca: self.ca_file.as_deref()?,
+        })
+    }
+
+    /// Why the files cannot run: the dotted key of a missing one, or `None`.
+    #[must_use]
+    pub fn check(&self) -> Option<(&'static str, String)> {
+        let set = [
+            ("transport.tls.cert_file", self.cert_file.is_some()),
+            ("transport.tls.key_file", self.key_file.is_some()),
+            ("transport.tls.ca_file", self.ca_file.is_some()),
+        ];
+        if set.iter().all(|(_, on)| *on) || set.iter().all(|(_, on)| !*on) {
+            return None;
+        }
+        set.iter().find(|(_, on)| !*on).map(|(key, _)| {
+            (
+                *key,
+                "is needed with the other transport.tls settings".to_owned(),
+            )
+        })
     }
 }
 

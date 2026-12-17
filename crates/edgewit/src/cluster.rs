@@ -7,10 +7,14 @@
 
 pub mod bulk;
 pub mod discovery;
+pub mod jobs;
 pub mod launch;
+pub mod mget;
+pub mod replication;
 pub mod route;
 pub mod search;
 pub mod shards;
+pub mod stats;
 pub mod sync;
 pub mod transport;
 
@@ -40,6 +44,9 @@ use crate::{config::Config, node::Node};
 pub const STATE_VERSION: &str = "x-edgewit-state-version";
 
 /// How long a node waits for the cluster state to catch up with a forwarded request.
+/// The transport path a node answers once it has applied a state version.
+pub const APPLIED: &str = "/_cluster_internal/applied";
+
 const CATCH_UP: Duration = Duration::from_secs(30);
 
 /// This node's part in the cluster.
@@ -82,11 +89,12 @@ impl Cluster {
         node: &Node,
         transport: SocketAddr,
         authorization: Option<HeaderValue>,
+        tls: Option<rustls::ClientConfig>,
     ) -> io::Result<Arc<Self>> {
         let dir = config.data_dir.join("cluster");
         let log = LogStore::open(&dir.join("raft"))?;
         let machine = StateMachine::open(&dir.join("state"))?;
-        let client = Client::new(authorization);
+        let client = Client::with_tls(authorization, tls);
         let seed_hosts: Vec<String> = config
             .discovery
             .seed_hosts
@@ -189,6 +197,25 @@ impl Cluster {
         Ok(answer.response().version)
     }
 
+    /// Proposes `command` here when this node is the cluster manager, else on the manager over the transport.
+    /// Returns the state version that holds it.
+    ///
+    /// # Errors
+    ///
+    /// No manager is known, it cannot be reached, or it cannot commit.
+    pub async fn propose_anywhere(&self, command: Command) -> Result<u64, String> {
+        if self.is_leader() {
+            return self.propose(command).await;
+        }
+        let (_, manager) = self
+            .leader()
+            .ok_or_else(|| "no cluster manager is elected".to_owned())?;
+        self.client
+            .post_json::<_, u64>(&manager, replication::PROPOSE, &command, CATCH_UP)
+            .await
+            .map_err(|err| err.message)
+    }
+
     /// Holds off other metadata changes on this node until the guard drops.
     pub async fn lock_metadata(&self) -> MutexGuard<'_, ()> {
         self.metadata.lock().await
@@ -209,6 +236,23 @@ impl Cluster {
     #[must_use]
     pub fn synced(&self) -> u64 {
         *self.synced.borrow()
+    }
+
+    /// Waits until every other live node has applied state `version`, as OpenSearch's manager waits for the nodes
+    /// to acknowledge a published state; a node that does not answer in time is left behind. Whether all did.
+    pub async fn wait_applied_everywhere(&self, version: u64) -> bool {
+        let state = self.state();
+        let waits = state
+            .live_members()
+            .filter(|member| member.id != self.local.id)
+            .map(|member| {
+                self.client
+                    .post_json::<_, ()>(&member.transport, APPLIED, &version, CATCH_UP)
+            });
+        futures_util::future::join_all(waits)
+            .await
+            .iter()
+            .all(Result::is_ok)
     }
 
     /// Waits until the local catalog and shards reflect state `version` or later. Returns whether they do.

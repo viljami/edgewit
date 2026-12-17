@@ -199,14 +199,30 @@ async fn cluster_rows(
             let shards = 0..meta.settings.number_of_shards;
             let docs = shards
                 .clone()
-                .filter_map(|number| reported.get(&(meta.uuid.clone(), number)))
+                .filter_map(|number| {
+                    let primary = state.copies(&meta.uuid, number)?.primary.clone()?;
+                    reported.get(&(meta.uuid.clone(), number, primary))
+                })
                 .map(|(docs, _)| docs)
                 .sum();
             let red = shards
-                .into_iter()
-                .any(|number| matches!(state.shard(&meta.uuid, number), ShardState::Unassigned));
+                .clone()
+                .any(|number| !matches!(state.shard(&meta.uuid, number), ShardState::Started(_)));
+            let yellow = shards.into_iter().any(|number| {
+                let replicas = state.replicas(&meta.uuid, number);
+                replicas.len() < usize::try_from(meta.settings.number_of_replicas).unwrap_or(0)
+                    || replicas
+                        .iter()
+                        .any(|copy| !matches!(copy, ShardState::Started(_)))
+            });
             Row {
-                health: red.then_some("red"),
+                health: Some(if red {
+                    "red"
+                } else if yellow {
+                    "yellow"
+                } else {
+                    "green"
+                }),
                 meta,
                 docs,
             }

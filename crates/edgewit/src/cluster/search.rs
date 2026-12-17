@@ -101,7 +101,9 @@ fn plan(
                         .1
                         .push((meta.uuid.clone(), number));
                 }
-                ShardState::Unassigned => plan.failed.push((meta.name.clone(), number)),
+                ShardState::Unassigned | ShardState::Initializing(_) => {
+                    plan.failed.push((meta.name.clone(), number));
+                }
             }
         }
         plan.metas.insert(meta.name.clone(), meta);

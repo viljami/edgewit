@@ -21,13 +21,28 @@ pub fn router(context: Arc<Context>) -> Router {
         .route("/_raft/{kind}", post(raft))
         .route("/_cluster_internal/hello", post(hello))
         .route("/_cluster_internal/join", post(join))
+        .route(super::APPLIED, post(applied))
         .route(
             "/_cluster_internal/search",
             post(super::search::shard_phase),
         )
         .route(super::shards::PATH, post(super::shards::endpoint))
+        .route(
+            super::replication::REPLICATE,
+            post(super::replication::replicate),
+        )
+        .route(
+            super::replication::RECOVER,
+            post(super::replication::recover),
+        )
+        .route(
+            super::replication::PROPOSE,
+            post(super::replication::propose),
+        )
         .route("/_cluster_internal/forward/{*path}", any(forward))
         .with_state(context)
+        // A whole shard copy and a big shard phase answer are larger than axum's default body limit.
+        .layer(axum::extract::DefaultBodyLimit::disable())
 }
 
 async fn raft(
@@ -67,6 +82,15 @@ async fn join(State(context): State<Arc<Context>>, Json(request): Json<Join>) ->
     match cluster.admit(request.member).await {
         Ok(()) => Json(()).into_response(),
         Err(reason) => (StatusCode::SERVICE_UNAVAILABLE, reason).into_response(),
+    }
+}
+
+/// Answers once this node has applied the state version the body names.
+async fn applied(State(context): State<Arc<Context>>, Json(version): Json<u64>) -> Response {
+    if context.cluster.wait_synced(version).await {
+        Json(()).into_response()
+    } else {
+        (StatusCode::SERVICE_UNAVAILABLE, "behind the cluster state").into_response()
     }
 }
 

@@ -177,6 +177,18 @@ impl Jobs {
         Ok(())
     }
 
+    /// Reads `rollups.json` again when it was read before (a cluster manager published a new one).
+    ///
+    /// # Errors
+    ///
+    /// As [`Jobs::load`].
+    pub fn reload(&self) -> io::Result<()> {
+        if self.lock().is_some() {
+            self.load()?;
+        }
+        Ok(())
+    }
+
     /// Creates `job`, due at its first scheduled run after `now`.
     ///
     /// # Errors

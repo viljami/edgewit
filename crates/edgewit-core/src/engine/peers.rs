@@ -1,0 +1,60 @@
+//! What the engine asks of the rest of a cluster (ADR 0022) when the cluster manager runs a job that reaches past
+//! its own shards: the size of an index, a rollup's source aggregations and its documents, and publishing the
+//! metadata a job changed.
+
+use std::{fmt::Debug, sync::Arc};
+
+use serde_json::{Map, Value};
+
+use super::Engine;
+use crate::{catalog::IndexMeta, error::IndexError};
+
+/// The cluster as seen by the engine of the node that runs ISM and rollups.
+pub trait Peers: Send + Sync + Debug {
+    /// The documents and bytes of `meta`'s primary shards, wherever they are.
+    ///
+    /// # Errors
+    ///
+    /// A shard's node cannot be reached.
+    fn stats(&self, meta: &IndexMeta) -> Result<(u64, u64), IndexError>;
+
+    /// The `aggregations` of a search of `expr` with `body`, over every shard.
+    ///
+    /// # Errors
+    ///
+    /// The search's failure reason.
+    fn aggregate(&self, expr: &str, body: &Value) -> Result<Map<String, Value>, String>;
+
+    /// Indexes `docs` (id and source) into `index` and refreshes it.
+    ///
+    /// # Errors
+    ///
+    /// The first document's failure reason.
+    fn index(&self, index: &str, docs: Vec<(String, Value)>) -> Result<(), String>;
+
+    /// Publishes this node's metadata to the cluster, after a job changed it.
+    ///
+    /// # Errors
+    ///
+    /// The cluster did not accept it.
+    fn publish(&self) -> Result<(), String>;
+}
+
+impl Engine {
+    /// Makes jobs reach the rest of the cluster through `peers`.
+    pub fn set_peers(&self, peers: Arc<dyn Peers>) {
+        *self
+            .peers
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(peers);
+    }
+
+    /// The cluster, on a node of one.
+    #[must_use]
+    pub fn peers(&self) -> Option<Arc<dyn Peers>> {
+        self.peers
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+}

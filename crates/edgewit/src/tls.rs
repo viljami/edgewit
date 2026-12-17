@@ -28,17 +28,8 @@ pub fn from_config(tls: &crate::config::Tls) -> Result<Option<TlsAcceptor>, Stri
 /// A message naming the file that cannot be read or holds no usable certificate or key, or saying that the key does
 /// not match the certificate. It never quotes the key.
 pub fn acceptor(cert_file: &Path, key_file: &Path) -> Result<TlsAcceptor, String> {
-    let certs: Vec<CertificateDer<'static>> = CertificateDer::pem_file_iter(cert_file)
-        .and_then(Iterator::collect)
-        .map_err(|err| format!("cannot read tls.cert_file {}: {err}", cert_file.display()))?;
-    if certs.is_empty() {
-        return Err(format!(
-            "tls.cert_file {} holds no PEM certificate",
-            cert_file.display()
-        ));
-    }
-    let key = PrivateKeyDer::from_pem_file(key_file)
-        .map_err(|err| format!("cannot read tls.key_file {}: {err}", key_file.display()))?;
+    let certs = certificates(cert_file, "tls.cert_file")?;
+    let key = private_key(key_file, "tls.key_file")?;
     // The crate's one provider, ring (its only crypto feature here); rustls's safe protocol versions and suites.
     let mut config = ServerConfig::builder()
         .with_no_client_auth()
@@ -47,6 +38,36 @@ pub fn acceptor(cert_file: &Path, key_file: &Path) -> Result<TlsAcceptor, String
     config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
     Ok(TlsAcceptor::from(Arc::new(config)))
 }
+
+/// The PEM certificates in `file`, the value of `setting`; at least one.
+///
+/// # Errors
+///
+/// A message naming `setting` and the file.
+pub fn certificates(file: &Path, setting: &str) -> Result<Vec<CertificateDer<'static>>, String> {
+    let certs: Vec<CertificateDer<'static>> = CertificateDer::pem_file_iter(file)
+        .and_then(Iterator::collect)
+        .map_err(|err| format!("cannot read {setting} {}: {err}", file.display()))?;
+    if certs.is_empty() {
+        return Err(format!(
+            "{setting} {} holds no PEM certificate",
+            file.display()
+        ));
+    }
+    Ok(certs)
+}
+
+/// The PEM private key in `file`, the value of `setting`.
+///
+/// # Errors
+///
+/// A message naming `setting` and the file; never the key.
+pub fn private_key(file: &Path, setting: &str) -> Result<PrivateKeyDer<'static>, String> {
+    PrivateKeyDer::from_pem_file(file)
+        .map_err(|err| format!("cannot read {setting} {}: {err}", file.display()))
+}
+
+pub mod transport;
 
 #[cfg(test)]
 mod tests;

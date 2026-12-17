@@ -35,7 +35,8 @@ impl Engine {
         }
     }
 
-    /// Reads the catalog and the templates again from `data_dir`, after the cluster manager published new files.
+    /// Reads the catalog, the templates, the ISM state and the rollup jobs again from `data_dir`, after the cluster
+    /// manager published new files.
     ///
     /// # Errors
     ///
@@ -43,6 +44,8 @@ impl Engine {
     pub fn reload_metadata(&self) -> io::Result<()> {
         self.catalog.reload()?;
         self.templates.reload();
+        self.ism.reload();
+        self.rollups.reload()?;
         Ok(())
     }
 

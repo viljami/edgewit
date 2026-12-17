@@ -72,6 +72,24 @@ pub enum Command {
     Live(BTreeSet<String>),
     /// New metadata.
     Metadata(Metadata),
+    /// A replica on `node` holds every write of the shard's primary in `term`: it may take over.
+    InSync(CopyOf),
+    /// A replica on `node` missed a write of the shard's primary in `term`: it must be copied again.
+    Stale(CopyOf),
+    /// A node leaves the cluster for good, by node id: it is no longer a member nor a voter.
+    Remove(String),
+    /// The nodes kept out of the voting configuration, by node id (OpenSearch's voting configuration exclusions).
+    Exclude(BTreeSet<String>),
+}
+
+/// One copy of a shard, as [`Command::InSync`] and [`Command::Stale`] name it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CopyOf {
+    pub uuid: String,
+    pub shard: u32,
+    pub node: String,
+    /// The primary term the claim holds for; a claim from an older primary changes nothing.
+    pub term: u64,
 }
 
 impl std::fmt::Display for Command {
@@ -81,6 +99,16 @@ impl std::fmt::Display for Command {
             Self::Join(member) => write!(f, "join {} ({})", member.name, member.id),
             Self::Live(live) => write!(f, "live {}", live.len()),
             Self::Metadata(metadata) => write!(f, "metadata, {} indices", metadata.indices.len()),
+            Self::InSync(copy) => write!(
+                f,
+                "in sync [{}][{}] on {}",
+                copy.uuid, copy.shard, copy.node
+            ),
+            Self::Stale(copy) => {
+                write!(f, "stale [{}][{}] on {}", copy.uuid, copy.shard, copy.node)
+            }
+            Self::Remove(node) => write!(f, "remove {node}"),
+            Self::Exclude(nodes) => write!(f, "exclude {} from voting", nodes.len()),
         }
     }
 }
@@ -88,10 +116,23 @@ impl std::fmt::Display for Command {
 /// Where a copy of a shard is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShardState<'a> {
-    /// On a live node.
+    /// On a live node; for a replica, holding every write of its primary.
     Started(&'a Member),
+    /// A replica on a live node that is being copied from its primary.
+    Initializing(&'a Member),
     /// Allocated to a node that is not live, or to no node yet.
     Unassigned,
+}
+
+/// The copies of one shard: the node of its primary, the nodes of its replicas, and which replicas hold every write
+/// of the primary. Without an in-sync replica, a primary stays on its node: the data is only there.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Copies {
+    pub primary: Option<String>,
+    /// OpenSearch's primary term: 1 for the first primary, one more each time a replica takes over.
+    pub term: u64,
+    pub replicas: Vec<String>,
+    pub in_sync: BTreeSet<String>,
 }
 
 /// The state every node holds.
@@ -100,14 +141,16 @@ pub struct ClusterState {
     pub cluster_uuid: String,
     /// The log index of the last command applied; 0 before any.
     pub version: u64,
-    /// Every node that ever joined, by node id.
+    /// Every node that joined and was not removed, by node id.
     pub members: BTreeMap<String, Member>,
     /// The members the manager last heard from.
     pub live: BTreeSet<String>,
     pub metadata: Metadata,
-    /// The node id each shard of an index is allocated to, by index uuid and shard number; `None` until a data node
-    /// can take it. Without replicas a shard stays on its node: its data is on that node's disk.
-    pub allocation: BTreeMap<String, Vec<Option<String>>>,
+    /// The copies of each shard, by index uuid and shard number ([`allocation`]).
+    pub allocation: BTreeMap<String, Vec<Copies>>,
+    /// The members kept out of the voting configuration, by node id.
+    #[serde(default)]
+    pub voting_exclusions: BTreeSet<String>,
 }
 
 impl ClusterState {
@@ -131,54 +174,48 @@ impl ClusterState {
                     .collect();
             }
             Command::Metadata(metadata) => self.metadata = metadata.clone(),
+            Command::InSync(copy) => {
+                if let Some(copies) = self.copies_mut(copy)
+                    && copies.replicas.contains(&copy.node)
+                {
+                    copies.in_sync.insert(copy.node.clone());
+                }
+            }
+            Command::Stale(copy) => {
+                if let Some(copies) = self.copies_mut(copy) {
+                    copies.in_sync.remove(&copy.node);
+                }
+            }
+            Command::Remove(node) => {
+                self.members.remove(node);
+                self.live.remove(node);
+                self.voting_exclusions.remove(node);
+            }
+            Command::Exclude(nodes) => self.voting_exclusions.clone_from(nodes),
         }
         self.version = version;
-        self.allocate();
+        allocation::allocate(self);
     }
 
-    /// Drops the allocation of deleted indices and gives every unallocated shard to the live data node holding the
-    /// fewest shards (the lowest node id among equals), as OpenSearch's balanced allocator does for a new index.
-    /// Allocated shards never move.
-    fn allocate(&mut self) {
-        let indices = &self.metadata.indices;
-        self.allocation.retain(|uuid, _| indices.contains_key(uuid));
-        let mut load: BTreeMap<String, usize> = self
-            .members
-            .values()
-            .filter(|member| member.is_data() && self.live.contains(&member.id))
-            .map(|member| (member.id.clone(), 0))
-            .collect();
-        for node in self.allocation.values().flatten().flatten() {
-            if let Some(count) = load.get_mut(node) {
-                *count += 1;
-            }
-        }
-        for (uuid, index) in indices {
-            let shards = self.allocation.entry(uuid.clone()).or_default();
-            let wanted = usize::try_from(index.shards).unwrap_or(usize::MAX);
-            shards.resize(wanted, None);
-            for slot in shards.iter_mut().filter(|slot| slot.is_none()) {
-                let Some((node, count)) = load
-                    .iter_mut()
-                    .min_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(b.0)))
-                else {
-                    break;
-                };
-                *count += 1;
-                *slot = Some(node.clone());
-            }
-        }
+    /// The copies `copy` names, when its term is the shard's.
+    fn copies_mut(&mut self, copy: &CopyOf) -> Option<&mut Copies> {
+        self.allocation
+            .get_mut(&copy.uuid)?
+            .get_mut(usize::try_from(copy.shard).ok()?)
+            .filter(|copies| copies.term == copy.term)
     }
 
-    /// The node shard `shard` of index `uuid` is allocated to, live or not.
+    /// The copies of shard `shard` of index `uuid`.
+    #[must_use]
+    pub fn copies(&self, uuid: &str, shard: u32) -> Option<&Copies> {
+        self.allocation.get(uuid)?.get(usize::try_from(shard).ok()?)
+    }
+
+    /// The node the primary of shard `shard` of index `uuid` is allocated to, live or not.
     #[must_use]
     pub fn allocated(&self, uuid: &str, shard: u32) -> Option<&Member> {
-        let node = self
-            .allocation
-            .get(uuid)?
-            .get(usize::try_from(shard).ok()?)?
-            .as_ref()?;
-        self.members.get(node)
+        self.members
+            .get(self.copies(uuid, shard)?.primary.as_ref()?)
     }
 
     /// Where the primary of shard `shard` of index `uuid` is.
@@ -190,16 +227,46 @@ impl ClusterState {
         }
     }
 
-    /// The shards allocated to node `id`, by index uuid and shard number.
+    /// The replicas of shard `shard` of index `uuid` that are allocated, each started or initializing.
+    #[must_use]
+    pub fn replicas(&self, uuid: &str, shard: u32) -> Vec<ShardState<'_>> {
+        let Some(copies) = self.copies(uuid, shard) else {
+            return Vec::new();
+        };
+        copies
+            .replicas
+            .iter()
+            .filter_map(|node| self.members.get(node))
+            .map(|member| {
+                if copies.in_sync.contains(&member.id) {
+                    ShardState::Started(member)
+                } else {
+                    ShardState::Initializing(member)
+                }
+            })
+            .collect()
+    }
+
+    /// The primaries allocated to node `id`, by index uuid and shard number.
     #[must_use]
     pub fn shards_of(&self, id: &str) -> BTreeSet<(String, u32)> {
+        self.copies_where(|copies| copies.primary.as_deref() == Some(id))
+    }
+
+    /// The replicas allocated to node `id`, in sync or not, by index uuid and shard number.
+    #[must_use]
+    pub fn replicas_of(&self, id: &str) -> BTreeSet<(String, u32)> {
+        self.copies_where(|copies| copies.replicas.iter().any(|node| node == id))
+    }
+
+    fn copies_where(&self, keep: impl Fn(&Copies) -> bool) -> BTreeSet<(String, u32)> {
         self.allocation
             .iter()
             .flat_map(|(uuid, shards)| {
                 shards
                     .iter()
                     .zip(0_u32..)
-                    .filter(|(node, _)| node.as_deref() == Some(id))
+                    .filter(|(copies, _)| keep(copies))
                     .map(move |(_, number)| (uuid.clone(), number))
             })
             .collect()
@@ -221,5 +288,6 @@ impl ClusterState {
     }
 }
 
+pub mod allocation;
 #[cfg(test)]
 mod tests;

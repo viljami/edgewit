@@ -1,12 +1,14 @@
 //! The transport client (ADR 0022): HTTP/1.1 between nodes, on each node's transport address. Raft messages and the
 //! node's own requests (join, forwarded API requests, shard searches) all go through it. When auth is enabled, every
-//! request carries the cluster's token; the header is marked sensitive, so it is never logged.
+//! request carries the cluster's token; the header is marked sensitive, so it is never logged. With transport TLS the
+//! client speaks HTTPS and presents this node's certificate.
 
 use std::{fmt, time::Duration};
 
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full};
 use hyper::{HeaderMap, Method, Request, StatusCode, header};
+use hyper_rustls::{HttpsConnector, HttpsConnectorBuilder};
 use hyper_util::{
     client::legacy::{Client as Http, connect::HttpConnector},
     rt::TokioExecutor,
@@ -49,8 +51,10 @@ pub struct Reply {
 /// The client. Clones share its connections.
 #[derive(Clone)]
 pub struct Client {
-    http: Http<HttpConnector, Full<Bytes>>,
+    http: Http<HttpsConnector<HttpConnector>, Full<Bytes>>,
     authorization: Option<header::HeaderValue>,
+    /// `https` with transport TLS, else `http`.
+    scheme: &'static str,
 }
 
 impl fmt::Debug for Client {
@@ -63,14 +67,37 @@ impl Client {
     /// A client that sends `authorization` (already marked sensitive) with every request, when set.
     #[must_use]
     pub fn new(authorization: Option<header::HeaderValue>) -> Self {
+        Self::with_tls(authorization, None)
+    }
+
+    /// As [`Client::new`], speaking HTTPS with `tls` when it is set.
+    #[must_use]
+    pub fn with_tls(
+        authorization: Option<header::HeaderValue>,
+        tls: Option<rustls::ClientConfig>,
+    ) -> Self {
         let mut connector = HttpConnector::new();
         connector.set_nodelay(true);
         connector.set_connect_timeout(Some(Duration::from_secs(3)));
+        connector.enforce_http(false);
+        let scheme = if tls.is_some() { "https" } else { "http" };
+        // Without TLS the connector only ever sees `http://`; its TLS config then trusts nothing.
+        let config = tls.unwrap_or_else(|| {
+            rustls::ClientConfig::builder()
+                .with_root_certificates(rustls::RootCertStore::empty())
+                .with_no_client_auth()
+        });
+        let connector = HttpsConnectorBuilder::new()
+            .with_tls_config(config)
+            .https_or_http()
+            .enable_http1()
+            .wrap_connector(connector);
         Self {
             http: Http::builder(TokioExecutor::new())
                 .pool_idle_timeout(Duration::from_secs(60))
                 .build(connector),
             authorization,
+            scheme,
         }
     }
 
@@ -91,7 +118,7 @@ impl Client {
     ) -> Result<Reply, Error> {
         let mut request = Request::builder()
             .method(method)
-            .uri(format!("http://{addr}{path}"))
+            .uri(format!("{}://{addr}{path}", self.scheme))
             .body(Full::new(body))
             .map_err(Error::other)?;
         for (name, value) in headers {

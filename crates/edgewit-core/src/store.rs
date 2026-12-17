@@ -384,7 +384,7 @@ impl Store {
     }
 
     /// Commits even without writes since the last commit, so a rebuilt index records `next_seq_no`.
-    fn commit_anyway(&mut self, next_seq_no: u64) -> io::Result<()> {
+    pub(crate) fn commit_anyway(&mut self, next_seq_no: u64) -> io::Result<()> {
         self.writer()?;
         self.commit(next_seq_no)
     }
@@ -460,6 +460,7 @@ impl std::fmt::Debug for Store {
     }
 }
 
+mod export;
 mod order;
 #[cfg(test)]
 mod tests;
