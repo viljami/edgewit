@@ -6,6 +6,7 @@ mod balance;
 mod by_query;
 mod forming;
 mod replicas;
+mod snapshots;
 mod tls;
 
 use std::{

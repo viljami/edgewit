@@ -1,0 +1,90 @@
+//! Snapshots in a cluster (ADR 0025): every data node writes its own primaries into a shared `fs` repository, and
+//! restoring creates the indices through the manager and writes their documents back over the cluster.
+
+use http::{Method, StatusCode};
+use serde_json::Value;
+
+use super::{Cluster, REPLICATED};
+
+async fn ok(cluster: &Cluster, at: usize, method: Method, path: &str, body: Option<&str>) -> Value {
+    let (status, answer) = cluster.call(at, method.clone(), path, body).await;
+    assert_eq!(status, StatusCode::OK, "{method} {path}: {answer}");
+    answer
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_snapshot_of_every_primary_restores_on_any_node() {
+    let cluster = Cluster::start_with(|dir| {
+        vec![(
+            "EDGEWIT_PATH__REPO".to_owned(),
+            dir.join("repo").to_string_lossy().into_owned(),
+        )]
+    })
+    .await;
+    let coordinator = cluster.logs(REPLICATED).await;
+
+    ok(
+        &cluster,
+        coordinator,
+        Method::PUT,
+        "/_snapshot/backups",
+        Some(r#"{"type":"fs","settings":{"location":"b"}}"#),
+    )
+    .await;
+    let repositories = ok(&cluster, 1, Method::GET, "/_snapshot", None).await;
+    assert_eq!(repositories["backups"]["type"], "fs", "{repositories}");
+
+    let taken = ok(
+        &cluster,
+        coordinator,
+        Method::PUT,
+        "/_snapshot/backups/first?wait_for_completion=true",
+        None,
+    )
+    .await;
+    assert_eq!(taken["snapshot"]["state"], "SUCCESS", "{taken}");
+    assert_eq!(taken["snapshot"]["shards"]["successful"], 3, "{taken}");
+    let listed = ok(&cluster, 2, Method::GET, "/_snapshot/backups/first", None).await;
+    assert_eq!(
+        listed["snapshots"][0]["indices"],
+        serde_json::json!(["logs"]),
+        "{listed}"
+    );
+
+    let (status, refused) = cluster
+        .call(
+            coordinator,
+            Method::POST,
+            "/_snapshot/backups/first/_restore",
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{refused}");
+    assert_eq!(refused["error"]["type"], "snapshot_restore_exception");
+
+    ok(&cluster, coordinator, Method::DELETE, "/logs", None).await;
+    let restored = ok(
+        &cluster,
+        coordinator,
+        Method::POST,
+        "/_snapshot/backups/first/_restore?wait_for_completion=true",
+        None,
+    )
+    .await;
+    assert_eq!(
+        restored["snapshot"]["indices"],
+        serde_json::json!(["logs"]),
+        "{restored}"
+    );
+    cluster
+        .wait(
+            coordinator,
+            "/_cluster/health?wait_for_status=green&timeout=1s",
+            |health| health["status"] == "green",
+        )
+        .await;
+    for at in 0..4 {
+        let count = ok(&cluster, at, Method::GET, "/logs/_count", None).await;
+        assert_eq!(count["count"], 10, "node {at}: {count}");
+    }
+}

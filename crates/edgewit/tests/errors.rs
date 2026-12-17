@@ -70,6 +70,11 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::SearchPhaseExecutionException => {
             IndexError::parsing("unknown query [nope]", AT).on_shard("logs")
         }
+        ErrorKind::RepositoryException
+        | ErrorKind::RepositoryMissingException
+        | ErrorKind::SnapshotMissingException
+        | ErrorKind::InvalidSnapshotNameException
+        | ErrorKind::SnapshotRestoreException => IndexError::of(kind, "[repo:snap] problem"),
     }
 }
 
@@ -112,6 +117,11 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::invalid_template(ErrorKind::InvalidIndexTemplateException, StatusCode::BAD_REQUEST)]
 #[case::index_management(ErrorKind::IndexManagementException, StatusCode::BAD_REQUEST)]
 #[case::illegal_state(ErrorKind::IllegalStateException, StatusCode::INTERNAL_SERVER_ERROR)]
+#[case::repository(ErrorKind::RepositoryException, StatusCode::INTERNAL_SERVER_ERROR)]
+#[case::missing_repository(ErrorKind::RepositoryMissingException, StatusCode::NOT_FOUND)]
+#[case::missing_snapshot(ErrorKind::SnapshotMissingException, StatusCode::NOT_FOUND)]
+#[case::invalid_snapshot_name(ErrorKind::InvalidSnapshotNameException, StatusCode::BAD_REQUEST)]
+#[case::snapshot_restore(ErrorKind::SnapshotRestoreException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::aggregation_execution(
     ErrorKind::AggregationExecutionException,
     StatusCode::INTERNAL_SERVER_ERROR
