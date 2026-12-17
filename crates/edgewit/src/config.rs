@@ -22,6 +22,8 @@ const KEYS: &[&str] = &[
     "auth.enabled",
     "auth.token_file",
     "auth.basic_username",
+    "tls.cert_file",
+    "tls.key_file",
     "retention.check_interval_secs",
     "ism.job_interval_secs",
     "cluster.name",
@@ -51,6 +53,8 @@ pub struct Config {
     pub log: Log,
     #[serde(default)]
     pub auth: Auth,
+    #[serde(default)]
+    pub tls: Tls,
     #[serde(default)]
     pub retention: Retention,
     #[serde(default)]
@@ -150,6 +154,22 @@ impl Default for Auth {
     }
 }
 
+/// `tls.*` (ADR 0021): HTTPS from a PEM certificate chain and its private key. Both or neither.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Tls {
+    pub cert_file: Option<PathBuf>,
+    pub key_file: Option<PathBuf>,
+}
+
+impl Tls {
+    /// The certificate and key files, when HTTPS is on.
+    #[must_use]
+    pub fn files(&self) -> Option<(&std::path::Path, &std::path::Path)> {
+        Some((self.cert_file.as_deref()?, self.key_file.as_deref()?))
+    }
+}
+
 fn default_bind() -> SocketAddr {
     SocketAddr::from(([0, 0, 0, 0], 9200))
 }
@@ -215,6 +235,25 @@ pub fn load(
         if value == 0 {
             return Err(invalid(&table, &sources, key, "must be at least 1"));
         }
+    }
+    match (&config.tls.cert_file, &config.tls.key_file) {
+        (Some(_), None) => {
+            return Err(invalid(
+                &table,
+                &sources,
+                "tls.key_file",
+                "is needed with tls.cert_file",
+            ));
+        }
+        (None, Some(_)) => {
+            return Err(invalid(
+                &table,
+                &sources,
+                "tls.cert_file",
+                "is needed with tls.key_file",
+            ));
+        }
+        _ => {}
     }
     if let Some((key, reason)) = cluster::check(&config.cluster, &config.node, &config.discovery) {
         return Err(invalid(&table, &sources, key, reason));

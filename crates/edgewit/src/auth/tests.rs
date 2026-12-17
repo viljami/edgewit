@@ -11,7 +11,7 @@ use axum_test::TestServer;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use rstest::rstest;
 
-use super::{Guard, exposure_warning, protect};
+use super::{Guard, cleartext_warning, exposure_warning, protect};
 use crate::config::Auth;
 
 const TOKEN: &str = "test-token";
@@ -193,6 +193,25 @@ fn auth_off_on_a_reachable_address_warns(
     };
 
     let warning = exposure_warning(&auth, bind.parse().expect("socket address"));
+
+    assert_eq!(warning.is_some(), warns, "{warning:?}");
+}
+
+#[rstest]
+#[case::auth_on_reachable(true, "0.0.0.0:9200", true)]
+#[case::auth_on_loopback(true, "127.0.0.1:9200", false)]
+#[case::auth_off(false, "0.0.0.0:9200", false)]
+fn a_token_over_cleartext_on_a_reachable_address_warns(
+    #[case] auth_enabled: bool,
+    #[case] bind: &str,
+    #[case] warns: bool,
+) {
+    let auth = Auth {
+        enabled: auth_enabled,
+        ..Auth::default()
+    };
+
+    let warning = cleartext_warning(&auth, bind.parse().expect("socket address"));
 
     assert_eq!(warning.is_some(), warns, "{warning:?}");
 }

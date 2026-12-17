@@ -1,0 +1,52 @@
+//! HTTPS (ADR 0021): a rustls acceptor from a PEM certificate chain and private key, as OpenSearch's security plugin
+//! takes `plugins.security.ssl.http.pemcert_filepath` and `pemkey_filepath`. Clients may speak HTTP/1.1 or HTTP/2
+//! (ALPN). The files are read once at startup; a renewed certificate takes a restart.
+
+use std::{path::Path, sync::Arc};
+
+use rustls::{
+    ServerConfig,
+    pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject},
+};
+use tokio_rustls::TlsAcceptor;
+
+/// The acceptor `tls.*` asks for; `None` for plain HTTP.
+///
+/// # Errors
+///
+/// As [`acceptor`].
+pub fn from_config(tls: &crate::config::Tls) -> Result<Option<TlsAcceptor>, String> {
+    tls.files()
+        .map(|(cert_file, key_file)| acceptor(cert_file, key_file))
+        .transpose()
+}
+
+/// An acceptor for the certificate chain in `cert_file` and the private key in `key_file`, both PEM.
+///
+/// # Errors
+///
+/// A message naming the file that cannot be read or holds no usable certificate or key, or saying that the key does
+/// not match the certificate. It never quotes the key.
+pub fn acceptor(cert_file: &Path, key_file: &Path) -> Result<TlsAcceptor, String> {
+    let certs: Vec<CertificateDer<'static>> = CertificateDer::pem_file_iter(cert_file)
+        .and_then(Iterator::collect)
+        .map_err(|err| format!("cannot read tls.cert_file {}: {err}", cert_file.display()))?;
+    if certs.is_empty() {
+        return Err(format!(
+            "tls.cert_file {} holds no PEM certificate",
+            cert_file.display()
+        ));
+    }
+    let key = PrivateKeyDer::from_pem_file(key_file)
+        .map_err(|err| format!("cannot read tls.key_file {}: {err}", key_file.display()))?;
+    // The crate's one provider, ring (its only crypto feature here); rustls's safe protocol versions and suites.
+    let mut config = ServerConfig::builder()
+        .with_no_client_auth()
+        .with_single_cert(certs, key)
+        .map_err(|err| format!("tls.key_file does not fit tls.cert_file: {err}"))?;
+    config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+    Ok(TlsAcceptor::from(Arc::new(config)))
+}
+
+#[cfg(test)]
+mod tests;

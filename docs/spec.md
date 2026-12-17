@@ -30,7 +30,6 @@ It is built for private networks (VPC, LAN, edge devices such as the Raspberry P
 ### Non-goals (v1)
 
 - Multi-node clusters and replication. Edgewit is one node (ADR 0019): an index may have several shards, all on this node; replicas are stored and reported unassigned, as a one-node OpenSearch reports them. Multi-node clustering is planned (see the clustering plan on the site).
-- TLS termination. Put a reverse proxy in front if it is needed.
 - Multi-tenancy and per-user permissions.
 - Scripts (Painless), ingest pipelines.
 - Plugins. They come after v1; see §9.
@@ -199,6 +198,7 @@ When auth is enabled (M7), these endpoints need a token like every other endpoin
   | `auth.enabled` | `false` |
   | `auth.token_file` | unset |
   | `auth.basic_username` | `edgewit` |
+  | `tls.cert_file`, `tls.key_file` | unset: plain HTTP. Both set: HTTPS only, from a PEM certificate chain and its private key (ADR 0021) |
   | `retention.check_interval_secs` | `3600`; minimum `1`. How often indices with `index.data.retention` are swept (ADR 0012) |
   | `ism.job_interval_secs` | `300`; minimum `1`. How often each index an ISM policy manages takes its next step (ADR 0016; OpenSearch's `job_interval` is 5 minutes) |
   | `cluster.name` | `edgewit`; non-empty, no `:` |
@@ -225,7 +225,8 @@ When auth is enabled (M7), these endpoints need a token like every other endpoin
     - `Authorization: Bearer <token>`.
     - HTTP Basic, as OpenSearch's security plugin accepts it. Most OpenSearch clients (Grafana, Fluent Bit, Vector) only offer Basic. The password must equal the token; the user name is set with `auth.basic_username` (default `edgewit`).
   - A missing or wrong token returns 401 with `WWW-Authenticate`, as OpenSearch does.
-  - With auth disabled on a non-loopback bind address, the server logs a startup warning.
+  - With auth disabled on a non-loopback bind address, the server logs a startup warning; with auth enabled there and no `tls.*`, it warns that the token crosses the network unencrypted.
+- **TLS (ADR 0021):** with `tls.cert_file` and `tls.key_file` the listener speaks only HTTPS (TLS 1.2 and 1.3, rustls's defaults; ALPN `h2` and `http/1.1`). One without the other, an unreadable file, a file without a certificate or a key that does not fit it stops startup. The files are read at startup; a renewed certificate takes a restart.
 - **Index definition files:**
   - Each `{name}.json` in `index_definitions_dir` holds an OpenSearch create-index body. The index is created at startup if it is missing.
   - If the existing mapping differs in a way the mapping rules don't allow, startup fails with a clear error. Fields that were added are applied.

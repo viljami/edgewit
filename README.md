@@ -30,8 +30,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 The full list of endpoints, and the few places where Edgewit differs from OpenSearch on purpose, is on the
 [compatibility page](https://viljami.github.io/edgewit/reference/compatibility/).
 
-Edgewit is one node. It is not meant to face the public internet on its own: put a reverse proxy with TLS in front of
-it.
+Edgewit is one node. It serves HTTPS itself from a PEM certificate and key, and checks one token; it has no per-user
+permissions, so keep it on networks you trust.
 
 ## Quick start
 

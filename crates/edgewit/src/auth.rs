@@ -149,5 +149,23 @@ pub fn exposure_warning(auth: &Auth, bind: SocketAddr) -> Option<String> {
     })
 }
 
+/// The startup warnings for this `auth`, `bind` and whether HTTPS is on.
+#[must_use]
+pub fn startup_warnings(auth: &Auth, bind: SocketAddr, tls: bool) -> Vec<String> {
+    let cleartext = (!tls).then(|| cleartext_warning(auth, bind)).flatten();
+    [exposure_warning(auth, bind), cleartext]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+/// A warning when the token would cross the network unencrypted: auth on, a non-loopback `bind` and no `tls.*`.
+#[must_use]
+pub fn cleartext_warning(auth: &Auth, bind: SocketAddr) -> Option<String> {
+    (auth.enabled && !bind.ip().is_loopback()).then(|| {
+        format!("tls is off and {bind} is not a loopback address: the token crosses the network unencrypted; set tls.cert_file and tls.key_file, or put a TLS proxy in front")
+    })
+}
+
 #[cfg(test)]
 mod tests;

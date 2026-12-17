@@ -21,7 +21,8 @@ One module per file, 500 lines or fewer; unit tests in `src/<module>/tests.rs`.
 |---|---|---|
 | `lib.rs` | `pub fn app() -> axum::Router`: every route plus the fallbacks | T-002 |
 | `main.rs` | Startup: `--version`, config, logging, bind, `serve` | T-002, then T-005/T-006 |
-| `serve` | Accept loop: hyper-util auto builder (HTTP/1.1 + h2c) with `TokioTimer`, so hyper's header-read timeout runs | T-002 |
+| `serve` | Accept loop: hyper-util auto builder (HTTP/1.1 + h2c) with `TokioTimer`, so hyper's header-read timeout runs; `serve_tls` adds a rustls handshake first | T-002, ADR 0021 |
+| `tls` | The rustls acceptor from `tls.cert_file` and `tls.key_file` (ALPN `h2`, `http/1.1`) | ADR 0021 |
 | `info` | `GET`/`HEAD /`; `OPENSEARCH_VERSION` and build metadata | T-002 |
 | `render` | JSON responses, `?pretty` | T-002 |
 | `error` | `OpenSearchError` (spec §5 error shape), unknown-route and 405 fallbacks | T-003 |
@@ -186,3 +187,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0018](adr/0018-rollup-target-retention.md) A rollup target's timestamp field is its `date_histogram` dimension
 - [0019](adr/0019-cluster-identity-and-shards.md) One node with OpenSearch's cluster identity, and indices of several shards
 - [0020](adr/0020-cardinality-precision-threshold.md) `cardinality` is exact up to its `precision_threshold`, then a fixed-size sketch
+- [0021](adr/0021-tls.md) HTTPS with rustls from PEM files

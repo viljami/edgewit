@@ -80,6 +80,8 @@ edgewit --config edgewit.toml
 | `auth.enabled` | `EDGEWIT_AUTH__ENABLED` | `false` | Require a token on every request but `GET /` and `GET /_cluster/health` |
 | `auth.token_file` | `EDGEWIT_AUTH__TOKEN_FILE` | unset | File that holds the token |
 | `auth.basic_username` | `EDGEWIT_AUTH__BASIC_USERNAME` | `edgewit` | User name accepted with HTTP Basic |
+| `tls.cert_file` | `EDGEWIT_TLS__CERT_FILE` | unset | PEM certificate chain; with `tls.key_file`, Edgewit serves only HTTPS |
+| `tls.key_file` | `EDGEWIT_TLS__KEY_FILE` | unset | PEM private key of that certificate |
 | `retention.check_interval_secs` | `EDGEWIT_RETENTION__CHECK_INTERVAL_SECS` | `3600` | How often indices with `index.data.retention` are swept for expired documents |
 | `ism.job_interval_secs` | `EDGEWIT_ISM__JOB_INTERVAL_SECS` | `300` | How often each index managed by an ISM policy takes its next step (OpenSearch's `job_interval`) |
 | `cluster.name` | `EDGEWIT_CLUSTER__NAME` or `cluster.name` | `edgewit` | Reported by `GET /`, `_cluster/health` and the node APIs. Not empty, no `:` |

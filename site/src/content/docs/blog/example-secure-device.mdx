@@ -147,6 +147,6 @@ clear error instead, because OpenSearch mappings cannot change a field's type. S
 
 ## Before it leaves your desk
 
-- Edgewit speaks plain HTTP. If the device's port is reachable from a network you do not trust, put a TLS proxy in
-  front of it.
+- Edgewit speaks plain HTTP unless `tls.cert_file` and `tls.key_file` are set. If the device's port is reachable
+  from a network you do not trust, turn on HTTPS.
 - Rotate the token by replacing the file and restarting; the old token stops working at once.
