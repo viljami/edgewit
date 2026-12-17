@@ -24,6 +24,8 @@ order of the later items.
   [Clustering is here](../../blog/clustering-is-here/). Copies move onto nodes that join, searches read replicas,
   and a single node's data moves into the cluster it joins.
 - `_reindex`, `_update_by_query`, and snapshots and restore to a file system repository.
+- `query_string` and `?q=` searches, and `dynamic: true` mappings. See
+  [Search like a shell, map like OpenSearch](../../blog/query-string-and-dynamic-mappings/).
 - Nine rounds of performance work, among them columnar aggregations, block-max skipping for BM25, block min/max for
   sorts and histograms, and faster phrases and wildcards. Edgewit now serves more requests per second than OpenSearch
   in our benchmark. See the [release post](../../blog/introducing-edgewit/).
@@ -39,7 +41,6 @@ order of the later items.
   [Apache Iggy](https://iggy.apache.org/) is the first planned connector.
 - **Performance and size targets.** Hard memory, image size and latency targets, set from the benchmark data and
   enforced in CI.
-- **`query_string`.**
 
 ## Later, if you need it
 
@@ -49,7 +50,7 @@ These are designed or sketched, and wait for users who need them:
   which you need.
 - **A change feed** (`_changes` from a `_seq_no`), so other systems can follow an index.
 - **WebAssembly transforms** in the sidecar, for custom per-message code without rebuilding anything.
-- **More of OpenSearch:** `dynamic: true`, component templates, incremental snapshots and other repository types, a
+- **More of OpenSearch:** dynamic templates and `numeric_detection`, regular expressions and fuzzy terms in `query_string`, component templates, incremental snapshots and other repository types, a
   metrics endpoint, and the `ip`, `nested` and `geo_point` types.
 - **Users and access control,** as in OpenSearch's security plugin: users, roles mapped to index and cluster
   permissions, and read-only access, in place of the one shared token. Document- and field-level security and

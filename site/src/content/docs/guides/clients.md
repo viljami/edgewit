@@ -15,8 +15,9 @@ Anything that talks to OpenSearch over its REST API can talk to Edgewit, as long
 - **Create indices first.** Edgewit never creates an index on write; a write to a missing index is a `404`
   `index_not_found_exception`, as OpenSearch answers with `action.auto_create_index: false`. Create the index, or use
   an [index definition file](../index-definitions/).
-- **Explicit mappings.** Map every field a shipper sends, or create the index with `"dynamic": false` to keep
-  unmapped fields in `_source` without indexing them.
+- **Explicit mappings.** Map every field a shipper sends, create the index (or its template) with `"dynamic": true`
+  to map new fields as OpenSearch does, or with `"dynamic": false` to keep unmapped fields in `_source` without
+  indexing them.
 - **Composable templates and ISM only.** Edgewit has composable index templates (`_index_template`) and Index State
   Management (`_plugins/_ism`), but no legacy `_template`, component templates, ILM or ingest pipelines. Turn off a
   shipper's options that manage those; transform documents in the shipper instead.

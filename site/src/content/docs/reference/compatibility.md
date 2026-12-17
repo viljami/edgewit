@@ -41,8 +41,8 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}/{snapshot}` | Take, list and delete snapshots |
 | `POST /_snapshot/{repository}/{snapshot}/_restore` | Restore, with `indices`, `rename_pattern`, `rename_replacement`, `include_aliases`, `index_settings` and `ignore_index_settings` |
 | `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions |
-| `GET`, `POST /{index}/_search` | Search, with `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...) and `search_type=dfs_query_then_fetch` |
-| `GET`, `POST /{index}/_count` | Count |
+| `GET`, `POST /{index}/_search` | Search, with `q` (a `query_string` that replaces the body's query, with `df` and `default_operator`), `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...) and `search_type=dfs_query_then_fetch` |
+| `GET`, `POST /{index}/_count` | Count, with `q` |
 | `GET`, `POST [/{index}]/_msearch` | Multi-search |
 | `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
 | `/_plugins/_rollup/jobs/…` | Index rollups |
@@ -75,6 +75,8 @@ formats `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `
   `format`), `exists`, `ids` and `bool` (`must`, `should`, `must_not`, `filter`).
 - **Full text:** `match`, `match_phrase`, `multi_match`, `prefix` and `wildcard`, BM25-scored as OpenSearch scores
   them, with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers.
+- **Query string:** `query_string` and the `q` URL parameter, in Lucene's syntax: `field:value`, `"phrases"~2`,
+  `(groups)`, `AND`/`OR`/`NOT`, `+`/`-`, `[1 TO 5]`, `>=10`, `_exists_:field`, `fox*`, `^boosts`.
 - **Paging and sorting:** `from`/`size`, `sort` by field, `_doc` or `_score`, `search_after`, `_source` filtering,
   `track_total_hits` and `collapse` with `inner_hits`.
 
@@ -107,11 +109,12 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 
 | Area | OpenSearch | Edgewit |
 |---|---|---|
-| Default `dynamic` mapping | `true` | `strict`: unmapped fields are rejected. `false` keeps them in `_source` unindexed; `true` is refused. `GET /{index}/_mapping` always shows `dynamic` |
+| Default `dynamic` mapping | `true` | `strict`: unmapped fields are rejected. `false` keeps them in `_source` unindexed. `GET /{index}/_mapping` always shows `dynamic` |
+| `dynamic: true` | maps new fields; `numeric_detection`, `dynamic_date_formats` and dynamic templates tune it | maps new fields with the same default types, on one node and in a cluster; a string's `keyword` subfield has no `ignore_above: 256`; no numeric detection, custom date formats, dynamic templates or `dynamic` on objects |
 | Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned, written synchronously and searched like primaries (round robin, no adaptive replica selection); `_primary_term` in write answers is 1 |
 | Shard balance | rebalanced when nodes join, by count, size, disk and awareness | rebalanced when nodes join, by copy count only, one move at a time |
 | Transport | OpenSearch's binary protocol on 9300 | HTTP on 9300, mutual TLS with `transport.tls.*`; nodes talk only to Edgewit nodes |
-| Reindex destination | created with dynamic mappings | created with its template and the source's mappings, since Edgewit maps no field dynamically |
+| Reindex destination | created with dynamic mappings | created with its template and the source's mappings, since Edgewit's default is `strict` |
 | Snapshots | incremental segment copies; restored documents keep their versions | a full copy of the documents each time, restored through indexing, so `_version` starts again at 1; no global state; `fs` repositories only |
 | Routing | `_id` or a custom `routing` value | `_id` only; `routing` is refused |
 | Cluster settings | change the cluster's behavior | a common subset is validated and kept, but changes nothing |
@@ -121,11 +124,12 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Errors | include `caused_by` from the JVM parser | leave `caused_by` out; malformed JSON gets Edgewit's own message |
 | Unknown route or method | a plain string error | the structured error shape, with OpenSearch's wording in `reason` |
 | Filtered `_source` | keys in document order | keys sorted |
+| `query_string` | Lucene's classic syntax, regular expressions and fuzzy terms included | the same syntax without `/regex/` and `term~` (400); the same documents match, scores can differ where Lucene rewrites a query differently |
 | `_cat` text tables | numbers right-aligned | every column left-aligned; JVM gauges in `_cat/nodes` are `-` |
 
 ## Not supported yet
 
-Refused with a 400: `query_string`, `fuzziness`, custom and language analyzers, `multi_match` types `cross_fields`,
+Refused with a 400: regular expressions and fuzzy terms in `query_string`, `fuzziness`, custom and language analyzers, `multi_match` types `cross_fields`,
 `phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix` and `wildcard`, highlighting, suggesters, scroll and
 point in time, scripts (also in `_reindex` and `_update_by_query`), remote reindex, ingest pipelines, component
 templates, data streams, snapshot repositories other than `fs`, the snapshot `_status`, `_clone`, `_verify` and
