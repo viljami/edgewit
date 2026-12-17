@@ -1,6 +1,7 @@
 # 0022. Clustering: a Raft-replicated cluster state, and primaries spread over data nodes
 
-Status: accepted. Spec §1 (non-goals), §5 (node and cluster APIs, cluster mode), §6 (cluster and transport keys).
+Status: accepted; replicas, the APIs listed under "Not in a cluster yet" and the divergences on transport TLS,
+removing members, `_stats` and rollover are closed by ADR 0023. Spec §1 (non-goals), §5 (node and cluster APIs, cluster mode), §6 (cluster and transport keys).
 Builds on ADR 0019 (identity and shards). Milestones C3 and C4 of the clustering plan.
 
 ## Context
