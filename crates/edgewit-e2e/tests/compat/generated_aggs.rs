@@ -5,6 +5,11 @@
 //!
 //! Each snapshot line is one search body and the `aggregations` object of its response.
 //! <https://docs.opensearch.org/3.10/aggregations/>
+//!
+//! The oracle runs with one concurrent-search slice per shard, so these snapshots hold OpenSearch's exact answers.
+//! `generated_aggregations_agree_with_concurrent_search` runs the same searches against OpenSearch with several slices
+//! per shard, its default on most machines, and leaves out only the values that slicing makes approximate.
+//! <https://docs.opensearch.org/3.10/search-plugins/concurrent-segment-search/>
 
 use std::fmt::Write as _;
 
@@ -160,8 +165,9 @@ fn search(random: &mut Random) -> Value {
     body
 }
 
-/// Loads the seeded corpus in three refreshes into a fresh index and returns one line per generated search.
-async fn run(prefix: &str, seed: u64) -> Vec<String> {
+/// Loads the seeded corpus in three refreshes into a fresh index and returns each generated search body with what
+/// its response shows: the `aggregations`, or the error type.
+async fn run(prefix: &str, seed: u64) -> Vec<(Value, Value)> {
     let mut random = Random(seed);
     let mut t = Transcript::create(prefix, &mapping()).await;
     for part in 0..3 {
@@ -177,7 +183,7 @@ async fn run(prefix: &str, seed: u64) -> Vec<String> {
         }
         t.setup("POST", "/{index}/_bulk?refresh=true", &bulk).await;
     }
-    let mut lines = Vec::new();
+    let mut results = Vec::new();
     for _ in 0..40 {
         let body = search(&mut random);
         let response = t
@@ -185,19 +191,81 @@ async fn run(prefix: &str, seed: u64) -> Vec<String> {
             .await;
         let shown = response
             .get("aggregations")
-            .unwrap_or(&response["error"]["type"]);
-        lines.push(format!("{body} => {shown}"));
+            .unwrap_or(&response["error"]["type"])
+            .clone();
+        results.push((body, shown));
     }
     t.finish().await;
-    lines
+    results
+}
+
+/// One snapshot line per search: its body and what its response shows.
+fn lines(results: &[(Value, Value)]) -> Vec<String> {
+    results
+        .iter()
+        .map(|(body, shown)| format!("{body} => {shown}"))
+        .collect()
 }
 
 #[tokio::test]
 async fn generated_aggregations_match_opensearch() {
-    assert_json_snapshot!(run("gen-aggs", 0x5eed_0011).await);
+    assert_json_snapshot!(lines(&run("gen-aggs", 0x5eed_0011).await));
 }
 
 #[tokio::test]
 async fn more_generated_aggregations_match_opensearch() {
-    assert_json_snapshot!(run("gen-aggs-more", 0x5eed_0012).await);
+    assert_json_snapshot!(lines(&run("gen-aggs-more", 0x5eed_0012).await));
+}
+
+/// The searches of `generated_aggregations_match_opensearch`, with the values that OpenSearch's concurrent segment
+/// search makes approximate left out, so the snapshot holds whether OpenSearch searches a shard in one slice or
+/// several. CI runs it against a second OpenSearch with `search.concurrent.max_slice_count: 4` as well. Edgewit
+/// counts exactly, so it matches both.
+#[tokio::test]
+async fn generated_aggregations_agree_with_concurrent_search() {
+    let mut results = run("gen-aggs-sliced", 0x5eed_0011).await;
+    for (body, shown) in &mut results {
+        without_slice_estimates(&body["aggs"], shown);
+    }
+    assert_json_snapshot!(lines(&results));
+}
+
+/// What a value left out reads as instead.
+const LEFT_OUT: &str = "[approximate across slices]";
+
+/// Leaves out of `shown`, the response's aggregations, the values each aggregation in `aggs` estimates when a shard
+/// is searched in several slices and the slices' results are merged:
+///
+/// - **`terms` on `n`**, the whole aggregation. Each slice returns only its top `shard_size` terms (`size * 1.5 +
+///   10`), and `n` has about 240 values, more than any slice returns: a term missing from one slice's top loses that
+///   slice's documents from its count, from `sum_other_doc_count`, from `doc_count_error_upper_bound` and from every
+///   aggregation under it, and can drop out of the buckets. `k`, `tags` and `st` have at most 9 values, fewer than
+///   the smallest `shard_size` (11), so every slice returns all of them and their counts stay exact.
+/// - **`percentiles` values.** Each slice builds its own t-digest and the merged digest's estimates differ from one
+///   digest over all documents. The percent keys stay.
+///
+/// Everything else (histograms, ranges, counts, sums, minimums, maximums, `value_count`, `cardinality` below its
+/// 3000 precision threshold) merges exactly.
+fn without_slice_estimates(aggs: &Value, shown: &mut Value) {
+    let (Some(aggs), Some(shown)) = (aggs.as_object(), shown.as_object_mut()) else {
+        return;
+    };
+    for (name, agg) in aggs {
+        let Some(result) = shown.get_mut(name) else {
+            continue;
+        };
+        if agg["terms"]["field"] == "n" {
+            *result = LEFT_OUT.into();
+        } else if agg.get("percentiles").is_some() {
+            if let Some(values) = result.get_mut("values").and_then(Value::as_object_mut) {
+                values
+                    .values_mut()
+                    .for_each(|value| *value = LEFT_OUT.into());
+            }
+        } else if let Some(buckets) = result.get_mut("buckets").and_then(Value::as_array_mut) {
+            for bucket in buckets {
+                without_slice_estimates(&agg["aggs"], bucket);
+            }
+        }
+    }
 }

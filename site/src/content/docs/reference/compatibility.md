@@ -72,6 +72,19 @@ formats `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `
 Bucket: `terms`, `histogram`, `date_histogram`, `range`. Metric: `avg`, `min`, `max`, `sum`, `stats`,
 `value_count`, `percentiles`, `cardinality`, `top_hits`. Buckets can hold sub-aggregations.
 
+## Exact counts
+
+OpenSearch estimates some aggregations to save memory across shards and search slices: each shard (and, with
+concurrent segment search, each slice of a shard) returns only its top `shard_size` terms, so a `terms` bucket can
+miss documents and reports `doc_count_error_upper_bound`, and `cardinality` switches to an estimate past 3000
+distinct values. How many slices a search uses depends on the machine's CPU cores, so the same search can return
+different counts on different machines.
+
+Edgewit counts exactly instead. `terms` buckets count every matching document on every shard, so
+`doc_count_error_upper_bound` is always 0, and `cardinality` counts every distinct value. Its answers do not depend
+on shards, slices or the machine. On data small enough for OpenSearch to be exact too, the answers are the same,
+and CI checks that against OpenSearch.
+
 ## Documented differences
 
 Each of these is a deliberate choice, and each answers with OpenSearch's own error shape when it refuses something.

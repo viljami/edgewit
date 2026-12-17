@@ -189,6 +189,20 @@ jobs:
         options: >-
           --health-cmd "curl -fs http://localhost:9200/_cluster/health"
           --health-interval 5s --health-timeout 5s --health-retries 40
+      # The same OpenSearch searching each shard in four slices, as it does by default on an 8-core machine, for the
+      # tests that check Edgewit against concurrent search with only its approximate values left out.
+      opensearch_sliced:
+        image: opensearchproject/opensearch:3.10.1
+        env:
+          discovery.type: single-node
+          search.concurrent.max_slice_count: 4
+          DISABLE_SECURITY_PLUGIN: "true"
+          DISABLE_INSTALL_DEMO_CONFIG: "true"
+          OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+        ports: ["9202:9200"]
+        options: >-
+          --health-cmd "curl -fs http://localhost:9200/_cluster/health"
+          --health-interval 5s --health-timeout 5s --health-retries 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions-rust-lang/setup-rust-toolchain@v1
@@ -205,6 +219,10 @@ jobs:
         env:
           EDGEWIT_URL: http://localhost:9200
         run: cargo test -p edgewit-e2e --test compat --locked
+      - name: Concurrent-search compat tests against OpenSearch with four slices per shard
+        env:
+          EDGEWIT_URL: http://localhost:9202
+        run: cargo test -p edgewit-e2e --test compat --locked -- agree_with_concurrent_search
 
   image:
     needs: changes

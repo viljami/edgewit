@@ -24,6 +24,9 @@ and queries keep working; what you run underneath gets a lot smaller.
 
 - **The OpenSearch API you use most**, tested against a real OpenSearch 3.10.1 on amd64 and arm64. The full lists are
   below.
+- **Exact counts:** `terms` bucket counts and `cardinality` are exact on any number of shards. OpenSearch
+  estimates them, and with concurrent segment search its counts can even differ between machines with different
+  CPU counts. Edgewit gives the same exact answer everywhere.
 - **Durability first:** a write is acknowledged only after it is fsync'd to a write-ahead log, and a crash test
   `kill -9`s the server over and over in CI to prove nothing acknowledged is lost.
 - **Small operations:** one TOML file or environment variables (the OpenSearch Docker image's variables work too),

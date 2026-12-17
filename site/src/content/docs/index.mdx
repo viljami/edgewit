@@ -29,6 +29,10 @@ import { summary, fmt, int } from '../../components/bench';
 		One binary on amd64 and arm64. About {int(summary.edgewitRss)} MiB resident with {int(summary.docs)} log
 		documents loaded, where OpenSearch used {int(summary.opensearchRss)} MiB.
 	</Card>
+	<Card title="Exact counts" icon="list-format">
+		`terms` bucket counts and `cardinality` are exact on any number of shards, where OpenSearch estimates them.
+		The same answer every time, on every machine.
+	</Card>
 	<Card title="Durable" icon="approve-check">
 		An acknowledged write is in an fsync'd write-ahead log first. It survives `kill -9` and power loss, and CI
 		proves it with a crash test.
