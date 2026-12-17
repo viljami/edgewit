@@ -5,6 +5,7 @@
 //! serialized and each takes the next `_seq_no`. It is acknowledged only after its WAL record is fsynced (D1).
 
 pub mod counters;
+pub mod replica;
 
 use std::{
     collections::HashMap,
@@ -83,6 +84,10 @@ pub struct Shard {
     /// The shard's number in its index, from 0 (ADR 0019).
     number: u32,
     dir: PathBuf,
+    /// In a cluster, where the writes go besides this copy (ADR 0022).
+    replication: Option<replica::Replication>,
+    /// Held from a replicated write to its last replica, so the replicas get the writes in `_seq_no` order.
+    order: Mutex<()>,
 }
 
 #[derive(Debug)]
@@ -144,6 +149,8 @@ impl Shard {
             counters: counters::Counters::default(),
             number: 0,
             dir: dir.to_path_buf(),
+            replication: None,
+            order: Mutex::new(()),
         })
     }
 
@@ -195,12 +202,34 @@ impl Shard {
     /// changes nothing and the others go on.
     pub fn write_batch(&self, ops: Vec<(String, Decide<'_>)>) -> Vec<Result<Written, IndexError>> {
         let started = Instant::now();
-        let results = self.write_locked(ops);
+        let results = match &self.replication {
+            Some(replication) => self.exclusive(|| {
+                let (mut results, records) = self.write_locked(ops);
+                if !records.is_empty()
+                    && let Err(err) =
+                        replication
+                            .to
+                            .replicate(&replication.uuid, self.number, &records)
+                {
+                    for result in &mut results {
+                        if matches!(result, Ok(written) if written.outcome != Outcome::Noop) {
+                            *result = Err(err.clone());
+                        }
+                    }
+                }
+                results
+            }),
+            None => self.write_locked(ops).0,
+        };
         self.counters.writes(&results, started.elapsed());
         results
     }
 
-    fn write_locked(&self, ops: Vec<(String, Decide<'_>)>) -> Vec<Result<Written, IndexError>> {
+    /// Writes `ops` under the shard lock; returns the results and the WAL records written.
+    fn write_locked(
+        &self,
+        ops: Vec<(String, Decide<'_>)>,
+    ) -> (Vec<Result<Written, IndexError>>, Vec<Record>) {
         let mut inner = self.lock();
         let mut batch = Batch::default();
         let mut results = Vec::with_capacity(ops.len());
@@ -208,17 +237,18 @@ impl Shard {
             results.push(inner.plan(&mut batch, id, decide));
         }
         if batch.records.is_empty() {
-            return results;
+            return (results, Vec::new());
         }
         if let Err(err) = inner.wal.append(&batch.records) {
             let failed = IndexError::from(err);
-            return results
+            let results = results
                 .into_iter()
                 .map(|result| match result {
                     Ok(written) if written.outcome != Outcome::Noop => Err(failed.clone()),
                     other => other,
                 })
                 .collect();
+            return (results, Vec::new());
         }
         inner.next_seq_no += batch.records.len() as u64;
         for record in &batch.records {
@@ -232,7 +262,7 @@ impl Shard {
                 }
             }
         }
-        results
+        (results, batch.records)
     }
 
     /// Makes every write so far visible to search: a tantivy commit, after which the WAL it covers is deleted (D5).

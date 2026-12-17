@@ -7,7 +7,7 @@ use axum::Router;
 use edgewit_core::engine::Engine;
 use tokio::net::TcpListener;
 
-use super::{Cluster, discovery, route, sync, transport};
+use super::{Cluster, discovery, jobs, replication, route, sync, transport};
 use crate::{auth::Guard, config::Config, node::Node};
 
 /// A started cluster node.
@@ -54,11 +54,18 @@ pub async fn launch(
             )
         })?;
     let transport_addr = listener.local_addr()?;
+    let tls =
+        crate::tls::transport::from_config(&config.transport.tls).map_err(io::Error::other)?;
+    let (acceptor, client_tls) = match tls {
+        Some(tls) => (Some(tls.acceptor), Some(tls.client)),
+        None => (None, None),
+    };
     let cluster = Cluster::start(
         config,
         &node,
         transport_addr,
         guard.and_then(Guard::authorization),
+        client_tls,
     )
     .await?;
     // Before any request: a node opens only the shards the cluster gave it.
@@ -74,17 +81,36 @@ pub async fn launch(
         node: Arc::clone(&node),
         inner,
     });
+    engine.set_peers(Arc::new(jobs::Gateway {
+        context: Arc::clone(&context),
+    }));
+    tokio::spawn(jobs::run(
+        Arc::clone(&context),
+        std::time::Duration::from_secs(config.ism.job_interval_secs),
+    ));
     let transport_app = transport::router(Arc::clone(&context));
     let transport_app = match transport_guard {
         Some(guard) => crate::auth::protect(transport_app, guard),
         None => transport_app,
     };
-    tokio::spawn(crate::serve(
-        listener,
-        transport_app,
-        std::future::pending(),
-    ));
+    match acceptor {
+        Some(acceptor) => tokio::spawn(crate::serve_tls(
+            listener,
+            transport_app,
+            acceptor,
+            std::future::pending(),
+        )),
+        None => tokio::spawn(crate::serve(
+            listener,
+            transport_app,
+            std::future::pending(),
+        )),
+    };
     tokio::spawn(discovery::run(Arc::clone(&cluster)));
+    engine.set_replicator(Arc::new(replication::Replicas {
+        cluster: Arc::clone(&cluster),
+    }));
+    tokio::spawn(replication::run(Arc::clone(&cluster), Arc::clone(&engine)));
     tokio::spawn(sync::run(Arc::clone(&cluster), engine, node));
     tracing::info!(
         "node [{}] in cluster [{}]: transport on {transport_addr}, published as {}",

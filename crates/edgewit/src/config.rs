@@ -35,6 +35,9 @@ const KEYS: &[&str] = &[
     "transport.port",
     "transport.host",
     "transport.publish_host",
+    "transport.tls.cert_file",
+    "transport.tls.key_file",
+    "transport.tls.ca_file",
 ];
 
 /// tantivy's minimum writer memory budget.
@@ -269,7 +272,9 @@ pub fn load(
             "is not supported in a cluster yet: create the indices through the API",
         ));
     }
-    if let Some((key, reason)) = cluster::check(&config.cluster, &config.node, &config.discovery) {
+    if let Some((key, reason)) = cluster::check(&config.cluster, &config.node, &config.discovery)
+        .or_else(|| config.transport.tls.check())
+    {
         return Err(invalid(&table, &sources, key, reason));
     }
     Ok(config)

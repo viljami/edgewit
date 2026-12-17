@@ -153,7 +153,7 @@ fn split(context: &Context, body: &[u8], default_index: Option<&str>) -> Option<
             let number = edgewit_core::routing::shard_of(&id, meta.settings.number_of_shards);
             match state.shard(&meta.uuid, number) {
                 ShardState::Started(member) => Some(member.clone()),
-                ShardState::Unassigned => None,
+                ShardState::Unassigned | ShardState::Initializing(_) => None,
             }
         });
         let mut lines_out = serde_json::to_vec(&action).ok()?;

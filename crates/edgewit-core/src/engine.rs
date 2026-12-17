@@ -38,8 +38,13 @@ pub struct Engine {
     rollups: Jobs,
     templates: crate::template::Templates,
     ism: crate::ism::store::Store,
-    /// In a cluster, the shards allocated to this node (ADR 0022); `None` on a single node, which holds them all.
+    /// In a cluster, the primaries allocated to this node (ADR 0022); `None` on a single node, which holds them all.
     local: RwLock<Option<std::collections::HashSet<(String, u32)>>>,
+    /// In a cluster, the replicas allocated to this node: open for the primary's writes only.
+    replicas: RwLock<std::collections::HashSet<(String, u32)>>,
+    /// In a cluster, where the primaries on this node send their writes.
+    replicator: RwLock<Option<Arc<dyn crate::shard::replica::Replicator>>>,
+    peers: RwLock<Option<Arc<dyn peers::Peers>>>,
 }
 
 impl Engine {
@@ -57,6 +62,9 @@ impl Engine {
             templates: crate::template::Templates::new(data_dir),
             ism: crate::ism::store::Store::new(data_dir),
             local: RwLock::new(None),
+            replicas: RwLock::new(std::collections::HashSet::new()),
+            replicator: RwLock::new(None),
+            peers: RwLock::new(None),
         }
     }
 
@@ -94,12 +102,12 @@ impl Engine {
         }
         for meta in &known {
             for number in 0..meta.settings.number_of_shards {
-                if !self.is_local(&meta.uuid, number)
+                if !(self.is_local(&meta.uuid, number) || self.is_replica(&meta.uuid, number))
                     || !wal::has_records(&self.shard_dir(meta, number).join(WAL_DIR))?
                 {
                     continue;
                 }
-                self.open_shard(meta, number).map_err(|err| {
+                self.open_copy(meta, number).map_err(|err| {
                     io::Error::other(format!(
                         "index [{}] shard [{number}]: {}",
                         meta.name, err.reason
@@ -316,10 +324,11 @@ impl Engine {
                 continue;
             };
             let cutoff = now_ms.saturating_sub(i64::from(days) * DAY_MS);
-            let local =
-                (0..meta.settings.number_of_shards).filter(|n| self.is_local(&meta.uuid, *n));
+            // Replicas expire too: expiry takes no WAL record, so each copy sweeps its own documents.
+            let local = (0..meta.settings.number_of_shards)
+                .filter(|n| self.is_local(&meta.uuid, *n) || self.is_replica(&meta.uuid, *n));
             let result = local.into_iter().try_fold(0, |sum, number| {
-                self.open_shard(&meta, number)
+                self.open_copy(&meta, number)
                     .map_err(|err| io::Error::other(err.reason))
                     .and_then(|shard| shard.expire(meta.settings.timestamp_field(), cutoff))
                     .map(|n| sum + n)
@@ -371,6 +380,10 @@ impl Engine {
             .catalog
             .get(name)
             .ok_or_else(|| IndexError::not_found(name))?;
+        if let Some(peers) = self.peers() {
+            let (docs, bytes) = peers.stats(&meta)?;
+            return Ok((meta.creation_date, docs, bytes));
+        }
         let mut docs = 0;
         for number in 0..meta.settings.number_of_shards {
             docs += self.open_shard(&meta, number)?.searcher().num_docs();
@@ -431,66 +444,11 @@ impl Engine {
         }
         first_error.map_or(Ok(()), Err)
     }
-
-    /// Where shard `number` of `meta` keeps its files.
-    fn shard_dir(&self, meta: &IndexMeta, number: u32) -> PathBuf {
-        let index_dir = self.indices_dir.join(&meta.uuid);
-        if number == 0 {
-            index_dir
-        } else {
-            index_dir.join(SHARDS_DIR).join(number.to_string())
-        }
-    }
-
-    /// Shard `number` of `meta`, open, or opens (and so creates or recovers) it. A shard is opened only while the
-    /// catalog still names `meta`, so a concurrent delete cannot leave a directory behind.
-    fn open_shard(&self, meta: &IndexMeta, number: u32) -> Result<Arc<Shard>, IndexError> {
-        let key = (meta.uuid.clone(), number);
-        if let Some(shard) = self.read_shards().get(&key) {
-            shard.use_mappings(&meta.mappings);
-            return Ok(Arc::clone(shard));
-        }
-        let mut shards = self.write_shards();
-        if let Some(shard) = shards.get(&key) {
-            shard.use_mappings(&meta.mappings);
-            return Ok(Arc::clone(shard));
-        }
-        if self.is_deleted(meta) {
-            return Err(IndexError::not_found(&meta.name).for_documents());
-        }
-        self.check_local(meta, number)?;
-        let shard = Arc::new(
-            Shard::open(
-                &self.shard_dir(meta, number),
-                self.writer_memory,
-                &meta.mappings,
-            )?
-            .with_number(number),
-        );
-        shards.insert(key, Arc::clone(&shard));
-        Ok(shard)
-    }
-
-    /// How many shards are open.
-    #[cfg(test)]
-    fn open_shards(&self) -> usize {
-        self.read_shards().len()
-    }
-
-    fn read_shards(&self) -> std::sync::RwLockReadGuard<'_, HashMap<(String, u32), Arc<Shard>>> {
-        self.shards
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
-
-    fn write_shards(&self) -> std::sync::RwLockWriteGuard<'_, HashMap<(String, u32), Arc<Shard>>> {
-        self.shards
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
 }
 
 mod cluster;
+pub mod peers;
+mod shards;
 pub(crate) use cluster::dir_size;
 mod jobs;
 #[cfg(test)]

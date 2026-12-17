@@ -2,7 +2,7 @@
 //! target index, one per bucket of every dimension, holding the bucket's document count and metrics. Ids are derived
 //! from the bucket's keys, so running a window again replaces its documents instead of adding more.
 
-use std::time::Instant;
+use std::{sync::Arc, time::Instant};
 
 use serde_json::{Map, Value, json};
 
@@ -11,7 +11,7 @@ use crate::{
     bulk::{self, Action, Operation, Payload},
     catalog::IndexMeta,
     create_body::CreateBody,
-    engine::Engine,
+    engine::{Engine, peers::Peers},
     fields,
     mapping::FieldType,
     search::{self, request},
@@ -38,14 +38,17 @@ pub fn run(engine: &Engine, job: &Job, from: Option<i64>, now: i64) -> Result<Ou
     let (field, width) = job.date_histogram();
     let offset = bucket_offset(job);
     let floor = |t: i64| (t - offset).div_euclid(width) * width + offset;
-    let sources = engine
-        .targets(&job.source_index)
-        .ok()
-        .filter(|targets| !targets.is_empty())
+    let source = Source::of(engine, &job.source_index)
         .ok_or_else(|| format!("No indices found for [{}]", job.source_index))?;
-    ensure_target(engine, job, &sources[0].0)?;
-    let bounds = query(
-        &sources,
+    ensure_target(engine, job, &source.first)?;
+    if let Source {
+        peers: Some(peers), ..
+    } = &source
+    {
+        // The other nodes open the target's shards before its documents reach them.
+        peers.publish()?;
+    }
+    let bounds = source.query(
         &json!({"size": 0, "aggs": {"min": {"min": {"field": field}}, "max": {"max": {"field": field}}}}),
     )?;
     let (Some(min), Some(max)) = (
@@ -72,7 +75,7 @@ pub fn run(engine: &Engine, job: &Job, from: Option<i64>, now: i64) -> Result<Ou
     while window < end {
         let window_end = (window.saturating_add(page)).min(end);
         let searched = Instant::now();
-        let answer = query(&sources, &window_body(job, window, window_end))?;
+        let answer = source.query(&window_body(job, window, window_end))?;
         outcome.stats.search_time_in_millis += elapsed_ms(searched);
         let mut docs = Vec::new();
         buckets(
@@ -86,7 +89,14 @@ pub fn run(engine: &Engine, job: &Job, from: Option<i64>, now: i64) -> Result<Ou
         outcome.stats.pages_processed += 1;
         outcome.stats.documents_processed += docs.iter().map(|(_, count, _)| count).sum::<u64>();
         let indexed = Instant::now();
-        write(engine, job, docs, &mut outcome.stats)?;
+        match &source.peers {
+            Some(peers) if !docs.is_empty() => {
+                outcome.stats.rollups_indexed += docs.len() as u64;
+                let docs = docs.into_iter().map(|(id, _, doc)| (id, doc)).collect();
+                peers.index(&job.target_index, docs)?;
+            }
+            _ => write(engine, job, docs, &mut outcome.stats)?,
+        }
         outcome.stats.index_time_in_millis += elapsed_ms(indexed);
         window = window_end;
         outcome.next_window_start = Some(window);
@@ -120,13 +130,46 @@ fn number(value: &Value) -> Option<i64> {
         .or_else(|| value.as_f64().and_then(|n| format!("{n:.0}").parse().ok()))
 }
 
-/// Runs an aggregation-only search on `targets` and returns its `aggregations`.
-fn query(targets: &[search::Target], body: &Value) -> Result<Value, String> {
-    let bytes = body.to_string();
-    let node = request::body(bytes.as_bytes()).map_err(|err| err.reason)?;
-    let request = request::search(node.as_ref(), None, None).map_err(|err| err.reason)?;
-    let result = search::search(targets, &request).map_err(|err| err.reason)?;
-    Ok(Value::Object(result.aggregations.unwrap_or_default()))
+/// What a job reads: this node's shards of the source, or on a node of a cluster the source on every node.
+struct Source<'a> {
+    expr: &'a str,
+    /// The source's first index, whose mappings the target's follow.
+    first: IndexMeta,
+    targets: Vec<search::Target>,
+    peers: Option<Arc<dyn Peers>>,
+}
+
+impl<'a> Source<'a> {
+    /// `expr`'s indices; `None` when there are none.
+    fn of(engine: &Engine, expr: &'a str) -> Option<Self> {
+        let peers = engine.peers();
+        let (first, targets) = if peers.is_some() {
+            let mut names = engine.catalog().resolve(expr).ok()?;
+            names.sort();
+            (engine.catalog().get(names.first()?)?, Vec::new())
+        } else {
+            let targets = engine.targets(expr).ok()?;
+            (targets.first()?.0.clone(), targets)
+        };
+        Some(Self {
+            expr,
+            first,
+            targets,
+            peers,
+        })
+    }
+
+    /// Runs an aggregation-only search on the source and returns its `aggregations`.
+    fn query(&self, body: &Value) -> Result<Value, String> {
+        if let Some(peers) = &self.peers {
+            return peers.aggregate(self.expr, body).map(Value::Object);
+        }
+        let bytes = body.to_string();
+        let node = request::body(bytes.as_bytes()).map_err(|err| err.reason)?;
+        let request = request::search(node.as_ref(), None, None).map_err(|err| err.reason)?;
+        let result = search::search(&self.targets, &request).map_err(|err| err.reason)?;
+        Ok(Value::Object(result.aggregations.unwrap_or_default()))
+    }
 }
 
 /// The job's dimensions with the date histogram first, as the windows nest them: `k0`, `k1`, ….

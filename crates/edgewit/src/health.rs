@@ -119,22 +119,32 @@ impl Health {
     }
 
     /// The health of a cluster by OpenSearch's rules: red while a primary is unassigned (its node is gone), yellow
-    /// while a replica is (Edgewit assigns none yet, ADR 0022), green otherwise.
+    /// while a replica is unassigned or still being copied, green otherwise.
     #[must_use]
     pub fn of_cluster(state: &ClusterState) -> Self {
-        let (mut primaries, mut missing, mut replicas) = (0, 0, 0);
+        let (mut primaries, mut missing, mut active, mut initializing, mut unassigned) =
+            (0, 0, 0, 0, 0);
         for (uuid, index) in &state.metadata.indices {
             for number in 0..index.shards {
-                match state.shard(uuid, number) {
-                    ShardState::Started(_) => primaries += 1,
-                    ShardState::Unassigned => missing += 1,
+                if matches!(state.shard(uuid, number), ShardState::Started(_)) {
+                    primaries += 1;
+                } else {
+                    missing += 1;
                 }
+                let replicas = state.replicas(uuid, number);
+                for replica in &replicas {
+                    match replica {
+                        ShardState::Started(_) => active += 1,
+                        ShardState::Initializing(_) => initializing += 1,
+                        ShardState::Unassigned => unassigned += 1,
+                    }
+                }
+                unassigned += u64::from(index.replicas).saturating_sub(replicas.len() as u64);
             }
-            replicas += u64::from(index.shards) * u64::from(index.replicas);
         }
         let status = if missing > 0 {
             Status::Red
-        } else if replicas > 0 {
+        } else if initializing + unassigned > 0 {
             Status::Yellow
         } else {
             Status::Green
@@ -145,9 +155,9 @@ impl Health {
             nodes: live.len() as u64,
             data_nodes: live.iter().filter(|member| member.is_data()).count() as u64,
             primaries,
-            active: primaries,
-            initializing: 0,
-            unassigned: missing + replicas,
+            active: primaries + active,
+            initializing,
+            unassigned: missing + unassigned,
         }
     }
 

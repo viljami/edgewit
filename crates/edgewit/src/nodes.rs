@@ -170,7 +170,7 @@ pub(crate) fn selects(node: &Node, list: &str) -> bool {
 
 /// Whether a comma list of node ids, names and patterns selects `member` of a cluster: `_local` is the answering
 /// node, `_cluster_manager` the elected manager.
-fn selects_member(member: &Member, is_manager: bool, local: &str, list: &str) -> bool {
+pub(crate) fn selects_member(member: &Member, is_manager: bool, local: &str, list: &str) -> bool {
     list.split(',').any(|entry| match entry {
         "_all" => true,
         "_local" => member.id == local,

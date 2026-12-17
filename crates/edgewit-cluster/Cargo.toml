@@ -17,8 +17,11 @@ edgewit-core = { path = "../edgewit-core" }
 http-body-util = "0.1.5"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1.21", features = ["client-legacy", "http1", "tokio"] }
+# Transport TLS (ADR 0022): rustls with ring, as the HTTP API's HTTPS; no OpenSSL, no aws-lc.
+hyper-rustls = { version = "0.27.10", default-features = false, features = ["http1", "ring", "tls12"] }
 # Raft (ADR 0022): elections, the replicated log and membership. Tokio runtime and serde only; no clap.
 openraft = { version = "0.10.2", default-features = false, features = ["tokio-rt", "serde", "type-alias"] }
+rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 tokio = { version = "1", features = ["macros", "sync", "time"] }

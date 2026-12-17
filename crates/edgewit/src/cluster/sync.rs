@@ -17,7 +17,13 @@ use super::Cluster;
 use crate::node::Node;
 
 /// The files under `data_dir` that hold the cluster's metadata.
-pub const FILES: &[&str] = &["catalog.json", "templates.json", "cluster_settings.json"];
+pub const FILES: &[&str] = &[
+    "catalog.json",
+    "templates.json",
+    "cluster_settings.json",
+    "ism.json",
+    "rollups.json",
+];
 
 /// The metadata as it is on this node's disk.
 ///
@@ -110,7 +116,25 @@ pub fn apply(cluster: &Cluster, engine: &Engine, node: &Node, state: &ClusterSta
         engine.forget_indices(&deleted);
     }
     let local: HashSet<(String, u32)> = state.shards_of(&cluster.local.id).into_iter().collect();
+    engine.set_replica_shards(state.replicas_of(&cluster.local.id).into_iter().collect());
     engine.set_local_shards(Some(local));
+    // A copy the cluster moved elsewhere (a returning node whose primary another node took over) is stale here.
+    for meta in engine.catalog().list() {
+        for number in 0..meta.settings.number_of_shards {
+            let elsewhere = state.copies(&meta.uuid, number).is_some_and(|copies| {
+                copies
+                    .primary
+                    .as_ref()
+                    .is_some_and(|node| *node != cluster.local.id)
+            });
+            if elsewhere
+                && !engine.is_local(&meta.uuid, number)
+                && !engine.is_replica(&meta.uuid, number)
+            {
+                engine.drop_copy(&meta, number);
+            }
+        }
+    }
     cluster.mark_synced(state.version);
 }
 

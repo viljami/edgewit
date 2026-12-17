@@ -1,0 +1,175 @@
+//! ISM and rollups in a cluster (ADR 0022). Their API changes metadata, so it runs on the cluster manager, which
+//! publishes `ism.json` and `rollups.json` with the catalog. The manager alone runs the jobs: an ISM step changes
+//! the catalog as the API does and is published after the run; a rollup reads its source and writes its target
+//! over the whole cluster, through [`Gateway`].
+
+use std::{sync::Arc, time::Duration};
+
+use axum::{
+    body::{Body, to_bytes},
+    extract::Request,
+    http::{Method, header},
+    response::Response,
+};
+use edgewit_core::{catalog::IndexMeta, engine::peers::Peers, error::IndexError};
+use serde_json::{Map, Value, json};
+use tokio::time::Instant;
+
+use super::{
+    replication::block_on,
+    route::{Context, run_here},
+    shards, sync,
+};
+
+/// The cluster as the engine's jobs reach it, through this node's coordinating API.
+pub struct Gateway {
+    pub context: Arc<Context>,
+}
+
+impl std::fmt::Debug for Gateway {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Gateway").finish_non_exhaustive()
+    }
+}
+
+impl Peers for Gateway {
+    fn stats(&self, meta: &IndexMeta) -> Result<(u64, u64), IndexError> {
+        let context = &self.context;
+        let stats = block_on(shards::gather(
+            &context.cluster,
+            Arc::clone(&context.engine),
+        ))
+        .map_err(|_| std::io::Error::other("the shards' sizes cannot be read"))?;
+        let cluster = context.cluster.state();
+        let (mut docs, mut bytes) = (0, 0);
+        for number in 0..meta.settings.number_of_shards {
+            let primary = cluster
+                .copies(&meta.uuid, number)
+                .and_then(|copies| copies.primary.clone());
+            let Some(node) = primary else {
+                return Err(IndexError::shard_unavailable(&meta.name, number));
+            };
+            let Some((shard_docs, shard_bytes)) = stats.get(&(meta.uuid.clone(), number, node))
+            else {
+                return Err(IndexError::shard_unavailable(&meta.name, number));
+            };
+            docs += shard_docs;
+            bytes += shard_bytes;
+        }
+        Ok((docs, bytes))
+    }
+
+    fn aggregate(&self, expr: &str, body: &Value) -> Result<Map<String, Value>, String> {
+        let request = request(&format!("/{expr}/_search"), body.to_string());
+        let answer = block_on(answer(run_here(&self.context, request)))?;
+        Ok(answer
+            .get("aggregations")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default())
+    }
+
+    fn index(&self, index: &str, docs: Vec<(String, Value)>) -> Result<(), String> {
+        let mut lines = String::new();
+        for (id, doc) in docs {
+            lines.push_str(&json!({"index": {"_index": index, "_id": id}}).to_string());
+            lines.push('\n');
+            lines.push_str(&doc.to_string());
+            lines.push('\n');
+        }
+        let request = request("/_bulk?refresh=true", lines);
+        let answer = block_on(answer(super::bulk::run(&self.context, request)))?;
+        let failure = answer
+            .get("items")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .find_map(|item| item.get("index")?.get("error")?.get("reason")?.as_str());
+        match failure {
+            Some(reason) => Err(format!("indexing into [{index}] failed: {reason}")),
+            None => Ok(()),
+        }
+    }
+
+    fn publish(&self) -> Result<(), String> {
+        let context = &self.context;
+        block_on(sync::publish(
+            &context.cluster,
+            &context.engine,
+            &context.node,
+        ))
+        .map(|_| ())
+    }
+}
+
+fn request(uri: &str, body: String) -> Request {
+    let mut request = Request::new(Body::from(body));
+    *request.method_mut() = Method::POST;
+    *request.uri_mut() = uri.parse().unwrap_or_default();
+    request.headers_mut().insert(
+        header::CONTENT_TYPE,
+        header::HeaderValue::from_static("application/json"),
+    );
+    request
+}
+
+/// The JSON object a response holds, or its error's reason.
+async fn answer(response: impl Future<Output = Response>) -> Result<Map<String, Value>, String> {
+    let response = response.await;
+    let ok = response.status().is_success();
+    let bytes = to_bytes(response.into_body(), usize::MAX)
+        .await
+        .map_err(|err| err.to_string())?;
+    let Ok(Value::Object(object)) = serde_json::from_slice::<Value>(&bytes) else {
+        return Err(String::from_utf8_lossy(&bytes).into_owned());
+    };
+    if ok {
+        return Ok(object);
+    }
+    Err(object
+        .get("error")
+        .and_then(|error| error.get("reason"))
+        .and_then(Value::as_str)
+        .map_or_else(|| Value::Object(object.clone()).to_string(), str::to_owned))
+}
+
+/// Runs the due rollup jobs every second and ISM every `ism_every`, while this node is the cluster manager, and
+/// publishes what they changed.
+pub async fn run(context: Arc<Context>, ism_every: Duration) {
+    let mut tick = tokio::time::interval(Duration::from_secs(1));
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut ism_due = Instant::now() + ism_every;
+    loop {
+        tick.tick().await;
+        if !context.cluster.is_leader() {
+            continue;
+        }
+        let ism = Instant::now() >= ism_due;
+        if ism {
+            ism_due = Instant::now() + ism_every;
+        }
+        let _metadata = context.cluster.lock_metadata().await;
+        let engine = Arc::clone(&context.engine);
+        let now_ms = edgewit_core::search::now();
+        let ran = tokio::task::spawn_blocking(move || {
+            engine.run_rollups(now_ms);
+            if ism {
+                edgewit_core::ism::run::run_all(&engine, now_ms)
+            } else {
+                Vec::new()
+            }
+        })
+        .await;
+        match ran {
+            Ok(failures) => {
+                for failure in failures {
+                    tracing::warn!("ISM: {failure}");
+                }
+            }
+            Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
+        }
+        if let Err(reason) = sync::publish(&context.cluster, &context.engine, &context.node).await {
+            tracing::warn!("publishing what ISM and rollups changed failed: {reason}");
+        }
+    }
+}

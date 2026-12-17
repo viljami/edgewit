@@ -1,0 +1,242 @@
+//! Opening shards: a node's primaries for any request, and in a cluster its replicas for the primary's writes only
+//! (ADR 0022).
+
+use std::{
+    collections::{HashMap, HashSet},
+    fs, io,
+    path::PathBuf,
+    sync::Arc,
+};
+
+use super::{Engine, SHARDS_DIR};
+use crate::{
+    catalog::IndexMeta,
+    error::IndexError,
+    shard::{
+        Shard,
+        replica::{Replication, Replicator},
+    },
+    wal::Record,
+};
+
+impl Engine {
+    /// Where shard `number` of `meta` keeps its files.
+    pub(super) fn shard_dir(&self, meta: &IndexMeta, number: u32) -> PathBuf {
+        let index_dir = self.indices_dir.join(&meta.uuid);
+        if number == 0 {
+            index_dir
+        } else {
+            index_dir.join(SHARDS_DIR).join(number.to_string())
+        }
+    }
+
+    /// Shard `number` of `meta` for a request: only a primary of this node in a cluster. Opens (and so creates or
+    /// recovers) it when needed.
+    pub(super) fn open_shard(
+        &self,
+        meta: &IndexMeta,
+        number: u32,
+    ) -> Result<Arc<Shard>, IndexError> {
+        self.check_local(meta, number)?;
+        self.open_copy(meta, number)
+    }
+
+    /// Shard `number` of `meta`, open, or opens it. A shard is opened only while the catalog still names `meta`, so a
+    /// concurrent delete cannot leave a directory behind.
+    pub(super) fn open_copy(
+        &self,
+        meta: &IndexMeta,
+        number: u32,
+    ) -> Result<Arc<Shard>, IndexError> {
+        let key = (meta.uuid.clone(), number);
+        if let Some(shard) = self.read_shards().get(&key) {
+            shard.use_mappings(&meta.mappings);
+            return Ok(Arc::clone(shard));
+        }
+        let mut shards = self.write_shards();
+        if let Some(shard) = shards.get(&key) {
+            shard.use_mappings(&meta.mappings);
+            return Ok(Arc::clone(shard));
+        }
+        if self.is_deleted(meta) {
+            return Err(IndexError::not_found(&meta.name).for_documents());
+        }
+        let replication = self.read_replicator().clone().map(|to| Replication {
+            uuid: meta.uuid.clone(),
+            to,
+        });
+        let shard = Arc::new(
+            Shard::open(
+                &self.shard_dir(meta, number),
+                self.writer_memory,
+                &meta.mappings,
+            )?
+            .with_number(number)
+            .with_replication(replication),
+        );
+        shards.insert(key, Arc::clone(&shard));
+        Ok(shard)
+    }
+
+    /// Makes `replicator` receive the writes of every shard opened from now on.
+    pub fn set_replicator(&self, replicator: Arc<dyn Replicator>) {
+        *self
+            .replicator
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(replicator);
+    }
+
+    /// Makes `shards` (index uuid and shard number) the replicas this node holds.
+    pub fn set_replica_shards(&self, shards: HashSet<(String, u32)>) {
+        *self
+            .replicas
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = shards;
+    }
+
+    /// Whether this node holds a replica of shard `number` of index `uuid`.
+    #[must_use]
+    pub fn is_replica(&self, uuid: &str, number: u32) -> bool {
+        self.replicas
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(&(uuid.to_owned(), number))
+    }
+
+    /// Shard `number` of the index with `uuid`, when this node holds a copy of it, primary or replica.
+    fn copy_of(&self, uuid: &str, number: u32) -> Result<(IndexMeta, Arc<Shard>), IndexError> {
+        let meta = self
+            .catalog
+            .list()
+            .into_iter()
+            .find(|meta| meta.uuid == uuid)
+            .ok_or_else(|| IndexError::not_found(uuid))?;
+        if !self.is_replica(uuid, number) && !self.is_local(uuid, number) {
+            return Err(IndexError::shard_unavailable(&meta.name, number));
+        }
+        let shard = self.open_copy(&meta, number)?;
+        Ok((meta, shard))
+    }
+
+    /// Applies records a primary sent to this node's copy of shard `number` of index `uuid`. Returns the copy's next
+    /// `_seq_no`.
+    ///
+    /// # Errors
+    ///
+    /// No such copy here, or the WAL or tantivy fails.
+    pub fn apply_replicated(
+        &self,
+        uuid: &str,
+        number: u32,
+        records: &[Record],
+    ) -> Result<u64, IndexError> {
+        let (_, shard) = self.copy_of(uuid, number)?;
+        Ok(shard.apply_replicated(records)?)
+    }
+
+    /// Every document of this node's primary of shard `number` of index `uuid`, and its next `_seq_no`, while no
+    /// write reaches it; `send` gets them and runs before writes go on, so it can bring a replica up to date.
+    ///
+    /// # Errors
+    ///
+    /// No such primary here, the snapshot fails, or `send` fails.
+    pub fn with_snapshot<T>(
+        &self,
+        uuid: &str,
+        number: u32,
+        send: impl FnOnce(&[Record], u64) -> Result<T, IndexError>,
+    ) -> Result<T, IndexError> {
+        let (meta, shard) = self.copy_of(uuid, number)?;
+        self.check_local(&meta, number)?;
+        shard.exclusive(|| {
+            let (records, next_seq_no) = shard.snapshot()?;
+            send(&records, next_seq_no)
+        })
+    }
+
+    /// Replaces this node's copy of shard `number` of index `uuid` with a primary's snapshot.
+    ///
+    /// # Errors
+    ///
+    /// No such copy here, or the files cannot be removed or written.
+    pub fn restore_replica(
+        &self,
+        uuid: &str,
+        number: u32,
+        records: &[Record],
+        next_seq_no: u64,
+    ) -> Result<(), IndexError> {
+        let (meta, _) = self.copy_of(uuid, number)?;
+        self.write_shards().remove(&(uuid.to_owned(), number));
+        let dir = self.shard_dir(&meta, number);
+        for part in ["tantivy", crate::shard::WAL_DIR] {
+            match fs::remove_dir_all(dir.join(part)) {
+                Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err.into()),
+                _ => {}
+            }
+        }
+        let shard = self.open_copy(&meta, number)?;
+        shard.restore(records, next_seq_no)?;
+        Ok(())
+    }
+
+    /// Removes this node's files of shard `number` of `meta`, which the cluster gave to other nodes: closes the copy and
+    /// deletes its tantivy index and WAL. Does nothing when there are none.
+    pub fn drop_copy(&self, meta: &IndexMeta, number: u32) {
+        self.write_shards().remove(&(meta.uuid.clone(), number));
+        let dir = self.shard_dir(meta, number);
+        for part in ["tantivy", crate::shard::WAL_DIR] {
+            if let Err(err) = fs::remove_dir_all(dir.join(part))
+                && err.kind() != io::ErrorKind::NotFound
+            {
+                tracing::warn!("cannot remove {}: {err}", dir.join(part).display());
+            }
+        }
+    }
+
+    /// Every copy this node holds, primaries and replicas, opened.
+    ///
+    /// # Errors
+    ///
+    /// A copy cannot be opened.
+    pub fn local_copies(&self) -> Result<Vec<(IndexMeta, Arc<Shard>)>, IndexError> {
+        let mut copies = Vec::new();
+        for meta in self.catalog.list() {
+            for number in 0..meta.settings.number_of_shards {
+                if self.is_local(&meta.uuid, number) || self.is_replica(&meta.uuid, number) {
+                    let shard = self.open_copy(&meta, number)?;
+                    copies.push((meta.clone(), shard));
+                }
+            }
+        }
+        Ok(copies)
+    }
+
+    /// How many shards are open.
+    #[cfg(test)]
+    pub(super) fn open_shards(&self) -> usize {
+        self.read_shards().len()
+    }
+
+    pub(super) fn read_shards(
+        &self,
+    ) -> std::sync::RwLockReadGuard<'_, HashMap<(String, u32), Arc<Shard>>> {
+        self.shards
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub(super) fn write_shards(
+        &self,
+    ) -> std::sync::RwLockWriteGuard<'_, HashMap<(String, u32), Arc<Shard>>> {
+        self.shards
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn read_replicator(&self) -> std::sync::RwLockReadGuard<'_, Option<Arc<dyn Replicator>>> {
+        self.replicator
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}

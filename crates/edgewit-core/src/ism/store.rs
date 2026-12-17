@@ -407,6 +407,11 @@ impl Store {
         Ok(out)
     }
 
+    /// Forgets what was read, so the next use reads `ism.json` again (a cluster manager published a new one).
+    pub fn reload(&self) {
+        *self.lock() = None;
+    }
+
     fn loaded<'a>(
         &self,
         guard: &'a mut MutexGuard<'_, Option<Registry>>,
