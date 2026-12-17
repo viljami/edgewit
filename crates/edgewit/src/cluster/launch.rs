@@ -1,0 +1,100 @@
+//! Starting a node in a cluster (ADR 0022): Raft, the transport listener, discovery and the sync of the local
+//! catalog, before the HTTP API is served.
+
+use std::{io, net::SocketAddr, sync::Arc};
+
+use axum::Router;
+use edgewit_core::engine::Engine;
+use tokio::net::TcpListener;
+
+use super::{Cluster, discovery, route, sync, transport};
+use crate::{auth::Guard, config::Config, node::Node};
+
+/// A started cluster node.
+pub struct Launched {
+    /// The HTTP API, coordinating over the cluster.
+    pub api: Router,
+    pub cluster: Arc<Cluster>,
+    /// Where the transport listens.
+    pub transport: SocketAddr,
+}
+
+/// Starts this node's part in the cluster: opens Raft, binds `transport.host:transport.port` and serves the
+/// transport (behind `transport_guard` when auth is enabled), brings the local catalog and shards to the last state
+/// this node applied, and starts discovery. Returns the API to serve. `guard` is the HTTP API's: its token also
+/// authenticates this node to the others.
+///
+/// # Errors
+///
+/// A node that holds indices but was never part of a cluster (its data would be dropped), cluster files that cannot
+/// be opened, or a transport address that cannot be bound.
+pub async fn launch(
+    config: &Config,
+    engine: Arc<Engine>,
+    node: Arc<Node>,
+    guard: Option<&Guard>,
+    transport_guard: Option<Guard>,
+) -> io::Result<Launched> {
+    if !super::has_cluster_files(&config.data_dir) && engine.catalog().count() > 0 {
+        return Err(io::Error::other(
+            "data_dir holds indices of a single node; a node joins a cluster with an empty data_dir \
+             (moving a single node's indices into a cluster is not supported yet)",
+        ));
+    }
+    let host = config.transport.host.unwrap_or_else(|| config.bind.ip());
+    let listener = TcpListener::bind((host, config.transport.port))
+        .await
+        .map_err(|err| {
+            io::Error::new(
+                err.kind(),
+                format!(
+                    "cannot bind transport {host}:{}: {err}",
+                    config.transport.port
+                ),
+            )
+        })?;
+    let transport_addr = listener.local_addr()?;
+    let cluster = Cluster::start(
+        config,
+        &node,
+        transport_addr,
+        guard.and_then(Guard::authorization),
+    )
+    .await?;
+    // Before any request: a node opens only the shards the cluster gave it.
+    sync::apply(&cluster, &engine, &node, &cluster.state());
+    let inner = crate::app_in_cluster(
+        Arc::clone(&engine),
+        Arc::clone(&node),
+        Some(Arc::clone(&cluster)),
+    );
+    let context = Arc::new(route::Context {
+        cluster: Arc::clone(&cluster),
+        engine: Arc::clone(&engine),
+        node: Arc::clone(&node),
+        inner,
+    });
+    let transport_app = transport::router(Arc::clone(&context));
+    let transport_app = match transport_guard {
+        Some(guard) => crate::auth::protect(transport_app, guard),
+        None => transport_app,
+    };
+    tokio::spawn(crate::serve(
+        listener,
+        transport_app,
+        std::future::pending(),
+    ));
+    tokio::spawn(discovery::run(Arc::clone(&cluster)));
+    tokio::spawn(sync::run(Arc::clone(&cluster), engine, node));
+    tracing::info!(
+        "node [{}] in cluster [{}]: transport on {transport_addr}, published as {}",
+        cluster.local.name,
+        cluster.name,
+        cluster.local.transport
+    );
+    Ok(Launched {
+        api: route::router(context),
+        cluster,
+        transport: transport_addr,
+    })
+}

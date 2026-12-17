@@ -12,6 +12,14 @@ pub struct AppState {
     pub engine: Arc<Engine>,
     /// The node's identity (ADR 0019).
     pub node: Arc<crate::node::Node>,
+    /// This node's part in a cluster (ADR 0022); `None` on a single node.
+    pub cluster: Option<Arc<crate::cluster::Cluster>>,
+}
+
+impl FromRef<AppState> for Option<Arc<crate::cluster::Cluster>> {
+    fn from_ref(state: &AppState) -> Self {
+        state.cluster.clone()
+    }
 }
 
 impl FromRef<AppState> for Arc<crate::node::Node> {

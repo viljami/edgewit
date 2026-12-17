@@ -134,7 +134,7 @@ impl Val {
 }
 
 /// A bucket key: ordered numerically, keywords by their bytes.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum Key {
     Long(i64),
     Double(f64),

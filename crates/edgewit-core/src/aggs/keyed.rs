@@ -16,13 +16,15 @@ pub const MAX_SLOTS: usize = 1 << 16;
 const UNKNOWN: u32 = u32::MAX;
 
 /// Buckets in the order they were created, found by key or, within a segment, by slot.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Keyed {
     index: BTreeMap<Key, u32>,
     buckets: Vec<Bucket>,
-    /// The segment `cache` holds slots of.
+    /// The segment `cache` holds slots of; a per-segment cache, so it never travels between nodes.
+    #[serde(skip)]
     segment: Option<SegmentOrdinal>,
     /// Each slot's bucket in `buckets`, or `UNKNOWN`.
+    #[serde(skip)]
     cache: Vec<u32>,
 }
 

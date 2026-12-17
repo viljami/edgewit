@@ -1,0 +1,207 @@
+//! A search split over the nodes of a cluster (ADR 0022). Each node runs the query phase on its own shards
+//! ([`shard_phase`]): every shard keeps its best `from + size` hits, already rendered, its count and best score, and
+//! its aggregation states. The coordinating node puts all shards' partials in the order a single node searches its
+//! shards (index name, then shard number) and reduces them as [`super::search`] does ([`reduce`]), so hits, totals
+//! and aggregations come out the same as if every shard were on one node.
+
+use std::collections::{BTreeMap, HashMap};
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tantivy::DocAddress;
+
+use super::{
+    Plan, SearchResult, Target,
+    collect::{Hit, best},
+    collect_target, now, render_hit,
+    request::SearchRequest,
+    sort::{Key, SortField, score_value},
+    sort_specs,
+};
+use crate::{
+    aggs::{self, Reduction, state::State},
+    catalog::IndexMeta,
+    error::IndexError,
+};
+
+/// One shard's part of a search.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ShardPartial {
+    pub index: String,
+    pub shard: u32,
+    pub total: u64,
+    pub max_score: Option<f32>,
+    pub hits: Vec<PartialHit>,
+    /// The aggregation states, when the request has aggregations.
+    pub aggs: Option<Vec<State>>,
+}
+
+/// A hit as its shard ranked and rendered it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PartialHit {
+    pub keys: Vec<Key>,
+    pub score: f32,
+    /// Its doc id across its shard, the last tie-breaker.
+    pub global: u64,
+    /// The hit as the response shows it, as JSON text.
+    pub rendered: String,
+}
+
+/// Whether `request` needs every searched shard on one node: `collapse` and `top_hits` search again per group.
+#[must_use]
+pub fn needs_one_node(request: &SearchRequest) -> bool {
+    request.collapse.is_some()
+        || request
+            .aggs
+            .as_deref()
+            .is_some_and(aggs::top_hits::has_top_hits)
+}
+
+/// The query phase of `request` on `targets`, this node's shards.
+///
+/// # Errors
+///
+/// Those of [`super::search`].
+pub fn shard_phase(
+    targets: &[Target],
+    request: &SearchRequest,
+) -> Result<Vec<ShardPartial>, IndexError> {
+    let now = now();
+    let window = request.from.saturating_add(request.size);
+    let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
+    let specs = sort_specs(first, request, window)?;
+    let keep = usize::try_from(window).unwrap_or(usize::MAX);
+    let field_sorted = !request.sort.is_empty() && !specs.iter().any(|spec| spec.field == "_score");
+    let scoring = !field_sorted || request.track_scores;
+    let engine_aggs = request.aggs.as_deref().map(aggs::top_hits::strip);
+    let peers: Vec<tantivy::Searcher> = if request.dfs {
+        targets.iter().map(|(_, shard)| shard.searcher()).collect()
+    } else {
+        Vec::new()
+    };
+    let mut partials = Vec::with_capacity(targets.len());
+    for (target, (meta, shard)) in targets.iter().enumerate() {
+        let fields = SortField::resolve(&specs, &meta.mappings, &meta.name, &meta.uuid)
+            .map_err(|err| err.on_shard(&meta.name))?;
+        let plan = Plan {
+            fields: &fields,
+            keep,
+            scoring,
+            now,
+            target,
+            peers: &peers,
+        };
+        let started = std::time::Instant::now();
+        let result = collect_target(meta, shard, request, engine_aggs.as_deref(), &plan);
+        shard.counters.query(started.elapsed());
+        let (collected, shard_aggs) = result.map_err(|err| err.on_shard(&meta.name))?;
+        let mut hits = collected.hits;
+        best(&fields, &mut hits, keep);
+        let hits = hits
+            .iter()
+            .map(|hit| {
+                let rendered = render_hit(targets, request, &fields, hit, field_sorted)?;
+                Ok(PartialHit {
+                    keys: hit.keys.clone(),
+                    score: hit.score,
+                    global: hit.global,
+                    rendered: rendered.to_string(),
+                })
+            })
+            .collect::<Result<Vec<_>, IndexError>>()?;
+        partials.push(ShardPartial {
+            index: meta.name.clone(),
+            shard: shard.number(),
+            total: collected.total,
+            max_score: collected.max_score,
+            hits,
+            aggs: shard_aggs.map(|(_, states)| states),
+        });
+    }
+    Ok(partials)
+}
+
+/// Reduces the partials of every searched shard into the search's result. `metas` holds each searched index by
+/// name, for its mappings.
+///
+/// # Errors
+///
+/// Those of [`super::search`] that only the whole search can find, such as a result window over 10 000.
+pub fn reduce(
+    mut partials: Vec<ShardPartial>,
+    metas: &BTreeMap<String, IndexMeta>,
+    request: &SearchRequest,
+) -> Result<SearchResult, IndexError> {
+    partials.sort_by(|a, b| a.index.cmp(&b.index).then(a.shard.cmp(&b.shard)));
+    let window = request.from.saturating_add(request.size);
+    let first = partials
+        .first()
+        .map_or("", |partial| partial.index.as_str());
+    let specs = sort_specs(first, request, window)?;
+    let keep = usize::try_from(window).unwrap_or(usize::MAX);
+    let field_sorted = !request.sort.is_empty() && !specs.iter().any(|spec| spec.field == "_score");
+    let scoring = !field_sorted || request.track_scores;
+    let engine_aggs = request.aggs.as_deref().map(aggs::top_hits::strip);
+    let mut aggregated = engine_aggs.as_deref().map(Reduction::new);
+    let mut fields = Vec::new();
+    let mut hits = Vec::new();
+    let mut rendered: HashMap<(usize, u64), String> = HashMap::new();
+    let (mut total, mut max_score) = (0, None);
+    for (target, partial) in partials.iter_mut().enumerate() {
+        let meta = metas
+            .get(&partial.index)
+            .ok_or_else(|| IndexError::not_found(&partial.index))?;
+        fields = SortField::resolve(&specs, &meta.mappings, &meta.name, &meta.uuid)
+            .map_err(|err| err.on_shard(&meta.name))?;
+        if let (Some(reduction), Some(states), Some(aggs)) =
+            (&mut aggregated, partial.aggs.take(), engine_aggs.as_deref())
+        {
+            reduction.add(aggs::plan::resolve(aggs, &meta.mappings)?, states);
+        }
+        total += partial.total;
+        max_score = match (max_score, partial.max_score) {
+            (Some(a), Some(b)) => Some(f32::max(a, b)),
+            (a, b) => a.or(b),
+        };
+        for hit in std::mem::take(&mut partial.hits) {
+            rendered.insert((target, hit.global), hit.rendered);
+            hits.push(Hit {
+                keys: hit.keys,
+                score: hit.score,
+                address: DocAddress::new(0, 0),
+                global: hit.global,
+                target,
+            });
+        }
+    }
+    best(&fields, &mut hits, keep);
+    let page = hits
+        .into_iter()
+        .skip(usize::try_from(request.from).unwrap_or(usize::MAX))
+        .map(|hit| {
+            let text = rendered
+                .remove(&(hit.target, hit.global))
+                .unwrap_or_default();
+            serde_json::from_str(&text).unwrap_or(Value::Null)
+        })
+        .collect();
+    let total = request.track_total_hits.map(|limit| {
+        if total > limit {
+            (limit, false)
+        } else {
+            (total, true)
+        }
+    });
+    let show_max = request.size > 0 && scoring;
+    Ok(SearchResult {
+        total,
+        max_score: if show_max {
+            max_score.map(score_value)
+        } else {
+            None
+        },
+        hits: page,
+        shards: partials.len(),
+        aggregations: aggregated.map(Reduction::finish),
+    })
+}

@@ -52,6 +52,8 @@ pub enum ErrorKind {
     InvalidIndexTemplateException,
     /// An ISM policy the index-management plugin refuses beyond parsing, such as a clashing `ism_template` (400).
     IndexManagementException,
+    /// A shard whose node is not live, in a cluster (503, ADR 0022).
+    UnavailableShardsException,
 }
 
 impl ErrorKind {
@@ -88,6 +90,7 @@ impl ErrorKind {
             Self::IndexTemplateMissingException => "index_template_missing_exception",
             Self::InvalidIndexTemplateException => "invalid_index_template_exception",
             Self::IndexManagementException => "index_management_exception",
+            Self::UnavailableShardsException => "unavailable_shards_exception",
         }
     }
 }
@@ -382,6 +385,18 @@ impl IndexError {
     #[must_use]
     pub fn position(&self) -> Option<Pos> {
         self.detail.as_ref().and_then(|detail| detail.position)
+    }
+
+    /// OpenSearch's `unavailable_shards_exception`: shard `number` of `index` has no live node (ADR 0022).
+    #[must_use]
+    pub fn shard_unavailable(index: &str, number: u32) -> Self {
+        Self {
+            index: Some(index.to_owned()),
+            ..Self::of_kind(
+                ErrorKind::UnavailableShardsException,
+                format!("[{index}][{number}] primary shard is not active"),
+            )
+        }
     }
 
     /// Document APIs while recovery runs (spec §3 D3), with OpenSearch's reason before its state is recovered.

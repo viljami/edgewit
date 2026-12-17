@@ -131,6 +131,24 @@ impl Store {
         })
     }
 
+    /// Reads the persistent settings again, after the cluster manager published a new file (ADR 0022). The transient
+    /// ones stay.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be read or parsed.
+    pub fn reload(&self) -> io::Result<()> {
+        let Some(dir) = &self.dir else {
+            return Ok(());
+        };
+        let persistent = Self::load(dir)?.values().persistent;
+        self.values
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .persistent = persistent;
+        Ok(())
+    }
+
     fn values(&self) -> Values {
         self.values
             .lock()

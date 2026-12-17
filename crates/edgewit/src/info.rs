@@ -41,15 +41,25 @@ const BUILD_DATE: &str = match option_env!("EDGEWIT_BUILD_DATE") {
 )]
 pub async fn root(
     State(node): State<Arc<Node>>,
+    State(cluster): State<Option<Arc<crate::cluster::Cluster>>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
+    // OpenSearch shows `_na_` until the elected cluster manager has published the cluster's uuid.
+    let uuid = cluster.map_or_else(
+        || node.cluster_uuid.clone(),
+        |cluster| {
+            Some(cluster.state().cluster_uuid.clone())
+                .filter(|uuid| !uuid.is_empty())
+                .unwrap_or_else(|| "_na_".to_owned())
+        },
+    );
     let body = json!({
         "name": node.name,
         "cluster_name": node.cluster_name,
-        "cluster_uuid": node.cluster_uuid,
+        "cluster_uuid": uuid,
         "version": {
             "distribution": "opensearch",
             "number": OPENSEARCH_VERSION,

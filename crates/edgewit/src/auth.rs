@@ -102,6 +102,16 @@ impl Guard {
         }
     }
 
+    /// The `Authorization` header that carries the token, for requests between the nodes of a cluster (ADR 0022).
+    /// It is marked sensitive, so it is never logged.
+    #[must_use]
+    pub fn authorization(&self) -> Option<HeaderValue> {
+        let mut value =
+            HeaderValue::from_bytes(&[b"Bearer ".as_slice(), &self.token].concat()).ok()?;
+        value.set_sensitive(true);
+        Some(value)
+    }
+
     fn is_token(&self, candidate: &[u8]) -> bool {
         self.token.ct_eq(candidate).into()
     }

@@ -32,6 +32,9 @@ const KEYS: &[&str] = &[
     "node.roles",
     "discovery.type",
     "discovery.seed_hosts",
+    "transport.port",
+    "transport.host",
+    "transport.publish_host",
 ];
 
 /// tantivy's minimum writer memory budget.
@@ -65,6 +68,8 @@ pub struct Config {
     pub node: cluster::Node,
     #[serde(default)]
     pub discovery: cluster::Discovery,
+    #[serde(default)]
+    pub transport: cluster::Transport,
 }
 
 /// `ism.*` (ADR 0016).
@@ -209,8 +214,8 @@ pub fn load(
     let sources = env::apply(&env, &mut table)?;
     // `toml::de::Error` keeps the key path private (only in its `Display`); `serde_path_to_error` exposes it so the
     // error can name the env var and value. Already in the tree through axum, so it adds no crate.
-    let config: Config =
-        serde_path_to_error::deserialize(Value::Table(table.clone())).map_err(|err| {
+    let mut config: Config = serde_path_to_error::deserialize(Value::Table(table.clone()))
+        .map_err(|err| {
             let key = err.path().to_string();
             invalid(&table, &sources, &key, err.inner())
         })?;
@@ -254,6 +259,15 @@ pub fn load(
             ));
         }
         _ => {}
+    }
+    config.discovery.settle(&config.cluster);
+    if config.discovery.is_cluster() && config.index_definitions_dir.is_some() {
+        return Err(invalid(
+            &table,
+            &sources,
+            "index_definitions_dir",
+            "is not supported in a cluster yet: create the indices through the API",
+        ));
     }
     if let Some((key, reason)) = cluster::check(&config.cluster, &config.node, &config.discovery) {
         return Err(invalid(&table, &sources, key, reason));

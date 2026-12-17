@@ -12,7 +12,7 @@ use axum::{
 use edgewit_core::{alias::Alias, engine::Engine, search};
 
 use super::{PARAMS, answer, epoch_and_time};
-use crate::{indices::blocking, params};
+use crate::{cluster::Cluster, indices::blocking, params};
 
 /// `_cat/count`'s columns.
 const COUNT: [&str; 3] = ["epoch", "timestamp", "count"];
@@ -39,10 +39,11 @@ const ALIASES: [&str; 6] = [
 )]
 pub async fn count_all(
     State(engine): State<Arc<Engine>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    count(engine, "_all".to_owned(), &uri, &query).await
+    count(engine, cluster, "_all".to_owned(), &uri, &query).await
 }
 
 /// Handles `GET /_cat/count/{index}`: the searchable documents of the indices an expression resolves to, through
@@ -59,26 +60,39 @@ pub async fn count_all(
 )]
 pub async fn count_some(
     State(engine): State<Arc<Engine>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    count(engine, index, &uri, &query).await
+    count(engine, cluster, index, &uri, &query).await
 }
 
 async fn count(
     engine: Arc<Engine>,
+    cluster: Option<Arc<Cluster>>,
     expr: String,
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
     params::check(uri, query, PARAMS)?;
+    if let Some(cluster) = cluster {
+        // In a cluster the count fans out as `_count` does; the shards no node holds are left out.
+        let answer = crate::cluster::search::count(&cluster, &engine, &expr, b"{}", None).await?;
+        let total = answer["count"].as_u64().unwrap_or(0);
+        return reply(query, total);
+    }
     let total = blocking(move || {
         let (targets, filters) = engine.search_targets(&expr)?;
         let match_all = search::query::Query::MatchAll { boost: 1.0 };
         search::count_filtered(&targets, &match_all, &filters)
     })
     .await?;
+    reply(query, total)
+}
+
+/// The `_cat/count` row for `total` documents.
+fn reply(query: &[(String, String)], total: u64) -> Result<Response, Response> {
     let (epoch, timestamp) = epoch_and_time();
     answer(query, "count", &COUNT, &[total], |total, column| {
         Some(match column {

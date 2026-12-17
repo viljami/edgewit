@@ -12,10 +12,11 @@ use axum::{
     http::{Uri, header::CONTENT_TYPE},
     response::{IntoResponse, Response},
 };
+use edgewit_cluster::state::ShardState;
 use edgewit_core::{catalog::IndexMeta, engine::Engine};
 use serde_json::{Map, Value};
 
-use crate::{error::OpenSearchError, indices::blocking, params, render};
+use crate::{cluster::Cluster, error::OpenSearchError, indices::blocking, params, render};
 
 /// The parameters every `_cat` API takes besides the global ones.
 pub(crate) const PARAMS: &[&str] = &["format", "v", "h"];
@@ -46,10 +47,11 @@ const COLUMNS: [&str; 10] = [
 )]
 pub async fn all(
     State(engine): State<Arc<Engine>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    indices(engine, "_all".to_owned(), &uri, &query).await
+    indices(engine, cluster, "_all".to_owned(), &uri, &query).await
 }
 
 /// Handles `GET /_cat/indices/{index}`: the indices a multi-target expression resolves to.
@@ -68,11 +70,12 @@ pub async fn all(
 )]
 pub async fn some(
     State(engine): State<Arc<Engine>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    indices(engine, index, &uri, &query).await
+    indices(engine, cluster, index, &uri, &query).await
 }
 
 /// How the answer is rendered.
@@ -81,20 +84,25 @@ enum Format {
     Json { pretty: bool },
 }
 
-/// An index and how many documents its last refresh made searchable.
+/// An index, how many documents its last refresh made searchable, and its health when a cluster gives it.
 struct Row {
     meta: IndexMeta,
     docs: u64,
+    health: Option<&'static str>,
 }
 
 async fn indices(
     engine: Arc<Engine>,
+    cluster: Option<Arc<Cluster>>,
     expr: String,
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
     params::check(uri, query, PARAMS)?;
-    let indices = blocking(move || rows(&engine, &expr)).await?;
+    let indices = match cluster {
+        Some(cluster) => cluster_rows(&cluster, engine, &expr).await?,
+        None => blocking(move || rows(&engine, &expr)).await?,
+    };
     answer(query, "indices", &COLUMNS, &indices, |row, column| {
         Some(cell(row, column))
     })
@@ -169,6 +177,43 @@ pub(crate) fn epoch_and_time() -> (String, String) {
     )
 }
 
+/// The indices of a cluster that `expr` resolves to, with the documents their started shards report; red while a
+/// primary is unassigned.
+async fn cluster_rows(
+    cluster: &Cluster,
+    engine: Arc<Engine>,
+    expr: &str,
+) -> Result<Vec<Row>, Response> {
+    let catalog = engine.catalog();
+    let metas: Vec<IndexMeta> = catalog
+        .resolve(expr)
+        .map_err(|err| OpenSearchError::from(err).into_response())?
+        .iter()
+        .filter_map(|name| catalog.get(name))
+        .collect();
+    let reported = crate::cluster::shards::gather(cluster, engine).await?;
+    let state = cluster.state();
+    Ok(metas
+        .into_iter()
+        .map(|meta| {
+            let shards = 0..meta.settings.number_of_shards;
+            let docs = shards
+                .clone()
+                .filter_map(|number| reported.get(&(meta.uuid.clone(), number)))
+                .map(|(docs, _)| docs)
+                .sum();
+            let red = shards
+                .into_iter()
+                .any(|number| matches!(state.shard(&meta.uuid, number), ShardState::Unassigned));
+            Row {
+                health: red.then_some("red"),
+                meta,
+                docs,
+            }
+        })
+        .collect())
+}
+
 /// The indices `expr` resolves to, with their searchable document counts. While recovery replays the shards, the
 /// catalog alone answers and every count is zero.
 fn rows(engine: &Engine, expr: &str) -> Result<Vec<Row>, edgewit_core::error::IndexError> {
@@ -178,7 +223,11 @@ fn rows(engine: &Engine, expr: &str) -> Result<Vec<Row>, edgewit_core::error::In
             .resolve(expr)?
             .iter()
             .filter_map(|name| catalog.get(name))
-            .map(|meta| Row { meta, docs: 0 })
+            .map(|meta| Row {
+                meta,
+                docs: 0,
+                health: None,
+            })
             .collect());
     }
     let mut rows: Vec<Row> = Vec::new();
@@ -186,7 +235,11 @@ fn rows(engine: &Engine, expr: &str) -> Result<Vec<Row>, edgewit_core::error::In
         let docs = shard.searcher().num_docs();
         match rows.last_mut() {
             Some(row) if row.meta.uuid == meta.uuid => row.docs += docs,
-            _ => rows.push(Row { meta, docs }),
+            _ => rows.push(Row {
+                meta,
+                docs,
+                health: None,
+            }),
         }
     }
     Ok(rows)
@@ -238,9 +291,11 @@ fn select(
 
 /// One cell. Every index is open with its primaries assigned; it is yellow when it asks for replicas, which one node
 /// cannot assign (ADR 0019). Deleted documents and sizes stay zero.
-fn cell(Row { meta, docs }: &Row, column: &str) -> String {
+fn cell(Row { meta, docs, health }: &Row, column: &str) -> String {
     match column {
-        "health" => crate::health::index_status(meta).to_owned(),
+        "health" => health
+            .unwrap_or_else(|| crate::health::index_status(meta))
+            .to_owned(),
         "status" => "open".to_owned(),
         "index" => meta.name.clone(),
         "uuid" => meta.uuid.clone(),

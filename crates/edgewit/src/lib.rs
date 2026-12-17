@@ -4,6 +4,7 @@ pub mod aliases;
 pub mod auth;
 pub mod bulk;
 pub mod cat;
+pub mod cluster;
 pub mod cluster_settings;
 pub mod config;
 pub mod delete_by_query;
@@ -65,6 +66,16 @@ pub fn app(engine: Arc<Engine>) -> Router {
 /// The router for the node `node`. Handlers reach the engine, its catalog and the node as axum state (ADR 0005,
 /// 0006, 0019).
 pub fn app_with(engine: Arc<Engine>, node: Arc<node::Node>) -> Router {
+    app_in_cluster(engine, node, None)
+}
+
+/// The router for the node `node`, a member of `cluster` when it is set (ADR 0022): this node's own API, which
+/// [`cluster::route`] coordinates over the cluster.
+pub fn app_in_cluster(
+    engine: Arc<Engine>,
+    node: Arc<node::Node>,
+    cluster: Option<Arc<cluster::Cluster>>,
+) -> Router {
     Router::from(documented_routes())
         .route(
             "/_edgewit/docs/{*file}",
@@ -73,7 +84,11 @@ pub fn app_with(engine: Arc<Engine>, node: Arc<node::Node>) -> Router {
         .fallback(error::no_handler)
         // `limits::limit_body` replaces axum's 2 MB default with `limits.max_body_bytes`.
         .layer(DefaultBodyLimit::disable())
-        .with_state(AppState { engine, node })
+        .with_state(AppState {
+            engine,
+            node,
+            cluster,
+        })
 }
 
 /// The routes listed in the `OpenAPI` document (ADR 0004). Each `allowed` list matches its handler's `#[utoipa::path]`.
