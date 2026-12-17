@@ -107,3 +107,41 @@ fn a_snapshot_keeps_its_shards_and_description() {
         "[r:s1] is missing"
     );
 }
+
+#[test]
+fn a_name_that_leaves_the_repository_reaches_nothing() {
+    let root = tempfile::tempdir().unwrap();
+    let (location, sibling) = (root.path().join("repo"), root.path().join("other"));
+    let info = layout::Info {
+        snapshot: "s1".into(),
+        uuid: "u".into(),
+        indices: BTreeMap::new(),
+        include_global_state: true,
+        start_time_in_millis: 1,
+        end_time_in_millis: 2,
+        shards_total: 0,
+        shards_failed: 0,
+    };
+    layout::write_info(&sibling, &info).unwrap();
+    std::fs::create_dir_all(&location).unwrap();
+
+    for name in ["../other/s1", "..", ".", "a/b", "a\\b", ""] {
+        assert!(!layout::exists(&location, name), "{name}");
+        let refused = layout::delete(&location, "r", name).unwrap_err();
+        assert_eq!(
+            refused.kind,
+            crate::error::ErrorKind::SnapshotMissingException,
+            "{name}"
+        );
+        assert!(layout::read_info(&location, "r", name).is_err(), "{name}");
+        assert!(
+            layout::read_shard(&location, name, "logs", 0).is_err(),
+            "{name}"
+        );
+        assert!(
+            layout::write_shard(&location, "s2", name, 0, &[]).is_err(),
+            "{name}"
+        );
+    }
+    assert!(layout::exists(&sibling, "s1"));
+}
