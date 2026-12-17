@@ -8,6 +8,7 @@
 pub mod bulk;
 pub mod copy;
 pub mod discovery;
+pub mod import;
 pub mod jobs;
 pub mod launch;
 pub mod mget;
