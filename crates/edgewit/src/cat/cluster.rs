@@ -8,12 +8,13 @@ use std::sync::Arc;
 use axum::{
     extract::{Path, Query, State},
     http::Uri,
-    response::Response,
+    response::{IntoResponse, Response},
 };
+use edgewit_cluster::state::ShardState;
 use edgewit_core::{catalog::IndexMeta, engine::Engine};
 
 use super::{PARAMS, answer, bytes_text, epoch_and_time};
-use crate::{health::Health, indices::blocking, node::Node, params};
+use crate::{cluster::Cluster, health::Health, indices::blocking, node::Node, params};
 
 /// `_cat/health`'s columns, in OpenSearch's order.
 const HEALTH: [&str; 15] = [
@@ -67,11 +68,12 @@ const SHARDS: [&str; 8] = [
 pub async fn health(
     State(engine): State<Arc<Engine>>,
     State(node): State<Arc<Node>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, PARAMS)?;
-    let health = blocking(move || Ok(Health::of(&engine))).await?;
+    let health = Health::current(engine, cluster.as_deref()).await?;
     let (epoch, timestamp) = epoch_and_time();
     answer(&query, "health", &HEALTH, &[health], |health, column| {
         Some(match column {
@@ -79,7 +81,8 @@ pub async fn health(
             "timestamp" => timestamp.clone(),
             "cluster" => node.cluster_name.clone(),
             "status" => health.status.as_str().to_owned(),
-            "node.total" | "node.data" => "1".to_owned(),
+            "node.total" => health.nodes.to_string(),
+            "node.data" => health.data_nodes.to_string(),
             "discovered_cluster_manager" => "true".to_owned(),
             "shards" => health.active.to_string(),
             "pri" => health.primaries.to_string(),
@@ -92,7 +95,7 @@ pub async fn health(
     })
 }
 
-/// Handles `GET /_cat/nodes`: this node.
+/// Handles `GET /_cat/nodes`: this node, or every live member of its cluster.
 ///
 /// # Errors
 ///
@@ -104,28 +107,75 @@ pub async fn health(
 )]
 pub async fn nodes(
     State(node): State<Arc<Node>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &[PARAMS, &["full_id"]].concat())?;
     params::boolean(&query, "full_id")?;
-    answer(&query, "nodes", &NODES, &[node], |node, column| {
+    let rows: Vec<NodeRow> = match &cluster {
+        Some(cluster) => {
+            let manager = cluster.manager().map(|member| member.id);
+            cluster
+                .state()
+                .live_members()
+                .map(|member| NodeRow {
+                    ip: host_of(&member.http),
+                    roles: member.roles.clone(),
+                    manager: manager.as_ref() == Some(&member.id),
+                    name: member.name.clone(),
+                })
+                .collect()
+        }
+        None => vec![NodeRow {
+            ip: node.publish_address().ip().to_string(),
+            roles: node.sorted_roles(),
+            manager: true,
+            name: node.name.clone(),
+        }],
+    };
+    answer(&query, "nodes", &NODES, &rows, |row, column| {
         Some(match column {
-            "ip" => node.publish_address().ip().to_string(),
-            "node.role" => node.role_letters(),
-            "node.roles" => node.sorted_roles().join(","),
-            "cluster_manager" => "*".to_owned(),
-            "name" => node.name.clone(),
+            "ip" => row.ip.clone(),
+            "node.role" => crate::node::role_letters(&row.roles),
+            "node.roles" => row.roles.join(","),
+            "cluster_manager" => if row.manager { "*" } else { "-" }.to_owned(),
+            "name" => row.name.clone(),
             _ => "-".to_owned(),
         })
     })
 }
 
-/// One copy of a shard: a started primary with its documents and size, or a replica no node can hold.
+/// One row of `_cat/nodes`.
+struct NodeRow {
+    ip: String,
+    roles: Vec<String>,
+    manager: bool,
+    name: String,
+}
+
+/// The host of a `host:port` address.
+pub(crate) fn host_of(address: &str) -> String {
+    address
+        .rsplit_once(':')
+        .map_or(address, |(host, _)| host)
+        .trim_matches(['[', ']'])
+        .to_owned()
+}
+
+/// One copy of a shard: a primary or a replica, with its documents, size and node when it is started.
 struct ShardCopy {
     meta: IndexMeta,
     shard: u32,
-    primary: Option<(u64, u64)>,
+    primary: bool,
+    started: Option<((u64, u64), Placed)>,
+}
+
+/// The node a started shard is on.
+#[derive(Clone)]
+struct Placed {
+    ip: String,
+    node: String,
 }
 
 /// Handles `GET /_cat/shards`: every shard copy of every index.
@@ -141,10 +191,11 @@ struct ShardCopy {
 pub async fn shards_all(
     State(engine): State<Arc<Engine>>,
     State(node): State<Arc<Node>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    shards(engine, &node, "_all".to_owned(), &uri, &query).await
+    shards(engine, &node, cluster, "_all".to_owned(), &uri, &query).await
 }
 
 /// Handles `GET /_cat/shards/{index}`: the shard copies of the indices an expression resolves to.
@@ -161,63 +212,124 @@ pub async fn shards_all(
 pub async fn shards_some(
     State(engine): State<Arc<Engine>>,
     State(node): State<Arc<Node>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    shards(engine, &node, index, &uri, &query).await
+    shards(engine, &node, cluster, index, &uri, &query).await
 }
 
 async fn shards(
     engine: Arc<Engine>,
     node: &Node,
+    cluster: Option<Arc<Cluster>>,
     expr: String,
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
     params::check(uri, query, PARAMS)?;
-    let copies = blocking(move || {
-        let mut copies = Vec::new();
-        for (meta, shard) in engine.targets(&expr)? {
-            let primary = (shard.searcher().num_docs(), shard.size_on_disk());
-            for _ in 0..meta.settings.number_of_replicas {
-                copies.push(ShardCopy {
-                    meta: meta.clone(),
-                    shard: shard.number(),
-                    primary: None,
-                });
-            }
-            copies.push(ShardCopy {
-                meta,
-                shard: shard.number(),
-                primary: Some(primary),
-            });
+    let mut copies = if let Some(cluster) = cluster {
+        cluster_copies(&cluster, engine, &expr).await?
+    } else {
+        {
+            let here = Placed {
+                ip: node.publish_address().ip().to_string(),
+                node: node.name.clone(),
+            };
+            blocking(move || {
+                let mut copies = Vec::new();
+                for (meta, shard) in engine.targets(&expr)? {
+                    let primary = (shard.searcher().num_docs(), shard.size_on_disk());
+                    push_copies(
+                        &mut copies,
+                        meta,
+                        shard.number(),
+                        Some((primary, here.clone())),
+                    );
+                }
+                Ok(copies)
+            })
+            .await?
         }
-        // OpenSearch lists by index and shard, the primary before its replicas.
-        copies.sort_by(|a, b| {
-            (&a.meta.name, a.shard, a.primary.is_none()).cmp(&(
-                &b.meta.name,
-                b.shard,
-                b.primary.is_none(),
-            ))
-        });
-        Ok(copies)
-    })
-    .await?;
-    let ip = node.publish_address().ip().to_string();
+    };
+    // OpenSearch lists by index and shard, the primary before its replicas.
+    copies.sort_by(|a, b| {
+        (&a.meta.name, a.shard, !a.primary).cmp(&(&b.meta.name, b.shard, !b.primary))
+    });
     answer(query, "shards", &SHARDS, &copies, |copy, column| {
-        match (column, copy.primary) {
+        match (column, &copy.started) {
             ("index", _) => Some(copy.meta.name.clone()),
             ("shard", _) => Some(copy.shard.to_string()),
-            ("prirep", Some(_)) => Some("p".to_owned()),
-            ("prirep", None) => Some("r".to_owned()),
+            ("prirep", _) => Some(if copy.primary { "p" } else { "r" }.to_owned()),
             ("state", Some(_)) => Some("STARTED".to_owned()),
             ("state", None) => Some("UNASSIGNED".to_owned()),
-            ("docs", Some((docs, _))) => Some(docs.to_string()),
-            ("store", Some((_, bytes))) => Some(bytes_text(bytes)),
-            ("ip", Some(_)) => Some(ip.clone()),
-            ("node", Some(_)) => Some(node.name.clone()),
+            ("docs", Some(((docs, _), _))) => Some(docs.to_string()),
+            ("store", Some(((_, bytes), _))) => Some(bytes_text(*bytes)),
+            ("ip", Some((_, placed))) => Some(placed.ip.clone()),
+            ("node", Some((_, placed))) => Some(placed.node.clone()),
             _ => None,
         }
     })
+}
+
+/// The shard copies of a cluster's indices that `expr` resolves to: each primary where the cluster state puts it,
+/// with the documents and size its node reports.
+async fn cluster_copies(
+    cluster: &Cluster,
+    engine: Arc<Engine>,
+    expr: &str,
+) -> Result<Vec<ShardCopy>, Response> {
+    let catalog = engine.catalog();
+    let metas: Vec<IndexMeta> = catalog
+        .resolve(expr)
+        .map_err(|err| crate::error::OpenSearchError::from(err).into_response())?
+        .iter()
+        .filter_map(|name| catalog.get(name))
+        .collect();
+    let reported = crate::cluster::shards::gather(cluster, engine).await?;
+    let state = cluster.state();
+    let mut copies = Vec::new();
+    for meta in metas {
+        for number in 0..meta.settings.number_of_shards {
+            let started = match state.shard(&meta.uuid, number) {
+                ShardState::Started(member) => {
+                    reported.get(&(meta.uuid.clone(), number)).map(|stat| {
+                        let placed = Placed {
+                            ip: host_of(&member.http),
+                            node: member.name.clone(),
+                        };
+                        (*stat, placed)
+                    })
+                }
+                ShardState::Unassigned => None,
+            };
+            push_copies(&mut copies, meta.clone(), number, started);
+        }
+    }
+    Ok(copies)
+}
+
+/// Adds the primary of shard `shard` of `meta`, started when `started` says where, and its replicas, which no node
+/// holds.
+fn push_copies(
+    copies: &mut Vec<ShardCopy>,
+    meta: IndexMeta,
+    shard: u32,
+    started: Option<((u64, u64), Placed)>,
+) {
+    for _ in 0..meta.settings.number_of_replicas {
+        copies.push(ShardCopy {
+            meta: meta.clone(),
+            shard,
+            primary: false,
+            started: None,
+        });
+    }
+    copies.push(ShardCopy {
+        meta,
+        shard,
+        primary: true,
+        started,
+    });
 }

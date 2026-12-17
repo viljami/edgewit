@@ -36,7 +36,7 @@ pub fn exact_limit(precision: u32) -> usize {
 }
 
 /// The distinct values seen so far.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum Distinct {
     /// Every value, while there are at most [`exact_limit`] of them.
     Exact {
@@ -97,7 +97,7 @@ impl Distinct {
 }
 
 /// A `HyperLogLog` sketch: `2^precision` registers, each the highest rank of a hash that fell into it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Sketch {
     precision: u32,
     registers: Vec<u8>,

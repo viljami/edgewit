@@ -16,7 +16,7 @@ use super::{
 };
 
 /// A sum with Kahan compensation, as OpenSearch's `CompensatedSum`.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Kahan {
     pub value: f64,
     delta: f64,
@@ -42,7 +42,7 @@ impl Kahan {
 }
 
 /// The state of one aggregation.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum State {
     /// Every metric but percentiles and cardinality: values seen, their sum, minimum and maximum.
     Stats {
@@ -60,7 +60,7 @@ pub enum State {
 }
 
 /// A bucket: its document count and the states of the aggregations nested in it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Bucket {
     pub count: u64,
     pub subs: Vec<State>,

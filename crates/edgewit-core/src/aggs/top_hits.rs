@@ -55,7 +55,7 @@ fn is_top_hits(agg: &Agg) -> bool {
     matches!(agg.kind, AggKind::TopHits(_))
 }
 
-fn has_top_hits(aggs: &[Agg]) -> bool {
+pub(crate) fn has_top_hits(aggs: &[Agg]) -> bool {
     aggs.iter()
         .any(|agg| is_top_hits(agg) || has_top_hits(&agg.subs))
 }

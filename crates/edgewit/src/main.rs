@@ -65,11 +65,25 @@ async fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     let node = match edgewit::node::Node::load(&config) {
-        Ok(node) => node,
+        Ok(node) => Arc::new(node),
         Err(err) => {
             eprintln!("edgewit: cannot load the node identity from data_dir: {err}");
             return ExitCode::FAILURE;
         }
+    };
+    let writer_memory = usize::try_from(config.writer_memory_mb << 20).unwrap_or(usize::MAX);
+    let engine = Arc::new(Engine::new(catalog, &config.data_dir, writer_memory));
+    let clustered = config.discovery.is_cluster();
+    let api = if clustered {
+        match cluster_api(&config, &engine, &node, guard.as_ref()).await {
+            Ok(api) => api,
+            Err(err) => {
+                eprintln!("edgewit: {err}");
+                return ExitCode::FAILURE;
+            }
+        }
+    } else {
+        edgewit::app_with(Arc::clone(&engine), node)
     };
     let listener = match TcpListener::bind(config.bind).await {
         Ok(listener) => listener,
@@ -80,23 +94,10 @@ async fn main() -> ExitCode {
     };
     let https = if tls.is_some() { " (https)" } else { "" };
     tracing::info!("listening on {}{https}", config.bind);
-    let writer_memory = usize::try_from(config.writer_memory_mb << 20).unwrap_or(usize::MAX);
-    let engine = Arc::new(Engine::new(catalog, &config.data_dir, writer_memory));
-    tokio::spawn(recover(Arc::clone(&engine)));
-    tokio::spawn(refresh_scheduler(Arc::clone(&engine)));
-    tokio::spawn(rollup_scheduler(Arc::clone(&engine)));
-    tokio::spawn(retention_scheduler(
-        Arc::clone(&engine),
-        Duration::from_secs(config.retention.check_interval_secs),
-    ));
-    tokio::spawn(ism_scheduler(
-        Arc::clone(&engine),
-        Duration::from_secs(config.ism.job_interval_secs),
-    ));
-    let app = edgewit::app_with(Arc::clone(&engine), Arc::new(node));
+    spawn_background(&engine, &config, clustered);
     let app = match guard {
-        Some(guard) => edgewit::auth::protect(app, guard),
-        None => app,
+        Some(guard) => edgewit::auth::protect(api, guard),
+        None => api,
     };
     let app = edgewit::limits::limit_body(app, config.limits.max_body_bytes);
     match tls {
@@ -114,6 +115,46 @@ async fn main() -> ExitCode {
         }
         Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
     }
+}
+
+/// Starts recovery and the schedulers. Rollups and ISM do not run in a cluster yet (ADR 0022).
+fn spawn_background(engine: &Arc<Engine>, config: &edgewit::config::Config, clustered: bool) {
+    tokio::spawn(recover(Arc::clone(engine)));
+    tokio::spawn(refresh_scheduler(Arc::clone(engine)));
+    if !clustered {
+        tokio::spawn(rollup_scheduler(Arc::clone(engine)));
+        tokio::spawn(ism_scheduler(
+            Arc::clone(engine),
+            Duration::from_secs(config.ism.job_interval_secs),
+        ));
+    }
+    tokio::spawn(retention_scheduler(
+        Arc::clone(engine),
+        Duration::from_secs(config.retention.check_interval_secs),
+    ));
+}
+
+/// Joins the cluster (ADR 0022) and returns the API that coordinates over it. The transport takes the same token
+/// as the HTTP API.
+async fn cluster_api(
+    config: &edgewit::config::Config,
+    engine: &Arc<Engine>,
+    node: &Arc<edgewit::node::Node>,
+    guard: Option<&edgewit::auth::Guard>,
+) -> Result<axum::Router, String> {
+    let transport_guard =
+        edgewit::auth::Guard::load(&config.auth, std::env::var(edgewit::auth::TOKEN_ENV).ok())
+            .map_err(|err| err.clone())?;
+    let launched = edgewit::cluster::launch::launch(
+        config,
+        Arc::clone(engine),
+        Arc::clone(node),
+        guard,
+        transport_guard,
+    )
+    .await
+    .map_err(|err| format!("cannot join the cluster: {err}"))?;
+    Ok(launched.api)
 }
 
 /// Creates or updates the indices defined by files in `dir`, before the server accepts a request (spec §6).

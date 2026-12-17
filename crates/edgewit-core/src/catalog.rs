@@ -104,6 +104,17 @@ impl Catalog {
         })
     }
 
+    /// Reads `catalog.json` again, after another node's cluster manager replaced it (ADR 0022).
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be read or parsed; the indices in memory stay.
+    pub fn reload(&self) -> io::Result<()> {
+        let indices = load(&self.dir.join(CATALOG_FILE))?;
+        *self.lock() = indices;
+        Ok(())
+    }
+
     /// # Errors
     ///
     /// `resource_already_exists_exception` when the name exists (nothing is written), or `i_o_exception`.

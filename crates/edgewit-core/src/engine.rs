@@ -38,6 +38,8 @@ pub struct Engine {
     rollups: Jobs,
     templates: crate::template::Templates,
     ism: crate::ism::store::Store,
+    /// In a cluster, the shards allocated to this node (ADR 0022); `None` on a single node, which holds them all.
+    local: RwLock<Option<std::collections::HashSet<(String, u32)>>>,
 }
 
 impl Engine {
@@ -54,6 +56,7 @@ impl Engine {
             rollups: Jobs::new(data_dir),
             templates: crate::template::Templates::new(data_dir),
             ism: crate::ism::store::Store::new(data_dir),
+            local: RwLock::new(None),
         }
     }
 
@@ -91,7 +94,9 @@ impl Engine {
         }
         for meta in &known {
             for number in 0..meta.settings.number_of_shards {
-                if !wal::has_records(&self.shard_dir(meta, number).join(WAL_DIR))? {
+                if !self.is_local(&meta.uuid, number)
+                    || !wal::has_records(&self.shard_dir(meta, number).join(WAL_DIR))?
+                {
                     continue;
                 }
                 self.open_shard(meta, number).map_err(|err| {
@@ -211,7 +216,9 @@ impl Engine {
         names.sort();
         let mut targets = Vec::with_capacity(names.len());
         for meta in names.iter().filter_map(|name| self.catalog.get(name)) {
-            for number in 0..meta.settings.number_of_shards {
+            for number in
+                (0..meta.settings.number_of_shards).filter(|n| self.is_local(&meta.uuid, *n))
+            {
                 match self.open_shard(&meta, number) {
                     Ok(shard) => targets.push((meta.clone(), shard)),
                     Err(_) if self.is_deleted(&meta) => break,
@@ -309,7 +316,9 @@ impl Engine {
                 continue;
             };
             let cutoff = now_ms.saturating_sub(i64::from(days) * DAY_MS);
-            let result = (0..meta.settings.number_of_shards).try_fold(0, |sum, number| {
+            let local =
+                (0..meta.settings.number_of_shards).filter(|n| self.is_local(&meta.uuid, *n));
+            let result = local.into_iter().try_fold(0, |sum, number| {
                 self.open_shard(&meta, number)
                     .map_err(|err| io::Error::other(err.reason))
                     .and_then(|shard| shard.expire(meta.settings.timestamp_field(), cutoff))
@@ -449,6 +458,7 @@ impl Engine {
         if self.is_deleted(meta) {
             return Err(IndexError::not_found(&meta.name).for_documents());
         }
+        self.check_local(meta, number)?;
         let shard = Arc::new(
             Shard::open(
                 &self.shard_dir(meta, number),
@@ -480,20 +490,8 @@ impl Engine {
     }
 }
 
-/// The bytes of every file under `dir`; what cannot be read counts as nothing.
-pub(crate) fn dir_size(dir: &Path) -> u64 {
-    fs::read_dir(dir).map_or(0, |entries| {
-        entries
-            .filter_map(Result::ok)
-            .map(|entry| match entry.metadata() {
-                Ok(meta) if meta.is_dir() => dir_size(&entry.path()),
-                Ok(meta) => meta.len(),
-                Err(_) => 0,
-            })
-            .sum()
-    })
-}
-
+mod cluster;
+pub(crate) use cluster::dir_size;
 mod jobs;
 #[cfg(test)]
 mod tests;

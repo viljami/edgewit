@@ -1,0 +1,162 @@
+//! Keeping the node in step with the cluster state (ADR 0022). The manager changes metadata the way a single node
+//! does, through its own catalog, and then publishes the metadata files as they are on its disk ([`publish`]).
+//! Every node writes the files it receives, reloads its catalog, templates and cluster settings, removes the data of
+//! deleted indices, and opens only the shards allocated to it ([`apply`]).
+
+use std::{
+    collections::{BTreeMap, BTreeSet, HashSet},
+    io,
+    path::Path,
+    sync::Arc,
+};
+
+use edgewit_cluster::{ClusterState, Command, Metadata, state::IndexShards};
+use edgewit_core::engine::Engine;
+
+use super::Cluster;
+use crate::node::Node;
+
+/// The files under `data_dir` that hold the cluster's metadata.
+pub const FILES: &[&str] = &["catalog.json", "templates.json", "cluster_settings.json"];
+
+/// The metadata as it is on this node's disk.
+///
+/// # Errors
+///
+/// A file exists but cannot be read.
+pub fn collect(engine: &Engine, data_dir: &Path) -> io::Result<Metadata> {
+    let mut files = BTreeMap::new();
+    for name in FILES {
+        match std::fs::read_to_string(data_dir.join(name)) {
+            Ok(text) => {
+                files.insert((*name).to_owned(), text);
+            }
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+            Err(err) => return Err(err),
+        }
+    }
+    let indices = engine
+        .catalog()
+        .list()
+        .into_iter()
+        .map(|meta| {
+            (
+                meta.uuid.clone(),
+                IndexShards {
+                    name: meta.name,
+                    shards: meta.settings.number_of_shards,
+                    replicas: meta.settings.number_of_replicas,
+                },
+            )
+        })
+        .collect();
+    Ok(Metadata { files, indices })
+}
+
+/// Publishes this node's metadata when it differs from the cluster's; the manager calls it after every metadata
+/// change. Returns the state version that holds it.
+///
+/// # Errors
+///
+/// The files cannot be read, or the cluster does not commit them; then the node's own metadata is put back to the
+/// cluster's ([`restore`]).
+pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<u64, String> {
+    let metadata = collect(engine, &node.data_dir).map_err(|err| err.to_string())?;
+    let state = cluster.state();
+    if state.metadata == metadata {
+        return Ok(state.version);
+    }
+    match cluster.propose(Command::Metadata(metadata)).await {
+        Ok(version) => {
+            apply(cluster, engine, node, &cluster.state());
+            Ok(version)
+        }
+        Err(err) => {
+            restore(engine, node, &cluster.state());
+            Err(err)
+        }
+    }
+}
+
+/// Puts this node's metadata files back to what `state` holds, after a change the cluster did not commit.
+pub fn restore(engine: &Engine, node: &Node, state: &ClusterState) {
+    if let Err(err) = write_files(&node.data_dir, &state.metadata) {
+        tracing::error!("cannot restore the cluster metadata: {err}");
+    }
+    reload(engine, node);
+}
+
+/// Brings this node's catalog and shards to `state`.
+pub fn apply(cluster: &Cluster, engine: &Engine, node: &Node, state: &ClusterState) {
+    if !state.metadata.files.is_empty() {
+        let before: BTreeSet<String> = engine
+            .catalog()
+            .list()
+            .into_iter()
+            .map(|meta| meta.uuid)
+            .collect();
+        match write_files(&node.data_dir, &state.metadata) {
+            Ok(true) => reload(engine, node),
+            Ok(false) => {}
+            Err(err) => {
+                tracing::error!("cannot write the cluster metadata: {err}");
+                return;
+            }
+        }
+        let deleted: Vec<String> = before
+            .into_iter()
+            .filter(|uuid| !state.metadata.indices.contains_key(uuid))
+            .collect();
+        engine.forget_indices(&deleted);
+    }
+    let local: HashSet<(String, u32)> = state.shards_of(&cluster.local.id).into_iter().collect();
+    engine.set_local_shards(Some(local));
+    cluster.mark_synced(state.version);
+}
+
+/// Writes the files of `metadata` that differ from the ones on disk; whether any did.
+fn write_files(data_dir: &Path, metadata: &Metadata) -> io::Result<bool> {
+    let mut changed = false;
+    for (name, text) in &metadata.files {
+        if FILES.contains(&name.as_str())
+            && std::fs::read_to_string(data_dir.join(name)).ok().as_ref() != Some(text)
+        {
+            edgewit_core::atomic_file::write(data_dir, name, text.as_bytes())?;
+            changed = true;
+        }
+    }
+    Ok(changed)
+}
+
+fn reload(engine: &Engine, node: &Node) {
+    if let Err(err) = engine.reload_metadata() {
+        tracing::error!("cannot reload the catalog: {err}");
+    }
+    if let Err(err) = node.settings.reload() {
+        tracing::error!("cannot reload the cluster settings: {err}");
+    }
+}
+
+/// Applies every new cluster state to this node, until the process ends.
+pub async fn run(cluster: Arc<Cluster>, engine: Arc<Engine>, node: Arc<Node>) {
+    let mut states = cluster.subscribe();
+    loop {
+        let state = Arc::clone(&states.borrow_and_update());
+        // Not while the manager is between changing its own metadata and publishing it: the older state would undo
+        // the change on its disk.
+        let metadata = cluster.lock_metadata().await;
+        let (cluster_ref, engine_ref, node_ref) =
+            (Arc::clone(&cluster), Arc::clone(&engine), Arc::clone(&node));
+        let applied = tokio::task::spawn_blocking(move || {
+            apply(&cluster_ref, &engine_ref, &node_ref, &state);
+        })
+        .await;
+        drop(metadata);
+        if let Err(panicked) = applied {
+            std::panic::resume_unwind(panicked.into_panic());
+        }
+        if states.changed().await.is_err() {
+            return;
+        }
+    }
+}

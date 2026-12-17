@@ -8,7 +8,7 @@ use std::cmp::Ordering;
 /// OpenSearch's default `compression` for `percentiles`.
 pub const COMPRESSION: f64 = 100.0;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Digest {
     public_compression: f64,
     compression: f64,

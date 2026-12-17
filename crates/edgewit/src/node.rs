@@ -90,22 +90,7 @@ impl Node {
     /// `r` remote cluster client, `s` search, `w` warm.
     #[must_use]
     pub fn role_letters(&self) -> String {
-        let mut letters: Vec<char> = self
-            .roles
-            .iter()
-            .filter_map(|role| match role.as_str() {
-                "data" => Some('d'),
-                "ingest" => Some('i'),
-                "cluster_manager" | "master" => Some('m'),
-                "remote_cluster_client" => Some('r'),
-                "search" => Some('s'),
-                "warm" => Some('w'),
-                _ => None,
-            })
-            .collect();
-        letters.sort_unstable();
-        letters.dedup();
-        letters.into_iter().collect()
+        role_letters(&self.roles)
     }
 
     /// The roles, sorted, with `master` named `cluster_manager` as OpenSearch 3 reports it.
@@ -154,6 +139,29 @@ fn ids(dir: &Path) -> io::Result<Ids> {
         }
         Err(err) => Err(err),
     }
+}
+
+/// `_cat/nodes`' `node.role` letters of `roles`; `-` for a coordinating-only node, as OpenSearch shows it.
+#[must_use]
+pub fn role_letters(roles: &[String]) -> String {
+    let mut letters: Vec<char> = roles
+        .iter()
+        .filter_map(|role| match role.as_str() {
+            "data" => Some('d'),
+            "ingest" => Some('i'),
+            "cluster_manager" | "master" => Some('m'),
+            "remote_cluster_client" => Some('r'),
+            "search" => Some('s'),
+            "warm" => Some('w'),
+            _ => None,
+        })
+        .collect();
+    if letters.is_empty() {
+        return "-".to_owned();
+    }
+    letters.sort_unstable();
+    letters.dedup();
+    letters.into_iter().collect()
 }
 
 #[cfg(test)]

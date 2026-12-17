@@ -12,6 +12,7 @@ pub mod dis_max;
 pub mod full_text;
 pub mod hit_count;
 pub mod multi_match;
+pub mod partial;
 pub mod query;
 pub mod request;
 pub mod sloppy;
@@ -98,7 +99,8 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
     }
     let now = now();
     let window = request.from.saturating_add(request.size);
-    let specs = sort_specs(targets, request, window)?;
+    let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
+    let specs = sort_specs(first, request, window)?;
     let keep = usize::try_from(window).unwrap_or(usize::MAX);
     let field_sorted = !request.sort.is_empty() && !specs.iter().any(|spec| spec.field == "_score");
     let scoring = !field_sorted || request.track_scores;
@@ -172,11 +174,10 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
 /// The sort of the request, `_score` descending when it has none, after checking the result window and
 /// `search_after` as OpenSearch does.
 fn sort_specs(
-    targets: &[Target],
+    first: &str,
     request: &SearchRequest,
     window: u64,
 ) -> Result<Vec<SortSpec>, IndexError> {
-    let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
     if window > MAX_RESULT_WINDOW {
         return Err(IndexError::illegal_argument(format!(
             "Result window is too large, from + size must be less than or equal to: [{MAX_RESULT_WINDOW}] but was \

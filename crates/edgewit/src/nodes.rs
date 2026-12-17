@@ -12,7 +12,9 @@ use axum::{
 use edgewit_core::catalog::glob_matches;
 use serde_json::{Map, Value, json};
 
-use crate::{info, node::Node, params, render};
+use edgewit_cluster::Member;
+
+use crate::{cluster::Cluster, info, node::Node, params, render};
 
 const PARAMS: &[&str] = &["flat_settings", "timeout"];
 
@@ -45,10 +47,11 @@ const METRICS: &[&str] = &[
 )]
 pub async fn all(
     State(node): State<Arc<Node>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    answer(&node, None, None, &uri, &query)
+    answer(&node, cluster.as_deref(), None, None, &uri, &query)
 }
 
 /// Handles `GET /_nodes/{target}`: `target` is a comma list of metrics when every entry is one, else of node ids,
@@ -65,14 +68,15 @@ pub async fn all(
 )]
 pub async fn one(
     State(node): State<Arc<Node>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     Path(target): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     if target.split(',').all(|entry| METRICS.contains(&entry)) {
-        answer(&node, None, Some(&target), &uri, &query)
+        answer(&node, cluster.as_deref(), None, Some(&target), &uri, &query)
     } else {
-        answer(&node, Some(&target), None, &uri, &query)
+        answer(&node, cluster.as_deref(), Some(&target), None, &uri, &query)
     }
 }
 
@@ -92,15 +96,24 @@ pub async fn one(
 )]
 pub async fn with_metrics(
     State(node): State<Arc<Node>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     Path((nodes, metrics)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    answer(&node, Some(&nodes), Some(&metrics), &uri, &query)
+    answer(
+        &node,
+        cluster.as_deref(),
+        Some(&nodes),
+        Some(&metrics),
+        &uri,
+        &query,
+    )
 }
 
 fn answer(
     node: &Node,
+    cluster: Option<&Cluster>,
     nodes: Option<&str>,
     metrics: Option<&str>,
     uri: &Uri,
@@ -112,7 +125,17 @@ fn answer(
     params::time_value(query, "timeout")?;
     let metrics = selected_metrics(metrics);
     let mut found = Map::new();
-    if nodes.is_none_or(|nodes| selects(node, nodes)) {
+    if let Some(cluster) = cluster {
+        let manager = cluster.manager().map(|member| member.id);
+        for member in cluster.state().live_members() {
+            let is_manager = manager.as_ref() == Some(&member.id);
+            if nodes
+                .is_none_or(|nodes| selects_member(member, is_manager, &cluster.local.id, nodes))
+            {
+                found.insert(member.id.clone(), member_info(node, member, &metrics));
+            }
+        }
+    } else if nodes.is_none_or(|nodes| selects(node, nodes)) {
         found.insert(node.id.clone(), info(node, &metrics));
     }
     let count = found.len();
@@ -143,6 +166,63 @@ pub(crate) fn selects(node: &Node, list: &str) -> bool {
         "_all" | "_local" | "_cluster_manager" | "_master" => true,
         _ => entry == node.id || glob_matches(entry, &node.name) || glob_matches(entry, &node.id),
     })
+}
+
+/// Whether a comma list of node ids, names and patterns selects `member` of a cluster: `_local` is the answering
+/// node, `_cluster_manager` the elected manager.
+fn selects_member(member: &Member, is_manager: bool, local: &str, list: &str) -> bool {
+    list.split(',').any(|entry| match entry {
+        "_all" => true,
+        "_local" => member.id == local,
+        "_cluster_manager" | "_master" => is_manager,
+        _ => {
+            entry == member.id
+                || glob_matches(entry, &member.name)
+                || glob_matches(entry, &member.id)
+        }
+    })
+}
+
+/// A cluster member's entry, as [`info`] gives this node's; `node` gives the settings every node shares.
+fn member_info(node: &Node, member: &Member, metrics: &[&str]) -> Value {
+    let mut out = json!({
+        "name": member.name,
+        "transport_address": member.transport,
+        "host": crate::cat::cluster::host_of(&member.http),
+        "ip": crate::cat::cluster::host_of(&member.http),
+        "version": info::OPENSEARCH_VERSION,
+        "build_type": "edgewit",
+        "build_hash": info::BUILD_HASH,
+        "roles": member.roles,
+        "attributes": member.attributes,
+    });
+    if metrics.contains(&"settings") {
+        let mut settings = json!({
+            "cluster": {"name": node.cluster_name},
+            "node": {"name": member.name, "roles": member.roles},
+            "discovery": {"type": "zen"},
+        });
+        if !member.attributes.is_empty() {
+            settings["node"]["attr"] = json!(member.attributes);
+        }
+        out["settings"] = settings;
+    }
+    if metrics.contains(&"transport") {
+        out["transport"] =
+            json!({"bound_address": [member.transport], "publish_address": member.transport});
+    }
+    if metrics.contains(&"http") {
+        out["http"] = json!({
+            "bound_address": [member.http],
+            "publish_address": member.http,
+            "max_content_length_in_bytes": node.max_content_length,
+        });
+    }
+    if metrics.contains(&"plugins") {
+        out["plugins"] = json!([]);
+        out["modules"] = json!([]);
+    }
+    out
 }
 
 /// The node's entry: what every answer carries, and the metrics asked for that Edgewit reports.

@@ -1,0 +1,275 @@
+//! A node of an Edgewit cluster (ADR 0022). The nodes elect a cluster manager with Raft (openraft) and replicate one
+//! [`ClusterState`] through its log: the members, which of them are live, the index metadata and where each shard
+//! is. Every node keeps its catalog in step with that state ([`sync`]), opens only its own shards, and can coordinate
+//! any request ([`route`]): metadata changes go to the manager, document writes to their shard's node, and searches
+//! fan out to every node holding a searched shard. Nodes talk over the transport ([`transport`]), HTTP/1.1 on
+//! `transport.port`.
+
+pub mod bulk;
+pub mod discovery;
+pub mod launch;
+pub mod route;
+pub mod search;
+pub mod shards;
+pub mod sync;
+pub mod transport;
+
+use std::{
+    io,
+    net::{IpAddr, SocketAddr},
+    path::Path,
+    sync::Arc,
+    time::Duration,
+};
+
+use axum::http::HeaderValue;
+use edgewit_cluster::{
+    ClusterState, Command, Member, Raft,
+    client::Client,
+    log_store::LogStore,
+    network::Network,
+    openraft::{self, async_runtime::WatchReceiver},
+    state_machine::StateMachine,
+};
+use tokio::sync::{Mutex, MutexGuard, watch};
+
+use crate::{config::Config, node::Node};
+
+/// The header a forwarded request carries: the cluster state version its sender had applied, which the receiver
+/// waits for before it handles the request, so a node never answers from an older state than the one that sent it.
+pub const STATE_VERSION: &str = "x-edgewit-state-version";
+
+/// How long a node waits for the cluster state to catch up with a forwarded request.
+const CATCH_UP: Duration = Duration::from_secs(30);
+
+/// This node's part in the cluster.
+pub struct Cluster {
+    pub raft: Raft,
+    machine: StateMachine,
+    pub client: Client,
+    /// This node as the others know it.
+    pub local: Member,
+    /// `cluster.name`.
+    pub name: String,
+    /// `discovery.seed_hosts`, as `host:port`.
+    pub seed_hosts: Vec<String>,
+    /// `cluster.initial_cluster_manager_nodes`.
+    pub initial_managers: Vec<String>,
+    /// The cluster state version the local catalog and shards were last brought to.
+    synced: watch::Sender<u64>,
+    /// Held while the manager changes metadata and publishes it, so publications never overtake each other.
+    metadata: Mutex<()>,
+}
+
+impl std::fmt::Debug for Cluster {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Cluster")
+            .field("name", &self.name)
+            .field("local", &self.local)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Cluster {
+    /// Opens the Raft log and state under `<data_dir>/cluster/` and starts Raft. Nothing is sent before the
+    /// transport and [`discovery::run`] are started.
+    ///
+    /// # Errors
+    ///
+    /// The cluster files cannot be opened, or Raft does not start.
+    pub async fn start(
+        config: &Config,
+        node: &Node,
+        transport: SocketAddr,
+        authorization: Option<HeaderValue>,
+    ) -> io::Result<Arc<Self>> {
+        let dir = config.data_dir.join("cluster");
+        let log = LogStore::open(&dir.join("raft"))?;
+        let machine = StateMachine::open(&dir.join("state"))?;
+        let client = Client::new(authorization);
+        let seed_hosts: Vec<String> = config
+            .discovery
+            .seed_hosts
+            .iter()
+            .map(|host| with_port(host, 9300))
+            .collect();
+        let publish = publish_host(config, &seed_hosts, transport.ip()).await;
+        let local = Member {
+            id: node.id.clone(),
+            name: node.name.clone(),
+            raft_id: edgewit_cluster::raft_id(&node.id),
+            transport: format!("{publish}:{}", transport.port()),
+            http: format!("{publish}:{}", node.bind.port()),
+            roles: node.sorted_roles(),
+            attributes: node.attributes.clone(),
+            version: edgewit_core::VERSION.to_owned(),
+        };
+        let raft_config = openraft::Config {
+            cluster_name: config.cluster.name.clone(),
+            heartbeat_interval: 250,
+            election_timeout_min: 1000,
+            election_timeout_max: 2000,
+            enable_pre_vote: Some(true),
+            snapshot_policy: openraft::SnapshotPolicy::LogsSinceLast(200),
+            max_in_snapshot_log_to_keep: 50,
+            ..openraft::Config::default()
+        }
+        .validate()
+        .map_err(io::Error::other)?;
+        let raft = Raft::new(
+            local.raft_id,
+            Arc::new(raft_config),
+            Network::new(client.clone()),
+            log,
+            machine.clone(),
+        )
+        .await
+        .map_err(io::Error::other)?;
+        let (synced, _) = watch::channel(0);
+        Ok(Arc::new(Self {
+            raft,
+            machine,
+            client,
+            local,
+            name: config.cluster.name.clone(),
+            seed_hosts,
+            initial_managers: config.cluster.initial_cluster_manager_nodes.clone(),
+            synced,
+            metadata: Mutex::new(()),
+        }))
+    }
+
+    /// The cluster state as this node last applied it.
+    #[must_use]
+    pub fn state(&self) -> Arc<ClusterState> {
+        self.machine.current()
+    }
+
+    /// The states as they are applied.
+    #[must_use]
+    pub fn subscribe(&self) -> watch::Receiver<Arc<ClusterState>> {
+        self.machine.subscribe()
+    }
+
+    /// The elected cluster manager's Raft id and transport address, when one is known.
+    #[must_use]
+    pub fn leader(&self) -> Option<(u64, String)> {
+        let metrics = self.raft.metrics();
+        let metrics = metrics.borrow_watched();
+        let id = metrics.current_leader?;
+        let addr = metrics.membership_config.get_node(&id)?.addr.clone();
+        Some((id, addr))
+    }
+
+    /// Whether this node is the elected cluster manager.
+    #[must_use]
+    pub fn is_leader(&self) -> bool {
+        self.leader()
+            .is_some_and(|(id, _)| id == self.local.raft_id)
+    }
+
+    /// The live member that is the elected cluster manager.
+    #[must_use]
+    pub fn manager(&self) -> Option<Member> {
+        let (id, _) = self.leader()?;
+        self.state().by_raft_id(id).cloned()
+    }
+
+    /// Proposes `command` as the elected manager and waits until it is committed and applied here. Returns the state
+    /// version it produced.
+    ///
+    /// # Errors
+    ///
+    /// This node is not the manager, or the cluster cannot commit (no quorum).
+    pub async fn propose(&self, command: Command) -> Result<u64, String> {
+        let answer = tokio::time::timeout(CATCH_UP, self.raft.client_write(command))
+            .await
+            .map_err(|_| "the cluster did not commit the change in time".to_owned())?
+            .map_err(|err| err.to_string())?;
+        Ok(answer.response().version)
+    }
+
+    /// Holds off other metadata changes on this node until the guard drops.
+    pub async fn lock_metadata(&self) -> MutexGuard<'_, ()> {
+        self.metadata.lock().await
+    }
+
+    /// Records that the local catalog and shards reflect state `version`.
+    pub fn mark_synced(&self, version: u64) {
+        self.synced.send_if_modified(|synced| {
+            let newer = version > *synced;
+            if newer {
+                *synced = version;
+            }
+            newer
+        });
+    }
+
+    /// The state version the local catalog and shards reflect.
+    #[must_use]
+    pub fn synced(&self) -> u64 {
+        *self.synced.borrow()
+    }
+
+    /// Waits until the local catalog and shards reflect state `version` or later. Returns whether they do.
+    pub async fn wait_synced(&self, version: u64) -> bool {
+        let mut synced = self.synced.subscribe();
+        tokio::time::timeout(CATCH_UP, synced.wait_for(|synced| *synced >= version))
+            .await
+            .is_ok_and(|waited| waited.is_ok())
+    }
+}
+
+/// `host` with `port` when it names none.
+#[must_use]
+pub fn with_port(host: &str, port: u16) -> String {
+    if host.parse::<SocketAddr>().is_ok() {
+        return host.to_owned();
+    }
+    if host.parse::<IpAddr>().is_ok_and(|ip| ip.is_ipv6()) {
+        return format!("[{host}]:{port}");
+    }
+    match host.rsplit_once(':') {
+        Some((_, tail)) if tail.parse::<u16>().is_ok() => host.to_owned(),
+        _ => format!("{host}:{port}"),
+    }
+}
+
+/// The host other nodes reach this one at: `transport.publish_host`, a specific listen address, or the address this
+/// machine reaches the first seed host from.
+async fn publish_host(config: &Config, seeds: &[String], listen: IpAddr) -> String {
+    if let Some(host) = &config.transport.publish_host {
+        return host.clone();
+    }
+    if !listen.is_unspecified() {
+        return listen.to_string();
+    }
+    for seed in seeds {
+        let Ok(mut addrs) = tokio::net::lookup_host(seed.as_str()).await else {
+            continue;
+        };
+        let Some(addr) = addrs.next() else {
+            continue;
+        };
+        let any: SocketAddr = if addr.is_ipv4() {
+            ([0, 0, 0, 0], 0).into()
+        } else {
+            (std::net::Ipv6Addr::UNSPECIFIED, 0).into()
+        };
+        // A UDP "connect" sends nothing; it only picks the route, and so the local address, to the seed.
+        let route = std::net::UdpSocket::bind(any).and_then(|socket| {
+            socket.connect(addr)?;
+            socket.local_addr()
+        });
+        if let Ok(local) = route {
+            return local.ip().to_string();
+        }
+    }
+    "127.0.0.1".to_owned()
+}
+
+/// Whether `dir` holds a node that was ever part of a cluster.
+#[must_use]
+pub fn has_cluster_files(data_dir: &Path) -> bool {
+    data_dir.join("cluster").exists()
+}

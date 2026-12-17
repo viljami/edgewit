@@ -1,6 +1,7 @@
-//! `cluster.*`, `node.*` and `discovery.*` (ADR 0019): OpenSearch's cluster settings under OpenSearch's names, so an
-//! OpenSearch `docker-compose.yml` or Helm values file maps one to one. Edgewit is one node: discovery other than
-//! `single-node` fails fast with a clear message instead of silently forming no cluster.
+//! `cluster.*`, `node.*`, `discovery.*` and `transport.*` (ADR 0019, 0022): OpenSearch's cluster settings under
+//! OpenSearch's names, so an OpenSearch `docker-compose.yml` or Helm values file maps one to one. A node runs alone
+//! (`discovery.type: single-node`, the default) or joins a cluster (`zen`, the default once `discovery.seed_hosts` or
+//! `cluster.initial_cluster_manager_nodes` is set). Settings that cannot work fail fast with the key named.
 //! <https://docs.opensearch.org/3.10/install-and-configure/configuring-opensearch/discovery-gateway-settings/>
 
 use std::collections::BTreeMap;
@@ -24,7 +25,8 @@ const KNOWN_ROLES: &[&str] = &[
 pub struct Cluster {
     /// `cluster.name`: reported by `GET /`, `_cluster/health` and the node APIs.
     pub name: String,
-    /// `cluster.initial_cluster_manager_nodes`: must stay empty until clustering exists.
+    /// `cluster.initial_cluster_manager_nodes`: the `node.name`s of the cluster-manager-eligible nodes that elect the
+    /// first manager of a new cluster.
     pub initial_cluster_manager_nodes: Vec<String>,
 }
 
@@ -43,7 +45,8 @@ impl Default for Cluster {
 pub struct Node {
     /// `node.name`.
     pub name: String,
-    /// `node.roles`: a single node holds them all, so it needs `data` and `cluster_manager` at least.
+    /// `node.roles`: a single node holds them all, so it needs `data` and `cluster_manager` at least; in a cluster any
+    /// set, `[]` being a coordinating-only node.
     pub roles: Vec<String>,
     /// `node.attr.*`: free-form attributes, reported by `_nodes`.
     pub attr: BTreeMap<String, String>,
@@ -62,33 +65,63 @@ impl Default for Node {
 }
 
 /// `discovery.*`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Discovery {
-    /// `discovery.type`: `single-node`, the only kind Edgewit runs.
+    /// `discovery.type`: `single-node` or `zen`. Unset, it is `zen` when seed hosts or initial cluster managers are
+    /// set and `single-node` otherwise ([`Discovery::settle`]).
     #[serde(rename = "type")]
     pub kind: String,
-    /// `discovery.seed_hosts`: must stay empty until clustering exists.
+    /// `discovery.seed_hosts`: `host` or `host:port` (port 9300) of nodes to find the cluster through.
     pub seed_hosts: Vec<String>,
 }
 
-impl Default for Discovery {
+impl Discovery {
+    /// Sets an unset `type` as OpenSearch would for these settings.
+    pub(super) fn settle(&mut self, cluster: &Cluster) {
+        if self.kind.is_empty() {
+            let clustered =
+                !self.seed_hosts.is_empty() || !cluster.initial_cluster_manager_nodes.is_empty();
+            if clustered { "zen" } else { "single-node" }.clone_into(&mut self.kind);
+        }
+    }
+
+    /// Whether this node joins a cluster.
+    #[must_use]
+    pub fn is_cluster(&self) -> bool {
+        self.kind == "zen"
+    }
+}
+
+/// `transport.*`: where other nodes reach this one (ADR 0022). Unused by a single node.
+#[derive(Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Transport {
+    /// `transport.port`.
+    pub port: u16,
+    /// `transport.host`: the address to listen on; the host of `bind` when unset.
+    pub host: Option<std::net::IpAddr>,
+    /// `transport.publish_host`: the host other nodes connect to; when unset, the address this machine reaches the
+    /// first seed host from, or the listen address.
+    pub publish_host: Option<String>,
+}
+
+impl Default for Transport {
     fn default() -> Self {
         Self {
-            kind: "single-node".to_owned(),
-            seed_hosts: Vec::new(),
+            port: 9300,
+            host: None,
+            publish_host: None,
         }
     }
 }
 
-/// Why the cluster settings cannot run on one node: the dotted key and the reason, or `None` when they can.
+/// Why the cluster settings cannot run: the dotted key and the reason, or `None` when they can.
 pub(super) fn check(
     cluster: &Cluster,
     node: &Node,
     discovery: &Discovery,
 ) -> Option<(&'static str, String)> {
-    const ONE_NODE: &str =
-        "Edgewit runs as a single node; multi-node clusters are planned (see the clustering plan)";
     if cluster.name.is_empty() || cluster.name.contains(':') {
         return Some((
             "cluster.name",
@@ -111,29 +144,68 @@ pub(super) fn check(
             ),
         ));
     }
+    match discovery.kind.as_str() {
+        "single-node" => check_single(cluster, node, discovery),
+        "zen" => check_cluster(cluster, node, discovery),
+        other => Some((
+            "discovery.type",
+            format!("unknown discovery type [{other}]: use [single-node] or [zen]"),
+        )),
+    }
+}
+
+/// The rules of a node that runs alone: it holds every shard and is its own manager.
+fn check_single(
+    cluster: &Cluster,
+    node: &Node,
+    discovery: &Discovery,
+) -> Option<(&'static str, String)> {
     let has = |role: &str| node.roles.iter().any(|held| held == role);
     if !has("data") || !(has("cluster_manager") || has("master")) {
         return Some((
             "node.roles",
-            format!("{ONE_NODE}, so the node must hold the [data] and [cluster_manager] roles"),
-        ));
-    }
-    if discovery.kind != "single-node" {
-        return Some((
-            "discovery.type",
-            format!("{ONE_NODE}: only [single-node] is supported"),
+            "with [discovery.type] [single-node] the node must hold the [data] and [cluster_manager] roles"
+                .to_owned(),
         ));
     }
     if !discovery.seed_hosts.is_empty() {
         return Some((
             "discovery.seed_hosts",
-            format!("{ONE_NODE}: leave it unset"),
+            "is not allowed when [discovery.type] is set to [single-node]".to_owned(),
         ));
     }
     if !cluster.initial_cluster_manager_nodes.is_empty() {
         return Some((
             "cluster.initial_cluster_manager_nodes",
-            format!("{ONE_NODE}: leave it unset"),
+            "is not allowed when [discovery.type] is set to [single-node]".to_owned(),
+        ));
+    }
+    None
+}
+
+/// The rules of a node that joins a cluster: it must be able to find one, by seed hosts or by bootstrapping it.
+fn check_cluster(
+    cluster: &Cluster,
+    node: &Node,
+    discovery: &Discovery,
+) -> Option<(&'static str, String)> {
+    let bootstraps = cluster.initial_cluster_manager_nodes.contains(&node.name);
+    if discovery.seed_hosts.is_empty() && !bootstraps {
+        return Some((
+            "discovery.seed_hosts",
+            "must name at least one node of the cluster, unless this node is one of \
+             [cluster.initial_cluster_manager_nodes]"
+                .to_owned(),
+        ));
+    }
+    if let Some(host) = discovery
+        .seed_hosts
+        .iter()
+        .find(|host| host.is_empty() || host.contains('/'))
+    {
+        return Some((
+            "discovery.seed_hosts",
+            format!("[{host}] is not a host or host:port"),
         ));
     }
     None

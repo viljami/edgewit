@@ -18,7 +18,7 @@ use crate::{
 };
 
 /// One sort value of a hit.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Key {
     Long(i64),
     Double(f64),

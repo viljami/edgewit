@@ -247,6 +247,11 @@ impl Templates {
             .unwrap_or_else(|| unreachable!("loaded above")))
     }
 
+    /// Forgets the templates in memory, so the next use reads `templates.json` again (ADR 0022).
+    pub fn reload(&self) {
+        *self.lock() = None;
+    }
+
     fn lock(&self) -> MutexGuard<'_, Option<BTreeMap<String, IndexTemplate>>> {
         self.map
             .lock()

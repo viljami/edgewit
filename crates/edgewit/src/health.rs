@@ -9,12 +9,15 @@ use std::{sync::Arc, time::Duration};
 use axum::{
     extract::{Query, State},
     http::{StatusCode, Uri},
-    response::Response,
+    response::{IntoResponse, Response},
 };
+use edgewit_cluster::{ClusterState, state::ShardState};
 use edgewit_core::{catalog::IndexMeta, engine::Engine};
 use serde_json::{Value, json};
 
-use crate::{error::OpenSearchError, indices::blocking, node::Node, params, render};
+use crate::{
+    cluster::Cluster, error::OpenSearchError, indices::blocking, node::Node, params, render,
+};
 
 /// The parameters this route accepts besides the global ones.
 const ALLOWED: &[&str] = &[
@@ -50,6 +53,8 @@ pub fn index_status(meta: &IndexMeta) -> &'static str {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Health {
     pub status: Status,
+    pub nodes: u64,
+    pub data_nodes: u64,
     pub primaries: u64,
     pub active: u64,
     pub initializing: u64,
@@ -104,10 +109,59 @@ impl Health {
         };
         Self {
             status,
+            nodes: 1,
+            data_nodes: 1,
             primaries: if recovered { primaries } else { 0 },
             active: if recovered { primaries } else { 0 },
             initializing: if recovered { 0 } else { primaries },
             unassigned,
+        }
+    }
+
+    /// The health of a cluster by OpenSearch's rules: red while a primary is unassigned (its node is gone), yellow
+    /// while a replica is (Edgewit assigns none yet, ADR 0022), green otherwise.
+    #[must_use]
+    pub fn of_cluster(state: &ClusterState) -> Self {
+        let (mut primaries, mut missing, mut replicas) = (0, 0, 0);
+        for (uuid, index) in &state.metadata.indices {
+            for number in 0..index.shards {
+                match state.shard(uuid, number) {
+                    ShardState::Started(_) => primaries += 1,
+                    ShardState::Unassigned => missing += 1,
+                }
+            }
+            replicas += u64::from(index.shards) * u64::from(index.replicas);
+        }
+        let status = if missing > 0 {
+            Status::Red
+        } else if replicas > 0 {
+            Status::Yellow
+        } else {
+            Status::Green
+        };
+        let live: Vec<_> = state.live_members().collect();
+        Self {
+            status,
+            nodes: live.len() as u64,
+            data_nodes: live.iter().filter(|member| member.is_data()).count() as u64,
+            primaries,
+            active: primaries,
+            initializing: 0,
+            unassigned: missing + replicas,
+        }
+    }
+
+    /// The health this node reports: the cluster's in a cluster, else its own.
+    ///
+    /// # Errors
+    ///
+    /// The blocking task fails.
+    pub async fn current(engine: Arc<Engine>, cluster: Option<&Cluster>) -> Result<Self, Response> {
+        match cluster {
+            Some(cluster) => Ok(Self::of_cluster(&cluster.state())),
+            None => blocking(move || Ok(Self::of(&engine)))
+                .await
+                .map_err(IntoResponse::into_response),
         }
     }
 
@@ -139,6 +193,7 @@ impl Health {
 pub async fn health(
     State(engine): State<Arc<Engine>>,
     State(node): State<Arc<Node>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
@@ -150,8 +205,7 @@ pub async fn health(
         .unwrap_or(DEFAULT_TIMEOUT);
     let deadline = tokio::time::Instant::now() + timeout;
     loop {
-        let engine = Arc::clone(&engine);
-        let health = blocking(move || Ok(Health::of(&engine))).await?;
+        let health = Health::current(Arc::clone(&engine), cluster.as_deref()).await?;
         let reached = wanted.is_none_or(|wanted| health.status >= wanted);
         if reached || tokio::time::Instant::now() >= deadline {
             let mut response = render::json(&body(&node, &health, !reached), pretty);
@@ -170,8 +224,8 @@ fn body(node: &Node, health: &Health, timed_out: bool) -> Value {
         "cluster_name": node.cluster_name,
         "status": health.status.as_str(),
         "timed_out": timed_out,
-        "number_of_nodes": 1,
-        "number_of_data_nodes": 1,
+        "number_of_nodes": health.nodes,
+        "number_of_data_nodes": health.data_nodes,
         "discovered_cluster_manager": true,
         "discovered_master": true,
         "active_primary_shards": health.primaries,

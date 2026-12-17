@@ -114,6 +114,7 @@ fn items(body: &[u8], default: &str) -> Result<Vec<Item>, IndexError> {
 
 async fn run(
     engine: Arc<Engine>,
+    cluster: Option<Arc<crate::cluster::Cluster>>,
     index: &str,
     uri: &Uri,
     query: &[(String, String)],
@@ -123,6 +124,32 @@ async fn run(
     let pretty = render::is_pretty(query)?;
     let started = Instant::now();
     let items = items(body, index).map_err(OpenSearchError::from)?;
+    if let Some(cluster) = cluster {
+        let mut responses = Vec::with_capacity(items.len());
+        for item in items {
+            let one = Instant::now();
+            let answer = crate::cluster::search::answer(
+                &cluster,
+                &engine,
+                &item.index,
+                item.parsed,
+                &item.raw,
+                None,
+                None,
+            )
+            .await;
+            responses.push(match answer {
+                Ok(mut answer) => {
+                    answer["took"] = json!(millis(one));
+                    answer["status"] = json!(200);
+                    answer
+                }
+                Err(response) => crate::cluster::search::error_body(response).await,
+            });
+        }
+        let body = json!({"took": millis(started), "responses": responses});
+        return Ok(render::json(&body, pretty));
+    }
     let responses = blocking(move || {
         Ok(items
             .into_iter()
@@ -167,11 +194,12 @@ fn millis(since: Instant) -> u64 {
 )]
 pub async fn post_all(
     State(engine): State<Arc<Engine>>,
+    State(cluster): State<Option<Arc<crate::cluster::Cluster>>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    run(engine, "_all", &uri, &query, &body).await
+    run(engine, cluster, "_all", &uri, &query, &body).await
 }
 
 /// Handles `GET /_msearch`, the same as `POST`.
@@ -186,11 +214,12 @@ pub async fn post_all(
 )]
 pub async fn get_all(
     State(engine): State<Arc<Engine>>,
+    State(cluster): State<Option<Arc<crate::cluster::Cluster>>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    run(engine, "_all", &uri, &query, &body).await
+    run(engine, cluster, "_all", &uri, &query, &body).await
 }
 
 /// Handles `POST /{index}/_msearch`: `{index}` is the default for headers that name none.
@@ -206,12 +235,13 @@ pub async fn get_all(
 )]
 pub async fn post(
     State(engine): State<Arc<Engine>>,
+    State(cluster): State<Option<Arc<crate::cluster::Cluster>>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    run(engine, &index, &uri, &query, &body).await
+    run(engine, cluster, &index, &uri, &query, &body).await
 }
 
 /// Handles `GET /{index}/_msearch`, the same as `POST`.
@@ -227,10 +257,11 @@ pub async fn post(
 )]
 pub async fn get(
     State(engine): State<Arc<Engine>>,
+    State(cluster): State<Option<Arc<crate::cluster::Cluster>>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    run(engine, &index, &uri, &query, &body).await
+    run(engine, cluster, &index, &uri, &query, &body).await
 }

@@ -19,6 +19,7 @@ use edgewit_core::{
 use serde_json::{Map, Value, json};
 
 use crate::{
+    cluster::Cluster,
     error::OpenSearchError,
     indices::{blocking, reject_path},
     params, render,
@@ -90,6 +91,7 @@ struct Request {
 )]
 pub async fn post(
     State(engine): State<Arc<Engine>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -97,6 +99,7 @@ pub async fn post(
 ) -> Result<Response, Response> {
     run_search(
         engine,
+        cluster,
         Request {
             method: Method::POST,
             index,
@@ -121,6 +124,7 @@ pub async fn post(
 )]
 pub async fn get(
     State(engine): State<Arc<Engine>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -128,6 +132,7 @@ pub async fn get(
 ) -> Result<Response, Response> {
     run_search(
         engine,
+        cluster,
         Request {
             method: Method::GET,
             index,
@@ -152,6 +157,7 @@ pub async fn get(
 )]
 pub async fn count_post(
     State(engine): State<Arc<Engine>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -159,6 +165,7 @@ pub async fn count_post(
 ) -> Result<Response, Response> {
     run_count(
         engine,
+        cluster,
         Request {
             method: Method::POST,
             index,
@@ -183,6 +190,7 @@ pub async fn count_post(
 )]
 pub async fn count_get(
     State(engine): State<Arc<Engine>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -190,6 +198,7 @@ pub async fn count_get(
 ) -> Result<Response, Response> {
     run_count(
         engine,
+        cluster,
         Request {
             method: Method::GET,
             index,
@@ -218,7 +227,11 @@ fn shards(count: usize) -> Value {
     json!({"total": count, "successful": count, "skipped": 0, "failed": 0})
 }
 
-async fn run_search(engine: Arc<Engine>, request: Request) -> Result<Response, Response> {
+async fn run_search(
+    engine: Arc<Engine>,
+    cluster: Option<Arc<Cluster>>,
+    request: Request,
+) -> Result<Response, Response> {
     reject_path(&request.method, request.uri.path(), &request.index)?;
     params::check(&request.uri, &request.query, SEARCH_PARAMS)?;
     let pretty = render::is_pretty(&request.query)?;
@@ -233,8 +246,16 @@ async fn run_search(engine: Arc<Engine>, request: Request) -> Result<Response, R
     parsed.dfs = dfs;
     let index = request.index;
     let raw = request.body;
-    let mut body =
-        blocking(move || answer(&engine, &index, &mut parsed, &raw, size, only.as_deref())).await?;
+    let mut body = match cluster {
+        Some(cluster) => {
+            crate::cluster::search::answer(&cluster, &engine, &index, parsed, &raw, size, only)
+                .await?
+        }
+        None => {
+            blocking(move || answer(&engine, &index, &mut parsed, &raw, size, only.as_deref()))
+                .await?
+        }
+    };
     let took = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     body["took"] = json!(took);
     Ok(render::json(&body, pretty))
@@ -271,6 +292,12 @@ pub(crate) fn answer(
         Some(job) => rollup::search::search(&targets, &job, raw, size)?,
         None => search::search(&targets, parsed)?,
     };
+    Ok(render_result(result, parsed.size))
+}
+
+/// A search's result as `_search` answers it, without `took`. `size` is the request's: OpenSearch says it stopped
+/// early when it needs no hits.
+pub(crate) fn render_result(result: search::SearchResult, size: u64) -> Value {
     let mut hits = Map::new();
     if let Some((value, exact)) = result.total {
         hits.insert(
@@ -288,12 +315,12 @@ pub(crate) fn answer(
     });
     if let Some(aggregations) = result.aggregations {
         // OpenSearch's query phase stops collecting hits early when it needs none, and says so.
-        if parsed.size == 0 {
+        if size == 0 {
             body["terminated_early"] = Value::Bool(true);
         }
         body["aggregations"] = Value::Object(aggregations);
     }
-    Ok(body)
+    body
 }
 
 /// `targets` without the shards a `preference=_shards:…` leaves out.
@@ -307,7 +334,11 @@ fn keep_shards(targets: Vec<search::Target>, only: Option<&[u32]>) -> Vec<search
     }
 }
 
-async fn run_count(engine: Arc<Engine>, request: Request) -> Result<Response, Response> {
+async fn run_count(
+    engine: Arc<Engine>,
+    cluster: Option<Arc<Cluster>>,
+    request: Request,
+) -> Result<Response, Response> {
     reject_path(&request.method, request.uri.path(), &request.index)?;
     params::check(&request.uri, &request.query, COUNT_PARAMS)?;
     let pretty = render::is_pretty(&request.query)?;
@@ -315,6 +346,11 @@ async fn run_count(engine: Arc<Engine>, request: Request) -> Result<Response, Re
     let body = search::request::body(&request.body).map_err(OpenSearchError::from)?;
     let query = search::request::count(body.as_ref()).map_err(OpenSearchError::from)?;
     let index = request.index;
+    if let Some(cluster) = cluster {
+        let body =
+            crate::cluster::search::count(&cluster, &engine, &index, &request.body, only).await?;
+        return Ok(render::json(&body, pretty));
+    }
     let (count, targets) = blocking(move || {
         let (targets, filters) = engine.search_targets(&index)?;
         let targets = keep_shards(targets, only.as_deref());

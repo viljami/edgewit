@@ -36,6 +36,9 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
         "cluster.initial_master_nodes",
         "cluster.initial_cluster_manager_nodes",
     ),
+    ("transport.port", "transport.port"),
+    ("transport.host", "transport.host"),
+    ("transport.publish_host", "transport.publish_host"),
 ];
 
 /// The prefix of the OpenSearch Docker image's node attribute variables (`node.attr.zone=a`).
@@ -49,6 +52,7 @@ const TOML_TYPED_KEYS: &[&str] = &[
     "auth.enabled",
     "retention.check_interval_secs",
     "ism.job_interval_secs",
+    "transport.port",
 ];
 
 /// The config file path from `EDGEWIT_CONFIG`.
