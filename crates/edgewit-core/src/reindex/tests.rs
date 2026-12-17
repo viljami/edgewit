@@ -1,0 +1,113 @@
+use std::{path::Path, sync::Arc};
+
+use super::*;
+use crate::{
+    bulk::{self, Item},
+    catalog::{Catalog, IndexMeta},
+    mapping::Mappings,
+    shard::Outcome,
+};
+
+/// An engine with `src` holding documents 1 to 5 (`n` is the id) and an empty `dst`.
+fn engine(dir: &Path) -> Engine {
+    let catalog = Arc::new(Catalog::open(dir).unwrap());
+    let engine = Engine::new(catalog, dir, 15 << 20);
+    engine.recover().unwrap();
+    for name in ["src", "dst"] {
+        let mut meta = IndexMeta::new(name).unwrap();
+        meta.settings.number_of_replicas = 0;
+        meta.mappings =
+            Mappings::parse(&serde_json::json!({"properties": {"n": {"type": "long"}}})).unwrap();
+        engine.catalog().create(meta).unwrap();
+    }
+    let operations = (1..=5)
+        .map(|n| Operation {
+            action: Action::Index,
+            index: "src".into(),
+            id: Some(n.to_string()),
+            payload: Payload::Source(format!(r#"{{"n":{n}}}"#)),
+        })
+        .collect();
+    let items = bulk::execute(&engine, operations, true, &|_, _| Ok(())).unwrap();
+    assert!(items.iter().all(|item| item.result.is_ok()));
+    engine
+}
+
+fn request(create: bool, max_docs: Option<u64>) -> Request {
+    Request {
+        source: "src".into(),
+        query: Query::MatchAll { boost: 1.0 },
+        size: 2,
+        max_docs,
+        proceed: false,
+        dest: "dst".into(),
+        create,
+    }
+}
+
+/// Writes through `_bulk` on `engine`, as a single node does.
+fn applied(engine: &Engine, operations: Vec<Operation>) -> Result<Vec<Applied>, IndexError> {
+    let items = bulk::execute(engine, operations, true, &|_, _| Ok(()))?;
+    Ok(items
+        .into_iter()
+        .map(|item: Item| match item.result {
+            Ok(written) if written.outcome == Outcome::Created => Applied::Created,
+            Ok(written) if written.outcome == Outcome::Noop => Applied::Noop,
+            Ok(_) => Applied::Updated,
+            Err(error) => Applied::Failed(Failure {
+                index: item.index,
+                id: item.id,
+                kind: error.kind.as_str().into(),
+                reason: error.reason,
+                status: 409,
+            }),
+        })
+        .collect())
+}
+
+#[test]
+fn reindex_copies_every_match_in_batches_and_then_updates() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    let first = run(&engine, &request(false, None), &mut |ops| {
+        applied(&engine, ops)
+    })
+    .unwrap();
+    assert_eq!(
+        (first.total, first.created, first.updated, first.batches),
+        (5, 5, 0, 3)
+    );
+    let (dst, _) = engine.search_targets("dst").unwrap();
+    assert_eq!(dst[0].1.get("4").unwrap().unwrap().source, r#"{"n":4}"#);
+    let again = run(&engine, &request(false, Some(3)), &mut |ops| {
+        applied(&engine, ops)
+    })
+    .unwrap();
+    assert_eq!((again.total, again.created, again.updated), (3, 0, 3));
+}
+
+#[test]
+fn op_type_create_stops_at_the_first_existing_document_unless_conflicts_proceed() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    run(&engine, &request(false, Some(1)), &mut |ops| {
+        applied(&engine, ops)
+    })
+    .unwrap();
+    let stopped = run(&engine, &request(true, None), &mut |ops| {
+        applied(&engine, ops)
+    })
+    .unwrap();
+    assert_eq!(stopped.version_conflicts, 1);
+    assert_eq!(stopped.failures.len(), 1);
+    assert_eq!(stopped.failures[0].kind, CONFLICT);
+    let proceeding = Request {
+        proceed: true,
+        ..request(true, None)
+    };
+    let done = run(&engine, &proceeding, &mut |ops| applied(&engine, ops)).unwrap();
+    assert_eq!(
+        (done.created, done.version_conflicts, done.failures.len()),
+        (4 - stopped.created, 1 + stopped.created, 0)
+    );
+}

@@ -3,6 +3,7 @@
 
 mod apis;
 mod balance;
+mod by_query;
 mod forming;
 mod replicas;
 mod tls;

@@ -38,6 +38,8 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::refresh(Method::POST, "/logs/_refresh", Kind::Broadcast)]
 #[case::refresh_all(Method::POST, "/_refresh", Kind::Broadcast)]
 #[case::delete_by_query(Method::POST, "/logs/_delete_by_query", Kind::Broadcast)]
+#[case::update_by_query(Method::POST, "/logs/_update_by_query", Kind::Broadcast)]
+#[case::reindex(Method::POST, "/_reindex", Kind::Reindex)]
 #[case::stats(Method::GET, "/_stats", Kind::Broadcast)]
 #[case::stats_metric(Method::GET, "/_stats/docs", Kind::Broadcast)]
 #[case::index_stats(Method::GET, "/logs/_stats", Kind::Broadcast)]
