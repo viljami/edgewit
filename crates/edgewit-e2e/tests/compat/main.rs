@@ -46,6 +46,7 @@ mod multi_match;
 mod nodes_stats;
 mod params;
 mod phrase;
+mod query_string;
 mod refresh;
 mod reindex;
 mod rollover;
