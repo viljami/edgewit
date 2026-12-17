@@ -27,6 +27,7 @@ pub mod openapi;
 pub mod params;
 pub mod preference;
 pub mod refresh;
+pub mod reindex;
 pub mod render;
 pub mod rollover;
 pub mod rollups;
@@ -39,6 +40,7 @@ pub mod stats;
 pub mod templates;
 pub mod tls;
 pub mod update;
+pub mod update_by_query;
 pub mod voting;
 
 pub use serve::{serve, serve_tls};
@@ -147,6 +149,8 @@ fn documented_routes() -> OpenApiRouter<AppState> {
     ))
     .routes(documented(&[Method::POST], routes!(update::update)))
     .routes(documented(&[Method::POST], routes!(delete_by_query::post)))
+    .routes(documented(&[Method::POST], routes!(update_by_query::post)))
+    .routes(documented(&[Method::POST], routes!(reindex::post)))
     .routes(documented(
         &[Method::PUT, Method::POST],
         routes!(bulk::put_all, bulk::post_all),

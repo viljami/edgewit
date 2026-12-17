@@ -1,0 +1,140 @@
+//! `POST /_reindex`: copies the documents a query matches from one index expression into another index, with their
+//! ids and current sources. Each node copies its own primaries; the writes go through `write`, which is `_bulk` on a
+//! single node and the cluster's `_bulk` in a cluster, so every copy is acknowledged like a document write.
+//! <https://docs.opensearch.org/3.10/api-reference/document-apis/reindex/>
+
+use crate::{
+    bulk::{Action, Operation, Payload},
+    delete_by_query::{BATCH_SIZE, matching_ids},
+    engine::Engine,
+    error::IndexError,
+    search::query::Query,
+};
+
+/// The parts of a reindex request.
+#[derive(Debug, Clone)]
+pub struct Request {
+    /// The source index expression.
+    pub source: String,
+    pub query: Query,
+    /// Documents per batch: `source.size`, 1000 by default.
+    pub size: usize,
+    pub max_docs: Option<u64>,
+    /// `conflicts=proceed`: count conflicts and go on; otherwise stop at the first one.
+    pub proceed: bool,
+    pub dest: String,
+    /// `dest.op_type: create`: only documents missing from `dest` are written.
+    pub create: bool,
+}
+
+/// What became of one copied document.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Applied {
+    Created,
+    Updated,
+    Noop,
+    Failed(Failure),
+}
+
+/// A document that could not be written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failure {
+    pub index: String,
+    pub id: String,
+    /// OpenSearch's error `type`.
+    pub kind: String,
+    pub reason: String,
+    pub status: u16,
+}
+
+/// What a reindex did, as its response reports it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Reindexed {
+    pub total: u64,
+    pub created: u64,
+    pub updated: u64,
+    pub noops: u64,
+    pub batches: u64,
+    pub version_conflicts: u64,
+    /// The failure that stopped the request, if one did.
+    pub failures: Vec<Failure>,
+}
+
+const CONFLICT: &str = "version_conflict_engine_exception";
+
+/// Copies what `request.query` matches on this node's primaries of `request.source` into `request.dest`, one batch
+/// at a time through `write`, which answers one [`Applied`] per operation.
+///
+/// # Errors
+///
+/// Those of a search on the source, of reading a document, or of `write`.
+pub fn run(
+    engine: &Engine,
+    request: &Request,
+    write: &mut dyn FnMut(Vec<Operation>) -> Result<Vec<Applied>, IndexError>,
+) -> Result<Reindexed, IndexError> {
+    let (targets, filters) = engine.search_targets(&request.source)?;
+    let mut done = Reindexed::default();
+    let mut left = request.max_docs.unwrap_or(u64::MAX);
+    let size = request.size.clamp(1, BATCH_SIZE * 10);
+    for (meta, shard) in &targets {
+        if left == 0 || !done.failures.is_empty() {
+            break;
+        }
+        let ids = matching_ids(meta, shard, &request.query, &filters, left)?;
+        left -= ids.len() as u64;
+        done.total += ids.len() as u64;
+        for chunk in ids.chunks(size) {
+            let mut operations = Vec::with_capacity(chunk.len());
+            for id in chunk {
+                // A document deleted since the search is not copied.
+                if let Some(doc) = shard.get(id)? {
+                    operations.push(Operation {
+                        action: if request.create {
+                            Action::Create
+                        } else {
+                            Action::Index
+                        },
+                        index: request.dest.clone(),
+                        id: Some(id.clone()),
+                        payload: Payload::Source(doc.source),
+                    });
+                }
+            }
+            done.batches += 1;
+            if operations.is_empty() {
+                continue;
+            }
+            for applied in write(operations)? {
+                if !count(&mut done, applied, request.proceed) {
+                    return Ok(done);
+                }
+            }
+        }
+    }
+    Ok(done)
+}
+
+/// Counts one written document; `false` when its failure stops the request.
+fn count(done: &mut Reindexed, applied: Applied, proceed: bool) -> bool {
+    match applied {
+        Applied::Created => done.created += 1,
+        Applied::Updated => done.updated += 1,
+        Applied::Noop => done.noops += 1,
+        Applied::Failed(failure) if failure.kind == CONFLICT => {
+            done.version_conflicts += 1;
+            if !proceed {
+                done.failures.push(failure);
+                return false;
+            }
+        }
+        Applied::Failed(failure) => {
+            done.failures.push(failure);
+            return false;
+        }
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests;

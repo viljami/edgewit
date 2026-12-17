@@ -32,6 +32,13 @@ pub trait Peers: Send + Sync + Debug {
     /// The first document's failure reason.
     fn index(&self, index: &str, docs: Vec<(String, Value)>) -> Result<(), String>;
 
+    /// Runs the `_bulk` request `body` (NDJSON) over the cluster and returns its answer, `items` and all.
+    ///
+    /// # Errors
+    ///
+    /// The request's failure reason.
+    fn bulk(&self, body: String, refresh: bool) -> Result<Value, String>;
+
     /// Publishes this node's metadata to the cluster, after a job changed it.
     ///
     /// # Errors
