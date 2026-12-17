@@ -304,16 +304,21 @@ fn stats(
     if metrics.contains(&"indices") {
         out["indices"] = index_stats::node_totals(engine, index_metrics)?;
     }
-    let sections = [
-        ("os", system::os as fn() -> Option<Value>),
-        ("process", system::process),
-    ];
-    for (name, read) in sections {
-        if metrics.contains(&name)
-            && let Some(section) = read()
-        {
-            out[name] = section;
-        }
+    // One CPU sample per request: a second one would cover only the microseconds since the first.
+    let cpu = ["os", "process"]
+        .iter()
+        .any(|name| metrics.contains(name))
+        .then(system::cpu_percents)
+        .flatten();
+    if metrics.contains(&"os")
+        && let Some(section) = system::os(cpu)
+    {
+        out["os"] = section;
+    }
+    if metrics.contains(&"process")
+        && let Some(section) = system::process(cpu)
+    {
+        out["process"] = section;
     }
     if metrics.contains(&"fs")
         && let Some(section) = system::fs(&node.data_dir)
