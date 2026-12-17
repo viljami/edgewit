@@ -1,0 +1,134 @@
+use rstest::rstest;
+
+use super::syntax::{Node, Occur, Operator, parse};
+
+fn term(field: Option<&str>, text: &str) -> Node {
+    Node::Term {
+        field: field.map(str::to_owned),
+        text: text.to_owned(),
+        boost: None,
+    }
+}
+
+fn occurs(text: &str, operator: Operator) -> Vec<Occur> {
+    parse(text, operator)
+        .unwrap()
+        .into_iter()
+        .map(|(occur, _)| occur)
+        .collect()
+}
+
+#[rstest]
+#[case::bare_or("a b", Operator::Or, vec![Occur::Should, Occur::Should])]
+#[case::bare_and("a b", Operator::And, vec![Occur::Must, Occur::Must])]
+#[case::and_word("a AND b", Operator::Or, vec![Occur::Must, Occur::Must])]
+#[case::and_symbols("a && b", Operator::Or, vec![Occur::Must, Occur::Must])]
+#[case::or_under_and("a OR b", Operator::And, vec![Occur::Should, Occur::Should])]
+#[case::modifiers("+a -b c", Operator::Or, vec![Occur::Must, Occur::MustNot, Occur::Should])]
+#[case::not_word("a NOT b", Operator::Or, vec![Occur::Should, Occur::MustNot])]
+#[case::bang("a !b", Operator::Or, vec![Occur::Should, Occur::MustNot])]
+#[case::and_not("a AND NOT b", Operator::Or, vec![Occur::Must, Occur::MustNot])]
+fn clauses_combine_as_lucenes_classic_parser(
+    #[case] text: &str,
+    #[case] operator: Operator,
+    #[case] expected: Vec<Occur>,
+) {
+    assert_eq!(occurs(text, operator), expected);
+}
+
+#[test]
+fn fields_groups_phrases_ranges_and_boosts_parse() {
+    let parsed = parse(r#"status:active title:(quick fox)^2 "big dog"~3 age:[1 TO 5} n:>=10 _exists_:tag name:jo*n x\:y"#, Operator::Or)
+        .unwrap();
+    let nodes: Vec<Node> = parsed.into_iter().map(|(_, node)| node).collect();
+    assert_eq!(nodes[0], term(Some("status"), "active"));
+    assert_eq!(
+        nodes[1],
+        Node::Group {
+            field: Some("title".into()),
+            clauses: vec![
+                (Occur::Should, term(None, "quick")),
+                (Occur::Should, term(None, "fox"))
+            ],
+            boost: Some(2.0),
+        }
+    );
+    assert_eq!(
+        nodes[2],
+        Node::Phrase {
+            field: None,
+            text: "big dog".into(),
+            slop: 3,
+            boost: None
+        }
+    );
+    assert_eq!(
+        nodes[3],
+        Node::Range {
+            field: Some("age".into()),
+            lower: Some("1".into()),
+            upper: Some("5".into()),
+            include_lower: true,
+            include_upper: false,
+            boost: None,
+        }
+    );
+    assert_eq!(
+        nodes[4],
+        Node::Range {
+            field: Some("n".into()),
+            lower: Some("10".into()),
+            upper: None,
+            include_lower: true,
+            include_upper: true,
+            boost: None
+        }
+    );
+    assert_eq!(
+        nodes[5],
+        Node::Exists {
+            field: "tag".into()
+        }
+    );
+    assert_eq!(
+        nodes[6],
+        Node::Pattern {
+            field: Some("name".into()),
+            pattern: "jo*n".into(),
+            boost: None
+        }
+    );
+    assert_eq!(nodes[7], term(None, "x:y"));
+}
+
+#[test]
+fn a_star_is_everything_or_an_existing_field() {
+    assert_eq!(parse("*", Operator::Or).unwrap()[0].1, Node::All);
+    assert_eq!(
+        parse("tag:*", Operator::Or).unwrap()[0].1,
+        Node::Exists {
+            field: "tag".into()
+        }
+    );
+    let range = parse("n:[* TO 3]", Operator::Or).unwrap();
+    assert!(matches!(
+        &range[0].1,
+        Node::Range {
+            lower: None,
+            upper: Some(_),
+            ..
+        }
+    ));
+}
+
+#[rstest]
+#[case::dangling_and("a AND")]
+#[case::open_group("(a b")]
+#[case::close_group("a b)")]
+#[case::open_phrase("\"a b")]
+#[case::range_without_to("n:[1 5]")]
+#[case::fuzzy("fox~2")]
+#[case::regex("/fo+/")]
+fn malformed_strings_are_refused(#[case] text: &str) {
+    assert!(parse(text, Operator::Or).is_err(), "{text}");
+}
