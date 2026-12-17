@@ -138,7 +138,7 @@ fn selected_metrics(list: Option<&str>) -> Vec<&'static str> {
 }
 
 /// Whether a comma list of node ids, names and patterns selects this node.
-fn selects(node: &Node, list: &str) -> bool {
+pub(crate) fn selects(node: &Node, list: &str) -> bool {
     list.split(',').any(|entry| match entry {
         "_all" | "_local" | "_cluster_manager" | "_master" => true,
         _ => entry == node.id || glob_matches(entry, &node.name) || glob_matches(entry, &node.id),

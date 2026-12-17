@@ -1,0 +1,412 @@
+//! `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]`: OpenSearch's nodes stats API for this one node. Edgewit
+//! reports `indices` (its index counters, summed as `_stats` sums them), `os`, `process` and `fs` (the file system of
+//! `data_dir`); the other metrics describe a JVM, thread pools and a transport layer Edgewit does not have and are
+//! accepted and left out, as `_nodes` leaves them out. Metric errors are OpenSearch's.
+//! <https://docs.opensearch.org/3.10/api-reference/nodes-apis/nodes-stats/>
+
+use std::sync::Arc;
+
+use axum::{
+    extract::{Path, Query, State},
+    http::Uri,
+    response::Response,
+};
+use edgewit_core::{engine::Engine, error::IndexError, index_stats};
+use serde_json::{Map, Value, json};
+
+use crate::{node::Node, nodes, rollups::answer};
+
+pub mod system;
+
+/// The URL parameters OpenSearch 3.10.1 takes here; they change nothing on one node.
+const PARAMS: &[&str] = &[
+    "level",
+    "completion_fields",
+    "fielddata_fields",
+    "fields",
+    "groups",
+    "include_segment_file_sizes",
+    "include_all",
+    "timeout",
+];
+
+/// Every metric OpenSearch 3.10.1 knows here.
+const METRICS: &[&str] = &[
+    "indices",
+    "os",
+    "process",
+    "jvm",
+    "thread_pool",
+    "fs",
+    "transport",
+    "http",
+    "breaker",
+    "script",
+    "discovery",
+    "ingest",
+    "adaptive_selection",
+    "script_cache",
+    "indexing_pressure",
+    "shard_indexing_pressure",
+    "search_backpressure",
+    "cluster_manager_throttling",
+    "weighted_routing",
+    "file_cache",
+    "task_cancellation",
+    "search_pipeline",
+    "resource_usage_stats",
+    "segment_replication_backpressure",
+    "repositories",
+    "admission_control",
+    "caches",
+    "remote_store",
+    "native_memory",
+];
+
+/// The index metrics OpenSearch 3.10.1 knows under `indices`.
+const INDEX_METRICS: &[&str] = &[
+    "docs",
+    "store",
+    "indexing",
+    "get",
+    "search",
+    "merge",
+    "refresh",
+    "flush",
+    "warmer",
+    "query_cache",
+    "fielddata",
+    "completion",
+    "segments",
+    "translog",
+    "request_cache",
+    "recovery",
+];
+
+/// The request's path parts: which nodes, metrics and index metrics.
+struct Selection<'a> {
+    nodes: Option<&'a str>,
+    metrics: Option<&'a str>,
+    index_metrics: Option<&'a str>,
+}
+
+/// Handles `GET /_nodes/stats`: every metric.
+///
+/// # Errors
+///
+/// A 400 for an unrecognized parameter.
+#[utoipa::path(get, path = "/_nodes/stats", responses((status = 200, description = "The node's statistics.")))]
+pub async fn all(
+    State(node): State<Arc<Node>>,
+    State(engine): State<Arc<Engine>>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    let selection = Selection {
+        nodes: None,
+        metrics: None,
+        index_metrics: None,
+    };
+    respond(node, engine, &selection, &uri, &query).await
+}
+
+/// Handles `GET /_nodes/stats/{metric}`.
+///
+/// # Errors
+///
+/// A 400 for an unrecognized metric or parameter.
+#[utoipa::path(
+    get,
+    path = "/_nodes/stats/{metric}",
+    params(("metric" = String, Path, description = "A comma list of metrics, or `_all`.")),
+    responses((status = 200, description = "The metrics named."))
+)]
+pub async fn metric(
+    State(node): State<Arc<Node>>,
+    State(engine): State<Arc<Engine>>,
+    Path(metric): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    let selection = Selection {
+        nodes: None,
+        metrics: Some(&metric),
+        index_metrics: None,
+    };
+    respond(node, engine, &selection, &uri, &query).await
+}
+
+/// Handles `GET /_nodes/stats/{metric}/{index_metric}`.
+///
+/// # Errors
+///
+/// A 400 for an unrecognized metric, index metric or parameter, or index metrics without `indices`.
+#[utoipa::path(
+    get,
+    path = "/_nodes/stats/{metric}/{index_metric}",
+    params(
+        ("metric" = String, Path, description = "A comma list of metrics, with `indices`."),
+        ("index_metric" = String, Path, description = "A comma list of index metrics, or `_all`."),
+    ),
+    responses((status = 200, description = "The metrics named."))
+)]
+pub async fn index_metric(
+    State(node): State<Arc<Node>>,
+    State(engine): State<Arc<Engine>>,
+    Path((metric, index_metric)): Path<(String, String)>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    let selection = Selection {
+        nodes: None,
+        metrics: Some(&metric),
+        index_metrics: Some(&index_metric),
+    };
+    respond(node, engine, &selection, &uri, &query).await
+}
+
+/// Handles `GET /_nodes/{node_id}/stats`.
+///
+/// # Errors
+///
+/// As [`all`].
+#[utoipa::path(
+    get,
+    path = "/_nodes/{node_id}/stats",
+    params(("node_id" = String, Path, description = "Node ids, names or patterns.")),
+    responses((status = 200, description = "The matching nodes' statistics."))
+)]
+pub async fn node(
+    State(node): State<Arc<Node>>,
+    State(engine): State<Arc<Engine>>,
+    Path(node_id): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    let selection = Selection {
+        nodes: Some(&node_id),
+        metrics: None,
+        index_metrics: None,
+    };
+    respond(node, engine, &selection, &uri, &query).await
+}
+
+/// Handles `GET /_nodes/{node_id}/stats/{metric}`.
+///
+/// # Errors
+///
+/// As [`metric`].
+#[utoipa::path(
+    get,
+    path = "/_nodes/{node_id}/stats/{metric}",
+    params(
+        ("node_id" = String, Path, description = "Node ids, names or patterns."),
+        ("metric" = String, Path, description = "A comma list of metrics, or `_all`."),
+    ),
+    responses((status = 200, description = "The matching nodes' metrics."))
+)]
+pub async fn node_metric(
+    State(node): State<Arc<Node>>,
+    State(engine): State<Arc<Engine>>,
+    Path((node_id, metric)): Path<(String, String)>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    let selection = Selection {
+        nodes: Some(&node_id),
+        metrics: Some(&metric),
+        index_metrics: None,
+    };
+    respond(node, engine, &selection, &uri, &query).await
+}
+
+/// Handles `GET /_nodes/{node_id}/stats/{metric}/{index_metric}`.
+///
+/// # Errors
+///
+/// As [`index_metric`].
+#[utoipa::path(
+    get,
+    path = "/_nodes/{node_id}/stats/{metric}/{index_metric}",
+    params(
+        ("node_id" = String, Path, description = "Node ids, names or patterns."),
+        ("metric" = String, Path, description = "A comma list of metrics, with `indices`."),
+        ("index_metric" = String, Path, description = "A comma list of index metrics, or `_all`."),
+    ),
+    responses((status = 200, description = "The matching nodes' metrics."))
+)]
+pub async fn node_index_metric(
+    State(node): State<Arc<Node>>,
+    State(engine): State<Arc<Engine>>,
+    Path((node_id, metric, index_metric)): Path<(String, String, String)>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    let selection = Selection {
+        nodes: Some(&node_id),
+        metrics: Some(&metric),
+        index_metrics: Some(&index_metric),
+    };
+    respond(node, engine, &selection, &uri, &query).await
+}
+
+async fn respond(
+    node: Arc<Node>,
+    engine: Arc<Engine>,
+    selection: &Selection<'_>,
+    uri: &Uri,
+    query: &[(String, String)],
+) -> Result<Response, Response> {
+    let path = uri.path().to_owned();
+    let nodes = selection.nodes.map(str::to_owned);
+    let metrics = selection.metrics.map(str::to_owned);
+    let index_metrics = selection.index_metrics.map(str::to_owned);
+    answer(uri, query, PARAMS, move || {
+        let metrics = selected_metrics(&path, metrics.as_deref(), index_metrics.as_deref())?;
+        let index_metrics = selected_index_metrics(&path, index_metrics.as_deref())?;
+        let mut found = Map::new();
+        if nodes
+            .as_deref()
+            .is_none_or(|list| nodes::selects(&node, list))
+        {
+            found.insert(
+                node.id.clone(),
+                stats(&node, &engine, &metrics, &index_metrics)?,
+            );
+        }
+        let count = found.len();
+        Ok(json!({
+            "_nodes": {"total": count, "successful": count, "failed": 0},
+            "cluster_name": node.cluster_name,
+            "nodes": found,
+        }))
+    })
+    .await
+}
+
+/// The node's entry: what every answer carries, and the metrics asked for that Edgewit reports.
+fn stats(
+    node: &Node,
+    engine: &Engine,
+    metrics: &[&str],
+    index_metrics: &[&str],
+) -> Result<Value, IndexError> {
+    let address = node.publish_address();
+    let mut out = json!({
+        "timestamp": system::now_millis(),
+        "name": node.name,
+        "transport_address": address.to_string(),
+        "host": address.ip().to_string(),
+        "ip": address.ip().to_string(),
+        "roles": node.sorted_roles(),
+        "attributes": node.attributes,
+    });
+    if metrics.contains(&"indices") {
+        out["indices"] = index_stats::node_totals(engine, index_metrics)?;
+    }
+    let sections = [
+        ("os", system::os as fn() -> Option<Value>),
+        ("process", system::process),
+    ];
+    for (name, read) in sections {
+        if metrics.contains(&name)
+            && let Some(section) = read()
+        {
+            out[name] = section;
+        }
+    }
+    if metrics.contains(&"fs")
+        && let Some(section) = system::fs(&node.data_dir)
+    {
+        out["fs"] = section;
+    }
+    Ok(out)
+}
+
+/// `[a], [b]`: names as OpenSearch lists them in an error, sorted.
+fn bracketed(mut names: Vec<&str>) -> String {
+    names.sort_unstable();
+    names.dedup();
+    names
+        .iter()
+        .map(|name| format!("[{name}]"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The metrics a comma list names; every one for `None` or `_all`.
+fn selected_metrics(
+    path: &str,
+    list: Option<&str>,
+    index_metrics: Option<&str>,
+) -> Result<Vec<&'static str>, IndexError> {
+    let Some(list) = list else {
+        return Ok(METRICS.to_vec());
+    };
+    let names: Vec<&str> = list.split(',').collect();
+    if names.contains(&"_all") {
+        if names.len() > 1 {
+            return Err(IndexError::illegal_argument(format!(
+                "request [{path}] contains _all and individual metrics [{list}]"
+            )));
+        }
+        if let Some(index_metrics) = index_metrics {
+            return Err(IndexError::illegal_argument(format!(
+                "request [{path}] contains index metrics [{index_metrics}] but all stats requested"
+            )));
+        }
+        return Ok(METRICS.to_vec());
+    }
+    let unknown: Vec<&str> = names
+        .iter()
+        .copied()
+        .filter(|name| !METRICS.contains(name))
+        .collect();
+    if !unknown.is_empty() {
+        let plural = if unknown.len() > 1 { "s" } else { "" };
+        return Err(IndexError::illegal_argument(format!(
+            "request [{path}] contains unrecognized metric{plural}: {}",
+            bracketed(unknown)
+        )));
+    }
+    if let Some(index_metrics) = index_metrics
+        && !names.contains(&"indices")
+    {
+        return Err(IndexError::illegal_argument(format!(
+            "request [{path}] contains index metrics [{index_metrics}] but indices stats not requested"
+        )));
+    }
+    Ok(METRICS
+        .iter()
+        .copied()
+        .filter(|metric| names.contains(metric))
+        .collect())
+}
+
+/// The index metrics Edgewit reports of those a comma list names; every one for `None` or `_all`.
+fn selected_index_metrics(path: &str, list: Option<&str>) -> Result<Vec<&'static str>, IndexError> {
+    let Some(list) = list.filter(|list| *list != "_all") else {
+        return Ok(index_stats::SUPPORTED.to_vec());
+    };
+    let names: Vec<&str> = list.split(',').collect();
+    let unknown: Vec<&str> = names
+        .iter()
+        .copied()
+        .filter(|name| !INDEX_METRICS.contains(name))
+        .collect();
+    if !unknown.is_empty() {
+        let plural = if unknown.len() > 1 { "s" } else { "" };
+        return Err(IndexError::illegal_argument(format!(
+            "request [{path}] contains unrecognized index metric{plural}: {}",
+            bracketed(unknown)
+        )));
+    }
+    Ok(index_stats::SUPPORTED
+        .iter()
+        .copied()
+        .filter(|metric| names.contains(metric))
+        .collect())
+}
+
+#[cfg(test)]
+mod tests;

@@ -20,6 +20,8 @@ axum = { version = "0.8.9", default-features = false, features = [
 ] }
 base64 = "0.22"
 edgewit-core = { path = "../edgewit-core" }
+# Already in the tree through tantivy: the file system sizes `_nodes/stats` reports, without unsafe code.
+fs4 = { version = "0.13.1", default-features = false }
 http-body-util = "0.1.5"
 hyper-util = { version = "0.1.21", features = [
     "server-auto",

@@ -144,7 +144,7 @@ the matches of a query; `index_stats` counts what `_stats` reports. `crates/edge
 ## Node and cluster APIs (ADR 0019)
 
 `crates/edgewit::node` is the node's identity (config names plus ids from `<data_dir>/node.json`) and holds the
-`cluster_settings::Store`; it is router state next to the engine. `nodes` answers `_nodes`, `cluster_settings`
+`cluster_settings::Store`; it is router state next to the engine. `nodes` answers `_nodes` and `nodes_stats` `_nodes/stats` (with `/proc` and `fs4` for the machine's figures), `cluster_settings`
 `_cluster/settings`, `cat::cluster` `_cat/health`, `_cat/nodes` and `_cat/shards`, `cat::count` `_cat/count` and
 `_cat/aliases`, and `mget` `_mget`. `config::cluster` checks the cluster keys; `config::env` reads OpenSearch's
 variable names.

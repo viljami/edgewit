@@ -43,6 +43,7 @@ mod mappings;
 mod mget;
 mod msearch;
 mod multi_match;
+mod nodes_stats;
 mod params;
 mod phrase;
 mod refresh;

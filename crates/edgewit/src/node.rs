@@ -2,7 +2,13 @@
 //! uuid and node id OpenSearch generates once and keeps, here in `<data_dir>/node.json`, and the cluster settings. `GET /`, `_cluster/health`,
 //! `_nodes` and the `_cat` APIs render from it.
 
-use std::{collections::BTreeMap, io, net::SocketAddr, path::Path, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    io,
+    net::SocketAddr,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -26,6 +32,8 @@ pub struct Node {
     pub max_content_length: u64,
     /// The cluster settings `PUT /_cluster/settings` keeps.
     pub settings: Arc<crate::cluster_settings::Store>,
+    /// `data_dir`, whose file system `_nodes/stats` reports as `fs`.
+    pub data_dir: PathBuf,
 }
 
 /// The generated part of the identity, kept in `node.json`.
@@ -50,6 +58,7 @@ impl Default for Node {
             bind: SocketAddr::from(([127, 0, 0, 1], 9200)),
             max_content_length: 104_857_600,
             settings: Arc::default(),
+            data_dir: PathBuf::from("."),
         }
     }
 }
@@ -73,6 +82,7 @@ impl Node {
             bind: config.bind,
             max_content_length: config.limits.max_body_bytes,
             settings: Arc::new(crate::cluster_settings::Store::load(&config.data_dir)?),
+            data_dir: config.data_dir.clone(),
         })
     }
 

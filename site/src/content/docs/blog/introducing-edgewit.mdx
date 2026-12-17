@@ -41,7 +41,7 @@ error types. `GET /` reports version 3.10.1, so clients such as Grafana pick the
 
 | Area | Supported |
 |---|---|
-| Cluster and node | `GET /`, `_cluster/health`, `_cluster/settings`, `_nodes`, and `_cat/indices`, `health`, `nodes`, `shards`, `count`, `aliases` |
+| Cluster and node | `GET /`, `_cluster/health`, `_cluster/settings`, `_nodes`, `_nodes/stats`, and `_cat/indices`, `health`, `nodes`, `shards`, `count`, `aliases` |
 | Indices | Create, get, check and delete; `_mapping`, `_settings`, `_refresh`, `_stats`; 1 to 1024 shards, routed as OpenSearch routes them |
 | Aliases and templates | `_aliases` and `_alias`, filtered aliases, write indices, composable `_index_template`, `_rollover` |
 | Documents | `_doc`, `_create`, `_update`, `_mget`, `_delete_by_query`, streamed `_bulk` with all four actions |
@@ -65,7 +65,7 @@ not supported, never a silently different answer:
 - **Field types and mappings:** `ip`, `nested`, `geo_point`, and `dynamic: true`. Mappings are strict by default:
   `dynamic: false` keeps unmapped fields in `_source` unindexed.
 - **APIs:** `_reindex`, `_update_by_query`, `_tasks`, legacy and component templates, data streams, ingest pipelines,
-  snapshots, and a metrics endpoint.
+  snapshots, and a Prometheus metrics endpoint (node metrics are in `_nodes/stats`).
 - **Security:** no TLS and no per-user permissions. Put a reverse proxy with TLS in front, and use Edgewit's token.
 
 A few things also behave a little differently on purpose: `terms` counts are exact, a `_bulk` that
