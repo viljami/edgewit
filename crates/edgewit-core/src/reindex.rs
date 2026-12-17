@@ -105,10 +105,13 @@ pub fn run(
             if operations.is_empty() {
                 continue;
             }
+            // The whole batch was written: every item counts, as in OpenSearch, before a failure stops the copy.
+            let mut stop = false;
             for applied in write(operations)? {
-                if !count(&mut done, applied, request.proceed) {
-                    return Ok(done);
-                }
+                stop |= !count(&mut done, applied, request.proceed);
+            }
+            if stop {
+                return Ok(done);
             }
         }
     }
