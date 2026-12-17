@@ -165,6 +165,16 @@ split by node (`cluster::bulk`), or on every data node; everything else is the s
 encoded; reduce with `edgewit_core::search::partial`). Health and the `_cat`, `_nodes` and `GET /` handlers read the
 `ClusterState` when the router state holds a cluster; `cluster::shards` gathers each node's shard statistics.
 
+Replicas and the rest (ADR 0023): `edgewit_cluster::state::allocation` places primaries and replicas and fails over
+to an in-sync replica. In `edgewit-core`, `shard::replica` gives a `Shard` a `Replicator` that receives each batch's
+WAL records under the shard's order lock, applies records on a replica (`apply_replicated`), and takes or restores a
+whole-shard snapshot; `engine::shards` opens primaries and replica copies, and `engine::peers::Peers` lets jobs reach
+the cluster (index sizes, a rollup's aggregations and writes, publishing). In `crates/edgewit::cluster`,
+`replication` implements `Replicator` over the transport and runs the recovery loop that copies shards to replicas
+not in sync; `mget` splits `_mget` by node; `stats` fans `_nodes/stats` out; `jobs` runs ISM and rollups on the
+manager through `jobs::Gateway` (the `Peers` of a cluster node). `voting` answers the voting configuration exclusions,
+and `tls::transport` builds the transport's mutual-TLS acceptor and client config.
+
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `limits::limit_body`
@@ -204,3 +214,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0020](adr/0020-cardinality-precision-threshold.md) `cardinality` is exact up to its `precision_threshold`, then a fixed-size sketch
 - [0021](adr/0021-tls.md) HTTPS with rustls from PEM files
 - [0022](adr/0022-clustering.md) Clustering: a Raft-replicated cluster state, and primaries spread over data nodes
+- [0023](adr/0023-replicas-and-cluster-operations.md) Replicas, cluster-wide jobs and APIs, voting exclusions and transport TLS
