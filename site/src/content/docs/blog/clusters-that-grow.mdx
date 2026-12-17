@@ -1,0 +1,55 @@
+---
+title: 'Clusters that grow: rebalancing and searches on replicas'
+description: An Edgewit cluster now moves copies onto a node that joins, spreads searches over primaries and replicas, carries forced refreshes to every copy, and tells a write how many copies hold it.
+date: 2026-12-17T21:30:00+02:00
+authors: edgewit
+tags: [release, clustering]
+excerpt: Add a data node and Edgewit moves copies onto it while the cluster stays green. Searches now read replicas as well as primaries, with OpenSearch's preference values, and writes report and wait for their copies.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+[Clustering](../clustering-is-here/) gave Edgewit replicas and failover, but a cluster kept its copies where it first
+put them and read only primaries. Both differed from OpenSearch, and both are gone in this release.
+
+## What changed
+
+- **A node that joins gets copies.** Once every copy is in sync, a node holding two copies more than another moves
+  one to it, a replica before a primary, one move at a time. The new copy is copied from its primary while writes go
+  on, and takes the old one's place once it holds every write. The cluster stays green: `_cluster/health` counts the
+  copy in `relocating_shards`, `_cat/shards` shows it as `RELOCATING`, and
+  `_cluster/health?wait_for_no_relocating_shards=true` waits for the moves to finish.
+- **Searches read every copy.** Each shard is read from its primary or an in-sync replica, in turn, so replicas carry
+  search load. `preference` works as in OpenSearch: `_primary`, `_replica`, `_primary_first`, `_replica_first`,
+  `_local`, `_only_local`, `_only_nodes:`, `_prefer_nodes:` and custom strings that keep a client on the same copies.
+- **Refreshes reach replicas.** `?refresh=true` on a write and `POST /{index}/_refresh` refresh every copy, so a write
+  you just made is visible whichever copy a search reads.
+- **Writes report their copies.** `_shards.successful` counts the copies that applied a write, and
+  `wait_for_active_shards` (`all` or a number) waits for that many active copies before writing, then answers
+  `503 unavailable_shards_exception`, as OpenSearch does. On one node the parameter works too; there is one copy.
+
+## How a primary moves safely
+
+Moving a replica is a copy and a swap. Moving a primary is a handover: the new copy receives every write while it is
+copied, and once it holds them all the cluster state names it primary with a new primary term. The old primary refuses
+any write that has not reached the new one, so none is acknowledged and lost. The shard's other replicas are copied
+again from the new primary, so none keeps a write that was applied on the old primary but never acknowledged.
+
+<Aside type="note">
+One thing was never different: in OpenSearch too a write waits for every in-sync replica before it is acknowledged.
+`wait_for_active_shards` only checks before the write that enough copies are up.
+</Aside>
+
+## How we test it
+
+Unit tests drive the allocation through a joining node, replica and primary moves, a target that leaves mid-move, and
+a cluster that is already even. The integration suite starts four Edgewit processes, adds a fifth data node while
+writing, and checks that the copies even out to three a node with every document on every copy, that each
+`preference` counts every document, that a forced refresh is visible on replicas of an index that never refreshes on
+its own, and that a write asking for more copies than exist answers 503 and writes nothing.
+
+## Where it still differs
+
+Copies are balanced by count, not by shard size, disk space or awareness attributes, and the `cluster.routing.*`
+settings are kept but not applied. There is no adaptive replica selection: searches take the copies in turn.
+`_primary_term` in write answers is still 1. The [compatibility page](../../reference/compatibility/) lists the rest.

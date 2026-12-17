@@ -68,6 +68,11 @@ Every OpenSearch compatibility test still runs against OpenSearch 3.10.1 and aga
 
 ## Where it differs
 
+<Aside type="note">
+Update: searches now read replicas too, and copies move onto a node that joins. See
+[Clusters that grow](../clusters-that-grow/).
+</Aside>
+
 A cluster is for a handful of nodes, and we kept it simple where that was safe:
 
 - Writes wait for every replica, so a slow node slows writes to its shards.

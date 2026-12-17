@@ -43,8 +43,7 @@ order of the later items.
 
 These are designed or sketched, and wait for users who need them:
 
-- **More clustering.** Rebalancing shards onto a node that joins, searching replicas, moving a single node's data
-  into a cluster, and stream-fed replicas (shape B of [the clustering plan](../../blog/clustering-plan/)). Tell us
+- **More clustering.** Moving a single node's data into a cluster, balancing by shard size and disk space, and stream-fed replicas (shape B of [the clustering plan](../../blog/clustering-plan/)). Tell us
   which you need.
 - **A change feed** (`_changes` from a `_seq_no`), so other systems can follow an index.
 - **WebAssembly transforms** in the sidecar, for custom per-message code without rebuilding anything.

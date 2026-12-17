@@ -36,7 +36,7 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `POST /{index}/_update/{id}` | Partial update: `doc`, `upsert`, `doc_as_upsert`, `detect_noop` |
 | `POST /{index}/_delete_by_query` | Delete by query |
 | `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions |
-| `GET`, `POST /{index}/_search` | Search, with `preference=_shards:…` and `search_type=dfs_query_then_fetch` |
+| `GET`, `POST /{index}/_search` | Search, with `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...) and `search_type=dfs_query_then_fetch` |
 | `GET`, `POST /{index}/_count` | Count |
 | `GET`, `POST [/{index}]/_msearch` | Multi-search |
 | `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
@@ -102,8 +102,8 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Area | OpenSearch | Edgewit |
 |---|---|---|
 | Default `dynamic` mapping | `true` | `strict`: unmapped fields are rejected. `false` keeps them in `_source` unindexed; `true` is refused. `GET /{index}/_mapping` always shows `dynamic` |
-| Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned and written synchronously, but searches read primaries; `_primary_term` and `_shards.successful` in write answers count the primary |
-| Shard balance | rebalanced when nodes join | copies stay where they are; a joining node gets new copies only |
+| Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned, written synchronously and searched like primaries (round robin, no adaptive replica selection); `_primary_term` in write answers is 1 |
+| Shard balance | rebalanced when nodes join, by count, size, disk and awareness | rebalanced when nodes join, by copy count only, one move at a time |
 | Transport | OpenSearch's binary protocol on 9300 | HTTP on 9300, mutual TLS with `transport.tls.*`; nodes talk only to Edgewit nodes |
 | Routing | `_id` or a custom `routing` value | `_id` only; `routing` is refused |
 | Cluster settings | change the cluster's behavior | a common subset is validated and kept, but changes nothing |
