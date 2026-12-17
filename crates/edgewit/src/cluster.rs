@@ -238,6 +238,37 @@ impl Cluster {
         *self.synced.borrow()
     }
 
+    /// Whether this node may serve clients: it is the manager, or it has heard from the manager since it started and
+    /// has applied everything the cluster committed. A node that restarts holds the state it had when it stopped,
+    /// and must not route a request by that state (to a primary that has since moved, say).
+    fn caught_up(&self) -> bool {
+        let metrics = self.raft.metrics().borrow_watched().clone();
+        if metrics.state == openraft::ServerState::Leader {
+            return true;
+        }
+        let applied = metrics.last_applied.map_or(0, |log| log.index);
+        let caught_up = metrics.current_leader.is_some()
+            && metrics.last_leader_contact.is_some()
+            && metrics
+                .cluster_committed
+                .is_some_and(|committed| applied >= committed.index);
+        caught_up && self.synced() >= self.state().version
+    }
+
+    /// Waits until this node may serve clients ([`Cluster::caught_up`]). Returns whether it may.
+    pub async fn wait_caught_up(&self) -> bool {
+        let deadline = tokio::time::Instant::now() + CATCH_UP;
+        loop {
+            if self.caught_up() {
+                return true;
+            }
+            if tokio::time::Instant::now() >= deadline {
+                return false;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+
     /// Waits until every other live node has applied state `version`, as OpenSearch's manager waits for the nodes
     /// to acknowledge a published state; a node that does not answer in time is left behind. Whether all did.
     pub async fn wait_applied_everywhere(&self, version: u64) -> bool {
