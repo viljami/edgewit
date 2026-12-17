@@ -9,6 +9,7 @@ What we build is in `docs/spec.md`.
 |---|---|
 | `edgewit-core` | Library: indices, durable writes, search, aggregations. No HTTP. |
 | `edgewit` | Library + binary. The library exposes `app()`, the axum router, and `serve()`, the hyper-util accept loop; the binary loads config, starts logging and calls `serve(listener, app())`. |
+| `edgewit-cluster` | The cluster's replicated state (ADR 0022): `ClusterState` and its commands, allocation, the Raft log store, state machine and network (openraft), and the transport's HTTP client. No API handlers. |
 | `edgewit-e2e` | Tests only, against a running container (`EDGEWIT_URL`) or real OpenSearch (oracle). |
 | `edgewit-bench` | The memory and comparison benchmarks (`docs/benchmarks.md`). Never shipped. |
 | `edgewit-testkit-snapshot` | Test-only helper for the compat tests' snapshots. Never shipped. |
@@ -150,6 +151,20 @@ the matches of a query; `index_stats` counts what `_stats` reports. `crates/edge
 `_cat/aliases`, and `mget` `_mget`. `config::cluster` checks the cluster keys; `config::env` reads OpenSearch's
 variable names.
 
+## Clustering (ADR 0022)
+
+`crates/edgewit::cluster` runs a node of a cluster when `discovery.type` is `zen`. `cluster::launch` opens Raft
+(`edgewit_cluster`), binds and serves the transport (`cluster::transport`, behind `auth::protect` when auth is on),
+brings the catalog to the last applied state and spawns `cluster::discovery::run` (probe, bootstrap, join; on the
+manager: uuid, own membership, live set) and `cluster::sync::run` (writes the published metadata files, reloads the
+catalog, templates and cluster settings, drops deleted indices, and tells the engine its local shards through
+`Engine::set_local_shards`). The API it returns is `cluster::route::router`: it classifies each request and runs it
+here, on the manager (`as_manager` publishes the result with `sync::publish`), on the node of the document's shard,
+split by node (`cluster::bulk`), or on every data node; everything else is the single-node router built with
+`app_in_cluster`, whose search handlers fan out through `cluster::search` (shard phase over the transport, postcard
+encoded; reduce with `edgewit_core::search::partial`). Health and the `_cat`, `_nodes` and `GET /` handlers read the
+`ClusterState` when the router state holds a cluster; `cluster::shards` gathers each node's shard statistics.
+
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `limits::limit_body`
@@ -161,7 +176,7 @@ handler → `render` (JSON, `?pretty`) or `OpenSearchError`. Unmatched paths and
 
 `main` → `--version` short-circuit → `config::load(args, env)` (errors: stderr, exit 1) → `logging::init(level)` →
 `auth::Guard::load` (errors: stderr, exit 1) and the exposure warning → `Catalog::open(data_dir)` (errors: stderr,
-exit 1) → `definitions::read_dir` and `apply` when `index_definitions_dir` is set (errors: stderr, exit 1) → `Node::load` (errors: stderr, exit 1) → bind `config.bind` → log `listening on <addr>` at info → spawn
+exit 1) → `definitions::read_dir` and `apply` when `index_definitions_dir` is set (errors: stderr, exit 1) → `Node::load` (errors: stderr, exit 1) → in a cluster, `cluster::launch::launch` (errors: stderr, exit 1) → bind `config.bind` → log `listening on <addr>` at info → spawn
 recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler → serve (behind `auth::protect` when auth is enabled) → after serving stops,
 `Engine::commit_all` (spec §3 D7).
 
@@ -188,3 +203,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0019](adr/0019-cluster-identity-and-shards.md) One node with OpenSearch's cluster identity, and indices of several shards
 - [0020](adr/0020-cardinality-precision-threshold.md) `cardinality` is exact up to its `precision_threshold`, then a fixed-size sketch
 - [0021](adr/0021-tls.md) HTTPS with rustls from PEM files
+- [0022](adr/0022-clustering.md) Clustering: a Raft-replicated cluster state, and primaries spread over data nodes
