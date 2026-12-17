@@ -1,0 +1,64 @@
+# The next three steps the project thread asked for after #169, in one pull request.
+
+id = "T-170"
+issue = 170
+title = "Reindex and update by query, fs snapshots and restore, and a single node's data moving into a cluster"
+kind = "feature"
+parent = "T-169"
+depends_on = ["T-169"]
+source = "project thread (after #169): builder_with_provider, single node into a cluster, _reindex and _update_by_query, snapshots and restore"
+spec_refs = ["spec §5 Update by query and reindex", "spec §5 Snapshots", "spec §5 Cluster mode", "spec §6 path.repo", "ADR 0025"]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/document-apis/reindex/",
+  "https://docs.opensearch.org/3.10/api-reference/document-apis/update-by-query/",
+  "https://docs.opensearch.org/3.10/api-reference/snapshots/index/",
+  "https://docs.opensearch.org/3.10/api-reference/snapshots/restore-snapshot/",
+]
+
+goal = """
+Edgewit builds with rustls 0.23.49 without deprecated APIs; `_reindex` and `_update_by_query` work as in OpenSearch,
+without scripts; indices can be snapshotted into an `fs` repository and restored, on one node and in a cluster; and a
+node that starts with a single node's indices joins a cluster and brings them along.
+"""
+
+interfaces = [
+  "crate `edgewit-crypto`: `provider()`.",
+  "edgewit-core `reindex::{run, Request, Applied}`, `delete_by_query::Rewrite`, `snapshot::{Repositories, create_body, write_primaries, layout}`, `Peers::{bulk, create_index}`, `Engine::repositories`.",
+  "crates/edgewit `reindex`, `update_by_query`, `snapshots`, `restore`, `cluster::{copy, import}`; config `path.repo`.",
+]
+
+out_of_scope = [
+  "Scripts in `_reindex` and `_update_by_query`; remote reindex; slices that run in parallel.",
+  "Incremental snapshots, repository types other than `fs`, `_status`, `_clone`, `_verify`, `_cleanup`.",
+  "Moving templates, ISM policies and rollup jobs with a joining single node.",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "an index with five documents"
+when = "`_update_by_query` runs, with and without a query, and after a field is mapped"
+then = "each match is written again (`updated`, `_version` grows) and the new field becomes searchable"
+
+[[acceptance]]
+id = "AC2"
+given = "a source index and a destination, existing or not"
+when = "`_reindex` runs with a query, `max_docs` or `op_type: create`"
+then = "the matches are copied with their ids, counted as `created`, `updated` or `version_conflicts`, as OpenSearch counts them"
+
+[[acceptance]]
+id = "AC3"
+given = "`path.repo` set and an `fs` repository inside it"
+when = "a snapshot is taken, the index deleted and the snapshot restored, renamed or not"
+then = "the indices come back with their mappings, aliases and documents; a restore over an existing index is refused"
+
+[[acceptance]]
+id = "AC4"
+given = "a cluster with a shared repository"
+when = "a snapshot is taken through any node and restored"
+then = "every primary is in the snapshot and every node sees the restored documents"
+
+[[acceptance]]
+id = "AC5"
+given = "a single node's `data_dir` with an index"
+when = "that node joins a cluster"
+then = "the index and its documents are in the cluster, readable on every node, and the import is removed"

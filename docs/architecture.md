@@ -10,6 +10,7 @@ What we build is in `docs/spec.md`.
 | `edgewit-core` | Library: indices, durable writes, search, aggregations. No HTTP. |
 | `edgewit` | Library + binary. The library exposes `app()`, the axum router, and `serve()`, the hyper-util accept loop; the binary loads config, starts logging and calls `serve(listener, app())`. |
 | `edgewit-cluster` | The cluster's replicated state (ADR 0022): `ClusterState` and its commands, allocation, the Raft log store, state machine and network (openraft), and the transport's HTTP client. No API handlers. |
+| `edgewit-crypto` | The one rustls crypto provider (ring, ADR 0025): assembled from parts rustls does not deprecate and passed to every `builder_with_provider`. |
 | `edgewit-e2e` | Tests only, against a running container (`EDGEWIT_URL`) or real OpenSearch (oracle). |
 | `edgewit-bench` | The memory and comparison benchmarks (`docs/benchmarks.md`). Never shipped. |
 | `edgewit-testkit-snapshot` | Test-only helper for the compat tests' snapshots. Never shipped. |
@@ -182,6 +183,20 @@ a copy of each shard among a `Candidate` list; `cluster::search` plans with it a
 (`cluster::replication::REFRESH`), and `active_shards` implements `wait_for_active_shards` with
 `Replicator::active_copies`.
 
+## Copying documents: by query, reindex, snapshots (ADR 0025)
+
+`edgewit-core::delete_by_query` rewrites (`Rewrite::Delete` or `Rewrite::Update`) what a query matches on this node's
+primaries; `reindex` reads matches and hands batches of `bulk::Operation`s to a writer, which is `bulk::execute` on a
+single node and `Peers::bulk` (the cluster's `_bulk`) in a cluster. `snapshot::Repositories` keeps `repositories.json`
+(published with the cluster's metadata) and checks locations against `path.repo`; `snapshot::layout` is a snapshot on
+disk (`snapshot.json` and one JSON-lines file per shard); `snapshot::write_primaries` writes this node's primaries
+under `Engine::with_snapshot`. In `crates/edgewit`, `snapshots` and `restore` are the APIs; `restore::restore_index`
+creates an index (here, or through `Peers::create_index` on the manager) and writes a shard file back through the same
+writer as `reindex`. In a cluster `cluster::copy` coordinates the two steps one node does alone: creating `_reindex`'s
+destination, and describing a snapshot after every data node wrote its part (`snapshots::PART`).
+`cluster::import` moves a single node's indices into the cluster: `prepare` snapshots them into `<data_dir>/import`
+before launch, and `run` restores them once the node holds the cluster state.
+
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `limits::limit_body`
@@ -193,7 +208,7 @@ handler → `render` (JSON, `?pretty`) or `OpenSearchError`. Unmatched paths and
 
 `main` → `--version` short-circuit → `config::load(args, env)` (errors: stderr, exit 1) → `logging::init(level)` →
 `auth::Guard::load` (errors: stderr, exit 1) and the exposure warning → `Catalog::open(data_dir)` (errors: stderr,
-exit 1) → `definitions::read_dir` and `apply` when `index_definitions_dir` is set (errors: stderr, exit 1) → `Node::load` (errors: stderr, exit 1) → in a cluster, `cluster::launch::launch` (errors: stderr, exit 1) → bind `config.bind` → log `listening on <addr>` at info → spawn
+exit 1) → `definitions::read_dir` and `apply` when `index_definitions_dir` is set (errors: stderr, exit 1) → `Node::load` (errors: stderr, exit 1) → in a cluster, `cluster::launch::launch`, which first moves a single node's indices aside (`cluster::import::prepare`; errors: stderr, exit 1) → bind `config.bind` → log `listening on <addr>` at info → spawn
 recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler → serve (behind `auth::protect` when auth is enabled) → after serving stops,
 `Engine::commit_all` (spec §3 D7).
 
@@ -223,3 +238,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0022](adr/0022-clustering.md) Clustering: a Raft-replicated cluster state, and primaries spread over data nodes
 - [0023](adr/0023-replicas-and-cluster-operations.md) Replicas, cluster-wide jobs and APIs, voting exclusions and transport TLS
 - [0024](adr/0024-balance-and-replica-reads.md) Balancing copies over the nodes, searches on replicas, and write consistency
+- [0025](adr/0025-reindex-snapshots-and-joining.md) Reindex and update by query, `fs` snapshots, and a single node joining a cluster
