@@ -1,0 +1,188 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::super::{ClusterState, Command, CopyOf, IndexShards, Member, Metadata, ShardState};
+
+fn member(id: &str) -> Member {
+    Member {
+        id: id.to_owned(),
+        name: format!("node-{id}"),
+        raft_id: crate::raft_id(id),
+        roles: vec!["cluster_manager".to_owned(), "data".to_owned()],
+        ..Member::default()
+    }
+}
+
+/// Nodes `ids` joined, then index `u1` with `shards` shards and `replicas` replicas.
+fn cluster(ids: &[&str], shards: u32, replicas: u32) -> ClusterState {
+    let mut state = ClusterState::default();
+    for (version, id) in (1..).zip(ids) {
+        state.apply(&Command::Join(member(id)), version);
+    }
+    let index = IndexShards {
+        name: "logs".to_owned(),
+        shards,
+        replicas,
+    };
+    state.apply(
+        &Command::Metadata(Metadata {
+            files: BTreeMap::new(),
+            indices: BTreeMap::from([("u1".to_owned(), index)]),
+        }),
+        10,
+    );
+    state
+}
+
+fn in_sync(state: &mut ClusterState, shard: u32, node: &str, version: u64) {
+    let term = state.allocation["u1"][shard as usize].term;
+    state.apply(
+        &Command::InSync(CopyOf {
+            uuid: "u1".to_owned(),
+            shard,
+            node: node.to_owned(),
+            term,
+        }),
+        version,
+    );
+}
+
+fn live(state: &mut ClusterState, ids: &[&str], version: u64) {
+    state.apply(
+        &Command::Live(ids.iter().map(|id| (*id).to_owned()).collect()),
+        version,
+    );
+}
+
+#[test]
+fn each_copy_of_a_shard_is_on_its_own_node() {
+    let state = cluster(&["a", "b", "c"], 3, 2);
+    for copies in &state.allocation["u1"] {
+        let mut nodes: Vec<&String> = copies.primary.iter().chain(&copies.replicas).collect();
+        assert_eq!(nodes.len(), 3);
+        nodes.sort();
+        nodes.dedup();
+        assert_eq!(nodes.len(), 3, "{copies:?}");
+        assert_eq!(copies.term, 1);
+        assert!(copies.in_sync.is_empty());
+    }
+}
+
+#[test]
+fn replicas_beyond_the_data_nodes_wait_unassigned() {
+    let state = cluster(&["a", "b"], 1, 2);
+    let copies = &state.allocation["u1"][0];
+    assert_eq!(copies.replicas.len(), 1);
+    assert_eq!(state.replicas("u1", 0).len(), 1);
+}
+
+#[test]
+fn a_new_replica_initializes_until_it_is_in_sync() {
+    let mut state = cluster(&["a", "b"], 1, 1);
+    assert!(matches!(
+        state.replicas("u1", 0).as_slice(),
+        [ShardState::Initializing(member)] if member.id == "b"
+    ));
+    in_sync(&mut state, 0, "b", 11);
+    assert!(matches!(
+        state.replicas("u1", 0).as_slice(),
+        [ShardState::Started(member)] if member.id == "b"
+    ));
+}
+
+#[test]
+fn an_in_sync_replica_takes_over_from_a_gone_primary() {
+    let mut state = cluster(&["a", "b", "c"], 1, 1);
+    let primary = state.allocation["u1"][0].primary.clone().unwrap();
+    let replica = state.allocation["u1"][0].replicas[0].clone();
+    in_sync(&mut state, 0, &replica, 11);
+    let others: Vec<&str> = ["a", "b", "c"]
+        .into_iter()
+        .filter(|id| *id != primary)
+        .collect();
+    live(&mut state, &others, 12);
+    let copies = &state.allocation["u1"][0];
+    assert_eq!(copies.primary.as_ref(), Some(&replica));
+    assert_eq!(copies.term, 2);
+    // The third node gets the missing replica.
+    assert_eq!(copies.replicas.len(), 1);
+    assert_ne!(copies.replicas[0], primary);
+    assert_ne!(copies.replicas[0], replica);
+}
+
+#[test]
+fn a_replica_not_in_sync_does_not_take_over() {
+    let mut state = cluster(&["a", "b"], 1, 1);
+    let primary = state.allocation["u1"][0].primary.clone().unwrap();
+    let other = if primary == "a" { "b" } else { "a" };
+    live(&mut state, &[other], 11);
+    let copies = &state.allocation["u1"][0];
+    assert_eq!(copies.primary.as_ref(), Some(&primary));
+    assert_eq!(copies.term, 1);
+    assert_eq!(state.shard("u1", 0), ShardState::Unassigned);
+}
+
+#[test]
+fn a_stale_replica_leaves_the_in_sync_set() {
+    let mut state = cluster(&["a", "b"], 1, 1);
+    in_sync(&mut state, 0, "b", 11);
+    state.apply(
+        &Command::Stale(CopyOf {
+            uuid: "u1".to_owned(),
+            shard: 0,
+            node: "b".to_owned(),
+            term: 1,
+        }),
+        12,
+    );
+    assert!(state.allocation["u1"][0].in_sync.is_empty());
+}
+
+#[test]
+fn a_claim_from_an_older_term_changes_nothing() {
+    let mut state = cluster(&["a", "b"], 1, 1);
+    state.apply(
+        &Command::InSync(CopyOf {
+            uuid: "u1".to_owned(),
+            shard: 0,
+            node: "b".to_owned(),
+            term: 0,
+        }),
+        11,
+    );
+    assert!(state.allocation["u1"][0].in_sync.is_empty());
+}
+
+#[test]
+fn fewer_replicas_drop_the_newest_ones() {
+    let mut state = cluster(&["a", "b", "c"], 1, 2);
+    let first = state.allocation["u1"][0].replicas[0].clone();
+    let index = IndexShards {
+        name: "logs".to_owned(),
+        shards: 1,
+        replicas: 1,
+    };
+    state.apply(
+        &Command::Metadata(Metadata {
+            files: BTreeMap::new(),
+            indices: BTreeMap::from([("u1".to_owned(), index)]),
+        }),
+        11,
+    );
+    assert_eq!(state.allocation["u1"][0].replicas, [first]);
+}
+
+#[test]
+fn a_removed_node_without_a_replica_leaves_its_shard_to_start_again_elsewhere() {
+    let mut state = cluster(&["a", "b"], 2, 0);
+    let on_b: Vec<u32> = state.shards_of("b").into_iter().map(|(_, n)| n).collect();
+    state.apply(&Command::Remove("b".to_owned()), 11);
+    for shard in on_b {
+        let copies = &state.allocation["u1"][shard as usize];
+        assert_eq!(copies.primary.as_deref(), Some("a"));
+        assert_eq!(copies.term, 2);
+    }
+    assert_eq!(
+        state.shards_of("a"),
+        BTreeSet::from([("u1".to_owned(), 0), ("u1".to_owned(), 1)])
+    );
+}

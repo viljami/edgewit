@@ -114,3 +114,6 @@ fn least_loaded(load: &mut BTreeMap<String, usize>, copies: &Copies) -> Option<S
     *count += 1;
     Some(node.clone())
 }
+
+#[cfg(test)]
+mod tests;

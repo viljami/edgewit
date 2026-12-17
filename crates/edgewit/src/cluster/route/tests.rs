@@ -38,21 +38,28 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::refresh(Method::POST, "/logs/_refresh", Kind::Broadcast)]
 #[case::refresh_all(Method::POST, "/_refresh", Kind::Broadcast)]
 #[case::delete_by_query(Method::POST, "/logs/_delete_by_query", Kind::Broadcast)]
+#[case::stats(Method::GET, "/_stats", Kind::Broadcast)]
+#[case::stats_metric(Method::GET, "/_stats/docs", Kind::Broadcast)]
+#[case::index_stats(Method::GET, "/logs/_stats", Kind::Broadcast)]
+#[case::index_stats_metric(Method::GET, "/logs/_stats/docs,store", Kind::Broadcast)]
+#[case::nodes_stats(Method::GET, "/_nodes/stats", Kind::NodesStats)]
+#[case::node_stats(Method::GET, "/_nodes/n1/stats/os", Kind::NodesStats)]
+#[case::nodes_info(Method::GET, "/_nodes", Kind::Local)]
+#[case::mget(Method::POST, "/_mget", Kind::Mget)]
+#[case::index_mget(Method::GET, "/logs/_mget", Kind::Mget)]
+#[case::ism_policy(Method::PUT, "/_plugins/_ism/policies/p", Kind::Metadata)]
+#[case::ism_explain(Method::GET, "/_plugins/_ism/explain/logs", Kind::Local)]
+#[case::rollup_job(Method::PUT, "/_plugins/_rollup/jobs/j", Kind::Metadata)]
+#[case::rollup_start(Method::POST, "/_plugins/_rollup/jobs/j/_start", Kind::Metadata)]
+#[case::rollup_explain(Method::GET, "/_plugins/_rollup/jobs/j/_explain", Kind::Local)]
+#[case::exclude(Method::POST, "/_cluster/voting_config_exclusions", Kind::Metadata)]
+#[case::clear_exclusions(Method::DELETE, "/_cluster/voting_config_exclusions", Kind::Metadata)]
 fn requests_are_routed_by_what_they_touch(
     #[case] method: Method,
     #[case] path: &str,
     #[case] expected: Kind,
 ) {
     assert_eq!(classify(&method, path), expected);
-}
-
-#[rstest]
-#[case::ism(Method::PUT, "/_plugins/_ism/policies/p")]
-#[case::rollup(Method::PUT, "/_plugins/_rollup/jobs/j")]
-#[case::mget(Method::POST, "/_mget")]
-#[case::index_mget(Method::GET, "/logs/_mget")]
-fn apis_without_cluster_support_are_refused(#[case] method: Method, #[case] path: &str) {
-    assert!(matches!(classify(&method, path), Kind::Unsupported(_)));
 }
 
 #[rstest]

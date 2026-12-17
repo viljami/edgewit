@@ -89,6 +89,11 @@ fn a_config_file_sets_them_under_their_own_tables() {
 #[case::no_data_role(&[("node.roles", "cluster_manager")], &["node.roles", "[data]"])]
 #[case::unknown_role(&[("node.roles", "data,cluster_manager,cook")], &["node.roles", "[cook]"])]
 #[case::colon_in_name(&[("cluster.name", "a:b")], &["cluster.name", "':'"])]
+#[case::transport_tls_without_ca(
+    &[("EDGEWIT_TRANSPORT__TLS__CERT_FILE", "c.pem"), ("EDGEWIT_TRANSPORT__TLS__KEY_FILE", "k.pem")],
+    &["transport.tls.ca_file"]
+)]
+#[case::transport_tls_ca_only(&[("EDGEWIT_TRANSPORT__TLS__CA_FILE", "ca.pem")], &["transport.tls.cert_file"])]
 fn settings_that_cannot_run_fail_fast(#[case] vars: &[(&str, &str)], #[case] needles: &[&str]) {
     let message = load_env(vars).unwrap_err().to_string();
     for needle in needles {
@@ -147,4 +152,24 @@ fn index_definition_files_are_refused_in_a_cluster() {
     .to_string();
 
     assert!(message.contains("index_definitions_dir"), "{message}");
+}
+
+#[test]
+fn transport_tls_takes_all_three_files() {
+    let config = load_env(&[
+        ("EDGEWIT_TRANSPORT__TLS__CERT_FILE", "/certs/node.pem"),
+        ("EDGEWIT_TRANSPORT__TLS__KEY_FILE", "/certs/node-key.pem"),
+        ("EDGEWIT_TRANSPORT__TLS__CA_FILE", "/certs/ca.pem"),
+    ])
+    .unwrap();
+    let files = config.transport.tls.files().unwrap();
+    assert_eq!(
+        (files.cert, files.key, files.ca),
+        (
+            std::path::Path::new("/certs/node.pem"),
+            std::path::Path::new("/certs/node-key.pem"),
+            std::path::Path::new("/certs/ca.pem")
+        )
+    );
+    assert!(load_env(&[]).unwrap().transport.tls.files().is_none());
 }

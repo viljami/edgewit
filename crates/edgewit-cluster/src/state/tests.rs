@@ -34,6 +34,14 @@ fn metadata(indices: &[(&str, u32)]) -> Command {
     })
 }
 
+/// The node of each shard's primary.
+fn primaries(state: &ClusterState, uuid: &str) -> Vec<Option<String>> {
+    state.allocation[uuid]
+        .iter()
+        .map(|copies| copies.primary.clone())
+        .collect()
+}
+
 fn joined(ids: &[&str]) -> ClusterState {
     let mut state = ClusterState::default();
     for (version, id) in (1..).zip(ids) {
@@ -75,8 +83,10 @@ fn a_joined_node_is_live() {
 fn shards_spread_over_data_nodes_evenly_in_node_id_order() {
     let mut state = joined(&["b", "a", "c"]);
     state.apply(&metadata(&[("u1", 4)]), 10);
-    let nodes: Vec<Option<String>> = state.allocation["u1"].clone();
-    assert_eq!(nodes, ["a", "b", "c", "a"].map(|id| Some(id.to_owned())));
+    assert_eq!(
+        primaries(&state, "u1"),
+        ["a", "b", "c", "a"].map(|id| Some(id.to_owned()))
+    );
 }
 
 #[test]
@@ -85,10 +95,10 @@ fn a_second_index_fills_the_emptiest_nodes_first() {
     state.apply(&metadata(&[("u1", 1)]), 10);
     state.apply(&metadata(&[("u1", 1), ("u2", 2)]), 11);
     assert_eq!(
-        state.allocation["u2"],
+        primaries(&state, "u2"),
         ["b", "c"].map(|id| Some(id.to_owned()))
     );
-    assert_eq!(state.allocation["u1"], [Some("a".to_owned())]);
+    assert_eq!(primaries(&state, "u1"), [Some("a".to_owned())]);
 }
 
 #[rstest]
@@ -107,7 +117,7 @@ fn shards_wait_unassigned_until_a_data_node_is_live() {
     let mut state = ClusterState::default();
     state.apply(&Command::Join(member("m", &["cluster_manager"])), 1);
     state.apply(&metadata(&[("u1", 2)]), 2);
-    assert_eq!(state.allocation["u1"], [None, None]);
+    assert_eq!(primaries(&state, "u1"), [None, None]);
     assert_eq!(state.shard("u1", 0), ShardState::Unassigned);
     state.apply(&Command::Join(member("d", &["data"])), 3);
     assert_eq!(state.shards_of("d").len(), 2);
@@ -171,7 +181,7 @@ fn every_node_that_applies_the_same_log_holds_the_same_state() {
     };
     assert_eq!(replay(), replay());
     assert_eq!(
-        replay().allocation["u3"],
+        primaries(&replay(), "u3"),
         [Some("y".to_owned()), Some("y".to_owned())]
     );
 }
@@ -188,4 +198,26 @@ fn roles_decide_data_and_manager(
 ) {
     let member = member("n", roles);
     assert_eq!((member.is_data(), member.is_manager()), (data, manager));
+}
+
+#[test]
+fn a_removed_node_is_no_member_and_no_longer_excluded() {
+    let mut state = joined(&["a", "b"]);
+    state.apply(&Command::Exclude(BTreeSet::from(["b".to_owned()])), 5);
+    assert_eq!(state.voting_exclusions, BTreeSet::from(["b".to_owned()]));
+    state.apply(&Command::Remove("b".to_owned()), 6);
+    assert!(!state.members.contains_key("b"));
+    assert!(!state.live.contains("b"));
+    assert!(state.voting_exclusions.is_empty());
+}
+
+#[test]
+fn exclusions_are_replaced_as_a_whole() {
+    let mut state = joined(&["a", "b", "c"]);
+    state.apply(
+        &Command::Exclude(BTreeSet::from(["b".to_owned(), "c".to_owned()])),
+        5,
+    );
+    state.apply(&Command::Exclude(BTreeSet::new()), 6);
+    assert!(state.voting_exclusions.is_empty());
 }
