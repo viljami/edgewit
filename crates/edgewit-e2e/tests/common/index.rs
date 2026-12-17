@@ -3,8 +3,10 @@
 //! The server under test may be shared (the oracle has its own system indices, the Edgewit container serves every
 //! test), so each test creates indices under its own unique name and removes only those, never `_all` or `*`.
 //!
-//! On OpenSearch every new index turns the cluster yellow until its primary starts, so a test that asserts the
-//! cluster's health takes [`quiet_cluster`] and never runs while [`put_index`] is creating one.
+//! On OpenSearch every new index turns the cluster yellow until its primary starts, and an index that asks for replicas
+//! keeps it yellow until it is deleted. So a test that asserts the cluster's health takes [`quiet_cluster`] and never
+//! runs while [`put_index`] is creating an index, [`delete_index_quietly`] is deleting one or a test holding
+//! [`changing_cluster`] is changing one.
 
 use std::{
     process,
@@ -15,7 +17,7 @@ use std::{
 use edgewit_e2e::base_url;
 use reqwest::{Response, StatusCode};
 use serde_json::Value;
-use tokio::sync::{RwLock, RwLockWriteGuard};
+use tokio::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use crate::response::get;
 
@@ -25,6 +27,13 @@ static CLUSTER: RwLock<()> = RwLock::const_new(());
 /// Waits until no test is creating an index and keeps others from starting one until the guard is dropped.
 pub async fn quiet_cluster() -> RwLockWriteGuard<'static, ()> {
     CLUSTER.write().await
+}
+
+/// Held while a test changes what the cluster's health depends on (an index's replicas, say), so no
+/// [`quiet_cluster`] holder sees the change halfway. Never hold it across [`put_index`] or [`delete_index_quietly`]:
+/// they take it themselves, and a waiting [`quiet_cluster`] would deadlock the second read.
+pub async fn changing_cluster() -> RwLockReadGuard<'static, ()> {
+    CLUSTER.read().await
 }
 
 /// A lowercase index name starting with `prefix` that no other test, run or process uses.
@@ -42,7 +51,7 @@ pub fn unique_name(prefix: &str) -> String {
 /// 10 s), so a [`quiet_cluster`] holder never sees them initializing. A one-node cluster stays yellow while an index
 /// asks for replicas, so it waits for yellow, not green.
 pub async fn put_index(name: &str, body: Option<&Value>) -> Response {
-    let _creating = CLUSTER.read().await;
+    let _creating = changing_cluster().await;
     let client = reqwest::Client::new();
     let request = client.put(format!("{}/{name}", base_url()));
     let request = match body {
@@ -61,8 +70,10 @@ pub async fn put_index(name: &str, body: Option<&Value>) -> Response {
 }
 
 /// `DELETE /{name}`, ignoring the outcome: cleanup must not fail a test, and a server without the route keeps the
-/// index until its container goes away.
+/// index until its container goes away. Deleting an index that asks for replicas turns the cluster green, so it
+/// waits for [`quiet_cluster`] holders like [`put_index`] does.
 pub async fn delete_index_quietly(name: &str) {
+    let _deleting = changing_cluster().await;
     let _ = reqwest::Client::new()
         .delete(format!("{}/{name}", base_url()))
         .send()
