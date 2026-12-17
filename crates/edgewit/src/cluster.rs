@@ -273,3 +273,6 @@ async fn publish_host(config: &Config, seeds: &[String], listen: IpAddr) -> Stri
 pub fn has_cluster_files(data_dir: &Path) -> bool {
     data_dir.join("cluster").exists()
 }
+
+#[cfg(test)]
+mod tests;

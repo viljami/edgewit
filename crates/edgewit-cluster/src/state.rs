@@ -220,3 +220,6 @@ impl ClusterState {
             .find(|member| member.raft_id == raft_id)
     }
 }
+
+#[cfg(test)]
+mod tests;

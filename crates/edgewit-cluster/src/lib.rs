@@ -47,3 +47,6 @@ pub fn raft_id(node_id: &str) -> u64 {
         });
     hash.max(1)
 }
+
+#[cfg(test)]
+mod tests;
