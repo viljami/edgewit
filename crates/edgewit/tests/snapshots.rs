@@ -36,7 +36,8 @@ async fn node() -> (TestServer, TempDir, TempDir) {
                 json!({"n": n})
             )
         })
-        .collect::<String>();
+        .collect::<Vec<_>>()
+        .concat();
     server
         .post("/logs/_bulk?refresh=true")
         .text(bulk)
