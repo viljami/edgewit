@@ -8,7 +8,7 @@ use std::sync::Arc;
 use rustls::{ClientConfig, RootCertStore, ServerConfig, server::WebPkiClientVerifier};
 use tokio_rustls::TlsAcceptor;
 
-use super::{certificates, private_key};
+use super::{certificates, private_key, provider};
 use crate::config::cluster::TransportTls;
 
 /// Both sides of transport TLS.
@@ -37,17 +37,21 @@ pub fn from_config(tls: &TransportTls) -> Result<Option<Transport>, String> {
             .map_err(|err| format!("transport.tls.ca_file holds an unusable certificate: {err}"))?;
     }
     let roots = Arc::new(roots);
-    let verifier = WebPkiClientVerifier::builder(Arc::clone(&roots))
+    let verifier = WebPkiClientVerifier::builder_with_provider(Arc::clone(&roots), provider())
         .build()
         .map_err(|err| format!("transport.tls.ca_file: {err}"))?;
-    let mut server = ServerConfig::builder()
+    let mut server = ServerConfig::builder_with_provider(provider())
+        .with_safe_default_protocol_versions()
+        .map_err(|err| format!("transport.tls: {err}"))?
         .with_client_cert_verifier(verifier)
         .with_single_cert(certs.clone(), key.clone_key())
         .map_err(|err| {
             format!("transport.tls.key_file does not fit transport.tls.cert_file: {err}")
         })?;
     server.alpn_protocols = vec![b"http/1.1".to_vec()];
-    let client = ClientConfig::builder()
+    let client = ClientConfig::builder_with_provider(provider())
+        .with_safe_default_protocol_versions()
+        .map_err(|err| format!("transport.tls: {err}"))?
         .with_root_certificates(roots)
         .with_client_auth_cert(certs, key)
         .map_err(|err| {

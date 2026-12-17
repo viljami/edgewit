@@ -10,6 +10,8 @@ use rustls::{
 };
 use tokio_rustls::TlsAcceptor;
 
+pub use edgewit_crypto::provider;
+
 /// The acceptor `tls.*` asks for; `None` for plain HTTP.
 ///
 /// # Errors
@@ -30,8 +32,10 @@ pub fn from_config(tls: &crate::config::Tls) -> Result<Option<TlsAcceptor>, Stri
 pub fn acceptor(cert_file: &Path, key_file: &Path) -> Result<TlsAcceptor, String> {
     let certs = certificates(cert_file, "tls.cert_file")?;
     let key = private_key(key_file, "tls.key_file")?;
-    // The crate's one provider, ring (its only crypto feature here); rustls's safe protocol versions and suites.
-    let mut config = ServerConfig::builder()
+    // Ring, with rustls's safe protocol versions and suites.
+    let mut config = ServerConfig::builder_with_provider(provider())
+        .with_safe_default_protocol_versions()
+        .map_err(|err| format!("tls: {err}"))?
         .with_no_client_auth()
         .with_single_cert(certs, key)
         .map_err(|err| format!("tls.key_file does not fit tls.cert_file: {err}"))?;

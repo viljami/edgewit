@@ -624,6 +624,7 @@ dependencies = [
  "chrono",
  "edgewit-cluster",
  "edgewit-core",
+ "edgewit-crypto",
  "edgewit-testkit-snapshot",
  "fs4",
  "futures-util",
@@ -668,6 +669,7 @@ version = "2.3.0"
 dependencies = [
  "bytes",
  "edgewit-core",
+ "edgewit-crypto",
  "futures-util",
  "http-body-util",
  "hyper",
@@ -698,6 +700,15 @@ dependencies = [
  "tempfile",
  "tracing",
  "unicode-segmentation",
+]
+
+[[package]]
+name = "edgewit-crypto"
+version = "2.3.0"
+dependencies = [
+ "ring",
+ "rustls",
+ "rustls-webpki",
 ]
 
 [[package]]
@@ -2167,9 +2178,9 @@ dependencies = [
 
 [[package]]
 name = "rustls"
-version = "0.23.48"
+version = "0.23.49"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "86c8de8f13bac4bb046743409c751e2343621c0293a805c143ede57c5c95c3f8"
+checksum = "4f50569e424c72a5b49c9f321ca3ecde65f8eb362d4e4c97d651575eb6bec11f"
 dependencies = [
  "once_cell",
  "ring",

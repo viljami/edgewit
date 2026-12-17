@@ -21,6 +21,7 @@ axum = { version = "0.8.9", default-features = false, features = [
 base64 = "0.22"
 edgewit-cluster = { path = "../edgewit-cluster" }
 edgewit-core = { path = "../edgewit-core" }
+edgewit-crypto = { path = "../edgewit-crypto" }
 # Joins the fan-out of a search or a bulk over the nodes of a cluster (ADR 0022). Already in the tree through axum.
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 # Already in the tree through tantivy: the file system sizes `_nodes/stats` reports, without unsafe code.
@@ -36,7 +37,7 @@ hyper-util = { version = "0.1.21", features = [
 # infinities aggregation states hold.
 postcard = { version = "1.1", default-features = false, features = ["alloc"] }
 # HTTPS (ADR 0021): rustls with ring, both already in the tree; no OpenSSL, no C toolchain for aws-lc.
-rustls = { version = "0.23.48", default-features = false, features = [
+rustls = { version = "0.23.49", default-features = false, features = [
     "ring",
     "std",
     "tls12",

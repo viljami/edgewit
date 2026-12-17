@@ -1,0 +1,17 @@
+[package]
+name = "edgewit-crypto"
+description = "The one rustls crypto provider Edgewit uses, built on ring without rustls's deprecated helpers (library)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Ring only (ADR 0022): no OpenSSL, no aws-lc.
+ring = "0.17.14"
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+webpki = { package = "rustls-webpki", version = "0.103.17", default-features = false, features = ["ring", "std"] }
