@@ -1,0 +1,70 @@
+# Milestones C3 and C4 of the clustering plan, in one pull request, asked for in the project thread.
+
+id = "T-166"
+issue = 166
+title = "Clustering: form a cluster and spread primaries over data nodes"
+kind = "feature"
+parent = ""
+depends_on = []
+source = "#166 (clustering plan C3 and C4)"
+spec_refs = ["spec §1 non-goals", "spec §5 Cluster mode", "spec §6 cluster and transport keys"]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/tuning-your-cluster/",
+  "https://docs.opensearch.org/3.10/install-and-configure/configuring-opensearch/discovery-gateway-settings/",
+  "https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-health/",
+]
+
+goal = """
+Several Edgewit nodes form one cluster the way OpenSearch nodes do: they find each other through seed hosts,
+bootstrap from `cluster.initial_cluster_manager_nodes`, elect a cluster manager and share one cluster state. Primaries
+are spread over the data nodes, every node (coordinating-only nodes included) answers the whole API, and health turns
+red while a node holding a primary is gone and green when it returns with its documents.
+"""
+
+interfaces = [
+  "crate edgewit-cluster: `ClusterState`, `Command`, `Member`, `Metadata`, `state::ShardState`, `log_store::LogStore`, `state_machine::StateMachine`, `network::Network`, `client::Client`.",
+  "crates/edgewit `cluster::{launch, discovery, sync, route, bulk, search, shards, transport}`; `health::Health::of_cluster`.",
+  "edgewit-core `search::partial::{ShardPartial, shard_phase, reduce}`; `Engine::{set_local_shards, reload_metadata, forget_indices}`.",
+  "Config keys `discovery.type: zen`, `discovery.seed_hosts`, `cluster.initial_cluster_manager_nodes`, `transport.{port,host,publish_host}`.",
+]
+
+out_of_scope = [
+  "Replicas (C5).",
+  "Transport TLS.",
+  "Removing a member or voting exclusions through the API.",
+  "ISM, rollups and `_mget` in a cluster.",
+  "Moving a single node's data into a cluster.",
+  "Cluster-wide `_stats` and `_nodes/stats`.",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "three cluster-manager-eligible data nodes and one coordinating-only node started with seed hosts and initial cluster managers"
+when = "an index of three shards is created and ten documents bulk-written through the coordinating node"
+then = "every node counts ten, returns the same sorted top hits and aggregations, gets each document, and health is green with four nodes and three data nodes; `_cat/shards` shows the primaries on the three data nodes"
+check = "cargo test -p edgewit --test cluster a_cluster_forms_"
+
+[[acceptance]]
+id = "AC2"
+given = "that cluster with documents written"
+when = "a data node that is not the manager is stopped, then started again"
+then = "health turns red with one unassigned shard and searches report one failed shard; after the restart health is green and every node counts all ten documents"
+check = "cargo test -p edgewit --test cluster a_lost_data_node_"
+
+[[acceptance]]
+id = "AC3"
+given = "that cluster with an index"
+when = "the elected cluster manager is stopped"
+then = "another node is elected, an index can be created through the coordinating node, and the old manager rejoins and lists both indices"
+check = "cargo test -p edgewit --test cluster a_new_manager_"
+
+[[acceptance]]
+id = "AC4"
+given = "the cluster config keys"
+when = "seed hosts or initial cluster managers are set, or `discovery.type` is `single-node` with them, or `zen` without seeds"
+then = "seed hosts or initial managers select `zen`; the impossible combinations stop startup naming the key"
+check = "cargo test -p edgewit --lib config::cluster"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 60
