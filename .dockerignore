@@ -1,8 +1,9 @@
-target/
-.git/
-.github/
-.claude/
-docs/
-tasks/
-data/
+# Allowlist: the build context holds only what the Dockerfile copies.
+# Add a path here when the Dockerfile starts copying it.
+*
+!Cargo.toml
+!Cargo.lock
+!crates/
+!docker-entrypoint.sh
+**/target/
 **/*.rs.bk

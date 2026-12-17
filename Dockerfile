@@ -13,13 +13,17 @@ WORKDIR /src
 
 # The recipe lists only manifests and lockfile, so it changes only when dependencies do.
 FROM chef AS planner
-COPY . .
+COPY Cargo.toml Cargo.lock ./
+COPY crates crates
 RUN cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS builder
 COPY --from=planner /src/recipe.json recipe.json
 RUN cargo chef cook --release --locked -p edgewit --recipe-path recipe.json
-COPY . .
+# Only what the build reads: the workspace manifests and the crates. Every crate is copied because
+# the workspace lists them by glob, so Cargo needs each one's manifest.
+COPY Cargo.toml Cargo.lock ./
+COPY crates crates
 RUN cargo build --release --locked -p edgewit && cp target/release/edgewit /edgewit
 
 FROM debian:bookworm-slim
