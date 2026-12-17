@@ -405,8 +405,11 @@ async fn index_document(
             }
             None => id::generate()?,
         };
-        let (meta, shard) = engine.index_for(&index, &id)?;
+        let (mut meta, mut shard) = engine.index_for(&index, &id)?;
         let fields = document::parse(&body)?;
+        if engine.map_dynamic(&meta, &fields)?.is_some() {
+            (meta, shard) = engine.index_for(&index, &id)?;
+        }
         document::check(&meta.mappings, &id, &fields)?;
         active.wait(&meta, &shard)?;
         let source = String::from_utf8_lossy(&body).into_owned();

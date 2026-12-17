@@ -467,6 +467,7 @@ mod cluster;
 pub mod peers;
 mod shards;
 pub(crate) use cluster::dir_size;
+mod dynamic;
 mod jobs;
 #[cfg(test)]
 mod tests;

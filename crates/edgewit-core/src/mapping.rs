@@ -101,7 +101,7 @@ impl MappingUpdate {
     ///
     /// `mapper_parsing_exception`: with OpenSearch's message for a root key other than `dynamic` and `properties`, an
     /// unknown type or a field parameter other than `type` (and `properties` on an object); with Edgewit's message
-    /// (spec §4) for `dynamic: true` and an OpenSearch type Edgewit does not support.
+    /// (spec §4) for an OpenSearch type Edgewit does not support.
     pub fn parse(value: &Value) -> Result<Self, IndexError> {
         let root = value.as_object().ok_or_else(|| {
             IndexError::mapper_parsing("Root mapping definition must be an object")
@@ -123,10 +123,20 @@ impl MappingUpdate {
         }
         Ok(update)
     }
+
+    /// The update as a `PUT /{index}/_mapping` body.
+    #[must_use]
+    pub fn render(&self) -> Value {
+        let mut out = Map::new();
+        if let Some(dynamic) = self.dynamic {
+            out.insert("dynamic".to_owned(), dynamic.as_str().into());
+        }
+        out.insert("properties".to_owned(), render_properties(&self.properties));
+        out.into()
+    }
 }
 
-/// What happens to a document field the mappings do not name (spec §4). `strict` is Edgewit's default; `true` is
-/// refused at creation, since Edgewit never infers types.
+/// What happens to a document field the mappings do not name (spec §4). `strict` is Edgewit's default.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Dynamic {
@@ -135,6 +145,8 @@ pub enum Dynamic {
     Strict,
     /// Unmapped fields are kept in `_source` but not indexed.
     False,
+    /// Unmapped fields are added to the mappings with an inferred type, then indexed (ADR 0026).
+    True,
 }
 
 impl Dynamic {
@@ -144,6 +156,7 @@ impl Dynamic {
         match self {
             Self::Strict => "strict",
             Self::False => "false",
+            Self::True => "true",
         }
     }
 }
@@ -230,7 +243,7 @@ impl Mappings {
     }
 }
 
-/// `dynamic` as a string or a JSON boolean: `strict` or `false`. `true` gets Edgewit's own message (spec §4).
+/// `dynamic` as a string or a JSON boolean: `strict`, `false` or `true`.
 fn parse_dynamic(value: &Value) -> Result<Dynamic, IndexError> {
     let text = value
         .as_str()
@@ -238,11 +251,9 @@ fn parse_dynamic(value: &Value) -> Result<Dynamic, IndexError> {
     match text.as_str() {
         "strict" => Ok(Dynamic::Strict),
         "false" => Ok(Dynamic::False),
-        "true" => Err(IndexError::mapper_parsing(
-            "dynamic [true] is not supported by Edgewit; use [strict] or [false]",
-        )),
+        "true" => Ok(Dynamic::True),
         _ => Err(IndexError::mapper_parsing(format!(
-            "Edgewit supports [dynamic] [strict] or [false], got [{text}]"
+            "Edgewit supports [dynamic] [strict], [false] or [true], got [{text}]"
         ))),
     }
 }
@@ -388,6 +399,7 @@ fn render_properties(properties: &Properties) -> Value {
     fields.into()
 }
 
+mod dynamic;
 mod merge;
 #[cfg(test)]
 mod tests;

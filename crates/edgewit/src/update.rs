@@ -62,7 +62,14 @@ pub async fn update(
             )
         })?;
         let request = UpdateRequest::parse(body)?;
-        let (meta, shard) = engine.index_for(&index, &id)?;
+        let (mut meta, mut shard) = engine.index_for(&index, &id)?;
+        let mut mapped = false;
+        for document in request.doc.iter().chain(&request.upsert) {
+            mapped |= engine.map_dynamic(&meta, document)?.is_some();
+            if mapped {
+                (meta, shard) = engine.index_for(&index, &id)?;
+            }
+        }
         active.wait(&meta, &shard)?;
         let written = shard.write(&id, |current| {
             request.change(&meta.mappings, &id, current, &meta.name, &meta.uuid)

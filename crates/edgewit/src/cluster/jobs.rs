@@ -104,6 +104,15 @@ impl Peers for Gateway {
         block_on(answer(super::route::metadata(&self.context, request))).map(|_| ())
     }
 
+    fn put_mapping(&self, name: &str, body: Vec<u8>) -> Result<(), String> {
+        let mut request = request(
+            &format!("/{name}/_mapping"),
+            String::from_utf8_lossy(&body).into_owned(),
+        );
+        *request.method_mut() = Method::PUT;
+        block_on(answer(super::route::metadata(&self.context, request))).map(|_| ())
+    }
+
     fn publish(&self) -> Result<(), String> {
         let context = &self.context;
         block_on(sync::publish(

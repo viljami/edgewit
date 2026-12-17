@@ -13,6 +13,7 @@ use crate::{
     engine::Engine,
     error::{ErrorKind, IndexError},
     id,
+    mapping::Dynamic,
     shard::{Change, Decide, Shard, Written},
     update::UpdateRequest,
 };
@@ -257,6 +258,12 @@ pub fn execute(
                 continue;
             }
         };
+        if let Ok(meta) = target
+            && let Err(error) = map_dynamic(engine, meta, &operation.payload)
+        {
+            items.push(item(&operation, id, 0, Err(error)));
+            continue;
+        }
         let routed = match target {
             Ok(meta) => engine
                 .shard_for(meta, &id)
@@ -308,6 +315,27 @@ pub fn execute(
         }
     }
     Ok(items)
+}
+
+/// Maps the fields `payload` adds to `meta` under `dynamic: true`, and keeps `meta` as it is then.
+fn map_dynamic(engine: &Engine, meta: &mut IndexMeta, payload: &Payload) -> Result<(), IndexError> {
+    if meta.mappings.dynamic != Dynamic::True {
+        return Ok(());
+    }
+    let documents: Vec<Map<String, Value>> = match payload {
+        Payload::Source(source) => document::parse(source.as_bytes())
+            .ok()
+            .into_iter()
+            .collect(),
+        Payload::Update(request) => request.doc.iter().chain(&request.upsert).cloned().collect(),
+        Payload::None => Vec::new(),
+    };
+    for document in &documents {
+        if let Some(mapped) = engine.map_dynamic(meta, document)? {
+            *meta = mapped;
+        }
+    }
+    Ok(())
 }
 
 /// The operations of one bulk request that go to one shard, with their item positions.
