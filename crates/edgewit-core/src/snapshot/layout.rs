@@ -6,7 +6,7 @@ use std::{
     collections::BTreeMap,
     fs::File,
     io::{self, BufRead, BufReader, BufWriter, Write},
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
 };
 
 use serde::{Deserialize, Serialize};
@@ -53,12 +53,30 @@ impl Info {
     }
 }
 
-fn shard_file(location: &Path, snapshot: &str, index: &str, number: u32) -> PathBuf {
-    location
-        .join(snapshot)
-        .join(INDICES)
-        .join(index)
-        .join(format!("{number}.json"))
+/// Whether `name` is one plain directory name, so joining it stays inside its parent: no separator, `.` or `..`.
+/// Names come from request paths, which decode `%2F`, so every path below is built through this check.
+fn plain(name: &str) -> bool {
+    let mut components = Path::new(name).components();
+    matches!(components.next(), Some(Component::Normal(_)))
+        && components.next().is_none()
+        && !name.contains(['/', '\\'])
+}
+
+/// `<location>/<snapshot>`, or `None` for a name that would leave `location`.
+fn snapshot_dir(location: &Path, snapshot: &str) -> Option<PathBuf> {
+    plain(snapshot).then(|| location.join(snapshot))
+}
+
+fn shard_file(location: &Path, snapshot: &str, index: &str, number: u32) -> io::Result<PathBuf> {
+    snapshot_dir(location, snapshot)
+        .filter(|_| plain(index))
+        .map(|dir| dir.join(INDICES).join(index).join(format!("{number}.json")))
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "not a plain snapshot or index name",
+            )
+        })
 }
 
 /// Writes one shard's documents.
@@ -73,7 +91,7 @@ pub fn write_shard(
     number: u32,
     records: &[Record],
 ) -> io::Result<()> {
-    let path = shard_file(location, snapshot, index, number);
+    let path = shard_file(location, snapshot, index, number)?;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -92,7 +110,7 @@ pub fn write_shard(
 /// Whether a shard's documents were written.
 #[must_use]
 pub fn has_shard(location: &Path, snapshot: &str, index: &str, number: u32) -> bool {
-    shard_file(location, snapshot, index, number).is_file()
+    shard_file(location, snapshot, index, number).is_ok_and(|path| path.is_file())
 }
 
 /// One shard's documents.
@@ -106,7 +124,7 @@ pub fn read_shard(
     index: &str,
     number: u32,
 ) -> io::Result<Vec<Record>> {
-    let file = File::open(shard_file(location, snapshot, index, number))?;
+    let file = File::open(shard_file(location, snapshot, index, number)?)?;
     BufReader::new(file)
         .lines()
         .map(|line| serde_json::from_str(&line?).map_err(io::Error::other))
@@ -116,7 +134,7 @@ pub fn read_shard(
 /// Whether `snapshot` exists in `location`.
 #[must_use]
 pub fn exists(location: &Path, snapshot: &str) -> bool {
-    location.join(snapshot).join(INFO).is_file()
+    snapshot_dir(location, snapshot).is_some_and(|dir| dir.join(INFO).is_file())
 }
 
 /// Writes `info`, which completes the snapshot.
@@ -125,7 +143,8 @@ pub fn exists(location: &Path, snapshot: &str) -> bool {
 ///
 /// The file cannot be written.
 pub fn write_info(location: &Path, info: &Info) -> io::Result<()> {
-    let dir = location.join(&info.snapshot);
+    let dir = snapshot_dir(location, &info.snapshot)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "not a plain snapshot name"))?;
     std::fs::create_dir_all(&dir)?;
     let bytes = serde_json::to_vec_pretty(info).map_err(io::Error::other)?;
     crate::atomic_file::write(&dir, INFO, &bytes)
@@ -137,7 +156,10 @@ pub fn write_info(location: &Path, info: &Info) -> io::Result<()> {
 ///
 /// `snapshot_missing_exception` when it does not exist, or its description cannot be read.
 pub fn read_info(location: &Path, repository: &str, snapshot: &str) -> Result<Info, IndexError> {
-    match std::fs::read(location.join(snapshot).join(INFO)) {
+    let Some(dir) = snapshot_dir(location, snapshot) else {
+        return Err(missing(repository, snapshot));
+    };
+    match std::fs::read(dir.join(INFO)) {
         Ok(bytes) => Ok(serde_json::from_slice(&bytes).map_err(io::Error::other)?),
         Err(err) if err.kind() == io::ErrorKind::NotFound => Err(missing(repository, snapshot)),
         Err(err) => Err(err.into()),
@@ -176,10 +198,11 @@ pub fn list(location: &Path, repository: &str) -> Result<Vec<Info>, IndexError> 
 ///
 /// `snapshot_missing_exception` when it does not exist, or the files cannot be removed.
 pub fn delete(location: &Path, repository: &str, snapshot: &str) -> Result<(), IndexError> {
-    if !exists(location, snapshot) {
+    let dir = snapshot_dir(location, snapshot).filter(|dir| dir.join(INFO).is_file());
+    let Some(dir) = dir else {
         return Err(missing(repository, snapshot));
-    }
-    std::fs::remove_dir_all(location.join(snapshot))?;
+    };
+    std::fs::remove_dir_all(dir)?;
     Ok(())
 }
 
