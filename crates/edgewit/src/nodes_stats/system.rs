@@ -126,9 +126,9 @@ fn read(path: &str) -> Option<String> {
     fs::read_to_string(path).ok()
 }
 
-/// The CPU percentages of the machine and of this process since the previous call (since boot and since the process
+/// The CPU percentages of the machine and of this process since the previous call; take it once per request (since boot and since the process
 /// started for the first), the process's percentage of every core together, as OpenSearch reports it.
-fn cpu_percents() -> Option<(u64, u64)> {
+pub fn cpu_percents() -> Option<(u64, u64)> {
     let (busy, total) = cpu_ticks(&read("/proc/stat")?)?;
     let (process, started) = process_ticks(&read("/proc/self/stat")?)?;
     let now = Instant::now();
@@ -160,11 +160,12 @@ fn cpu_percents() -> Option<(u64, u64)> {
     ))
 }
 
-/// The `os` section; `None` without `/proc/meminfo`.
+/// The `os` section with `cpu` from [`cpu_percents`]; `None` without `/proc/meminfo`.
 #[must_use]
-pub fn os() -> Option<Value> {
+pub fn os(cpu: Option<(u64, u64)>) -> Option<Value> {
     let ((total, free), (swap_total, swap_free)) = meminfo(&read("/proc/meminfo")?)?;
-    let mut cpu = json!({"percent": cpu_percents().map_or(-1, |(machine, _)| i64::try_from(machine).unwrap_or(-1))});
+    let mut cpu =
+        json!({"percent": cpu.map_or(-1, |(machine, _)| i64::try_from(machine).unwrap_or(-1))});
     if let Some([one, five, fifteen]) = read("/proc/loadavg").as_deref().and_then(load_average) {
         cpu["load_average"] = json!({"1m": one, "5m": five, "15m": fifteen});
     }
@@ -187,12 +188,12 @@ pub fn os() -> Option<Value> {
     }))
 }
 
-/// The `process` section; `None` without `/proc/self`.
+/// The `process` section with `cpu` from [`cpu_percents`]; `None` without `/proc/self`.
 #[must_use]
-pub fn process() -> Option<Value> {
+pub fn process(cpu: Option<(u64, u64)>) -> Option<Value> {
     let (ticks, _) = process_ticks(&read("/proc/self/stat")?)?;
     let open = fs::read_dir("/proc/self/fd").ok()?.count();
-    let percent = cpu_percents().map_or(-1, |(_, process)| i64::try_from(process).unwrap_or(-1));
+    let percent = cpu.map_or(-1, |(_, process)| i64::try_from(process).unwrap_or(-1));
     Some(json!({
         "timestamp": now_millis(),
         "open_file_descriptors": open,
