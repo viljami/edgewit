@@ -6,13 +6,15 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use crate::{
-    index::{delete_index_quietly, put_index, unique_name},
+    index::{changing_cluster, delete_index_quietly, put_index, unique_name},
     response::get,
 };
 use edgewit_e2e::base_url;
 
-/// `PUT /{expr}/_settings` with a raw body: the status and the JSON answer.
+/// `PUT /{expr}/_settings` with a raw body: the status and the JSON answer. A replica change turns the cluster yellow
+/// or green, so it holds [`changing_cluster`].
 async fn put_settings(expr: &str, body: &str) -> (StatusCode, Value) {
+    let _changing = changing_cluster().await;
     let response = reqwest::Client::new()
         .put(format!("{}/{expr}/_settings", base_url()))
         .header("content-type", "application/json")
