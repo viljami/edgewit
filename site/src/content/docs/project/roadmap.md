@@ -18,6 +18,10 @@ order of the later items.
 - Indices with several shards, routed as OpenSearch routes them, and the cluster and node APIs (`_nodes`,
   `_cluster/settings`, `_cat/health`, `_cat/nodes`, `_cat/shards`). See
   [where compatibility stands](../../blog/compatibility-status/).
+- **Clustering:** discovery and an elected cluster manager (Raft), primaries and replicas spread over data nodes,
+  failover to an in-sync replica without losing acknowledged writes, `_mget`, `_stats`, ISM and rollups across the
+  cluster, voting exclusions, and mutual TLS between nodes. See
+  [Clustering is here](../../blog/clustering-is-here/).
 - Nine rounds of performance work, among them columnar aggregations, block-max skipping for BM25, block min/max for
   sorts and histograms, and faster phrases and wildcards. Edgewit now serves more requests per second than OpenSearch
   in our benchmark. See the [release post](../../blog/introducing-edgewit/).
@@ -39,8 +43,9 @@ order of the later items.
 
 These are designed or sketched, and wait for users who need them:
 
-- **Clustering.** Multi-shard indices are done; next would be a search router over several nodes. Read
-  [the clustering plan](../../blog/clustering-plan/) and tell us which shape you would run.
+- **More clustering.** Rebalancing shards onto a node that joins, searching replicas, moving a single node's data
+  into a cluster, and stream-fed replicas (shape B of [the clustering plan](../../blog/clustering-plan/)). Tell us
+  which you need.
 - **A change feed** (`_changes` from a `_seq_no`), so other systems can follow an index.
 - **WebAssembly transforms** in the sidecar, for custom per-message code without rebuilding anything.
 - **More of OpenSearch:** `dynamic: true`, `_reindex`, `_update_by_query`, component templates, snapshots, a

@@ -1,0 +1,164 @@
+---
+title: Running a cluster
+description: Run several Edgewit nodes as one OpenSearch-style cluster, with replicas, failover, voting exclusions and mutual TLS between nodes.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Several Edgewit nodes form one cluster the way OpenSearch nodes do. They find each other through seed hosts, elect a
+cluster manager, and share one cluster state. Primaries and replicas are spread over the data nodes, and every node
+answers the whole API, so a client can talk to any of them.
+
+## Start three nodes
+
+The settings are OpenSearch's, under OpenSearch's names, so an OpenSearch `docker-compose.yml` needs little more than
+a new image name:
+
+```yaml title="docker-compose.yml"
+x-node: &node
+  image: ghcr.io/viljami/edgewit:latest
+  restart: unless-stopped
+
+services:
+  edgewit-1:
+    <<: *node
+    environment:
+      cluster.name: logs
+      node.name: edgewit-1
+      discovery.seed_hosts: edgewit-1,edgewit-2,edgewit-3
+      cluster.initial_cluster_manager_nodes: edgewit-1,edgewit-2,edgewit-3
+    volumes: [data-1:/data]
+    ports: ["9200:9200"]
+  edgewit-2:
+    <<: *node
+    environment:
+      cluster.name: logs
+      node.name: edgewit-2
+      discovery.seed_hosts: edgewit-1,edgewit-2,edgewit-3
+      cluster.initial_cluster_manager_nodes: edgewit-1,edgewit-2,edgewit-3
+    volumes: [data-2:/data]
+  edgewit-3:
+    <<: *node
+    environment:
+      cluster.name: logs
+      node.name: edgewit-3
+      discovery.seed_hosts: edgewit-1,edgewit-2,edgewit-3
+      cluster.initial_cluster_manager_nodes: edgewit-1,edgewit-2,edgewit-3
+    volumes: [data-3:/data]
+
+volumes:
+  data-1:
+  data-2:
+  data-3:
+```
+
+Setting `discovery.seed_hosts` or `cluster.initial_cluster_manager_nodes` makes a node join a cluster. The nodes
+listed in `cluster.initial_cluster_manager_nodes` bootstrap a new cluster once they have all found each other; after
+that the setting is ignored, and a restarted node rejoins on its own. Nodes talk to each other on port 9300
+(`transport.port`).
+
+```sh
+curl -s 'localhost:9200/_cat/nodes?v&h=name,node.role,cluster_manager'
+```
+
+```text
+name      node.role cluster_manager
+edgewit-1 dimr      -
+edgewit-2 dimr      *
+edgewit-3 dimr      -
+```
+
+The `*` marks the elected cluster manager. A majority of the cluster-manager-eligible nodes must be up for the
+cluster to have one, so run three of them (or five) to survive the loss of one (or two).
+
+### Roles
+
+`node.roles` works as in OpenSearch. A node with `data` holds shards, a node with `cluster_manager` can be elected,
+and a node with no roles (`node.roles: ""`) is coordinating only: it holds nothing and spreads requests over the
+others, which makes it a good place to point clients and load balancers.
+
+## Replicas and failover
+
+`number_of_replicas` puts each replica on a different node from its primary and from the other replicas:
+
+```sh
+curl -s -XPUT localhost:9200/logs -H 'content-type: application/json' -d '
+{"settings": {"number_of_shards": 3, "number_of_replicas": 1},
+ "mappings": {"properties": {"message": {"type": "text"}}}}'
+curl -s 'localhost:9200/_cat/shards?v'
+```
+
+A write is acknowledged once its primary and every replica hold it. When a data node is lost, a replica that holds
+every write takes over as primary, so the cluster stays `green` (or `yellow` while copies are rebuilt) and no
+acknowledged write is lost. The lost node's copies are rebuilt on the remaining nodes when there is room, and when the
+node comes back it is caught up.
+
+Without replicas, a shard exists only on its node: while that node is gone the cluster is `red`, searches report the
+shard in `_shards.failed`, and writes to it answer `503`. Nothing is lost; it all comes back with the node.
+
+`_cluster/health` follows OpenSearch's colors: `red` while a primary has no node, `yellow` while a replica has none
+or is being copied, `green` otherwise.
+
+## What runs where
+
+Every node answers every request. Index and mapping changes run on the cluster manager, and the answer comes once
+every node has the change. A document request goes to the node holding its shard, `_bulk` and `_mget` are split by
+node, searches and aggregations fan out and are merged exactly as one node merges its own shards, and `_stats` and
+`_nodes/stats` add up the nodes. Index State Management and rollup jobs run on the cluster manager over the whole
+cluster.
+
+## Removing a node for good
+
+A cluster-manager-eligible node votes in elections. To take one out without risking the majority, exclude it from
+voting first, as in OpenSearch:
+
+```sh
+curl -s -XPOST 'localhost:9200/_cluster/voting_config_exclusions?node_names=edgewit-3'
+# stop edgewit-3, then:
+curl -s -XDELETE 'localhost:9200/_cluster/voting_config_exclusions'
+```
+
+The `DELETE` waits until the excluded node has left, forgets it, and clears the exclusions. Its replicas are rebuilt
+on the other nodes. If the node held the only copy of a shard (an index without replicas), Edgewit refuses to forget it
+and says which index: start the node again, or add replicas first.
+
+## Securing the transport
+
+Use the same [auth token](../authentication/) on every node: with auth on, the transport needs it too. To encrypt the
+traffic between nodes, give each node a certificate from your own authority. Each node then accepts only nodes whose
+certificate that authority signed:
+
+```yaml
+    environment:
+      EDGEWIT_TRANSPORT__TLS__CERT_FILE: /certs/edgewit-1.pem
+      EDGEWIT_TRANSPORT__TLS__KEY_FILE: /certs/edgewit-1-key.pem
+      EDGEWIT_TRANSPORT__TLS__CA_FILE: /certs/ca.pem
+      transport.publish_host: edgewit-1
+```
+
+A node checks the certificate of the node it calls against the address it calls, so each certificate must name its
+node's `transport.publish_host` (a DNS name, as here, or an IP address). With the authority's key you can make one
+with OpenSSL:
+
+```sh
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+  -keyout edgewit-1-key.pem -out edgewit-1.csr -subj "/CN=edgewit-1"
+printf 'subjectAltName=DNS:edgewit-1\nextendedKeyUsage=serverAuth,clientAuth\n' > ext
+openssl x509 -req -in edgewit-1.csr -CA ca.pem -CAkey ca-key.pem -CAcreateserial \
+  -out edgewit-1.pem -days 365 -extfile ext
+```
+
+<Aside type="caution">
+Keep keys out of images and repositories: mount them as secrets. The transport is not OpenSearch's binary protocol,
+so an Edgewit node only ever talks to other Edgewit nodes.
+</Aside>
+
+## What it does not do yet
+
+- Shards are not rebalanced: a node that joins gets new copies, not old ones.
+- Searches read primaries only; replicas are there for failover.
+- A single node's data cannot be moved into a cluster: start cluster nodes with empty data directories and write the
+  data again.
+- Index definition files are refused in a cluster; create indices through the API.
+
+The full list of differences is in [OpenSearch compatibility](../../reference/compatibility/).

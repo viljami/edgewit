@@ -16,8 +16,9 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | Method and path | OpenSearch API |
 |---|---|
 | `GET /`, `HEAD /` | Cluster info, with the configured `cluster.name` and `node.name` |
-| `GET /_cluster/health` | Cluster health: `green`; `yellow` while an index asks for replicas; `red` while recovering. `wait_for_*` parameters |
+| `GET /_cluster/health` | Cluster health: `green`; `yellow` while a replica is unassigned; `red` while recovering or while a primary is unassigned. `wait_for_*` parameters |
 | `GET`, `PUT /_cluster/settings` | Cluster settings (a common subset, validated and kept) |
+| `POST`, `DELETE /_cluster/voting_config_exclusions` | Voting configuration exclusions, in a cluster |
 | `GET /_nodes[/{node_id}][/{metric}]` | Nodes info: `settings`, `http`, `plugins` |
 | `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`; the JVM, thread pool and transport metrics are left out |
 | `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases` | `_cat` APIs, as text or `?format=json`, with `v` and `h` |
@@ -48,9 +49,12 @@ is in the [API reference](../../api/).
 ## Shards and the cluster
 
 An index has `number_of_shards` from 1 to 1024. Documents go to the shard OpenSearch's routing puts them on (murmur3
-of the `_id`), so `_cat/shards` and `preference=_shards:…` match OpenSearch. Edgewit is one node: replicas are stored
-and reported unassigned, so an index with replicas is `yellow`, as on a one-node OpenSearch. `cluster.name`,
-`node.name`, `node.roles`, `node.attr.*` and `discovery.type` are read under OpenSearch's names, from the config file
+of the `_id`), so `_cat/shards` and `preference=_shards:…` match OpenSearch. On one node, replicas are stored and
+reported unassigned, so an index with replicas is `yellow`, as on a one-node OpenSearch. In a cluster, primaries and
+replicas are spread over the data nodes, an in-sync replica takes over from a lost primary, and every node answers the
+whole API; see [Running a cluster](../../guides/clustering/). `cluster.name`,
+`node.name`, `node.roles`, `node.attr.*`, `discovery.*`, `cluster.initial_cluster_manager_nodes` and `transport.*`
+are read under OpenSearch's names, from the config file
 or the OpenSearch Docker image's environment variables.
 
 ## Field types
@@ -98,9 +102,11 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Area | OpenSearch | Edgewit |
 |---|---|---|
 | Default `dynamic` mapping | `true` | `strict`: unmapped fields are rejected. `false` keeps them in `_source` unindexed; `true` is refused. `GET /{index}/_mapping` always shows `dynamic` |
-| Replicas | assigned to other nodes | one node: stored and reported unassigned (`yellow`) |
+| Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned and written synchronously, but searches read primaries; `_primary_term` and `_shards.successful` in write answers count the primary |
+| Shard balance | rebalanced when nodes join | copies stay where they are; a joining node gets new copies only |
+| Transport | OpenSearch's binary protocol on 9300 | HTTP on 9300, mutual TLS with `transport.tls.*`; nodes talk only to Edgewit nodes |
 | Routing | `_id` or a custom `routing` value | `_id` only; `routing` is refused |
-| Cluster settings | change the cluster's behavior | a common subset is validated and kept, but changes nothing on one node |
+| Cluster settings | change the cluster's behavior | a common subset is validated and kept, but changes nothing |
 | Failed `_bulk` | refuses all of it | keeps the batches written before the failure (a batch is 1000 operations or 4 MiB), because bodies are streamed |
 | `cardinality` past `precision_threshold` | HyperLogLog++ with bias tables | a sketch of the same size read with Ertl's estimator: the same accuracy, a slightly different number |
 | `terms` across indices or shards | may report a count error bound | exact counts, `doc_count_error_upper_bound` is always 0 |

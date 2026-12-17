@@ -58,6 +58,7 @@ export default defineConfig({
 						{ label: 'Configuration', slug: 'guides/configuration' },
 						{ label: 'Authentication', slug: 'guides/authentication' },
 						{ label: 'Index definition files', slug: 'guides/index-definitions' },
+						{ label: 'Running a cluster', slug: 'guides/clustering' },
 						{ label: 'Using OpenSearch clients and tools', slug: 'guides/clients' },
 						{ label: 'Examples', link: '/blog/tags/example/' },
 					],

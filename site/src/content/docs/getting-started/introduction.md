@@ -1,11 +1,12 @@
 ---
 title: What is Edgewit?
-description: A single-node search and analytics engine that speaks a subset of the OpenSearch REST API.
+description: A small search and analytics engine, one node or a cluster, that speaks a subset of the OpenSearch REST API.
 ---
 
-Edgewit is a single-node search and analytics engine built on [tantivy](https://github.com/quickwit-oss/tantivy), the
+Edgewit is a small search and analytics engine built on [tantivy](https://github.com/quickwit-oss/tantivy), the
 Rust full-text search library. It speaks a **subset of the OpenSearch REST API**, and every endpoint it implements
 behaves as the OpenSearch documentation says. Existing OpenSearch clients and tools work unchanged for that subset.
+It runs as one node, or as a cluster of nodes with replicas when one machine is not enough.
 
 It is built for places where a JVM cluster is too much: a private network, a VPC, a factory floor, a Raspberry Pi 4
 or 5. It is **not** meant to face the public internet on its own; put a reverse proxy with TLS in front of it.
@@ -24,6 +25,9 @@ or 5. It is **not** meant to face the public internet on its own; put a reverse 
   retention and `_stats`.
 - **Durability:** every acknowledged write is fsync'd to a write-ahead log first, and recovery replays it after a
   crash. See [Durability](../../reference/durability/).
+- **Clustering:** nodes find each other from seed hosts, elect a cluster manager, spread primaries and replicas over
+  the data nodes and keep every acknowledged write when a node is lost. Every node answers the whole API. See
+  [Running a cluster](../../guides/clustering/).
 - **Operations:** one TOML file or environment variables, optional token auth (Bearer or Basic), index definition
   files, graceful shutdown, and an OpenAPI document served by the server itself.
 
@@ -39,8 +43,9 @@ answers with an OpenSearch-shaped error that says so, never with a silently diff
 
 ## What it is not
 
-- **Not a cluster.** One node; an index may have several shards, but they all live on it. Clustering across nodes is
-  [on the roadmap](../../project/roadmap/), and we want to hear from you before we build it.
+- **Not a big cluster.** A cluster is for a handful of nodes: copies are written synchronously, shards are not
+  rebalanced onto a node that joins, and searches read primaries only. See
+  [Running a cluster](../../guides/clustering/) for what it does and does not do.
 - **Not all of OpenSearch.** No scripts (Painless), ingest pipelines, `query_string`, `ip`, `nested` or `geo_point`
   fields yet. See [compatibility](../../reference/compatibility/).
 - **Not dynamic by default.** Mappings are explicit. A document with an unmapped field is rejected unless the index

@@ -88,8 +88,11 @@ edgewit --config edgewit.toml
 | `node.name` | `EDGEWIT_NODE__NAME` or `node.name` | `edgewit` | The node's name in `GET /` and the node APIs |
 | `node.roles` | `EDGEWIT_NODE__ROLES` or `node.roles` | `cluster_manager`, `data`, `ingest`, `remote_cluster_client` | OpenSearch's roles; one node must hold `data` and `cluster_manager`. Comma-separated in a variable |
 | `node.attr.*` | `node.attr.<name>` | none | Free-form attributes, reported by `_nodes` |
-| `discovery.type` | `EDGEWIT_DISCOVERY__TYPE` or `discovery.type` | `single-node` | Only `single-node`: Edgewit is one node |
-| `discovery.seed_hosts`, `cluster.initial_cluster_manager_nodes` | the same pattern | empty | Must stay empty until clustering exists; Edgewit refuses to start otherwise |
+| `discovery.type` | `EDGEWIT_DISCOVERY__TYPE` or `discovery.type` | `single-node`; `zen` when seed hosts or initial cluster managers are set | `single-node` or `zen` (a cluster). See [Running a cluster](../clustering/) |
+| `discovery.seed_hosts` | the same pattern | empty | `host` or `host:port` (port 9300) of nodes of the cluster |
+| `cluster.initial_cluster_manager_nodes` | the same pattern | empty | The `node.name`s that bootstrap a new cluster |
+| `transport.port`, `transport.host`, `transport.publish_host` | the same pattern | `9300`, the host of `bind`, found from the seed hosts | Where other nodes reach this one |
+| `transport.tls.cert_file`, `transport.tls.key_file`, `transport.tls.ca_file` | `EDGEWIT_TRANSPORT__TLS__CERT_FILE`, … | unset | Mutual TLS between nodes; all three or none |
 
 Two more variables are not keys: `EDGEWIT_CONFIG` names the config file, and `EDGEWIT_AUTH_TOKEN` holds the token
 when no `auth.token_file` is set. See [Authentication](../authentication/).
@@ -99,7 +102,8 @@ level of nesting: `log.level` is `EDGEWIT_LOG__LEVEL`.
 
 The `cluster.*`, `node.*` and `discovery.*` keys are also read from the variables the OpenSearch Docker image uses
 (`cluster.name`, `node.name`, `node.roles`, `node.attr.<name>`, `discovery.type`, `discovery.seed_hosts`,
-`cluster.initial_cluster_manager_nodes` and its old name `cluster.initial_master_nodes`), so an OpenSearch
+`cluster.initial_cluster_manager_nodes` and its old name `cluster.initial_master_nodes`, `transport.port`,
+`transport.host`, `transport.publish_host`), so an OpenSearch
 `environment:` block works unchanged. An `EDGEWIT_*` variable for the same key wins.
 
 ## Fail fast
@@ -133,8 +137,9 @@ Because unknown `EDGEWIT_*` variables are errors, do not reuse the prefix for yo
 Per-index settings live in the create-index body, as in OpenSearch, not in this file. Edgewit accepts:
 
 - `number_of_shards`: 1 to 1024 (default 1), fixed when the index is created;
-- `number_of_replicas`: 0 or more (default 1, as in OpenSearch). Edgewit is one node, so replicas are stored and
-  reported unassigned and the index is `yellow`, as on a one-node OpenSearch. Set it to 0 for `green`;
+- `number_of_replicas`: 0 or more (default 1, as in OpenSearch). In a cluster each replica goes to another data node;
+  on one node replicas are stored and reported unassigned and the index is `yellow`, as on a one-node OpenSearch.
+  Set it to 0 for `green` on one node;
 - `refresh_interval` (default `1s`);
 - `data.retention`: delete documents older than this many days (1 to 3650), with `timestamp_field` naming the `date`
   field that gives their age (default `@timestamp`);
