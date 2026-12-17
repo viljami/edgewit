@@ -23,6 +23,7 @@ fn written(outcome: Outcome, version: u64, seq_no: u64) -> Written {
         outcome,
         version,
         seq_no,
+        copies: u64::from(outcome != Outcome::Noop),
     }
 }
 

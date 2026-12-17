@@ -135,6 +135,10 @@ async fn a_lost_data_node_turns_the_cluster_red_until_it_returns_with_its_docume
         })
         .await;
     for at in 0..cluster.nodes.len() {
+        // Each node learns that the lost node is back from the cluster state it applies, a moment apart.
+        cluster
+            .wait(at, "/_cluster/health", |health| health["status"] == "green")
+            .await;
         assert_eq!(
             cluster.get(at, "/logs/_count").await["count"],
             10,

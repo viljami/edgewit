@@ -1,0 +1,83 @@
+use std::sync::Arc;
+
+use edgewit_core::{catalog::Catalog, engine::Engine, error::ErrorKind};
+use rstest::rstest;
+
+use super::*;
+
+fn query(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+    pairs
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+        .collect()
+}
+
+/// A single node's engine with index `logs` of `replicas` replicas, and its shard.
+fn shard(replicas: u32) -> (tempfile::TempDir, IndexMeta, Arc<Shard>) {
+    let dir = tempfile::tempdir().unwrap();
+    let catalog = Arc::new(Catalog::open(dir.path()).unwrap());
+    let engine = Engine::new(catalog, dir.path(), 15 << 20);
+    engine.recover().unwrap();
+    let body = format!(r#"{{"settings":{{"number_of_replicas":{replicas}}}}}"#);
+    let meta = engine.new_index("logs", body.as_bytes()).unwrap();
+    engine.create_index(&meta).unwrap();
+    let (meta, shard) = engine.index_for("logs", "1").unwrap();
+    (dir, meta, shard)
+}
+
+#[rstest]
+#[case::default(&[], Wanted::Count(1))]
+#[case::index_setting(&[("wait_for_active_shards", "index-setting")], Wanted::Count(1))]
+#[case::all(&[("wait_for_active_shards", "all")], Wanted::All)]
+#[case::upper_all(&[("wait_for_active_shards", "ALL")], Wanted::All)]
+#[case::none(&[("wait_for_active_shards", "0")], Wanted::Count(0))]
+#[case::two(&[("wait_for_active_shards", "2")], Wanted::Count(2))]
+fn wanted_copies(#[case] pairs: &[(&str, &str)], #[case] wanted: Wanted) {
+    assert_eq!(ActiveShards::parse(&query(pairs)).unwrap().wanted, wanted);
+}
+
+#[rstest]
+#[case::negative("-1", "shard count cannot be a negative value")]
+#[case::word("some", "For input string: \"some\"")]
+fn bad_counts_are_refused_as_opensearch_refuses_them(#[case] value: &str, #[case] reason: &str) {
+    let error = ActiveShards::parse(&query(&[("wait_for_active_shards", value)])).unwrap_err();
+    assert_eq!(error.status(), axum::http::StatusCode::BAD_REQUEST);
+    assert_eq!(error.cause()["reason"], reason);
+}
+
+#[test]
+fn the_timeout_defaults_to_a_minute() {
+    let active = ActiveShards::parse(&[]).unwrap();
+    assert_eq!(active.timeout, Duration::from_secs(60));
+    assert_eq!(active.shown, "1m");
+    let active = ActiveShards::parse(&query(&[("timeout", "5s")])).unwrap();
+    assert_eq!(active.timeout, Duration::from_secs(5));
+}
+
+#[rstest]
+#[case::primary_only(0, "1")]
+#[case::all_of_one(0, "all")]
+#[case::nothing(1, "0")]
+fn a_single_node_meets_counts_its_primary_covers(#[case] replicas: u32, #[case] wanted: &str) {
+    let (_dir, meta, shard) = shard(replicas);
+    let active = ActiveShards::parse(&query(&[("wait_for_active_shards", wanted)])).unwrap();
+    active.wait(&meta, &shard).unwrap();
+}
+
+#[rstest]
+#[case::two("2", "shard count of [2] (have 1, needed 2)")]
+#[case::all("all", "shard count of [ALL] (have 1, needed 2)")]
+fn missing_copies_fail_once_the_timeout_passes(#[case] wanted: &str, #[case] expected: &str) {
+    let (_dir, meta, shard) = shard(1);
+    let active = ActiveShards::parse(&query(&[
+        ("wait_for_active_shards", wanted),
+        ("timeout", "0"),
+    ]))
+    .unwrap();
+    let error = active.wait(&meta, &shard).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::UnavailableShardsException);
+    assert_eq!(
+        error.reason,
+        format!("[logs][0] Not enough active copies to meet {expected}. Timeout: [0]")
+    );
+}

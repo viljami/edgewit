@@ -142,7 +142,7 @@ fn execute_reports_each_item_and_keeps_going() {
         ],
     )
     .unwrap();
-    let items = execute(&engine, operations, false).unwrap();
+    let items = execute(&engine, operations, false, &|_, _| Ok(())).unwrap();
     let summary: Vec<Result<(Outcome, u64), (ErrorKind, String)>> = items
         .iter()
         .map(|item| match &item.result {
@@ -191,13 +191,15 @@ fn execute_generates_missing_ids_and_waits_for_recovery() {
     let dir = tempfile::tempdir().unwrap();
     let engine = engine(dir.path());
     let operations = parse(Some("logs"), &[r#"{"index":{}}"#, r#"{"n":1}"#]).unwrap();
-    let items = execute(&engine, operations.clone(), true).unwrap();
+    let items = execute(&engine, operations.clone(), true, &|_, _| Ok(())).unwrap();
     assert_eq!(items[0].id.len(), 20);
 
     let catalog = Arc::new(Catalog::open(dir.path()).unwrap());
     let unrecovered = Engine::new(catalog, dir.path(), 15 << 20);
     assert_eq!(
-        execute(&unrecovered, operations, false).unwrap_err().kind,
+        execute(&unrecovered, operations, false, &|_, _| Ok(()))
+            .unwrap_err()
+            .kind,
         ErrorKind::ClusterBlockException
     );
 }
