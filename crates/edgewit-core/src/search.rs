@@ -14,6 +14,7 @@ pub mod hit_count;
 pub mod multi_match;
 pub mod partial;
 pub mod query;
+pub mod query_string;
 pub mod request;
 pub mod sloppy;
 pub mod sort;

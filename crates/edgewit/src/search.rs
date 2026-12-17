@@ -28,10 +28,29 @@ use crate::{
 };
 
 /// The URL parameters `_search` takes besides the global ones.
-const SEARCH_PARAMS: &[&str] = &["from", "size", "preference", "search_type"];
+const SEARCH_PARAMS: &[&str] = &[
+    "from",
+    "size",
+    "preference",
+    "search_type",
+    "q",
+    "df",
+    "default_operator",
+    "analyzer",
+    "analyze_wildcard",
+    "lenient",
+];
 
 /// The URL parameters `_count` takes besides the global ones.
-const COUNT_PARAMS: &[&str] = &["preference"];
+const COUNT_PARAMS: &[&str] = &[
+    "preference",
+    "q",
+    "df",
+    "default_operator",
+    "analyzer",
+    "analyze_wildcard",
+    "lenient",
+];
 
 /// `search_type`: `query_then_fetch`, or `dfs_query_then_fetch` (ADR 0019), with OpenSearch's error otherwise.
 fn search_type(query: &[(String, String)]) -> Result<bool, OpenSearchError> {
@@ -205,10 +224,11 @@ fn shards(count: usize) -> Value {
 async fn run_search(
     engine: Arc<Engine>,
     cluster: Option<Arc<Cluster>>,
-    request: Request,
+    mut request: Request,
 ) -> Result<Response, Response> {
     reject_path(&request.method, request.uri.path(), &request.index)?;
     params::check(&request.uri, &request.query, SEARCH_PARAMS)?;
+    request.body = url_query::apply(&request.query, request.body)?;
     let pretty = render::is_pretty(&request.query)?;
     let from = number(&request.query, "from")?;
     let size = number(&request.query, "size")?;
@@ -309,10 +329,11 @@ fn keep_shards(targets: Vec<search::Target>, only: Option<&[u32]>) -> Vec<search
 async fn run_count(
     engine: Arc<Engine>,
     cluster: Option<Arc<Cluster>>,
-    request: Request,
+    mut request: Request,
 ) -> Result<Response, Response> {
     reject_path(&request.method, request.uri.path(), &request.index)?;
     params::check(&request.uri, &request.query, COUNT_PARAMS)?;
+    request.body = url_query::apply(&request.query, request.body)?;
     let pretty = render::is_pretty(&request.query)?;
     let preference = Preference::parse(&request.query)?;
     let body = search::request::body(&request.body).map_err(OpenSearchError::from)?;
@@ -338,6 +359,8 @@ async fn run_count(
         pretty,
     ))
 }
+
+mod url_query;
 
 #[cfg(test)]
 mod tests;
