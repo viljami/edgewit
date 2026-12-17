@@ -98,6 +98,7 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/_cat/aliases",
             "/_cat/aliases/{alias}",
             "/_cluster/settings",
+            "/_cluster/voting_config_exclusions",
             "/_nodes",
             "/_nodes/{target}",
             "/_nodes/{node_id}/{metric}",
@@ -155,6 +156,10 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
         ("/_msearch", &["get", "post"][..]),
         ("/{index}/_msearch", &["get", "post"][..]),
         ("/_cluster/settings", &["get", "put"][..]),
+        (
+            "/_cluster/voting_config_exclusions",
+            &["delete", "post"][..],
+        ),
         ("/_mget", &["get", "post"][..]),
         ("/{index}/_mget", &["get", "post"][..]),
         ("/_stats", &["get"][..]),
