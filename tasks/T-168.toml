@@ -1,0 +1,60 @@
+# The three cluster divergences ADR 0023 left that the project thread asked to close, in one pull request.
+
+id = "T-168"
+issue = 168
+title = "Clustering: move copies onto a node that joins, search replicas, and report and wait for write copies"
+kind = "feature"
+parent = "T-166"
+depends_on = ["T-166"]
+source = "project thread (after #166): writes and replicas, searches on replicas, rebalancing onto a node that joins"
+spec_refs = ["spec §3 D6a", "spec §5 Cluster mode", "spec §5 Shards", "ADR 0024"]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/search-plugins/searching-data/search-shard-routing/",
+  "https://docs.opensearch.org/3.10/api-reference/document-apis/index-document/",
+  "https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-health/",
+]
+
+goal = """
+A cluster behaves as OpenSearch does when it grows and when it reads: a data node that joins later gets copies moved
+to it until every node holds about as many, without the cluster leaving green; searches read primaries and in-sync
+replicas alike, as `preference` asks; a forced refresh reaches the replicas; and writes report how many copies applied
+them and can wait for a number of active copies.
+"""
+
+interfaces = [
+  "`edgewit_cluster::state::{Copies::moving, Move}`; `allocation` settles and starts moves.",
+  "edgewit-core `Replicator::{active_copies, refresh}`, `Replicator::replicate` returns the replicas that applied a batch; `Shard::{active_copies, refresh_copies}`; `Written::copies`; `Engine::{copy_targets, refresh_copy}`; `bulk::execute(.., ready)`.",
+  "crates/edgewit `active_shards::ActiveShards`, `preference::{Preference, Pick, Candidate}`, `cluster::replication::REFRESH`; `Health::relocating`.",
+]
+
+out_of_scope = [
+  "Balancing by shard size, disk watermarks or awareness attributes; applying `cluster.routing.*` settings.",
+  "Adaptive replica selection.",
+  "`_primary_term` in write answers.",
+  "Moving a single node's data into a cluster.",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "a cluster of three data nodes and a coordinating node with an index of six shards and one replica (four copies a node)"
+when = "a fourth data node joins and documents are written while it does"
+then = "health returns green with no relocating shards and twelve active copies, each data node holds three, and every `preference` counts every document"
+check = "cargo test -p edgewit --test cluster a_node_that_joins_later_ && cargo test -p edgewit-cluster --lib allocation"
+
+[[acceptance]]
+id = "AC2"
+given = "that cluster with an index of one replica that refreshes only when asked"
+when = "a document is written with `refresh=true&wait_for_active_shards=all`"
+then = "the answer reports two successful copies and a count on replicas alone finds it; asking for three active copies with a one-second timeout answers 503 `unavailable_shards_exception`, per item in `_bulk`, and writes nothing"
+check = "cargo test -p edgewit --test cluster writes_wait_for_copies_ && cargo test -p edgewit --lib active_shards"
+
+[[acceptance]]
+id = "AC3"
+given = "a search with each OpenSearch `preference` value"
+when = "it is parsed and a copy is picked among a primary and two replicas"
+then = "each value picks the copy OpenSearch's does, a custom string picks the same copy every time, and an unknown `_` value is a 400"
+check = "cargo test -p edgewit --lib preference"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 60

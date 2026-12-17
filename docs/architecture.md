@@ -175,6 +175,13 @@ not in sync; `mget` splits `_mget` by node; `stats` fans `_nodes/stats` out; `jo
 manager through `jobs::Gateway` (the `Peers` of a cluster node). `voting` answers the voting configuration exclusions,
 and `tls::transport` builds the transport's mutual-TLS acceptor and client config.
 
+Balance and replica reads (ADR 0024): `allocation` also settles and starts moves (`Copies::moving`), one at a time,
+from the node with the most copies to the one with the fewest. `preference` parses a search's `preference` and picks
+a copy of each shard among a `Candidate` list; `cluster::search` plans with it and nodes search their replicas through
+`Engine::copy_targets`. `Replicator::refresh` and `Shard::refresh_copies` carry a forced refresh to the replicas
+(`cluster::replication::REFRESH`), and `active_shards` implements `wait_for_active_shards` with
+`Replicator::active_copies`.
+
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `limits::limit_body`
@@ -215,3 +222,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0021](adr/0021-tls.md) HTTPS with rustls from PEM files
 - [0022](adr/0022-clustering.md) Clustering: a Raft-replicated cluster state, and primaries spread over data nodes
 - [0023](adr/0023-replicas-and-cluster-operations.md) Replicas, cluster-wide jobs and APIs, voting exclusions and transport TLS
+- [0024](adr/0024-balance-and-replica-reads.md) Balancing copies over the nodes, searches on replicas, and write consistency
