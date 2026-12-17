@@ -1,0 +1,55 @@
+# The next two backlog milestones the project thread asked for after #170, in one pull request.
+
+id = "T-171"
+issue = 171
+title = "query_string and the q URL parameter (M10), and dynamic: true mappings"
+kind = "feature"
+parent = "T-170"
+depends_on = ["T-170"]
+source = "project thread (after #170): the next two backlog milestones, docs and a blog post"
+spec_refs = ["spec §4 dynamic", "spec §5 query_string", "spec §9 M10", "ADR 0026"]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/query-dsl/full-text/query-string/",
+  "https://docs.opensearch.org/3.10/api-reference/search-apis/search/",
+  "https://docs.opensearch.org/3.10/field-types/#dynamic-mapping",
+]
+
+goal = """
+`query_string` queries and `?q=` on `_search` and `_count` find the documents OpenSearch finds; an index with
+`dynamic: true` maps new fields as OpenSearch does, on one node and in a cluster.
+"""
+
+interfaces = [
+  "edgewit-core `search::query_string::{parse, expand, QueryString}`, `Query::QueryString`.",
+  "edgewit-core `Mappings::dynamic_fields`, `MappingUpdate::render`, `Dynamic::True`, `Engine::map_dynamic`, `Peers::put_mapping`.",
+  "crates/edgewit `search::url_query`.",
+]
+
+out_of_scope = [
+  "Regular expressions and fuzzy terms in `query_string`; `simple_query_string`.",
+  "`ignore_above`, `numeric_detection`, `date_detection: false`, `dynamic_date_formats`, dynamic templates, `dynamic` on objects.",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "an index with text, keyword and numeric fields"
+when = "`query_string` runs with fields, groups, operators, ranges, phrases, wildcards and `_exists_`"
+then = "the same documents match as in OpenSearch 3.10.1, and a malformed string is a 400"
+
+[[acceptance]]
+id = "AC2"
+given = "the same index"
+when = "`_search` and `_count` get `q`, with `df` and `default_operator`, with or without a body query"
+then = "`q` replaces the body's query and the same documents match as in OpenSearch"
+
+[[acceptance]]
+id = "AC3"
+given = "an index with `dynamic: true`"
+when = "documents with new fields are indexed one by one, in `_bulk` and through `_update`"
+then = "the fields get OpenSearch's default types and are searchable at once; a value of another type later is a 400"
+
+[[acceptance]]
+id = "AC4"
+given = "a cluster and an index with `dynamic: true` and replicas"
+when = "a bulk adds new fields"
+then = "every node shows the fields in `_mapping` and finds the documents by them"
