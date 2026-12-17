@@ -50,3 +50,6 @@ These are designed or sketched, and wait for users who need them:
 - **WebAssembly transforms** in the sidecar, for custom per-message code without rebuilding anything.
 - **More of OpenSearch:** `dynamic: true`, `_reindex`, `_update_by_query`, component templates, snapshots, a
   metrics endpoint, and the `ip`, `nested` and `geo_point` types.
+- **Users and access control,** as in OpenSearch's security plugin: users, roles mapped to index and cluster
+  permissions, and read-only access, in place of the one shared token. Document- and field-level security and
+  tenants would come after that, if anyone needs them.

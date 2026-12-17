@@ -121,3 +121,8 @@ Refused with a 400: `query_string`, `fuzziness`, custom and language analyzers, 
 `phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix` and `wildcard`, highlighting, suggesters, scroll and
 point in time, scripts, ingest pipelines, `_reindex`, `_update_by_query`, component templates, data streams,
 snapshots, and the `ip`, `nested` and `geo_point` types. See the [roadmap](../../project/roadmap/).
+
+OpenSearch's security plugin is not implemented either: there are no users, roles, role mappings, action groups,
+tenants, API keys, document- or field-level security, field masking or audit logs, and the
+`/_plugins/_security/…` APIs answer as unknown routes. Edgewit has one shared token, which grants everything; see
+[Authentication](../../guides/authentication/).
