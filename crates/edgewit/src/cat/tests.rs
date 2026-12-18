@@ -14,7 +14,11 @@ fn h_selects_columns(#[case] h: Option<&str>, #[case] expected: &[&str]) {
 
 #[test]
 fn unknown_column_is_refused() {
-    assert!(columns(Some("index,bogus")).is_err());
+    let refused = columns(Some("index,bogus")).expect_err("an unknown column");
+    assert_eq!(
+        refused.body()["error"]["reason"],
+        "Edgewit does not support _cat/indices column [bogus]"
+    );
 }
 
 async fn body(header: bool) -> String {

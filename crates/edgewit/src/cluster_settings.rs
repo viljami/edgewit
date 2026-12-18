@@ -323,31 +323,32 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
 
 /// Refuses a value its setting does not take, with OpenSearch's wording.
 fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearchError> {
-    let ok = match kind {
-        Kind::Bool => matches!(text, "true" | "false"),
-        Kind::Int(min) => {
-            let Ok(number) = text.parse::<i64>() else {
-                return Err(OpenSearchError::illegal_argument(format!(
-                    "Failed to parse value [{text}] for setting [{name}]"
-                )));
-            };
-            if number < min {
-                return Err(OpenSearchError::illegal_argument(format!(
-                    "Failed to parse value [{text}] for setting [{name}] must be >= {min}"
-                )));
-            }
-            true
+    let refused = |reason: String| Err(OpenSearchError::illegal_argument(reason));
+    match kind {
+        Kind::Bool if !matches!(text, "true" | "false") => refused(format!(
+            "Failed to parse value [{text}] as only [true] or [false] are allowed."
+        )),
+        Kind::Int(min) => match text.parse::<i64>() {
+            Err(_) => refused(format!(
+                "Failed to parse value [{text}] for setting [{name}]"
+            )),
+            Ok(number) if number < min => refused(format!(
+                "Failed to parse value [{text}] for setting [{name}] must be >= {min}"
+            )),
+            Ok(_) => Ok(()),
+        },
+        // OpenSearch names the setting without `cluster.routing.` and the value in upper case.
+        Kind::OneOf(words) if !words.contains(&text.to_ascii_lowercase().as_str()) => {
+            refused(format!(
+                "Illegal {} value [{}]",
+                name.trim_start_matches("cluster.routing."),
+                text.to_ascii_uppercase()
+            ))
         }
-        Kind::OneOf(words) => words.contains(&text.to_ascii_lowercase().as_str()),
-        Kind::Time => params::duration(text).is_some() || text == "-1",
-        Kind::Text => true,
-    };
-    if ok {
-        Ok(())
-    } else {
-        Err(OpenSearchError::illegal_argument(format!(
-            "illegal value [{text}] for setting [{name}]"
-        )))
+        Kind::Time if params::duration(text).is_none() && text != "-1" => refused(format!(
+            "failed to parse setting [{name}] with value [{text}] as a time value: unit is missing or unrecognized"
+        )),
+        _ => Ok(()),
     }
 }
 

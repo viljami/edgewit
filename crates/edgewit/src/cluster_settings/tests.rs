@@ -50,14 +50,16 @@ fn values_are_kept_as_text_and_null_removes() {
 
 #[rstest]
 #[case::unknown(json!({"transient": {"cluster.nope": 1}}), "transient", "transient setting [cluster.nope], not recognized")]
-#[case::not_a_bool(json!({"persistent": {"action.destructive_requires_name": "yes"}}), "persistent", "illegal value [yes]")]
-#[case::below_minimum(json!({"persistent": {"cluster.max_shards_per_node": 0}}), "persistent", "must be >= 1")]
-#[case::not_a_number(json!({"persistent": {"search.max_buckets": "many"}}), "persistent", "Failed to parse value [many]")]
-#[case::not_an_option(json!({"persistent": {"cluster.routing.allocation.enable": "some"}}), "persistent", "illegal value [some]")]
+#[case::not_a_bool(json!({"persistent": {"action.destructive_requires_name": "yes"}}), "persistent", "Failed to parse value [yes] as only [true] or [false] are allowed.")]
+#[case::below_minimum(json!({"persistent": {"cluster.max_shards_per_node": 0}}), "persistent", "Failed to parse value [0] for setting [cluster.max_shards_per_node] must be >= 1")]
+#[case::not_a_number(json!({"persistent": {"search.max_buckets": "many"}}), "persistent", "Failed to parse value [many] for setting [search.max_buckets]")]
+#[case::not_an_option(json!({"persistent": {"cluster.routing.allocation.enable": "some"}}), "persistent", "Illegal allocation.enable value [SOME]")]
+#[case::not_a_rebalance_option(json!({"persistent": {"cluster.routing.rebalance.enable": "x"}}), "persistent", "Illegal rebalance.enable value [X]")]
+#[case::not_a_time(json!({"persistent": {"search.default_search_timeout": "zz"}}), "persistent", "failed to parse setting [search.default_search_timeout] with value [zz] as a time value: unit is missing or unrecognized")]
 fn refused(#[case] body: Value, #[case] section: &str, #[case] reason: &str) {
     let err = changes(&body, section).unwrap_err().body();
     let text = err["error"]["reason"].as_str().unwrap();
-    assert!(text.contains(reason), "{text}");
+    assert_eq!(text, reason);
 }
 
 #[test]

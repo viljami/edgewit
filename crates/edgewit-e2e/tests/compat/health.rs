@@ -31,9 +31,6 @@ const CLUSTER_STATE_FIELDS: &[&str] = &[
     ".active_shards_percent_as_number",
 ];
 
-/// OpenSearch and Edgewit word an invalid `wait_for_status` differently; the type and status are what clients use.
-const ERROR_REASONS: &[&str] = &[".error.reason", ".error.root_cause[].reason"];
-
 async fn get_health(query: &str) -> Response {
     get(&format!("/_cluster/health{query}")).await
 }
@@ -151,21 +148,19 @@ async fn t001_ac12_invalid_wait_for_status_is_structured_400() {
 
     assert_eq!(body["status"], 400);
     assert_eq!(body["error"]["type"], "illegal_argument_exception");
-    redacting(ERROR_REASONS).bind(|| {
-        assert_json_snapshot!(body, @r#"
-            {
-              "error": {
-                "reason": "[string]",
-                "root_cause": [
-                  {
-                    "reason": "[string]",
-                    "type": "illegal_argument_exception"
-                  }
-                ],
+    assert_json_snapshot!(body, @r#"
+        {
+          "error": {
+            "reason": "No enum constant org.opensearch.cluster.health.ClusterHealthStatus.PURPLE",
+            "root_cause": [
+              {
+                "reason": "No enum constant org.opensearch.cluster.health.ClusterHealthStatus.PURPLE",
                 "type": "illegal_argument_exception"
-              },
-              "status": 400
-            }
-        "#);
-    });
+              }
+            ],
+            "type": "illegal_argument_exception"
+          },
+          "status": 400
+        }
+    "#);
 }
