@@ -11,6 +11,11 @@ use edgewit_core::{
 
 use tokio::net::TcpListener;
 
+/// mimalloc instead of the C library's allocator (ADR 0029, spec C1): it reads the page size at runtime, so one
+/// build runs on 4K, 16K (Raspberry Pi 5) and 64K-page kernels, and it ingests about twice as fast with less memory.
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
