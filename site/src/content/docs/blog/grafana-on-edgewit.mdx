@@ -1,0 +1,71 @@
+---
+title: 'Grafana dashboards on Edgewit'
+description: Grafana's OpenSearch data source now works against Edgewit for dashboards, Explore and alerting. CI proves it by running every query type through a real Grafana.
+date: 2026-12-18T08:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: Point Grafana's OpenSearch data source at Edgewit and Save & test answers "Index OK". Time series, terms, filters, percentiles, extended stats, pipeline metrics, raw data, logs and alert rules all work, and a test in CI runs them through a real Grafana.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Edgewit has said "Grafana should work" for a while. Now it does, and we test it. Add Grafana's
+[OpenSearch data source](https://grafana.com/grafana/plugins/grafana-opensearch-datasource/), point it at
+`http://<host>:9200`, set the index and time field, and **Save & test** answers "Index OK. Time field name OK."
+
+## What we did
+
+We ran Grafana 13.4 with the data source 2.34 against Edgewit and replayed every query the data source builds,
+through Grafana's own backend: each metric type, each bucket type, raw data, raw documents, logs and alert rules.
+Then we added what was missing, checked against OpenSearch's source and its answers:
+
+- **The connection check.** The data source asks `_field_caps` which fields exist and what they can do, and reads
+  the shard count with `GET /{index}/_settings/index.number_of_shards?flat_settings=true`. Both are new.
+- **Metrics.** `extended_stats` (variance, standard deviation and its bounds), and `percentiles` with the percents as
+  strings, which is how Grafana sends them.
+- **Pipeline metrics.** `derivative` (with `unit`, for "per minute" rates), `cumulative_sum`, `moving_avg`,
+  `moving_fn` and `bucket_script`, computed over the buckets as OpenSearch computes them, gaps included.
+- **Filters.** The `filters` bucket aggregation, so a panel can split by queries such as `level:error` and `*`.
+- **Raw data and logs.** A search's `fields` and `docvalue_fields`, which the table and logs views read timestamps
+  from, in the format they ask for.
+- **The older `interval`** of `date_histogram`, which the data source still sends.
+
+```json
+{
+  "aggs": {
+    "2": {
+      "date_histogram": {"field": "@timestamp", "interval": "10m", "min_doc_count": 0},
+      "aggs": {
+        "1": {"avg": {"field": "latency"}},
+        "3": {"derivative": {"buckets_path": "1", "unit": "1m"}},
+        "4": {"moving_fn": {"buckets_path": "1", "window": 5, "script": "MovingFunctions.unweightedAvg(values)"}},
+        "5": {"bucket_script": {"buckets_path": {"var1": "1"}, "script": "params.var1 * 2"}}
+      }
+    }
+  }
+}
+```
+
+<Aside type="note">
+Edgewit has no Painless. `moving_fn` and `bucket_script` scripts may use numbers, `params.name`, `+ - * / %`,
+parentheses and `MovingFunctions` on `values`, which covers what Grafana writes by default and most dashboards add.
+Any other script is a 400 that says so, never a silently different number.
+</Aside>
+
+## How we test it
+
+Two kinds of test guard this. The compatibility suite replays Grafana's exact request bodies (the connection check,
+time series, pipelines, filters, raw data and logs) against a real OpenSearch 3.10.1 and against Edgewit, and
+asserts the same buckets and values on both. And a new end-to-end test starts Grafana and the data source in Docker
+next to the Edgewit image in CI, adds the data source, checks its health, runs every query type, a logs query and an
+alert rule evaluation through Grafana's backend, and checks the counts it gets back. A Grafana or plugin upgrade that
+sends something new fails there first.
+
+## What is left
+
+The data source's PPL mode needs a PPL engine, and its `geohash_grid` and `nested` bucket types need field types
+Edgewit does not have yet; all three are refused with a clear error. `filters` runs one search per bucket, which is
+quick for the few filters a panel has. The [clients guide](../../guides/clients/#grafana) has the settings, and the
+[compatibility page](../../reference/compatibility/) lists every difference.
+
+Next on the [roadmap](../../project/roadmap/) is OpenSearch Dashboards, starting with its saved objects.
