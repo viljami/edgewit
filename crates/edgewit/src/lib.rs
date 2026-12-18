@@ -36,6 +36,7 @@ pub mod restore;
 pub mod rollover;
 pub mod rollups;
 pub mod search;
+pub mod secret_file;
 pub mod security;
 mod serve;
 pub mod settings;
@@ -49,7 +50,7 @@ pub mod update;
 pub mod update_by_query;
 pub mod voting;
 
-pub use serve::{serve, serve_tls};
+pub use serve::{Connections, serve, serve_limited, serve_tls};
 
 use std::sync::Arc;
 

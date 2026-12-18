@@ -27,3 +27,4 @@ id_ecdsa*
 /site/dist/
 /site/.astro/
 /site/openapi/edgewit.site.json
+edgewit-token

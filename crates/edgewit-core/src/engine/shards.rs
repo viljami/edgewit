@@ -232,6 +232,24 @@ impl Engine {
         Ok(())
     }
 
+    /// Adds a later part of a primary's snapshot to this node's copy of shard `number` of index `uuid`, which
+    /// [`Engine::restore_replica`] started with the first part.
+    ///
+    /// # Errors
+    ///
+    /// No such copy here, or the files cannot be written.
+    pub fn extend_replica(
+        &self,
+        uuid: &str,
+        number: u32,
+        records: &[Record],
+        next_seq_no: u64,
+    ) -> Result<(), IndexError> {
+        let (_, shard) = self.copy_of(uuid, number)?;
+        shard.restore(records, next_seq_no)?;
+        Ok(())
+    }
+
     /// Removes this node's files of shard `number` of `meta`, which the cluster gave to other nodes: closes the copy and
     /// deletes its tantivy index and WAL. Does nothing when there are none. The caller has already stopped holding the
     /// copy ([`Engine::set_local_shards`] and [`Engine::set_replica_shards`]); a request that checked before that

@@ -15,9 +15,9 @@ use axum::{
 
 use super::{Cluster, discovery::Join, route::Context};
 
-/// The transport's routes over `context`.
-pub fn router(context: Arc<Context>) -> Router {
-    Router::new()
+/// The transport's routes over `context`, with request bodies limited to `max_body_bytes`.
+pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
+    let routes = Router::new()
         .route("/_raft/{kind}", post(raft))
         .route("/_cluster_internal/hello", post(hello))
         .route("/_cluster_internal/join", post(join))
@@ -31,9 +31,10 @@ pub fn router(context: Arc<Context>) -> Router {
             super::replication::REPLICATE,
             post(super::replication::replicate),
         )
+        .route(super::recovery::RECOVER, post(super::recovery::recover))
         .route(
-            super::replication::RECOVER,
-            post(super::replication::recover),
+            super::recovery::RECOVER_MORE,
+            post(super::recovery::recover_more),
         )
         .route(
             super::replication::REFRESH,
@@ -43,10 +44,24 @@ pub fn router(context: Arc<Context>) -> Router {
             super::replication::PROPOSE,
             post(super::replication::propose),
         )
+        .with_state(Arc::clone(&context));
+    // A forwarded request is an API request: it gets the API's limit, as it would have on the node it came to.
+    let forwarded = Router::new()
         .route("/_cluster_internal/forward/{*path}", any(forward))
-        .with_state(context)
-        // A whole shard copy and a big shard phase answer are larger than axum's default body limit.
+        .with_state(context);
+    crate::limits::limit_body(routes, transport_body_limit(max_body_bytes))
+        .merge(crate::limits::limit_body(forwarded, max_body_bytes))
+        // `limits::limit_body` replaces axum's 2 MB default.
         .layer(axum::extract::DefaultBodyLimit::disable())
+}
+
+/// The body limit of the transport's own requests for an API limit of `max_body_bytes`. A primary's writes carry the documents of one `_bulk` with each source escaped as a JSON string,
+/// which can grow it up to twice; a whole copy of a shard goes in parts of
+/// [`super::recovery::PART_BYTES`], so it needs no more than that.
+#[must_use]
+pub fn transport_body_limit(max_body_bytes: u64) -> u64 {
+    let part = u64::try_from(super::recovery::PART_BYTES).unwrap_or(u64::MAX);
+    max_body_bytes.saturating_mul(2).max(part.saturating_mul(2))
 }
 
 async fn raft(

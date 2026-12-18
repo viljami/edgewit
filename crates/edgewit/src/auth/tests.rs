@@ -240,3 +240,82 @@ fn a_transport_without_mutual_tls_on_a_reachable_address_warns(
 
     assert_eq!(warning.is_some(), warns, "{warning:?}");
 }
+
+/// [`protected_server`] where each request comes from the address in its `x-peer` header, as the accept loop puts
+/// the client's address on every request.
+fn protected_server_with_peers() -> TestServer {
+    let router = Router::new().route("/logs", get(|| async { "logs" }));
+    let app = protect(router, guard()).layer(axum::middleware::map_request(
+        |mut request: axum::extract::Request| async move {
+            let peer: std::net::SocketAddr = request
+                .headers()
+                .get("x-peer")
+                .and_then(|value| value.to_str().ok())
+                .and_then(|value| value.parse().ok())
+                .expect("an x-peer header");
+            request
+                .extensions_mut()
+                .insert(axum::extract::ConnectInfo(peer));
+            request
+        },
+    ));
+    TestServer::new(app)
+}
+
+#[tokio::test]
+async fn a_client_with_too_many_wrong_tokens_is_blocked_even_with_the_right_one() {
+    let server = protected_server_with_peers();
+    let call = |peer: &'static str, token: &'static str| {
+        server
+            .get("/logs")
+            .add_header("x-peer", peer)
+            .add_header(header::AUTHORIZATION, format!("Bearer {token}"))
+    };
+    for _ in 0..edgewit_security::lockout::ALLOWED_TRIES {
+        assert_eq!(
+            call("192.0.2.1:1000", "wrong").await.status_code(),
+            StatusCode::UNAUTHORIZED
+        );
+    }
+    assert_eq!(
+        call("192.0.2.1:1001", TOKEN).await.status_code(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        call("192.0.2.2:1000", TOKEN).await.status_code(),
+        StatusCode::OK
+    );
+}
+
+#[tokio::test]
+async fn requests_without_credentials_never_block_a_client() {
+    let server = protected_server_with_peers();
+    for _ in 0..=edgewit_security::lockout::ALLOWED_TRIES {
+        let response = server
+            .get("/logs")
+            .add_header("x-peer", "192.0.2.1:1000")
+            .await;
+        assert_eq!(response.status_code(), StatusCode::UNAUTHORIZED);
+    }
+    let response = server
+        .get("/logs")
+        .add_header("x-peer", "192.0.2.1:1000")
+        .add_header(header::AUTHORIZATION, "Bearer test-token")
+        .await;
+    assert_eq!(response.status_code(), StatusCode::OK);
+}
+
+#[rstest]
+#[case::short(
+    TOKEN,
+    Some(
+        "the auth token has 10 bytes; use at least 32 random ones, for example from `openssl rand -hex 32`"
+    )
+)]
+#[case::exactly_32(&"a".repeat(32), None)]
+fn a_short_token_draws_a_warning(#[case] token: &str, #[case] expected: Option<&str>) {
+    let guard = Guard::load(&enabled(None), Some(token.to_owned()))
+        .expect("load")
+        .expect("enabled");
+    assert_eq!(guard.weak_token_warning().as_deref(), expected);
+}

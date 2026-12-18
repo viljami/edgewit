@@ -182,6 +182,7 @@ fn t024_ac1_defaults_fill_every_unset_key() {
     assert_eq!(config.writer_memory_mb, 50);
     assert_eq!(config.limits.max_body_bytes, 104_857_600);
     assert_eq!(config.limits.max_concurrent_streams, 100);
+    assert_eq!(config.limits.max_connections, 1024);
     assert_eq!(config.log.level, Level::Info);
     assert!(!config.auth.enabled);
     assert_eq!(config.auth.token_file, None);
@@ -247,12 +248,14 @@ fn t024_ac4_env_over_file_over_defaults_keeping_file_siblings(config_dir: TempDi
         ["--config".to_owned(), path],
         env(&[
             ("EDGEWIT_LIMITS__MAX_CONCURRENT_STREAMS", "9"),
+            ("EDGEWIT_LIMITS__MAX_CONNECTIONS", "12"),
             ("EDGEWIT_WRITER_MEMORY_MB", "30"),
         ]),
     )
     .expect("file and env are valid");
 
     assert_eq!(config.limits.max_concurrent_streams, 9);
+    assert_eq!(config.limits.max_connections, 12);
     assert_eq!(config.writer_memory_mb, 30);
     assert_eq!(config.limits.max_body_bytes, 1000);
     assert_eq!(config.log.level, Level::Debug);

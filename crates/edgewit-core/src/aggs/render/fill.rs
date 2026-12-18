@@ -1,17 +1,33 @@
 //! The empty buckets of a `histogram` or `date_histogram` with `min_doc_count: 0`, capped at OpenSearch's
-//! `search.max_buckets`: the gaps come from the request (`interval`, `extended_bounds`), not from the data, so without
+//! `search.max_buckets` (OpenSearch's default until `PUT _cluster/settings` changes it): the gaps come from the request (`interval`, `extended_bounds`), not from the data, so without
 //! the cap one request could ask for billions of buckets and exhaust the node's memory.
+
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{super::state::empty, Agg, AggKind, Bucket, IndexError, Key, as_f64, to_i64};
 
 /// OpenSearch's `search.max_buckets` default.
 pub const MAX_BUCKETS: usize = 65_535;
 
+/// The node's `search.max_buckets`, as `PUT _cluster/settings` last set it.
+static LIMIT: AtomicUsize = AtomicUsize::new(MAX_BUCKETS);
+
+/// Sets this node's `search.max_buckets`.
+pub fn set_max_buckets(limit: usize) {
+    LIMIT.store(limit, Ordering::Relaxed);
+}
+
+/// This node's `search.max_buckets`.
+#[must_use]
+pub fn max_buckets() -> usize {
+    LIMIT.load(Ordering::Relaxed)
+}
+
 /// Adds the empty buckets between the first and last keys, widened to `bounds`.
 ///
 /// # Errors
 ///
-/// `too_many_buckets_exception` when the filled list would hold more than [`MAX_BUCKETS`] buckets.
+/// `too_many_buckets_exception` when the filled list would hold more than [`max_buckets`] buckets.
 pub fn fill(
     agg: &Agg,
     buckets: &mut Vec<(Key, Bucket)>,
@@ -36,12 +52,13 @@ pub fn fill(
     };
     let mut filled: Vec<(Key, Bucket)> = Vec::new();
     let mut existing = std::mem::take(buckets).into_iter().peekable();
+    let limit = max_buckets();
     let mut key = template(start);
     while as_f64(&key) <= end {
         // Every step adds a bucket, so this also ends a walk whose key stops growing (an interval below the
         // precision of a large key).
-        if filled.len() == MAX_BUCKETS {
-            return Err(IndexError::too_many_buckets(MAX_BUCKETS, MAX_BUCKETS + 1));
+        if filled.len() == limit {
+            return Err(IndexError::too_many_buckets(limit, limit + 1));
         }
         match existing.peek() {
             Some((next_key, _)) if *next_key == key => {

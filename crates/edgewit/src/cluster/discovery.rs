@@ -66,12 +66,25 @@ impl Cluster {
             .is_some()
     }
 
+    /// Whether the node at `addr` answers as `member`'s Raft id. A join that moves a known node to a new address
+    /// is a node that moved, or someone taking over its place: while the node still answers at its old address, it
+    /// has not moved.
+    async fn answers_as(&self, addr: &str, member: &Member) -> bool {
+        self.client
+            .post_json::<_, Hello>(addr, "/_cluster_internal/hello", &(), PROBE)
+            .await
+            .is_ok_and(|hello| {
+                hello.cluster_name == self.name && hello.member.raft_id == member.raft_id
+            })
+    }
+
     /// Admits `member` as the manager: Raft membership first (a learner, then a voter when it is
     /// cluster-manager-eligible), then the member in the cluster state.
     ///
     /// # Errors
     ///
-    /// This node is not the manager, or the change cannot be committed.
+    /// This node is not the manager, or the change cannot be committed, or `member` would move a node that still
+    /// answers at its old address.
     pub async fn admit(&self, member: Member) -> Result<(), String> {
         let membership = self
             .raft
@@ -80,6 +93,21 @@ impl Cluster {
             .membership_config
             .clone();
         let known = membership.get_node(&member.raft_id);
+        if let Some(node) = known
+            && node.addr != member.transport
+            && self.answers_as(&node.addr, &member).await
+        {
+            tracing::warn!(
+                "refused a join that would move node [{}] to {}: it still answers at {}",
+                member.name,
+                member.transport,
+                node.addr
+            );
+            return Err(format!(
+                "node [{}] still answers at [{}]; a node moves only once it is gone from its old address",
+                member.name, node.addr
+            ));
+        }
         if known.is_none_or(|node| node.addr != member.transport) {
             self.raft
                 .add_learner(

@@ -458,7 +458,7 @@ pub fn java_double(value: f64) -> String {
     format!("{mantissa}E{exponent}")
 }
 
-mod fill;
+pub mod fill;
 
 #[cfg(test)]
 mod tests;

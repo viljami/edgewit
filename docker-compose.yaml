@@ -1,5 +1,5 @@
-version: "3.8"
-
+# A local Edgewit for trying it out. It listens on 127.0.0.1 only: to reach it from other machines, turn on
+# security (users and roles) or the token, and TLS, first. See the configuration guide.
 services:
   edgewit:
     build:
@@ -8,25 +8,30 @@ services:
     image: edgewit:local
     container_name: edgewit
     ports:
-      - "9300:9200"
+      - "127.0.0.1:9200:9200"
     volumes:
-      # Persistent volume for Tantivy segments and WAL
+      # Indices, WAL and cluster metadata.
       - edgewit_data:/data
     environment:
-      - RUST_LOG=info,edgewit=debug
-      - EDGEWIT_DATA_DIR=/data
-      - EDGEWIT_PORT=9200
-      - GIT_COMMIT_HASH=1
-      - BUILD_DATE="today"
+      - EDGEWIT_LOG__LEVEL=info
+      # To require a token, uncomment these and the `secrets` blocks, and put a long random token in
+      # ./edgewit-token (for example `openssl rand -hex 32 > edgewit-token && chmod 600 edgewit-token`).
+      # - EDGEWIT_AUTH__ENABLED=true
+      # - EDGEWIT_AUTH__TOKEN_FILE=/run/secrets/edgewit_token
+    # secrets:
+    #   - source: edgewit_token
+    #     mode: 0400
     restart: unless-stopped
-
-    # Optional: Simulate Raspberry Pi / edge constraints locally
-    # Uncomment the deploy block to enforce the memory targets from PROJECT.md
+    # Optional: simulate a Raspberry Pi's limits locally.
     # deploy:
     #   resources:
     #     limits:
     #       cpus: '1.0'
-    #       memory: 250M # Target is <150MB resident, giving slight overhead
+    #       memory: 256M
+
+# secrets:
+#   edgewit_token:
+#     file: ./edgewit-token
 
 volumes:
   edgewit_data:

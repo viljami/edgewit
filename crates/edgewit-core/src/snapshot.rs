@@ -183,7 +183,12 @@ impl Repositories {
             ));
         };
         let path = normalize(&first.join(location));
-        if allowed.iter().any(|root| path.starts_with(normalize(root))) {
+        // Symbolic links are followed on both sides, so a link inside `path.repo` cannot lead out of it.
+        let resolved = resolve(&path);
+        if allowed
+            .iter()
+            .any(|root| resolved.starts_with(resolve(&normalize(root))))
+        {
             Ok(path)
         } else {
             Err(repository_error(
@@ -261,6 +266,25 @@ fn normalize(path: &Path) -> PathBuf {
         }
     }
     out
+}
+
+/// `path` with every symbolic link in its existing part followed: its longest existing ancestor canonicalized, and
+/// the rest, which does not exist yet, appended as it is.
+fn resolve(path: &Path) -> PathBuf {
+    let mut existing = path;
+    let mut rest = Vec::new();
+    loop {
+        if let Ok(real) = std::fs::canonicalize(existing) {
+            return rest.iter().rev().fold(real, |path, part| path.join(part));
+        }
+        match (existing.parent(), existing.file_name()) {
+            (Some(parent), Some(name)) => {
+                rest.push(name.to_owned());
+                existing = parent;
+            }
+            _ => return path.to_path_buf(),
+        }
+    }
 }
 
 #[cfg(test)]

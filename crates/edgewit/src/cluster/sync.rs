@@ -162,14 +162,29 @@ fn reload(engine: &Engine, node: &Node) {
     }
 }
 
+/// Whether a state of `version` is older than the one this node already reflects (`synced`), which [`publish`]
+/// applies on its own: applying it again would put older metadata back.
+fn is_stale(version: u64, synced: u64) -> bool {
+    version < synced
+}
+
 /// Applies every new cluster state to this node, until the process ends.
 pub async fn run(cluster: Arc<Cluster>, engine: Arc<Engine>, node: Arc<Node>) {
     let mut states = cluster.subscribe();
     loop {
-        let state = Arc::clone(&states.borrow_and_update());
         // Not while the manager is between changing its own metadata and publishing it: the older state would undo
-        // the change on its disk.
+        // the change on its disk. The state is read only once the lock is held: one read before could be older than
+        // what [`publish`] applied meanwhile, and applying it would forget the index just created and remove its
+        // files while a request opens them.
         let metadata = cluster.lock_metadata().await;
+        let state = Arc::clone(&states.borrow_and_update());
+        if is_stale(state.version, cluster.synced()) {
+            drop(metadata);
+            if states.changed().await.is_err() {
+                return;
+            }
+            continue;
+        }
         let (cluster_ref, engine_ref, node_ref) =
             (Arc::clone(&cluster), Arc::clone(&engine), Arc::clone(&node));
         let applied = tokio::task::spawn_blocking(move || {
@@ -185,3 +200,6 @@ pub async fn run(cluster: Arc<Cluster>, engine: Arc<Engine>, node: Arc<Node>) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
