@@ -203,6 +203,6 @@ pub fn reduce(
         },
         hits: page,
         shards: partials.len(),
-        aggregations: aggregated.map(Reduction::finish),
+        aggregations: aggregated.map(Reduction::finish).transpose()?,
     })
 }

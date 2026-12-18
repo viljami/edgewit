@@ -61,6 +61,11 @@ pub async fn launch(
         Some(tls) => (Some(tls.acceptor), Some(tls.client)),
         None => (None, None),
     };
+    if let Some(warning) =
+        crate::auth::transport_warning(&config.auth, transport_addr, acceptor.is_some())
+    {
+        tracing::warn!("{warning}");
+    }
     let cluster = Cluster::start(
         config,
         &node,
