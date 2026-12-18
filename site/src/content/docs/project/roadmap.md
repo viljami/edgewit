@@ -39,8 +39,15 @@ order of the later items.
 - **Streams in through sidecars.** `_bulk` becomes the documented ingestion contract for sidecars: commit the stream
   offset only after `_bulk` returns, use a stable `_id` so retries are harmless. A first-party sidecar for
   [Apache Iggy](https://iggy.apache.org/) is the first planned connector.
-- **Performance and size targets.** Hard memory, image size and latency targets, set from the benchmark data and
-  enforced in CI.
+- **Grafana.** Grafana's OpenSearch data source working end to end: dashboards, Explore and alerting.
+- **OpenSearch Dashboards.** First Dashboards starting on Edgewit with its saved objects, then Discover, then
+  visualizations and dashboards.
+- **Benchmarks against Quickwit and OpenSearch.** The same data, ingest and queries, comparing memory, image size,
+  throughput and latency.
+- **Allocator investigation.** Whether a platform-agnostic allocator (such as mimalloc or snmalloc) beats the system
+  allocator under tokio's many threads. jemalloc is not an option.
+- **Performance and size targets,** after the comparison: hard memory, image size and latency targets, set from the
+  benchmark data and enforced in CI.
 
 ## Later, if you need it
 
