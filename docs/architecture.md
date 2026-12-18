@@ -91,7 +91,16 @@ column scans in `column`), collects and orders hits (`collect`, `sort`) and coun
 `edgewit-core::aggs` parses `aggs` (`request`, `body`), resolves it per shard (`plan`), reads typed `_fields` values
 (`values`), collects per shard (`state`, with `tdigest`, `distinct` for `cardinality` (ADR 0020) and `calendar`), reduces the shards (`Reduction`) and renders
 the response (`render`). `search::search` runs its `Matching` collector next to the hits collector.
-`date_render` writes dates in a field's format.
+`date_render` writes dates in a field's format. For Grafana (M11, ADR 0027): `extended` renders `extended_stats`;
+`pipeline` computes the pipeline aggregations over rendered buckets, with `moving` (OpenSearch's
+`MovingFunctions`) and `script` (the arithmetic subset of `moving_fn` and `bucket_script`); `filters` runs each
+`filters` bucket as a search, as `top_hits` does.
+
+## Grafana's requests (M11, ADR 0027)
+
+`edgewit-core::field_caps` answers `_field_caps` from the mappings (`crates/edgewit` `field_caps`);
+`crates/edgewit` `settings::get_named` serves `GET /{index}/_settings/{name}` and `flat_settings`;
+`search::fetch_fields` adds a hit's `fields` and `docvalue_fields` from its `_source`.
 
 ## Auth and index definitions (M7, ADR 0010)
 
@@ -249,3 +258,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0024](adr/0024-balance-and-replica-reads.md) Balancing copies over the nodes, searches on replicas, and write consistency
 - [0025](adr/0025-reindex-snapshots-and-joining.md) Reindex and update by query, `fs` snapshots, and a single node joining a cluster
 - [0026](adr/0026-query-string-and-dynamic-mapping.md) `query_string` and `dynamic: true`
+- [0027](adr/0027-grafana-data-source.md) What Grafana's OpenSearch data source needs
