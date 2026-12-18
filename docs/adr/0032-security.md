@@ -1,4 +1,4 @@
-# 0031. Users, roles and permissions as OpenSearch's security plugin has them
+# 0032. Users, roles and permissions as OpenSearch's security plugin has them
 
 Status: accepted. Spec §6 (Security), §9 M19.
 

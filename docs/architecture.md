@@ -12,7 +12,7 @@ What we build is in `docs/spec.md`.
 | `edgewit-cluster` | The cluster's replicated state (ADR 0022): `ClusterState` and its commands, allocation, the Raft log store, state machine and network (openraft), and the transport's HTTP client. No API handlers. |
 | `edgewit-crypto` | The one rustls crypto provider (ring, ADR 0025): assembled from parts rustls does not deprecate and passed to every `builder_with_provider`. |
 | `edgewit-sidecar` | **Example, not a workspace member** (ADR 0030): binary `edgewit-sidecar` streams NATS JetStream (`nats`) or Apache Iggy (`iggy`) into `_bulk`, acknowledging each message after Edgewit did. Not built by CI, not in the image. |
-| `edgewit-security` | Users, roles, role mappings and action groups as OpenSearch's security plugin has them (ADR 0031): the YAML files, privileges, passwords, which permission each endpoint needs, and the security REST API's resources. No HTTP. |
+| `edgewit-security` | Users, roles, role mappings and action groups as OpenSearch's security plugin has them (ADR 0032): the YAML files, privileges, passwords, which permission each endpoint needs, and the security REST API's resources. No HTTP. |
 | `edgewit-e2e` | Tests only, against a running container (`EDGEWIT_URL`) or real OpenSearch (oracle). |
 | `edgewit-bench` | The memory and comparison benchmarks (`docs/benchmarks.md`). Never shipped. |
 | `edgewit-testkit-snapshot` | Test-only helper for the compat tests' snapshots. Never shipped. |
@@ -287,4 +287,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0028](adr/0028-opensearch-dashboards.md) What OpenSearch Dashboards needs
 - [0029](adr/0029-allocator.md) mimalloc as the global allocator
 - [0030](adr/0030-sidecar-ingestion.md) Sidecar ingestion: a `_bulk` contract and sidecars for NATS JetStream and Apache Iggy
-- [0031](adr/0031-security.md) Users, roles and permissions as OpenSearch's security plugin has them
+- [0032](adr/0032-security.md) Users, roles and permissions as OpenSearch's security plugin has them
