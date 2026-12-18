@@ -38,7 +38,7 @@ pattern wizard and the console. Scroll and point in time, which the milestone ta
 - **Small compatibility shims, each where its request lands.** `simple_query_string` rewrites into the existing
   `query_string`; `match_phrase_prefix` expands its last term from the term dictionary; `constant_score` wraps the
   compiled filter; `aggs::meta` copies each aggregation's `meta` into its result after deferred aggregations ran;
-  `aggs::zone` resolves `time_zone` (offsets and IANA names through `chrono-tz`) for `date_histogram` bucketing and
+  `aggs::zone` resolves `time_zone` (offsets and IANA names through `jiff`) for `date_histogram` bucketing and
   key rendering.
 
 ## Consequences
@@ -47,7 +47,7 @@ pattern wizard and the console. Scroll and point in time, which the milestone ta
 - `index: false` fields stay searchable; OpenSearch refuses a search on a field with neither index nor doc values.
 - Highlighting re-reads `_source` for each hit, and fragments differ from OpenSearch's on long values split into
   several fragments; Discover asks for whole values (`fragment_size` 2147483647), which match.
-- `chrono` and `chrono-tz` (no default features) enter `edgewit-core` for the time zone database.
+- `jiff` (no default features, with its bundled time zone database) enters `edgewit-core` for IANA time zones. `chrono` and `chrono-tz` were tried first but are flagged unmaintained (RUSTSEC-2026-0543, RUSTSEC-2026-0555).
 - The test that proves M12 to M14 starts a real Dashboards in Docker in the image job
   (`crates/edgewit-e2e/tests/dashboards`), next to the Grafana one, so a Dashboards upgrade that sends something new
   fails there first.
