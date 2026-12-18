@@ -13,13 +13,16 @@ use edgewit_core::{
     engine::Engine,
     error::{ErrorKind, IndexError},
     id,
+    search::source::SourceFilter,
     shard::Outcome,
     update::UpdateRequest,
 };
+use serde_json::{Value, json};
 
 use crate::{
     active_shards::ActiveShards,
     documents::{Refresh, WRITE_PARAMS, written_response},
+    error::OpenSearchError,
     indices::{blocking, reject_path},
     params, render,
 };
@@ -49,11 +52,16 @@ pub async fn update(
     body: Bytes,
 ) -> Result<Response, Response> {
     reject_path(&Method::POST, uri.path(), &index)?;
-    params::check(&uri, &query, WRITE_PARAMS)?;
+    let accepted: Vec<&str> = WRITE_PARAMS.iter().chain(SOURCE_PARAMS).copied().collect();
+    params::check(&uri, &query, &accepted)?;
     let pretty = render::is_pretty(&query)?;
+    let wants_source = SOURCE_PARAMS
+        .iter()
+        .any(|name| params::last(&query, name).is_some());
+    let filter = crate::mget::url_source(&query).map_err(OpenSearchError::from)?;
     let refresh = Refresh::parse(&query)?;
     let active = ActiveShards::parse(&query)?;
-    let (meta, (id, written)) = blocking(move || {
+    let (meta, written) = blocking(move || {
         id::check(&id)?;
         let body = std::str::from_utf8(&body).map_err(|err| {
             IndexError::of(
@@ -77,8 +85,32 @@ pub async fn update(
         if written.outcome != Outcome::Noop {
             refresh.apply(&shard)?;
         }
-        Ok((meta, (id, written)))
+        let get = if wants_source {
+            shard.get(&id)?.map(|doc| get_part(&doc, &filter))
+        } else {
+            None
+        };
+        Ok((meta, (id, written, get)))
     })
     .await?;
-    Ok(written_response(&meta, &id, written, refresh, pretty))
+    let (id, written, get) = written;
+    Ok(written_response(&meta, &id, written, refresh, pretty, get))
+}
+
+/// The `_source` parameters of `_update`.
+const SOURCE_PARAMS: &[&str] = &["_source", "_source_includes", "_source_excludes"];
+
+/// The `get` part of an `_update` response: the written document's `_seq_no`, `_primary_term` and filtered
+/// `_source`.
+fn get_part(doc: &edgewit_core::store::StoredDoc, filter: &SourceFilter) -> Value {
+    let mut get = json!({"_seq_no": doc.seq_no, "_primary_term": 1, "found": true});
+    if filter.enabled {
+        let source = match serde_json::from_str::<Value>(&doc.source) {
+            Ok(Value::Object(object)) => Value::Object(filter.apply(object)),
+            Ok(other) => other,
+            Err(_) => Value::Null,
+        };
+        get["_source"] = source;
+    }
+    get
 }

@@ -40,8 +40,15 @@ pub enum Query {
     MultiMatch(super::multi_match::MultiMatch),
     /// `prefix` and `wildcard`.
     TermPattern(super::term_pattern::TermPattern),
-    /// `query_string` and `q=` (M10).
+    /// `query_string` and `q=` (M10), and `simple_query_string` in its terms.
     QueryString(super::query_string::QueryString),
+    /// `match_phrase_prefix`.
+    PhrasePrefix(super::phrase_prefix::PhrasePrefix),
+    /// `constant_score`: `filter`, every match scored `boost`.
+    ConstantScore {
+        filter: Box<Query>,
+        boost: f32,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -109,6 +116,10 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
         "prefix" => super::term_pattern::parse(super::term_pattern::Kind::Prefix, body),
         "wildcard" => super::term_pattern::parse(super::term_pattern::Kind::Wildcard, body),
         "query_string" => super::query_string::parse(body),
+        "simple_query_string" => super::simple_query_string::parse(body),
+        "match_phrase_prefix" => super::phrase_prefix::parse(body),
+        "nested" => super::nested::parse(body),
+        "constant_score" => super::constant_score::parse(body),
         name => Err(IndexError::parsing(
             format!("unknown query [{name}]"),
             body.pos,

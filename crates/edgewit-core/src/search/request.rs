@@ -40,6 +40,21 @@ pub struct SearchRequest {
     pub filters: super::Filters,
     /// `search_type=dfs_query_then_fetch` (ADR 0019): score text with the statistics of every shard searched.
     pub dfs: bool,
+    /// `version` and `seq_no_primary_term`.
+    pub hit_meta: HitMeta,
+    /// `highlight`.
+    pub highlight: Option<super::highlight::Highlight>,
+}
+
+/// The version fields each hit shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct HitMeta {
+    /// `version`: `_version`.
+    pub version: bool,
+    /// `seq_no_primary_term`: `_seq_no` and `_primary_term`.
+    pub seq_no_primary_term: bool,
+    /// `stored_fields: _none_`: neither `_id` nor `_source`.
+    pub no_stored_fields: bool,
 }
 
 /// One `sort` entry as given: a field (or `_doc`, `_score`, `_index`), its order and where missing values go.
@@ -68,6 +83,8 @@ impl Default for SearchRequest {
             collapse: None,
             filters: super::Filters::new(),
             dfs: false,
+            hit_meta: HitMeta::default(),
+            highlight: None,
         }
     }
 }
@@ -109,6 +126,7 @@ pub fn search(
 ) -> Result<SearchRequest, IndexError> {
     let mut request = SearchRequest::default();
     let (mut from, mut size) = (from, size);
+    let (mut source_given, mut stored_fields) = (false, false);
     for field in body.and_then(Node::fields).unwrap_or_default() {
         match field.name.as_str() {
             "query" => request.query = query::parse(&field.value)?,
@@ -121,7 +139,25 @@ pub fn search(
                 }
                 _ => return Err(unknown_key(field)),
             },
-            "_source" => request.source = SourceFilter::parse(&field.value.to_value())?,
+            "_source" => {
+                request.source = SourceFilter::parse(&field.value.to_value())?;
+                source_given = true;
+            }
+            "stored_fields" => {
+                stored_fields = true;
+                request.hit_meta.no_stored_fields = no_stored_fields(field)?;
+            }
+            "script_fields" => match field.value.fields() {
+                Some([]) => {}
+                Some(_) => {
+                    return Err(IndexError::parsing(
+                        "[script_fields] is not supported: Edgewit runs no scripts",
+                        field.pos,
+                    ));
+                }
+                None => return Err(unknown_key(field)),
+            },
+            "highlight" => request.highlight = Some(super::highlight::parse(field)?),
             "fields" => request.fields = super::fetch_fields::parse(field)?,
             "docvalue_fields" => request.docvalue_fields = super::fetch_fields::parse(field)?,
             "track_total_hits" => {
@@ -138,9 +174,16 @@ pub fn search(
                 request.aggs = Some(parsed);
             }
             "collapse" => request.collapse = Some(super::collapse::parse(field)?),
-            "timeout" | "version" | "seq_no_primary_term" | "explain" => {}
+            "version" => request.hit_meta.version = matches!(field.value.kind, Kind::Bool(true)),
+            "seq_no_primary_term" => {
+                request.hit_meta.seq_no_primary_term = matches!(field.value.kind, Kind::Bool(true));
+            }
+            "timeout" | "explain" => {}
             _ => return Err(unknown_key(field)),
         }
+    }
+    if stored_fields && !source_given || request.hit_meta.no_stored_fields {
+        request.source.enabled = false;
     }
     if let Some(from) = from {
         request.from = u64::try_from(from).map_err(|_| {
@@ -178,6 +221,21 @@ pub fn count(body: Option<&Node>) -> Result<Query, IndexError> {
         }
     }
     Ok(query)
+}
+
+/// Whether `stored_fields` is `_none_`, alone.
+fn no_stored_fields(field: &Field) -> Result<bool, IndexError> {
+    let names: Vec<Value> = match field.value.to_value() {
+        Value::Array(items) => items,
+        one => vec![one],
+    };
+    let none = names.iter().any(|name| name == "_none_");
+    if none && names.len() > 1 {
+        return Err(IndexError::illegal_argument(
+            "cannot combine _none_ with other fields",
+        ));
+    }
+    Ok(none)
 }
 
 fn unknown_key(field: &Field) -> IndexError {

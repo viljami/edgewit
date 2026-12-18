@@ -272,7 +272,7 @@ pub async fn delete(
     })
     .await?;
     Ok(written_response(
-        &meta, &written.0, written.1, refresh, pretty,
+        &meta, &written.0, written.1, refresh, pretty, None,
     ))
 }
 
@@ -426,16 +426,18 @@ async fn index_document(
         Ok((meta, (id, written)))
     })
     .await?;
-    Ok(written_response(&meta, &id, written, refresh, pretty))
+    Ok(written_response(&meta, &id, written, refresh, pretty, None))
 }
 
-/// OpenSearch's answer to a write: 201 with `Location` when created, 404 for a delete that found nothing, else 200.
+/// OpenSearch's answer to a write: 201 with `Location` when created, 404 for a delete that found nothing, else 200;
+/// with `get`, the written document as `_update` returns it when asked for its `_source`.
 pub(crate) fn written_response(
     meta: &IndexMeta,
     id: &str,
     written: Written,
     refresh: Refresh,
     pretty: bool,
+    get: Option<Value>,
 ) -> Response {
     let noop = written.outcome == Outcome::Noop;
     let copies = 1 + u64::from(meta.settings.number_of_replicas);
@@ -455,6 +457,9 @@ pub(crate) fn written_response(
     });
     if refresh == Refresh::Yes && !noop {
         body["forced_refresh"] = Value::Bool(true);
+    }
+    if let Some(get) = get {
+        body["get"] = get;
     }
     let response = render::json(&body, pretty);
     match written.outcome {

@@ -8,15 +8,20 @@ pub mod collapse;
 pub mod collect;
 pub mod column;
 pub mod compile;
+pub mod constant_score;
 pub mod dis_max;
 pub mod fetch_fields;
 pub mod full_text;
+pub mod highlight;
 pub mod hit_count;
 pub mod multi_match;
+pub mod nested;
 pub mod partial;
+pub mod phrase_prefix;
 pub mod query;
 pub mod query_string;
 pub mod request;
+pub mod simple_query_string;
 pub mod sloppy;
 pub mod sort;
 pub mod source;
@@ -227,6 +232,7 @@ fn finish(
     };
     if let Some(aggs) = &request.aggs {
         aggs::top_hits::fill(targets, request, aggs, &mut rendered)?;
+        aggs::meta::add(aggs, &mut rendered);
     }
     Ok(Some(rendered))
 }
@@ -343,7 +349,24 @@ fn render_hit(
         .unwrap_or_default();
     let mut out = Map::new();
     out.insert("_index".into(), Value::String(meta.name.clone()));
-    out.insert("_id".into(), Value::String(id.to_owned()));
+    if !request.hit_meta.no_stored_fields {
+        out.insert("_id".into(), Value::String(id.to_owned()));
+    }
+    let stored_number = |name: &str| {
+        searcher
+            .schema()
+            .get_field(name)
+            .ok()
+            .and_then(|field| doc.get_first(field))
+            .and_then(|value| value.as_u64())
+    };
+    if request.hit_meta.version {
+        out.insert("_version".into(), stored_number("_version").into());
+    }
+    if request.hit_meta.seq_no_primary_term {
+        out.insert("_seq_no".into(), stored_number("_seq_no").into());
+        out.insert("_primary_term".into(), 1.into());
+    }
     let scored = !field_sorted || request.track_scores;
     out.insert(
         "_score".into(),
@@ -379,6 +402,12 @@ fn render_hit(
         if !shown.is_empty() {
             out.insert("fields".into(), Value::Object(shown));
         }
+    }
+    if let Some(marked) = request.highlight.as_ref().and_then(|wanted| {
+        let source = serde_json::from_slice(bytes).unwrap_or(Value::Null);
+        highlight::render(wanted, &highlight::terms::of(&request.query), &source)
+    }) {
+        out.insert("highlight".into(), Value::Object(marked));
     }
     if !(request.sort.is_empty() || fields.len() == 1 && fields[0].kind == SortKind::Score) {
         let sort = fields

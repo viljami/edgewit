@@ -1,7 +1,10 @@
 //! `date_histogram` keys in UTC: the start of the calendar unit (weeks start on Monday) or of the fixed interval a
 //! time falls in, and the key after one.
 
-use super::request::{Calendar, Interval};
+use super::{
+    request::{Calendar, Interval},
+    zone::Zone,
+};
 use crate::date_format::{civil_from_days, days_from_civil};
 
 pub const MINUTE: i64 = 60_000;
@@ -31,6 +34,24 @@ pub fn round(interval: Interval, millis: i64) -> i64 {
             days_from_civil(year, month, 1) * DAY
         }
     }
+}
+
+/// The key of the bucket `millis` falls in, rounded in local time in `zone`.
+#[must_use]
+pub fn round_in(interval: Interval, zone: Zone, millis: i64) -> i64 {
+    if zone == Zone::UTC {
+        return round(interval, millis);
+    }
+    zone.to_utc(round(interval, millis + zone.offset_at(millis)))
+}
+
+/// The key of the bucket after the one keyed `key`, in local time in `zone`.
+#[must_use]
+pub fn next_in(interval: Interval, zone: Zone, key: i64) -> i64 {
+    if zone == Zone::UTC {
+        return next(interval, key);
+    }
+    zone.to_utc(next(interval, key + zone.offset_at(key)))
 }
 
 /// The key of the bucket after the one keyed `key`.

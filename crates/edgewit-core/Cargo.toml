@@ -12,6 +12,8 @@ workspace = true
 
 [dependencies]
 base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+chrono-tz = { version = "0.10", default-features = false, features = ["std"] }
 getrandom = { version = "0.4", features = ["std"] }
 num-traits = "0.2.19"
 serde = { version = "1.0.230", features = ["derive"] }

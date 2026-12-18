@@ -14,6 +14,7 @@ use crate::{
 const SHARDS: &str = "index.number_of_shards";
 const REPLICAS: &str = "index.number_of_replicas";
 const REFRESH_INTERVAL: &str = "index.refresh_interval";
+const AUTO_EXPAND_REPLICAS: &str = "index.auto_expand_replicas";
 /// Amazon OpenSearch Serverless's retention and timestamp settings (ADR 0012).
 const RETENTION: &str = "index.data.retention";
 const TIMESTAMP_FIELD: &str = "index.timestamp_field";
@@ -47,6 +48,10 @@ pub struct IndexSettings {
     /// `plugins.index_state_management.rollover_alias`: the alias an ISM rollover action rolls over (ADR 0016).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rollover_alias: Option<String>,
+    /// `auto_expand_replicas` (`0-1`, `0-all` or `false`): the replicas follow the data nodes. Edgewit applies it as
+    /// a single node does: `number_of_replicas` becomes the lower bound.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_expand_replicas: Option<String>,
 }
 
 /// OpenSearch's default: one replica, no `refresh_interval` shown.
@@ -60,6 +65,7 @@ impl Default for IndexSettings {
             timestamp_field: None,
             rollup_index: false,
             rollover_alias: None,
+            auto_expand_replicas: None,
         }
     }
 }
@@ -134,6 +140,7 @@ impl IndexSettings {
         for (key, value) in flat(value) {
             settings.set(&key, value.as_deref())?;
         }
+        settings.expand_replicas();
         Ok(settings)
     }
 
@@ -165,6 +172,7 @@ impl IndexSettings {
         for (key, value) in &update.0 {
             self.set(key, value.as_deref())?;
         }
+        self.expand_replicas();
         self.check_mappings(mappings)
     }
 
@@ -198,10 +206,51 @@ impl IndexSettings {
             (RETENTION, value) => self.retention_days = value.map(retention_days).transpose()?,
             (TIMESTAMP_FIELD, value) => self.timestamp_field = value.map(str::to_owned),
             (ROLLOVER_ALIAS, value) => self.rollover_alias = value.map(str::to_owned),
+            (AUTO_EXPAND_REPLICAS, value) => {
+                if let Some(value) = value {
+                    auto_expand_bounds(value)?;
+                }
+                self.auto_expand_replicas = value.map(str::to_owned);
+            }
             _ => return Err(unknown(key)),
         }
         Ok(())
     }
+}
+
+impl IndexSettings {
+    /// Applies `auto_expand_replicas` as on one data node: the lower bound.
+    fn expand_replicas(&mut self) {
+        if let Some(Ok(Some((min, _)))) =
+            self.auto_expand_replicas.as_deref().map(auto_expand_bounds)
+        {
+            self.number_of_replicas = min;
+        }
+    }
+}
+
+/// The bounds of an `auto_expand_replicas` value: `None` for `false`, the upper bound `None` for `all`.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception` for anything else.
+fn auto_expand_bounds(value: &str) -> Result<Option<(u32, Option<u32>)>, IndexError> {
+    if value == "false" {
+        return Ok(None);
+    }
+    let refused = || {
+        IndexError::illegal_argument(format!(
+            "failed to parse [index.auto_expand_replicas] from value: [{value}] at index -1"
+        ))
+    };
+    let (min, max) = value.split_once('-').ok_or_else(refused)?;
+    let min = min.parse().map_err(|_| refused())?;
+    let max = if max == "all" {
+        None
+    } else {
+        Some(max.parse().map_err(|_| refused())?)
+    };
+    Ok(Some((min, max)))
 }
 
 /// A `PUT /{index}/_settings` body: `index.`-prefixed keys and their values, `None` to reset one to its default.

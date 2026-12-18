@@ -227,8 +227,15 @@ async fn run_search(
     mut request: Request,
 ) -> Result<Response, Response> {
     reject_path(&request.method, request.uri.path(), &request.index)?;
-    params::check(&request.uri, &request.query, SEARCH_PARAMS)?;
+    let accepted: Vec<&str> = SEARCH_PARAMS
+        .iter()
+        .chain(options::PARAMS)
+        .copied()
+        .collect();
+    params::check(&request.uri, &request.query, &accepted)?;
     request.body = url_query::apply(&request.query, request.body)?;
+    let as_int = options::total_as_int(&request.query)?;
+    request.body = options::track_total_hits(&request.query, as_int, request.body)?;
     let pretty = render::is_pretty(&request.query)?;
     let from = number(&request.query, "from")?;
     let size = number(&request.query, "size")?;
@@ -239,7 +246,23 @@ async fn run_search(
     let mut parsed =
         search::request::search(body.as_ref(), from, size).map_err(OpenSearchError::from)?;
     parsed.dfs = dfs;
-    let index = request.index;
+    if let Some(source) = options::source(&request.query)? {
+        parsed.source = source;
+    }
+    let Some(index) = options::available(&engine, &request.query, &request.index)? else {
+        let nothing = search::SearchResult {
+            total: Some((0, true)),
+            max_score: Some(json!(0.0)),
+            hits: Vec::new(),
+            shards: 0,
+            aggregations: None,
+        };
+        let mut body = render_result(nothing, parsed.size);
+        if as_int {
+            options::plain_total(&mut body);
+        }
+        return Ok(render::json(&body, pretty));
+    };
     let raw = request.body;
     let mut body = if let Some(cluster) = cluster {
         crate::cluster::search::answer(&cluster, &engine, &index, parsed, &raw, size, preference)
@@ -250,6 +273,9 @@ async fn run_search(
     };
     let took = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     body["took"] = json!(took);
+    if as_int {
+        options::plain_total(&mut body);
+    }
     Ok(render::json(&body, pretty))
 }
 
@@ -360,6 +386,7 @@ async fn run_count(
     ))
 }
 
+mod options;
 mod url_query;
 
 #[cfg(test)]

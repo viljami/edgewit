@@ -17,6 +17,8 @@ pub struct Agg {
     pub kind: AggKind,
     pub source: Source,
     pub subs: Vec<Agg>,
+    /// `meta`, shown as given in the aggregation's result.
+    pub meta: Option<Value>,
 }
 
 /// Single-value and `stats` metrics, which keep a count, a sum, a minimum and a maximum.
@@ -72,6 +74,8 @@ pub enum AggKind {
     },
     DateHistogram {
         interval: Option<Interval>,
+        /// `time_zone`: where the buckets' local times are.
+        zone: super::zone::Zone,
         min_doc_count: u64,
         bounds: Option<(Value, Value)>,
         keyed: bool,
@@ -205,10 +209,11 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
     };
     let mut typed: Option<(&str, AggKind, Source)> = None;
     let mut subs = Vec::new();
+    let mut meta = None;
     for part in parts {
         match part.name.as_str() {
             "aggs" | "aggregations" => subs = parse(part)?,
-            "meta" => {}
+            "meta" => meta = Some(part.value.to_value()),
             name => {
                 if let Some((first, _, _)) = &typed {
                     return Err(IndexError::parsing(
@@ -254,6 +259,7 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
         kind,
         source,
         subs,
+        meta,
     })
 }
 

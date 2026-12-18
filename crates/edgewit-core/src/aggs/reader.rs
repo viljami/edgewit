@@ -333,6 +333,7 @@ fn slotting(agg: &Agg, typed: &Typed, columns: &Columns) -> Slotting {
         (
             AggKind::DateHistogram {
                 interval: Some(interval),
+                zone: super::zone::Zone::UTC,
                 ..
             },
             Typed::Integer | Typed::Date(_),

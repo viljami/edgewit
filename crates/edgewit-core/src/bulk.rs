@@ -13,7 +13,6 @@ use crate::{
     engine::Engine,
     error::{ErrorKind, IndexError},
     id,
-    mapping::Dynamic,
     shard::{Change, Decide, Shard, Written},
     update::UpdateRequest,
 };
@@ -319,7 +318,7 @@ pub fn execute(
 
 /// Maps the fields `payload` adds to `meta` under `dynamic: true`, and keeps `meta` as it is then.
 fn map_dynamic(engine: &Engine, meta: &mut IndexMeta, payload: &Payload) -> Result<(), IndexError> {
-    if meta.mappings.dynamic != Dynamic::True {
+    if !meta.mappings.may_add_fields() {
         return Ok(());
     }
     let documents: Vec<Map<String, Value>> = match payload {

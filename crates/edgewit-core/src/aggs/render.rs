@@ -117,22 +117,23 @@ fn bucketed(agg: &Agg, plan: &Plan, mut buckets: Vec<(Key, Bucket)>) -> Value {
         }
         AggKind::DateHistogram {
             interval: Some(interval),
+            zone,
             min_doc_count,
             keyed,
             ..
         } => {
             if *min_doc_count == 0 {
-                let round = |x: f64| to_f64(calendar::round(*interval, to_i64(x)));
+                let round = |x: f64| to_f64(calendar::round_in(*interval, *zone, to_i64(x)));
                 let bounds = plan.bounds.map(|(lo, hi)| (lo.map(round), hi.map(round)));
                 fill(agg, &mut buckets, bounds, |key| {
-                    Key::Long(calendar::next(*interval, to_i64(as_f64(key))))
+                    Key::Long(calendar::next_in(*interval, *zone, to_i64(as_f64(key))))
                 });
             }
             let shown = buckets
                 .into_iter()
                 .filter(|(_, b)| b.count >= *min_doc_count);
             let entries = shown.map(|(key, bucket)| {
-                let text = plan.typed.text(as_f64(&key));
+                let text = plan.typed.text_in(as_f64(&key), *zone);
                 (key_value(&key), text, bucket)
             });
             listed(agg, plan, entries, *keyed)

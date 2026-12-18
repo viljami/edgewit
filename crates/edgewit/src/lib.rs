@@ -12,6 +12,7 @@ pub mod delete_by_query;
 pub mod documents;
 pub mod error;
 pub mod field_caps;
+pub mod filter_path;
 pub mod health;
 pub mod indices;
 pub mod info;
@@ -30,6 +31,7 @@ pub mod preference;
 pub mod refresh;
 pub mod reindex;
 pub mod render;
+pub mod resolve;
 pub mod restore;
 pub mod rollover;
 pub mod rollups;
@@ -84,7 +86,8 @@ pub fn app_in_cluster(
     node: Arc<node::Node>,
     cluster: Option<Arc<cluster::Cluster>>,
 ) -> Router {
-    Router::from(documented_routes())
+    let standalone = cluster.is_none();
+    let router = Router::from(documented_routes())
         .route(
             "/_edgewit/docs/{*file}",
             only(&[Method::GET], get(openapi::asset)),
@@ -96,7 +99,13 @@ pub fn app_in_cluster(
             engine,
             node,
             cluster,
-        })
+        });
+    // In a cluster, the coordinating node's public router filters ([`cluster::route::router`]).
+    if standalone {
+        filter_path::layer(router)
+    } else {
+        router
+    }
 }
 
 /// The routes listed in the `OpenAPI` document (ADR 0004). Each `allowed` list matches its handler's `#[utoipa::path]`.
@@ -122,6 +131,7 @@ fn documented_routes() -> OpenApiRouter<AppState> {
         &[Method::GET, Method::PUT],
         routes!(mappings::get, mappings::put),
     ))
+    .routes(documented(&[Method::GET], routes!(mappings::get_all)))
     .routes(documented(
         &[Method::GET, Method::PUT],
         routes!(settings::get, settings::put),
@@ -276,6 +286,9 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
             &[Method::GET],
             routes!(cat::count::aliases_some),
         ))
+        .routes(documented(&[Method::GET], routes!(cat::templates::all)))
+        .routes(documented(&[Method::GET], routes!(cat::plugins::plugins)))
+        .routes(documented(&[Method::GET], routes!(cat::templates::some)))
         .routes(documented(
             &[Method::GET, Method::POST],
             routes!(mget::get_all, mget::post_all),
@@ -306,9 +319,14 @@ fn alias_and_plugin_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<App
             ),
         ))
         .routes(documented(&[Method::GET], routes!(templates::get_all)))
+        .routes(documented(&[Method::GET], routes!(templates::legacy)))
+        .routes(documented(&[Method::GET], routes!(resolve::get)))
         .routes(documented(&[Method::POST], routes!(rollover::post)))
         .routes(documented(&[Method::POST], routes!(rollover::post_named)))
-        .routes(documented(&[Method::POST], routes!(aliases::update)))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(aliases::get_aliases, aliases::update),
+        ))
         .routes(documented(
             &[
                 Method::GET,

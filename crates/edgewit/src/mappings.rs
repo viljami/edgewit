@@ -37,8 +37,35 @@ pub async fn get(
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     reject_path(&Method::GET, uri.path(), &index)?;
-    params::check(&uri, &query, &[])?;
-    let pretty = render::is_pretty(&query)?;
+    show(catalog, index, &uri, &query).await
+}
+
+/// Handles `GET /_mapping`: every index's mappings.
+///
+/// # Errors
+///
+/// A 400 for an unrecognized parameter or a non-boolean `?pretty`.
+#[utoipa::path(
+    get,
+    path = "/_mapping",
+    responses((status = 200, description = "Each index's mappings.", content_type = "application/json"))
+)]
+pub async fn get_all(
+    State(catalog): State<Arc<Catalog>>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    show(catalog, "_all".to_owned(), &uri, &query).await
+}
+
+async fn show(
+    catalog: Arc<Catalog>,
+    index: String,
+    uri: &Uri,
+    query: &[(String, String)],
+) -> Result<Response, Response> {
+    params::check(uri, query, &[])?;
+    let pretty = render::is_pretty(query)?;
     let indices = blocking(move || {
         let names = catalog.resolve(&index)?;
         Ok(names

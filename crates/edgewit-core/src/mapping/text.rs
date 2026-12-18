@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{FieldType, Properties, parse_field};
+use super::{FieldType, Options, Properties, parse_field};
 use crate::{analysis::Analyzer, error::IndexError};
 
 /// A `text` field's parameters. Analyzer names are kept as given, so GET shows them as OpenSearch does.
@@ -33,18 +33,24 @@ impl TextField {
     }
 
     /// Sets the parameter `param` from `value`; `false` for a parameter `text` does not have.
-    pub(super) fn set(&mut self, param: &str, value: &Value) -> Result<bool, IndexError> {
+    pub(super) fn set(
+        &mut self,
+        param: &str,
+        value: &Value,
+        path: &str,
+        options: &mut Options,
+    ) -> Result<bool, IndexError> {
         match param {
             "analyzer" => self.analyzer = Some(analyzer_name(value)?),
             "search_analyzer" => self.search_analyzer = Some(analyzer_name(value)?),
-            "fields" => self.fields = multi_fields(value)?,
+            "fields" => self.fields = multi_fields(value, path, options)?,
             _ => return Ok(false),
         }
         Ok(true)
     }
 
     /// The field as `GET /{index}/_mapping` shows it.
-    pub(super) fn render(&self, render_properties: fn(&Properties) -> Value) -> Value {
+    pub(super) fn render(&self, render_properties: &dyn Fn(&Properties) -> Value) -> Value {
         let mut out = Map::new();
         out.insert("type".to_owned(), "text".into());
         if let Some(analyzer) = &self.analyzer {
@@ -84,7 +90,11 @@ fn analyzer_name(value: &Value) -> Result<String, IndexError> {
 }
 
 /// The `fields` object: leaf fields only, as OpenSearch refuses objects there.
-fn multi_fields(value: &Value) -> Result<Properties, IndexError> {
+fn multi_fields(
+    value: &Value,
+    path: &str,
+    options: &mut Options,
+) -> Result<Properties, IndexError> {
     let fields = value.as_object().ok_or_else(|| {
         IndexError::mapper_parsing(format!(
             "Expected map for property [fields] but got [{value}]"
@@ -92,7 +102,7 @@ fn multi_fields(value: &Value) -> Result<Properties, IndexError> {
     })?;
     let mut properties = Properties::new();
     for (name, definition) in fields {
-        let field = parse_field(name, definition)?;
+        let field = parse_field(name, &format!("{path}.{name}"), definition, options)?;
         if matches!(field, FieldType::Object(_)) {
             return Err(IndexError::mapper_parsing(format!(
                 "Type [object] cannot be used in multi field [{name}]"
