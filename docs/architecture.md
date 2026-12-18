@@ -11,6 +11,7 @@ What we build is in `docs/spec.md`.
 | `edgewit` | Library + binary. The library exposes `app()`, the axum router, and `serve()`, the hyper-util accept loop; the binary loads config, starts logging and calls `serve(listener, app())`. |
 | `edgewit-cluster` | The cluster's replicated state (ADR 0022): `ClusterState` and its commands, allocation, the Raft log store, state machine and network (openraft), and the transport's HTTP client. No API handlers. |
 | `edgewit-crypto` | The one rustls crypto provider (ring, ADR 0025): assembled from parts rustls does not deprecate and passed to every `builder_with_provider`. |
+| `edgewit-sidecar` | **Example, not a workspace member** (ADR 0030): binary `edgewit-sidecar` streams NATS JetStream (`nats`) or Apache Iggy (`iggy`) into `_bulk`, acknowledging each message after Edgewit did. Not built by CI, not in the image. |
 | `edgewit-e2e` | Tests only, against a running container (`EDGEWIT_URL`) or real OpenSearch (oracle). |
 | `edgewit-bench` | The memory and comparison benchmarks (`docs/benchmarks.md`). Never shipped. |
 | `edgewit-testkit-snapshot` | Test-only helper for the compat tests' snapshots. Never shipped. |
@@ -225,6 +226,17 @@ Every write path calls `Engine::map_dynamic` (`engine::dynamic`) before it check
 merges the fields `Mappings::dynamic_fields` finds into the catalog, or, in a cluster, sends them to the manager as
 a `PUT /{index}/_mapping` through `Peers::put_mapping`, then writes with the index's new mappings.
 
+## Sidecar ingestion (M17, ADR 0030)
+
+`crates/edgewit-sidecar` is an example kept outside the workspace (its own `Cargo.lock`, built and tested only by
+hand), a binary configured by environment variables (`config`). `main` picks the
+source by subcommand and runs it until SIGTERM or SIGINT (`shutdown`). The sources share one path: `nats` (a durable
+JetStream pull consumer) and `iggy` (a consumer whose offsets the Iggy server keeps, per partition, polled over TCP)
+turn messages into `bulk::Doc`s with `_id`s from their broker position; `bulk` builds the `create` NDJSON and sorts
+each item of the answer into delivered, retry or rejected; `edgewit` sends it with hyper and retries with backoff
+(`backoff`) until every document is delivered or rejected, splitting a batch Edgewit refuses as a whole. Only then
+does the source acknowledge the messages to its broker.
+
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `limits::limit_body`
@@ -273,3 +285,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0027](adr/0027-grafana-data-source.md) What Grafana's OpenSearch data source needs
 - [0028](adr/0028-opensearch-dashboards.md) What OpenSearch Dashboards needs
 - [0029](adr/0029-allocator.md) mimalloc as the global allocator
+- [0030](adr/0030-sidecar-ingestion.md) Sidecar ingestion: a `_bulk` contract and sidecars for NATS JetStream and Apache Iggy
