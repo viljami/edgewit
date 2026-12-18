@@ -15,9 +15,11 @@ pub fn render(format: &str, millis: i64) -> String {
     match first {
         "epoch_millis" => millis.to_string(),
         "epoch_second" => millis.div_euclid(1000).to_string(),
-        "strict_date_optional_time" | "date_optional_time" | "strict_date_time" | "date_time" => {
-            pattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", millis)
-        }
+        "strict_date_optional_time"
+        | "date_optional_time"
+        | "strict_date_optional_time_nanos"
+        | "strict_date_time"
+        | "date_time" => pattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", millis),
         pattern_text => pattern(pattern_text, millis),
     }
 }

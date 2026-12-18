@@ -1,0 +1,194 @@
+//! `fields` and `docvalue_fields` of a search body: each hit's mapped values, under `fields` (M11). Both read the
+//! values of `_source` as the mappings index them, so a date shows in the requested `format` or its own, and a
+//! multi-field (`message.raw`) shows its parent's value. `docvalue_fields` sorts each field's values, and refuses a
+//! `text` field as OpenSearch does.
+//! <https://docs.opensearch.org/3.10/search-plugins/searching-data/retrieve-specific-fields/>
+
+use std::collections::BTreeMap;
+
+use serde_json::{Map, Value};
+
+use crate::{
+    catalog::glob_matches,
+    date_render,
+    error::IndexError,
+    fields::{self, Indexed},
+    json_tree::{Field, Kind},
+    mapping::{FieldType, Mappings},
+};
+
+/// One requested field or pattern, and the format its dates show in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FieldSpec {
+    pub field: String,
+    pub format: Option<String>,
+}
+
+/// Parses `fields` or `docvalue_fields`: an array of names or patterns, or of `{"field", "format"}` objects.
+///
+/// # Errors
+///
+/// OpenSearch's `parsing_exception` for any other shape.
+pub fn parse(field: &Field) -> Result<Vec<FieldSpec>, IndexError> {
+    let shape = || {
+        IndexError::parsing(
+            format!(
+                "[{}] Expected an array of field names or objects",
+                field.name
+            ),
+            field.value.pos,
+        )
+    };
+    let Kind::Array(items) = &field.value.kind else {
+        return Err(shape());
+    };
+    items
+        .iter()
+        .map(|item| match &item.kind {
+            Kind::String(name) => Ok(FieldSpec {
+                field: name.clone(),
+                format: None,
+            }),
+            Kind::Object(parts) => {
+                let mut spec = FieldSpec {
+                    field: String::new(),
+                    format: None,
+                };
+                for part in parts {
+                    match (part.name.as_str(), part.value.as_str()) {
+                        ("field", Some(name)) => name.clone_into(&mut spec.field),
+                        ("format", Some(format)) if format != "use_field_mapping" => {
+                            spec.format = Some(format.to_owned());
+                        }
+                        ("format", Some(_)) | ("include_unmapped", None) => {}
+                        _ => return Err(shape()),
+                    }
+                }
+                if spec.field.is_empty() {
+                    Err(shape())
+                } else {
+                    Ok(spec)
+                }
+            }
+            _ => Err(shape()),
+        })
+        .collect()
+}
+
+/// The `fields` of one hit, from its `_source` text; empty when nothing matched.
+///
+/// # Errors
+///
+/// `illegal_argument_exception` for a `docvalue_fields` entry naming a `text` field, or a `format` on a field that
+/// is not a date.
+pub fn render(
+    mappings: &Mappings,
+    source: &str,
+    requested: &[FieldSpec],
+    docvalue: &[FieldSpec],
+) -> Result<Map<String, Value>, IndexError> {
+    let wanted = resolve(mappings, requested, false)?;
+    let sorted = resolve(mappings, docvalue, true)?;
+    if wanted.is_empty() && sorted.is_empty() {
+        return Ok(Map::new());
+    }
+    let mut values: BTreeMap<String, Vec<Indexed>> = BTreeMap::new();
+    for (path, value) in fields::extract(mappings, source) {
+        values.entry(path).or_default().push(value);
+    }
+    let mut out = Map::new();
+    // As OpenSearch fetches them: doc values first, then `fields`, which replaces a field both name.
+    for (docvalues, chosen) in [(true, sorted), (false, wanted)] {
+        for (path, (field, format)) in chosen {
+            let Some(found) = values.get(&path) else {
+                continue;
+            };
+            let mut found = found.clone();
+            if docvalues {
+                found.sort_by(|a, b| {
+                    key(a)
+                        .partial_cmp(&key(b))
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                });
+                if matches!(field, FieldType::Keyword) {
+                    found.dedup();
+                }
+            }
+            let shown = found
+                .iter()
+                .map(|value| show(field, format.as_deref(), value))
+                .collect();
+            out.insert(path, Value::Array(shown));
+        }
+    }
+    Ok(out)
+}
+
+type Chosen<'a> = BTreeMap<String, (&'a FieldType, Option<String>)>;
+
+/// The mapped leaves each spec names, with their types and formats.
+fn resolve<'a>(
+    mappings: &'a Mappings,
+    specs: &[FieldSpec],
+    docvalues: bool,
+) -> Result<Chosen<'a>, IndexError> {
+    let mut out = Chosen::new();
+    if specs.is_empty() {
+        return Ok(out);
+    }
+    for leaf in fields::leaves(mappings) {
+        let Some(spec) = specs.iter().find(|spec| glob_matches(&spec.field, &leaf)) else {
+            continue;
+        };
+        let Some(field) = fields::lookup(mappings, &leaf) else {
+            continue;
+        };
+        if docvalues && matches!(field, FieldType::Text(_)) {
+            return Err(fields::fielddata_disabled(&leaf));
+        }
+        if spec.format.is_some() && !matches!(field, FieldType::Date(_)) {
+            return Err(IndexError::illegal_argument(format!(
+                "Field [{leaf}] of type [{}] does not support custom formats in Edgewit",
+                field.name()
+            )));
+        }
+        out.insert(leaf, (field, spec.format.clone()));
+    }
+    Ok(out)
+}
+
+/// A value's sort key in doc values: numbers, dates and booleans by value, text by its bytes.
+fn key(value: &Indexed) -> (f64, String) {
+    match value {
+        Indexed::Long(number) | Indexed::Date(number) => {
+            (crate::aggs::values::to_f64(*number), String::new())
+        }
+        Indexed::Double(number) => (*number, String::new()),
+        Indexed::Bool(flag) => (if *flag { 1.0 } else { 0.0 }, String::new()),
+        Indexed::Keyword(text) | Indexed::Text(text, _) => (0.0, text.clone()),
+    }
+}
+
+/// A value as OpenSearch shows it: a `float` with `f32` digits, a date as text in `format` or its own.
+fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
+    match value {
+        Indexed::Keyword(text) | Indexed::Text(text, _) => Value::String(text.clone()),
+        Indexed::Long(number) => Value::from(*number),
+        Indexed::Double(number) if matches!(field, FieldType::Float) => {
+            let single: f32 = number.to_string().parse().unwrap_or(f32::MAX);
+            single
+                .to_string()
+                .parse::<f64>()
+                .map_or(Value::Null, Value::from)
+        }
+        Indexed::Double(number) => Value::from(*number),
+        Indexed::Bool(flag) => Value::Bool(*flag),
+        Indexed::Date(millis) => Value::String(date_render::render(
+            format.unwrap_or_else(|| fields::date_format(field)),
+            *millis,
+        )),
+    }
+}
+
+#[cfg(test)]
+mod tests;

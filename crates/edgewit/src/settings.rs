@@ -10,20 +10,28 @@ use axum::{
     http::{Method, Uri},
     response::Response,
 };
-use edgewit_core::{catalog::Catalog, settings::Update};
+use edgewit_core::{
+    catalog::{Catalog, glob_matches},
+    settings::Update,
+};
 use serde_json::{Map, json};
 
 use crate::{
+    cluster_settings::{flatten, shape},
     error::OpenSearchError,
     indices::{blocking, reject_path},
     params, render,
 };
 
+/// The parameters `GET /{index}/_settings` accepts.
+const GET_PARAMS: &[&str] = &["flat_settings"];
+
 /// Handles `GET /{index}/_settings`: each resolved index's settings, as `GET /{index}` shows them.
 ///
 /// # Errors
 ///
-/// A 400 for an unrecognized parameter or a non-boolean `?pretty`; a 404 when a concrete name does not exist.
+/// A 400 for an unrecognized parameter or a non-boolean `flat_settings` or `?pretty`; a 404 when a concrete name
+/// does not exist.
 #[utoipa::path(
     get,
     path = "/{index}/_settings",
@@ -37,8 +45,44 @@ pub async fn get(
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     reject_path(&Method::GET, uri.path(), &index)?;
-    params::check(&uri, &query, &[])?;
-    let pretty = render::is_pretty(&query)?;
+    settings(catalog, index, None, &uri, &query).await
+}
+
+/// Handles `GET /{index}/_settings/{name}`: the settings whose full dotted names match `name`, a comma list of
+/// names or `*` wildcards. An index with none of them is left out.
+///
+/// # Errors
+///
+/// As `GET /{index}/_settings`.
+#[utoipa::path(
+    get,
+    path = "/{index}/_settings/{name}",
+    params(
+        ("index" = String, Path, description = "A comma list of index names, `*` wildcards or `_all`."),
+        ("name" = String, Path, description = "A comma list of setting names or `*` wildcards."),
+    ),
+    responses((status = 200, description = "Each index's matching settings.", content_type = "application/json"))
+)]
+pub async fn get_named(
+    State(catalog): State<Arc<Catalog>>,
+    Path((index, name)): Path<(String, String)>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    reject_path(&Method::GET, uri.path(), &index)?;
+    settings(catalog, index, Some(name), &uri, &query).await
+}
+
+async fn settings(
+    catalog: Arc<Catalog>,
+    index: String,
+    names: Option<String>,
+    uri: &Uri,
+    query: &[(String, String)],
+) -> Result<Response, Response> {
+    params::check(uri, query, GET_PARAMS)?;
+    let pretty = render::is_pretty(query)?;
+    let flat = params::boolean(query, "flat_settings")?.unwrap_or(false);
     let indices = blocking(move || {
         let names = catalog.resolve(&index)?;
         Ok(names
@@ -47,14 +91,20 @@ pub async fn get(
             .collect::<Vec<_>>())
     })
     .await?;
+    let patterns: Option<Vec<&str>> = names.as_deref().map(|names| names.split(',').collect());
 
-    let body: Map<_, _> = indices
-        .iter()
-        .map(|meta| {
-            let settings = edgewit_core::render::index(meta)["settings"].take();
-            (meta.name.clone(), json!({ "settings": settings }))
-        })
-        .collect();
+    let mut body = Map::new();
+    for meta in &indices {
+        let mut all = Map::new();
+        flatten("", &edgewit_core::render::index(meta)["settings"], &mut all);
+        if let Some(patterns) = &patterns {
+            all.retain(|key, _| patterns.iter().any(|pattern| glob_matches(pattern, key)));
+            if all.is_empty() {
+                continue;
+            }
+        }
+        body.insert(meta.name.clone(), json!({ "settings": shape(&all, flat) }));
+    }
     Ok(render::json(&body.into(), pretty))
 }
 

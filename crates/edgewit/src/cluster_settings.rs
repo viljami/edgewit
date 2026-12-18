@@ -338,7 +338,7 @@ fn apply(values: &mut Map<String, Value>, changes: &Map<String, Value>) {
 }
 
 /// Adds every leaf of `value` to `out` under its dotted name.
-fn flatten(prefix: &str, value: &Value, out: &mut Map<String, Value>) {
+pub(crate) fn flatten(prefix: &str, value: &Value, out: &mut Map<String, Value>) {
     match value {
         Value::Object(map) if !map.is_empty() || prefix.is_empty() => {
             for (key, value) in map {
@@ -357,7 +357,7 @@ fn flatten(prefix: &str, value: &Value, out: &mut Map<String, Value>) {
 }
 
 /// Flat settings as OpenSearch renders them: as they are with `flat_settings`, else nested by their dotted names.
-fn shape(flat: &Map<String, Value>, keep_flat: bool) -> Value {
+pub(crate) fn shape(flat: &Map<String, Value>, keep_flat: bool) -> Value {
     if keep_flat {
         return Value::Object(flat.clone());
     }
