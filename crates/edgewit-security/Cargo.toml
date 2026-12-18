@@ -24,3 +24,7 @@ serde-saphyr = "3.1.0"
 subtle = { version = "2.6", default-features = false }
 # The password strength score OpenSearch's REST API checks new passwords with (Dropbox's zxcvbn).
 zxcvbn = { version = "3.1.2", default-features = false }
+
+[dev-dependencies]
+rstest = "0.26"
+tempfile = "3.27.0"

@@ -1,0 +1,151 @@
+//! Privilege evaluation: action groups, index patterns, user variables and the REST admin permissions.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use rstest::rstest;
+
+use super::{Privileges, expand, substitute};
+use crate::{fixtures::config, user::User};
+
+fn kirk() -> User {
+    User {
+        name: "kirk".to_owned(),
+        backend_roles: vec!["captain".to_owned()],
+        attributes: BTreeMap::from([("dept".to_owned(), "eng".to_owned())]),
+        security_roles: Vec::new(),
+    }
+}
+
+fn privileges(roles: &[&str]) -> Privileges {
+    let config = config(
+        "",
+        r#"
+logs_reader:
+  cluster_permissions: ["cluster_composite_ops_ro"]
+  index_permissions:
+    - index_patterns: ["logs-*"]
+      allowed_actions: ["read"]
+writer:
+  cluster_permissions: ["cluster_monitor", "custom"]
+  index_permissions:
+    - index_patterns: ["metrics", "dept-${attr.internal.dept}"]
+      allowed_actions: ["crud", "create_index"]
+security_admin:
+  cluster_permissions: ["restapi:admin/internalusers"]
+"#,
+        "",
+        "custom:\n  allowed_actions: [\"cluster:admin/custom/*\"]\n",
+    );
+    let roles: BTreeSet<String> = roles.iter().map(|&role| role.to_owned()).collect();
+    Privileges::compile(&config, roles, &kirk())
+}
+
+#[rstest]
+#[case::read_group_search("indices:data/read/search", "logs-1", true)]
+#[case::read_group_get("indices:data/read/get", "logs-1", true)]
+#[case::read_group_no_write("indices:data/write/index", "logs-1", false)]
+#[case::other_index("indices:data/read/search", "metrics", false)]
+fn index_permissions_apply_to_matching_indices(
+    #[case] action: &str,
+    #[case] index: &str,
+    #[case] allowed: bool,
+) {
+    assert_eq!(
+        privileges(&["logs_reader"]).allows_index(action, index),
+        allowed
+    );
+}
+
+#[test]
+fn groups_expand_through_other_groups() {
+    let writer = privileges(&["writer"]);
+
+    // crud -> read + write; create_index -> indices:admin/create.
+    assert!(writer.allows_index("indices:data/read/search", "metrics"));
+    assert!(writer.allows_index("indices:data/write/bulk[s]", "metrics"));
+    assert!(writer.allows_index("indices:admin/create", "metrics"));
+    assert!(writer.allows_cluster("cluster:monitor/health"));
+    assert!(writer.allows_cluster("cluster:admin/custom/thing"));
+    assert!(!writer.allows_cluster("cluster:admin/settings/update"));
+}
+
+#[test]
+fn user_attributes_fill_index_patterns() {
+    let writer = privileges(&["writer"]);
+
+    assert!(writer.allows_index("indices:data/read/search", "dept-eng"));
+    assert!(!writer.allows_index("indices:data/read/search", "dept-ops"));
+}
+
+#[test]
+fn several_roles_add_up() {
+    let both = privileges(&["logs_reader", "writer"]);
+
+    assert!(both.allows_index("indices:data/read/search", "logs-1"));
+    assert!(both.allows_index("indices:data/write/index", "metrics"));
+}
+
+#[test]
+fn all_access_allows_everything_but_rest_admin_permissions() {
+    let all = privileges(&["all_access"]);
+
+    assert!(all.allows_cluster("cluster:admin/settings/update"));
+    assert!(all.allows_index("indices:admin/delete", "anything"));
+    assert!(!all.allows_cluster("restapi:admin/internalusers"));
+}
+
+#[test]
+fn a_rest_admin_permission_counts_only_when_listed() {
+    let admin = privileges(&["security_admin"]);
+
+    assert!(admin.allows_cluster("restapi:admin/internalusers"));
+    assert!(!admin.allows_cluster("restapi:admin/roles"));
+}
+
+#[test]
+fn a_pattern_request_is_allowed_only_inside_a_granted_pattern() {
+    let reader = privileges(&["logs_reader"]);
+
+    assert!(reader.allows_pattern("indices:data/read/search", "logs-2026*"));
+    assert!(!reader.allows_pattern("indices:data/read/search", "*"));
+}
+
+#[test]
+fn unknown_roles_and_no_roles_allow_nothing() {
+    let none = privileges(&["does_not_exist"]);
+
+    assert!(!none.allows_cluster("cluster:monitor/health"));
+    assert!(!none.allows_index("indices:data/read/search", "logs-1"));
+}
+
+#[test]
+fn a_group_that_names_itself_expands_once() {
+    let groups = config(
+        "",
+        "",
+        "",
+        "loop:\n  allowed_actions: [\"loop\", \"cluster:monitor/health\"]\n",
+    )
+    .action_groups;
+
+    assert_eq!(expand(&groups, "loop"), ["cluster:monitor/health"]);
+}
+
+#[rstest]
+#[case::user_name("${user.name}-logs", "kirk-logs")]
+#[case::user_name_legacy("${user_name}", "kirk")]
+#[case::roles("${user.roles}", "captain")]
+#[case::attribute("dept-${attr.internal.dept}", "dept-eng")]
+#[case::missing_attribute("dept-${attr.internal.nope}", "\"")]
+#[case::no_variables("logs-*", "logs-*")]
+fn index_pattern_variables(#[case] pattern: &str, #[case] expected: &str) {
+    assert_eq!(substitute(pattern, &kirk()), expected);
+}
+
+#[test]
+fn a_user_name_with_a_wildcard_widens_nothing() {
+    let mut star = kirk();
+    star.name = "*".to_owned();
+
+    assert_eq!(substitute("${user.name}", &star), "\"");
+}

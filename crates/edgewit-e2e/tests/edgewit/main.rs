@@ -36,4 +36,5 @@ mod retention;
 mod rollups;
 mod root;
 mod search;
+mod security;
 mod shutdown;
