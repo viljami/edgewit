@@ -1,0 +1,72 @@
+---
+title: 'OpenSearch Dashboards on Edgewit'
+description: OpenSearch Dashboards now runs on Edgewit. It keeps its saved objects there, and Discover, visualizations, TSVB, Timeline and dashboards work. CI proves it against a real Dashboards.
+date: 2026-12-18T10:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: Point OpenSearch Dashboards 3.10 at Edgewit and it starts, migrates its saved-objects index into Edgewit, and works. Discover searches and highlights, visualizations and dashboards draw, and TSVB and Timeline plot. A test in CI runs a real Dashboards against every build.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import { Image } from 'astro:assets';
+import discover from '../../../assets/blog/discover-on-edgewit.webp';
+import dashboard from '../../../assets/blog/dashboards-on-edgewit.webp';
+
+After [Grafana](../grafana-on-edgewit/), the other dashboard people run on OpenSearch now runs on Edgewit too. Start
+OpenSearch Dashboards 3.10 with `OPENSEARCH_HOSTS` pointing at Edgewit and its security plugin off, and it comes up
+green: it creates its saved-objects index in Edgewit, migrates it, and keeps every index pattern, visualization and
+dashboard there.
+
+<Image src={discover} alt="Discover on Edgewit: a DQL query for error lines with slow messages, the histogram of matches and the hits with the matched words highlighted" />
+
+## What we did
+
+We ran a real Dashboards against Edgewit behind a logging proxy, opened each app in a browser, and fixed every
+request Edgewit refused, in the order Dashboards sent them. Every fix was checked against OpenSearch 3.10.1's own
+answers.
+
+- **Starting up.** Dashboards' saved-objects index uses mapping options Edgewit refused: `dynamic` and `enabled` on
+  objects, the `nested` type, `index`, `doc_values`, `ignore_above` and `_meta`, plus the `auto_expand_replicas`
+  setting. Its startup also asks for `filter_path`, `_cat/templates` and `_cat/plugins`.
+- **Saved objects.** Finding objects by title uses `simple_query_string` and `match_phrase_prefix`, finding them by
+  reference uses `nested`, and saving uses `_update` with `_source_includes`, `rest_total_hits_as_int` and
+  `seq_no_primary_term`.
+- **Discover.** Highlighting, `stored_fields`, `version`, the time zone of the histogram, and `constant_score` for
+  the surrounding-documents view.
+- **Visualizations and dashboards.** Every chart built on aggregations draws: area, bar, line, pie, metric, gauge,
+  data table, tag cloud, ranges and filters. TSVB plots, and Timeline reads each aggregation's `meta`.
+- **The index pattern wizard and the console.** `_resolve/index`, `GET /_mapping`, `GET /_aliases` and
+  `GET /_template`.
+
+<Image src={dashboard} alt="A dashboard on Edgewit: latency over time, requests by level, services, totals, a levels table and bytes by service" />
+
+## Highlighting without term vectors
+
+OpenSearch's default highlighter reads the terms a query matched and marks them in the field's text. Edgewit does
+the same from each hit's `_source`: it collects the terms of every positive clause of the query, by field, and wraps
+the whole words that match them, so no offsets or term vectors are stored and indexing stays as fast as before.
+Discover asks for whole values, and those match OpenSearch exactly.
+
+<Aside type="note">
+Edgewit keeps a `nested` field as an object. Dashboards' `nested` queries find saved objects by one reference's id
+and type, and on Edgewit they run on all of the object's references at once. For saved objects that gives the same
+answer. Mapping options such as `index: false` are kept and shown, but every field stays searchable. The
+[compatibility page](../../reference/compatibility/) lists these differences.
+</Aside>
+
+## How we test it
+
+The compatibility suite replays Dashboards' own request bodies (Discover's search with highlighting, the
+surrounding-documents query, the saved-objects mapping and its searches, Timeline's aggregation, the wizard's
+`_resolve/index`) against a real OpenSearch 3.10.1 and against Edgewit, and expects the same answers. A new
+end-to-end test starts Dashboards in Docker next to the Edgewit image in CI, waits until it is green, saves and
+loads an index pattern, visualizations and a dashboard, finds them by title and by reference, and runs Discover's
+search, a visualization's aggregation and a Timeline expression through Dashboards' own server.
+
+## What is left
+
+Dashboards' SQL and PPL workbench, alerting, anomaly detection and the other plugins need their OpenSearch plugins,
+which Edgewit does not have. The [clients guide](../../guides/clients/#opensearch-dashboards) has the setup.
+
+Next on the [roadmap](../../project/roadmap/): a documented `_bulk` contract and first-party sidecars that stream
+from NATS JetStream and Apache Iggy into Edgewit, and an audit that makes sure every test tests exactly what it says.

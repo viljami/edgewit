@@ -28,6 +28,9 @@ order of the later items.
   [Search like a shell, map like OpenSearch](../../blog/query-string-and-dynamic-mappings/).
 - **Grafana:** its OpenSearch data source works end to end, for dashboards, Explore and alerting, and CI tests it
   against a real Grafana. See [Grafana dashboards on Edgewit](../../blog/grafana-on-edgewit/).
+- **OpenSearch Dashboards:** it starts on Edgewit and keeps its saved objects there; Discover (with highlighting),
+  visualizations, TSVB, Timeline and dashboards work, and CI tests it against a real Dashboards. See
+  [OpenSearch Dashboards on Edgewit](../../blog/opensearch-dashboards-on-edgewit/).
 - Nine rounds of performance work, among them columnar aggregations, block-max skipping for BM25, block min/max for
   sorts and histograms, and faster phrases and wildcards. Edgewit now serves more requests per second than OpenSearch
   in our benchmark. See the [release post](../../blog/introducing-edgewit/).
@@ -38,11 +41,15 @@ order of the later items.
   OpenSearch's: the slowest searches hold up the rest.
 - **Leading wildcards.** The search where Edgewit is furthest behind. The remaining ideas, such as a reversed or n-gram
   term index, are in [Phrase and wildcard searches](../../blog/phrase-and-wildcard-next/).
-- **Streams in through sidecars.** `_bulk` becomes the documented ingestion contract for sidecars: commit the stream
-  offset only after `_bulk` returns, use a stable `_id` so retries are harmless. A first-party sidecar for
-  [Apache Iggy](https://iggy.apache.org/) is the first planned connector.
-- **OpenSearch Dashboards.** First Dashboards starting on Edgewit with its saved objects, then Discover, then
-  visualizations and dashboards.
+- **Streams in through sidecars.** `_bulk` becomes a documented ingestion contract for producers: batch sizes,
+  ordering, retries, stable `_id`s so a retry is harmless, and how per-item errors and backpressure come back. Two
+  first-party sidecars follow it: one for [NATS JetStream](https://docs.nats.io/nats-concepts/jetstream) and one for
+  [Apache Iggy](https://iggy.apache.org/). Each acknowledges a message only after Edgewit acknowledged its document,
+  so every message arrives once, also across restarts.
+- **A test-strength audit.** A review of every test for softness: assertions weakened to pass, a `contains` where
+  the whole answer is known, snapshots that hide the value they should assert, skipped cases, and expectations
+  recorded from Edgewit where they should come from OpenSearch. Each test should test exactly what it claims, and
+  any gap against the specification gets a test.
 - **Benchmarks against Quickwit and OpenSearch.** The same data, ingest and queries, comparing memory, image size,
   throughput and latency.
 - **Allocator investigation.** Whether a platform-agnostic allocator (such as mimalloc or snmalloc) beats the system
@@ -59,7 +66,8 @@ These are designed or sketched, and wait for users who need them:
 - **A change feed** (`_changes` from a `_seq_no`), so other systems can follow an index.
 - **WebAssembly transforms** in the sidecar, for custom per-message code without rebuilding anything.
 - **More of OpenSearch:** dynamic templates and `numeric_detection`, regular expressions and fuzzy terms in `query_string`, component templates, incremental snapshots and other repository types, a
-  metrics endpoint, and the `ip`, `nested` and `geo_point` types.
+  metrics endpoint, the `ip` and `geo_point` types, and `nested` fields as separate documents (today a `nested`
+  field is stored as an object).
 - **Users and access control,** as in OpenSearch's security plugin: users, roles mapped to index and cluster
   permissions, and read-only access, in place of the one shared token. Document- and field-level security and
   tenants would come after that, if anyone needs them.
