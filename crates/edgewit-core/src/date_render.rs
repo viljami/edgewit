@@ -24,6 +24,32 @@ pub fn render(format: &str, millis: i64) -> String {
     }
 }
 
+/// `millis` in the first format of `format` as local time `offset` milliseconds from UTC: the built-in ISO formats
+/// end in the offset (`+02:00`), or `Z` for none.
+#[must_use]
+pub fn render_at(format: &str, millis: i64, offset: i64) -> String {
+    let first = format.split("||").next().unwrap_or_default();
+    match first {
+        "epoch_millis" | "epoch_second" => render(first, millis),
+        "strict_date_optional_time"
+        | "date_optional_time"
+        | "strict_date_optional_time_nanos"
+        | "strict_date_time"
+        | "date_time" => {
+            let mut text = pattern("yyyy-MM-dd'T'HH:mm:ss.SSS", millis + offset);
+            if offset == 0 {
+                text.push('Z');
+            } else {
+                let minutes = offset.abs() / 60_000;
+                let sign = if offset < 0 { '-' } else { '+' };
+                let _ = write!(text, "{sign}{:02}:{:02}", minutes / 60, minutes % 60);
+            }
+            text
+        }
+        pattern_text => pattern(pattern_text, millis + offset),
+    }
+}
+
 /// A Java-style pattern of `yyyy`, `MM`, `dd`, `HH`, `mm`, `ss`, `SSS`, quoted text and other literal characters.
 fn pattern(pattern: &str, millis: i64) -> String {
     let (year, month, day) = civil_from_days(millis.div_euclid(MILLIS_PER_DAY));

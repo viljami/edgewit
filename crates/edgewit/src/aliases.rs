@@ -171,6 +171,24 @@ pub async fn get_all(
     lookup(catalog, uri, query, None, None).await
 }
 
+/// Handles `GET /_aliases`: every index with its aliases, as `GET /_alias` shows them.
+///
+/// # Errors
+///
+/// 400 for an unrecognized parameter.
+#[utoipa::path(
+    get,
+    path = "/_aliases",
+    responses((status = 200, description = "Every index and its aliases.", content_type = "application/json"))
+)]
+pub async fn get_aliases(
+    State(catalog): State<Arc<Catalog>>,
+    uri: Uri,
+    Query(query): Params,
+) -> Result<Response, Response> {
+    lookup(catalog, uri, query, None, None).await
+}
+
 /// Handles `GET /_alias/{name}`: the indices with a matching alias, and only those aliases.
 ///
 /// # Errors

@@ -1,6 +1,6 @@
 //! The scripts of `bucket_script` and `moving_fn` (M11). Edgewit has no Painless: it runs the arithmetic subset that
-//! dashboards send, `+ - * / %` and parentheses over numbers, `params.name` and the `MovingFunctions` calls on
-//! `values`. Every number is a double, so `5 / 2` is `2.5`. Anything else is refused when the request is parsed.
+//! dashboards send, `+ - * / %` and parentheses over numbers, `params.name`, `_value` (the one `buckets_path`
+//! given as a string, which Timeline reads) and the `MovingFunctions` calls on `values`. Every number is a double, so `5 / 2` is `2.5`. Anything else is refused when the request is parsed.
 //! <https://docs.opensearch.org/3.10/aggregations/pipeline/bucket-script/>
 
 use std::collections::HashMap;
@@ -189,6 +189,9 @@ impl<'a> Parser<'a> {
         }
         if word == "values" {
             return Some(Expr::Values);
+        }
+        if word == "_value" {
+            return Some(Expr::Param(word.to_owned()));
         }
         if let Some(name) = word.strip_prefix("MovingFunctions.") {
             let &(_, extra) = FUNCTIONS.iter().find(|(known, _)| *known == name)?;

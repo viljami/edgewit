@@ -8,6 +8,7 @@ use serde_json::{Map, Value, json};
 
 use crate::error::IndexError;
 
+pub use options::Options;
 pub use text::TextField;
 
 /// OpenSearch 3.10's field types that Edgewit does not support.
@@ -33,7 +34,6 @@ const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
     "knn_vector",
     "long_range",
     "match_only_text",
-    "nested",
     "percolator",
     "rank_feature",
     "rank_features",
@@ -70,6 +70,12 @@ pub struct Mappings {
     pub dynamic: Dynamic,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub properties: Properties,
+    /// The root's `_meta`, kept as given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<Value>,
+    /// The parameters that change no type, by field path ([`options`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub options: Options,
 }
 
 /// A mapping body as `PUT /{index}/_mapping` reads it: like a create body's `mappings`, but an absent `dynamic`
@@ -78,6 +84,8 @@ pub struct Mappings {
 pub struct MappingUpdate {
     pub dynamic: Option<Dynamic>,
     pub properties: Properties,
+    pub meta: Option<Value>,
+    pub options: Options,
 }
 
 impl MappingUpdate {
@@ -111,7 +119,10 @@ impl MappingUpdate {
         for (key, value) in root {
             match key.as_str() {
                 "dynamic" => update.dynamic = Some(parse_dynamic(value)?),
-                "properties" => update.properties = parse_properties(value)?,
+                "properties" => {
+                    update.properties = parse_properties(value, "", &mut update.options)?;
+                }
+                "_meta" if value.is_object() => update.meta = Some(value.clone()),
                 _ => unsupported.push(format!("{key} : {value}")),
             }
         }
@@ -131,7 +142,13 @@ impl MappingUpdate {
         if let Some(dynamic) = self.dynamic {
             out.insert("dynamic".to_owned(), dynamic.as_str().into());
         }
-        out.insert("properties".to_owned(), render_properties(&self.properties));
+        if let Some(meta) = &self.meta {
+            out.insert("_meta".to_owned(), meta.clone());
+        }
+        out.insert(
+            "properties".to_owned(),
+            render_properties(&self.properties, "", &self.options),
+        );
         out.into()
     }
 }
@@ -228,6 +245,8 @@ impl Mappings {
         Ok(Self {
             dynamic: update.dynamic.unwrap_or_default(),
             properties: update.properties,
+            meta: update.meta,
+            options: update.options,
         })
     }
 
@@ -236,15 +255,18 @@ impl Mappings {
     #[must_use]
     pub fn render(&self) -> Value {
         let mut out = json!({ "dynamic": self.dynamic.as_str() });
+        if let Some(meta) = &self.meta {
+            out["_meta"] = meta.clone();
+        }
         if !self.properties.is_empty() {
-            out["properties"] = render_properties(&self.properties);
+            out["properties"] = render_properties(&self.properties, "", &self.options);
         }
         out
     }
 }
 
 /// `dynamic` as a string or a JSON boolean: `strict`, `false` or `true`.
-fn parse_dynamic(value: &Value) -> Result<Dynamic, IndexError> {
+pub(super) fn parse_dynamic(value: &Value) -> Result<Dynamic, IndexError> {
     let text = value
         .as_str()
         .map_or_else(|| value.to_string(), str::to_owned);
@@ -260,7 +282,11 @@ fn parse_dynamic(value: &Value) -> Result<Dynamic, IndexError> {
 
 /// The fields of a `properties` object. A dotted name (`a.b`) is an object `a` holding `b`, as in OpenSearch, and
 /// merges with the other spellings of `a`.
-fn parse_properties(value: &Value) -> Result<Properties, IndexError> {
+fn parse_properties(
+    value: &Value,
+    prefix: &str,
+    options: &mut Options,
+) -> Result<Properties, IndexError> {
     let fields = value.as_object().ok_or_else(|| {
         IndexError::mapper_parsing(format!(
             "Expected map for property [properties] but got [{value}]"
@@ -275,7 +301,7 @@ fn parse_properties(value: &Value) -> Result<Properties, IndexError> {
                 "field name [{name}] cannot contain an empty segment"
             )));
         }
-        let mut field = parse_field(leaf, field)?;
+        let mut field = parse_field(leaf, &format!("{prefix}{name}"), field, options)?;
         let mut field_name = leaf;
         for parent in path {
             field = FieldType::Object(Properties::from([(field_name.to_owned(), field)]));
@@ -313,15 +339,25 @@ fn insert_field(
     }
 }
 
-/// One field: its `type` (an object when only `properties` is given) and the parameters its type has.
-fn parse_field(name: &str, value: &Value) -> Result<FieldType, IndexError> {
+/// One field at `path`: its `type` (an object when only `properties` is given) and the parameters its type has.
+fn parse_field(
+    name: &str,
+    path: &str,
+    value: &Value,
+    options: &mut Options,
+) -> Result<FieldType, IndexError> {
     let params = value.as_object().ok_or_else(|| {
         IndexError::mapper_parsing(format!(
             "Expected map for property [fields] on field [{name}] but got [{value}]"
         ))
     })?;
     let mut field = match params.get("type") {
-        None if params.contains_key("properties") => FieldType::Object(Properties::new()),
+        None if params.contains_key("properties")
+            || params.contains_key("dynamic")
+            || params.contains_key("enabled") =>
+        {
+            FieldType::Object(Properties::new())
+        }
         None => {
             return Err(IndexError::mapper_parsing(format!(
                 "No type specified for field [{name}]"
@@ -331,22 +367,31 @@ fn parse_field(name: &str, value: &Value) -> Result<FieldType, IndexError> {
             let kind = kind
                 .as_str()
                 .map_or_else(|| kind.to_string(), str::to_owned);
-            FieldType::named(&kind).ok_or_else(|| unsupported_type(&kind, name))?
+            if kind == options::NESTED {
+                options::mark_nested(options, path);
+                FieldType::Object(Properties::new())
+            } else {
+                FieldType::named(&kind).ok_or_else(|| unsupported_type(&kind, name))?
+            }
         }
     };
     for (param, value) in params {
         let known = match (param.as_str(), &mut field) {
             ("type", _) => true,
             ("properties", FieldType::Object(properties)) => {
-                *properties = parse_properties(value)?;
+                *properties = parse_properties(value, &format!("{path}."), options)?;
                 true
             }
+            (_, FieldType::Object(_)) => options::object_param(options, path, param, value)?,
             ("format", FieldType::Date(format)) => {
                 *format = parse_date_format(name, value)?;
                 true
             }
-            (_, FieldType::Text(text)) => text.set(param, value)?,
-            _ => false,
+            (_, FieldType::Text(text)) => {
+                text.set(param, value, path, options)?
+                    || options::leaf_param(options, path, param, value)?
+            }
+            _ => options::leaf_param(options, path, param, value)?,
         };
         if !known {
             return Err(IndexError::mapper_parsing(format!(
@@ -382,17 +427,30 @@ fn unsupported_type(kind: &str, field: &str) -> IndexError {
     IndexError::mapper_parsing(reason)
 }
 
-fn render_properties(properties: &Properties) -> Value {
+/// `properties` as `GET` shows them, each field with its parameters from `options`; `prefix` is their parent's path
+/// and a dot, or empty at the root.
+fn render_properties(properties: &Properties, prefix: &str, options: &Options) -> Value {
     let fields: Map<String, Value> = properties
         .iter()
         .map(|(name, field)| {
-            let shown = match field {
+            let path = format!("{prefix}{name}");
+            let given = options.get(&path);
+            let mut shown = match field {
                 FieldType::Object(inner) if inner.is_empty() => json!({ "type": "object" }),
-                FieldType::Object(inner) => json!({ "properties": render_properties(inner) }),
+                FieldType::Object(inner) => {
+                    json!({ "properties": render_properties(inner, &format!("{path}."), options) })
+                }
                 FieldType::Date(Some(format)) => json!({ "type": "date", "format": format }),
-                FieldType::Text(text) => text.render(render_properties),
+                FieldType::Text(text) => text.render(&|fields: &Properties| {
+                    render_properties(fields, &format!("{path}."), options)
+                }),
                 leaf => json!({ "type": leaf.name() }),
             };
+            if let (Some(given), Value::Object(shown)) = (given, &mut shown) {
+                for (param, value) in given {
+                    shown.insert(param.clone(), value.clone());
+                }
+            }
             (name.clone(), shown)
         })
         .collect();
@@ -401,6 +459,7 @@ fn render_properties(properties: &Properties) -> Value {
 
 mod dynamic;
 mod merge;
+mod options;
 #[cfg(test)]
 mod tests;
 mod text;

@@ -138,6 +138,8 @@ fn apply_one(catalog: &Catalog, definition: &Definition) -> Result<Applied, Inde
     let update = MappingUpdate {
         dynamic: Some(mappings.dynamic),
         properties: mappings.properties.clone(),
+        meta: mappings.meta.clone(),
+        options: mappings.options.clone(),
     };
     let mut merged = existing.mappings.clone();
     merged.merge(&update)?;

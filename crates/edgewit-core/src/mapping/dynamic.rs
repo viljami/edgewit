@@ -14,50 +14,76 @@ const DATE_DETECTION: &str = "strict_date_optional_time";
 const KEYWORD: &str = "keyword";
 
 impl Mappings {
-    /// The fields `document` would add under `dynamic: true`, or `None` when it adds none or the mappings are not
-    /// dynamic. A value of a field that exists is left to [`crate::document::check`].
+    /// The fields `document` would add where `dynamic` is `true` (at the root or on an object), or `None` when it
+    /// adds none. A value of a field that exists is left to [`crate::document::check`].
     #[must_use]
     pub fn dynamic_fields(&self, document: &Map<String, Value>) -> Option<MappingUpdate> {
-        if self.dynamic != Dynamic::True {
+        if !self.may_add_fields() {
             return None;
         }
         let mut added = Properties::new();
-        object(&self.properties, &mut added, document);
+        object(self, &self.properties, "", &mut added, document);
         (!added.is_empty()).then_some(MappingUpdate {
-            dynamic: None,
             properties: added,
+            ..MappingUpdate::default()
         })
     }
 }
 
-/// Adds to `added` the new fields of `object`, whose mapped fields are `existing`.
-fn object(existing: &Properties, added: &mut Properties, object: &Map<String, Value>) {
+/// Adds to `added` the new fields of `object` at `path`, whose mapped fields are `existing`.
+fn object(
+    mappings: &Mappings,
+    existing: &Properties,
+    path: &str,
+    added: &mut Properties,
+    object: &Map<String, Value>,
+) {
     for (key, value) in object {
-        field(existing, added, key, value);
+        field(mappings, existing, path, added, key, value);
     }
 }
 
-/// One `key`; a dotted key is a path of objects, as OpenSearch reads `{"a.b": 1}`.
-fn field(existing: &Properties, added: &mut Properties, key: &str, value: &Value) {
+/// One `key` of the object at `path`; a dotted key is a path of objects, as OpenSearch reads `{"a.b": 1}`.
+fn field(
+    mappings: &Mappings,
+    existing: &Properties,
+    path: &str,
+    added: &mut Properties,
+    key: &str,
+    value: &Value,
+) {
     if let Some((head, rest)) = key.split_once('.') {
         let mut wrapped = Map::new();
         wrapped.insert(rest.to_owned(), value.clone());
-        return field(existing, added, head, &Value::Object(wrapped));
+        return field(
+            mappings,
+            existing,
+            path,
+            added,
+            head,
+            &Value::Object(wrapped),
+        );
     }
+    let full = if path.is_empty() {
+        key.to_owned()
+    } else {
+        format!("{path}.{key}")
+    };
     match existing.get(key) {
-        Some(FieldType::Object(inner)) => {
+        Some(FieldType::Object(inner)) if mappings.enabled(&full) => {
             let mut inner_added = match added.remove(key) {
                 Some(FieldType::Object(fields)) => fields,
                 _ => Properties::new(),
             };
             for item in objects(value) {
-                object(inner, &mut inner_added, item);
+                object(mappings, inner, &full, &mut inner_added, item);
             }
             if !inner_added.is_empty() {
                 added.insert(key.to_owned(), FieldType::Object(inner_added));
             }
         }
         Some(_) => {}
+        None if mappings.dynamic_at(path) != Dynamic::True => {}
         None => {
             let current = added.remove(key);
             if let Some(inferred) = infer(current, value) {
@@ -65,6 +91,15 @@ fn field(existing: &Properties, added: &mut Properties, key: &str, value: &Value
             }
         }
     }
+}
+
+/// Adds the fields of `map`, an object that is new to the mappings and so takes every field, to `fields`.
+fn new_object(fields: &mut Properties, map: &Map<String, Value>) {
+    let open = Mappings {
+        dynamic: Dynamic::True,
+        ..Mappings::default()
+    };
+    object(&open, &Properties::new(), "", fields, map);
 }
 
 /// The objects a value holds: itself, or the objects of an array.
@@ -83,13 +118,13 @@ fn infer(current: Option<FieldType>, value: &Value) -> Option<FieldType> {
         (current, Value::Null) => current,
         (current, Value::Array(items)) => items.iter().fold(current, infer),
         (Some(FieldType::Object(mut fields)), Value::Object(map)) => {
-            object(&Properties::new(), &mut fields, map);
+            new_object(&mut fields, map);
             Some(FieldType::Object(fields))
         }
         (Some(current), _) => Some(current),
         (None, Value::Object(map)) => {
             let mut fields = Properties::new();
-            object(&Properties::new(), &mut fields, map);
+            new_object(&mut fields, map);
             Some(FieldType::Object(fields))
         }
         (None, Value::Bool(_)) => Some(FieldType::Boolean),

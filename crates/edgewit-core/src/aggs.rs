@@ -11,6 +11,7 @@ pub mod distinct;
 pub mod extended;
 pub mod filters;
 pub mod keyed;
+pub mod meta;
 pub mod moving;
 pub mod pipeline;
 pub mod plan;
@@ -22,6 +23,7 @@ pub mod state;
 pub mod tdigest;
 pub mod top_hits;
 pub mod values;
+pub mod zone;
 
 use serde_json::{Map, Value};
 
@@ -156,7 +158,9 @@ impl<'a> Reduction<'a> {
     /// The `aggregations` object.
     #[must_use]
     pub fn finish(self) -> Map<String, Value> {
-        render::render(self.aggs, &self.plans.unwrap_or_default(), self.states)
+        let mut rendered = render::render(self.aggs, &self.plans.unwrap_or_default(), self.states);
+        meta::add(self.aggs, &mut rendered);
+        rendered
     }
 }
 

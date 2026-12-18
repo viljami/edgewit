@@ -319,6 +319,59 @@ fn doc_freq(ctx: &Context<'_>, term: &Term) -> u64 {
         .sum()
 }
 
+/// The tokens of `text` for the `text` field at `path`, with their positions from the first: what a phrase query
+/// on it searches for.
+///
+/// # Errors
+///
+/// `query_shard_exception` for an unknown `analyzer`.
+pub(super) fn tokens(
+    ctx: &Context<'_>,
+    path: &str,
+    analyzer_name: Option<&str>,
+    text: &str,
+) -> Result<Vec<(String, u32)>, crate::error::IndexError> {
+    let Some(FieldType::Text(field)) = fields::lookup(ctx.mappings, path) else {
+        return Ok(Vec::new());
+    };
+    let tokens = analyzer(ctx, "match_phrase_prefix", analyzer_name, field)?.analyze(text);
+    let start = tokens.first().map_or(0, |token| token.position);
+    Ok(tokens
+        .into_iter()
+        .map(|token| (token.text, token.position - start))
+        .collect())
+}
+
+/// Any of `phrases` (tokens at their positions) at `path`, each within `slop` moves, scored with BM25.
+pub(super) fn phrases(
+    ctx: &Context<'_>,
+    path: &str,
+    phrases: &[Vec<(String, u32)>],
+    slop: u32,
+    boost: f32,
+) -> Compiled {
+    let stats = stats_of(ctx, path);
+    let clauses = phrases
+        .iter()
+        .map(|phrase| {
+            let terms: Vec<(&str, u32)> = phrase
+                .iter()
+                .map(|(text, position)| (text.as_str(), *position))
+                .collect();
+            let mut clause = clause(ctx, path, &stats, &terms, boost);
+            clause.slop = slop;
+            clause
+        })
+        .collect();
+    Box::new(TextQuery {
+        field: ctx.schema.text,
+        path: path.to_owned(),
+        clauses,
+        minimum: 1,
+        stats,
+    })
+}
+
 /// The `_text` term of `token` at `path`.
 fn text_term(ctx: &Context<'_>, path: &str, token: &str) -> Term {
     let mut term = Term::from_field_json_path(ctx.schema.text, path, true);

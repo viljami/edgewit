@@ -72,6 +72,8 @@ pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::Bool(query) => super::boolean::boolean(ctx, query)?,
         Query::Match(query) => super::text::match_query(ctx, query)?,
         Query::MatchPhrase(query) => super::text::match_phrase(ctx, query)?,
+        Query::PhrasePrefix(query) => super::phrase_prefix::compile(ctx, query)?,
+        Query::ConstantScore { filter, boost } => constant(compile(filter, ctx)?, *boost),
         Query::MultiMatch(query) => super::multi_match::compile(ctx, query)?,
         Query::TermPattern(query) => super::term_pattern::compile(ctx, query)?,
         Query::QueryString(query) => compile(&super::query_string::expand(ctx, query)?, ctx)?,

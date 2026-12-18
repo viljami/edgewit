@@ -143,7 +143,7 @@ async fn answer(
 }
 
 /// The `_source` filter the URL asks for, the default of every document.
-fn url_source(query: &[(String, String)]) -> Result<SourceFilter, IndexError> {
+pub(crate) fn url_source(query: &[(String, String)]) -> Result<SourceFilter, IndexError> {
     let list = |value: &str| -> Vec<String> {
         value
             .split(',')

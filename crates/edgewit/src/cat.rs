@@ -4,6 +4,8 @@
 
 pub mod cluster;
 pub mod count;
+pub mod plugins;
+pub mod templates;
 
 use std::sync::Arc;
 
@@ -263,7 +265,9 @@ fn rows(engine: &Engine, expr: &str) -> Result<Vec<Row>, edgewit_core::error::In
 
 fn format(query: &[(String, String)]) -> Result<Format, Response> {
     let pretty = render::is_pretty(query)?;
-    match params::last(query, "format") {
+    // OpenSearch reads the format case-insensitively.
+    let format = params::last(query, "format").map(str::to_ascii_lowercase);
+    match format.as_deref() {
         None | Some("text") => Ok(Format::Text {
             header: params::boolean(query, "v")?.unwrap_or(false),
         }),

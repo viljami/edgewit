@@ -283,6 +283,7 @@ fn histogram(fields: &[&Field]) -> Result<AggKind, IndexError> {
 
 fn date_histogram(fields: &[&Field]) -> Result<AggKind, IndexError> {
     let mut interval = None;
+    let mut zone = super::zone::Zone::UTC;
     let mut min_doc_count = 0;
     let mut extended = None;
     let mut keyed = false;
@@ -306,11 +307,18 @@ fn date_histogram(fields: &[&Field]) -> Result<AggKind, IndexError> {
             "min_doc_count" => min_doc_count = whole("date_histogram", field, 0)?,
             "extended_bounds" => extended = Some(bounds("date_histogram", field)?),
             "keyed" => keyed = flag("date_histogram", field)?,
+            "time_zone" => {
+                let id = text("date_histogram", field)?;
+                zone = super::zone::Zone::parse(&id).ok_or_else(|| {
+                    IndexError::illegal_argument(format!("Unknown time-zone ID: {id}"))
+                })?;
+            }
             _ => return Err(unknown("date_histogram", field)),
         }
     }
     Ok(AggKind::DateHistogram {
         interval,
+        zone,
         min_doc_count,
         bounds: extended,
         keyed,

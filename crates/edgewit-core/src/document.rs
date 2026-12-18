@@ -36,15 +36,11 @@ pub fn check(
     id: &str,
     document: &Map<String, Value>,
 ) -> Result<(), IndexError> {
-    Walk {
-        dynamic: mappings.dynamic,
-        id,
-    }
-    .object(&mappings.properties, "", document)
+    Walk { mappings, id }.object(&mappings.properties, "", document)
 }
 
 struct Walk<'a> {
-    dynamic: Dynamic,
+    mappings: &'a Mappings,
     id: &'a str,
 }
 
@@ -77,11 +73,14 @@ impl Walk<'_> {
         };
         let full = join(path, head);
         let Some(field) = properties.get(head) else {
-            return match self.dynamic {
+            return match self.mappings.dynamic_at(path) {
                 Dynamic::Strict => Err(IndexError::strict_dynamic_mapping(head, parent(path))),
                 Dynamic::False | Dynamic::True => Ok(()),
             };
         };
+        if !self.mappings.enabled(&full) {
+            return Ok(());
+        }
         match (field, rest) {
             (FieldType::Object(inner), Some(rest)) => self.field(inner, &full, rest, value),
             (_, Some(_)) => Err(IndexError::mapper_parsing(format!(

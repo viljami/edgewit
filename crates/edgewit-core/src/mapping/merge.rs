@@ -17,6 +17,15 @@ impl Mappings {
         if let Some(dynamic) = update.dynamic {
             self.dynamic = dynamic;
         }
+        if let Some(meta) = &update.meta {
+            self.meta = Some(meta.clone());
+        }
+        for (path, given) in &update.options {
+            let current = self.options.entry(path.clone()).or_default();
+            for (param, value) in given {
+                current.insert(param.clone(), value.clone());
+            }
+        }
         merge_properties(&mut self.properties, &update.properties, "")
     }
 }

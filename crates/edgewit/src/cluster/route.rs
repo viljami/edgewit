@@ -112,10 +112,10 @@ pub fn classify(method: &Method, path: &str) -> Kind {
 
 /// The public API of a node in a cluster.
 pub fn router(context: Arc<Context>) -> Router {
-    Router::new().fallback(move |request: Request| {
+    crate::filter_path::layer(Router::new().fallback(move |request: Request| {
         let context = Arc::clone(&context);
         async move { coordinate(&context, request).await }
-    })
+    }))
 }
 
 /// Handles a client's request.

@@ -1,0 +1,133 @@
+//! Mapping parameters that change no field type (spec §4), kept by field path: an object's `dynamic` and `enabled`,
+//! `nested` (an object whose array items Edgewit stores as one object's values), and the leaf parameters `index`,
+//! `doc_values`, `store`, `ignore_above` and `norms`. `GET` shows them as they were given; `dynamic` and `enabled`
+//! decide which document fields are checked and indexed. Edgewit indexes a leaf whatever its `index`, `doc_values`
+//! or `store` say: a field OpenSearch could not search, Edgewit can.
+
+use std::collections::BTreeMap;
+
+use serde_json::{Map, Value};
+
+use super::{Dynamic, Mappings, parse_dynamic};
+use crate::error::IndexError;
+
+/// The parameters of each field that has some, by its dotted path.
+pub type Options = BTreeMap<String, Map<String, Value>>;
+
+/// The marker that an object was mapped as `nested`.
+pub(super) const NESTED: &str = "nested";
+
+/// Reads `param` of the object at `path` into `options`; `false` for a parameter objects do not have.
+pub(super) fn object_param(
+    options: &mut Options,
+    path: &str,
+    param: &str,
+    value: &Value,
+) -> Result<bool, IndexError> {
+    let stored = match param {
+        "dynamic" => Value::from(parse_dynamic(value)?.as_str()),
+        "enabled" => Value::Bool(boolean(path, param, value)?),
+        _ => return Ok(false),
+    };
+    options
+        .entry(path.to_owned())
+        .or_default()
+        .insert(param.to_owned(), stored);
+    Ok(true)
+}
+
+/// Reads `param` of the leaf at `path` into `options`; `false` for a parameter leaves do not have.
+pub(super) fn leaf_param(
+    options: &mut Options,
+    path: &str,
+    param: &str,
+    value: &Value,
+) -> Result<bool, IndexError> {
+    let stored = match param {
+        "index" | "doc_values" | "store" | "norms" => Value::Bool(boolean(path, param, value)?),
+        "ignore_above" => {
+            let limit = value
+                .as_u64()
+                .or_else(|| value.as_str().and_then(|text| text.parse().ok()))
+                .ok_or_else(|| {
+                    IndexError::mapper_parsing(format!(
+                        "Failed to parse mapping: [ignore_above] on field [{path}] must be a non-negative integer, \
+                         got [{value}]"
+                    ))
+                })?;
+            Value::from(limit)
+        }
+        _ => return Ok(false),
+    };
+    options
+        .entry(path.to_owned())
+        .or_default()
+        .insert(param.to_owned(), stored);
+    Ok(true)
+}
+
+/// Marks the object at `path` as `nested`.
+pub(super) fn mark_nested(options: &mut Options, path: &str) {
+    options
+        .entry(path.to_owned())
+        .or_default()
+        .insert("type".to_owned(), NESTED.into());
+}
+
+/// A boolean parameter, as OpenSearch reads one: `true`, `false`, or those as strings.
+fn boolean(path: &str, param: &str, value: &Value) -> Result<bool, IndexError> {
+    match value {
+        Value::Bool(flag) => Ok(*flag),
+        Value::String(text) if text == "true" => Ok(true),
+        Value::String(text) if text == "false" => Ok(false),
+        _ => Err(IndexError::mapper_parsing(format!(
+            "Failed to parse mapping: Failed to parse value [{value}] as only [true] or [false] are allowed for \
+             [{param}] on field [{path}]"
+        ))),
+    }
+}
+
+impl Mappings {
+    /// The `dynamic` that applies to new fields of the object at `path` (empty for the root): the nearest object's
+    /// own, else the root's.
+    #[must_use]
+    pub fn dynamic_at(&self, path: &str) -> Dynamic {
+        let mut at = path;
+        while !at.is_empty() {
+            if let Some(dynamic) = self
+                .options
+                .get(at)
+                .and_then(|options| options.get("dynamic"))
+                .and_then(Value::as_str)
+            {
+                return match dynamic {
+                    "true" => Dynamic::True,
+                    "false" => Dynamic::False,
+                    _ => Dynamic::Strict,
+                };
+            }
+            at = at.rsplit_once('.').map_or("", |(parent, _)| parent);
+        }
+        self.dynamic
+    }
+
+    /// Whether the object at `path` is indexed: `enabled: false` keeps its content in `_source` only.
+    #[must_use]
+    pub fn enabled(&self, path: &str) -> bool {
+        self.options
+            .get(path)
+            .and_then(|options| options.get("enabled"))
+            .and_then(Value::as_bool)
+            .unwrap_or(true)
+    }
+
+    /// Whether any object takes new fields (`dynamic: true`), so a document may add to the mappings.
+    #[must_use]
+    pub fn may_add_fields(&self) -> bool {
+        self.dynamic == Dynamic::True
+            || self
+                .options
+                .values()
+                .any(|options| options.get("dynamic").and_then(Value::as_str) == Some("true"))
+    }
+}

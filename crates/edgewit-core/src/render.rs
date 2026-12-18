@@ -20,6 +20,9 @@ pub fn index(meta: &IndexMeta) -> Value {
         "uuid": meta.uuid,
         "version": { "created": VERSION_CREATED },
     });
+    if let Some(expand) = &meta.settings.auto_expand_replicas {
+        settings["auto_expand_replicas"] = expand.as_str().into();
+    }
     if let Some(interval) = &meta.settings.refresh_interval {
         settings["refresh_interval"] = interval.as_str().into();
     }

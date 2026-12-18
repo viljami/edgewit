@@ -21,7 +21,22 @@ use crate::{
 
 /// OpenSearch's default `size` for `top_hits`.
 const DEFAULT_SIZE: i64 = 3;
-const KEYS: &[&str] = &["from", "size", "sort", "_source"];
+/// The search-body keys `top_hits` takes.
+const KEYS: &[&str] = &[
+    "from",
+    "size",
+    "sort",
+    "_source",
+    "docvalue_fields",
+    "fields",
+    "stored_fields",
+    "script_fields",
+    "version",
+    "seq_no_primary_term",
+    "explain",
+    "highlight",
+    "track_scores",
+];
 
 /// Parses a `top_hits` body.
 ///
@@ -165,9 +180,9 @@ fn condition(agg: &Agg, bucket: &Value) -> Option<Query> {
             let start = key?.as_f64()?;
             range(Some(json!(start)), Some(json!(start + interval)), None)
         }
-        AggKind::DateHistogram { interval, .. } => {
+        AggKind::DateHistogram { interval, zone, .. } => {
             let start = key?.as_i64()?;
-            let end = interval.map_or(start, |interval| calendar::next(interval, start));
+            let end = interval.map_or(start, |interval| calendar::next_in(interval, *zone, start));
             range(Some(json!(start)), Some(json!(end)), Some("epoch_millis"))
         }
         AggKind::Range { .. } => range(
