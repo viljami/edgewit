@@ -34,6 +34,7 @@ mod generated_aggs;
 mod generated_patterns;
 mod generated_phrases;
 mod generated_sorts;
+mod grafana;
 mod health;
 mod index_names;
 mod indices;
