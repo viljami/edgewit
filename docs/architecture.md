@@ -102,6 +102,16 @@ the response (`render`). `search::search` runs its `Matching` collector next to 
 `crates/edgewit` `settings::get_named` serves `GET /{index}/_settings/{name}` and `flat_settings`;
 `search::fetch_fields` adds a hit's `fields` and `docvalue_fields` from its `_source`.
 
+## OpenSearch Dashboards' requests (M12 to M14, ADR 0028)
+
+`edgewit-core::mapping::options` keeps the field parameters that change nothing visible and the `nested` marks;
+`mapping::dynamic` and `document` follow `dynamic` and `enabled` per object. `search::highlight` (with
+`highlight::terms`) marks the matched words of each hit's `_source`; `search::{simple_query_string, phrase_prefix,
+constant_score, nested}` parse the queries Dashboards sends; `aggs::zone` gives `date_histogram` its `time_zone`
+and `aggs::meta` shows each aggregation's `meta`. `crates/edgewit` adds `filter_path` (a layer over every route),
+`resolve` (`_resolve/index`), `cat::{templates, plugins}`, `GET /_mapping`, `GET /_aliases`, `GET /_template`, and
+the `_search` URL options in `search::options`.
+
 ## Auth and index definitions (M7, ADR 0010)
 
 `crates/edgewit::auth` loads the token (`Guard::load`), checks `Authorization` (Bearer, or Basic with the token as
@@ -259,3 +269,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0025](adr/0025-reindex-snapshots-and-joining.md) Reindex and update by query, `fs` snapshots, and a single node joining a cluster
 - [0026](adr/0026-query-string-and-dynamic-mapping.md) `query_string` and `dynamic: true`
 - [0027](adr/0027-grafana-data-source.md) What Grafana's OpenSearch data source needs
+- [0028](adr/0028-opensearch-dashboards.md) What OpenSearch Dashboards needs
