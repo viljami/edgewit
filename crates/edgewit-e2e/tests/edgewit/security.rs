@@ -1,4 +1,4 @@
-//! Users and roles on the released image (ADR 0031): the initial admin, a user it adds through the security REST API,
+//! Users and roles on the released image (ADR 0032): the initial admin, a user it adds through the security REST API,
 //! that user's limits, the open health checks and the startup refusal without any user.
 //!
 //! Each test starts its own container from `EDGEWIT_IMAGE`. Every password is obviously fake.

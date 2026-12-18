@@ -1,5 +1,5 @@
 //! The security layer in front of the whole API: credentials, permissions, item checks in bodies and the security
-//! plugin's REST API (ADR 0031). Every password and hash here is fake.
+//! plugin's REST API (ADR 0032). Every password and hash here is fake.
 
 use std::{fs, sync::Arc};
 
