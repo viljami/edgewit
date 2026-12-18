@@ -18,9 +18,15 @@ fn script(source: &str) -> Result<(Expr, HashMap<String, f64>), crate::error::In
 #[case::parentheses("(params.var1 + params.var2) / 2", 7.25)]
 #[case::unary_and_return("return -params.var2 % 3;", -1.0)]
 #[case::double_suffix("1.5d * 2", 3.0)]
+#[case::timeline_single_path("_value", 3.0)]
+#[case::single_path_arithmetic("_value * params.var2", 12.0)]
 fn arithmetic_on_params(#[case] source: &str, #[case] expected: f64) {
     let (expr, _) = script(source).unwrap();
-    let params = HashMap::from([("var1".to_owned(), 10.5), ("var2".to_owned(), 4.0)]);
+    let params = HashMap::from([
+        ("var1".to_owned(), 10.5),
+        ("var2".to_owned(), 4.0),
+        ("_value".to_owned(), 3.0),
+    ]);
     assert!(
         (expr.eval(&params, &[]) - expected).abs() < 1e-9,
         "{source}"

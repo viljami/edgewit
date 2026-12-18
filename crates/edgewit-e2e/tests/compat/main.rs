@@ -22,6 +22,8 @@ mod cat;
 mod cat_more;
 mod cluster_apis;
 mod create_body;
+mod dashboards;
+mod dashboards_objects;
 mod delete;
 mod delete_by_query;
 mod document_checks;

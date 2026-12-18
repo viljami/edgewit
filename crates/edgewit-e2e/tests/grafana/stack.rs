@@ -1,10 +1,6 @@
-//! The Grafana side of the test: an index of log lines in Edgewit, and a Grafana container with an OpenSearch data
-//! source pointing at it.
+//! The Grafana side of the test: a Grafana container with an OpenSearch data source pointing at Edgewit.
 
-use std::{
-    fmt::Write,
-    time::{Duration, SystemTime, UNIX_EPOCH},
-};
+use std::time::Duration;
 
 use edgewit_e2e::{base_url, opensearch_version};
 use reqwest::{Client, StatusCode};
@@ -21,73 +17,6 @@ const PLUGIN_URL: &str = "https://github.com/grafana/opensearch-datasource/relea
 const PASSWORD: &str = "changeme";
 /// Startup budget, the plugin download included.
 const STARTUP: Duration = Duration::from_mins(3);
-const MINUTE: i64 = 60_000;
-
-/// Six log lines five minutes apart, the last five minutes ago: (minutes ago, level, service, latency, message).
-const LINES: [(i64, &str, &str, i64, &str); 6] = [
-    (30, "info", "a", 10, "started"),
-    (25, "error", "a", 30, "disk full"),
-    (20, "info", "b", 20, "request served"),
-    (15, "error", "b", 40, "timeout"),
-    (10, "info", "a", 50, "request served"),
-    (5, "warn", "b", 60, "slow request"),
-];
-
-fn now_millis() -> i64 {
-    i64::try_from(
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_millis(),
-    )
-    .unwrap()
-}
-
-/// A fresh one-shard index of [`LINES`] in Edgewit.
-pub async fn logs_index() -> String {
-    let name = format!("grafana-{}", now_millis());
-    let client = Client::new();
-    let body = json!({
-        "settings": {"number_of_shards": 1, "number_of_replicas": 0},
-        "mappings": {"properties": {
-            "@timestamp": {"type": "date"}, "level": {"type": "keyword"}, "service": {"type": "keyword"},
-            "latency": {"type": "long"}, "message": {"type": "text"},
-        }},
-    });
-    let created = client
-        .put(format!("{}/{name}", base_url()))
-        .json(&body)
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(created.status(), StatusCode::OK);
-    let now = now_millis();
-    let mut bulk = String::new();
-    for (ago, level, service, latency, message) in LINES {
-        let doc = json!({
-            "@timestamp": now - ago * MINUTE, "level": level, "service": service, "latency": latency,
-            "message": message,
-        });
-        writeln!(bulk, "{{\"index\":{{}}}}\n{doc}").unwrap();
-    }
-    let indexed = client
-        .post(format!("{}/{name}/_bulk?refresh=true", base_url()))
-        .header("content-type", "application/x-ndjson")
-        .body(bulk)
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(indexed.status(), StatusCode::OK);
-    name
-}
-
-pub async fn delete_index(name: &str) {
-    let _ = Client::new()
-        .delete(format!("{}/{name}", base_url()))
-        .send()
-        .await;
-}
-
 /// A running Grafana container on the host network, with the data source `edgewit`.
 pub struct Grafana {
     id: String,

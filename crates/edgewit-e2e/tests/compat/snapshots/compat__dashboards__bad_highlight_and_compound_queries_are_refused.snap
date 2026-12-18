@@ -1,0 +1,46 @@
+---
+source: crates/edgewit-e2e/tests/compat/dashboards.rs
+expression: refusals
+---
+[
+  [
+    400,
+    "x_content_parse_exception",
+    "[1:16] [highlight] unknown field [bogus]"
+  ],
+  [
+    400,
+    "x_content_parse_exception",
+    "[1:48] [highlight] failed to parse field [fields]"
+  ],
+  [
+    400,
+    "parsing_exception",
+    "pre_tags are set but post_tags are not set"
+  ],
+  [
+    400,
+    "x_content_parse_exception",
+    "[1:66] [highlight] failed to parse field [number_of_fragments]"
+  ],
+  [
+    400,
+    "x_content_parse_exception",
+    "[1:50] [bool] failed to parse field [must]"
+  ],
+  [
+    400,
+    "illegal_argument_exception",
+    "[nested] requires 'path' field"
+  ],
+  [
+    400,
+    "illegal_argument_exception",
+    "[nested] requires 'query' field"
+  ],
+  [
+    400,
+    "illegal_argument_exception",
+    "cannot combine _none_ with other fields"
+  ]
+]

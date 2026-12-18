@@ -1,0 +1,65 @@
+---
+source: crates/edgewit-e2e/tests/compat/dashboards.rs
+expression: "answer[\"aggregations\"]"
+---
+{
+  "q": {
+    "buckets": {
+      "*": {
+        "doc_count": 6,
+        "time_buckets": {
+          "buckets": [
+            {
+              "avg(latency)": {
+                "meta": {
+                  "n": [
+                    1,
+                    2
+                  ]
+                },
+                "value": 20.0
+              },
+              "doc_count": 2,
+              "key": 1704067200000,
+              "key_as_string": "2024-01-01T00:00:00.000Z"
+            },
+            {
+              "avg(latency)": {
+                "meta": {
+                  "n": [
+                    1,
+                    2
+                  ]
+                },
+                "value": 30.0
+              },
+              "doc_count": 2,
+              "key": 1704067800000,
+              "key_as_string": "2024-01-01T00:10:00.000Z"
+            },
+            {
+              "avg(latency)": {
+                "meta": {
+                  "n": [
+                    1,
+                    2
+                  ]
+                },
+                "value": 55.0
+              },
+              "doc_count": 2,
+              "key": 1704068400000,
+              "key_as_string": "2024-01-01T00:20:00.000Z"
+            }
+          ],
+          "meta": {
+            "type": "time_buckets"
+          }
+        }
+      }
+    },
+    "meta": {
+      "type": "split"
+    }
+  }
+}

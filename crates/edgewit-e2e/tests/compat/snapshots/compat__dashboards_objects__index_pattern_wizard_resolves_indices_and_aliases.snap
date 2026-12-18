@@ -1,0 +1,80 @@
+---
+source: crates/edgewit-e2e/tests/compat/dashboards_objects.rs
+expression: "redacted(&json!(answers), &index)"
+---
+[
+  {
+    "aliases": [
+      {
+        "indices": [
+          "{index}"
+        ],
+        "name": "{index}-alias"
+      }
+    ],
+    "data_streams": [],
+    "indices": [
+      {
+        "aliases": [
+          "{index}-alias"
+        ],
+        "attributes": [
+          "open"
+        ],
+        "name": "{index}"
+      }
+    ]
+  },
+  {
+    "aliases": [],
+    "data_streams": [],
+    "indices": [
+      {
+        "aliases": [
+          "{index}-alias"
+        ],
+        "attributes": [
+          "open"
+        ],
+        "name": "{index}"
+      }
+    ]
+  },
+  {
+    "aliases": [
+      {
+        "indices": [
+          "{index}"
+        ],
+        "name": "{index}-alias"
+      }
+    ],
+    "data_streams": [],
+    "indices": []
+  },
+  {
+    "aliases": [],
+    "data_streams": [],
+    "indices": [
+      {
+        "aliases": [
+          "{index}-alias"
+        ],
+        "attributes": [
+          "open"
+        ],
+        "name": "{index}"
+      }
+    ]
+  },
+  {
+    "aliases": [],
+    "data_streams": [],
+    "indices": []
+  },
+  {
+    "aliases": [],
+    "data_streams": [],
+    "indices": []
+  }
+]

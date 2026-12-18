@@ -1,0 +1,13 @@
+---
+source: crates/edgewit-e2e/tests/compat/dashboards_objects.rs
+expression: "redacted(&json_rows, &name)"
+---
+[
+  {
+    "composed_of": "[]",
+    "index_patterns": "[{index}-a-*, {index}-b-*]",
+    "name": "{index}",
+    "order": "7",
+    "version": "3"
+  }
+]

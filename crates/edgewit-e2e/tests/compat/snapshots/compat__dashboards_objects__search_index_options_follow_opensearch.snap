@@ -1,0 +1,120 @@
+---
+source: crates/edgewit-e2e/tests/compat/dashboards_objects.rs
+expression: "redacted(&json!(answers), &index)"
+---
+[
+  [
+    200,
+    {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "error": null,
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false
+    }
+  ],
+  [
+    200,
+    {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "error": null,
+      "hits": {
+        "hits": [],
+        "max_score": 0.0,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      },
+      "timed_out": false
+    }
+  ],
+  [
+    404,
+    {
+      "error": {
+        "index": "{index}-nope*",
+        "index_uuid": "_na_",
+        "reason": "no such index [{index}-nope*]",
+        "resource.id": "{index}-nope*",
+        "resource.type": "index_or_alias",
+        "root_cause": [
+          {
+            "index": "{index}-nope*",
+            "index_uuid": "_na_",
+            "reason": "no such index [{index}-nope*]",
+            "resource.id": "{index}-nope*",
+            "resource.type": "index_or_alias",
+            "type": "index_not_found_exception"
+          }
+        ],
+        "type": "index_not_found_exception"
+      },
+      "status": 404
+    }
+  ],
+  [
+    400,
+    {
+      "error": {
+        "reason": "No valid expand wildcard value [bogus]",
+        "root_cause": [
+          {
+            "reason": "No valid expand wildcard value [bogus]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    }
+  ],
+  [
+    400,
+    {
+      "error": {
+        "reason": "Could not convert [ignore_throttled] to boolean",
+        "root_cause": [
+          {
+            "reason": "Could not convert [ignore_throttled] to boolean",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    }
+  ],
+  [
+    400,
+    {
+      "error": {
+        "reason": "Could not convert [ignore_unavailable] to boolean",
+        "root_cause": [
+          {
+            "reason": "Could not convert [ignore_unavailable] to boolean",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    }
+  ]
+]

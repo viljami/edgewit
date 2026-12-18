@@ -14,8 +14,8 @@ use crate::{
 };
 
 /// 2024-01-01T00:00:00Z.
-const START: i64 = 1_704_067_200_000;
-const MINUTE: i64 = 60_000;
+pub(crate) const START: i64 = 1_704_067_200_000;
+pub(crate) const MINUTE: i64 = 60_000;
 
 /// Six log lines five minutes apart, so ten-minute buckets hold two each: latencies 10 and 30, 20 and 40, 50 and 60.
 const LINES: [(i64, &str, &str, i64, &str); 6] = [
@@ -28,7 +28,7 @@ const LINES: [(i64, &str, &str, i64, &str); 6] = [
 ];
 
 /// A fresh one-shard index of [`LINES`], ids `1` to `6`.
-async fn logs() -> String {
+pub(crate) async fn logs() -> String {
     let name = unique_name("grafana");
     let body = json!({
         "settings": {"number_of_shards": 1, "number_of_replicas": 0},

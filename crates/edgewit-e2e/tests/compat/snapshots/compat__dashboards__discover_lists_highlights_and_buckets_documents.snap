@@ -1,0 +1,116 @@
+---
+source: crates/edgewit-e2e/tests/compat/dashboards.rs
+expression: "redacted(&answer, &index)"
+---
+{
+  "_shards": {
+    "failed": 0,
+    "skipped": 0,
+    "successful": 1,
+    "total": 1
+  },
+  "aggregations": {
+    "2": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1704067800000,
+          "key_as_string": "2024-01-01T02:10:00.000+02:00"
+        },
+        {
+          "doc_count": 2,
+          "key": 1704068400000,
+          "key_as_string": "2024-01-01T02:20:00.000+02:00"
+        }
+      ]
+    }
+  },
+  "hits": {
+    "hits": [
+      {
+        "_id": "6",
+        "_index": "{index}",
+        "_score": null,
+        "_source": {
+          "@timestamp": 1704068700000,
+          "latency": 60,
+          "level": "warn",
+          "message": "slow request",
+          "service": "b"
+        },
+        "_version": 1,
+        "fields": {
+          "@timestamp": [
+            "2024-01-01T00:25:00.000Z"
+          ]
+        },
+        "highlight": {
+          "message": [
+            "slow @opensearch-dashboards-highlighted-field@request@/opensearch-dashboards-highlighted-field@"
+          ]
+        },
+        "sort": [
+          1704068700000
+        ]
+      },
+      {
+        "_id": "5",
+        "_index": "{index}",
+        "_score": null,
+        "_source": {
+          "@timestamp": 1704068400000,
+          "latency": 50,
+          "level": "info",
+          "message": "request served",
+          "service": "a"
+        },
+        "_version": 1,
+        "fields": {
+          "@timestamp": [
+            "2024-01-01T00:20:00.000Z"
+          ]
+        },
+        "highlight": {
+          "message": [
+            "@opensearch-dashboards-highlighted-field@request@/opensearch-dashboards-highlighted-field@ served"
+          ]
+        },
+        "sort": [
+          1704068400000
+        ]
+      },
+      {
+        "_id": "3",
+        "_index": "{index}",
+        "_score": null,
+        "_source": {
+          "@timestamp": 1704067800000,
+          "latency": 20,
+          "level": "info",
+          "message": "request served",
+          "service": "b"
+        },
+        "_version": 1,
+        "fields": {
+          "@timestamp": [
+            "2024-01-01T00:10:00.000Z"
+          ]
+        },
+        "highlight": {
+          "message": [
+            "@opensearch-dashboards-highlighted-field@request@/opensearch-dashboards-highlighted-field@ served"
+          ]
+        },
+        "sort": [
+          1704067800000
+        ]
+      }
+    ],
+    "max_score": null,
+    "total": {
+      "relation": "eq",
+      "value": 3
+    }
+  },
+  "timed_out": false
+}
