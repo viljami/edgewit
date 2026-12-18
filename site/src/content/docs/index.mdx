@@ -8,8 +8,8 @@ hero:
     - text: Quick start
       link: getting-started/quick-start/
       icon: right-arrow
-    - text: Read the release post
-      link: blog/introducing-edgewit/
+    - text: Dashboards in Grafana
+      link: blog/grafana-on-edgewit/
       variant: minimal
     - text: GitHub
       link: https://github.com/viljami/edgewit
@@ -24,6 +24,10 @@ import { summary, fmt, int } from '../../components/bench';
 	<Card title="Speaks OpenSearch" icon="puzzle">
 		The same REST API, query DSL and error shapes as OpenSearch 3.10.1 for every endpoint it implements, so
 		existing OpenSearch clients work unchanged.
+	</Card>
+	<Card title="Grafana dashboards" icon="analytics">
+		Grafana's OpenSearch data source works against Edgewit: time series, terms, percentiles, pipeline metrics,
+		logs and alert rules. CI runs every query type through a real Grafana. See the [Grafana guide](guides/clients/#grafana).
 	</Card>
 	<Card title="Small" icon="laptop">
 		One binary on amd64 and arm64. About {int(summary.edgewitRss)} MiB resident with {int(summary.docs)} log
@@ -47,6 +51,7 @@ import { summary, fmt, int } from '../../components/bench';
 
 <CardGrid>
 	<LinkCard title="Quick start" description="Run Edgewit, create an index, load documents and search, in five minutes." href="getting-started/quick-start/" />
+	<LinkCard title="Grafana" description="Point Grafana's OpenSearch data source at Edgewit and build dashboards." href="guides/clients/#grafana" />
 	<LinkCard title="Configuration" description="Every setting, environment variable and default." href="guides/configuration/" />
 	<LinkCard title="API reference" description="Generated from the server's own routes." href="api/" />
 	<LinkCard title="Roadmap" description="What comes next, and where we want your input." href="project/roadmap/" />
