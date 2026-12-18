@@ -93,9 +93,9 @@ impl Typed {
 
     /// As [`Typed::text`], a date shown as local time in `zone`, with its offset.
     #[must_use]
-    pub fn text_in(&self, value: f64, zone: super::zone::Zone) -> Option<String> {
+    pub fn text_in(&self, value: f64, zone: &super::zone::Zone) -> Option<String> {
         match self {
-            Self::Date(format) if zone != super::zone::Zone::UTC => {
+            Self::Date(format) if *zone != super::zone::Zone::UTC => {
                 let millis = to_i64(value);
                 Some(date_render::render_at(
                     format,

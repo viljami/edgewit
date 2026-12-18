@@ -3,15 +3,18 @@
 //! fixed offset (`UTC`, `Z`, `+02:00`, `-0530`) or an IANA name such as `Europe/Helsinki`.
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/date-histogram/>
 
-use chrono::{DateTime, LocalResult, NaiveDateTime, Offset, TimeZone};
-use chrono_tz::Tz;
+use jiff::{
+    Timestamp,
+    civil::DateTime,
+    tz::{AmbiguousOffset, TimeZone},
+};
 
 /// A time zone.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Zone {
     /// A fixed offset from UTC, in milliseconds.
     Fixed(i64),
-    Named(Tz),
+    Named(TimeZone),
 }
 
 impl Default for Zone {
@@ -37,20 +40,16 @@ impl Zone {
         if let Some(millis) = fixed_offset(offset) {
             return Some(Self::Fixed(millis));
         }
-        id.parse::<Tz>().ok().map(Self::Named)
+        jiff::tz::db().get(id).ok().map(Self::Named)
     }
 
     /// The offset from UTC, in milliseconds, at the instant `utc`.
     #[must_use]
-    pub fn offset_at(self, utc: i64) -> i64 {
+    pub fn offset_at(&self, utc: i64) -> i64 {
         match self {
-            Self::Fixed(offset) => offset,
-            Self::Named(tz) => DateTime::from_timestamp_millis(utc).map_or(0, |instant| {
-                i64::from(
-                    tz.offset_from_utc_datetime(&instant.naive_utc())
-                        .fix()
-                        .local_minus_utc(),
-                ) * 1000
+            Self::Fixed(offset) => *offset,
+            Self::Named(tz) => Timestamp::from_millisecond(utc).map_or(0, |instant| {
+                i64::from(tz.to_offset(instant).seconds()) * 1000
             }),
         }
     }
@@ -58,46 +57,52 @@ impl Zone {
     /// The instant a local time names: the earlier one when clocks go back, the first after the gap when they go
     /// forward, as `java.time` resolves them.
     #[must_use]
-    pub fn to_utc(self, local: i64) -> i64 {
+    pub fn to_utc(&self, local: i64) -> i64 {
         match self {
             Self::Fixed(offset) => local - offset,
             Self::Named(tz) => {
-                let Some(naive) = DateTime::from_timestamp_millis(local).map(|at| at.naive_utc())
+                let Ok(civil) =
+                    Timestamp::from_millisecond(local).map(|at| TimeZone::UTC.to_datetime(at))
                 else {
                     return local;
                 };
-                match tz.from_local_datetime(&naive) {
-                    LocalResult::Single(at) | LocalResult::Ambiguous(at, _) => {
-                        at.timestamp_millis()
-                    }
-                    LocalResult::None => after_gap(tz, naive),
-                }
+                earliest(tz, civil).unwrap_or_else(|| after_gap(tz, civil, local))
             }
         }
     }
 
     /// Whether the zone's offset never changes.
     #[must_use]
-    pub fn fixed(self) -> Option<i64> {
+    pub fn fixed(&self) -> Option<i64> {
         match self {
-            Self::Fixed(offset) => Some(offset),
+            Self::Fixed(offset) => Some(*offset),
             Self::Named(_) => None,
         }
     }
 }
 
+/// The earlier instant a local time names, or `None` when it falls in a gap.
+fn earliest(tz: &TimeZone, civil: DateTime) -> Option<i64> {
+    let ambiguous = tz.to_ambiguous_timestamp(civil);
+    if matches!(ambiguous.offset(), AmbiguousOffset::Gap { .. }) {
+        return None;
+    }
+    ambiguous.earlier().ok().map(Timestamp::as_millisecond)
+}
+
 /// The first instant after a local time that falls in a gap (clocks went forward).
-fn after_gap(tz: Tz, naive: NaiveDateTime) -> i64 {
-    let mut probe = naive;
+fn after_gap(tz: &TimeZone, civil: DateTime, local: i64) -> i64 {
+    let mut probe = civil;
     for _ in 0..(4 * 60) {
-        probe += chrono::Duration::minutes(1);
-        if let LocalResult::Single(at) | LocalResult::Ambiguous(at, _) =
-            tz.from_local_datetime(&probe)
-        {
-            return at.timestamp_millis();
+        let Ok(next) = probe.checked_add(jiff::SignedDuration::from_mins(1)) else {
+            break;
+        };
+        probe = next;
+        if let Some(at) = earliest(tz, probe) {
+            return at;
         }
     }
-    naive.and_utc().timestamp_millis()
+    local
 }
 
 /// `+h`, `+hh`, `+hh:mm`, `+hhmm` (or `-`), in milliseconds.

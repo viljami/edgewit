@@ -38,8 +38,8 @@ pub fn round(interval: Interval, millis: i64) -> i64 {
 
 /// The key of the bucket `millis` falls in, rounded in local time in `zone`.
 #[must_use]
-pub fn round_in(interval: Interval, zone: Zone, millis: i64) -> i64 {
-    if zone == Zone::UTC {
+pub fn round_in(interval: Interval, zone: &Zone, millis: i64) -> i64 {
+    if *zone == Zone::UTC {
         return round(interval, millis);
     }
     zone.to_utc(round(interval, millis + zone.offset_at(millis)))
@@ -47,8 +47,8 @@ pub fn round_in(interval: Interval, zone: Zone, millis: i64) -> i64 {
 
 /// The key of the bucket after the one keyed `key`, in local time in `zone`.
 #[must_use]
-pub fn next_in(interval: Interval, zone: Zone, key: i64) -> i64 {
-    if zone == Zone::UTC {
+pub fn next_in(interval: Interval, zone: &Zone, key: i64) -> i64 {
+    if *zone == Zone::UTC {
         return next(interval, key);
     }
     zone.to_utc(next(interval, key + zone.offset_at(key)))

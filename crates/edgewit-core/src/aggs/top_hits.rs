@@ -182,7 +182,7 @@ fn condition(agg: &Agg, bucket: &Value) -> Option<Query> {
         }
         AggKind::DateHistogram { interval, zone, .. } => {
             let start = key?.as_i64()?;
-            let end = interval.map_or(start, |interval| calendar::next_in(interval, *zone, start));
+            let end = interval.map_or(start, |interval| calendar::next_in(interval, zone, start));
             range(Some(json!(start)), Some(json!(end)), Some("epoch_millis"))
         }
         AggKind::Range { .. } => range(
