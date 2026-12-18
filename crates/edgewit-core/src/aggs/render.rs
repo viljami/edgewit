@@ -19,6 +19,7 @@ pub fn render(aggs: &[Agg], plans: &[Plan], states: Vec<State>) -> Map<String, V
     aggs.iter()
         .zip(plans)
         .zip(states)
+        .filter(|((agg, _), _)| !matches!(agg.kind, AggKind::Pipeline(_)))
         .map(|((agg, plan), state)| (agg.name.clone(), one(agg, plan, state)))
         .collect()
 }
@@ -31,7 +32,7 @@ pub fn metric_stat(metric: Metric) -> &'static str {
         Metric::Min => "min",
         Metric::Max => "max",
         Metric::Sum => "sum",
-        Metric::Stats | Metric::ValueCount => "count",
+        Metric::Stats | Metric::ExtendedStats | Metric::ValueCount => "count",
     }
 }
 
@@ -44,8 +45,15 @@ fn one(agg: &Agg, plan: &Plan, state: State) -> Value {
                 sum,
                 min,
                 max,
+                squares,
             },
-        ) => stats(*metric, &plan.typed, count, sum.value, min, max),
+        ) => {
+            let mut out = stats(*metric, &plan.typed, count, sum.value, min, max);
+            if let (Some(squares), Value::Object(object)) = (squares, &mut out) {
+                super::extended::fields(object, count, sum.value, squares.value, agg.source.sigma);
+            }
+            out
+        }
         (AggKind::Percentiles { percents, keyed }, State::Percentiles(mut digests)) => {
             let mut merged = tdigest::reduce(&mut digests);
             let empty = merged.size() == 0.0;
@@ -133,7 +141,7 @@ fn bucketed(agg: &Agg, plan: &Plan, mut buckets: Vec<(Key, Bucket)>) -> Value {
     }
 }
 
-fn number(value: f64) -> Value {
+pub(super) fn number(value: f64) -> Value {
     serde_json::Number::from_f64(value).map_or(Value::Null, Value::Number)
 }
 
@@ -162,7 +170,7 @@ fn stats(metric: Metric, typed: &Typed, count: u64, sum: f64, min: f64, max: f64
         Metric::Max => single(max, max.is_finite()),
         Metric::Sum => single(sum, true),
         Metric::ValueCount => json!({"value": count}),
-        Metric::Stats => {
+        Metric::Stats | Metric::ExtendedStats => {
             let (min, max) = if count == 0 {
                 (f64::NAN, f64::NAN)
             } else {
@@ -329,9 +337,24 @@ fn listed(
     entries: impl Iterator<Item = (Value, Option<String>, Bucket)>,
     keyed: bool,
 ) -> Value {
+    let entries: Vec<_> = entries.collect();
+    let piped = if agg
+        .subs
+        .iter()
+        .any(|sub| matches!(sub.kind, AggKind::Pipeline(_)))
+    {
+        let buckets: Vec<&Bucket> = entries.iter().map(|(_, _, bucket)| bucket).collect();
+        let keys: Vec<f64> = entries
+            .iter()
+            .map(|(key, _, _)| key.as_f64().unwrap_or(f64::NAN))
+            .collect();
+        super::pipeline::compute(&agg.subs, &buckets, &keys)
+    } else {
+        vec![Vec::new(); entries.len()]
+    };
     let mut list = Vec::new();
     let mut by_key = Map::new();
-    for (key, text, bucket) in entries {
+    for ((key, text, bucket), piped) in entries.into_iter().zip(piped) {
         let mut out = Map::new();
         let name = text.clone().unwrap_or_else(|| match &key {
             Value::String(text) => text.clone(),
@@ -344,6 +367,7 @@ fn listed(
         }
         out.insert("doc_count".into(), bucket.count.into());
         out.extend(render(&agg.subs, &plan.subs, bucket.subs));
+        out.extend(piped);
         if keyed {
             by_key.insert(name, Value::Object(out));
         } else {

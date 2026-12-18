@@ -26,6 +26,9 @@ pub struct SearchRequest {
     pub sort: Vec<SortSpec>,
     pub search_after: Option<Vec<Value>>,
     pub source: SourceFilter,
+    /// `fields` and `docvalue_fields` (M11).
+    pub fields: Vec<super::fetch_fields::FieldSpec>,
+    pub docvalue_fields: Vec<super::fetch_fields::FieldSpec>,
     /// Count hits exactly up to this many; `None` leaves `hits.total` out.
     pub track_total_hits: Option<u64>,
     pub track_scores: bool,
@@ -57,6 +60,8 @@ impl Default for SearchRequest {
             sort: Vec::new(),
             search_after: None,
             source: SourceFilter::default(),
+            fields: Vec::new(),
+            docvalue_fields: Vec::new(),
             track_total_hits: Some(DEFAULT_TRACK_TOTAL_HITS),
             track_scores: false,
             aggs: None,
@@ -117,6 +122,8 @@ pub fn search(
                 _ => return Err(unknown_key(field)),
             },
             "_source" => request.source = SourceFilter::parse(&field.value.to_value())?,
+            "fields" => request.fields = super::fetch_fields::parse(field)?,
+            "docvalue_fields" => request.docvalue_fields = super::fetch_fields::parse(field)?,
             "track_total_hits" => {
                 request.track_total_hits = match &field.value.kind {
                     Kind::Bool(true) => Some(u64::MAX),
@@ -125,7 +132,11 @@ pub fn search(
                 };
             }
             "track_scores" => request.track_scores = matches!(field.value.kind, Kind::Bool(true)),
-            "aggs" | "aggregations" => request.aggs = Some(aggs::parse(field)?),
+            "aggs" | "aggregations" => {
+                let parsed = aggs::parse(field)?;
+                aggs::pipeline::check_parents(&parsed, None)?;
+                request.aggs = Some(parsed);
+            }
             "collapse" => request.collapse = Some(super::collapse::parse(field)?),
             "timeout" | "version" | "seq_no_primary_term" | "explain" => {}
             _ => return Err(unknown_key(field)),

@@ -47,14 +47,15 @@ pub struct PartialHit {
     pub rendered: String,
 }
 
-/// Whether `request` needs every searched shard on one node: `collapse` and `top_hits` search again per group.
+/// Whether `request` needs every searched shard on one node: `collapse`, `top_hits` and `filters` search again per
+/// group.
 #[must_use]
 pub fn needs_one_node(request: &SearchRequest) -> bool {
     request.collapse.is_some()
         || request
             .aggs
             .as_deref()
-            .is_some_and(aggs::top_hits::has_top_hits)
+            .is_some_and(aggs::top_hits::has_deferred)
 }
 
 /// The query phase of `request` on `targets`, this node's shards.
