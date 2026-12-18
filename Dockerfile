@@ -30,6 +30,7 @@ FROM debian:bookworm-slim
 RUN groupadd -r edgewit && useradd -r -g edgewit -s /usr/sbin/nologin edgewit \
     && mkdir -p /data && chown edgewit:edgewit /data
 COPY --from=builder /edgewit /usr/local/bin/edgewit
+# The ingestion sidecar (crates/edgewit-sidecar, ADR 0030) is disabled: an example, not built into this image.
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 ENV EDGEWIT_DATA_DIR=/data
 # OpenSearch's default port, so existing clients work unchanged.
