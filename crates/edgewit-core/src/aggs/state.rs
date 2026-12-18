@@ -321,7 +321,7 @@ pub fn bucket_key(agg: &Agg, value: &Val) -> Option<Key> {
                 Val::Float(f) => super::values::to_i64(*f),
                 Val::Text(_) => return None,
             };
-            Some(Key::Long(calendar::round_in(*interval, *zone, millis)))
+            Some(Key::Long(calendar::round_in(*interval, zone, millis)))
         }
         _ => Some(value.key()),
     }
