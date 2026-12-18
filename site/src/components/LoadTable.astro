@@ -12,8 +12,10 @@ const row = (n: number, server: string) => latest.load.find((r) => r.clients ===
 			<th class="num">clients</th>
 			<th class="num">Edgewit requests/s</th>
 			<th class="num">OpenSearch requests/s</th>
+			<th class="num">Quickwit requests/s</th>
 			<th class="num">Edgewit p50 / p99 ms</th>
 			<th class="num">OpenSearch p50 / p99 ms</th>
+			<th class="num">Quickwit p50 / p99 ms</th>
 			<th class="num">errors</th>
 		</tr>
 	</thead>
@@ -22,18 +24,21 @@ const row = (n: number, server: string) => latest.load.find((r) => r.clients ===
 			clients.map((n) => {
 				const e = row(n, 'edgewit');
 				const o = row(n, 'opensearch');
+				const q = row(n, 'quickwit');
 				return (
 					<tr>
 						<td class="num">{n}</td>
 						<td class="num">{e?.requests_per_s}</td>
 						<td class="num">{o?.requests_per_s}</td>
+						<td class="num">{q?.requests_per_s ?? 'n/a'}</td>
 						<td class="num">
 							{e?.p50_ms} / {e?.p99_ms}
 						</td>
 						<td class="num">
 							{o?.p50_ms} / {o?.p99_ms}
 						</td>
-						<td class="num">{(e?.errors ?? 0) + (o?.errors ?? 0)}</td>
+						<td class="num">{q ? `${q.p50_ms} / ${q.p99_ms}` : 'n/a'}</td>
+						<td class="num">{(e?.errors ?? 0) + (o?.errors ?? 0) + (q?.errors ?? 0)}</td>
 					</tr>
 				);
 			})

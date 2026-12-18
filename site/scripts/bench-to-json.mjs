@@ -68,6 +68,8 @@ function parse(path) {
 		edgewit_p90: number(row['edgewit p90']),
 		opensearch_p50: number(row['opensearch p50']),
 		opensearch_p90: number(row['opensearch p90']),
+		quickwit_p50: number(row['quickwit p50']),
+		quickwit_p90: number(row['quickwit p90']),
 		totals_agree: row['hits.total agree'] === undefined ? null : row['hits.total agree'] === 'yes',
 	}));
 	const load = (tablesUnder(markdown, 'Mixed load')[0] ?? []).map((row) => ({

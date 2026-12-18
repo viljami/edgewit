@@ -1,5 +1,5 @@
-# Edgewit and OpenSearch side by side for `edgewit-bench compare` (docs/benchmarks.md).
-# Both get the same CPU and memory limits; OpenSearch's heap is half its limit, as its docs advise.
+# Edgewit, OpenSearch and Quickwit side by side for `edgewit-bench compare` (docs/benchmarks.md).
+# All get the same CPU and memory limits; OpenSearch's heap is half its limit, as its docs advise.
 #
 #   EDGEWIT_IMAGE=edgewit:local docker compose -f bench/compare/docker-compose.yaml up -d
 #   docker compose -f bench/compare/docker-compose.yaml down -v
@@ -33,6 +33,22 @@ services:
     cpus: ${BENCH_CPUS:-2}
     mem_limit: ${BENCH_MEMORY:-2g}
 
+  quickwit:
+    image: quickwit/quickwit:${QUICKWIT_VERSION:-0.9.3}
+    container_name: compare-quickwit
+    command: ["run"]
+    ports:
+      - "127.0.0.1:9202:7280"
+    environment:
+      - QW_DISABLE_TELEMETRY=1
+      - QW_CONFIG=/quickwit/config/compare.yaml
+    volumes:
+      - ./quickwit.yaml:/quickwit/config/compare.yaml:ro
+      - quickwit-data:/quickwit/qwdata
+    cpus: ${BENCH_CPUS:-2}
+    mem_limit: ${BENCH_MEMORY:-2g}
+
 volumes:
   edgewit-data:
   opensearch-data:
+  quickwit-data:

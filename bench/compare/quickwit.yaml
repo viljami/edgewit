@@ -1,0 +1,7 @@
+# Quickwit's node config for `edgewit-bench compare`: its defaults, except that the partial request cache is off.
+# That cache answers a repeated search from memory, as OpenSearch's shard request cache would, which the
+# comparison turns off there too (`request_cache=false`). Searches still read through Quickwit's split caches.
+version: 0.8
+listen_address: 0.0.0.0
+searcher:
+  partial_request_cache_capacity: 0

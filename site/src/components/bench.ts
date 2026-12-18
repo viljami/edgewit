@@ -76,7 +76,8 @@ export function versus(ratio: number) {
 	return 'about even';
 }
 
-export const ms = (value: number) => (value >= 100 ? value.toFixed(0) : value >= 10 ? value.toFixed(1) : value.toFixed(2));
+export const ms = (value: number | null) =>
+	value === null ? 'n/a' : (value >= 100 ? value.toFixed(0) : value >= 10 ? value.toFixed(1) : value.toFixed(2));
 
 function find(run: typeof latest | typeof baseline, name: string) {
 	return run.searches.find((s) => s.search === name);
@@ -114,6 +115,7 @@ export const summary = {
 	maxClients,
 	edgewitRps: load(maxClients, 'edgewit')?.requests_per_s ?? null,
 	opensearchRps: load(maxClients, 'opensearch')?.requests_per_s ?? null,
+	quickwitRps: load(maxClients, 'quickwit')?.requests_per_s ?? null,
 	edgewitP99: load(maxClients, 'edgewit')?.p99_ms ?? null,
 	opensearchP99: load(maxClients, 'opensearch')?.p99_ms ?? null,
 	/** Client counts at which Edgewit served more requests per second than OpenSearch. */
@@ -123,10 +125,13 @@ export const summary = {
 	loadClients: [...new Set(latest.load.map((row) => row.clients))],
 	edgewitRss: memoryRow('edgewit')?.rss_after_searches_mib ?? null,
 	opensearchRss: memoryRow('opensearch')?.rss_after_searches_mib ?? null,
+	quickwitRss: memoryRow('quickwit')?.rss_after_searches_mib ?? null,
 	edgewitDisk: memoryRow('edgewit')?.disk_mib ?? null,
 	opensearchDisk: memoryRow('opensearch')?.disk_mib ?? null,
+	quickwitDisk: memoryRow('quickwit')?.disk_mib ?? null,
 	edgewitDocsPerS: ingestRow('edgewit')?.docs_per_s ?? null,
 	opensearchDocsPerS: ingestRow('opensearch')?.docs_per_s ?? null,
+	quickwitDocsPerS: ingestRow('quickwit')?.docs_per_s ?? null,
 	docs: memoryRow('edgewit')?.docs ?? null,
 };
 
