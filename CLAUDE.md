@@ -4,7 +4,7 @@ Edgewit is being rebuilt from scratch on `main`. Read `docs/spec.md` (what we bu
 
 ## Non-negotiable
 
-- Never add jemalloc in any form (`tikv-jemallocator`, `jemallocator`, `tikv-jemalloc-sys`). Use the system allocator.
+- Never add jemalloc in any form (`tikv-jemallocator`, `jemallocator`, `tikv-jemalloc-sys`), nor any other allocator that fixes the page size at build time (such as snmalloc). The global allocator is mimalloc (ADR 0029), which reads the page size at runtime, so one image runs on 4K, 16K (Raspberry Pi 5) and 64K-page kernels.
 - OpenSearch is the source of truth for every endpoint we implement (see `docs/spec.md`).
 - `make lint test` must pass: fmt, clippy pedantic (tests included), no lint suppressions, 500-line limit.
 - No `.rs` file over 500 lines. One module per file. Unit tests go in a sibling `tests.rs`.
