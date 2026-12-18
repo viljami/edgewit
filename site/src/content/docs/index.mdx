@@ -1,13 +1,16 @@
 ---
 title: Edgewit
-description: A small, durable, OpenSearch-compatible search and analytics server for private networks and edge devices.
+description: Search and dashboards for your logs and sensor data on small machines, working with the OpenSearch tools you already know.
 template: splash
 hero:
-  tagline: OpenSearch-compatible search and analytics in one small Rust binary. Built for private networks, edge devices and the Raspberry Pi.
+  tagline: Search and dashboards for your logs and sensor data, on a machine as small as a Raspberry Pi. Works with the OpenSearch tools you already know.
   actions:
+    - text: Why Edgewit
+      link: getting-started/introduction/
+      icon: right-arrow
     - text: Quick start
       link: getting-started/quick-start/
-      icon: right-arrow
+      variant: minimal
     - text: OpenSearch Dashboards
       link: blog/opensearch-dashboards-on-edgewit/
       variant: minimal
@@ -24,45 +27,48 @@ import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
 import { summary, fmt, int } from '../../components/bench';
 
 <CardGrid stagger>
-	<Card title="Speaks OpenSearch" icon="puzzle">
-		The same REST API, query DSL and error shapes as OpenSearch 3.10.1 for every endpoint it implements, so
-		existing OpenSearch clients work unchanged.
+	<Card title="Works with your tools" icon="puzzle">
+		Edgewit speaks the same language as OpenSearch, so the dashboards, log shippers and client libraries made for
+		OpenSearch work with it unchanged.
 	</Card>
 	<Card title="OpenSearch Dashboards" icon="magnifier">
-		OpenSearch Dashboards runs on Edgewit: Discover with highlighting, visualizations, TSVB, Timeline and
-		dashboards, saved in Edgewit itself. CI runs a real Dashboards against every build. See the
+		Explore your data, build charts and save dashboards with OpenSearch Dashboards, running on Edgewit. See the
 		[Dashboards guide](guides/clients/#opensearch-dashboards).
 	</Card>
-	<Card title="Grafana dashboards" icon="analytics">
-		Grafana's OpenSearch data source works against Edgewit: time series, terms, percentiles, pipeline metrics,
-		logs and alert rules. CI runs every query type through a real Grafana. See the [Grafana guide](guides/clients/#grafana).
+	<Card title="Grafana" icon="analytics">
+		Chart your data and set up alerts in Grafana, with its OpenSearch data source pointed at Edgewit. See the
+		[Grafana guide](guides/clients/#grafana).
 	</Card>
 	<Card title="Small" icon="laptop">
-		One binary on amd64 and arm64. About {int(summary.edgewitRss)} MiB resident with {int(summary.docs)} log
-		documents loaded, where OpenSearch used {int(summary.opensearchRss)} MiB.
+		One program for PCs and for ARM boards such as the Raspberry Pi. It used about {int(summary.edgewitRss)} megabytes
+		of memory where OpenSearch used {int(summary.opensearchRss)} for the same data.
 	</Card>
-	<Card title="Exact counts" icon="list-format">
-		`terms` bucket counts are exact on any number of shards, where OpenSearch estimates them: the same answer
-		every time, on every machine. `cardinality` stays exact up to its `precision_threshold`.
+	<Card title="Exact answers" icon="list-format">
+		Counts and totals are exact, not estimates: the same question gives the same answer every time.
 	</Card>
-	<Card title="Durable" icon="approve-check">
-		An acknowledged write is in an fsync'd write-ahead log first. It survives `kill -9` and power loss, and CI
-		proves it with a crash test.
+	<Card title="Keeps your data safe" icon="approve-check">
+		Once Edgewit says it has saved something, a crash or power cut will not lose it. We test that on every change.
+	</Card>
+	<Card title="Users and roles" icon="padlock">
+		Give each person and service its own login with only the access it needs. See
+		[Users and roles](guides/users-and-roles/).
 	</Card>
 	<Card title="Fast where it counts" icon="rocket">
-		Faster than OpenSearch on {summary.edgewitFaster} of {summary.searches} benchmark searches, including time
-		sorts and aggregations. See the [benchmarks](reference/benchmarks/).
+		Faster than OpenSearch on {summary.edgewitFaster} of {summary.searches} benchmark searches. See the
+		[benchmarks](reference/benchmarks/).
 	</Card>
 </CardGrid>
 
 ## Start here
 
 <CardGrid>
+	<LinkCard title="Why Edgewit" description="What Edgewit is for, and where it fits." href="getting-started/introduction/" />
 	<LinkCard title="Quick start" description="Run Edgewit, create an index, load documents and search, in five minutes." href="getting-started/quick-start/" />
 	<LinkCard title="OpenSearch Dashboards" description="Run OpenSearch Dashboards on Edgewit: Discover, visualizations and dashboards." href="guides/clients/#opensearch-dashboards" />
 	<LinkCard title="Grafana" description="Point Grafana's OpenSearch data source at Edgewit and build dashboards." href="guides/clients/#grafana" />
 	<LinkCard title="Configuration" description="Every setting, environment variable and default." href="guides/configuration/" />
 	<LinkCard title="API reference" description="Generated from the server's own routes." href="api/" />
+	<LinkCard title="Developer deep dive" description="How Edgewit works under the hood: APIs, storage, compatibility and limits." href="reference/deep-dive/" />
 	<LinkCard title="Roadmap" description="What comes next, and where we want your input." href="project/roadmap/" />
 </CardGrid>
 

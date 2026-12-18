@@ -47,7 +47,7 @@ export default defineConfig({
 				{
 					label: 'Getting started',
 					items: [
-						{ label: 'What is Edgewit?', slug: 'getting-started/introduction' },
+						{ label: 'Why Edgewit', slug: 'getting-started/introduction' },
 						{ label: 'Quick start', slug: 'getting-started/quick-start' },
 						{ label: 'Installation', slug: 'getting-started/installation' },
 					],
@@ -57,6 +57,7 @@ export default defineConfig({
 					items: [
 						{ label: 'Configuration', slug: 'guides/configuration' },
 						{ label: 'Authentication', slug: 'guides/authentication' },
+						{ label: 'Users and roles', slug: 'guides/users-and-roles' },
 						{ label: 'Index definition files', slug: 'guides/index-definitions' },
 						{ label: 'Streaming data in', slug: 'guides/ingestion' },
 						{ label: 'Running a cluster', slug: 'guides/clustering' },
@@ -67,6 +68,7 @@ export default defineConfig({
 				{
 					label: 'Reference',
 					items: [
+						{ label: 'Developer deep dive', slug: 'reference/deep-dive' },
 						{ label: 'OpenSearch compatibility', slug: 'reference/compatibility' },
 						{ label: 'Durability', slug: 'reference/durability' },
 						{ label: 'Benchmarks', slug: 'reference/benchmarks' },
