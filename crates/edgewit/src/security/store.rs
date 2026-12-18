@@ -1,4 +1,4 @@
-//! Where the security configuration in force comes from and goes to (ADR 0031).
+//! Where the security configuration in force comes from and goes to (ADR 0032).
 //!
 //! - `security.source = "files"`: the YAML files in `security.config_dir`, read at every start. Nothing is stored and
 //!   the REST API only reads.

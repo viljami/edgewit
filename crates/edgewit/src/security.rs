@@ -1,4 +1,4 @@
-//! Users, roles and permissions in front of the API (ADR 0031), when `security.enabled` is on: the HTTP side of the
+//! Users, roles and permissions in front of the API (ADR 0032), when `security.enabled` is on: the HTTP side of the
 //! `edgewit-security` crate. It takes the place of the single token (`auth.*`, ADR 0010), which stays as it is when
 //! security is off.
 //!

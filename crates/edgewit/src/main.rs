@@ -202,7 +202,7 @@ fn protect(
     })
 }
 
-/// Loads users, roles and role mappings (ADR 0031) once `data_dir` exists, before the server accepts a request.
+/// Loads users, roles and role mappings (ADR 0032) once `data_dir` exists, before the server accepts a request.
 fn security_layer(
     config: &edgewit::config::Config,
     engine: &Arc<Engine>,

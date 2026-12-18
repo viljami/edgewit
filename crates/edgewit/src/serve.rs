@@ -97,7 +97,7 @@ fn spawn_connection(
 }
 
 /// Serves one connection. Every request carries the client's address as [`ConnectInfo`], as `axum::serve` gives it,
-/// for the security layer's host role mappings (ADR 0031).
+/// for the security layer's host role mappings (ADR 0032).
 async fn connection(
     io: impl AsyncRead + AsyncWrite + Unpin + Send + 'static,
     peer: SocketAddr,

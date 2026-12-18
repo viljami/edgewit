@@ -1,4 +1,4 @@
-//! Requests that name indices in their body (ADR 0031), checked item by item as OpenSearch checks the sub-requests
+//! Requests that name indices in their body (ADR 0032), checked item by item as OpenSearch checks the sub-requests
 //! they make:
 //!
 //! - `_bulk`: each operation needs `indices:data/write/bulk[s]` on its index (and `indices:admin/create` when the index

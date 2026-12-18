@@ -13,7 +13,7 @@ const PREFIX: &str = "EDGEWIT_";
 const CONFIG: &str = "EDGEWIT_CONFIG";
 /// Read by auth (spec §6), never part of the config and never echoed.
 const AUTH_TOKEN: &str = "EDGEWIT_AUTH_TOKEN";
-// Read by security on its first start (ADR 0031), never part of the config and never echoed.
+// Read by security on its first start (ADR 0032), never part of the config and never echoed.
 use crate::security::INITIAL_ADMIN_ENV as INITIAL_ADMIN_PASSWORD;
 /// The keys whose value is a list; an environment variable gives them comma-separated.
 const LIST_KEYS: &[&str] = &[

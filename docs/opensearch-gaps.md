@@ -1,7 +1,7 @@
 # What Edgewit still lacks from OpenSearch
 
 A survey of OpenSearch 3.10's REST API, mappings, queries and plugins against Edgewit 2.9, made when users and roles
-(M19, ADR 0031) were added. `docs/spec.md` stays the definition of what Edgewit does; this page lists what it does
+(M19, ADR 0032) were added. `docs/spec.md` stays the definition of what Edgewit does; this page lists what it does
 not, so the next milestones can be chosen from it. Each gap already answers with an OpenSearch error (400, 404 or 405)
 rather than a different behavior, as spec §1 requires.
 
@@ -69,7 +69,7 @@ A first milestone could take the processors that need no scripting (`set`, `remo
 ## 6. Security (after M19)
 
 M19 brings OpenSearch's users, roles, role mappings, action groups, permission checks and the security REST API
-(ADR 0031). Still missing, each refused rather than ignored where a request names it:
+(ADR 0032). Still missing, each refused rather than ignored where a request names it:
 
 | Missing | Note |
 |---|---|

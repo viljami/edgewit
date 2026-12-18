@@ -1,4 +1,4 @@
-//! `security.*` (ADR 0031): users, roles and role mappings as OpenSearch's security plugin has them, in place of the
+//! `security.*` (ADR 0032): users, roles and role mappings as OpenSearch's security plugin has them, in place of the
 //! single token. Off by default.
 
 use std::path::PathBuf;
