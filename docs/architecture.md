@@ -234,6 +234,8 @@ handler → `render` (JSON, `?pretty`) or `OpenSearchError`. Unmatched paths and
 
 ## Startup path
 
+The binary's global allocator is mimalloc 3 (`main.rs`, ADR 0029), which reads the page size at runtime.
+
 `main` → `--version` short-circuit → `config::load(args, env)` (errors: stderr, exit 1) → `logging::init(level)` →
 `auth::Guard::load` (errors: stderr, exit 1) and the exposure warning → `Catalog::open(data_dir)` (errors: stderr,
 exit 1) → `definitions::read_dir` and `apply` when `index_definitions_dir` is set (errors: stderr, exit 1) → `Node::load` (errors: stderr, exit 1) → in a cluster, `cluster::launch::launch`, which first moves a single node's indices aside (`cluster::import::prepare`; errors: stderr, exit 1) → bind `config.bind` → log `listening on <addr>` at info → spawn
@@ -270,3 +272,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0026](adr/0026-query-string-and-dynamic-mapping.md) `query_string` and `dynamic: true`
 - [0027](adr/0027-grafana-data-source.md) What Grafana's OpenSearch data source needs
 - [0028](adr/0028-opensearch-dashboards.md) What OpenSearch Dashboards needs
+- [0029](adr/0029-allocator.md) mimalloc as the global allocator
