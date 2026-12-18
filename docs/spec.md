@@ -305,10 +305,16 @@ The product owner and lead dev cut tasks from these milestones, in this order. E
 | M7 | Auth (Bearer + Basic) and index definition files | Edgewit e2e |
 | **v1** | **M1–M7** | All gates; images published as `latest` from `main` |
 | M8 | Full-text: the `text` type, analyzers, `match` family | Compat |
-| M9 | **Optimization**: memory, image size and performance. Set hard targets from the benchmark data (Q3, Q10), then make them CI gates | Benchmarks meet the targets; targets enforced in CI |
+| M9 | **Optimization** (postponed until after M15 and M16): memory, image size and performance. Set hard targets from the benchmark data (Q3, Q10), then make them CI gates | Benchmarks meet the targets; targets enforced in CI |
 | M10 | `query_string` | Compat |
+| M11 | Grafana's OpenSearch data source: dashboards, Explore and alerting over Edgewit, every request it sends accepted | Grafana e2e against a real Grafana |
+| M12 | OpenSearch Dashboards starts on Edgewit: its `.kibana` saved-objects index, its migrations and the mapping options and APIs they need | Dashboards e2e: starts, saves and loads objects |
+| M13 | OpenSearch Dashboards Discover: scroll or point in time, highlighting | Dashboards e2e: Discover lists and filters documents |
+| M14 | OpenSearch Dashboards visualizations and dashboards: the aggregations and options they send | Dashboards e2e: the sample visualizations render |
+| M15 | **Benchmark against Quickwit and OpenSearch**: the same data, ingest and queries; memory, image size, throughput and latency | Published comparison, rerunnable in CI |
+| M16 | **Allocator investigation**: the system allocator against platform-agnostic alternatives (such as mimalloc and snmalloc) under tokio load, on amd64 and arm64. jemalloc is excluded | ADR with measurements; an allocator is adopted only if it clearly wins |
 
-Rule: **make it work first.** No optimization work before M9, unless a gate fails or a human asks for it. "Simplest correct" beats "fast".
+Rule: **make it work first.** No optimization work before M9 (which follows M15 and M16, so targets come from the comparison), unless a gate fails or a human asks for it. "Simplest correct" beats "fast".
 
 ## 10. Later (each needs its own spec section)
 
