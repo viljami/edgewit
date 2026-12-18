@@ -11,6 +11,7 @@ pub mod config;
 pub mod delete_by_query;
 pub mod documents;
 pub mod error;
+pub mod field_caps;
 pub mod health;
 pub mod indices;
 pub mod info;
@@ -124,6 +125,15 @@ fn documented_routes() -> OpenApiRouter<AppState> {
     .routes(documented(
         &[Method::GET, Method::PUT],
         routes!(settings::get, settings::put),
+    ))
+    .routes(documented(&[Method::GET], routes!(settings::get_named)))
+    .routes(documented(
+        &[Method::GET, Method::POST],
+        routes!(field_caps::get_all, field_caps::post_all),
+    ))
+    .routes(documented(
+        &[Method::GET, Method::POST],
+        routes!(field_caps::get, field_caps::post),
     ))
     .routes(documented(
         &[

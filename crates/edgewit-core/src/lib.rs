@@ -18,6 +18,7 @@ pub mod delete_by_query;
 pub mod document;
 pub mod engine;
 pub mod error;
+pub mod field_caps;
 pub mod fields;
 pub mod id;
 pub mod index_stats;

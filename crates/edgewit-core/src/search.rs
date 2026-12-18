@@ -9,6 +9,7 @@ pub mod collect;
 pub mod column;
 pub mod compile;
 pub mod dis_max;
+pub mod fetch_fields;
 pub mod full_text;
 pub mod hit_count;
 pub mod multi_match;
@@ -352,11 +353,11 @@ fn render_hit(
             Value::Null
         },
     );
+    let bytes = doc
+        .get_first(source_field)
+        .and_then(|value| value.as_bytes())
+        .unwrap_or_default();
     if request.source.enabled {
-        let bytes = doc
-            .get_first(source_field)
-            .and_then(|value| value.as_bytes())
-            .unwrap_or_default();
         let source: Value = serde_json::from_slice(bytes).unwrap_or(Value::Null);
         let source = match source {
             Value::Object(object) if !request.source.is_identity() => {
@@ -365,6 +366,19 @@ fn render_hit(
             other => other,
         };
         out.insert("_source".into(), source);
+    }
+    if !(request.fields.is_empty() && request.docvalue_fields.is_empty()) {
+        let text = String::from_utf8_lossy(bytes);
+        let shown = fetch_fields::render(
+            &meta.mappings,
+            &text,
+            &request.fields,
+            &request.docvalue_fields,
+        )
+        .map_err(|err| err.on_shard(&meta.name))?;
+        if !shown.is_empty() {
+            out.insert("fields".into(), Value::Object(shown));
+        }
     }
     if !(request.sort.is_empty() || fields.len() == 1 && fields[0].kind == SortKind::Score) {
         let sort = fields
