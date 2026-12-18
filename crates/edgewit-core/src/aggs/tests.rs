@@ -153,3 +153,74 @@ fn a_keyword_cannot_be_averaged(indices: Indices) {
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::SearchPhaseExecutionException);
 }
+
+/// Several blocks of documents whose `n` rises with the doc id, every third one `x`, and every seventh deleted: the
+/// aggregations see a filtered, sparse set, so blocks of matches straddle the column's spans and some spans fall
+/// wholly in one bucket. Counts and sums must be those of the documents themselves.
+#[test]
+fn filtered_histograms_over_many_blocks_count_each_live_match_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = Engine::new(
+        Arc::new(Catalog::open(dir.path()).unwrap()),
+        dir.path(),
+        MEMORY,
+    );
+    engine.recover().unwrap();
+    let mut meta = IndexMeta::new("many").unwrap();
+    meta.mappings = Mappings::parse(&json!({
+        "properties": {"k": {"type": "keyword"}, "n": {"type": "long"}}
+    }))
+    .unwrap();
+    engine.catalog().create(meta).unwrap();
+    let (_, shard) = engine.index_for("many", "0").unwrap();
+    let count: i64 = 5000;
+    let ops: Vec<(String, crate::shard::Decide<'_>)> = (0..count)
+        .map(|n| {
+            let source = json!({"k": if n % 3 == 0 { "x" } else { "y" }, "n": n}).to_string();
+            let decide: crate::shard::Decide<'_> = Box::new(move |_| Ok(Change::Index(source)));
+            (n.to_string(), decide)
+        })
+        .collect();
+    assert!(shard.write_batch(ops).iter().all(Result::is_ok));
+    let deletes: Vec<(String, crate::shard::Decide<'_>)> = (0..count)
+        .filter(|n| n % 7 == 0)
+        .map(|n| {
+            let decide: crate::shard::Decide<'_> = Box::new(|_| Ok(Change::Delete));
+            (n.to_string(), decide)
+        })
+        .collect();
+    assert!(shard.write_batch(deletes).iter().all(Result::is_ok));
+    engine.refresh("many").unwrap();
+
+    let body = json!({
+        "size": 0,
+        "query": {"term": {"k": "x"}},
+        "aggs": {
+            "h": {"histogram": {"field": "n", "interval": 1000}, "aggs": {"s": {"sum": {"field": "n"}}}},
+            "t": {"terms": {"field": "k"}}
+        }
+    });
+    let node = json_tree::parse(&body.to_string()).unwrap();
+    let request = request::search(Some(&node), None, None).unwrap();
+    let result = search::search(&engine.targets("many").unwrap(), &request).unwrap();
+    let got = Value::Object(result.aggregations.unwrap());
+
+    let live: Vec<i64> = (0..count).filter(|n| n % 3 == 0 && n % 7 != 0).collect();
+    let buckets: Vec<Value> = (0..5)
+        .map(|bucket| {
+            let inside: Vec<i64> = live
+                .iter()
+                .copied()
+                .filter(|n| n / 1000 == bucket)
+                .collect();
+            let sum: i64 = inside.iter().sum();
+            let float = |n: i64| f64::from(i32::try_from(n).unwrap());
+            json!({"key": float(bucket * 1000), "doc_count": inside.len(), "s": {"value": float(sum)}})
+        })
+        .collect();
+    assert_eq!(got["h"]["buckets"], Value::Array(buckets));
+    assert_eq!(
+        got["t"]["buckets"],
+        json!([{"key": "x", "doc_count": live.len()}])
+    );
+}
