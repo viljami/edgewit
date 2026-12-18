@@ -35,6 +35,7 @@ use tantivy::{
 
 pub use request::{Agg, parse};
 
+use crate::error::IndexError;
 use plan::Plan;
 use reader::Reader;
 use state::State;
@@ -156,11 +157,14 @@ impl<'a> Reduction<'a> {
     }
 
     /// The `aggregations` object.
-    #[must_use]
-    pub fn finish(self) -> Map<String, Value> {
-        let mut rendered = render::render(self.aggs, &self.plans.unwrap_or_default(), self.states);
+    ///
+    /// # Errors
+    ///
+    /// `too_many_buckets_exception` when the buckets would pass `search.max_buckets`.
+    pub fn finish(self) -> Result<Map<String, Value>, IndexError> {
+        let mut rendered = render::render(self.aggs, &self.plans.unwrap_or_default(), self.states)?;
         meta::add(self.aggs, &mut rendered);
-        rendered
+        Ok(rendered)
     }
 }
 

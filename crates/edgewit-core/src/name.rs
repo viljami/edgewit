@@ -1,6 +1,8 @@
 //! OpenSearch's rules for a new index's name (spec §4, T-58), checked in OpenSearch's order with its messages
 //! (`MetadataCreateIndexService.validateIndexName`).
 
+use std::path::{Component, Path};
+
 use crate::error::IndexError;
 
 /// The characters OpenSearch never allows in a name, as its message lists them.
@@ -34,6 +36,17 @@ pub fn validate(name: &str) -> Result<(), IndexError> {
         return Ok(());
     };
     Err(IndexError::invalid_new_name(name, &why))
+}
+
+/// Whether `name` is one plain directory name, so joining it stays inside its parent: no separator, root, `.` or
+/// `..`. Names from request paths decode `%2F`, and uuids come from the cluster state, so every path built from one
+/// goes through this check.
+#[must_use]
+pub fn is_plain_dir(name: &str) -> bool {
+    let mut components = Path::new(name).components();
+    matches!(components.next(), Some(Component::Normal(_)))
+        && components.next().is_none()
+        && !name.contains(['/', '\\'])
 }
 
 #[cfg(test)]

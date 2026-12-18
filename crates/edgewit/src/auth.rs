@@ -177,5 +177,24 @@ pub fn cleartext_warning(auth: &Auth, bind: SocketAddr) -> Option<String> {
     })
 }
 
+/// A warning when the cluster transport on `transport` is reachable from other machines without mutual TLS
+/// (`transport.tls.*`): the transport accepts Raft messages and joins, so whoever can reach it, or holds the token
+/// when auth is on, can join the cluster as a node.
+#[must_use]
+pub fn transport_warning(auth: &Auth, transport: SocketAddr, mutual_tls: bool) -> Option<String> {
+    if mutual_tls || transport.ip().is_loopback() {
+        return None;
+    }
+    let who = if auth.enabled {
+        "anyone with the API token can join the cluster as a node, and the token crosses the network unencrypted"
+    } else {
+        "anyone who can reach it can join the cluster as a node and read or change every index"
+    };
+    Some(format!(
+        "transport.tls is off and the transport on {transport} is not a loopback address: {who}; set \
+         transport.tls.cert_file, transport.tls.key_file and transport.tls.ca_file"
+    ))
+}
+
 #[cfg(test)]
 mod tests;

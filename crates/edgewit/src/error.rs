@@ -231,9 +231,9 @@ impl From<IndexError> for OpenSearchError {
                 .as_ref()
                 .and_then(|detail| detail.cause.clone())
                 .map_or(StatusCode::BAD_REQUEST, |inner| Self::from(inner).status),
-            ErrorKind::ClusterBlockException | ErrorKind::UnavailableShardsException => {
-                StatusCode::SERVICE_UNAVAILABLE
-            }
+            ErrorKind::ClusterBlockException
+            | ErrorKind::UnavailableShardsException
+            | ErrorKind::TooManyBucketsException => StatusCode::SERVICE_UNAVAILABLE,
         };
         let position = error.position().map(|pos| (pos.line, pos.col));
         let cause = error.detail.and_then(|detail| detail.cause).map(Self::from);

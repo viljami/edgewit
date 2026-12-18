@@ -123,6 +123,29 @@ fn histograms_fill_empty_buckets(indices: Indices) {
     assert_eq!(counts, [1, 1, 0, 1]);
 }
 
+/// Empty buckets come from the request, not the data, so they are capped at `search.max_buckets` (65535) instead of
+/// growing until the node runs out of memory.
+#[rstest]
+#[case::wide_bounds(json!({"histogram": {"field": "n", "interval": 1, "min_doc_count": 0, "extended_bounds": {"min": 0, "max": 1e12}}}))]
+#[case::key_stops_growing(json!({"histogram": {"field": "n", "interval": 1, "min_doc_count": 0, "extended_bounds": {"min": 1e17, "max": 1.000_000_000_000_000_1e17}}}))]
+#[case::date_millis(json!({"date_histogram": {"field": "n", "fixed_interval": "1ms", "min_doc_count": 0, "extended_bounds": {"min": 0, "max": 4_102_444_800_000_i64}}}))]
+fn empty_buckets_past_max_buckets_are_refused(indices: Indices, #[case] agg: Value) {
+    let error = indices.aggregate("a", &json!({"h": agg})).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::TooManyBucketsException);
+    assert!(
+        error.reason.contains("[65535] but was [65536]"),
+        "{}",
+        error.reason
+    );
+}
+
+#[rstest]
+fn empty_buckets_up_to_max_buckets_are_filled(indices: Indices) {
+    let agg = json!({"histogram": {"field": "n", "interval": 1, "min_doc_count": 0, "extended_bounds": {"min": 0, "max": 65_534}}});
+    let got = indices.aggregate("a", &json!({"h": agg})).unwrap();
+    assert_eq!(got["h"]["buckets"].as_array().unwrap().len(), 65_535);
+}
+
 #[rstest]
 fn a_keyword_cannot_be_averaged(indices: Indices) {
     let error = indices

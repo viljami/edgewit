@@ -64,6 +64,8 @@ pub enum ErrorKind {
     InvalidSnapshotNameException,
     /// A restore that would overwrite an open index (500).
     SnapshotRestoreException,
+    /// An aggregation would create more than `search.max_buckets` buckets (OpenSearch's 65535).
+    TooManyBucketsException,
 }
 
 impl ErrorKind {
@@ -106,6 +108,7 @@ impl ErrorKind {
             Self::SnapshotMissingException => "snapshot_missing_exception",
             Self::InvalidSnapshotNameException => "invalid_snapshot_name_exception",
             Self::SnapshotRestoreException => "snapshot_restore_exception",
+            Self::TooManyBucketsException => "too_many_buckets_exception",
         }
     }
 }
@@ -377,6 +380,18 @@ impl IndexError {
                 format!("[{}:{}] [{parser}] {what}", pos.line, pos.col),
             )
         }
+    }
+
+    /// OpenSearch's `too_many_buckets_exception`: an aggregation would create more than `max` buckets.
+    #[must_use]
+    pub fn too_many_buckets(max: usize, count: usize) -> Self {
+        Self::of_kind(
+            ErrorKind::TooManyBucketsException,
+            format!(
+                "Trying to create too many buckets. Must be less than or equal to: [{max}] but was [{count}]. This limit \
+                 can be set by changing the [search.max_buckets] cluster level setting."
+            ),
+        )
     }
 
     /// A search failure on the shard of `index`: OpenSearch's `search_phase_execution_exception` "all shards failed"

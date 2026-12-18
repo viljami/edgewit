@@ -11,7 +11,7 @@ use axum_test::TestServer;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use rstest::rstest;
 
-use super::{Guard, cleartext_warning, exposure_warning, protect};
+use super::{Guard, cleartext_warning, exposure_warning, protect, transport_warning};
 use crate::config::Auth;
 
 const TOKEN: &str = "test-token";
@@ -212,6 +212,31 @@ fn a_token_over_cleartext_on_a_reachable_address_warns(
     };
 
     let warning = cleartext_warning(&auth, bind.parse().expect("socket address"));
+
+    assert_eq!(warning.is_some(), warns, "{warning:?}");
+}
+
+#[rstest]
+#[case::open_reachable(false, "0.0.0.0:9300", false, true)]
+#[case::token_reachable(true, "0.0.0.0:9300", false, true)]
+#[case::mutual_tls(false, "0.0.0.0:9300", true, false)]
+#[case::loopback(false, "127.0.0.1:9300", false, false)]
+fn a_transport_without_mutual_tls_on_a_reachable_address_warns(
+    #[case] auth_enabled: bool,
+    #[case] transport: &str,
+    #[case] mutual_tls: bool,
+    #[case] warns: bool,
+) {
+    let auth = Auth {
+        enabled: auth_enabled,
+        ..Auth::default()
+    };
+
+    let warning = transport_warning(
+        &auth,
+        transport.parse().expect("socket address"),
+        mutual_tls,
+    );
 
     assert_eq!(warning.is_some(), warns, "{warning:?}");
 }
