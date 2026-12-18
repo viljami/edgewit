@@ -15,7 +15,7 @@ version = 2
 multiple-versions = "allow"
 wildcards = "allow"
 deny = [
-  { crate = "tikv-jemallocator", reason = "jemalloc built for 4K pages crashes on 16K-page Raspberry Pi 5 kernels; use the system allocator" },
+  { crate = "tikv-jemallocator", reason = "jemalloc built for 4K pages crashes on 16K-page Raspberry Pi 5 kernels; Edgewit uses mimalloc (ADR 0029)" },
   { crate = "tikv-jemalloc-sys", reason = "jemalloc: see tikv-jemallocator" },
   { crate = "tikv-jemalloc-ctl", reason = "jemalloc: see tikv-jemallocator" },
   { crate = "jemallocator", reason = "jemalloc: see tikv-jemallocator" },
