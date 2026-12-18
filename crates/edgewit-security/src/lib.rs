@@ -1,0 +1,27 @@
+//! User management and access control modeled on OpenSearch's security plugin: internal users with bcrypt
+//! passwords, roles with cluster and index permissions, role mappings, action groups, and the built-in roles and
+//! action groups OpenSearch ships. No HTTP: the `edgewit` server puts it in front of its API when `security.enabled`
+//! is on (ADR 0031).
+//!
+//! What is not here, and is refused rather than ignored where a configuration could ask for it: document- and
+//! field-level security and field masking, Dashboards tenants (kept, without effect), and authentication other than
+//! HTTP Basic against internal users (LDAP, OIDC, SAML, JWT, client certificates, Kerberos).
+
+#![forbid(unsafe_code)]
+
+pub mod action;
+pub mod authn;
+pub mod files;
+#[cfg(test)]
+mod fixtures;
+pub mod model;
+pub mod password;
+pub mod pattern;
+pub mod privileges;
+pub mod rest;
+pub mod statics;
+pub mod user;
+pub mod validate;
+
+pub use authn::{Security, Subject};
+pub use model::{Kind, SecurityConfig};

@@ -1,0 +1,129 @@
+//! Requests that name indices in their body (ADR 0031), checked item by item as OpenSearch checks the sub-requests
+//! they make:
+//!
+//! - `_bulk`: each operation needs `indices:data/write/bulk[s]` on its index (and `indices:admin/create` when the index
+//!   does not exist); `_mget`: each document `indices:data/read/mget[shard]`; `_msearch`: each search
+//!   `indices:data/read/search`. A denied item is taken out of the body before the request runs, and its 403
+//!   `security_exception` is put back in the answer at its place, so the allowed items run as they would have.
+//! - `_reindex` and `POST /_aliases` are one request each: a denied index refuses all of it.
+//!
+//! The body is read whole first, which a `_bulk` otherwise streams (ADR 0007): with security on, a `_bulk` holds up to
+//! `limits.max_body_bytes` in memory. A body this module cannot read is passed on unchanged only where the endpoint
+//! refuses all of it before running anything; otherwise it is refused here.
+
+mod items;
+mod whole;
+
+use std::collections::BTreeSet;
+
+use axum::{
+    body::{Body as HttpBody, Bytes, to_bytes},
+    extract::Request,
+    http::{StatusCode, Uri, request::Parts},
+    middleware::Next,
+    response::{IntoResponse, Response},
+};
+use edgewit_security::{Subject, action::Body};
+use serde_json::Value;
+
+use super::{Layer, forbidden, indices};
+use crate::{error::OpenSearchError, render};
+
+/// Checks the items of `request`'s body and runs what is allowed.
+pub async fn check(
+    layer: &Layer,
+    subject: &Subject,
+    body: &Body,
+    request: Request,
+    next: Next,
+) -> Response {
+    let (parts, http_body) = request.into_parts();
+    let Ok(bytes) = to_bytes(http_body, usize::MAX).await else {
+        return OpenSearchError::too_large().into_response();
+    };
+    match body {
+        Body::Bulk { default_index } => {
+            items::bulk(layer, subject, default_index.clone(), parts, bytes, next).await
+        }
+        Body::Mget { default_index } => {
+            items::mget(layer, subject, default_index.as_deref(), parts, bytes, next).await
+        }
+        Body::Msearch { default_index } => {
+            items::msearch(layer, subject, default_index.as_deref(), parts, bytes, next).await
+        }
+        Body::Reindex => whole::reindex(layer, subject, parts, bytes, next).await,
+        Body::Aliases => whole::aliases(layer, subject, parts, bytes, next).await,
+    }
+}
+
+/// The actions `subject` lacks for `action` on `expression` (`creates`: a write that may create the index).
+fn missing(
+    layer: &Layer,
+    subject: &Subject,
+    action: &'static str,
+    expression: &str,
+    creates: bool,
+) -> Vec<&'static str> {
+    indices::missing(
+        layer.engine.catalog(),
+        &subject.privileges,
+        action,
+        expression,
+        creates,
+    )
+}
+
+/// The 403 body of a denied item.
+fn denied(subject: &Subject, actions: &[&str]) -> Value {
+    let actions: BTreeSet<&str> = actions.iter().copied().collect();
+    forbidden(actions, &subject.user).body()
+}
+
+/// Runs the request again with `body`.
+async fn run(parts: Parts, body: impl Into<Bytes>, next: Next) -> Response {
+    next.run(Request::from_parts(parts, HttpBody::from(body.into())))
+        .await
+}
+
+/// Runs the request with `body`, then puts `denied` items (by position) back into the answer's `field` array. An
+/// answer that is not a 200 with that array is returned as it is.
+async fn run_and_merge(
+    parts: Parts,
+    body: Vec<u8>,
+    next: Next,
+    field: &str,
+    denied: Vec<(usize, Value)>,
+    on_merge: impl FnOnce(&mut Value),
+) -> Response {
+    let pretty = is_pretty(&parts.uri);
+    let response = run(parts, body, next).await;
+    if response.status() != StatusCode::OK {
+        return response;
+    }
+    let (head, answer) = response.into_parts();
+    let Ok(bytes) = to_bytes(answer, usize::MAX).await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let Ok(mut value) = serde_json::from_slice::<Value>(&bytes) else {
+        return Response::from_parts(head, HttpBody::from(bytes));
+    };
+    if let Some(items) = value.get_mut(field).and_then(Value::as_array_mut) {
+        for (position, item) in denied {
+            let at = position.min(items.len());
+            items.insert(at, item);
+        }
+    }
+    on_merge(&mut value);
+    render::json(&value, pretty)
+}
+
+/// Whether the query asks for `pretty` output.
+fn is_pretty(uri: &Uri) -> bool {
+    uri.query().is_some_and(|query| {
+        query.split('&').any(|pair| match pair.split_once('=') {
+            Some(("pretty", value)) => value != "false",
+            None => pair == "pretty",
+            Some(_) => false,
+        })
+    })
+}

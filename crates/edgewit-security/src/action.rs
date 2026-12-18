@@ -1,0 +1,328 @@
+//! Which permission each Edgewit endpoint needs, named as OpenSearch names the transport action behind the same REST
+//! endpoint (`indices:data/read/search`, `cluster:monitor/health`, …), so roles written for OpenSearch mean the same
+//! here. A path this table does not know needs [`UNCLASSIFIED`], which only roles with every cluster permission have:
+//! an endpoint added later without an entry here is closed, not open.
+//! <https://docs.opensearch.org/latest/security/access-control/permissions/>
+
+/// The cluster permission an endpoint missing from the table needs.
+pub const UNCLASSIFIED: &str = "cluster:admin/edgewit/unclassified";
+
+/// The index permission a write to a missing index also needs, since the write creates it.
+pub const CREATE_INDEX: &str = "indices:admin/create";
+
+/// What a request needs before it may run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Access {
+    /// Open without credentials: `GET /` and `GET /_cluster/health`, for load balancers and health checks.
+    Open,
+    /// A security plugin endpoint (`/_plugins/_security/…`), answered by the security layer itself.
+    SecurityApi(Vec<String>),
+    /// Permissions to check.
+    Check(Required),
+}
+
+/// The permissions one request needs. All of them must be granted.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Required {
+    /// Cluster permissions.
+    pub cluster: Vec<&'static str>,
+    /// Index permissions: the action and the index expression from the path (names, aliases, patterns, commas).
+    pub indices: Vec<(&'static str, String)>,
+    /// A write that creates its index when it is missing, which also needs [`CREATE_INDEX`] then.
+    pub creates: bool,
+    /// Indices named in the body, checked item by item.
+    pub body: Option<Body>,
+}
+
+/// Requests whose body names indices.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Body {
+    /// `_bulk`: each operation needs `indices:data/write/bulk[s]` on its index.
+    Bulk { default_index: Option<String> },
+    /// `_mget`: each document needs `indices:data/read/mget[shard]` on its index.
+    Mget { default_index: Option<String> },
+    /// `_msearch`: each search needs `indices:data/read/search` on its indices.
+    Msearch { default_index: Option<String> },
+    /// `_reindex`: search on the source, write on the destination.
+    Reindex,
+    /// `POST /_aliases`: `indices:admin/aliases` on every index and alias an action names.
+    Aliases,
+}
+
+fn cluster(actions: &[&'static str]) -> Access {
+    Access::Check(Required {
+        cluster: actions.to_vec(),
+        ..Required::default()
+    })
+}
+
+fn index(action: &'static str, expression: &str) -> Access {
+    Access::Check(Required {
+        indices: vec![(action, expression.to_owned())],
+        ..Required::default()
+    })
+}
+
+fn write(action: &'static str, expression: &str) -> Access {
+    Access::Check(Required {
+        indices: vec![(action, expression.to_owned())],
+        creates: true,
+        ..Required::default()
+    })
+}
+
+fn body(cluster: &[&'static str], body: Body) -> Access {
+    Access::Check(Required {
+        cluster: cluster.to_vec(),
+        body: Some(body),
+        ..Required::default()
+    })
+}
+
+/// What `method path` needs. `path` is the request path without its query; its segments are percent-decoded here.
+#[must_use]
+pub fn classify(method: &str, path: &str) -> Access {
+    let segments: Vec<String> = path
+        .trim_start_matches('/')
+        .split('/')
+        .map(percent_decode)
+        .collect();
+    let segments: Vec<&str> = segments.iter().map(String::as_str).collect();
+    match segments.as_slice() {
+        ["_plugins" | "_opendistro", "_security", rest @ ..] => {
+            Access::SecurityApi(rest.iter().map(|part| (*part).to_owned()).collect())
+        }
+        [""] | ["_cluster", "health"] if method == "GET" => Access::Open,
+        [""] => cluster(&["cluster:monitor/main"]),
+        [first, ..] if first.starts_with('_') => system(method, &segments),
+        [target] => match method {
+            "PUT" => index("indices:admin/create", target),
+            "DELETE" => index("indices:admin/delete", target),
+            _ => index("indices:admin/get", target),
+        },
+        [target, endpoint, rest @ ..] => on_index(method, target, endpoint, rest),
+        [] => cluster(&[UNCLASSIFIED]),
+    }
+}
+
+/// Endpoints under `/{index}/…`.
+fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access {
+    let default_index = Some(target.to_owned());
+    match (endpoint, rest) {
+        ("_doc", []) if method == "POST" => write("indices:data/write/index", target),
+        ("_doc", [_]) => match method {
+            "GET" | "HEAD" => index("indices:data/read/get", target),
+            "DELETE" => index("indices:data/write/delete", target),
+            _ => write("indices:data/write/index", target),
+        },
+        ("_create", [_]) => write("indices:data/write/index", target),
+        ("_update", [_]) => write("indices:data/write/update", target),
+        ("_bulk", []) => body(&["indices:data/write/bulk"], Body::Bulk { default_index }),
+        ("_mget", []) => body(&["indices:data/read/mget"], Body::Mget { default_index }),
+        ("_msearch", []) => body(
+            &["indices:data/read/msearch"],
+            Body::Msearch { default_index },
+        ),
+        ("_search" | "_count", []) => index("indices:data/read/search", target),
+        ("_refresh", []) => index("indices:admin/refresh", target),
+        ("_stats", [] | [_]) => index("indices:monitor/stats", target),
+        ("_mapping", []) if method == "GET" => index("indices:admin/mappings/get", target),
+        ("_mapping", []) => index("indices:admin/mapping/put", target),
+        ("_settings", [] | [_]) if method == "GET" => index("indices:monitor/settings/get", target),
+        ("_settings", []) => index("indices:admin/settings/update", target),
+        ("_field_caps", []) => index("indices:data/read/field_caps", target),
+        ("_delete_by_query", []) => index("indices:data/write/delete/byquery", target),
+        ("_update_by_query", []) => index("indices:data/write/update/byquery", target),
+        ("_alias" | "_aliases", [] | [_]) => aliases_of(method, target, rest.first().copied()),
+        ("_rollover", [] | [_]) => index("indices:admin/rollover", target),
+        _ => cluster(&[UNCLASSIFIED]),
+    }
+}
+
+/// `/{index}/_alias[/{name}]`: reading needs the permission on the indices; changing needs it on the indices and on
+/// the alias.
+fn aliases_of(method: &str, target: &str, alias: Option<&str>) -> Access {
+    match method {
+        "GET" => index("indices:admin/aliases/get", target),
+        "HEAD" => index("indices:admin/aliases/exists", target),
+        _ => {
+            let mut indices = vec![("indices:admin/aliases", target.to_owned())];
+            if let Some(alias) = alias {
+                indices.push(("indices:admin/aliases", alias.to_owned()));
+            }
+            Access::Check(Required {
+                indices,
+                ..Required::default()
+            })
+        }
+    }
+}
+
+/// Endpoints whose first segment starts with `_`.
+fn system(method: &str, segments: &[&str]) -> Access {
+    let reading = matches!(method, "GET" | "HEAD");
+    match segments {
+        ["_cluster", "settings"] if reading => cluster(&["cluster:monitor/state"]),
+        ["_cluster", "settings"] => cluster(&["cluster:admin/settings/update"]),
+        ["_cluster", "voting_config_exclusions"] if method == "DELETE" => {
+            cluster(&["cluster:admin/voting_config/clear_exclusions"])
+        }
+        ["_cluster", "voting_config_exclusions"] => {
+            cluster(&["cluster:admin/voting_config/add_exclusions"])
+        }
+        ["_nodes", rest @ ..] if rest.contains(&"stats") => {
+            cluster(&["cluster:monitor/nodes/stats"])
+        }
+        ["_nodes", ..] => cluster(&["cluster:monitor/nodes/info"]),
+        ["_cat", rest @ ..] => cat(rest),
+        ["_template", ..] => templates(method, "template"),
+        ["_index_template", ..] => templates(method, "index_template"),
+        ["_mapping"] => index("indices:admin/mappings/get", "*"),
+        ["_field_caps"] => index("indices:data/read/field_caps", "*"),
+        ["_search" | "_count"] => index("indices:data/read/search", "*"),
+        ["_refresh"] => index("indices:admin/refresh", "*"),
+        ["_stats", ..] => index("indices:monitor/stats", "*"),
+        ["_bulk"] => body(
+            &["indices:data/write/bulk"],
+            Body::Bulk {
+                default_index: None,
+            },
+        ),
+        ["_mget"] => body(
+            &["indices:data/read/mget"],
+            Body::Mget {
+                default_index: None,
+            },
+        ),
+        ["_msearch"] => body(
+            &["indices:data/read/msearch"],
+            Body::Msearch {
+                default_index: None,
+            },
+        ),
+        ["_reindex"] => body(&["indices:data/write/reindex"], Body::Reindex),
+        ["_aliases"] if reading => index("indices:admin/aliases/get", "*"),
+        ["_aliases"] => body(&[], Body::Aliases),
+        ["_alias", ..] => index("indices:admin/aliases/get", "*"),
+        ["_resolve", "index", name] => index("indices:admin/resolve/index", name),
+        ["_snapshot", rest @ ..] => snapshots(method, rest),
+        ["_plugins", "_ism", rest @ ..] => ism(method, rest),
+        ["_plugins", "_rollup", "jobs", rest @ ..] => rollups(method, rest),
+        ["_edgewit", ..] => cluster(&["cluster:monitor/main"]),
+        _ => cluster(&[UNCLASSIFIED]),
+    }
+}
+
+fn cat(rest: &[&str]) -> Access {
+    match rest {
+        ["health"] => cluster(&["cluster:monitor/health"]),
+        ["nodes"] => cluster(&[
+            "cluster:monitor/state",
+            "cluster:monitor/nodes/info",
+            "cluster:monitor/nodes/stats",
+        ]),
+        ["plugins"] => cluster(&["cluster:monitor/nodes/info"]),
+        ["templates", ..] => cluster(&[
+            "indices:admin/template/get",
+            "indices:admin/index_template/get",
+        ]),
+        ["indices" | "shards"] => index("indices:monitor/stats", "*"),
+        ["indices" | "shards", target] => index("indices:monitor/stats", target),
+        ["count"] => index("indices:data/read/search", "*"),
+        ["count", target] => index("indices:data/read/search", target),
+        ["aliases", ..] => index("indices:admin/aliases/get", "*"),
+        _ => cluster(&[UNCLASSIFIED]),
+    }
+}
+
+fn templates(method: &str, kind: &str) -> Access {
+    let action = match (method, kind) {
+        ("GET" | "HEAD", "template") => "indices:admin/template/get",
+        ("DELETE", "template") => "indices:admin/template/delete",
+        (_, "template") => "indices:admin/template/put",
+        ("GET" | "HEAD", _) => "indices:admin/index_template/get",
+        ("DELETE", _) => "indices:admin/index_template/delete",
+        _ => "indices:admin/index_template/put",
+    };
+    cluster(&[action])
+}
+
+fn snapshots(method: &str, rest: &[&str]) -> Access {
+    let action = match (rest, method) {
+        ([] | [_], "GET" | "HEAD") => "cluster:admin/repository/get",
+        ([_], "DELETE") => "cluster:admin/repository/delete",
+        ([_], _) => "cluster:admin/repository/put",
+        ([_, _], "GET" | "HEAD") => "cluster:admin/snapshot/get",
+        ([_, _], "DELETE") => "cluster:admin/snapshot/delete",
+        ([_, _], _) => "cluster:admin/snapshot/create",
+        ([_, _, "_restore"], _) => {
+            // OpenSearch's `manage_snapshots` role pairs the restore with creating and writing indices.
+            return Access::Check(Required {
+                cluster: vec!["cluster:admin/snapshot/restore"],
+                indices: vec![
+                    ("indices:admin/create", "*".to_owned()),
+                    ("indices:data/write/index", "*".to_owned()),
+                ],
+                ..Required::default()
+            });
+        }
+        _ => UNCLASSIFIED,
+    };
+    cluster(&[action])
+}
+
+fn ism(method: &str, rest: &[&str]) -> Access {
+    let action = match (rest, method) {
+        (["policies"], _) => "cluster:admin/opendistro/ism/policy/search",
+        (["policies", _], "GET" | "HEAD") => "cluster:admin/opendistro/ism/policy/get",
+        (["policies", _], "DELETE") => "cluster:admin/opendistro/ism/policy/delete",
+        (["policies", _], _) => "cluster:admin/opendistro/ism/policy/write",
+        (["add", ..], _) => "cluster:admin/opendistro/ism/managedindex/add",
+        (["remove", ..], _) => "cluster:admin/opendistro/ism/managedindex/remove",
+        (["explain", ..], _) => "cluster:admin/opendistro/ism/managedindex/explain",
+        _ => UNCLASSIFIED,
+    };
+    cluster(&[action])
+}
+
+fn rollups(method: &str, rest: &[&str]) -> Access {
+    let action = match (rest, method) {
+        ([], _) => "cluster:admin/opendistro/rollup/search",
+        ([_], "GET" | "HEAD") => "cluster:admin/opendistro/rollup/get",
+        ([_], "DELETE") => "cluster:admin/opendistro/rollup/delete",
+        ([_], _) => "cluster:admin/opendistro/rollup/index",
+        ([_, "_start"], _) => "cluster:admin/opendistro/rollup/start",
+        ([_, "_stop"], _) => "cluster:admin/opendistro/rollup/stop",
+        ([_, "_explain"], _) => "cluster:admin/opendistro/rollup/explain",
+        _ => UNCLASSIFIED,
+    };
+    cluster(&[action])
+}
+
+/// `%XX` escapes decoded; an invalid escape or invalid UTF-8 stays as it was.
+#[must_use]
+pub fn percent_decode(segment: &str) -> String {
+    let bytes = segment.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = bytes
+            .get(i + 1..i + 3)
+            .and_then(|hex| std::str::from_utf8(hex).ok())
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        match (bytes[i], hex) {
+            (b'%', Some(byte)) => {
+                out.push(byte);
+                i += 3;
+            }
+            (byte, _) => {
+                out.push(byte);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| segment.to_owned())
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,26 @@
+[package]
+name = "edgewit-security"
+description = "Users, roles, role mappings and action groups as OpenSearch's security plugin models them: authentication, privilege evaluation and the security REST API's rules, without HTTP (library)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Password hashes as OpenSearch writes them (`$2y$12$…`): pure Rust, the same on amd64 and arm64.
+bcrypt = "0.19.3"
+# `/regex/` index and action patterns, as OpenSearch's WildcardMatcher reads them. Already in the tree through tantivy.
+regex = "1.13.2"
+# SHA-256 keys for the authentication cache. Already in the tree through rustls.
+ring = "0.17.14"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+# The security plugin's YAML files (`internal_users.yml`, `roles.yml`, …): a pure-Rust YAML reader.
+serde-saphyr = "3.1.0"
+subtle = { version = "2.6", default-features = false }
+# The password strength score OpenSearch's REST API checks new passwords with (Dropbox's zxcvbn).
+zxcvbn = { version = "3.1.2", default-features = false }

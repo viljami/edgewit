@@ -2,6 +2,7 @@
 
 pub mod cluster;
 mod env;
+pub mod security;
 #[cfg(test)]
 mod tests;
 
@@ -39,6 +40,12 @@ const KEYS: &[&str] = &[
     "transport.tls.key_file",
     "transport.tls.ca_file",
     "path.repo",
+    "security.enabled",
+    "security.config_dir",
+    "security.source",
+    "security.password_min_length",
+    "security.password_strength",
+    "security.restapi_roles_enabled",
 ];
 
 /// tantivy's minimum writer memory budget.
@@ -76,6 +83,8 @@ pub struct Config {
     pub transport: cluster::Transport,
     #[serde(default)]
     pub path: Paths,
+    #[serde(default)]
+    pub security: security::Security,
 }
 
 /// `path.*`.
@@ -286,6 +295,14 @@ pub fn load(
     }
     if let Some((key, reason)) = cluster::check(&config.cluster, &config.node, &config.discovery)
         .or_else(|| config.transport.tls.check())
+        .or_else(|| {
+            security::check(
+                &config.security,
+                config.auth.enabled,
+                config.discovery.is_cluster(),
+                config.transport.tls.files().is_some(),
+            )
+        })
     {
         return Err(invalid(&table, &sources, key, reason));
     }

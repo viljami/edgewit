@@ -1,0 +1,174 @@
+//! What a set of roles allows: cluster actions, and actions on indices whose names match the roles' index patterns.
+//! Action groups are expanded here, recursively; a group that names itself, directly or not, adds nothing more.
+//! <https://docs.opensearch.org/latest/security/access-control/permissions/>
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::{
+    model::{ActionGroup, SecurityConfig},
+    pattern::{Pattern, Patterns},
+    user::User,
+};
+
+/// The prefix of the permissions for the security REST API's admin endpoints. Only a role that lists one by itself
+/// grants it: neither `*`, `cluster:*` nor an action group does, as in OpenSearch.
+pub const REST_ADMIN: &str = "restapi:admin/";
+
+/// A pattern no index name can match: index names cannot contain `"`.
+const NOTHING: &str = "\"";
+
+/// The compiled privileges of a user's roles.
+#[derive(Debug, Clone, Default)]
+pub struct Privileges {
+    cluster: Patterns,
+    rest_admin: Patterns,
+    indices: Vec<IndexGrant>,
+    roles: BTreeSet<String>,
+}
+
+/// One `index_permissions` entry: these actions on indices matching these patterns.
+#[derive(Debug, Clone)]
+struct IndexGrant {
+    indices: Patterns,
+    actions: Patterns,
+}
+
+impl Privileges {
+    /// The privileges of `roles` in `config` for `user`, whose name and attributes fill the `${…}` variables of
+    /// index patterns. Roles that do not exist add nothing.
+    #[must_use]
+    pub fn compile(config: &SecurityConfig, roles: BTreeSet<String>, user: &User) -> Self {
+        let mut cluster = Vec::new();
+        let mut rest_admin = Vec::new();
+        let mut indices = Vec::new();
+        for role in roles.iter().filter_map(|name| config.roles.get(name)) {
+            for permission in &role.cluster_permissions {
+                if permission.starts_with(REST_ADMIN) {
+                    rest_admin.push(permission.clone());
+                } else {
+                    cluster.extend(expand(&config.action_groups, permission));
+                }
+            }
+            for grant in &role.index_permissions {
+                let patterns: Vec<String> = grant
+                    .index_patterns
+                    .iter()
+                    .map(|pattern| substitute(pattern, user))
+                    .collect();
+                let actions: Vec<String> = grant
+                    .allowed_actions
+                    .iter()
+                    .flat_map(|action| expand(&config.action_groups, action))
+                    .collect();
+                indices.push(IndexGrant {
+                    indices: Patterns::new(patterns.iter().map(String::as_str)),
+                    actions: Patterns::new(actions.iter().map(String::as_str)),
+                });
+            }
+        }
+        Self {
+            cluster: Patterns::new(cluster.iter().map(String::as_str)),
+            rest_admin: Patterns::new(rest_admin.iter().map(String::as_str)),
+            indices,
+            roles,
+        }
+    }
+
+    /// The roles these privileges come from.
+    #[must_use]
+    pub fn roles(&self) -> &BTreeSet<String> {
+        &self.roles
+    }
+
+    /// Whether the cluster action `action` is allowed.
+    #[must_use]
+    pub fn allows_cluster(&self, action: &str) -> bool {
+        if action.starts_with(REST_ADMIN) {
+            self.rest_admin.matches(action)
+        } else {
+            self.cluster.matches(action)
+        }
+    }
+
+    /// Whether `action` is allowed on the index, alias or data stream `name`.
+    #[must_use]
+    pub fn allows_index(&self, action: &str, name: &str) -> bool {
+        self.indices
+            .iter()
+            .any(|grant| grant.indices.matches(name) && grant.actions.matches(action))
+    }
+
+    /// Whether `action` is allowed on every index `requested` (a pattern that matched no index) could name.
+    #[must_use]
+    pub fn allows_pattern(&self, action: &str, requested: &str) -> bool {
+        let requested = Pattern::new(requested);
+        self.indices
+            .iter()
+            .any(|grant| grant.indices.covers(&requested) && grant.actions.matches(action))
+    }
+}
+
+/// The actions and action patterns `entry` stands for: itself, or the actions of the action group it names.
+#[must_use]
+pub fn expand(groups: &BTreeMap<String, ActionGroup>, entry: &str) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::new();
+    expand_into(groups, entry, &mut seen, &mut out);
+    out
+}
+
+fn expand_into(
+    groups: &BTreeMap<String, ActionGroup>,
+    entry: &str,
+    seen: &mut BTreeSet<String>,
+    out: &mut Vec<String>,
+) {
+    match groups.get(entry) {
+        Some(group) => {
+            if seen.insert(entry.to_owned()) {
+                for action in &group.allowed_actions {
+                    expand_into(groups, action, seen, out);
+                }
+            }
+        }
+        None => out.push(entry.to_owned()),
+    }
+}
+
+/// Fills an index pattern's variables: `${user.name}` and `${user_name}`, `${user.roles}` (the backend roles, comma
+/// separated) and `${attr.internal.<name>}` (an internal user's attribute). A pattern with a variable that has no value
+/// matches nothing. A value with a wildcard (`*`, `?`) or a slash would widen the pattern, so the whole pattern
+/// then matches nothing.
+#[must_use]
+pub fn substitute(pattern: &str, user: &User) -> String {
+    if !pattern.contains("${") {
+        return pattern.to_owned();
+    }
+    let roles = user.backend_roles.join(",");
+    let mut variables = vec![
+        ("${user.name}".to_owned(), user.name.as_str()),
+        ("${user_name}".to_owned(), user.name.as_str()),
+        ("${user.roles}".to_owned(), roles.as_str()),
+    ];
+    variables.extend(
+        user.attributes
+            .iter()
+            .map(|(name, value)| (format!("${{attr.internal.{name}}}"), value.as_str())),
+    );
+    let mut out = pattern.to_owned();
+    for (variable, value) in variables {
+        if out.contains(&variable) {
+            if value.contains(['*', '?', '/']) {
+                return NOTHING.to_owned();
+            }
+            out = out.replace(&variable, value);
+        }
+    }
+    if out.contains("${") {
+        return NOTHING.to_owned();
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests;

@@ -22,6 +22,8 @@ base64 = "0.22"
 edgewit-cluster = { path = "../edgewit-cluster" }
 edgewit-core = { path = "../edgewit-core" }
 edgewit-crypto = { path = "../edgewit-crypto" }
+# Users, roles and permissions when `security.enabled` is on (ADR 0030).
+edgewit-security = { path = "../edgewit-security" }
 # Joins the fan-out of a search or a bulk over the nodes of a cluster (ADR 0022). Already in the tree through axum.
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 # Already in the tree through tantivy: the file system sizes `_nodes/stats` reports, without unsafe code.
@@ -56,6 +58,7 @@ tokio = { version = "1", features = [
     "macros",
     "net",
     "signal",
+    "sync",
     "time",
 ] }
 tokio-rustls = { version = "0.26.6", default-features = false, features = [
