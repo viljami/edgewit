@@ -5,7 +5,8 @@
 //! its cgroup) and the data directory's size. It replaces this architecture's rows in the CSV and prints the idle RSS
 //! after the last commit.
 //!
-//! `edgewit-bench compare --data PATH ...` loads OpenSearch Benchmark's `http_logs` corpus into Edgewit and OpenSearch
+//! `edgewit-bench compare --data PATH ...` loads OpenSearch Benchmark's `http_logs` corpus into Edgewit, OpenSearch
+//! and Quickwit
 //! and compares ingest, search latency, memory and disk (`compare`, `docs/benchmarks.md`).
 //!
 //! `edgewit-bench layout [--url URL] ...` compares range searches on one large index against one index per month
@@ -21,8 +22,10 @@ mod container;
 mod dataset;
 mod layout;
 mod load;
+mod quickwit;
 mod readings;
 mod report;
+mod target;
 mod workload;
 
 use std::{env, error::Error, fs, process::ExitCode, time::Duration};
@@ -81,8 +84,8 @@ fn main() -> ExitCode {
             }),
         _ => Err("usage: edgewit-bench run [--image IMAGE] [--docs N] [--step N] [--csv PATH] | chart PATH | \
                   compare --data PATH [--docs N] [--bulk N] [--clients N] [--warmup N] [--iterations N] \
-                  [--edgewit URL|none] [--opensearch URL|none] [--edgewit-container NAME] \
-                  [--opensearch-container NAME] [--skip-ingest true] [--load 1,4,16] \
+                  [--edgewit URL|none] [--opensearch URL|none] [--quickwit URL|none] [--edgewit-container NAME] \
+                  [--opensearch-container NAME] [--quickwit-container NAME] [--skip-ingest true] [--load 1,4,16] \
                   [--load-seconds N] [--out PATH] | layout [--url URL] [--sensors N] [--days N] \
                   [--interval-secs N] [--bulk N] [--warmup N] [--iterations N] [--skip-ingest true] [--out PATH]"
             .into()),

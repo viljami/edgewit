@@ -101,6 +101,37 @@ fn keyword_term(ctx: &Context<'_>, path: &str, text: &str) -> Term {
     term
 }
 
+/// The `_fields` term of a whole number at `path`. tantivy indexes every number of a JSON field in its inverted
+/// index, an integral float as the same `i64` term, so a term's postings hold exactly the documents with a value
+/// equal to `n`, as the column test `AnyOf` finds them.
+fn number_term(ctx: &Context<'_>, path: &str, n: i64) -> Term {
+    let mut term = Term::from_field_json_path(ctx.schema.fields, path, true);
+    term.append_type_and_fast_value(n);
+    term
+}
+
+/// Documents with a number equal to one of `wanted`: through the postings of their terms when all are whole numbers,
+/// which a conjunction can lead with and skip through; otherwise by testing the column.
+fn numbers_equal(ctx: &Context<'_>, path: &str, wanted: Vec<Num>, boost: f32) -> Compiled {
+    let whole: Option<Vec<Term>> = wanted
+        .iter()
+        .map(|n| match n {
+            Num::Int(n) => Some(number_term(ctx, path, *n)),
+            Num::Float(_) => None,
+        })
+        .collect();
+    match whole.as_deref() {
+        Some([term]) => constant(
+            Box::new(TermQuery::new(term.clone(), IndexRecordOption::Basic)),
+            boost,
+        ),
+        Some(terms) if !terms.is_empty() => {
+            constant(Box::new(TermSetQuery::new(terms.to_vec())), boost)
+        }
+        _ => column(path, Test::AnyOf(wanted), boost),
+    }
+}
+
 /// OpenSearch's error for a query value its field cannot hold.
 pub(super) fn shard_error(ctx: &Context<'_>, reason: String) -> IndexError {
     IndexError {
@@ -209,7 +240,7 @@ pub(super) fn term(
             )
         }
         FieldType::Object(_) => Box::new(EmptyQuery),
-        _ => column(path, Test::AnyOf(vec![number(ctx, field, value)?]), boost),
+        _ => numbers_equal(ctx, path, vec![number(ctx, field, value)?], boost),
     })
 }
 
@@ -270,7 +301,7 @@ fn terms(
                 .iter()
                 .map(|value| number(ctx, field, value))
                 .collect::<Result<Vec<_>, _>>()?;
-            column(path, Test::AnyOf(wanted), boost)
+            numbers_equal(ctx, path, wanted, boost)
         }
     })
 }

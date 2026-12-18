@@ -2,7 +2,7 @@
 //! clause's score plus `tie_breaker` times the others', summed in `f64` and rounded to `f32` as Lucene does.
 
 use tantivy::{
-    DocId, DocSet, Score, SegmentReader,
+    DocId, DocSet, Score, SegmentReader, TERMINATED,
     query::{EnableScoring, Explanation, Query, Scorer, Weight},
 };
 
@@ -91,6 +91,40 @@ fn combine(max: Score, others: f64, tie_breaker: f64) -> Score {
 impl Weight for DisMaxWeight {
     fn scorer(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Box<dyn Scorer>> {
         Ok(Box::new(self.score_segment(reader, boost)?))
+    }
+
+    /// When only one clause matches anything in the segment, as when `multi_match` names a keyword field the text
+    /// never equals, a document's score is that clause's alone (`max + 0 * tie_breaker`), so the clause skips what
+    /// cannot beat `threshold` itself instead of every match being scored and merged.
+    fn for_each_pruning(
+        &self,
+        threshold: Score,
+        reader: &SegmentReader,
+        callback: &mut dyn FnMut(DocId, Score) -> Score,
+    ) -> tantivy::Result<()> {
+        let mut live = Vec::with_capacity(self.weights.len());
+        for weight in &self.weights {
+            if weight.scorer(reader, 1.0)?.doc() != TERMINATED {
+                live.push(weight);
+            }
+        }
+        if let [only] = live.as_slice() {
+            return only.for_each_pruning(threshold, reader, callback);
+        }
+        if live.is_empty() {
+            return Ok(());
+        }
+        let mut scorer = self.score_segment(reader, 1.0)?;
+        let mut threshold = threshold;
+        let mut doc = scorer.doc();
+        while doc != TERMINATED {
+            let score = scorer.score();
+            if score > threshold {
+                threshold = callback(doc, score);
+            }
+            doc = scorer.advance();
+        }
+        Ok(())
     }
 
     fn explain(&self, reader: &SegmentReader, doc: DocId) -> tantivy::Result<Explanation> {
