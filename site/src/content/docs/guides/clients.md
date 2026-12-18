@@ -30,11 +30,38 @@ Anything that talks to OpenSearch over its REST API can talk to Edgewit, as long
 | `opensearch-py` 3.2 | Works unchanged | [Search from Python](../../blog/example-python-client/) |
 | Vector 0.64 (`elasticsearch` sink) | Works | [Ship logs with Vector](../../blog/example-vector-logs/) |
 | Grafana 13.4 with the OpenSearch data source 2.34 | Dashboards, Explore and alerting; Lucene queries (not PPL) | [Grafana](#grafana) |
+| OpenSearch Dashboards 3.10 | Discover, visualizations, TSVB, Timeline, dashboards and saved objects; without the security, SQL and PPL plugins | [OpenSearch Dashboards](#opensearch-dashboards) |
 
 Edgewit refuses query parameters it does not implement, so a tool that always sends an extra parameter fails until
-Edgewit accepts it. Other tools (Fluent Bit, Logstash, Data Prepper, OpenSearch Dashboards) should work
+Edgewit accepts it. Other tools (Fluent Bit, Logstash, Data Prepper) should work
 for the APIs above but are not tested yet. If you try one, please
 [tell us how it went](https://github.com/viljami/edgewit/discussions).
+
+## OpenSearch Dashboards
+
+Run [OpenSearch Dashboards](https://docs.opensearch.org/3.10/dashboards/) 3.10 with its security plugin off and
+point it at Edgewit:
+
+```bash
+docker run -d --name dashboards -p 5601:5601 \
+  -e OPENSEARCH_HOSTS='["http://<host>:9200"]' \
+  -e DISABLE_SECURITY_DASHBOARDS_PLUGIN=true \
+  opensearchproject/opensearch-dashboards:3.10.0
+```
+
+On its first start Dashboards creates its saved-objects index (`.kibana_1`, with the alias `.kibana`) in Edgewit
+and migrates it; after that it opens at `http://<host>:5601`. Create an index pattern under **Dashboards
+Management**, with your date field as its time field, and Discover lists, filters and highlights your documents.
+Visualizations (area, bar, line, pie, metric, gauge, table, tag cloud and the others built on aggregations), TSVB,
+Timeline and dashboards work, and every saved object lives in Edgewit.
+
+Edgewit stores a `nested` field as an object, so Dashboards' `nested` queries on saved-object references run on
+the whole object list; for saved objects the result is the same. Discover's **Query Workbench** (SQL and PPL),
+alerting, anomaly detection and the other plugins need their OpenSearch plugins, which Edgewit does not have.
+
+A test in Edgewit's CI starts this Dashboards in Docker, waits until it is green, saves and loads index patterns,
+visualizations and a dashboard, and runs Discover's search, a visualization's aggregation and a Timeline expression
+through it.
 
 ## Grafana
 

@@ -90,7 +90,8 @@ Bucket: `terms`, `histogram`, `date_histogram` (with `fixed_interval`, `calendar
 hold sub-aggregations.
 
 That is everything [Grafana's OpenSearch data source](../../guides/clients/#grafana) sends for dashboards, Explore
-and alerting.
+and alerting, and everything [OpenSearch Dashboards](../../guides/clients/#opensearch-dashboards) sends for
+Discover, visualizations, TSVB, Timeline and dashboards.
 
 ## Exact counts
 
@@ -116,7 +117,11 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Area | OpenSearch | Edgewit |
 |---|---|---|
 | Default `dynamic` mapping | `true` | `strict`: unmapped fields are rejected. `false` keeps them in `_source` unindexed. `GET /{index}/_mapping` always shows `dynamic` |
-| `dynamic: true` | maps new fields; `numeric_detection`, `dynamic_date_formats` and dynamic templates tune it | maps new fields with the same default types, on one node and in a cluster; a string's `keyword` subfield has no `ignore_above: 256`; no numeric detection, custom date formats, dynamic templates or `dynamic` on objects |
+| `dynamic: true` | maps new fields; `numeric_detection`, `dynamic_date_formats` and dynamic templates tune it | maps new fields with the same default types, on one node and in a cluster; a string's `keyword` subfield has no `ignore_above: 256`; no numeric detection, custom date formats or dynamic templates |
+| `nested` fields | each object a hidden document; `nested` queries match within one object | stored as an object; a `nested` query runs on the whole document, so its clauses may match different objects |
+| `index: false`, `doc_values: false`, `ignore_above` | the field is not searchable, has no doc values, or skips long values | kept and shown as given, but the field is indexed and searchable as usual |
+| Highlighting | the `unified` highlighter cuts fragments at sentences | marks the same whole words in `_source` values, cuts fragments at word boundaries; a value shorter than `fragment_size` is one fragment, as in OpenSearch |
+| `script_fields` | Painless | only an empty `script_fields` is accepted |
 | Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned, written synchronously and searched like primaries (round robin, no adaptive replica selection); `_primary_term` in write answers is 1 |
 | Shard balance | rebalanced when nodes join, by count, size, disk and awareness | rebalanced when nodes join, by copy count only, one move at a time |
 | Transport | OpenSearch's binary protocol on 9300 | HTTP on 9300, mutual TLS with `transport.tls.*`; nodes talk only to Edgewit nodes |
@@ -140,11 +145,11 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 ## Not supported yet
 
 Refused with a 400: regular expressions and fuzzy terms in `query_string`, `fuzziness`, custom and language analyzers, `multi_match` types `cross_fields`,
-`phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix` and `wildcard`, highlighting, suggesters, scroll and
+`phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix` and `wildcard`, suggesters, scroll and
 point in time, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
 `_update_by_query` too), PPL, remote reindex, ingest pipelines, component
 templates, data streams, snapshot repositories other than `fs`, the snapshot `_status`, `_clone`, `_verify` and
-`_cleanup` APIs, and the `ip`, `nested` and `geo_point` types. See the [roadmap](../../project/roadmap/).
+`_cleanup` APIs, and the `ip` and `geo_point` types. See the [roadmap](../../project/roadmap/).
 
 OpenSearch's security plugin is not implemented either: there are no users, roles, role mappings, action groups,
 tenants, API keys, document- or field-level security, field masking or audit logs, and the

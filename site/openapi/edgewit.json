@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "2.6.0"
+    "version": "2.7.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -104,6 +104,19 @@
       }
     },
     "/_aliases": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "get_aliases",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Every index and its aliases."
+          }
+        },
+        "summary": "Handles `GET /_aliases`: every index with its aliases, as `GET /_alias` shows them."
+      },
       "post": {
         "description": "# Errors\n\n400 for a refused body or a bad alias name, 404 for a missing index or a remove that finds nothing, 500 for two\nwrite indices.",
         "operationId": "update",
@@ -294,6 +307,18 @@
         "summary": "Handles `GET /_cat/nodes`: this node, or every live member of its cluster."
       }
     },
+    "/_cat/plugins": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, a bad `format`, `v`, `h` or `?pretty`.",
+        "operationId": "plugins",
+        "responses": {
+          "200": {
+            "description": "The installed plugins: none."
+          }
+        },
+        "summary": "Handles `GET /_cat/plugins`."
+      }
+    },
     "/_cat/shards": {
       "get": {
         "description": "# Errors\n\nAs [`health`].",
@@ -327,6 +352,41 @@
           }
         },
         "summary": "Handles `GET /_cat/shards/{index}`: the shard copies of the indices an expression resolves to."
+      }
+    },
+    "/_cat/templates": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, a bad `format`, `v`, `h` or `?pretty`.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "Every index template, one row each."
+          }
+        },
+        "summary": "Handles `GET /_cat/templates`: every index template."
+      }
+    },
+    "/_cat/templates/{name}": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`].",
+        "operationId": "some",
+        "parameters": [
+          {
+            "description": "A template name or `*` pattern.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The matching templates, one row each."
+          }
+        },
+        "summary": "Handles `GET /_cat/templates/{name}`: the templates a name or `*` pattern matches; none is an empty list."
       }
     },
     "/_cluster/health": {
@@ -636,6 +696,21 @@
           }
         },
         "summary": "Handles `PUT /_index_template/{name}`: creates or replaces the template; with `?create=true` only creates."
+      }
+    },
+    "/_mapping": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or a non-boolean `?pretty`.",
+        "operationId": "get_all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Each index's mappings."
+          }
+        },
+        "summary": "Handles `GET /_mapping`: every index's mappings."
       }
     },
     "/_mget": {
@@ -1319,6 +1394,32 @@
         "summary": "Handles `POST /_reindex`. A missing `dest` index is created first, with its matching template and the source's\nmappings; in a cluster the coordinating node has created it already."
       }
     },
+    "/_resolve/index/{name}": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter. A name that is neither an index nor an alias is left out, as OpenSearch\ndoes, and `_all` is a name like any other.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "A comma list of index or alias names and `*` wildcards.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`indices`, `aliases` and `data_streams` the names match."
+          }
+        },
+        "summary": "Handles `GET /_resolve/index/{name}`."
+      }
+    },
     "/_snapshot": {
       "get": {
         "description": "# Errors\n\n400 for a bad parameter.",
@@ -1604,6 +1705,21 @@
           }
         },
         "summary": "Handles `GET /_stats/{metric}`: the metrics named, of every index."
+      }
+    },
+    "/_template": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "legacy",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "An empty object: no legacy templates."
+          }
+        },
+        "summary": "Handles `GET /_template`: the legacy templates. Edgewit keeps only composable ones (`_index_template`), so there\nare none, as on an OpenSearch cluster that never had one."
       }
     },
     "/{alias}/_rollover": {
