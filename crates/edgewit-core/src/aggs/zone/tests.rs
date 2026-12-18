@@ -14,7 +14,7 @@ const SUMMER: i64 = 1_784_073_600_000;
 #[case::compact("-0530", Some(Zone::Fixed(-(5 * HOUR + 30 * 60_000))))]
 #[case::hours("+3", Some(Zone::Fixed(3 * HOUR)))]
 #[case::prefixed("UTC+01:00", Some(Zone::Fixed(HOUR)))]
-#[case::named("Europe/Helsinki", Some(Zone::Named(chrono_tz::Europe::Helsinki)))]
+#[case::named("Europe/Helsinki", Some(Zone::Named(jiff::tz::db().get("Europe/Helsinki").unwrap())))]
 #[case::unknown("Mars/Olympus", None)]
 #[case::too_far("+19:00", None)]
 fn parses_zone_ids(#[case] id: &str, #[case] expected: Option<Zone>) {
