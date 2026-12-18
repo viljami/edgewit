@@ -1,5 +1,6 @@
 ---
-// Every search of the latest run, grouped, and how the same search compared with OpenSearch in the first run. Each
+// Every search of the latest run, grouped, with Quickwit's time beside it, and how the same search compared with
+// OpenSearch in the first run. Each
 // ratio compares the two servers within one run: machines differ between runs, so raw times across runs do not.
 import { GROUPS, groupRows, SEARCH_KIND, ms, versus } from './bench';
 ---
@@ -11,6 +12,7 @@ import { GROUPS, groupRows, SEARCH_KIND, ms, versus } from './bench';
 				<th>search</th>
 				<th class="num">Edgewit p50 ms</th>
 				<th class="num">OpenSearch p50 ms</th>
+				<th class="num">Quickwit p50 ms</th>
 				<th class="num">Edgewit vs OpenSearch</th>
 				<th class="num">at first run</th>
 			</tr>
@@ -19,7 +21,7 @@ import { GROUPS, groupRows, SEARCH_KIND, ms, versus } from './bench';
 			GROUPS.map((group) => (
 				<tbody>
 					<tr>
-						<th colspan="5">{group.name}</th>
+						<th colspan="6">{group.name}</th>
 					</tr>
 					{groupRows(group).map((row) => (
 						<tr>
@@ -29,6 +31,7 @@ import { GROUPS, groupRows, SEARCH_KIND, ms, versus } from './bench';
 							</td>
 							<td class="num">{ms(row.edgewit_p50)}</td>
 							<td class="num">{ms(row.opensearch_p50)}</td>
+							<td class="num">{ms(row.quickwit_p50)}</td>
 							<td class={`num ${row.ratio >= 1.1 ? 'faster' : row.ratio <= 1 / 1.1 ? 'slower' : ''}`}>
 								{versus(row.ratio)}
 							</td>
