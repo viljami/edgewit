@@ -2,7 +2,7 @@
 
 use rstest::rstest;
 
-use super::validate;
+use super::{is_plain_dir, validate};
 use crate::error::ErrorKind;
 
 const CHARS: &str = r#"must not contain the following characters [ , ", *, \, <, |, ,, >, /, ?]"#;
@@ -55,4 +55,18 @@ fn too_long_counts_bytes(#[case] name: &str) {
 #[case::dot_prefix(".hidden")]
 fn accepted(#[case] name: &str) {
     assert_eq!(validate(name), Ok(()));
+}
+
+#[rstest]
+#[case::uuid("AaKI6jHoRxXIeHa6LVK7", true)]
+#[case::index("logs-2026.12", true)]
+#[case::empty("", false)]
+#[case::dot(".", false)]
+#[case::parent("..", false)]
+#[case::absolute("/", false)]
+#[case::climbs("../../etc", false)]
+#[case::nested("a/b", false)]
+#[case::backslash("a\\b", false)]
+fn only_plain_directory_names_pass(#[case] name: &str, #[case] plain: bool) {
+    assert_eq!(is_plain_dir(name), plain);
 }
