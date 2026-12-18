@@ -1,0 +1,97 @@
+---
+title: Streaming data in
+description: The _bulk contract for producers that stream data into Edgewit, with every message arriving once.
+---
+
+Edgewit takes data through OpenSearch's [`_bulk`](https://docs.opensearch.org/latest/api-reference/document-apis/bulk/)
+API. This page is the contract for anything that streams into it: how big a request should be, what an answer means,
+when to retry, and how to make a retry harmless. An example sidecar in the repository follows it, for
+[NATS JetStream](https://docs.nats.io/nats-concepts/jetstream) and [Apache Iggy](https://iggy.apache.org/).
+
+## The `_bulk` contract
+
+### An acknowledged item is durable
+
+A per-item success (`status` 200 or 201) means the operation is in Edgewit's write-ahead log and the log is fsync'd.
+It survives `kill -9` and power loss (see [Durability](../../reference/durability/)). Acknowledge your source, commit
+your offset or delete your local buffer only for items that answered a success, never for a request that merely
+returned 200: `_bulk` answers 200 when some of its items failed, with `"errors": true`.
+
+### Make every retry harmless: `create` with a stable `_id`
+
+Give each document an `_id` that comes from the data's own position or key, such as a stream name and sequence
+number, and send it as a `create` action:
+
+```json
+{"create": {"_index": "logs", "_id": "EVENTS:1042"}}
+{"service": "api", "latency": 12}
+```
+
+Sending the same `create` again answers a per-item 409 `version_conflict_engine_exception` and changes nothing.
+Treat that 409 as success: the document is already there. With that rule, any request can be sent again after a
+timeout, a dropped connection or a crash, and each document is still written once, with `_version` 1. An `index`
+action with a stable `_id` is idempotent too, but a replay overwrites whatever another writer changed since.
+
+Positions restart when a stream or topic is deleted and created again. Write a recreated stream into a new index,
+or its new messages are taken for duplicates of the old documents.
+
+### Batch size
+
+Send at most **1000 operations and 4 MiB of documents** per request. Edgewit writes a `_bulk` body in batches of
+that size, with one write-ahead-log append and one fsync per index and batch, so a request within one batch is
+written in one step. Larger requests work, but if one fails after its first batch, the batches before the failure
+stay written (where OpenSearch would refuse all of it). With stable `_id`s and `create`, sending the whole request
+again is still safe. The body may not exceed `limits.max_body_bytes` (100 MB by default).
+
+Leave `refresh` unset: documents become searchable within the index's `refresh_interval` (1 s by default), and
+`?refresh=true` on every request costs a refresh per request.
+
+### Ordering
+
+Items of one request are applied in order. Requests sent at the same time are not ordered against each other. To
+keep the order of a stream, send one request at a time per stream or partition, and acknowledge in order.
+
+### What each answer means
+
+| Answer | Meaning | What to do |
+|---|---|---|
+| Item 200 or 201 | Written and durable | Acknowledge |
+| Item 409 `version_conflict_engine_exception` on a `create` | Written before | Acknowledge |
+| Item 404 `index_not_found_exception` | The index does not exist; Edgewit never creates one on a write | Retry later; create the index (or an [index definition file](../index-definitions/)) |
+| Item 429 or 5xx | Not written this time | Retry later |
+| Any other item 4xx, such as `strict_dynamic_mapping_exception` or `mapper_parsing_exception` | The document itself is wrong | Do not retry; log it, or route it to a dead-letter store |
+| Request 400 or 413 | The request was refused as a whole: a line that is not JSON, or a body over the limit | Split the request to find the document at fault |
+| Request 401 or 403 | Missing or wrong token | Fix the token; the data stays valid |
+| Request 503 | Edgewit is recovering after a restart | Retry later |
+| No answer: connection refused or reset, timeout | Unknown; some batches may be written | Retry the same request |
+
+Retry with exponential backoff, and keep retrying: while you wait, your broker or buffer holds the data.
+
+### Backpressure
+
+Edgewit reads a `_bulk` body as it arrives and reads the next part only after the previous batch is written, so a
+busy Edgewit slows the sender down through TCP flow control. It does not answer 429 today. Waiting for each answer
+before sending the next request is all the flow control a producer needs.
+
+## An example: the sidecar
+
+The repository holds an example that follows this contract:
+[`crates/edgewit-sidecar`](https://github.com/viljami/edgewit/tree/main/crates/edgewit-sidecar). It is **not part of
+Edgewit**: it is not in the Edgewit image, CI does not build or test it, and it is no supported interface. It shows
+what the contract makes possible, and is a starting point if you build your own.
+
+`edgewit-sidecar nats` reads a NATS JetStream stream through a durable pull consumer; `edgewit-sidecar iggy` reads
+every partition of an Apache Iggy topic. Each message, a JSON object, becomes a `create` with an `_id` from its place
+in the broker (`<stream>:<sequence>`, or `<stream>:<topic>:<partition>:<offset>`), and is acknowledged to its broker
+only after Edgewit acknowledged its document. A message delivered again answers 409 and is acknowledged; one Edgewit
+rejects is logged and acknowledged, so it never blocks the stream. Its own tests stream three thousand messages
+through it against real NATS and Iggy servers, `kill -9` the sidecar and then Edgewit in the middle, and check that
+every message is exactly one document, written once.
+
+```sh
+cargo build --release --manifest-path crates/edgewit-sidecar/Cargo.toml
+crates/edgewit-sidecar/target/release/edgewit-sidecar --help
+```
+
+Its [README](https://github.com/viljami/edgewit/tree/main/crates/edgewit-sidecar) and
+[ADR 0030](https://github.com/viljami/edgewit/blob/main/docs/adr/0030-sidecar-ingestion.md) have the details.

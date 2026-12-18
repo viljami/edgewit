@@ -34,6 +34,10 @@ order of the later items.
 - **A faster allocator:** mimalloc replaced the C library's allocator, nearly doubling `_bulk` throughput with less
   memory, and runs unchanged on 4K, 16K (Raspberry Pi 5) and 64K-page kernels. See
   [Allocators and Edgewit](../../blog/allocators-and-edgewit/).
+- **A `_bulk` contract for streaming producers:** batch sizes, ordering, retries, stable `_id`s that make a retry
+  harmless, and how per-item errors and backpressure come back. See [Streaming data in](../../guides/ingestion/).
+  An example sidecar for [NATS JetStream](https://docs.nats.io/nats-concepts/jetstream) and
+  [Apache Iggy](https://iggy.apache.org/) follows it in the repository; it is not shipped with Edgewit.
 - Nine rounds of performance work, among them columnar aggregations, block-max skipping for BM25, block min/max for
   sorts and histograms, and faster phrases and wildcards. Edgewit now serves more requests per second than OpenSearch
   in our benchmark. See the [release post](../../blog/introducing-edgewit/).
@@ -44,11 +48,6 @@ order of the later items.
   OpenSearch's: the slowest searches hold up the rest.
 - **Leading wildcards.** The search where Edgewit is furthest behind. The remaining ideas, such as a reversed or n-gram
   term index, are in [Phrase and wildcard searches](../../blog/phrase-and-wildcard-next/).
-- **Streams in through sidecars.** `_bulk` becomes a documented ingestion contract for producers: batch sizes,
-  ordering, retries, stable `_id`s so a retry is harmless, and how per-item errors and backpressure come back. Two
-  first-party sidecars follow it: one for [NATS JetStream](https://docs.nats.io/nats-concepts/jetstream) and one for
-  [Apache Iggy](https://iggy.apache.org/). Each acknowledges a message only after Edgewit acknowledged its document,
-  so every message arrives once, also across restarts.
 - **A test-strength audit.** A review of every test for softness: assertions weakened to pass, a `contains` where
   the whole answer is known, snapshots that hide the value they should assert, skipped cases, and expectations
   recorded from Edgewit where they should come from OpenSearch. Each test should test exactly what it claims, and
