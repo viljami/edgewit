@@ -2,9 +2,12 @@
 resolver = "3"
 # A glob, so the builder and the test writer can add a crate without touching this file.
 members = ["crates/*"]
+# The ingestion sidecar is an example, disabled: not built, tested or shipped with Edgewit (ADR 0030,
+# crates/edgewit-sidecar/README.md). Remove it from this list to build it with the workspace again.
+exclude = ["crates/edgewit-sidecar"]
 
 [workspace.package]
-version = "2.8.0"
+version = "2.8.1"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/viljami/edgewit"
