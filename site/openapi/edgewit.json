@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "2.5.0"
+    "version": "2.6.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -450,6 +450,56 @@
           }
         },
         "summary": "Handles `GET /_edgewit/openapi.json`."
+      }
+    },
+    "/_field_caps": {
+      "get": {
+        "description": "# Errors\n\nAs [`get`].",
+        "operationId": "get_all",
+        "parameters": [
+          {
+            "description": "A comma list of field names or `*` wildcards.",
+            "in": "query",
+            "name": "fields",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Each matching field's capabilities, by type."
+          }
+        },
+        "summary": "Handles `GET /_field_caps`: the matching fields of every index."
+      },
+      "post": {
+        "description": "# Errors\n\nAs [`get`].",
+        "operationId": "post_all",
+        "parameters": [
+          {
+            "description": "A comma list of field names or `*` wildcards.",
+            "in": "query",
+            "name": "fields",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Each matching field's capabilities, by type."
+          }
+        },
+        "summary": "Handles `POST /_field_caps`, as `GET`."
       }
     },
     "/_index_template": {
@@ -2310,6 +2360,74 @@
         "summary": "Handles `PUT /{index}/_doc/{id}`."
       }
     },
+    "/{index}/_field_caps": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, a missing `fields`, a non-boolean flag or a request body (Edgewit has no\n`index_filter`); a 404 when a concrete name does not exist, unless `ignore_unavailable`.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "A comma list of index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A comma list of field names or `*` wildcards.",
+            "in": "query",
+            "name": "fields",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Each matching field's capabilities, by type."
+          }
+        },
+        "summary": "Handles `GET /{index}/_field_caps`: the fields whose full dotted names match `fields`, in the resolved indices.\nA field of more than one type lists the indices of each; with `include_unmapped`, the indices without it are\nlisted under `unmapped`. Metadata fields such as `_id` match like any other."
+      },
+      "post": {
+        "description": "# Errors\n\nAs [`get`].",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "A comma list of index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A comma list of field names or `*` wildcards.",
+            "in": "query",
+            "name": "fields",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Each matching field's capabilities, by type."
+          }
+        },
+        "summary": "Handles `POST /{index}/_field_caps`, as `GET`."
+      }
+    },
     "/{index}/_mapping": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter or a non-boolean `?pretty`; a 404 when a concrete name does not exist.",
@@ -2550,7 +2668,7 @@
     },
     "/{index}/_settings": {
       "get": {
-        "description": "# Errors\n\nA 400 for an unrecognized parameter or a non-boolean `?pretty`; a 404 when a concrete name does not exist.",
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or a non-boolean `flat_settings` or `?pretty`; a 404 when a concrete name\ndoes not exist.",
         "operationId": "get",
         "parameters": [
           {
@@ -2602,6 +2720,41 @@
           }
         },
         "summary": "Handles `PUT /{index}/_settings`: applies the body to every resolved index in one catalog commit, and answers\nonly after it. A refused body or setting changes nothing. A new `refresh_interval` applies from the next\nscheduler tick, a new `data.retention` from the next sweep."
+      }
+    },
+    "/{index}/_settings/{name}": {
+      "get": {
+        "description": "# Errors\n\nAs `GET /{index}/_settings`.",
+        "operationId": "get_named",
+        "parameters": [
+          {
+            "description": "A comma list of index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A comma list of setting names or `*` wildcards.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Each index's matching settings."
+          }
+        },
+        "summary": "Handles `GET /{index}/_settings/{name}`: the settings whose full dotted names match `name`, a comma list of\nnames or `*` wildcards. An index with none of them is left out."
       }
     },
     "/{index}/_stats": {

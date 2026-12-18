@@ -26,6 +26,8 @@ order of the later items.
 - `_reindex`, `_update_by_query`, and snapshots and restore to a file system repository.
 - `query_string` and `?q=` searches, and `dynamic: true` mappings. See
   [Search like a shell, map like OpenSearch](../../blog/query-string-and-dynamic-mappings/).
+- **Grafana:** its OpenSearch data source works end to end, for dashboards, Explore and alerting, and CI tests it
+  against a real Grafana. See [Grafana dashboards on Edgewit](../../blog/grafana-on-edgewit/).
 - Nine rounds of performance work, among them columnar aggregations, block-max skipping for BM25, block min/max for
   sorts and histograms, and faster phrases and wildcards. Edgewit now serves more requests per second than OpenSearch
   in our benchmark. See the [release post](../../blog/introducing-edgewit/).
@@ -39,7 +41,6 @@ order of the later items.
 - **Streams in through sidecars.** `_bulk` becomes the documented ingestion contract for sidecars: commit the stream
   offset only after `_bulk` returns, use a stable `_id` so retries are harmless. A first-party sidecar for
   [Apache Iggy](https://iggy.apache.org/) is the first planned connector.
-- **Grafana.** Grafana's OpenSearch data source working end to end: dashboards, Explore and alerting.
 - **OpenSearch Dashboards.** First Dashboards starting on Edgewit with its saved objects, then Discover, then
   visualizations and dashboards.
 - **Benchmarks against Quickwit and OpenSearch.** The same data, ingest and queries, comparing memory, image size,

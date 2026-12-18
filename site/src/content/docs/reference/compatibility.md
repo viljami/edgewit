@@ -24,7 +24,8 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases` | `_cat` APIs, as text or `?format=json`, with `v` and `h` |
 | `PUT`, `GET`, `HEAD`, `DELETE /{index}` | Create, get, check and delete indices |
 | `PUT`, `GET /{index}/_mapping` | Add fields; get mappings |
-| `PUT`, `GET /{index}/_settings` | Get and change index settings |
+| `PUT`, `GET /{index}/_settings`, `GET /{index}/_settings/{name}` | Get and change index settings, with `flat_settings` |
+| `GET`, `POST [/{index}]/_field_caps` | Field capabilities: type, `searchable` and `aggregatable` per field, with `fields` patterns, `include_unmapped` and `ignore_unavailable` |
 | `GET /_stats`, `GET /{index}/_stats[/{metric}]` | Index statistics |
 | `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases, filtered aliases and write indices |
 | `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_index_template/{name}` | Composable index templates |
@@ -78,13 +79,18 @@ formats `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `
 - **Query string:** `query_string` and the `q` URL parameter, in Lucene's syntax: `field:value`, `"phrases"~2`,
   `(groups)`, `AND`/`OR`/`NOT`, `+`/`-`, `[1 TO 5]`, `>=10`, `_exists_:field`, `fox*`, `^boosts`.
 - **Paging and sorting:** `from`/`size`, `sort` by field, `_doc` or `_score`, `search_after`, `_source` filtering,
-  `track_total_hits` and `collapse` with `inner_hits`.
+  `fields` and `docvalue_fields` (with a date `format`), `track_total_hits` and `collapse` with `inner_hits`.
 
 ## Aggregations
 
-Bucket: `terms`, `histogram`, `date_histogram`, `range`. Metric: `avg`, `min`, `max`, `sum`, `stats`,
-`value_count`, `percentiles`, `cardinality` (with `precision_threshold`), `top_hits`. Buckets can hold
-sub-aggregations.
+Bucket: `terms`, `histogram`, `date_histogram` (with `fixed_interval`, `calendar_interval` or the older
+`interval`), `range`, `filters`. Metric: `avg`, `min`, `max`, `sum`, `stats`, `extended_stats`, `value_count`,
+`percentiles`, `cardinality` (with `precision_threshold`), `top_hits`. Pipeline: `derivative` (with `unit`),
+`cumulative_sum`, `moving_avg` (`simple`, `linear` and `ewma` models), `moving_fn` and `bucket_script`. Buckets can
+hold sub-aggregations.
+
+That is everything [Grafana's OpenSearch data source](../../guides/clients/#grafana) sends for dashboards, Explore
+and alerting.
 
 ## Exact counts
 
@@ -126,12 +132,17 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Filtered `_source` | keys in document order | keys sorted |
 | `query_string` | Lucene's classic syntax, regular expressions and fuzzy terms included | the same syntax without `/regex/` and `term~` (400); the same documents match, scores can differ where Lucene rewrites a query differently |
 | `_cat` text tables | numbers right-aligned | every column left-aligned; JVM gauges in `_cat/nodes` are `-` |
+| Scripts in `moving_fn` and `bucket_script` | Painless | arithmetic only: numbers, `params.name`, `+ - * / %`, parentheses and `MovingFunctions` on `values`, every number a double; anything else is a 400 |
+| `filters` aggregation | one pass over the documents | one search per bucket, so a few filters are cheap and hundreds are slow; in a cluster, all searched shards must be on one node |
+| `fields` | shows unmapped fields with `include_unmapped`; `format` on numbers | mapped fields only; a `format` on a field that is not a date is a 400 |
+| `_field_caps` | `index_filter` in the body | no `index_filter` (a body is a 400) |
 
 ## Not supported yet
 
 Refused with a 400: regular expressions and fuzzy terms in `query_string`, `fuzziness`, custom and language analyzers, `multi_match` types `cross_fields`,
 `phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix` and `wildcard`, highlighting, suggesters, scroll and
-point in time, scripts (also in `_reindex` and `_update_by_query`), remote reindex, ingest pipelines, component
+point in time, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
+`_update_by_query` too), PPL, remote reindex, ingest pipelines, component
 templates, data streams, snapshot repositories other than `fs`, the snapshot `_status`, `_clone`, `_verify` and
 `_cleanup` APIs, and the `ip`, `nested` and `geo_point` types. See the [roadmap](../../project/roadmap/).
 
