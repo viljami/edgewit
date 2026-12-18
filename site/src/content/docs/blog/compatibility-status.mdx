@@ -7,6 +7,15 @@ tags: [compatibility, release]
 excerpt: Indices can now have several shards, routed exactly as OpenSearch routes them, and Edgewit answers the cluster and node APIs that tools and deployment files expect. Here is the whole picture of what is compatible, what differs on purpose, and what is still missing.
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Out of date: kept as a record">
+This was the status on 16 December 2026, and much of "What is still missing" has landed since: clustering across
+nodes, `query_string` and `simple_query_string`, `match_phrase_prefix`, highlighting, `nested` mappings (stored as
+objects), `dynamic: true`, `_reindex`, `_update_by_query` and snapshots. The
+[compatibility page](../../reference/compatibility/) is always current.
+</Aside>
+
 Edgewit's promise is simple to state: point an OpenSearch client at it and it works. Every endpoint we implement
 follows OpenSearch 3.10.1, and every compatibility test runs against a real OpenSearch 3.10.1 container as well as
 against Edgewit. A test that fails on OpenSearch is a wrong test, not a pass.

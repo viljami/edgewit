@@ -9,15 +9,11 @@ excerpt: Edgewit is a single node today. Clustering is on the roadmap, and befor
 
 import { Aside } from '@astrojs/starlight/components';
 
-<Aside type="note" title="Update, 17 December">
-Clustering has landed, as an OpenSearch-style cluster with replicas (shape A below). Read
-[Clustering is here](../clustering-is-here/) for what it does.
-</Aside>
-
-<Aside type="note" title="Update">
-The first step below has landed: indices can now have several shards, routed as OpenSearch routes them, and the
-cluster and node APIs answer as on a one-node OpenSearch. See
-[where compatibility stands](../compatibility-status/). The rest of the plan, and the question, still stand.
+<Aside type="caution" title="Out of date: kept as a record">
+This is the plan as we wrote it on 16 December 2026, before clustering was built; the question it asks has been
+answered. Clustering has landed as an OpenSearch-style cluster with replicas (shape A below): read
+[Clustering is here](../clustering-is-here/), [Clusters that grow](../clusters-that-grow/) and the
+[clustering guide](../../guides/clustering/) for what it does now.
 </Aside>
 
 Edgewit runs as one node with one shard per index. For an edge device or a small service that is the point: nothing

@@ -85,8 +85,10 @@ docker build -t edgewit:local .
 ```
 
 <Aside>
-Edgewit uses the system allocator on purpose: jemalloc crashes on the 16K-page kernels of the Raspberry Pi 5, so it
-is banned from the dependency tree.
+Edgewit uses mimalloc, which reads the page size when it starts, so the same arm64 image runs on the 16K-page
+kernels of the Raspberry Pi 5 and on 4K and 64K-page kernels alike. jemalloc, which fixes the page size when it is
+built and crashes on the Pi 5, is banned from the dependency tree. See
+[Allocators and Edgewit](../../blog/allocators-and-edgewit/).
 </Aside>
 
 ## Checking it runs
