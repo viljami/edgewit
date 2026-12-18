@@ -12,18 +12,24 @@ use crate::{
     rejection::refused_create_root_cause,
 };
 
-/// Edgewit's mapping model has `dynamic` at the root only (ADR 0005), so on a field it is an unknown parameter.
+/// An object's own `dynamic` is kept (spec §4) and shown by `GET`, as OpenSearch shows it.
 #[tokio::test]
-async fn create_rejects_dynamic_on_object_field() {
-    let body = r#"{"mappings":{"properties":{"o":{"dynamic":"false","properties":{"x":{"type":"long"}}}}}}"#;
+async fn create_keeps_dynamic_on_object_field() {
+    let name = unique_name("object-dynamic");
+    let object = json!({"dynamic": "false", "properties": {"x": {"type": "long"}}});
 
-    let root_cause = refused_create_root_cause("object-dynamic", body).await;
+    let response = put_index(
+        &name,
+        Some(&json!({"mappings": {"properties": {"o": object}}})),
+    )
+    .await;
+    let status = response.status();
+    let acknowledgement: Value = response.json().await.unwrap();
+    let index = get_index(&name).await;
 
-    assert_eq!(root_cause.error_type, "mapper_parsing_exception");
-    assert_eq!(
-        root_cause.reason,
-        "unknown parameter [dynamic] on mapper [o] of type [object]"
-    );
+    delete_index_quietly(&name).await;
+    assert_eq!(status, StatusCode::OK, "{acknowledgement}");
+    assert_eq!(index["mappings"]["properties"]["o"], object, "{index}");
 }
 
 #[rstest]
@@ -31,9 +37,9 @@ async fn create_rejects_dynamic_on_object_field() {
     r#"{"mappings":{"properties":{"addr":{"type":"ip"}}}}"#,
     "type [ip] on field [addr] is not supported by Edgewit"
 )]
-#[case::nested(
-    r#"{"mappings":{"properties":{"addr":{"type":"nested"}}}}"#,
-    "type [nested] on field [addr] is not supported by Edgewit"
+#[case::geo_shape(
+    r#"{"mappings":{"properties":{"addr":{"type":"geo_shape"}}}}"#,
+    "type [geo_shape] on field [addr] is not supported by Edgewit"
 )]
 #[case::geo_point(
     r#"{"mappings":{"properties":{"addr":{"type":"geo_point"}}}}"#,
@@ -116,8 +122,8 @@ async fn put_mapping_rejects_unsupported_mapping() {
             "type [ip] on field [m] is not supported by Edgewit",
         ),
         (
-            json!({"properties": {"q": {"type": "keyword", "index": false}}}),
-            "unknown parameter [index] on mapper [q] of type [keyword]",
+            json!({"properties": {"q": {"type": "keyword", "copy_to": "z"}}}),
+            "unknown parameter [copy_to] on mapper [q] of type [keyword]",
         ),
     ];
 
