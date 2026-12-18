@@ -80,12 +80,13 @@ pub struct Reader {
     pub values: Vec<Val>,
     /// The document's slots and the value or ordinal each came from.
     pub slots: Vec<(usize, i64)>,
+    /// Documents counted per slot while a block is added, zero between blocks.
+    pub tally: Vec<u64>,
     /// A block's first values, one per document.
     firsts: Vec<Option<i64>>,
     ords: Vec<Option<u64>>,
     /// The column's spans (see [`spans`]), when whole blocks of documents may share a bucket.
     spans: Option<Arc<Vec<Span>>>,
-    max_doc: DocId,
     pub subs: Vec<Reader>,
 }
 
@@ -123,10 +124,10 @@ impl Reader {
                     segment,
                     slotting,
                     spans,
-                    max_doc: reader.max_doc(),
                     columns,
                     values: Vec::new(),
                     slots: Vec::new(),
+                    tally: Vec::new(),
                     firsts: Vec::new(),
                     ords: Vec::new(),
                     subs: Self::open(&agg.subs, &plan.subs, reader, segment)?,
@@ -244,8 +245,8 @@ impl Reader {
         }
     }
 
-    /// The slot of every one of `docs`, and a value in it, when they are a whole block of the segment whose values
-    /// all fall in one bucket (see [`spans`]): then no value needs reading.
+    /// The slot of every one of `docs`, and a value in it, when the blocks of the segment they lie in hold values
+    /// that all fall in one bucket (see [`spans`]): then no value needs reading.
     #[must_use]
     pub fn block_slot(&self, docs: &[DocId]) -> Option<(usize, i64)> {
         let (Slotting::Numbers { rule, base, count }, Some(spans)) = (self.slotting, &self.spans)
@@ -253,17 +254,23 @@ impl Reader {
             return None;
         };
         let (&first, &last) = (docs.first()?, docs.last()?);
-        let len = DocId::try_from(docs.len()).ok()?;
-        // Sorted and distinct, so `len` documents from `first` to `last` are every one between.
-        let whole = first % BLOCK == 0
-            && last - first + 1 == len
-            && (len == BLOCK || first + len == self.max_doc);
-        let span = spans.get(usize::try_from(first / BLOCK).ok()?)?;
-        let (low, high) = span.values.filter(|_| whole && !span.missing)?;
-        let index = rule.index(low);
-        if rule.index(high) != index {
-            return None;
+        // Sorted, so every one of `docs` lies in the spans from the first's to the last's; spans exist only for
+        // columns with a value in every document.
+        let from = usize::try_from(first / BLOCK).ok()?;
+        let to = usize::try_from(last / BLOCK).ok()?;
+        let mut low = i64::MAX;
+        let mut index = None;
+        for span in spans.get(from..=to)? {
+            let (span_low, span_high) = span.values.filter(|_| !span.missing)?;
+            let span_index = rule.index(span_low);
+            if rule.index(span_high) != span_index || index.is_some_and(|index| index != span_index)
+            {
+                return None;
+            }
+            index = Some(span_index);
+            low = low.min(span_low);
         }
+        let index = index?;
         let slot = usize::try_from(index.saturating_sub(base))
             .ok()
             .filter(|slot| *slot < count)?;
