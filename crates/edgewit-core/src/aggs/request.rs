@@ -27,6 +27,8 @@ pub enum Metric {
     Max,
     Sum,
     Stats,
+    /// `extended_stats`: `stats` with the sum of squares, variances and deviation bounds.
+    ExtendedStats,
     ValueCount,
 }
 
@@ -38,6 +40,7 @@ impl Metric {
             "max" => Self::Max,
             "sum" => Self::Sum,
             "stats" => Self::Stats,
+            "extended_stats" => Self::ExtendedStats,
             "value_count" => Self::ValueCount,
             _ => return None,
         })
@@ -80,6 +83,10 @@ pub enum AggKind {
     /// The best documents of the bucket (T-153). The aggregation engine never sees it: `top_hits::strip` takes it
     /// out, and `top_hits::fill` runs it as a search of the bucket's documents.
     TopHits(Box<crate::search::request::SearchRequest>),
+    /// One bucket per query; run like `top_hits`, as searches (`filters::run`).
+    Filters(super::filters::Filters),
+    /// `derivative`, `cumulative_sum` or `moving_avg` over the buckets of the parent histogram.
+    Pipeline(super::pipeline::Pipeline),
 }
 
 impl AggKind {
@@ -92,6 +99,7 @@ impl AggKind {
             Self::Metric(Metric::Max) => "max",
             Self::Metric(Metric::Sum) => "sum",
             Self::Metric(Metric::Stats) => "stats",
+            Self::Metric(Metric::ExtendedStats) => "extended_stats",
             Self::Metric(Metric::ValueCount) => "value_count",
             Self::Percentiles { .. } => "percentiles",
             Self::Cardinality { .. } => "cardinality",
@@ -100,6 +108,8 @@ impl AggKind {
             Self::DateHistogram { .. } => "date_histogram",
             Self::Range { .. } => "range",
             Self::TopHits(_) => "top_hits",
+            Self::Filters(_) => "filters",
+            Self::Pipeline(pipeline) => pipeline.kind.name(),
         }
     }
 
@@ -112,6 +122,7 @@ impl AggKind {
                 | Self::Histogram { .. }
                 | Self::DateHistogram { .. }
                 | Self::Range { .. }
+                | Self::Filters(_)
         )
     }
 }
@@ -122,6 +133,8 @@ pub struct Source {
     pub field: Option<String>,
     pub missing: Option<Value>,
     pub format: Option<String>,
+    /// `extended_stats`' `sigma`, the number of standard deviations its bounds lie from the average (default 2).
+    pub sigma: Option<f64>,
 }
 
 /// A bucket order: by key, by document count, or by a metric of a nested aggregation (`name` or `name.stat`).
@@ -208,6 +221,11 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
                 }
                 let (kind, source) = if name == "top_hits" {
                     (super::top_hits::parse(&part.value)?, Source::default())
+                } else if name == "filters" {
+                    (
+                        super::filters::parse(&entry.name, &part.value)?,
+                        Source::default(),
+                    )
                 } else {
                     body::body(name, &part.value)?
                 };

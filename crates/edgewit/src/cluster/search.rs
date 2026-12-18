@@ -159,7 +159,7 @@ pub async fn answer(
     preference: Preference,
 ) -> Result<Value, Response> {
     let only = preference.shards;
-    // Collapse, top_hits and rollups run on one node, over its primaries.
+    // Collapse, top_hits, filters and rollups run on one node, over its primaries.
     let one_node = partial::needs_one_node(&parsed)
         || engine
             .catalog()
@@ -188,7 +188,7 @@ pub async fn answer(
     if all_here && plan.failed.is_empty() || one_node {
         if !all_here || !plan.failed.is_empty() {
             return Err(OpenSearchError::illegal_argument(
-                "collapse, top_hits and rollup searches need every searched shard on the coordinating node in this \
+                "collapse, top_hits, filters and rollup searches need every searched shard on the coordinating node in this \
                  version (ADR 0022)",
             )
             .into());

@@ -158,6 +158,7 @@ fn stats_block<'a>(
         sum,
         min,
         max,
+        squares: None,
     } = state
     else {
         return false;

@@ -51,20 +51,21 @@ pub fn parse(node: &Node) -> Result<AggKind, IndexError> {
     Ok(AggKind::TopHits(Box::new(request)))
 }
 
-fn is_top_hits(agg: &Agg) -> bool {
-    matches!(agg.kind, AggKind::TopHits(_))
+/// Whether the aggregation runs as searches once the buckets above it are known: `top_hits` and `filters`.
+fn is_deferred(agg: &Agg) -> bool {
+    matches!(agg.kind, AggKind::TopHits(_) | AggKind::Filters(_))
 }
 
-pub(crate) fn has_top_hits(aggs: &[Agg]) -> bool {
+pub(crate) fn has_deferred(aggs: &[Agg]) -> bool {
     aggs.iter()
-        .any(|agg| is_top_hits(agg) || has_top_hits(&agg.subs))
+        .any(|agg| is_deferred(agg) || has_deferred(&agg.subs))
 }
 
-/// `aggs` without their `top_hits`, for the aggregation engine. `None` when nothing else is left at the top.
+/// `aggs` without their `top_hits` and `filters`, for the aggregation engine.
 #[must_use]
 pub fn strip(aggs: &[Agg]) -> Vec<Agg> {
     aggs.iter()
-        .filter(|agg| !is_top_hits(agg))
+        .filter(|agg| !is_deferred(agg))
         .map(|agg| Agg {
             subs: strip(&agg.subs),
             ..agg.clone()
@@ -72,7 +73,7 @@ pub fn strip(aggs: &[Agg]) -> Vec<Agg> {
         .collect()
 }
 
-/// Adds each `top_hits` of `aggs` to `rendered` (the `aggregations` object), bucket by bucket, searching `targets`
+/// Adds each `top_hits` and `filters` of `aggs` to `rendered` (the `aggregations` object), bucket by bucket, searching `targets`
 /// with `base`'s query and filters.
 ///
 /// # Errors
@@ -84,7 +85,7 @@ pub fn fill(
     aggs: &[Agg],
     rendered: &mut Map<String, Value>,
 ) -> Result<(), IndexError> {
-    if has_top_hits(aggs) {
+    if has_deferred(aggs) {
         fill_level(targets, base, &[], aggs, rendered)?;
     }
     Ok(())
@@ -102,7 +103,12 @@ fn fill_level(
             rendered.insert(agg.name.clone(), run(targets, base, filters, request)?);
             continue;
         }
-        if !has_top_hits(&agg.subs) {
+        if let AggKind::Filters(spec) = &agg.kind {
+            let shown = super::filters::run(targets, base, filters, agg, spec)?;
+            rendered.insert(agg.name.clone(), shown);
+            continue;
+        }
+        if !has_deferred(&agg.subs) {
             continue;
         }
         let buckets = match rendered
@@ -182,18 +188,8 @@ fn run(
     filters: &[Query],
     request: &SearchRequest,
 ) -> Result<Value, IndexError> {
-    let query = if filters.is_empty() {
-        base.query.clone()
-    } else {
-        Query::Bool(Bool {
-            must: vec![base.query.clone()],
-            filter: filters.to_vec(),
-            boost: 1.0,
-            ..Bool::default()
-        })
-    };
     let request = SearchRequest {
-        query,
+        query: scoped(base, filters),
         filters: base.filters.clone(),
         track_total_hits: Some(u64::MAX),
         aggs: None,
@@ -206,4 +202,18 @@ fn run(
         "max_score": result.max_score.unwrap_or(Value::Null),
         "hits": result.hits,
     }}))
+}
+
+/// `base`'s query, limited to the documents that match every one of `filters`.
+pub(super) fn scoped(base: &SearchRequest, filters: &[Query]) -> Query {
+    if filters.is_empty() {
+        base.query.clone()
+    } else {
+        Query::Bool(Bool {
+            must: vec![base.query.clone()],
+            filter: filters.to_vec(),
+            boost: 1.0,
+            ..Bool::default()
+        })
+    }
 }

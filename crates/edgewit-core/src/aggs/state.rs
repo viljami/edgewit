@@ -50,6 +50,9 @@ pub enum State {
         sum: Kahan,
         min: f64,
         max: f64,
+        /// The sum of squares, kept only for `extended_stats`.
+        #[serde(default)]
+        squares: Option<Kahan>,
     },
     /// One digest per shard.
     Percentiles(Vec<Digest>),
@@ -57,6 +60,8 @@ pub enum State {
     /// `terms`, `histogram` and `date_histogram`.
     Buckets(Keyed),
     Ranges(Vec<Bucket>),
+    /// A pipeline aggregation, which collects nothing: it is computed from its siblings when buckets render.
+    Empty,
 }
 
 /// A bucket: its document count and the states of the aggregations nested in it.
@@ -85,11 +90,12 @@ impl State {
 
     fn new(agg: &Agg, shard: bool) -> Self {
         match &agg.kind {
-            AggKind::Metric(_) => Self::Stats {
+            AggKind::Metric(metric) => Self::Stats {
                 count: 0,
                 sum: Kahan::default(),
                 min: f64::INFINITY,
                 max: f64::NEG_INFINITY,
+                squares: (*metric == super::request::Metric::ExtendedStats).then(Kahan::default),
             },
             AggKind::Percentiles { .. } => Self::Percentiles(if shard {
                 vec![Digest::new(COMPRESSION)]
@@ -97,8 +103,9 @@ impl State {
                 Vec::new()
             }),
             AggKind::Cardinality { precision } => Self::Cardinality(Distinct::new(*precision)),
-            // `top_hits` never reaches the engine (`top_hits::strip`).
-            AggKind::TopHits(_) => Self::Cardinality(Distinct::new(0)),
+            // `top_hits` and `filters` never reach the engine (`top_hits::strip`).
+            AggKind::TopHits(_) | AggKind::Filters(_) => Self::Cardinality(Distinct::new(0)),
+            AggKind::Pipeline(_) => Self::Empty,
             AggKind::Terms { .. } | AggKind::Histogram { .. } | AggKind::DateHistogram { .. } => {
                 Self::Buckets(Keyed::default())
             }
@@ -120,14 +127,19 @@ impl State {
                     sum,
                     min,
                     max,
+                    squares,
                 },
                 Self::Stats {
                     count: n,
                     sum: s,
                     min: lo,
                     max: hi,
+                    squares: more,
                 },
             ) => {
+                if let (Some(squares), Some(more)) = (squares, more) {
+                    squares.add(more.value);
+                }
                 *count += n;
                 sum.add(s.value);
                 *min = min.min(lo);
@@ -220,11 +232,15 @@ fn collect_one(
             sum,
             min,
             max,
+            squares,
         } => {
             for value in values {
                 *count += 1;
                 if let Some(x) = value.number() {
                     sum.add(x);
+                    if let Some(squares) = squares {
+                        squares.add(x * x);
+                    }
                     *min = min.min(x);
                     *max = max.max(x);
                 }
@@ -261,6 +277,7 @@ fn collect_one(
                 );
             }
         }
+        State::Empty => {}
         State::Ranges(buckets) => {
             for (bucket, (from, to)) in buckets.iter_mut().zip(&plan.ranges) {
                 let inside = values
@@ -324,8 +341,15 @@ pub fn metric_value(aggs: &[Agg], states: &[State], path: &str) -> f64 {
                 sum,
                 min,
                 max,
+                squares,
             },
         ) => {
+            let n = to_f64(i64::try_from(*count).unwrap_or(i64::MAX));
+            if let Some(value) = squares.and_then(|squares| {
+                super::extended::value(stat, n, sum.value, squares.value, aggs[index].source.sigma)
+            }) {
+                return value;
+            }
             let stat = if stat.is_empty() {
                 super::render::metric_stat(*metric)
             } else {

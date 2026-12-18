@@ -31,6 +31,9 @@ pub fn body(name: &str, node: &Node) -> Result<(AggKind, Source), IndexError> {
             _ => rest.push(field),
         }
     }
+    if let Some(kind) = super::pipeline::parse(name, &rest)? {
+        return Ok((kind, source));
+    }
     let kind = match name {
         "percentiles" => percentiles(&rest)?,
         "cardinality" => cardinality(&rest)?,
@@ -38,6 +41,23 @@ pub fn body(name: &str, node: &Node) -> Result<(AggKind, Source), IndexError> {
         "histogram" => histogram(&rest)?,
         "date_histogram" => date_histogram(&rest)?,
         "range" => range(&rest)?,
+        "extended_stats" => {
+            for field in &rest {
+                match field.name.as_str() {
+                    "sigma" => {
+                        let sigma = number("extended_stats", field)?;
+                        if sigma < 0.0 {
+                            return Err(IndexError::illegal_argument(format!(
+                                "[sigma] must be greater than or equal to 0. Found [{sigma}] in [extended_stats]"
+                            )));
+                        }
+                        source.sigma = Some(sigma);
+                    }
+                    _ => return Err(unknown("extended_stats", field)),
+                }
+            }
+            AggKind::Metric(Metric::ExtendedStats)
+        }
         _ => match Metric::named(name) {
             Some(metric) => {
                 only(name, &rest, &[])?;
@@ -60,7 +80,7 @@ pub fn body(name: &str, node: &Node) -> Result<(AggKind, Source), IndexError> {
 }
 
 /// Refuses any field of `fields` not in `allowed`.
-fn only(agg: &str, fields: &[&Field], allowed: &[&str]) -> Result<(), IndexError> {
+pub(super) fn only(agg: &str, fields: &[&Field], allowed: &[&str]) -> Result<(), IndexError> {
     match fields
         .iter()
         .find(|field| !allowed.contains(&field.name.as_str()))
@@ -70,7 +90,7 @@ fn only(agg: &str, fields: &[&Field], allowed: &[&str]) -> Result<(), IndexError
     }
 }
 
-fn unknown(agg: &str, field: &Field) -> IndexError {
+pub(super) fn unknown(agg: &str, field: &Field) -> IndexError {
     IndexError::x_content(
         field.pos,
         agg,
@@ -79,7 +99,7 @@ fn unknown(agg: &str, field: &Field) -> IndexError {
     )
 }
 
-fn invalid(agg: &str, field: &Field) -> IndexError {
+pub(super) fn invalid(agg: &str, field: &Field) -> IndexError {
     IndexError::x_content(
         field.value.pos,
         agg,
@@ -88,7 +108,7 @@ fn invalid(agg: &str, field: &Field) -> IndexError {
     )
 }
 
-fn text(agg: &str, field: &Field) -> Result<String, IndexError> {
+pub(super) fn text(agg: &str, field: &Field) -> Result<String, IndexError> {
     field
         .value
         .as_str()
@@ -96,7 +116,7 @@ fn text(agg: &str, field: &Field) -> Result<String, IndexError> {
         .ok_or_else(|| invalid(agg, field))
 }
 
-fn number(agg: &str, field: &Field) -> Result<f64, IndexError> {
+pub(super) fn number(agg: &str, field: &Field) -> Result<f64, IndexError> {
     let value = match &field.value.kind {
         Kind::Number(number) => number.as_f64(),
         Kind::String(text) => text.parse().ok(),
@@ -105,7 +125,7 @@ fn number(agg: &str, field: &Field) -> Result<f64, IndexError> {
     value.ok_or_else(|| invalid(agg, field))
 }
 
-fn whole(agg: &str, field: &Field, min: u64) -> Result<u64, IndexError> {
+pub(super) fn whole(agg: &str, field: &Field, min: u64) -> Result<u64, IndexError> {
     let value = match &field.value.kind {
         Kind::Number(number) => number.as_u64(),
         Kind::String(text) => text.parse().ok(),
@@ -152,6 +172,7 @@ fn percentiles(fields: &[&Field]) -> Result<AggKind, IndexError> {
                     .iter()
                     .map(|item| match &item.kind {
                         Kind::Number(number) => number.as_f64(),
+                        Kind::String(text) => text.trim().parse().ok(),
                         _ => None,
                     })
                     .collect::<Option<Vec<f64>>>()
@@ -279,6 +300,9 @@ fn date_histogram(fields: &[&Field]) -> Result<AggKind, IndexError> {
                     fixed(&span).ok_or_else(|| invalid("date_histogram", field))?,
                 ));
             }
+            // Deprecated in OpenSearch but still accepted, and what Grafana sends: a calendar unit is a calendar
+            // interval, any other span a fixed one, and a number milliseconds.
+            "interval" => interval = Some(legacy_interval(field)?),
             "min_doc_count" => min_doc_count = whole("date_histogram", field, 0)?,
             "extended_bounds" => extended = Some(bounds("date_histogram", field)?),
             "keyed" => keyed = flag("date_histogram", field)?,
@@ -293,6 +317,19 @@ fn date_histogram(fields: &[&Field]) -> Result<AggKind, IndexError> {
     })
 }
 
+fn legacy_interval(field: &Field) -> Result<Interval, IndexError> {
+    if let Some(millis) = field.value.to_value().as_i64() {
+        return (millis > 0)
+            .then_some(Interval::Fixed(millis))
+            .ok_or_else(|| invalid("date_histogram", field));
+    }
+    let span = text("date_histogram", field)?;
+    calendar(&span)
+        .map(Interval::Calendar)
+        .or_else(|| fixed(&span).map(Interval::Fixed))
+        .ok_or_else(|| invalid("date_histogram", field))
+}
+
 fn calendar(unit: &str) -> Option<Calendar> {
     Some(match unit {
         "minute" | "1m" => Calendar::Minute,
@@ -303,6 +340,24 @@ fn calendar(unit: &str) -> Option<Calendar> {
         "quarter" | "1q" => Calendar::Quarter,
         "year" | "1y" => Calendar::Year,
         _ => return None,
+    })
+}
+
+/// The milliseconds of a derivative's `unit`: a calendar unit's average length, as `java.time` gives it, or a
+/// fixed span.
+pub(super) fn unit_millis(unit: &str) -> Option<f64> {
+    const DAY: f64 = 86_400_000.0;
+    const YEAR: f64 = 31_556_952_000.0;
+    Some(match calendar(unit) {
+        Some(Calendar::Minute) => 60_000.0,
+        Some(Calendar::Hour) => 3_600_000.0,
+        Some(Calendar::Day) => DAY,
+        Some(Calendar::Week) => 7.0 * DAY,
+        Some(Calendar::Month) => YEAR / 12.0,
+        Some(Calendar::Quarter) => YEAR / 4.0,
+        Some(Calendar::Year) => YEAR,
+        None if unit == "second" => 1000.0,
+        None => super::values::to_f64(fixed(unit)?),
     })
 }
 
