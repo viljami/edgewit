@@ -15,7 +15,8 @@ Status: accepted (M6). Spec §5 v1 aggregations.
   positions; `plan` resolves it against each shard's mappings (shard-time errors); `values` reads typed values from
   the `_fields` columns; `state` collects; `render` writes the response; `calendar` rounds dates; `tdigest` ports
   t-digest 3.3's `MergingDigest`. `search::search` runs a `Matching` collector next to the hits collector and feeds
-  each shard's matching documents to its states, then a `Reduction` merges the shards in index order.
+  each shard's matching documents to its states, then a `Reduction` merges the shards in index order. (Since ADR
+  0031, `Aggregating` feeds the states as the query matches, a block at a time, without the list.)
 - **Rounding as OpenSearch rounds.** Sums, averages and stats use Kahan summation per shard and again over the
   shards' sums (`CompensatedSum`). Percentiles add every value to a `MergingDigest` of compression 100 per shard; the
   reduction adds each shard's centroids into a fresh digest, as `AbstractInternalTDigestPercentiles.reduce` does, so

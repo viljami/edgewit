@@ -20,7 +20,8 @@ Status: accepted (M5). Spec §5 search (v1 queries, paging and sorting), `_count
   the old copy is deleted. A crash during the rebuild leaves `tantivy.old` whole, and the next start begins again.
 - **Query execution.** Keyword `term`/`terms` use tantivy term queries on `_fields`; `ids` a term set on `_id`.
   Numbers, dates, booleans, keyword ranges and `exists` scan the field's fast column (`ColumnQuery`), which is
-  simple and fast enough for an edge node's index sizes. Date `range` values go through date math (`now-7d/d`,
+  simple and fast enough for an edge node's index sizes. (Since ADR 0031, a `term` or `terms` on whole numbers uses
+  the numbers' postings instead.) Date `range` values go through date math (`now-7d/d`,
   `||` anchors, rounding up for `lte`/`gt`) and the field's or query's `format`.
 - **Scores match OpenSearch 3.** Every v1 query scores its constant `boost`, except a `term` on a `boolean` field,
   which scores BM25 as OpenSearch's term query on a field without norms does. `bool` sums its scoring clauses in
