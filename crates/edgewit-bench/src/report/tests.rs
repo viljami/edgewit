@@ -85,3 +85,32 @@ fn load_runs_report_throughput_and_tail_latency() {
 fn no_load_runs_leave_the_table_out() {
     assert!(!markdown(&[Run::default()]).contains("Mixed load"));
 }
+
+#[test]
+fn a_lower_bound_agrees_with_an_exact_count_above_it() {
+    assert!(same_total("10000 gte", "20000 eq"));
+    assert!(same_total("20000 eq", "10000 gte"));
+    assert!(same_total("5 eq", "5 eq"));
+    assert!(!same_total("10000 gte", "9999 eq"));
+    assert!(!same_total("5 eq", "6 eq"));
+    assert!(!same_total("error x", "5 eq"));
+}
+
+#[test]
+fn failed_searches_show_no_latency() {
+    let timing = |total: &str| Timing {
+        name: "s".to_owned(),
+        latencies: vec![Duration::from_millis(2)],
+        total: total.to_owned(),
+    };
+    let run = |server: &str, total: &str| Run {
+        server: server.to_owned(),
+        timings: vec![timing(total)],
+        ..Run::default()
+    };
+    let report = markdown(&[run("a", "5 eq"), run("b", "error parsing_exception")]);
+    assert!(
+        report.contains("| s | 2.00 | 2.00 | – | – | – | a: 5 eq, b: error parsing_exception |"),
+        "{report}"
+    );
+}
