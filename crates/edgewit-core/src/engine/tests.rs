@@ -372,3 +372,48 @@ fn a_search_reduces_every_shard_and_dfs_scores_as_one_shard() {
         "{global:?}"
     );
 }
+
+#[test]
+fn a_copy_given_away_is_not_opened_again_while_its_files_go() {
+    use std::{
+        collections::HashSet,
+        sync::atomic::{AtomicBool, Ordering},
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    engine.recover().unwrap();
+    let meta = create(&engine, "moving");
+    let given_away = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let writers: Vec<_> = (0..4)
+            .map(|_| {
+                scope.spawn(|| {
+                    while !given_away.load(Ordering::Relaxed) {
+                        if let Err(err) = engine.index_for("moving", "1") {
+                            assert_eq!(err.kind, ErrorKind::UnavailableShardsException, "{err:?}");
+                        }
+                    }
+                })
+            })
+            .collect();
+        // The cluster gives the copy to this node and takes it away again, as when a primary moves.
+        for _ in 0..2000 {
+            engine.set_local_shards(Some(HashSet::from([(meta.uuid.clone(), 0)])));
+            engine.set_local_shards(Some(HashSet::new()));
+            engine.drop_copy(&meta, 0);
+        }
+        given_away.store(true, Ordering::Relaxed);
+        for writer in writers {
+            writer.join().unwrap();
+        }
+    });
+    let error = engine.index_for("moving", "1").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::UnavailableShardsException);
+    assert!(
+        !dir.path()
+            .join("indices")
+            .join(&meta.uuid)
+            .join("tantivy")
+            .exists()
+    );
+}
