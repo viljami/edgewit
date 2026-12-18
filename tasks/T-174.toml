@@ -1,0 +1,68 @@
+# Milestones M12 to M14, asked for in the project thread after #173 ("Implement OpenSearch Dashboard Milestone").
+
+id = "T-174"
+issue = 174
+title = "OpenSearch Dashboards over Edgewit (M12 to M14)"
+kind = "feature"
+parent = "T-172"
+depends_on = ["T-172"]
+source = "project thread (after #173): implement the OpenSearch Dashboards milestone"
+spec_refs = ["spec §4 mappings", "spec §5 OpenSearch Dashboards", "spec §9 M12", "spec §9 M13", "spec §9 M14", "ADR 0028"]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/dashboards/",
+  "https://docs.opensearch.org/3.10/search-plugins/searching-data/highlight/",
+  "https://docs.opensearch.org/3.10/query-dsl/joining/nested/",
+  "https://docs.opensearch.org/3.10/query-dsl/full-text/simple-query-string/",
+  "https://docs.opensearch.org/3.10/query-dsl/full-text/match-phrase-prefix/",
+  "https://docs.opensearch.org/3.10/query-dsl/compound/constant-score/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/resolve-index/",
+  "https://docs.opensearch.org/3.10/api-reference/common-parameters/",
+]
+
+goal = """
+OpenSearch Dashboards 3.10 starts on Edgewit, migrates its saved-objects index there, saves and loads index
+patterns, visualizations and dashboards, and Discover, the visualizations, TSVB and Timeline answer as they do on
+OpenSearch.
+"""
+
+interfaces = [
+  "edgewit-core `mapping::options`, `search::{highlight, simple_query_string, phrase_prefix, constant_score, nested}`, `aggs::{zone, meta}`.",
+  "crates/edgewit `filter_path`, `resolve`, `cat::{templates, plugins}`, `mappings::get_all`, `aliases::get_aliases`, `templates::legacy`, `search::options`.",
+]
+
+out_of_scope = [
+  "Nested fields as hidden documents; `index: false` making a field unsearchable.",
+  "Scroll, point in time, Painless `script_fields`, the SQL/PPL and security plugins' APIs.",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "a fresh Edgewit"
+when = "a real OpenSearch Dashboards 3.10 starts against it"
+then = "it reports green, and index patterns, visualizations and a dashboard save, find (by title and by reference), update and load"
+check = "cargo test -p edgewit-e2e --test dashboards"
+
+[[acceptance]]
+id = "AC2"
+given = "an index of log lines"
+when = "Discover's search with highlighting, its surrounding-documents query and stored fields run"
+then = "the hits, highlights and buckets are OpenSearch 3.10.1's"
+check = "cargo test -p edgewit-e2e --test compat dashboards::"
+
+[[acceptance]]
+id = "AC3"
+given = "Dashboards' saved-objects index mapping"
+when = "it is created, written and searched as Dashboards does"
+then = "the mapping, settings, searches, `_update` answers, `_resolve/index`, `_cat/templates` and `filter_path` are OpenSearch 3.10.1's"
+check = "cargo test -p edgewit-e2e --test compat dashboards_objects::"
+
+[[acceptance]]
+id = "AC4"
+given = "Timeline's aggregation with `meta` and a `_value` script"
+when = "it runs"
+then = "each result carries its `meta`, and Timeline draws the series"
+check = "cargo test -p edgewit-e2e --test compat dashboards::timeline_reads_each_aggregation_meta"
+
+[budget]
+max_builder_iterations = 3
+max_files_changed = 60
