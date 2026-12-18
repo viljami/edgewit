@@ -13,6 +13,7 @@
 #   test       unit + integration tests on native amd64 AND arm64
 #   oracle     OpenSearch-compat e2e tests pass against real OpenSearch (proves the tests are right)
 #   image      per-arch native image build, smoke + e2e against the image, size report / gate
+#   push       per-arch image pushed by digest, in a job of its own with the write token (never on PRs)
 #   publish    multi-arch manifest to ghcr.io, only after every gate passed (never on PRs)
 name: CI
 
@@ -52,9 +53,9 @@ jobs:
     outputs:
       rust: ${{ steps.filter.outputs.rust == 'true' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - id: filter
-        uses: dorny/paths-filter@v4
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         with:
           # Push: compare with the commit before the push on this branch (not the default branch).
           # Pull request: compares with the PR base automatically (this input is ignored).
@@ -82,10 +83,10 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v3
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: "false"
@@ -95,12 +96,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout policy (base branch)
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.base_ref }}
           path: policy
       - name: Checkout pull request
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           path: pr
@@ -115,13 +116,13 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1
         with:
           cache: false
       # Our own rust-cache step: setup-rust-toolchain pins v2.9.1, whose bundle
       # requires the deprecated `punycode` module (DEP0040 warning).
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           cache-on-failure: true
       - run: .github/scripts/lint.sh
@@ -133,9 +134,9 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Shipped code (no jemalloc, licenses, advisories, sources)
-        uses: EmbarkStudios/cargo-deny-action@v2
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
         with:
           command: check bans licenses advisories sources
       - name: All code incl. tests (crates.io only)
@@ -150,14 +151,14 @@ jobs:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1
         with:
           cache: false
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           cache-on-failure: true
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
         with:
           tool: cargo-insta
       - run: cargo fetch --locked
@@ -204,11 +205,11 @@ jobs:
           --health-cmd "curl -fs http://localhost:9200/_cluster/health"
           --health-interval 5s --health-timeout 5s --health-retries 40
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1
         with:
           cache: false
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           cache-on-failure: true
       - name: Oracle version matches OPENSEARCH_VERSION
@@ -236,23 +237,25 @@ jobs:
           - arch: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    # Read-only: this job builds and tests the pull request's code, so it must never hold a token that can push
+    # images. The size gate only pulls the base image. The `push` job below pushes, and never runs on pull requests.
     permissions:
       contents: read
-      packages: write
+      packages: read
       pull-requests: read
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1
         with:
           cache: false
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           cache-on-failure: true
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
         with:
           tool: cargo-insta
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -267,7 +270,7 @@ jobs:
             echo "EOF"
           } >>"$GITHUB_OUTPUT"
       - name: Build image (native ${{ matrix.arch }})
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           platforms: linux/${{ matrix.arch }}
@@ -298,10 +301,44 @@ jobs:
         run: |
           base_tag=${{ github.base_ref || github.ref_name }}
           .github/scripts/size-gate.sh ${{ matrix.arch }} edgewit:ci "${REGISTRY}/${IMAGE_NAME}:${base_tag//\//-}"
+
+  # Pushes each architecture's image by digest. Only on main and release tags, never on pull requests, so the
+  # write token is never in a job that runs untrusted code. The build is the `image` job's, from the GHA cache.
+  push:
+    needs: [changes, image]
+    if: github.event_name != 'pull_request' && needs.changes.outputs.rust == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build metadata
+        id: build-meta
+        run: |
+          {
+            echo "args<<EOF"
+            echo "EDGEWIT_BUILD_HASH=$(git rev-parse HEAD)"
+            echo "EDGEWIT_BUILD_DATE=$(git log -1 --format=%cI)"
+            echo "EOF"
+          } >>"$GITHUB_OUTPUT"
       - name: Push by digest
-        if: github.event_name != 'pull_request'
         id: push
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           platforms: linux/${{ matrix.arch }}
@@ -309,13 +346,11 @@ jobs:
           build-args: ${{ steps.build-meta.outputs.args }}
           cache-from: type=gha,scope=${{ matrix.arch }}
       - name: Export digest
-        if: github.event_name != 'pull_request'
         run: |
           mkdir -p /tmp/digests
           digest="${{ steps.push.outputs.digest }}"
           touch "/tmp/digests/${digest#sha256:}"
-      - if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: digests-${{ matrix.arch }}
           path: /tmp/digests/*
@@ -323,30 +358,30 @@ jobs:
           retention-days: 1
 
   publish:
-    needs: [changes, secrets, lint, deny, test, oracle, image]
+    needs: [changes, secrets, lint, deny, test, oracle, image, push]
     if: github.event_name != 'pull_request' && needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Cargo version
         id: cargo-version
         run: echo "version=$(grep -m1 '^version = ' Cargo.toml | cut -d '"' -f2)" >>"$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: /tmp/digests
           pattern: digests-*
           merge-multiple: true
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
@@ -367,7 +402,7 @@ jobs:
   # gates skipped by the path filter count as passed. Branch protection requires only this check.
   ci-ok:
     if: always()
-    needs: [changes, secrets, roles, lint, deny, test, oracle, image, publish]
+    needs: [changes, secrets, roles, lint, deny, test, oracle, image, push, publish]
     runs-on: ubuntu-latest
     steps:
       - name: All gates passed or were skipped as irrelevant
