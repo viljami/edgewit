@@ -6,7 +6,7 @@ use std::{
     collections::BTreeMap,
     fs::File,
     io::{self, BufRead, BufReader, BufWriter, Write},
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
 };
 
 use serde::{Deserialize, Serialize};
@@ -14,6 +14,7 @@ use serde_json::Value;
 
 use crate::{
     error::{ErrorKind, IndexError},
+    name::is_plain_dir,
     wal::Record,
 };
 
@@ -53,23 +54,14 @@ impl Info {
     }
 }
 
-/// Whether `name` is one plain directory name, so joining it stays inside its parent: no separator, `.` or `..`.
-/// Names come from request paths, which decode `%2F`, so every path below is built through this check.
-fn plain(name: &str) -> bool {
-    let mut components = Path::new(name).components();
-    matches!(components.next(), Some(Component::Normal(_)))
-        && components.next().is_none()
-        && !name.contains(['/', '\\'])
-}
-
 /// `<location>/<snapshot>`, or `None` for a name that would leave `location`.
 fn snapshot_dir(location: &Path, snapshot: &str) -> Option<PathBuf> {
-    plain(snapshot).then(|| location.join(snapshot))
+    is_plain_dir(snapshot).then(|| location.join(snapshot))
 }
 
 fn shard_file(location: &Path, snapshot: &str, index: &str, number: u32) -> io::Result<PathBuf> {
     snapshot_dir(location, snapshot)
-        .filter(|_| plain(index))
+        .filter(|_| is_plain_dir(index))
         .map(|dir| dir.join(INDICES).join(index).join(format!("{number}.json")))
         .ok_or_else(|| {
             io::Error::new(

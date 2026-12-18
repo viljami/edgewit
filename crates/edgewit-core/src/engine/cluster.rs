@@ -49,11 +49,17 @@ impl Engine {
         Ok(())
     }
 
-    /// Closes and removes the shards of the indices with these uuids, deleted by the cluster manager.
+    /// Closes and removes the shards of the indices with these uuids, deleted by the cluster manager. A uuid that is
+    /// not one plain directory name is skipped, so a corrupt or forged cluster state cannot remove a directory
+    /// outside `data_dir/indices`.
     pub fn forget_indices(&self, uuids: &[String]) {
         let mut shards = self.write_shards();
         for uuid in uuids {
             shards.retain(|(open, _), _| open != uuid);
+            if !crate::name::is_plain_dir(uuid) {
+                tracing::warn!("not removing index directory [{uuid}]: not a plain directory name");
+                continue;
+            }
             let dir = self.indices_dir.join(uuid);
             if let Err(err) = fs::remove_dir_all(&dir)
                 && err.kind() != io::ErrorKind::NotFound

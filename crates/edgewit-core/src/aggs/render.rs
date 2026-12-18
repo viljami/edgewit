@@ -4,6 +4,7 @@ use std::cmp::Ordering;
 
 use serde_json::{Map, Value, json};
 
+use self::fill::fill;
 use super::{
     calendar,
     plan::Plan,
@@ -12,15 +13,23 @@ use super::{
     tdigest,
     values::{Key, Typed, to_f64, to_i64},
 };
+use crate::error::IndexError;
 
 /// The `aggregations` object.
-#[must_use]
-pub fn render(aggs: &[Agg], plans: &[Plan], states: Vec<State>) -> Map<String, Value> {
+///
+/// # Errors
+///
+/// `too_many_buckets_exception` when a histogram's empty buckets would pass `search.max_buckets`.
+pub fn render(
+    aggs: &[Agg],
+    plans: &[Plan],
+    states: Vec<State>,
+) -> Result<Map<String, Value>, IndexError> {
     aggs.iter()
         .zip(plans)
         .zip(states)
         .filter(|((agg, _), _)| !matches!(agg.kind, AggKind::Pipeline(_)))
-        .map(|((agg, plan), state)| (agg.name.clone(), one(agg, plan, state)))
+        .map(|((agg, plan), state)| Ok((agg.name.clone(), one(agg, plan, state)?)))
         .collect()
 }
 
@@ -36,8 +45,8 @@ pub fn metric_stat(metric: Metric) -> &'static str {
     }
 }
 
-fn one(agg: &Agg, plan: &Plan, state: State) -> Value {
-    match (&agg.kind, state) {
+fn one(agg: &Agg, plan: &Plan, state: State) -> Result<Value, IndexError> {
+    Ok(match (&agg.kind, state) {
         (
             AggKind::Metric(metric),
             State::Stats {
@@ -76,15 +85,15 @@ fn one(agg: &Agg, plan: &Plan, state: State) -> Value {
             json!({"value": distinct.count()})
         }
         (AggKind::Range { ranges, keyed }, State::Ranges(buckets)) => {
-            range(agg, plan, ranges, buckets, *keyed)
+            range(agg, plan, ranges, buckets, *keyed)?
         }
-        (_, State::Buckets(buckets)) => bucketed(agg, plan, buckets.into_sorted()),
+        (_, State::Buckets(buckets)) => bucketed(agg, plan, buckets.into_sorted())?,
         _ => Value::Null,
-    }
+    })
 }
 
 /// `terms`, `histogram` and `date_histogram`.
-fn bucketed(agg: &Agg, plan: &Plan, mut buckets: Vec<(Key, Bucket)>) -> Value {
+fn bucketed(agg: &Agg, plan: &Plan, mut buckets: Vec<(Key, Bucket)>) -> Result<Value, IndexError> {
     match &agg.kind {
         AggKind::Terms {
             size,
@@ -103,7 +112,7 @@ fn bucketed(agg: &Agg, plan: &Plan, mut buckets: Vec<(Key, Bucket)>) -> Value {
                 let bounds = plan.bounds.map(|(lo, hi)| (lo.map(round), hi.map(round)));
                 fill(agg, &mut buckets, bounds, |key| {
                     Key::Double(round(as_f64(key) + interval))
-                });
+                })?;
             }
             let shown = buckets
                 .into_iter()
@@ -127,7 +136,7 @@ fn bucketed(agg: &Agg, plan: &Plan, mut buckets: Vec<(Key, Bucket)>) -> Value {
                 let bounds = plan.bounds.map(|(lo, hi)| (lo.map(round), hi.map(round)));
                 fill(agg, &mut buckets, bounds, |key| {
                     Key::Long(calendar::next_in(*interval, zone, to_i64(as_f64(key))))
-                });
+                })?;
             }
             let shown = buckets
                 .into_iter()
@@ -138,7 +147,7 @@ fn bucketed(agg: &Agg, plan: &Plan, mut buckets: Vec<(Key, Bucket)>) -> Value {
             });
             listed(agg, plan, entries, *keyed)
         }
-        _ => Value::Null,
+        _ => Ok(Value::Null),
     }
 }
 
@@ -234,7 +243,7 @@ fn terms(
     size: usize,
     min_doc_count: u64,
     order: &[Order],
-) -> Value {
+) -> Result<Value, IndexError> {
     buckets.retain(|(_, bucket)| bucket.count >= min_doc_count);
     buckets.sort_by(|a, b| compare(agg, order, a, b));
     let other: u64 = buckets
@@ -250,12 +259,12 @@ fn terms(
         };
         (key_value(&key), text, bucket)
     });
-    let Value::Object(mut out) = listed(agg, plan, entries, false) else {
-        return Value::Null;
+    let Value::Object(mut out) = listed(agg, plan, entries, false)? else {
+        return Ok(Value::Null);
     };
     out.insert("doc_count_error_upper_bound".into(), 0.into());
     out.insert("sum_other_doc_count".into(), other.into());
-    Value::Object(out)
+    Ok(Value::Object(out))
 }
 
 /// OpenSearch's bucket order, with the key ascending to break ties; a metric without a value sorts last.
@@ -290,54 +299,13 @@ fn directed(ordering: Ordering, ascending: bool) -> Ordering {
     }
 }
 
-/// Adds the empty buckets between the first and last keys, widened to `bounds`.
-fn fill(
-    agg: &Agg,
-    buckets: &mut Vec<(Key, Bucket)>,
-    bounds: Option<(Option<f64>, Option<f64>)>,
-    next: impl Fn(&Key) -> Key,
-) {
-    let (low, high) = bounds.unwrap_or((None, None));
-    let first = buckets.first().map(|(key, _)| as_f64(key));
-    let last = buckets.last().map(|(key, _)| as_f64(key));
-    let Some(start) = [first, low].into_iter().flatten().reduce(f64::min) else {
-        return;
-    };
-    let Some(end) = [last, high].into_iter().flatten().reduce(f64::max) else {
-        return;
-    };
-    let template = |key: f64| {
-        if matches!(agg.kind, AggKind::DateHistogram { .. }) {
-            Key::Long(to_i64(key))
-        } else {
-            Key::Double(key)
-        }
-    };
-    let mut filled: Vec<(Key, Bucket)> = Vec::new();
-    let mut existing = std::mem::take(buckets).into_iter().peekable();
-    let mut key = template(start);
-    while as_f64(&key) <= end {
-        match existing.peek() {
-            Some((next_key, _)) if *next_key == key => {
-                if let Some(entry) = existing.next() {
-                    filled.push(entry);
-                }
-            }
-            _ => filled.push((key.clone(), super::state::empty(&agg.subs))),
-        }
-        key = next(&key);
-    }
-    filled.extend(existing);
-    *buckets = filled;
-}
-
 /// Buckets as a list or, when `keyed`, an object by key text.
 fn listed(
     agg: &Agg,
     plan: &Plan,
     entries: impl Iterator<Item = (Value, Option<String>, Bucket)>,
     keyed: bool,
-) -> Value {
+) -> Result<Value, IndexError> {
     let entries: Vec<_> = entries.collect();
     let piped = if agg
         .subs
@@ -367,7 +335,7 @@ fn listed(
             out.insert("key_as_string".into(), text.into());
         }
         out.insert("doc_count".into(), bucket.count.into());
-        out.extend(render(&agg.subs, &plan.subs, bucket.subs));
+        out.extend(render(&agg.subs, &plan.subs, bucket.subs)?);
         out.extend(piped);
         if keyed {
             by_key.insert(name, Value::Object(out));
@@ -375,11 +343,11 @@ fn listed(
             list.push(Value::Object(out));
         }
     }
-    if keyed {
+    Ok(if keyed {
         json!({"buckets": by_key})
     } else {
         json!({"buckets": list})
-    }
+    })
 }
 
 /// A `range` bucket with its bounds and its own key, if the request named one.
@@ -391,7 +359,7 @@ fn range(
     specs: &[super::request::RangeSpec],
     buckets: Vec<Bucket>,
     keyed: bool,
-) -> Value {
+) -> Result<Value, IndexError> {
     let mut entries: Vec<RangeEntry> = plan
         .ranges
         .iter()
@@ -429,18 +397,18 @@ fn range(
             }
         }
         out.insert("doc_count".into(), bucket.count.into());
-        out.extend(render(&agg.subs, &plan.subs, bucket.subs));
+        out.extend(render(&agg.subs, &plan.subs, bucket.subs)?);
         if keyed {
             by_key.insert(key, Value::Object(out));
         } else {
             list.push(Value::Object(out));
         }
     }
-    if keyed {
+    Ok(if keyed {
         json!({"buckets": by_key})
     } else {
         json!({"buckets": list})
-    }
+    })
 }
 
 fn as_f64(key: &Key) -> f64 {
@@ -489,6 +457,8 @@ pub fn java_double(value: f64) -> String {
     };
     format!("{mantissa}E{exponent}")
 }
+
+mod fill;
 
 #[cfg(test)]
 mod tests;

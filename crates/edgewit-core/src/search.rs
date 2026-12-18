@@ -227,7 +227,7 @@ fn finish(
     request: &SearchRequest,
     aggregated: Option<Reduction<'_>>,
 ) -> Result<Option<Map<String, Value>>, IndexError> {
-    let Some(mut rendered) = aggregated.map(Reduction::finish) else {
+    let Some(mut rendered) = aggregated.map(Reduction::finish).transpose()? else {
         return Ok(None);
     };
     if let Some(aggs) = &request.aggs {
