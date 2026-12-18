@@ -1,0 +1,84 @@
+---
+source: crates/edgewit-e2e/tests/compat/dashboards.rs
+expression: answers
+---
+[
+  [
+    [
+      "3",
+      {
+        "message": [
+          "<em>request</em> served"
+        ]
+      }
+    ],
+    [
+      "5",
+      {
+        "message": [
+          "<em>request</em> served"
+        ]
+      }
+    ],
+    [
+      "6",
+      {
+        "message": [
+          "slow <em>request</em>"
+        ]
+      }
+    ]
+  ],
+  [
+    [
+      "3",
+      {
+        "level": [
+          "<em>info</em>"
+        ],
+        "message": [
+          "<em>request</em> served"
+        ]
+      }
+    ],
+    [
+      "5",
+      {
+        "level": [
+          "<em>info</em>"
+        ],
+        "message": [
+          "<em>request</em> served"
+        ]
+      }
+    ]
+  ],
+  [
+    [
+      "2",
+      {
+        "level": [
+          "<em>error</em>"
+        ]
+      }
+    ],
+    [
+      "4",
+      {
+        "level": [
+          "<em>error</em>"
+        ]
+      }
+    ]
+  ],
+  [
+    [
+      "6",
+      {
+        "message": [
+          "<em>slow> <em>request>"
+        ]
+      }
+    ]
+  ]
+]

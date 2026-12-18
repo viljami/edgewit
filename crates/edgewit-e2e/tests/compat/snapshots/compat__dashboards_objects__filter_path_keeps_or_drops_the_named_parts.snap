@@ -1,0 +1,54 @@
+---
+source: crates/edgewit-e2e/tests/compat/dashboards_objects.rs
+expression: "redacted(&json!(answers), &index)"
+---
+[
+  {
+    "hits": {
+      "hits": [
+        {
+          "_id": "visualization:1"
+        }
+      ],
+      "total": {
+        "relation": "eq",
+        "value": 1
+      }
+    }
+  },
+  {
+    "hits": {
+      "hits": [
+        {
+          "_id": "visualization:1",
+          "_index": "{index}",
+          "_score": 0.31506687
+        }
+      ],
+      "max_score": 0.31506687,
+      "total": {
+        "relation": "eq",
+        "value": 1
+      }
+    }
+  },
+  {
+    "hits": {
+      "hits": [
+        {
+          "_id": "visualization:1"
+        }
+      ]
+    }
+  },
+  {
+    "hits": {
+      "hits": [
+        {
+          "_id": "visualization:1"
+        }
+      ]
+    }
+  },
+  {}
+]

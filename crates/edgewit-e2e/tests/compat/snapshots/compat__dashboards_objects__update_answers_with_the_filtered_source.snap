@@ -1,0 +1,61 @@
+---
+source: crates/edgewit-e2e/tests/compat/dashboards_objects.rs
+expression: "redacted(&json!([includes, whole]), &index)"
+---
+[
+  {
+    "_id": "visualization:2",
+    "_index": "{index}",
+    "_primary_term": 1,
+    "_seq_no": 2,
+    "_shards": {
+      "failed": 0,
+      "successful": 1,
+      "total": 1
+    },
+    "_version": 2,
+    "get": {
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_source": {
+        "title": "Requests by service"
+      },
+      "found": true
+    },
+    "result": "updated"
+  },
+  {
+    "_id": "visualization:2",
+    "_index": "{index}",
+    "_primary_term": 1,
+    "_seq_no": 2,
+    "_shards": {
+      "failed": 0,
+      "successful": 0,
+      "total": 0
+    },
+    "_version": 2,
+    "get": {
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_source": {
+        "references": [
+          {
+            "id": "logs-web",
+            "name": "a",
+            "type": "index-pattern"
+          },
+          {
+            "id": "other",
+            "name": "b",
+            "type": "search"
+          }
+        ],
+        "title": "Requests by service",
+        "type": "visualization"
+      },
+      "found": true
+    },
+    "result": "noop"
+  }
+]

@@ -5,11 +5,14 @@
 //! `GRAFANA_IMAGE` overrides the image; `GRAFANA_PLUGIN_DIR`, a directory holding the unpacked plugin, replaces the
 //! download for runs without access to GitHub.
 
+#[path = "../common/logs.rs"]
+mod logs;
 mod stack;
 
 use serde_json::{Value, json};
 
-use stack::{Grafana, logs_index};
+use logs::logs_index;
+use stack::Grafana;
 
 /// The panel queries a dashboard and Explore send, by name: the plugin's `metrics` and `bucketAggs` models.
 fn panels() -> Vec<(&'static str, Value)> {
@@ -83,7 +86,7 @@ fn panels() -> Vec<(&'static str, Value)> {
 
 #[tokio::test]
 async fn grafana_reads_edgewit_through_its_opensearch_data_source() {
-    let index = logs_index().await;
+    let index = logs_index("grafana").await;
     let grafana = Grafana::start(&index).await;
 
     let health = grafana.get("/api/datasources/uid/edgewit/health").await;
@@ -120,7 +123,7 @@ async fn grafana_reads_edgewit_through_its_opensearch_data_source() {
     );
 
     grafana.stop().await;
-    stack::delete_index(&index).await;
+    logs::delete_index(&index).await;
 }
 
 /// The values of field `column` of every frame, concatenated.

@@ -1,0 +1,202 @@
+use rstest::rstest;
+use serde_json::{Value, json};
+
+use super::*;
+use crate::{error::ErrorKind, json_tree, search::query};
+
+fn highlight(text: &str) -> Result<Highlight, IndexError> {
+    let node = json_tree::parse(&format!(r#"{{"highlight": {text}}}"#)).unwrap();
+    parse(&node.fields().unwrap()[0])
+}
+
+fn marked(highlight_body: &str, query_body: &str, source: &Value) -> Option<Value> {
+    let highlight = self::highlight(highlight_body).unwrap();
+    let query = query::parse(&json_tree::parse(query_body).unwrap()).unwrap();
+    render(&highlight, &terms::of(&query), source).map(Value::Object)
+}
+
+#[test]
+fn defaults_are_em_tags_and_five_fragments_of_100() {
+    let parsed = highlight(r#"{"fields": {"*": {}}}"#).unwrap();
+    assert_eq!(parsed.pre_tags, ["<em>"]);
+    assert_eq!(parsed.post_tags, ["</em>"]);
+    assert!(parsed.require_field_match);
+    assert_eq!(
+        parsed.fields,
+        [FieldOptions {
+            pattern: "*".into(),
+            fragment_size: 100,
+            number_of_fragments: 5,
+        }]
+    );
+}
+
+#[test]
+fn field_settings_override_the_top_level_ones() {
+    let parsed = highlight(
+        r#"{"fragment_size": 20, "fields": [{"a": {"number_of_fragments": 0}}, {"b": {}}]}"#,
+    )
+    .unwrap();
+    assert_eq!(parsed.fields[0].fragment_size, 20);
+    assert_eq!(parsed.fields[0].number_of_fragments, 0);
+    assert_eq!(parsed.fields[1].number_of_fragments, 5);
+}
+
+#[rstest]
+#[case::top_level(
+    r#"{"bogus": 1, "fields": {}}"#,
+    ErrorKind::XContentParseException,
+    "[highlight] unknown field [bogus]"
+)]
+#[case::in_a_field(
+    r#"{"fields": {"a": {"bogus": 1}}}"#,
+    ErrorKind::XContentParseException,
+    "[highlight] failed to parse field [fields]"
+)]
+#[case::not_a_number(
+    r#"{"fragment_size": "x", "fields": {}}"#,
+    ErrorKind::XContentParseException,
+    "[highlight] failed to parse field [fragment_size]"
+)]
+#[case::pre_tags_alone(
+    r#"{"pre_tags": ["<"], "fields": {}}"#,
+    ErrorKind::ParsingException,
+    "pre_tags are set but post_tags are not set"
+)]
+/// The reason without the `[line:col]` an `x_content_parse_exception` starts with (the compat tests check those).
+fn bad_highlight_is_refused(#[case] body: &str, #[case] kind: ErrorKind, #[case] reason: &str) {
+    let error = highlight(body).unwrap_err();
+    let unpositioned = match error.reason.split_once("] ") {
+        Some((position, rest)) if position.starts_with("[1:") => rest,
+        _ => error.reason.as_str(),
+    };
+    assert_eq!((error.kind, unpositioned), (kind, reason));
+}
+
+#[test]
+fn post_tags_alone_keep_the_default_pre_tag() {
+    let parsed = highlight(r#"{"post_tags": [">"], "fields": {}}"#).unwrap();
+    assert_eq!(
+        (parsed.pre_tags, parsed.post_tags),
+        (vec!["<em>".to_owned()], vec![">".to_owned()])
+    );
+}
+
+#[test]
+fn matched_words_are_wrapped_in_the_queried_field_only() {
+    let source = json!({"message": "Slow request, slow disk", "level": "slow"});
+    let out = marked(
+        r#"{"fields": {"*": {}}}"#,
+        r#"{"match": {"message": "slow"}}"#,
+        &source,
+    );
+    assert_eq!(
+        out,
+        Some(json!({"message": ["<em>Slow</em> request, <em>slow</em> disk"]}))
+    );
+}
+
+#[test]
+fn without_require_field_match_every_field_is_marked() {
+    let source = json!({"message": "slow request", "level": "slow"});
+    let out = marked(
+        r#"{"require_field_match": false, "fields": {"*": {}}}"#,
+        r#"{"match": {"message": "slow"}}"#,
+        &source,
+    );
+    assert_eq!(
+        out,
+        Some(json!({"level": ["<em>slow</em>"], "message": ["<em>slow</em> request"]}))
+    );
+}
+
+#[test]
+fn a_term_marks_a_whole_keyword_value() {
+    let source = json!({"host": "web-01.example"});
+    let out = marked(
+        r#"{"pre_tags": "[", "post_tags": "]", "fields": {"host": {}}}"#,
+        r#"{"term": {"host": "web-01.example"}}"#,
+        &source,
+    );
+    assert_eq!(out, Some(json!({"host": ["[web-01.example]"]})));
+}
+
+#[rstest]
+#[case::bool_must_not(r#"{"bool": {"must_not": [{"match": {"m": "disk"}}]}}"#)]
+#[case::range(r#"{"range": {"n": {"gte": 1}}}"#)]
+#[case::match_all(r#"{"match_all": {}}"#)]
+fn queries_without_positive_terms_mark_nothing(#[case] query_body: &str) {
+    let source = json!({"m": "disk full", "n": 3});
+    assert_eq!(
+        marked(r#"{"fields": {"*": {}}}"#, query_body, &source),
+        None
+    );
+}
+
+#[rstest]
+#[case::query_string_pattern(r#"{"query_string": {"query": "m:sl*"}}"#)]
+#[case::query_string_default_field(r#"{"query_string": {"query": "slow", "fields": ["m"]}}"#)]
+#[case::prefix(r#"{"prefix": {"m": "sl"}}"#)]
+#[case::wildcard(r#"{"wildcard": {"m": "s?ow"}}"#)]
+#[case::phrase_prefix(r#"{"match_phrase_prefix": {"m": "slo"}}"#)]
+#[case::nested_filter(
+    r#"{"bool": {"filter": [{"constant_score": {"filter": {"match": {"m": "slow"}}}}]}}"#
+)]
+fn every_query_kind_marks_its_terms(#[case] query_body: &str) {
+    let source = json!({"m": "slow disk", "other": "slow"});
+    let out = marked(r#"{"fields": {"*": {}}}"#, query_body, &source);
+    assert_eq!(out, Some(json!({"m": ["<em>slow</em> disk"]})));
+}
+
+#[test]
+fn long_values_are_cut_into_the_fragments_that_match() {
+    let source = json!({"m": "alpha beta gamma delta epsilon zeta eta theta"});
+    let out = marked(
+        r#"{"fields": {"m": {"fragment_size": 12, "number_of_fragments": 1}}}"#,
+        r#"{"match": {"m": "delta zeta"}}"#,
+        &source,
+    );
+    assert_eq!(out, Some(json!({"m": ["gamma <em>delta</em>"]})));
+}
+
+#[test]
+fn zero_fragments_returns_the_whole_value() {
+    let source = json!({"m": "alpha beta gamma delta epsilon zeta eta theta"});
+    let out = marked(
+        r#"{"fields": {"m": {"fragment_size": 12, "number_of_fragments": 0}}}"#,
+        r#"{"match": {"m": "theta"}}"#,
+        &source,
+    );
+    assert_eq!(
+        out,
+        Some(json!({"m": ["alpha beta gamma delta epsilon zeta eta <em>theta</em>"]}))
+    );
+}
+
+#[test]
+fn html_encoder_escapes_the_value() {
+    let source = json!({"m": "<b>slow</b> & co"});
+    let out = marked(
+        r#"{"encoder": "html", "fields": {"m": {}}}"#,
+        r#"{"match": {"m": "slow"}}"#,
+        &source,
+    );
+    assert_eq!(
+        out,
+        Some(json!({"m": ["&lt;b&gt;<em>slow</em>&lt;/b&gt; &amp; co"]}))
+    );
+}
+
+#[test]
+fn array_values_and_nested_objects_are_marked_by_dotted_path() {
+    let source = json!({"tags": ["slow", "fast"], "http": {"msg": "slow"}});
+    let out = marked(
+        r#"{"require_field_match": false, "fields": {"*": {}}}"#,
+        r#"{"match": {"x": "slow"}}"#,
+        &source,
+    );
+    assert_eq!(
+        out,
+        Some(json!({"http.msg": ["<em>slow</em>"], "tags": ["<em>slow</em>"]}))
+    );
+}

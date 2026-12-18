@@ -1,0 +1,88 @@
+---
+source: crates/edgewit-e2e/tests/compat/dashboards.rs
+expression: "redacted(&json!({\"mapping\": mapping, \"settings\": settings, \"strict\": strict,\n    \"bad_setting\": bad}), &index)"
+---
+{
+  "bad_setting": [
+    400,
+    "illegal_argument_exception",
+    "failed to parse [index.auto_expand_replicas] from value: [bogus] at index -1"
+  ],
+  "mapping": {
+    "{index}": {
+      "mappings": {
+        "_meta": {
+          "migrationMappingPropertyHashes": {
+            "config": "87aca8fdb053154f11383fce3dbf3edf"
+          }
+        },
+        "dynamic": "strict",
+        "properties": {
+          "blob": {
+            "enabled": false,
+            "type": "object"
+          },
+          "config": {
+            "dynamic": "false",
+            "properties": {
+              "buildNum": {
+                "type": "keyword"
+              }
+            }
+          },
+          "references": {
+            "properties": {
+              "id": {
+                "type": "keyword"
+              },
+              "name": {
+                "type": "keyword"
+              },
+              "type": {
+                "type": "keyword"
+              }
+            },
+            "type": "nested"
+          },
+          "secret": {
+            "doc_values": false,
+            "index": false,
+            "type": "keyword"
+          },
+          "title": {
+            "fields": {
+              "keyword": {
+                "ignore_above": 256,
+                "type": "keyword"
+              }
+            },
+            "type": "text"
+          },
+          "type": {
+            "type": "keyword"
+          },
+          "updated_at": {
+            "type": "date"
+          },
+          "visualization": {
+            "properties": {
+              "title": {
+                "type": "text"
+              },
+              "visState": {
+                "index": false,
+                "type": "text"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "settings": {},
+  "strict": [
+    400,
+    "strict_dynamic_mapping_exception",
+    "mapping set to strict, dynamic introduction of [nope] within [_doc] is not allowed"
+  ]
+}

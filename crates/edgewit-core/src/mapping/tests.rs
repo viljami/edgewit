@@ -91,10 +91,6 @@ fn deep_dotted_name_expands_every_level() {
     json!({"properties": {"f": {"type": "long", "properties": {}}}}),
     "unknown parameter [properties] on mapper [f] of type [long]"
 )]
-#[case::dynamic_on_object(
-    json!({"properties": {"o": {"dynamic": "false", "properties": {}}}}),
-    "unknown parameter [dynamic] on mapper [o] of type [object]"
-)]
 #[case::custom_date_format(
     json!({"properties": {"d": {"type": "date", "format": "yyyy-MM-dd"}}}),
     "date format [yyyy-MM-dd] on field [d] is not supported by Edgewit"
@@ -126,10 +122,6 @@ fn deep_dotted_name_expands_every_level() {
 #[case::ip(
     json!({"properties": {"addr": {"type": "ip"}}}),
     "type [ip] on field [addr] is not supported by Edgewit"
-)]
-#[case::nested(
-    json!({"properties": {"n": {"type": "nested"}}}),
-    "type [nested] on field [n] is not supported by Edgewit"
 )]
 #[case::geo_point(
     json!({"properties": {"g": {"type": "geo_point"}}}),
@@ -249,4 +241,48 @@ fn unknown_analyzer_is_an_illegal_argument() {
         err.reason,
         "analyzer [nope] has not been configured in mappings"
     );
+}
+
+/// The parameters OpenSearch Dashboards' saved-objects index uses, shown back as given.
+#[test]
+fn parameters_that_change_no_type_are_kept() {
+    let value = json!({
+        "dynamic": "strict",
+        "_meta": {"migrationMappingPropertyHashes": {"config": "c63748b7"}},
+        "properties": {
+            "config": {"dynamic": false, "properties": {"buildNum": {"type": "keyword"}}},
+            "migrationVersion": {"dynamic": "true", "type": "object"},
+            "query": {"properties": {"filters": {"type": "object", "enabled": false}}},
+            "references": {"type": "nested", "properties": {"id": {"type": "keyword"}}},
+            "hits": {"type": "integer", "index": false, "doc_values": false},
+            "title": {"type": "text", "index": false},
+            "name": {"type": "keyword", "ignore_above": 256},
+        },
+    });
+    let mappings = parsed(&value);
+    assert_eq!(mappings.dynamic_at("config"), Dynamic::False);
+    assert_eq!(mappings.dynamic_at("config.buildNum"), Dynamic::False);
+    assert_eq!(mappings.dynamic_at("migrationVersion"), Dynamic::True);
+    assert_eq!(mappings.dynamic_at("references"), Dynamic::Strict);
+    assert!(!mappings.enabled("query.filters"));
+    assert!(mappings.enabled("query"));
+    assert!(mappings.may_add_fields());
+    assert_eq!(
+        mappings.render(),
+        json!({
+            "dynamic": "strict",
+            "_meta": {"migrationMappingPropertyHashes": {"config": "c63748b7"}},
+            "properties": {
+                "config": {"dynamic": "false", "properties": {"buildNum": {"type": "keyword"}}},
+                "hits": {"type": "integer", "index": false, "doc_values": false},
+                "migrationVersion": {"type": "object", "dynamic": "true"},
+                "name": {"type": "keyword", "ignore_above": 256},
+                "query": {"properties": {"filters": {"type": "object", "enabled": false}}},
+                "references": {"type": "nested", "properties": {"id": {"type": "keyword"}}},
+                "title": {"type": "text", "index": false},
+            },
+        })
+    );
+    let stored = serde_json::to_string(&mappings).unwrap();
+    assert_eq!(serde_json::from_str::<Mappings>(&stored).unwrap(), mappings);
 }

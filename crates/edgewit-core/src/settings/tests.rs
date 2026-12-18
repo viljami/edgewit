@@ -135,6 +135,7 @@ fn update_changes_only_what_it_names_and_null_resets() {
         timestamp_field: None,
         rollup_index: false,
         rollover_alias: None,
+        auto_expand_replicas: None,
     };
     let lowered = updated(&start, r#"{"index.data.retention":"7"}"#).unwrap();
     assert_eq!(
@@ -223,4 +224,28 @@ fn update_to_retention_needs_the_index_timestamp_field() {
         .unwrap_err();
     assert_eq!(err.kind, crate::error::ErrorKind::IllegalArgumentException);
     assert!(err.reason.contains("[@timestamp]"), "{}", err.reason);
+}
+
+#[rstest::rstest]
+#[case::one_node("0-1", 0)]
+#[case::to_all("1-all", 1)]
+#[case::off("false", 2)]
+fn auto_expand_replicas_applies_its_lower_bound(#[case] expand: &str, #[case] replicas: u32) {
+    let settings = IndexSettings::parse(&serde_json::json!({
+        "number_of_replicas": 2,
+        "auto_expand_replicas": expand,
+    }))
+    .unwrap();
+    assert_eq!(settings.auto_expand_replicas.as_deref(), Some(expand));
+    assert_eq!(settings.number_of_replicas, replicas);
+}
+
+#[test]
+fn auto_expand_replicas_refuses_what_is_not_a_range() {
+    let err =
+        IndexSettings::parse(&serde_json::json!({"auto_expand_replicas": "two"})).unwrap_err();
+    assert_eq!(
+        err.reason,
+        "failed to parse [index.auto_expand_replicas] from value: [two] at index -1"
+    );
 }
