@@ -1,0 +1,58 @@
+# Milestone M11, asked for in the project thread after #171 ("M11 please").
+
+id = "T-172"
+issue = 172
+title = "Grafana's OpenSearch data source over Edgewit (M11)"
+kind = "feature"
+parent = "T-171"
+depends_on = ["T-171"]
+source = "project thread (after #171): implement M11"
+spec_refs = ["spec §5 aggregations", "spec §5 Grafana", "spec §9 M11", "ADR 0027"]
+opensearch_refs = [
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/field-caps/",
+  "https://docs.opensearch.org/3.10/api-reference/index-apis/get-settings/",
+  "https://docs.opensearch.org/3.10/aggregations/pipeline/index/",
+  "https://docs.opensearch.org/3.10/aggregations/bucket/filters/",
+  "https://docs.opensearch.org/3.10/search-plugins/searching-data/retrieve-specific-fields/",
+]
+
+goal = """
+Grafana's OpenSearch data source connects to Edgewit and every query it builds for dashboards, Explore and
+alerting answers as OpenSearch answers it.
+"""
+
+interfaces = [
+  "edgewit-core `field_caps::render`, `search::fetch_fields::{parse, render, FieldSpec}`.",
+  "edgewit-core `aggs::{extended, filters, moving, pipeline, script}`, `AggKind::{Filters, Pipeline}`, `Metric::ExtendedStats`.",
+  "crates/edgewit `field_caps::{get, post, get_all, post_all}`, `settings::get_named`.",
+]
+
+out_of_scope = [
+  "Painless beyond arithmetic on params and MovingFunctions; `holt` models; `format` on pipelines.",
+  "`index_filter` in `_field_caps`; unmapped fields in `fields`.",
+  "The data source's PPL queries, `geohash_grid` and `nested`.",
+]
+
+[[acceptance]]
+id = "AC1"
+given = "an index of log lines"
+when = "Grafana's connection check and shard count requests run"
+then = "`_field_caps` and `_settings/{name}` answer as OpenSearch 3.10.1, and the data source reports OK"
+
+[[acceptance]]
+id = "AC2"
+given = "the same index"
+when = "Grafana's `_msearch` bodies for time series, extended stats, percentiles, pipelines and filters run"
+then = "the buckets and values are OpenSearch's"
+
+[[acceptance]]
+id = "AC3"
+given = "the same index"
+when = "the raw data and logs bodies ask for `fields` and `docvalue_fields`"
+then = "each hit's `fields` holds the timestamps in the requested format"
+
+[[acceptance]]
+id = "AC4"
+given = "a real Grafana with the plugin, pointed at Edgewit"
+when = "every panel query type, a logs query and an alert rule evaluation run through Grafana's backend"
+then = "each answers without an error, and the counts and the alert's value are the index's"
