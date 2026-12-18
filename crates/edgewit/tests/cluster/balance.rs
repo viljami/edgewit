@@ -1,6 +1,8 @@
 //! Balance (ADR 0024): a data node that joins later gets copies moved to it while writes go on, searches read
 //! replicas as well as primaries, a forced refresh reaches the replicas, and `wait_for_active_shards` waits for
-//! the copies a write asks for.
+//! the copies a write asks for. A `_bulk` while a primary moves follows it to its new node.
+
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use http::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -20,6 +22,71 @@ fn copies_by_node(rows: &Value) -> std::collections::BTreeMap<String, usize> {
         }
     }
     by_node
+}
+
+/// `logs` with six shards and no replicas: two primaries on each of three data nodes, so one moves to a fourth.
+const PRIMARIES: &str = r#"{"settings":{"number_of_shards":6,"number_of_replicas":0},
+    "mappings":{"properties":{"n":{"type":"long"},"tag":{"type":"keyword"}}}}"#;
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_bulk_follows_a_primary_that_moves() {
+    let mut cluster = Cluster::start().await;
+    let coordinator = cluster.logs(PRIMARIES).await;
+    cluster.add_data_node("n4");
+    cluster.wait_for_nodes(coordinator, 5).await;
+    let moved = AtomicBool::new(false);
+    // Bulks from several clients at once, until a primary has moved to the new node.
+    let write = |client: usize| {
+        let (cluster, moved) = (&cluster, &moved);
+        async move {
+            let mut written = 0;
+            while !moved.load(Ordering::Relaxed) {
+                let mut lines = Vec::new();
+                for n in 0..12 {
+                    let id = format!("{client}-{written}-{n}");
+                    lines.push(json!({"index": {"_index": "logs", "_id": id}}).to_string());
+                    lines.push(json!({"n": n, "tag": "moving"}).to_string());
+                }
+                let body = lines.join("\n") + "\n";
+                let (status, bulk) = cluster
+                    .call(
+                        coordinator,
+                        Method::POST,
+                        "/_bulk?refresh=true",
+                        Some(&body),
+                    )
+                    .await;
+                assert_eq!(
+                    (status, &bulk["errors"]),
+                    (StatusCode::OK, &json!(false)),
+                    "{bulk}"
+                );
+                written += 1;
+            }
+            written * 12
+        }
+    };
+    let watch = async {
+        let rows = cluster
+            .wait(coordinator, "/_cat/shards?format=json", |rows| {
+                let by_node = copies_by_node(rows);
+                by_node.len() == 4 && by_node.values().all(|copies| *copies < 3)
+            })
+            .await;
+        moved.store(true, Ordering::Relaxed);
+        rows
+    };
+    let (written, _) = tokio::join!(futures_util::future::join_all((0..4).map(write)), watch);
+    let (status, refreshed) = cluster
+        .call(coordinator, Method::POST, "/logs/_refresh", None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{refreshed}");
+    let counted = cluster.get(coordinator, "/logs/_count").await;
+    assert_eq!(
+        counted["count"],
+        json!(10 + written.iter().sum::<usize>()),
+        "{counted}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
