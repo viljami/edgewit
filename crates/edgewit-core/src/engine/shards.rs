@@ -37,8 +37,7 @@ impl Engine {
         meta: &IndexMeta,
         number: u32,
     ) -> Result<Arc<Shard>, IndexError> {
-        self.check_local(meta, number)?;
-        self.open_copy(meta, number)
+        self.open_held(meta, number, |engine| engine.is_local(&meta.uuid, number))
     }
 
     /// Shard `number` of `meta`, open, or opens it. A shard is opened only while the catalog still names `meta`, so a
@@ -48,6 +47,20 @@ impl Engine {
         meta: &IndexMeta,
         number: u32,
     ) -> Result<Arc<Shard>, IndexError> {
+        self.open_held(meta, number, |_| true)
+    }
+
+    /// As [`Engine::open_copy`], while `held` says this node holds the copy. `held` is asked again under the lock
+    /// that [`Engine::drop_copy`] takes, so a copy the cluster just gave away is never recreated while its files go.
+    fn open_held(
+        &self,
+        meta: &IndexMeta,
+        number: u32,
+        held: impl Fn(&Self) -> bool,
+    ) -> Result<Arc<Shard>, IndexError> {
+        if !held(self) {
+            return Err(IndexError::shard_unavailable(&meta.name, number));
+        }
         let key = (meta.uuid.clone(), number);
         if let Some(shard) = self.read_shards().get(&key) {
             shard.use_mappings(&meta.mappings);
@@ -57,6 +70,9 @@ impl Engine {
         if let Some(shard) = shards.get(&key) {
             shard.use_mappings(&meta.mappings);
             return Ok(Arc::clone(shard));
+        }
+        if !held(self) {
+            return Err(IndexError::shard_unavailable(&meta.name, number));
         }
         if self.is_deleted(meta) {
             return Err(IndexError::not_found(&meta.name).for_documents());
@@ -111,10 +127,9 @@ impl Engine {
             .into_iter()
             .find(|meta| meta.uuid == uuid)
             .ok_or_else(|| IndexError::not_found(uuid))?;
-        if !self.is_replica(uuid, number) && !self.is_local(uuid, number) {
-            return Err(IndexError::shard_unavailable(&meta.name, number));
-        }
-        let shard = self.open_copy(&meta, number)?;
+        let shard = self.open_held(&meta, number, |engine| {
+            engine.is_replica(uuid, number) || engine.is_local(uuid, number)
+        })?;
         Ok((meta, shard))
     }
 
@@ -206,13 +221,11 @@ impl Engine {
         next_seq_no: u64,
     ) -> Result<(), IndexError> {
         let (meta, _) = self.copy_of(uuid, number)?;
-        self.write_shards().remove(&(uuid.to_owned(), number));
-        let dir = self.shard_dir(&meta, number);
-        for part in ["tantivy", crate::shard::WAL_DIR] {
-            match fs::remove_dir_all(dir.join(part)) {
-                Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err.into()),
-                _ => {}
-            }
+        {
+            // Under the lock every open takes, so no request opens the copy while its files go.
+            let mut shards = self.write_shards();
+            shards.remove(&(uuid.to_owned(), number));
+            self.remove_files(&meta, number)?;
         }
         let shard = self.open_copy(&meta, number)?;
         shard.restore(records, next_seq_no)?;
@@ -220,17 +233,30 @@ impl Engine {
     }
 
     /// Removes this node's files of shard `number` of `meta`, which the cluster gave to other nodes: closes the copy and
-    /// deletes its tantivy index and WAL. Does nothing when there are none.
+    /// deletes its tantivy index and WAL. Does nothing when there are none. The caller has already stopped holding the
+    /// copy ([`Engine::set_local_shards`] and [`Engine::set_replica_shards`]); a request that checked before that
+    /// cannot open the copy again while its files go: it gets `unavailable_shards_exception`.
     pub fn drop_copy(&self, meta: &IndexMeta, number: u32) {
-        self.write_shards().remove(&(meta.uuid.clone(), number));
+        let mut shards = self.write_shards();
+        shards.remove(&(meta.uuid.clone(), number));
+        if let Err(err) = self.remove_files(meta, number) {
+            tracing::warn!(
+                "cannot remove the files of [{}][{number}]: {err}",
+                meta.name
+            );
+        }
+    }
+
+    /// Deletes the tantivy index and the WAL of shard `number` of `meta`; the caller holds the shards lock.
+    fn remove_files(&self, meta: &IndexMeta, number: u32) -> io::Result<()> {
         let dir = self.shard_dir(meta, number);
         for part in ["tantivy", crate::shard::WAL_DIR] {
-            if let Err(err) = fs::remove_dir_all(dir.join(part))
-                && err.kind() != io::ErrorKind::NotFound
-            {
-                tracing::warn!("cannot remove {}: {err}", dir.join(part).display());
+            match fs::remove_dir_all(dir.join(part)) {
+                Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
+                _ => {}
             }
         }
+        Ok(())
     }
 
     /// Every copy this node holds, primaries and replicas, opened.

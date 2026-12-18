@@ -1,19 +1,30 @@
 //! `_bulk` in a cluster (ADR 0022): the coordinating node reads the operations, gives each one without an `_id` a
 //! generated id, and sends each node the operations on its shards as one `_bulk`, all nodes at once. The items come
 //! back in the request's order. A body that does not parse runs here, so its error is the single node's.
+//!
+//! An operation whose node no longer holds its primary (the primary moved, or this node routed with an older cluster
+//! state) is sent again once a newer state arrives, for up to [`RETRY_FOR`], as OpenSearch retries a write on its
+//! primary's new node.
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use axum::{
     body::{Body, to_bytes},
     extract::Request,
-    http::{Method, StatusCode},
+    http::{Method, StatusCode, request::Parts},
     response::{IntoResponse, Response},
 };
-use edgewit_cluster::{Member, state::ShardState};
+use edgewit_cluster::{ClusterState, Member, state::ShardState};
 use serde_json::{Map, Value, json};
+use tokio::time::Instant;
 
 use super::route::{Context, forward, percent_decode, run_here};
+
+/// How long operations whose primary moved are sent again: OpenSearch's default bulk `timeout`.
+const RETRY_FOR: Duration = Duration::from_secs(60);
+
+/// How long to wait for a newer cluster state before sending such operations again anyway.
+const RETRY_PAUSE: Duration = Duration::from_secs(1);
 
 /// The operations of a `_bulk` that go to one node (`None`: this node, for those without a started shard): the
 /// node, the operations' positions in the request, and their lines.
@@ -22,8 +33,19 @@ type Group = (Option<Member>, Vec<usize>, Vec<u8>);
 /// One operation: its lines, as they go on to its node.
 struct Operation {
     lines: Vec<u8>,
-    /// The node that runs it; `None` runs it here.
-    node: Option<Member>,
+    /// The index uuid and shard number it writes to; `None` runs it here.
+    shard: Option<(String, u32)>,
+}
+
+impl Operation {
+    /// The node holding the started primary of its shard in `state`; `None` runs it here.
+    fn node(&self, state: &ClusterState) -> Option<Member> {
+        let (uuid, number) = self.shard.as_ref()?;
+        match state.shard(uuid, *number) {
+            ShardState::Started(member) => Some(member.clone()),
+            ShardState::Unassigned | ShardState::Initializing(_) => None,
+        }
+    }
 }
 
 /// Runs a `_bulk` request over the nodes.
@@ -43,12 +65,61 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
     else {
         return run_here(context, Request::from_parts(parts, Body::from(body))).await;
     };
+    let deadline = Instant::now() + RETRY_FOR;
+    let mut items: Vec<Value> = vec![Value::Null; operations.len()];
+    let mut pending: Vec<usize> = (0..operations.len()).collect();
+    let mut took = 0;
+    loop {
+        let state = context.cluster.state();
+        let answered = match send(context, &parts, &operations, &pending, &state).await {
+            Ok(answered) => answered,
+            Err(response) => return response,
+        };
+        took = took.max(answered.0);
+        for (position, item) in answered.1 {
+            items[position] = item;
+        }
+        pending.retain(|position| moved(&items[*position]));
+        if pending.is_empty() || Instant::now() >= deadline {
+            break;
+        }
+        let mut states = context.cluster.subscribe();
+        let pause = RETRY_PAUSE.min(deadline.saturating_duration_since(Instant::now()));
+        let newer = states.wait_for(|now| now.version > state.version);
+        // Sent again either way: the node may have been the one behind.
+        let _ = tokio::time::timeout(pause, newer).await;
+    }
+    let errors = items.iter().any(|item| {
+        item.as_object()
+            .and_then(|item| item.values().next())
+            .is_some_and(|result| result.get("error").is_some())
+    });
+    let body = json!({"took": took, "errors": errors, "items": items});
+    let mut response = Response::new(Body::from(body.to_string()));
+    response.headers_mut().insert(
+        axum::http::header::CONTENT_TYPE,
+        axum::http::HeaderValue::from_static("application/json; charset=UTF-8"),
+    );
+    response
+}
+
+/// Sends the operations at `positions` to their nodes in `state`, all nodes at once. Returns the longest `took` and
+/// each operation's item, or the first response that failed as a whole.
+async fn send(
+    context: &Arc<Context>,
+    parts: &Parts,
+    operations: &[Operation],
+    positions: &[usize],
+    state: &ClusterState,
+) -> Result<(u64, Vec<(usize, Value)>), Response> {
     let mut groups: BTreeMap<Option<String>, Group> = BTreeMap::new();
-    for (position, operation) in operations.into_iter().enumerate() {
-        let key = operation.node.as_ref().map(|member| member.id.clone());
+    for &position in positions {
+        let operation = &operations[position];
+        let node = operation.node(state);
+        let key = node.as_ref().map(|member| member.id.clone());
         let group = groups
             .entry(key)
-            .or_insert_with(|| (operation.node.clone(), Vec::new(), Vec::new()));
+            .or_insert_with(|| (node, Vec::new(), Vec::new()));
         group.1.push(position);
         group.2.extend_from_slice(&operation.lines);
     }
@@ -72,23 +143,19 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
             (positions, response)
         }
     });
-    let mut items: Vec<(usize, Value)> = Vec::new();
-    let (mut took, mut errors) = (0, false);
+    let mut items = Vec::new();
+    let mut took = 0;
     for (positions, response) in futures_util::future::join_all(sends).await {
         if !response.status().is_success() {
-            return response;
+            return Err(response);
         }
         let Ok(bytes) = to_bytes(response.into_body(), usize::MAX).await else {
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
         };
         let Ok(Value::Object(answer)) = serde_json::from_slice::<Value>(&bytes) else {
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
         };
         took = took.max(answer.get("took").and_then(Value::as_u64).unwrap_or(0));
-        errors |= answer
-            .get("errors")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
         let answered = answer
             .get("items")
             .and_then(Value::as_array)
@@ -96,26 +163,30 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
             .unwrap_or_default();
         items.extend(positions.into_iter().zip(answered));
     }
-    items.sort_by_key(|(position, _)| *position);
-    let body = json!({
-        "took": took,
-        "errors": errors,
-        "items": items.into_iter().map(|(_, item)| item).collect::<Vec<_>>(),
-    });
-    let mut response = Response::new(Body::from(body.to_string()));
-    response.headers_mut().insert(
-        axum::http::header::CONTENT_TYPE,
-        axum::http::HeaderValue::from_static("application/json; charset=UTF-8"),
-    );
-    response
+    Ok((took, items))
 }
 
-/// The operations of `body` with their nodes, or `None` when the body does not parse as `_bulk`.
+/// Whether `item` failed because its node does not hold the shard's primary (any more): it goes to the new one.
+fn moved(item: &Value) -> bool {
+    let Some(error) = item
+        .as_object()
+        .and_then(|item| item.values().next())
+        .and_then(|result| result.get("error"))
+    else {
+        return false;
+    };
+    error["type"] == "unavailable_shards_exception"
+        && error["reason"].as_str().is_some_and(|reason| {
+            reason.ends_with("primary shard is not active")
+                || reason.ends_with("no longer holds the primary")
+        })
+}
+
+/// The operations of `body` with their shards, or `None` when the body does not parse as `_bulk`.
 fn split(context: &Context, body: &[u8], default_index: Option<&str>) -> Option<Vec<Operation>> {
     let mut lines = body
         .split(|byte| *byte == b'\n')
         .filter(|line| !line.iter().all(u8::is_ascii_whitespace));
-    let state = context.cluster.state();
     let catalog = context.engine.catalog();
     let mut operations = Vec::new();
     while let Some(line) = lines.next() {
@@ -148,13 +219,10 @@ fn split(context: &Context, body: &[u8], default_index: Option<&str>) -> Option<
             }
             _ => None,
         };
-        let node = id.and_then(|id| {
+        let shard = id.and_then(|id| {
             let meta = catalog.get(&catalog.write_index(&index).ok()?)?;
             let number = edgewit_core::routing::shard_of(&id, meta.settings.number_of_shards);
-            match state.shard(&meta.uuid, number) {
-                ShardState::Started(member) => Some(member.clone()),
-                ShardState::Unassigned | ShardState::Initializing(_) => None,
-            }
+            Some((meta.uuid, number))
         });
         let mut lines_out = serde_json::to_vec(&action).ok()?;
         lines_out.push(b'\n');
@@ -164,7 +232,7 @@ fn split(context: &Context, body: &[u8], default_index: Option<&str>) -> Option<
         }
         operations.push(Operation {
             lines: lines_out,
-            node,
+            shard,
         });
     }
     Some(operations)
