@@ -16,8 +16,8 @@ order of the later items.
 - Aliases, index templates, rollover, `_msearch`, `_mget`, `_delete_by_query`, `_stats`, data retention, index
   rollups and Index State Management.
 - Indices with several shards, routed as OpenSearch routes them, and the cluster and node APIs (`_nodes`,
-  `_cluster/settings`, `_cat/health`, `_cat/nodes`, `_cat/shards`). See
-  [where compatibility stands](../../blog/compatibility-status/).
+  `_cluster/settings`, `_cat/health`, `_cat/nodes`, `_cat/shards`). See the
+  [compatibility page](../../reference/compatibility/).
 - **Clustering:** discovery and an elected cluster manager (Raft), primaries and replicas spread over data nodes,
   failover to an in-sync replica without losing acknowledged writes, `_mget`, `_stats`, ISM and rollups across the
   cluster, voting exclusions, and mutual TLS between nodes. See
@@ -40,7 +40,13 @@ order of the later items.
   [Apache Iggy](https://iggy.apache.org/) follows it in the repository; it is not shipped with Edgewit.
 - Nine rounds of performance work, among them columnar aggregations, block-max skipping for BM25, block min/max for
   sorts and histograms, and faster phrases and wildcards. Edgewit now serves more requests per second than OpenSearch
-  in our benchmark. See the [release post](../../blog/introducing-edgewit/).
+  in our benchmark. See [Edgewit, OpenSearch and Quickwit](../../blog/edgewit-opensearch-quickwit/).
+- **Security hardening** after an audit of 2.8.1: body limits and chunked shard copies on the cluster transport, no
+  moving a live node's address through a join, a lockout for clients that fail to log in, HTTP/2 and connection
+  limits, warnings for short tokens and exposed key files, symbolic-link-safe snapshot locations, and a Debian 13
+  image pinned by digest. `search.max_buckets` set through `_cluster/settings` now takes effect.
+- **A test-strength audit:** partial matches on error texts that clients see now assert the whole text, and two
+  redacted snapshots that hid wording different from OpenSearch's were fixed and pinned against OpenSearch.
 
 ## Next
 
@@ -48,10 +54,6 @@ order of the later items.
   OpenSearch's: the slowest searches hold up the rest.
 - **Leading wildcards.** The search where Edgewit is furthest behind. The remaining ideas, such as a reversed or n-gram
   term index, are in [Phrase and wildcard searches](../../blog/phrase-and-wildcard-next/).
-- **A test-strength audit.** A review of every test for softness: assertions weakened to pass, a `contains` where
-  the whole answer is known, snapshots that hide the value they should assert, skipped cases, and expectations
-  recorded from Edgewit where they should come from OpenSearch. Each test should test exactly what it claims, and
-  any gap against the specification gets a test.
 - **Benchmarks against Quickwit and OpenSearch.** The same data, ingest and queries, comparing memory, image size,
   throughput and latency.
 - **Performance and size targets,** after the comparison: hard memory, image size and latency targets, set from the
@@ -61,7 +63,7 @@ order of the later items.
 
 These are designed or sketched, and wait for users who need them:
 
-- **More clustering.** Balancing by shard size and disk space, and stream-fed replicas (shape B of [the clustering plan](../../blog/clustering-plan/)). Tell us
+- **More clustering.** Balancing by shard size and disk space, and stream-fed replicas (stream-fed nodes behind a search router). Tell us
   which you need.
 - **A change feed** (`_changes` from a `_seq_no`), so other systems can follow an index.
 - **WebAssembly transforms** in the sidecar, for custom per-message code without rebuilding anything.

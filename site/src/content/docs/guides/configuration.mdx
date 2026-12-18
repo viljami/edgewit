@@ -31,7 +31,8 @@ writer_memory_mb = 50
 [limits]
 # Largest request body, in bytes. OpenSearch's http.max_content_length default (100 MB).
 max_body_bytes = 104857600
-max_concurrent_streams = 100
+max_concurrent_streams = 100   # requests in flight on one HTTP/2 connection
+max_connections = 1024         # connections open at once; more wait until one closes
 
 [log]
 level = "info"          # error, warn, info, debug or trace
@@ -75,7 +76,8 @@ edgewit --config edgewit.toml
 | `index_definitions_dir` | `EDGEWIT_INDEX_DEFINITIONS_DIR` | unset | [Index definition files](../index-definitions/) applied at startup |
 | `writer_memory_mb` | `EDGEWIT_WRITER_MEMORY_MB` | `50` | Writer memory per index in MiB; at least `15` (tantivy's minimum) |
 | `limits.max_body_bytes` | `EDGEWIT_LIMITS__MAX_BODY_BYTES` | `104857600` | Largest request body; larger requests get a 413 |
-| `limits.max_concurrent_streams` | `EDGEWIT_LIMITS__MAX_CONCURRENT_STREAMS` | `100` | Reserved for the HTTP/2 stream limit per connection. Validated, not yet applied |
+| `limits.max_concurrent_streams` | `EDGEWIT_LIMITS__MAX_CONCURRENT_STREAMS` | `100` | Requests in flight on one HTTP/2 connection. HTTP/2 connections are also pinged every 30 s and closed when a ping goes unanswered for 20 s |
+| `limits.max_connections` | `EDGEWIT_LIMITS__MAX_CONNECTIONS` | `1024` | Connections open at once, on the API and on the cluster transport each. Further clients wait until one closes. An idle HTTP/1 keep-alive connection is closed after 30 s |
 | `log.level` | `EDGEWIT_LOG__LEVEL` | `info` | `error`, `warn`, `info`, `debug` or `trace` |
 | `auth.enabled` | `EDGEWIT_AUTH__ENABLED` | `false` | Require a token on every request but `GET /` and `GET /_cluster/health` |
 | `auth.token_file` | `EDGEWIT_AUTH__TOKEN_FILE` | unset | File that holds the token |

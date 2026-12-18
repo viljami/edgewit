@@ -82,7 +82,6 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 | The REST API changing a cluster's configuration | A cluster needs `security.source = "files"`; changes through the API would need the cluster state to carry the configuration |
 | `do_not_fail_on_forbidden` | A wildcard that reaches a forbidden index refuses the whole request, as OpenSearch does by default |
 | `-index` exclusions in an index expression | Checked as a name, so they can refuse a request OpenSearch would allow, never the reverse |
-| Rate limiting of failed logins | At most two password checks run at once; there is no per-client lockout |
 
 ## 7. Proposed order
 

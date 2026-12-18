@@ -183,6 +183,13 @@ Keep keys out of images and repositories: mount them as secrets. The transport i
 so an Edgewit node only ever talks to other Edgewit nodes.
 </Aside>
 
+Without transport TLS, a node whose transport listens on an address other machines can reach logs a warning at
+startup: whoever can reach port 9300 (or holds the token, when auth is on) can join as a node. Two limits hold either
+way. A node that is already a member keeps its address: a join that would move it elsewhere is refused while it still
+answers at the old one. And the transport takes no request body over twice `limits.max_body_bytes` (a request
+forwarded from another node gets the API's own limit), while copies of whole shards to a replica travel in parts of
+at most 8 MB.
+
 ## Bringing a single node's data along
 
 A node that starts with a single node's `data_dir` joins the cluster and brings its indices with it. Point the old
@@ -213,7 +220,9 @@ curl -X POST 'localhost:9200/_snapshot/nightly/2026-12-17/_restore?wait_for_comp
   -H 'content-type: application/json' -d '{"indices": "logs-*", "rename_pattern": "(.+)", "rename_replacement": "restored-$1"}'
 ```
 
-Each data node writes its own primaries, so a snapshot is as fast as the slowest node. A snapshot is a full copy
+A `location` must lie inside one of the `path.repo` directories, after following symbolic links, so a link inside
+`path.repo` cannot lead a repository out of it. Each data node writes its own primaries, so a snapshot is as fast as
+the slowest node. A snapshot is a full copy
 each time; delete old ones with `DELETE /_snapshot/nightly/<name>`. A restore refuses to replace an existing index:
 delete it first or restore under another name.
 
