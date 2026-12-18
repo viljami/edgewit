@@ -94,6 +94,10 @@ fn items() -> Items {
 #[rstest]
 #[case::keyword(json!({"term": {"k": "a"}}), &["1", "4"])]
 #[case::number(json!({"term": {"n": 9}}), &["3"])]
+#[case::number_as_text(json!({"term": {"n": "9"}}), &["3"])]
+#[case::numbers(json!({"terms": {"n": [1, 9, 100]}}), &["2", "3"])]
+#[case::number_filter(json!({"bool": {"must": [{"term": {"k": "a"}}], "filter": [{"term": {"n": 3}}]}}), &["1"])]
+#[case::fractional_number(json!({"term": {"n": 2.5}}), &[])]
 #[case::range(json!({"range": {"n": {"gte": 2, "lt": 9}}}), &["1", "3"])]
 #[case::date_range(json!({"range": {"at": {"gt": "2024-01-15"}}}), &["2", "3"])]
 #[case::below_every_value(json!({"range": {"n": {"lt": -100}}}), &[])]
@@ -248,6 +252,25 @@ fn multi_match_and_minimums_find_documents(
     let mut ids = items.ids(&json!({"query": query}));
     ids.sort();
     assert_eq!(ids, expected);
+}
+
+/// A field that matches nothing in the segment (a keyword the text never equals) leaves the hits, their order and
+/// their scores those of the other field alone.
+#[rstest]
+fn best_fields_with_one_field_matching_scores_as_that_field(items: Items) {
+    let hits = |query: Value| {
+        items
+            .search(&json!({"query": query, "size": 2}))
+            .unwrap()
+            .hits
+            .iter()
+            .map(|hit| (hit["_id"].clone(), hit["_score"].clone()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        hits(json!({"multi_match": {"query": "quick fox", "fields": ["t", "k"]}})),
+        hits(json!({"match": {"t": "quick fox"}}))
+    );
 }
 
 #[rstest]

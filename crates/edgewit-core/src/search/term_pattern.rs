@@ -9,6 +9,7 @@ use std::sync::Arc;
 use serde_json::Value;
 use tantivy::{
     BitSet, DocId, Score, SegmentReader, Term,
+    postings::TermInfo,
     query::{
         BitSetDocSet, ConstScoreQuery, ConstScorer, EmptyQuery, EnableScoring, Explanation,
         Query as TantivyQuery, Scorer, Weight,
@@ -316,33 +317,43 @@ impl TantivyQuery for TermScan {
 /// every matching term's postings: the walk stops with the collector, and costs a block read per 4096 documents.
 const WALK_SHARE: u64 = 16;
 
+/// Up to this many matching keywords, their postings are looked up to see how many documents they cover; more go
+/// straight to the column walk.
+const FEW_TERMS: usize = 64;
+
 impl TermScan {
     /// The documents with a matching term: through the keyword column when the terms cover many documents, else
     /// as a bit set of their postings (terms share documents, so a set takes each once).
     fn docs(&self, reader: &SegmentReader) -> tantivy::Result<Box<dyn Scorer>> {
-        use tantivy::{DocSet, TERMINATED};
+        if let Some(found) = self.by_column(reader)? {
+            return Ok(found);
+        }
         let index = reader.inverted_index(self.field)?;
         let mut start = self.base.clone();
         start.extend_from_slice(self.matcher.literal_prefix().as_bytes());
         let mut stream = index.terms().range().ge(&start).into_stream()?;
         let mut terms = Vec::new();
-        let mut covered = 0_u64;
         while stream.advance() {
             if !stream.key().starts_with(&start) {
                 break;
             }
             if self.matcher.matches_bytes(&stream.key()[self.base.len()..]) {
-                covered += u64::from(stream.value().doc_freq);
                 terms.push(stream.value().clone());
             }
         }
-        if covered > u64::from(reader.max_doc()) / WALK_SHARE
-            && let Some(walk) = self.walk(reader)?
-        {
-            return Ok(walk);
-        }
+        self.postings(reader, &terms)
+    }
+
+    /// The documents of `terms`, as a bit set of their postings.
+    fn postings(
+        &self,
+        reader: &SegmentReader,
+        terms: &[TermInfo],
+    ) -> tantivy::Result<Box<dyn Scorer>> {
+        use tantivy::{DocSet, TERMINATED};
+        let index = reader.inverted_index(self.field)?;
         let mut docs = BitSet::with_max_value(reader.max_doc());
-        for info in &terms {
+        for info in terms {
             let mut postings = index.read_postings_from_terminfo(info, IndexRecordOption::Basic)?;
             let mut doc = postings.doc();
             while doc != TERMINATED {
@@ -353,8 +364,10 @@ impl TermScan {
         Ok(Box::new(ConstScorer::new(BitSetDocSet::from(docs), 1.0)))
     }
 
-    /// The documents whose keyword column holds a matching keyword, walked lazily; `None` without a column.
-    fn walk(&self, reader: &SegmentReader) -> tantivy::Result<Option<Box<dyn Scorer>>> {
+    /// For a keyword with a column: its matching keywords found in the column's own dictionary, which streams far
+    /// faster than the inverted index's, then either their postings, when they are few and cover few documents, or
+    /// a lazy walk of the column; `None` without a column.
+    fn by_column(&self, reader: &SegmentReader) -> tantivy::Result<Option<Box<dyn Scorer>>> {
         let Some(path) = &self.column else {
             return Ok(None);
         };
@@ -369,12 +382,31 @@ impl TermScan {
             .ge(prefix.as_bytes())
             .into_stream()?;
         let mut ords = Ords::default();
+        let mut few = Vec::new();
+        let mut matched = 0_usize;
         while stream.advance() {
             if !stream.key().starts_with(prefix.as_bytes()) {
                 break;
             }
             if self.matcher.matches_bytes(stream.key()) {
                 ords.insert(stream.term_ord());
+                matched += 1;
+                if matched <= FEW_TERMS {
+                    few.push(stream.key().to_vec());
+                }
+            }
+        }
+        if matched <= FEW_TERMS {
+            let index = reader.inverted_index(self.field)?;
+            let mut terms = Vec::with_capacity(few.len());
+            for keyword in few {
+                let mut key = self.base.clone();
+                key.extend_from_slice(&keyword);
+                terms.extend(index.terms().get(&key)?);
+            }
+            let covered: u64 = terms.iter().map(|info| u64::from(info.doc_freq)).sum();
+            if covered <= u64::from(reader.max_doc()) / WALK_SHARE {
+                return self.postings(reader, &terms).map(Some);
             }
         }
         Ok(Some(column::scan(

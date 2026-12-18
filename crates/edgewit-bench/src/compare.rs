@@ -1,4 +1,4 @@
-//! `edgewit-bench compare`: loads the same corpus into Edgewit and OpenSearch, one after the other, and runs the same
+//! `edgewit-bench compare`: loads the same corpus into Edgewit, OpenSearch and Quickwit, one after the other, and runs the same
 //! searches on each (`workload`), measuring ingest time, search latency, memory and disk (`report`).
 //!
 //! The servers run elsewhere (see `bench/compare/`); this only talks HTTP to them and, given their container names,
@@ -18,22 +18,9 @@ use tokio::task::JoinSet;
 use crate::{
     cgroup, container, load,
     report::{Run, Timing},
+    target::{Api, Target},
     workload,
 };
-
-/// One server to measure.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Target {
-    pub name: String,
-    pub url: String,
-    /// The Docker container it runs in, for memory and disk; `None` skips those.
-    pub container: Option<String>,
-    /// Its data directory inside the container.
-    pub data_dir: String,
-    /// Query string appended to every measured `_search`, such as OpenSearch's `?request_cache=false`: repeating
-    /// one search 50 times would otherwise measure a cache lookup, not the search.
-    pub search_params: String,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Options {
@@ -60,22 +47,7 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
-            targets: vec![
-                Target {
-                    name: "edgewit".to_owned(),
-                    url: "http://localhost:9200".to_owned(),
-                    container: None,
-                    data_dir: "/data".to_owned(),
-                    search_params: String::new(),
-                },
-                Target {
-                    name: "opensearch".to_owned(),
-                    url: "http://localhost:9201".to_owned(),
-                    container: None,
-                    data_dir: "/usr/share/opensearch/data".to_owned(),
-                    search_params: "?request_cache=false".to_owned(),
-                },
-            ],
+            targets: Target::defaults(),
             data: String::new(),
             docs: None,
             bulk: 5000,
@@ -158,7 +130,7 @@ pub async fn run(options: &Options) -> Result<String, Box<dyn Error>> {
             ..Run::default()
         };
         if options.skip_ingest {
-            run.docs = count(&client, &target.url).await?;
+            run.docs = count(&client, target).await?;
         } else {
             let started = Instant::now();
             run.docs = ingest(&client, target, options).await?;
@@ -176,10 +148,10 @@ pub async fn run(options: &Options) -> Result<String, Box<dyn Error>> {
                 .push(measure(&client, target, &search, options).await?);
         }
         let workload = Arc::new(load::Workload {
-            url: search_url(target),
+            url: target.search_url(),
             bodies: workload::searches()
                 .iter()
-                .map(|search| search.body.to_string())
+                .map(|search| target.search_body(&search.body.to_string()))
                 .collect(),
         });
         for &clients in &options.load {
@@ -201,19 +173,24 @@ pub async fn run(options: &Options) -> Result<String, Box<dyn Error>> {
 }
 
 /// Recreates the index on `target` and `_bulk`-loads the corpus with `options.clients` requests in flight; returns
-/// how many documents it loaded.
+/// how many documents it loaded once all of them are searchable.
 async fn ingest(
     client: &reqwest::Client,
     target: &Target,
     options: &Options,
 ) -> Result<u64, Box<dyn Error>> {
-    let index = format!("{}/{}", target.url, workload::INDEX);
-    let _ = client.delete(&index).send().await?;
-    request(client, reqwest::Method::PUT, &index, workload::index_body()).await?;
+    let (delete, create, body) = target.create_index();
+    let _ = client.delete(&delete).send().await?;
+    let method = match target.api {
+        Api::OpenSearch => reqwest::Method::PUT,
+        Api::Quickwit => reqwest::Method::POST,
+    };
+    request(client, method, &create, body).await?;
     let mut lines = BufReader::new(File::open(&options.data)?).lines();
     let limit = options.docs.unwrap_or(u64::MAX);
     let mut loaded = 0_u64;
     let mut in_flight = JoinSet::new();
+    let url = format!("{}/_bulk", target.index_url());
     loop {
         let mut batch = Vec::with_capacity(options.bulk);
         while batch.len() < options.bulk && loaded < limit {
@@ -221,7 +198,7 @@ async fn ingest(
                 Some(line) => {
                     let line = line?;
                     if !line.trim().is_empty() {
-                        batch.push(line);
+                        batch.push(target.document(line)?);
                         loaded += 1;
                     }
                 }
@@ -236,45 +213,100 @@ async fn ingest(
         {
             done??;
         }
-        let (client, url) = (client.clone(), format!("{index}/_bulk"));
-        in_flight.spawn(async move { bulk(&client, &url, &batch).await });
+        let (client, url) = (client.clone(), url.clone());
+        in_flight.spawn(async move { bulk(&client, &url, batch).await });
     }
     while let Some(done) = in_flight.join_next().await {
         done??;
     }
-    request(
-        client,
-        reqwest::Method::POST,
-        &format!("{index}/_refresh"),
-        String::new(),
-    )
-    .await?;
+    searchable(client, target, loaded).await?;
     Ok(loaded)
 }
 
-async fn bulk(client: &reqwest::Client, url: &str, batch: &[String]) -> Result<(), String> {
-    let answer = request(
-        client,
-        reqwest::Method::POST,
-        url,
-        workload::bulk_body(batch),
-    )
-    .await?;
-    if answer.contains("\"errors\":true") {
-        return Err(format!("_bulk had errors: {answer:.500}"));
+/// Waits until `target` searches all `loaded` documents: OpenSearch-style servers refresh on request, Quickwit
+/// commits on its own timeout, so `compare` counts until the total is there.
+async fn searchable(
+    client: &reqwest::Client,
+    target: &Target,
+    loaded: u64,
+) -> Result<(), Box<dyn Error>> {
+    if target.api == Api::OpenSearch {
+        let url = format!("{}/_refresh", target.index_url());
+        request(client, reqwest::Method::POST, &url, String::new()).await?;
+        return Ok(());
+    }
+    let deadline = Instant::now() + Duration::from_mins(10);
+    while count(client, target).await? < loaded {
+        if Instant::now() > deadline {
+            return Err(format!(
+                "{} never made all {loaded} documents searchable",
+                target.name
+            )
+            .into());
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
     }
     Ok(())
 }
 
+/// Sends one `_bulk` request. Documents the server turns away with 429 (Quickwit's ingest rate limit, on the whole
+/// request or per item) go again after a pause that doubles up to five seconds, at most 100 times.
+async fn bulk(client: &reqwest::Client, url: &str, batch: Vec<String>) -> Result<(), String> {
+    let mut pending = batch;
+    let mut pause = Duration::from_millis(100);
+    for _ in 0..100 {
+        match request(
+            client,
+            reqwest::Method::POST,
+            url,
+            workload::bulk_body(&pending),
+        )
+        .await
+        {
+            Ok(answer) => pending = rate_limited(&answer, pending)?,
+            Err(err) if err.contains(" 429 ") => {}
+            Err(err) => return Err(err),
+        }
+        if pending.is_empty() {
+            return Ok(());
+        }
+        tokio::time::sleep(pause).await;
+        pause = (pause * 2).min(Duration::from_secs(5));
+    }
+    Err(format!(
+        "{url}: {} documents still rate limited",
+        pending.len()
+    ))
+}
+
+/// The documents of `batch` that a `_bulk` answer turned away with 429, to send again; any other failed item is an
+/// error.
+pub(crate) fn rate_limited(answer: &str, batch: Vec<String>) -> Result<Vec<String>, String> {
+    let value: Value =
+        serde_json::from_str(answer).map_err(|err| format!("_bulk answer: {err}"))?;
+    if value["errors"].as_bool() == Some(false) {
+        return Ok(Vec::new());
+    }
+    let items = value["items"].as_array().map_or(&[][..], Vec::as_slice);
+    if items.len() != batch.len() {
+        return Err(format!("_bulk had errors: {answer:.500}"));
+    }
+    let mut again = Vec::new();
+    for (item, document) in items.iter().zip(batch) {
+        let status = item["index"]["status"].as_u64().unwrap_or(0);
+        if status == 429 {
+            again.push(document);
+        } else if !(200..300).contains(&status) {
+            return Err(format!("_bulk item failed: {item}"));
+        }
+    }
+    Ok(again)
+}
+
 /// The documents already in the index.
-async fn count(client: &reqwest::Client, url: &str) -> Result<u64, Box<dyn Error>> {
-    let answer = request(
-        client,
-        reqwest::Method::GET,
-        &format!("{url}/{}/_count", workload::INDEX),
-        String::new(),
-    )
-    .await?;
+async fn count(client: &reqwest::Client, target: &Target) -> Result<u64, Box<dyn Error>> {
+    let url = format!("{}/_count", target.index_url());
+    let answer = request(client, reqwest::Method::GET, &url, String::new()).await?;
     let value: Value = serde_json::from_str(&answer)?;
     Ok(value["count"].as_u64().unwrap_or(0))
 }
@@ -286,8 +318,8 @@ async fn measure(
     search: &workload::Search,
     options: &Options,
 ) -> Result<Timing, Box<dyn Error>> {
-    let url = search_url(target);
-    let body = search.body.to_string();
+    let url = target.search_url();
+    let body = target.search_body(&search.body.to_string());
     let mut latencies = Vec::new();
     let mut total = String::new();
     for run in 0..options.warmup + options.iterations {
@@ -319,16 +351,6 @@ async fn measure(
         timing.total
     );
     Ok(timing)
-}
-
-/// The `_search` URL of the workload's index on `target`, with its search parameters.
-fn search_url(target: &Target) -> String {
-    format!(
-        "{}/{}/_search{}",
-        target.url,
-        workload::INDEX,
-        target.search_params
-    )
 }
 
 fn millis(duration: Duration) -> f64 {
@@ -377,9 +399,14 @@ pub(crate) async fn request(
     url: &str,
     body: String,
 ) -> Result<String, String> {
+    let kind = if url.ends_with("_bulk") {
+        "application/x-ndjson"
+    } else {
+        "application/json"
+    };
     let response = client
         .request(method.clone(), url)
-        .header("content-type", "application/x-ndjson")
+        .header("content-type", kind)
         .body(body)
         .send()
         .await

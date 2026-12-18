@@ -73,11 +73,38 @@ fn buckets_block(agg: &Agg, plan: &Plan, reader: &mut Reader, buckets: &mut Keye
     let (segment, count) = (reader.segment, reader.slot_count());
     let make = || Bucket::new(&agg.subs, true);
     if agg.subs.is_empty() {
-        for run in slots.chunk_by(|a, b| a.0 == b.0) {
-            let (slot, raw) = run[0];
+        // Counted per slot first, then added once per slot the block touched, in the order it first touched them.
+        let mut tally = std::mem::take(&mut reader.tally);
+        tally.resize(count, 0);
+        let mut touched = Vec::new();
+        for &(slot, raw) in &slots {
+            if tally[slot] == 0 {
+                touched.push((slot, raw));
+            }
+            tally[slot] += 1;
+        }
+        for (slot, raw) in touched {
             buckets
                 .slot(segment, count, slot, || reader.key(agg, raw), make)
-                .count += u64::try_from(run.len()).unwrap_or(u64::MAX);
+                .count += std::mem::take(&mut tally[slot]);
+        }
+        reader.tally = tally;
+    } else if slots.is_sorted_by_key(|(slot, _)| *slot) {
+        // Slots already in order, as when values rise with doc ids: each run of documents is a group as it stands.
+        let mut start = 0;
+        for run in slots.chunk_by(|a, b| a.0 == b.0) {
+            let (slot, raw) = run[0];
+            let group = &docs[start..start + run.len()];
+            start += run.len();
+            let bucket = buckets.slot(segment, count, slot, || reader.key(agg, raw), make);
+            bucket.count += u64::try_from(group.len()).unwrap_or(u64::MAX);
+            collect(
+                &agg.subs,
+                &plan.subs,
+                &mut reader.subs,
+                &mut bucket.subs,
+                group,
+            );
         }
     } else {
         // The block's positions grouped by slot, each group in doc id order.

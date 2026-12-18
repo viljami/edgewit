@@ -48,12 +48,13 @@ fn search(name: &'static str, body: Value) -> Search {
 }
 
 /// The searches, in the order they run: `http_logs`' operations first (with `multi_terms` replaced by a `terms`
-/// aggregation, which Edgewit has), then full text.
+/// aggregation, which Edgewit has), then full text. Hourly histograms use `fixed_interval: 1h` and `match` its
+/// operator in capitals: the same for OpenSearch and Edgewit, and the only spellings Quickwit takes.
 #[must_use]
 pub fn searches() -> Vec<Search> {
     let day = json!({"gte": "1998-05-01T00:00:00Z", "lt": "1998-05-02T00:00:00Z"});
     let get_root = json!({"term": {"request.raw": {"value": "GET / HTTP/1.0"}}});
-    let hourly = json!({"date_histogram": {"field": "@timestamp", "calendar_interval": "hour"}});
+    let hourly = json!({"date_histogram": {"field": "@timestamp", "fixed_interval": "1h"}});
     vec![
         search("match-all", json!({"query": {"match_all": {}}})),
         search("term", json!({"query": get_root})),
@@ -77,7 +78,7 @@ pub fn searches() -> Vec<Search> {
         search(
             "hourly-agg-with-filter-and-metrics",
             json!({"size": 0, "query": {"term": {"status": 200}}, "aggs": {"by_hour": {
-                "date_histogram": {"field": "@timestamp", "calendar_interval": "hour"},
+                "date_histogram": {"field": "@timestamp", "fixed_interval": "1h"},
                 "aggs": {"min_size": {"min": {"field": "size"}}, "max_size": {"max": {"field": "size"}},
                          "avg_size": {"avg": {"field": "size"}}}
             }}}),
@@ -106,7 +107,7 @@ pub fn searches() -> Vec<Search> {
         ),
         search(
             "match-request-and",
-            json!({"query": {"match": {"request": {"query": "english images gif", "operator": "and"}}}}),
+            json!({"query": {"match": {"request": {"query": "english images gif", "operator": "AND"}}}}),
         ),
         search(
             "match-phrase-request",

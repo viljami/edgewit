@@ -44,48 +44,60 @@ xychart-beta
 | 1000000 | 335 | 57 |
 
 
-## Edgewit against OpenSearch
+## Edgewit against OpenSearch and Quickwit
 
-`edgewit-bench compare` loads the same corpus into Edgewit and OpenSearch, one after the other, with the same mapping,
-and runs the same searches on each. It measures `_bulk` ingest time, search latency as one client sees it (p50 and
-p90 after warm-up), resident memory from each container's cgroup and the data directory's size, and checks that both
-servers report the same `hits.total` for every search.
+`edgewit-bench compare` loads the same corpus into Edgewit, OpenSearch and Quickwit, one after the other, with the
+same mapping, and runs the same searches on each. It measures `_bulk` ingest time (until every document is
+searchable), search latency as one client sees it (p50 and p90 after warm-up), resident memory from each container's
+cgroup and the data directory's size, and checks that the servers report the same `hits.total` for every search.
 
 - **Corpus:** OpenSearch Benchmark's [`http_logs`](https://github.com/opensearch-project/opensearch-benchmark-workloads/tree/main/http_logs)
   web server logs. `documents-181998` has 2.7M documents (364 MB); larger files work the same way.
-- **Mapping:** `http_logs`' own, cut to the types both servers have: `clientip` is `keyword` instead of `ip`,
+- **Mapping:** `http_logs`' own, cut to the types all three have: `clientip` is `keyword` instead of `ip`,
   `request.raw` has no `ignore_above`, and `message` and `geoip` are left out (that file has neither).
 - **Searches:** `http_logs`' search operations (term, bool filter, ranges, hourly `date_histogram` with and without
   metrics, sorts), a `terms` aggregation in place of `multi_terms`, and full-text searches on `request`
   (`match`, `match_phrase`, `multi_match`, `prefix`, `wildcard`). They are in
-  [`workload.rs`](../crates/edgewit-bench/src/workload.rs).
-- **Servers:** [`bench/compare/docker-compose.yaml`](../bench/compare/docker-compose.yaml) gives both the same
+  [`workload.rs`](../crates/edgewit-bench/src/workload.rs). Histograms use `fixed_interval: 1h` and `match` its
+  operator as `AND`: Quickwit takes no other spelling, and they mean the same to OpenSearch and Edgewit.
+- **Quickwit** runs through its own index API and its Elasticsearch-compatible `_bulk`, `_search` and `_count`
+  ([`quickwit.rs`](../crates/edgewit-bench/src/quickwit.rs)). It has no multi-fields, so `request.raw` is a second
+  field, `request_raw`, copied from `request` by the client, and searches name it. `request` uses a regex tokenizer
+  that splits words as OpenSearch's `standard` tokenizer does (it gave the same tokens on every sampled value), so
+  `match` searches find the same documents. Its 429 answers while it opens shards are retried per document. Its
+  totals are its own: it ignores `track_total_hits`, and for some searches reports fewer hits than match, with
+  relation `eq`.
+- **Servers:** [`bench/compare/docker-compose.yaml`](../bench/compare/docker-compose.yaml) gives all three the same
   limits (2 CPUs and 2 GiB by default; OpenSearch's heap is 1 GiB). Change them with `BENCH_CPUS`,
-  `BENCH_MEMORY` and `BENCH_HEAP`.
-- **Caches:** OpenSearch's searches carry `request_cache=false`, because one search repeated 50 times would otherwise
-  measure its shard request cache. Its node query cache stays on, as in production.
+  `BENCH_MEMORY` and `BENCH_HEAP`; pin the versions with `OPENSEARCH_VERSION` and `QUICKWIT_VERSION`.
+- **Caches:** OpenSearch's searches carry `request_cache=false`, and Quickwit's partial request cache is off
+  ([`quickwit.yaml`](../bench/compare/quickwit.yaml)), because one search repeated 50 times would otherwise measure
+  a cache lookup. OpenSearch's node query cache and Quickwit's split caches stay on, as in production.
 - **Baseline:** [`bench/compare/results/2026-12-13-baseline.md`](../bench/compare/results/2026-12-13-baseline.md),
-  the full 2.7M documents before any optimization; later rounds are beside it in [`bench/compare/results`](../bench/compare/results), and the first mixed-load run is
-  [`2026-12-14-mixed-load.md`](../bench/compare/results/2026-12-14-mixed-load.md).
-  The latest is [`2026-12-15-phrase-wildcard.md`](../bench/compare/results/2026-12-15-phrase-wildcard.md).
+  the full 2.7M documents against OpenSearch before any optimization; later rounds are beside it in
+  [`bench/compare/results`](../bench/compare/results). Quickwit joined in
+  [`2026-12-18-quickwit-baseline.md`](../bench/compare/results/2026-12-18-quickwit-baseline.md), and the search
+  work that run led to is ADR 0031. The latest is
+  [`2026-12-18-quickwit-after.md`](../bench/compare/results/2026-12-18-quickwit-after.md).
 
-To run it (needs Docker, about 3 GB of disk and 10 minutes):
+To run it (needs Docker, about 4 GB of disk and half an hour, most of it Quickwit's ingest):
 
 ```sh
 docker build -t edgewit:local .
 docker compose -f bench/compare/docker-compose.yaml up -d
 data=$(bench/compare/fetch.sh)          # documents-181998; or: bench/compare/fetch.sh documents-211998
-cargo run --release -p edgewit-bench -- compare --data "$data" \
-  --edgewit-container compare-edgewit --opensearch-container compare-opensearch --out bench/compare.md
+cargo run --release -p edgewit-bench -- compare --data "$data" --load 1,4,16 \
+  --edgewit-container compare-edgewit --opensearch-container compare-opensearch \
+  --quickwit-container compare-quickwit --out bench/compare.md
 docker compose -f bench/compare/docker-compose.yaml down -v
 ```
 
 Other flags: `--docs N` loads only the first N documents, `--clients N` sets how many `_bulk` requests are in
 flight (4), `--bulk N` the documents per request (5000), `--warmup N` and `--iterations N` the runs per search
-(10 and 50), `--skip-ingest true` searches the indices already loaded, and `--edgewit none` or
-`--opensearch none` measures one server only. `--load 1,4,16` adds a mixed-load table: for each client count,
-that many clients send every search round-robin for `--load-seconds N` (20), and the table gives requests per
-second, p50 and p99 latency and errors per server.
+(10 and 50), `--skip-ingest true` searches the indices already loaded, and `--edgewit none`, `--opensearch none` or
+`--quickwit none` leaves a server out. `--load 1,4,16` adds a mixed-load table: for each client count, that many
+clients send every search round-robin for `--load-seconds N` (20), and the table gives requests per second, p50 and
+p99 latency and errors per server.
 
 ## One index against monthly indices
 

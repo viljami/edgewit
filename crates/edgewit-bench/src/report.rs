@@ -18,6 +18,12 @@ impl Timing {
     pub fn percentile(&self, percent: u32) -> Duration {
         nearest_rank(&self.latencies, percent)
     }
+
+    /// Whether the server refused or failed the search, so its latencies time an error.
+    #[must_use]
+    pub fn failed(&self) -> bool {
+        self.total.starts_with("error") || self.total == "not JSON"
+    }
 }
 
 /// The value below which `percent` of the sorted `latencies` fall (nearest rank); zero for none.
@@ -90,7 +96,7 @@ fn docs_per_second(run: &Run) -> String {
 
 /// `b / a` as `1.23×`: how many times faster `a` is than `b`.
 fn ratio(a: Duration, b: Duration) -> String {
-    if a.is_zero() {
+    if a.is_zero() || b.is_zero() {
         return "–".to_owned();
     }
     format!("{:.2}×", b.as_secs_f64() / a.as_secs_f64())
@@ -138,7 +144,7 @@ pub fn markdown(runs: &[Run]) -> String {
         let _ = write!(out, "| {} |", timing.name);
         for run in runs {
             match run.timings.get(index) {
-                Some(other) => {
+                Some(other) if !other.failed() => {
                     let _ = write!(
                         out,
                         " {} | {} |",
@@ -146,20 +152,21 @@ pub fn markdown(runs: &[Run]) -> String {
                         millis(other.percentile(90))
                     );
                 }
-                None => out.push_str(" – | – |"),
+                _ => out.push_str(" – | – |"),
             }
         }
         for run in rest {
             let other = run
                 .timings
                 .get(index)
+                .filter(|other| !other.failed() && !timing.failed())
                 .map_or(Duration::ZERO, |other| other.percentile(50));
             let _ = write!(out, " {} |", ratio(timing.percentile(50), other));
         }
         let agree = rest.iter().all(|run| {
             run.timings
                 .get(index)
-                .is_some_and(|other| other.total == timing.total)
+                .is_some_and(|other| same_total(&other.total, &timing.total))
         });
         let _ = writeln!(
             out,
@@ -203,6 +210,24 @@ fn load_table(out: &mut String, runs: &[Run]) {
                 );
             }
         }
+    }
+}
+
+/// Whether two `hits.total` summaries agree: equal, or one is a lower bound (`10000 gte`, OpenSearch's default
+/// `track_total_hits`) that the other's exact count reaches.
+pub(crate) fn same_total(a: &str, b: &str) -> bool {
+    let bound = |text: &str| -> Option<(u64, bool)> {
+        let (value, relation) = text.split_once(' ')?;
+        Some((value.parse().ok()?, relation == "gte"))
+    };
+    if a == b {
+        return true;
+    }
+    match (bound(a), bound(b)) {
+        (Some((low, true)), Some((exact, false))) | (Some((exact, false)), Some((low, true))) => {
+            exact >= low
+        }
+        _ => false,
     }
 }
 
