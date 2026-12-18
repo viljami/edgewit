@@ -143,6 +143,12 @@ impl Catalog {
         self.lock().get(name).cloned()
     }
 
+    /// Whether the index `name` exists; an alias is not an index.
+    #[must_use]
+    pub fn contains(&self, name: &str) -> bool {
+        self.lock().contains_key(name)
+    }
+
     /// How many indices exist.
     #[must_use]
     pub fn count(&self) -> usize {

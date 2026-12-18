@@ -36,6 +36,7 @@ pub mod restore;
 pub mod rollover;
 pub mod rollups;
 pub mod search;
+pub mod security;
 mod serve;
 pub mod settings;
 pub mod shutdown;

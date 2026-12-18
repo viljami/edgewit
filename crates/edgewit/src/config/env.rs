@@ -13,12 +13,15 @@ const PREFIX: &str = "EDGEWIT_";
 const CONFIG: &str = "EDGEWIT_CONFIG";
 /// Read by auth (spec §6), never part of the config and never echoed.
 const AUTH_TOKEN: &str = "EDGEWIT_AUTH_TOKEN";
+// Read by security on its first start (ADR 0032), never part of the config and never echoed.
+use crate::security::INITIAL_ADMIN_ENV as INITIAL_ADMIN_PASSWORD;
 /// The keys whose value is a list; an environment variable gives them comma-separated.
 const LIST_KEYS: &[&str] = &[
     "node.roles",
     "discovery.seed_hosts",
     "cluster.initial_cluster_manager_nodes",
     "path.repo",
+    "security.restapi_roles_enabled",
 ];
 
 /// The OpenSearch Docker image's variables Edgewit reads, by the key each sets. `cluster.initial_master_nodes` is the
@@ -52,6 +55,8 @@ const TOML_TYPED_KEYS: &[&str] = &[
     "limits.max_body_bytes",
     "limits.max_concurrent_streams",
     "auth.enabled",
+    "security.enabled",
+    "security.password_min_length",
     "retention.check_interval_secs",
     "ism.job_interval_secs",
     "transport.port",
@@ -73,7 +78,10 @@ pub(super) fn apply(
     apply_opensearch(env, table, &mut sources);
     let mut vars: Vec<&(String, String)> = env
         .iter()
-        .filter(|(name, _)| name.starts_with(PREFIX) && name != CONFIG && name != AUTH_TOKEN)
+        .filter(|(name, _)| {
+            name.starts_with(PREFIX)
+                && ![CONFIG, AUTH_TOKEN, INITIAL_ADMIN_PASSWORD].contains(&name.as_str())
+        })
         .collect();
     vars.sort();
     for (name, raw) in vars {

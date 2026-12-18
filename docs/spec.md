@@ -30,7 +30,7 @@ It is built for private networks (VPC, LAN, edge devices such as the Raspberry P
 ### Non-goals (v1)
 
 - Replication on one node. Edgewit runs as one node (ADR 0019), where replicas are stored and reported unassigned as OpenSearch reports a replica no node can take, or as a cluster that spreads primaries and replicas over its data nodes (ADR 0022, ADR 0023).
-- Multi-tenancy and per-user permissions.
+- Multi-tenancy (OpenSearch Dashboards tenants), document- and field-level security, and external identity providers (LDAP, OIDC, SAML, JWT). Users, roles and index permissions are in (M19, ADR 0032).
 - Scripts (Painless), ingest pipelines.
 - Plugins. They come after v1; see §9.
 - Changing a mapping after an index is created, beyond what §4 allows.
@@ -237,9 +237,15 @@ When auth is enabled (M7), these endpoints need a token like every other endpoin
   | `transport.host` | unset: the host of `bind`; the address the transport listens on |
   | `transport.publish_host` | unset: the address this machine reaches the first seed host from; the host other nodes connect to |
   | `path.repo` | empty: no snapshot repository can be registered; the directories `fs` repositories may live in (ADR 0025). The same paths on every node of a cluster |
+  | `security.enabled` | `false`. Users, roles and role mappings as OpenSearch's security plugin has them, in place of the token (ADR 0032); cannot be on with `auth.enabled` |
+  | `security.source` | `api`: the configuration lives in `data_dir/_security` and the security REST API changes it, seeded from `security.config_dir` on the first start. `files`: the YAML files in `security.config_dir` are read at every start and the REST API only reads. A cluster needs `files` and `transport.tls.*` |
+  | `security.config_dir` | unset; a directory with `internal_users.yml`, `roles.yml`, `roles_mapping.yml` and `action_groups.yml` in OpenSearch's format. Required with `source = "files"` |
+  | `security.password_min_length` | unset; the shortest password the REST API accepts (`plugins.security.restapi.password_min_length`) |
+  | `security.password_strength` | `strong`; one of `fair`, `good`, `strong`, `very_strong` (`plugins.security.restapi.password_score_based_validation_strength`) |
+  | `security.restapi_roles_enabled` | `["all_access", "security_rest_api_access"]`; the roles that may use the security REST API (`plugins.security.restapi.roles_enabled`) |
   | `transport.tls.cert_file`, `transport.tls.key_file`, `transport.tls.ca_file` | unset; all three or none. PEM certificate chain, its key, and the authorities whose certificates the transport accepts: mutual TLS between nodes (ADR 0023) |
 
-- Environment variables: `EDGEWIT_` + the key in upper case, with `__` for each nesting level (`EDGEWIT_BIND`, `EDGEWIT_LOG__LEVEL`, `EDGEWIT_LIMITS__MAX_BODY_BYTES`). `EDGEWIT_CONFIG` and `EDGEWIT_AUTH_TOKEN` are also recognized.
+- Environment variables: `EDGEWIT_` + the key in upper case, with `__` for each nesting level (`EDGEWIT_BIND`, `EDGEWIT_LOG__LEVEL`, `EDGEWIT_LIMITS__MAX_BODY_BYTES`). `EDGEWIT_CONFIG`, `EDGEWIT_AUTH_TOKEN` and `EDGEWIT_INITIAL_ADMIN_PASSWORD` are also recognized.
 - **OpenSearch's names (ADR 0019):** the variables the OpenSearch Docker image reads set the cluster keys too, so an OpenSearch `docker-compose.yml` runs unchanged: `cluster.name`, `node.name`, `node.roles` (comma list), `node.attr.<name>`, `discovery.type`, `discovery.seed_hosts`, `cluster.initial_cluster_manager_nodes` and its old name `cluster.initial_master_nodes`, `transport.port`, `transport.host`, `transport.publish_host` and `path.repo` (comma list). `EDGEWIT_*` variables win over them. Settings that cannot run stop startup with an error that names the key: seed hosts or initial cluster managers with `discovery.type: single-node`, a single node without the `data` or `cluster_manager` role, `zen` without seed hosts on a node that does not bootstrap, an unknown `discovery.type`, and `index_definitions_dir` in a cluster.
 - **Fail fast.** Startup exits with code 1 and an error that names the offending key, variable, value or path when:
   - the config file has a key that is not listed above;
@@ -257,6 +263,13 @@ When auth is enabled (M7), these endpoints need a token like every other endpoin
     - HTTP Basic, as OpenSearch's security plugin accepts it. Most OpenSearch clients (Grafana, Fluent Bit, Vector) only offer Basic. The password must equal the token; the user name is set with `auth.basic_username` (default `edgewit`).
   - A missing or wrong token returns 401 with `WWW-Authenticate`, as OpenSearch does.
   - With auth disabled on a non-loopback bind address, the server logs a startup warning; with auth enabled there and no `tls.*`, it warns that the token crosses the network unencrypted.
+- **Security (ADR 0032):** with `security.enabled = true`, Edgewit checks users and permissions as OpenSearch's security plugin does, and the token (`auth.*`) is not used.
+  - Every endpoint except `GET /`, `GET /_cluster/health` and `/_plugins/_security/health` needs HTTP Basic credentials of an internal user. A missing or wrong one returns 401 with `WWW-Authenticate: Basic realm="OpenSearch Security"`, and a wrong one is logged at `warn` with the user name and client address, never the password.
+  - Passwords are stored as bcrypt hashes. `EDGEWIT_INITIAL_ADMIN_PASSWORD` creates the user `admin`, mapped to `all_access` through the backend role `admin`, when there is no user yet; it must pass the password policy. Without any user, startup stops.
+  - A user's roles come from `roles_mapping` (by user, backend role or client address) and from its own `opendistro_security_roles`. Each endpoint needs the permission OpenSearch's endpoint needs (`indices:data/read/search`, `cluster:monitor/health`, …), with OpenSearch's action groups and built-in roles. A missing one returns 403 `security_exception`, `no permissions for [<actions>] and User [name=<user>, backend_roles=[…], requestedTenant=null]`. An endpoint without a known permission needs every cluster permission.
+  - `_bulk`, `_mget` and `_msearch` check each item, and a refused item gets its own 403 in the answer while the others run; `_reindex` and `_aliases` check every index they name.
+  - The security REST API under `/_plugins/_security/` (`authinfo`, `api/account`, `api/permissionsinfo`, and `api/internalusers`, `api/roles`, `api/rolesmapping`, `api/actiongroups` with GET, PUT, PATCH and DELETE) answers as OpenSearch's does. Hashes are never shown.
+  - Refused rather than ignored: `dls`, `fls` and `masked_fields` in a role, and any key OpenSearch does not have.
 - **TLS (ADR 0021):** with `tls.cert_file` and `tls.key_file` the listener speaks only HTTPS (TLS 1.2 and 1.3, rustls's defaults; ALPN `h2` and `http/1.1`). One without the other, an unreadable file, a file without a certificate or a key that does not fit it stops startup. The files are read at startup; a renewed certificate takes a restart.
 - **Index definition files:**
   - Each `{name}.json` in `index_definitions_dir` holds an OpenSearch create-index body. The index is created at startup if it is missing.
@@ -328,6 +341,7 @@ The product owner and lead dev cut tasks from these milestones, in this order. E
 | M16 | **Allocator investigation** (done, ADR 0029): the system allocator against platform-agnostic alternatives under tokio load, on amd64 and on arm64 with 16K and 64K pages. jemalloc and other build-time page-size allocators are excluded. Result: mimalloc 3, about twice the `_bulk` throughput of glibc with less memory | ADR with measurements (`bench/compare/results/2026-12-18-allocators.md`); an allocator is adopted only if it clearly wins |
 | M17 | **Sidecar ingestion**: a documented `_bulk` contract for producers (batch size, ordering, retries, idempotent `_id`s, how per-item errors and backpressure are reported), and first-party sidecars that stream from NATS JetStream and from Apache Iggy into `_bulk`, acknowledging a message only after Edgewit acknowledged its document | The contract published on the site; e2e per sidecar against a real NATS JetStream and Iggy: every message arrives once, also across a sidecar or Edgewit restart |
 | M18 | **Test-strength audit**: review every test for softness (assertions weakened to pass, `contains` where the whole answer is known, snapshots that hide the asserted value, cases that skip, oracle-recorded expectations replaced by Edgewit's output) and for gaps against this spec, then harden or add tests | An audit report listing each finding and its fix; every finding closed or turned into an issue |
+| M19 | **Users and roles** (ADR 0032): OpenSearch's security plugin model of internal users, roles, role mappings and action groups behind `security.enabled`; permission checks on every endpoint and on each item of `_bulk`, `_mget`, `_msearch`, `_reindex` and `_aliases`; the security REST API | Integration tests of every check; Edgewit e2e on the image |
 
 Rule: **make it work first.** No optimization work before M9 (which follows M15 and M16, so targets come from the comparison), unless a gate fails or a human asks for it. "Simplest correct" beats "fast".
 

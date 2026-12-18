@@ -45,16 +45,13 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let tls = match edgewit::tls::from_config(&config.tls) {
+    let tls = match tls_and_warnings(&config) {
         Ok(tls) => tls,
         Err(err) => {
             eprintln!("edgewit: {err}");
             return ExitCode::FAILURE;
         }
     };
-    for warning in edgewit::auth::startup_warnings(&config.auth, config.bind, tls.is_some()) {
-        tracing::warn!("{warning}");
-    }
     // Before bind, so a server that cannot persist metadata never accepts a request (ADR 0005).
     let catalog = match Catalog::open(&config.data_dir) {
         Ok(catalog) => Arc::new(catalog),
@@ -90,6 +87,13 @@ async fn main() -> ExitCode {
     } else {
         edgewit::app_with(Arc::clone(&engine), node)
     };
+    let app = match protect(api, &config, &engine, guard) {
+        Ok(app) => app,
+        Err(err) => {
+            eprintln!("edgewit: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
     let listener = match TcpListener::bind(config.bind).await {
         Ok(listener) => listener,
         Err(err) => {
@@ -100,10 +104,6 @@ async fn main() -> ExitCode {
     let https = if tls.is_some() { " (https)" } else { "" };
     tracing::info!("listening on {}{https}", config.bind);
     spawn_background(&engine, &config, clustered);
-    let app = match guard {
-        Some(guard) => edgewit::auth::protect(api, guard),
-        None => api,
-    };
     let app = edgewit::limits::limit_body(app, config.limits.max_body_bytes);
     match tls {
         Some(acceptor) => {
@@ -162,6 +162,72 @@ async fn cluster_api(
     .await
     .map_err(|err| format!("cannot join the cluster: {err}"))?;
     Ok(launched.api)
+}
+
+/// The TLS acceptor, if `tls.*` is set, after logging the warnings for an API other machines can reach without
+/// credentials, or with credentials in cleartext.
+fn tls_and_warnings(
+    config: &edgewit::config::Config,
+) -> Result<Option<tokio_rustls::TlsAcceptor>, String> {
+    let tls = edgewit::tls::from_config(&config.tls)?;
+    let warnings = if config.security.enabled {
+        edgewit::security::cleartext_warning(config.bind, tls.is_some())
+            .into_iter()
+            .collect()
+    } else {
+        edgewit::auth::startup_warnings(&config.auth, config.bind, tls.is_some())
+    };
+    for warning in warnings {
+        tracing::warn!("{warning}");
+    }
+    Ok(tls)
+}
+
+/// `api` behind users and roles when `security.enabled` is on, else behind the token when `auth.enabled` is on.
+fn protect(
+    api: axum::Router,
+    config: &edgewit::config::Config,
+    engine: &Arc<Engine>,
+    guard: Option<edgewit::auth::Guard>,
+) -> Result<axum::Router, String> {
+    if config.security.enabled {
+        return Ok(edgewit::security::protect(
+            api,
+            security_layer(config, engine)?,
+        ));
+    }
+    Ok(match guard {
+        Some(guard) => edgewit::auth::protect(api, guard),
+        None => api,
+    })
+}
+
+/// Loads users, roles and role mappings (ADR 0032) once `data_dir` exists, before the server accepts a request.
+fn security_layer(
+    config: &edgewit::config::Config,
+    engine: &Arc<Engine>,
+) -> Result<Arc<edgewit::security::Layer>, String> {
+    let initial_admin = std::env::var(edgewit::security::INITIAL_ADMIN_ENV).ok();
+    let (security_config, store) = edgewit::security::store::load(
+        &config.security,
+        &config.data_dir,
+        initial_admin
+            .as_deref()
+            .filter(|password| !password.is_empty()),
+    )
+    .map_err(|err| format!("security: {err}"))?;
+    let users = security_config.internal_users.len();
+    let security = Arc::new(edgewit_security::Security::new(
+        security_config,
+        config.security.policy(),
+    ));
+    tracing::info!("security on: {users} internal users");
+    Ok(Arc::new(edgewit::security::Layer::new(
+        security,
+        Arc::clone(engine),
+        store,
+        &config.security,
+    )))
 }
 
 /// Creates or updates the indices defined by files in `dir`, before the server accepts a request (spec §6).

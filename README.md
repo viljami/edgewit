@@ -24,14 +24,16 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   `doc_count_error_upper_bound`, and the same answer on every machine. `cardinality` is exact up to its
   `precision_threshold` (3000 by default, as in OpenSearch) and estimated in fixed memory past it.
 - **Durable:** every acknowledged write is fsync'd to a write-ahead log first, and recovery replays it after a crash.
-- **Simple to run:** one TOML file or environment variables, optional token auth, index definition files, and an
-  OpenAPI document served by the server itself.
+- **Simple to run:** one TOML file or environment variables, index definition files, and an OpenAPI document served
+  by the server itself.
+- **Access control:** a single token, or OpenSearch's users, roles, role mappings and action groups with the security
+  plugin's REST API (`security.enabled`), so roles written for OpenSearch work unchanged.
 
 The full list of endpoints, and the few places where Edgewit differs from OpenSearch on purpose, is on the
 [compatibility page](https://viljami.github.io/edgewit/reference/compatibility/).
 
-Edgewit is one node. It serves HTTPS itself from a PEM certificate and key, and checks one token; it has no per-user
-permissions, so keep it on networks you trust.
+Edgewit runs as one node or as a cluster. It serves HTTPS itself from a PEM certificate and key. What it does not do
+yet is listed in [`docs/opensearch-gaps.md`](docs/opensearch-gaps.md).
 
 ## Quick start
 
@@ -60,6 +62,7 @@ make oracle      # the compatibility tests against a real OpenSearch
 |---|---|
 | `crates/edgewit-core` | The library: indices, durable writes, search, aggregations. No HTTP |
 | `crates/edgewit` | The server: the OpenSearch HTTP API, configuration and auth |
+| `crates/edgewit-security` | Users, roles and permissions as OpenSearch's security plugin has them |
 | `crates/edgewit-e2e` | Compatibility and end-to-end tests, run against OpenSearch and Edgewit |
 | `crates/edgewit-bench` | Memory and comparison benchmarks ([`docs/benchmarks.md`](docs/benchmarks.md)) |
 | `docs/spec.md` | What Edgewit builds |
