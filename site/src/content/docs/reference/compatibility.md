@@ -48,6 +48,7 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
 | `/_plugins/_rollup/jobs/…` | Index rollups |
 | `/_plugins/_ism/…` | Index State Management: `rollover` and `delete` actions |
+| `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `api/account`, `api/permissionsinfo`, and users, roles, role mappings and action groups with `GET`, `PUT`, `PATCH` and `DELETE`. See [Users and roles](../../guides/users-and-roles/) |
 
 Index paths take comma lists, `*` wildcards and `_all`, as in OpenSearch. The full, generated list with parameters
 is in the [API reference](../../api/).

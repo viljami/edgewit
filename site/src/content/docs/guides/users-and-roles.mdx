@@ -1,0 +1,202 @@
+---
+title: Users and roles
+description: Give each person and service its own login and only the access it needs, with OpenSearch's users, roles and role mappings.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+One [token](../authentication/) is enough when one person or one service talks to Edgewit. When several do, give each
+its own user and role: a log shipper that may only add documents to `logs-*`, a Grafana that may only read, and an
+administrator who manages everything.
+
+Edgewit does this the way OpenSearch's security plugin does: **internal users**, **roles**, **role mappings** and
+**action groups**, with the same files and the same REST API under `/_plugins/_security/`. Roles written for
+OpenSearch work on Edgewit, and tools that manage OpenSearch users work too.
+
+Security is off by default. It replaces the token, so `auth.enabled` and `security.enabled` cannot both be on.
+
+## Turn it on
+
+<Steps>
+
+1. **Start Edgewit with security on and an initial admin password.** On the first start, Edgewit creates the user
+   `admin` with this password and gives it the built-in `all_access` role.
+
+   ```sh
+   docker run -d --name edgewit -p 9200:9200 -v edgewit-data:/data \
+     -e EDGEWIT_SECURITY__ENABLED=true \
+     -e EDGEWIT_INITIAL_ADMIN_PASSWORD='changeme-Correct-Horse-7' \
+     ghcr.io/viljami/edgewit:latest
+   ```
+
+   Pick your own long password and keep it out of version control. It must be strong (see
+   [password rules](#password-rules)), or Edgewit will not start. Without any user at all, Edgewit refuses to start
+   rather than lock everyone out.
+
+2. **Sign in as the admin.** Every client sends a user name and password with HTTP Basic auth:
+
+   ```sh
+   curl -u 'admin:changeme-Correct-Horse-7' 'localhost:9200/_plugins/_security/authinfo?pretty'
+   ```
+
+3. **Add a role.** This one may search and read any index whose name starts with `logs-`:
+
+   ```sh
+   curl -u 'admin:changeme-Correct-Horse-7' -X PUT localhost:9200/_plugins/_security/api/roles/logs_reader \
+     -H 'Content-Type: application/json' -d '{
+       "cluster_permissions": ["cluster_composite_ops_ro"],
+       "index_permissions": [{"index_patterns": ["logs-*"], "allowed_actions": ["read"]}]
+     }'
+   ```
+
+4. **Add a user with that role.**
+
+   ```sh
+   curl -u 'admin:changeme-Correct-Horse-7' -X PUT localhost:9200/_plugins/_security/api/internalusers/analyst \
+     -H 'Content-Type: application/json' -d '{
+       "password": "changeme-Battery-Staple-9",
+       "opendistro_security_roles": ["logs_reader"]
+     }'
+   ```
+
+   `analyst` can now search `logs-2026.12.18`, and gets a `403` with a `security_exception` for any other index.
+
+</Steps>
+
+The configuration is saved in the data directory (`data_dir/_security/`, readable by Edgewit's user only, passwords
+stored as bcrypt hashes) and survives restarts. The initial admin password is only read on the first start, or again
+if every user has been deleted, as a way back in.
+
+## Built-in roles
+
+Edgewit ships OpenSearch's own built-in roles and action groups. They cannot be changed or deleted. The ones you will
+use most:
+
+| Role | What it allows |
+|---|---|
+| `all_access` | Everything, including managing users and roles |
+| `readall` | Read and search every index |
+| `readall_and_monitor` | `readall`, plus cluster monitoring |
+| `logstash` | Create and write `logstash-*`, `ecs-logstash-*` and `*beat*` indices: a good start for a log shipper |
+| `own_index` | Full access to an index named after the user |
+| `kibana_user`, `base_dashboards_user` | What an OpenSearch Dashboards user needs |
+| `kibana_server` | What the OpenSearch Dashboards server itself needs |
+
+Action groups such as `read`, `write`, `crud`, `create_index`, `manage` and `cluster_monitor` name sets of actions,
+so a role rarely has to list single actions.
+
+## How a user gets a role
+
+A user gets roles in two ways, as in OpenSearch:
+
+- **Directly**, from the user's own `opendistro_security_roles`, as in the example above.
+- **Through a role mapping**, which maps users, backend roles or client addresses to a role:
+
+  ```sh
+  curl -u 'admin:changeme-Correct-Horse-7' -X PUT localhost:9200/_plugins/_security/api/rolesmapping/readall \
+    -H 'Content-Type: application/json' -d '{"users": ["grafana"]}'
+  ```
+
+Every request is checked against the user's roles. A wildcard that reaches an index the user may not read is refused
+as a whole, as OpenSearch refuses it. In `_bulk`, `_mget` and `_msearch`, each item is checked on its own: the items
+the user may run go through, and the others get a `403` in their place in the answer.
+
+## The REST API
+
+| Endpoint | What it does |
+|---|---|
+| `GET /_plugins/_security/authinfo` | Who you are signed in as, and your roles |
+| `GET`, `PUT /_plugins/_security/api/account` | Your own account; `PUT` changes your password |
+| `GET`, `PUT`, `PATCH`, `DELETE /_plugins/_security/api/internalusers[/{name}]` | Users |
+| `GET`, `PUT`, `PATCH`, `DELETE /_plugins/_security/api/roles[/{name}]` | Roles |
+| `GET`, `PUT`, `PATCH`, `DELETE /_plugins/_security/api/rolesmapping[/{name}]` | Role mappings |
+| `GET`, `PUT`, `PATCH`, `DELETE /_plugins/_security/api/actiongroups[/{name}]` | Action groups |
+| `GET /_plugins/_security/health` | Open to everyone, for health checks |
+
+The legacy `/_opendistro/_security/` paths work too. Only users with a role in `security.restapi_roles_enabled`
+(`all_access` and `security_rest_api_access` by default) may use the `api/` endpoints other than `account`. Password
+hashes are never returned.
+
+`GET /`, `GET /_cluster/health` and `GET /_plugins/_security/health` stay open, so load balancers and clients can probe
+Edgewit before they sign in.
+
+## Keep the configuration in files
+
+If you would rather keep users and roles in version control, use OpenSearch's YAML files: `internal_users.yml`,
+`roles.yml`, `roles_mapping.yml` and `action_groups.yml` in one directory. A missing file counts as empty.
+
+```toml title="edgewit.toml"
+[security]
+enabled = true
+source = "files"
+config_dir = "/etc/edgewit/security"
+```
+
+```yaml title="/etc/edgewit/security/internal_users.yml"
+_meta:
+  type: "internalusers"
+  config_version: 2
+
+admin:
+  # Make a hash with OpenSearch's hash.sh or any bcrypt tool. Never commit a real one to a public repository.
+  hash: "$2y$12$..."
+  backend_roles: ["admin"]
+
+fluentbit:
+  hash: "$2y$12$..."
+  opendistro_security_roles: ["logstash"]
+```
+
+```yaml title="/etc/edgewit/security/roles_mapping.yml"
+_meta:
+  type: "rolesmapping"
+  config_version: 2
+
+all_access:
+  backend_roles: ["admin"]
+```
+
+With `source = "files"`, Edgewit reads the files at every start and the REST API only reads; change the files and
+restart. With the default `source = "api"`, the files in `config_dir`, if any, seed the configuration on the first
+start, as OpenSearch seeds its security index, and the REST API changes it from then on.
+
+<Aside type="caution" title="In a cluster">
+Every node checks its own requests, so every node needs the same configuration: use `source = "files"` with the
+same files on every node. Nodes must also authenticate each other with certificates (`transport.tls.*`), so a user's
+password never opens the connection between nodes. See [Running a cluster](../clustering/).
+</Aside>
+
+## Password rules
+
+New passwords, from the REST API or the initial admin password, must pass OpenSearch's checks:
+
+- a strength score of at least `security.password_strength`: `fair`, `good`, `strong` (default) or `very_strong`;
+- at least `security.password_min_length` characters, if set;
+- at most 100 bytes, and not similar to the user name.
+
+A first sign-in takes a moment (about a quarter of a second of one core on a Raspberry Pi 5), because passwords are
+checked with bcrypt. Edgewit then remembers a successful sign-in for an hour, so later requests are fast. Failed
+sign-ins are logged with the user name and client address, never the password.
+
+## Settings
+
+| Setting | Environment variable | Default | What it does |
+|---|---|---|---|
+| `security.enabled` | `EDGEWIT_SECURITY__ENABLED` | `false` | Turns users and roles on |
+| `security.source` | `EDGEWIT_SECURITY__SOURCE` | `api` | `api`: kept in the data directory and changed through the REST API. `files`: read from `config_dir` at every start |
+| `security.config_dir` | `EDGEWIT_SECURITY__CONFIG_DIR` | none | The directory of the four YAML files |
+| `security.password_strength` | `EDGEWIT_SECURITY__PASSWORD_STRENGTH` | `strong` | The minimum strength of a new password |
+| `security.password_min_length` | `EDGEWIT_SECURITY__PASSWORD_MIN_LENGTH` | none | The minimum length of a new password |
+| `security.restapi_roles_enabled` | `EDGEWIT_SECURITY__RESTAPI_ROLES_ENABLED` | `all_access,security_rest_api_access` | The roles that may manage users and roles |
+| | `EDGEWIT_INITIAL_ADMIN_PASSWORD` | none | The `admin` user's password on the first start. Never in the config file |
+
+## Not supported yet
+
+These are refused rather than silently ignored: document- and field-level security and masked fields (`dls`, `fls`,
+`masked_fields`). Also not available: Dashboards tenants, LDAP, OpenID Connect, SAML, JWT, client certificates for
+users, API keys and audit logging.
+
+<Aside type="caution" title="Use TLS for traffic that leaves the host">
+Passwords travel in clear text over plain HTTP. Put a reverse proxy with TLS in front of Edgewit for anything that
+crosses a network you do not trust.
+</Aside>

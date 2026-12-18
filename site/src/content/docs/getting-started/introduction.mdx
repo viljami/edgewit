@@ -1,0 +1,82 @@
+---
+title: Why Edgewit
+description: Search and dashboards for your logs and sensor data, on a machine as small as a Raspberry Pi, with the tools you already know.
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+import { summary, int } from '../../../components/bench';
+
+You have data that keeps coming in: logs from your services, readings from sensors, events from machines on a factory
+floor. You want to search it, chart it and keep an eye on it, and you want to do that close to where the data is,
+not by shipping everything to a cloud service.
+
+The usual answer is OpenSearch or Elasticsearch. They are excellent, but they are built for data centers. They want
+several gigabytes of memory and a cluster of servers to look after. On a small computer in a cupboard, that is too
+much.
+
+**Edgewit gives you the same kind of search and dashboards in one small program that runs happily on a Raspberry Pi.**
+
+## Use the tools you already know
+
+Edgewit speaks the same language as OpenSearch, so the tools built for OpenSearch work with it unchanged:
+
+- **OpenSearch Dashboards** for exploring data and building dashboards.
+- **Grafana** for charts and alerts.
+- **Log shippers** such as Fluent Bit, Vector and Logstash for sending data in.
+- **Client libraries** for Python, JavaScript, Java, Go and more for your own programs.
+
+There is nothing new to learn and nothing to rewrite. If you outgrow Edgewit one day, the same tools and the same
+code keep working on OpenSearch.
+
+## Small enough for the edge
+
+Edgewit is a single program for ordinary PCs and for ARM boards such as the Raspberry Pi 4 and 5. With
+{int(summary.docs)} log lines loaded it used about {int(summary.edgewitRss)} megabytes of memory, where OpenSearch
+used {int(summary.opensearchRss)} megabytes for the same data. That leaves room on a small machine for everything else it does.
+
+It is quick too: it answered {summary.edgewitFaster} of {summary.searches} benchmark searches faster than OpenSearch.
+See the [benchmarks](../../reference/benchmarks/) for the details.
+
+## Your data stays safe
+
+When Edgewit says it has saved something, it has. A sudden power cut or crash does not lose data it has already
+confirmed, and we test exactly that on every change.
+
+When one machine is not enough, you can run a few of them together. Each piece of data is kept on more than one
+machine, so losing one does not lose anything.
+
+## Answers you can rely on
+
+Counts and totals are exact, not estimates, so the same question gives the same answer every time, on every machine.
+And when you ask for something Edgewit cannot do yet, it tells you so plainly instead of quietly giving a different
+answer.
+
+## Who can see what
+
+You can keep Edgewit open on a private network, protect it with a single password, or give each person and service
+its own login with exactly the access it needs: a log shipper that can only add logs, a dashboard that can only read,
+an administrator who can do everything. See [Users and roles](../../guides/users-and-roles/).
+
+## Where Edgewit fits, and where it does not
+
+Edgewit is a good fit for:
+
+- A home lab or small office that wants a search box and dashboards over its own data.
+- A Raspberry Pi or small server collecting sensor readings or logs on site.
+- Devices on a factory floor, in a vehicle or anywhere the network to the cloud is slow or missing.
+- Development and testing against an OpenSearch-style server without running a heavy one.
+
+It is not the right choice when you need:
+
+- **Huge scale.** A handful of machines, yes. Hundreds of machines and petabytes of data, no: use OpenSearch.
+- **Everything OpenSearch has.** Edgewit covers the parts most people use for logs, metrics and search. Some advanced
+  features are not there yet; the [compatibility page](../../reference/compatibility/) lists them.
+- **Direct exposure to the internet.** Keep Edgewit on a private network, or put a web server with HTTPS in front of
+  it.
+
+## Next steps
+
+<CardGrid>
+	<LinkCard title="Quick start" description="Run Edgewit and search your first documents in five minutes." href="../quick-start/" />
+	<LinkCard title="Developer deep dive" description="How Edgewit works under the hood: APIs, storage, compatibility testing and limits." href="../../reference/deep-dive/" />
+</CardGrid>
