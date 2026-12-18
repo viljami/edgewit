@@ -31,6 +31,9 @@ order of the later items.
 - **OpenSearch Dashboards:** it starts on Edgewit and keeps its saved objects there; Discover (with highlighting),
   visualizations, TSVB, Timeline and dashboards work, and CI tests it against a real Dashboards. See
   [OpenSearch Dashboards on Edgewit](../../blog/opensearch-dashboards-on-edgewit/).
+- **A faster allocator:** mimalloc replaced the C library's allocator, nearly doubling `_bulk` throughput with less
+  memory, and runs unchanged on 4K, 16K (Raspberry Pi 5) and 64K-page kernels. See
+  [Allocators and Edgewit](../../blog/allocators-and-edgewit/).
 - Nine rounds of performance work, among them columnar aggregations, block-max skipping for BM25, block min/max for
   sorts and histograms, and faster phrases and wildcards. Edgewit now serves more requests per second than OpenSearch
   in our benchmark. See the [release post](../../blog/introducing-edgewit/).
@@ -52,8 +55,6 @@ order of the later items.
   any gap against the specification gets a test.
 - **Benchmarks against Quickwit and OpenSearch.** The same data, ingest and queries, comparing memory, image size,
   throughput and latency.
-- **Allocator investigation.** Whether a platform-agnostic allocator (such as mimalloc or snmalloc) beats the system
-  allocator under tokio's many threads. jemalloc is not an option.
 - **Performance and size targets,** after the comparison: hard memory, image size and latency targets, set from the
   benchmark data and enforced in CI.
 

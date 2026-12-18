@@ -1,0 +1,108 @@
+---
+title: 'Allocators and Edgewit: twice the ingest, and still at home on a Raspberry Pi'
+description: 'Edgewit now uses mimalloc instead of the C library''s allocator. It nearly doubles bulk ingest, holds less memory, and, unlike jemalloc, runs unchanged on the 16K-page kernels of the Raspberry Pi 5.'
+date: 2026-12-18T12:45:00+02:00
+authors: edgewit
+tags: [performance, release]
+excerpt: 'We tested every allocator that could run unchanged on a Raspberry Pi 5, on 4K, 16K and 64K-page kernels. mimalloc won clearly: 1.9× the bulk ingest of glibc, about 10% more searches per second under load, and less memory.'
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Every Rust program asks an allocator for memory, many times per request. Edgewit used the one the C library brings,
+glibc's `malloc`. It is a reasonable default, but it is not the fastest under many threads, and a search server has
+many threads. The obvious fix, jemalloc, was never an option for Edgewit. This post is about why, what we measured
+instead, and what changed.
+
+## The rule: one image, any page size
+
+Edgewit has to run where small devices run, and that includes the Raspberry Pi 5. Its kernel uses 16 KiB memory
+pages, where most machines use 4 KiB, and some arm64 servers use 64 KiB. Our rule is simple: the same arm64 image must
+run on all of them, with no kernel change, no boot option and no special build for the Pi.
+
+jemalloc breaks that rule. It fixes the page size when it is compiled, and a build for 4 KiB pages crashes on the
+Pi 5. You can rebuild it for 16 KiB, but then you ship a Pi-only image, which is exactly the adjustment we refuse.
+So the first question for every allocator was not how fast it is, but how it learns the page size:
+
+| allocator | learns the page size | in the running? |
+|---|---|---|
+| glibc `malloc` | at startup | yes, the baseline |
+| [mimalloc](https://github.com/microsoft/mimalloc) 2 and 3 | at startup | yes |
+| [rpmalloc](https://github.com/mjansson/rpmalloc) | at startup | yes |
+| [snmalloc](https://github.com/microsoft/snmalloc) | when compiled (4 KiB on arm64) | no, same problem as jemalloc |
+| jemalloc | when compiled | no |
+
+## How we measured
+
+We built Edgewit 2.7.0 once per allocator and ran our comparison benchmark on each: one million web server logs
+from OpenSearch Benchmark's `http_logs`, loaded with `_bulk`, then 21 kinds of searches and a mixed load at 1, 4 and
+16 clients, in Docker with 2 CPUs and 2 GiB. Every allocator ran twice, the second round in reverse order, and the
+numbers below are the means.
+
+| allocator | ingest docs/s | memory after searches | peak memory | 16 clients req/s |
+|---|---:|---:|---:|---:|
+| glibc | 27,416 | 414 MiB | 422 MiB | 474 |
+| glibc, 2 arenas | 14,770 | 178 MiB | 186 MiB | 343 |
+| **mimalloc 3** | **52,551** | **322 MiB** | **369 MiB** | **525** |
+| mimalloc 2 | 51,680 | 322 MiB | 385 MiB | 523 |
+| rpmalloc | 50,686 | 769 MiB | 771 MiB | 500 |
+
+Three things stand out:
+
+- **Ingest nearly doubles** with any of the modern allocators. A `_bulk` request parses JSON and builds documents on
+  several threads at once, and glibc spends much of that time on its own bookkeeping.
+- **Searches gain less, but they gain.** About 10% more requests per second at 16 clients, with a lower median and
+  p99. A single search alone is as fast as before, because most of its time is spent reading the index.
+- **Memory differs most.** rpmalloc is as fast as mimalloc but keeps almost twice glibc's memory. Limiting glibc to
+  two arenas (`MALLOC_ARENA_MAX=2`) halves its memory but also halves ingest.
+
+## Then the Pi test
+
+Speed on amd64 means nothing if the allocator breaks on a Pi. We cross-built every candidate for arm64 and booted
+it in a virtual machine twice: on Ubuntu's 64 KiB-page kernel, and on a kernel we built with 16 KiB pages, the Pi 5's
+setting. Each one loaded 60,000 documents, searched them with aggregations and sorting, and counted them.
+
+| allocator | 64 KiB pages | peak memory | 16 KiB pages (Pi 5) | peak memory |
+|---|---|---:|---|---:|
+| glibc | works | 288 MiB | works | 428 MiB |
+| **mimalloc 3** | **works** | **179 MiB** | **works** | **228 MiB** |
+| mimalloc 2 | works | 588 MiB | works | 466 MiB |
+| rpmalloc | works | 305 MiB | works | 271 MiB |
+
+All four candidates worked on both kernels, and mimalloc 3 held the least memory on both. That settled the choice
+between the two mimallocs: as fast as each other on amd64, but version 2's memory grows on large pages, the opposite
+of what a small board needs. Peak memory under emulation is only comparable within a column.
+
+<Aside type="note">
+snmalloc ran this test too. But it compiles a 4 KiB page size in on arm64, and a passing test cannot show that every
+code path copes with bigger pages. That is the risk we left jemalloc for, so it stayed out.
+</Aside>
+
+## The decision: mimalloc 3
+
+Edgewit now uses mimalloc 3. It nearly doubles ingest, serves more searches under load, holds less memory than
+glibc, learns the page size at startup, and builds with the C compiler the Rust image already has. It is one line in
+`main.rs`, and nothing changes for you: the same image, the same configuration, on amd64 and on arm64.
+
+## Should we write our own scheduler or allocator?
+
+We asked, and the numbers say no.
+
+- **A tokio scheduler of our own** could at best save the time tokio spends switching tasks. At 16 clients a search
+  costs Edgewit about 3.8 ms of CPU, almost all of it inside the search engine on tokio's blocking threads, and a
+  task switch costs well under a microsecond. Even a dozen switches per request is under 0.3% of it.
+- **An allocator of our own** would have to beat mimalloc, which is years of careful work by people who do only
+  that. We now get it for one line. If allocation shows up in a profile again, the lever is allocating less in the
+  `_bulk` path, not another allocator.
+
+## Try it
+
+```sh
+docker run -d --name edgewit -p 9200:9200 -v edgewit-data:/data ghcr.io/viljami/edgewit:latest
+```
+
+On a Raspberry Pi 5, the same command runs the arm64 image. The measurements and the method are in
+[ADR 0029](https://github.com/viljami/edgewit/blob/main/docs/adr/0029-allocator.md) and in the
+[benchmark results](https://github.com/viljami/edgewit/blob/main/bench/compare/results/2026-12-18-allocators.md).
+If you run Edgewit on a Pi, tell us how it does in
+[GitHub Discussions](https://github.com/viljami/edgewit/discussions).

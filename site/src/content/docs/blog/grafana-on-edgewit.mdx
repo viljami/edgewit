@@ -9,6 +9,11 @@ excerpt: Point Grafana's OpenSearch data source at Edgewit and Save & test answe
 
 import { Aside } from '@astrojs/starlight/components';
 
+<Aside type="note" title="Update, 18 December">
+OpenSearch Dashboards, named as next at the end, now runs on Edgewit too: see
+[OpenSearch Dashboards on Edgewit](../opensearch-dashboards-on-edgewit/).
+</Aside>
+
 Edgewit has said "Grafana should work" for a while. Now it does, and we test it. Add Grafana's
 [OpenSearch data source](https://grafana.com/grafana/plugins/grafana-opensearch-datasource/), point it at
 `http://<host>:9200`, set the index and time field, and **Save & test** answers "Index OK. Time field name OK."

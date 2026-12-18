@@ -7,11 +7,21 @@ tags: [release, benchmarks]
 excerpt: Edgewit 2.0.0 is out, and open source. A durable, OpenSearch-compatible search and analytics server in one small Rust binary, for private networks and edge devices, with benchmark numbers against OpenSearch 3.10.1.
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
 import SpeedChart from '../../../components/SpeedChart.astro';
 import SearchTable from '../../../components/SearchTable.astro';
 import LoadTable from '../../../components/LoadTable.astro';
 import BenchSource from '../../../components/BenchSource.astro';
 import { summary, versus, int, fmt } from '../../../components/bench';
+
+<Aside type="caution" title="Out of date: kept as a record">
+This post describes Edgewit 2.0.0 as it was on 16 December 2026, and its list of what is not compatible no longer
+holds. Since then Edgewit has gained clustering with replicas, `query_string` and `simple_query_string`,
+`match_phrase_prefix`, highlighting, `nested` mappings (stored as objects), `dynamic: true`, `_reindex`,
+`_update_by_query`, snapshots, and support for Grafana and OpenSearch Dashboards. The benchmark numbers are from that
+release. For what works today, see the [compatibility page](../../reference/compatibility/).
+</Aside>
 
 Edgewit 2.0.0 is out, and it is open source under the MIT license.
 
