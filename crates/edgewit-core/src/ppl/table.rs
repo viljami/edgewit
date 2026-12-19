@@ -1,0 +1,212 @@
+//! The rows a PPL query's commands run on after its search (ADR 0048): each row's values by column name, the
+//! columns shown, and the fields the next command may name.
+
+use serde_json::{Map, Value};
+
+use super::{field_not_found, parser::Command, unsupported};
+use crate::{
+    mapping::{FieldType, Mappings},
+    sql::{
+        SqlError, catalog, grouped,
+        rows::{self, Column},
+    },
+};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Table {
+    /// The columns shown, in order.
+    pub columns: Vec<Column>,
+    /// The fields a command may name: at the source every field, objects and the fields in them; after a command
+    /// that picks columns, those columns.
+    available: Vec<Column>,
+    rows: Vec<Map<String, Value>>,
+}
+
+fn column(name: String, kind: FieldType) -> Column {
+    Column {
+        name,
+        alias: None,
+        kind,
+    }
+}
+
+impl Table {
+    /// The rows of the hits' sources: the top-level fields shown, in the plugin's `HashMap` order.
+    #[must_use]
+    pub fn of_sources(mappings: &Mappings, sources: &[Value]) -> Self {
+        let mut flat = Vec::new();
+        catalog::flatten(&mappings.properties, "", &mut flat);
+        let available: Vec<Column> = flat
+            .into_iter()
+            .map(|(name, kind)| column(name, kind))
+            .collect();
+        let columns = rows::hash_order(mappings.properties.keys().cloned().collect())
+            .into_iter()
+            .filter_map(|name| {
+                let kind = mappings.properties.get(&name)?.clone();
+                Some(column(name, kind))
+            })
+            .collect();
+        let rows = sources
+            .iter()
+            .map(|source| {
+                available
+                    .iter()
+                    .filter_map(|field| {
+                        let value = rows::value_at(source, &field.name)?;
+                        Some((field.name.clone(), rows::cell(&field.kind, value)))
+                    })
+                    .collect()
+            })
+            .collect();
+        Self {
+            columns,
+            available,
+            rows,
+        }
+    }
+
+    /// The rows of `stats`: each column under its alias or name.
+    #[must_use]
+    pub fn of_groups(columns: Vec<Column>, groups: Vec<Vec<Value>>) -> Self {
+        let columns: Vec<Column> = columns
+            .into_iter()
+            .map(|shown| column(shown.alias.unwrap_or(shown.name), shown.kind))
+            .collect();
+        let rows = groups
+            .into_iter()
+            .map(|values| {
+                columns
+                    .iter()
+                    .map(|shown| shown.name.clone())
+                    .zip(values)
+                    .collect()
+            })
+            .collect();
+        Self {
+            available: columns.clone(),
+            columns,
+            rows,
+        }
+    }
+
+    /// The table after `commands`.
+    ///
+    /// # Errors
+    ///
+    /// A field the rows do not have, and a `stats` after a command other than `where`.
+    pub fn apply(mut self, commands: &[Command]) -> Result<Self, SqlError> {
+        for command in commands {
+            self = self.run(command)?;
+        }
+        Ok(self)
+    }
+
+    fn field(&self, name: &str) -> Result<Column, SqlError> {
+        self.available
+            .iter()
+            .find(|field| field.name == name)
+            .cloned()
+            .ok_or_else(|| field_not_found(name))
+    }
+
+    fn run(mut self, command: &Command) -> Result<Self, SqlError> {
+        match command {
+            Command::Where(condition) => {
+                let mut names = Vec::new();
+                grouped::fields_of(condition, &mut names);
+                for name in &names {
+                    self.field(name)?;
+                }
+                self.rows.retain(|row| grouped::holds(condition, row));
+            }
+            Command::Fields {
+                exclude: false,
+                names,
+            } => {
+                self.columns = names
+                    .iter()
+                    .map(|name| self.field(name))
+                    .collect::<Result<_, _>>()?;
+                self.available.clone_from(&self.columns);
+            }
+            Command::Fields {
+                exclude: true,
+                names,
+            } => {
+                for name in names {
+                    self.field(name)?;
+                }
+                let mut kept = Vec::new();
+                for shown in &self.columns {
+                    if !names.contains(&shown.name) {
+                        kept.push(shown.clone());
+                    } else if matches!(shown.kind, FieldType::Object(_)) {
+                        // A dropped object leaves the fields in it that are not dropped too, in its place.
+                        let prefix = format!("{}.", shown.name);
+                        kept.extend(
+                            self.available
+                                .iter()
+                                .filter(|field| {
+                                    field.name.starts_with(&prefix)
+                                        && !matches!(field.kind, FieldType::Object(_))
+                                        && !names.contains(&field.name)
+                                })
+                                .cloned(),
+                        );
+                    }
+                }
+                self.columns = kept;
+                self.available.clone_from(&self.columns);
+            }
+            Command::Sort(order) => {
+                for by in order {
+                    self.field(&by.field)?;
+                }
+                self.rows
+                    .sort_by(|left, right| grouped::compare_rows(order, left, right));
+            }
+            Command::Head { count, from } => {
+                let skip = usize::try_from(*from).unwrap_or(usize::MAX);
+                let take = usize::try_from(*count).unwrap_or(usize::MAX);
+                self.rows = self.rows.into_iter().skip(skip).take(take).collect();
+            }
+            Command::Rename(pairs) => {
+                for (from, to) in pairs {
+                    let found = self.field(from)?;
+                    for field in self.available.iter_mut().chain(self.columns.iter_mut()) {
+                        if field.name == found.name {
+                            to.clone_into(&mut field.name);
+                        }
+                    }
+                    for row in &mut self.rows {
+                        if let Some(value) = row.remove(from) {
+                            row.insert(to.clone(), value);
+                        }
+                    }
+                }
+            }
+            Command::Stats { .. } => {
+                return Err(unsupported("A [stats] after a command other than [where]"));
+            }
+        }
+        Ok(self)
+    }
+
+    /// The rows' values in the columns' order.
+    #[must_use]
+    pub fn rows(&self) -> Vec<Vec<Value>> {
+        self.rows
+            .iter()
+            .map(|row| {
+                self.columns
+                    .iter()
+                    .map(|shown| row.get(&shown.name).cloned().unwrap_or(Value::Null))
+                    .collect()
+            })
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests;

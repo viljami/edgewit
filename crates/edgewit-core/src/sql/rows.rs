@@ -128,7 +128,8 @@ pub fn row(columns: &[Column], source: &Value) -> Vec<Value> {
 }
 
 /// The value at the dotted `path` of `source`, through objects or under a key that holds the dots.
-fn value_at<'a>(source: &'a Value, path: &str) -> Option<&'a Value> {
+#[must_use]
+pub fn value_at<'a>(source: &'a Value, path: &str) -> Option<&'a Value> {
     if let Some(found) = source.get(path) {
         return Some(found);
     }

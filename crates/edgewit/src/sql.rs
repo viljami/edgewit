@@ -11,28 +11,20 @@ use axum::{
 };
 use edgewit_core::{
     engine::Engine,
-    error::IndexError,
-    mapping::Mappings,
-    search,
     sql::{
-        SqlError, catalog, dsl,
+        SqlError, catalog,
         format::{self, Format},
-        grouped,
-        parser::{self, Select, Statement},
+        parser::{self, Statement},
         rows::{self, Column},
     },
 };
 use serde_json::Value;
 
 use crate::{
-    error::OpenSearchError,
     indices::blocking,
     params,
-    search::{Searched, answer},
-    security::{
-        Caller,
-        restrictions::{self, Reader},
-    },
+    ql::{self, Runner},
+    security::{Caller, restrictions::Reader},
     state::AppState,
 };
 
@@ -143,7 +135,12 @@ fn execute(
     statement: &Statement,
     cluster: &str,
 ) -> Result<(Vec<Column>, Vec<Vec<Value>>), SqlError> {
-    let indices = indices(engine, reader, &statement.index())?;
+    let runner = Runner {
+        engine,
+        reader,
+        wrap: SqlError::engine,
+    };
+    let indices = runner.indices(&statement.index())?;
     match statement {
         Statement::ShowTables(_) => {
             let names = indices.into_iter().map(|(name, _)| name).collect();
@@ -154,115 +151,28 @@ fn execute(
             catalog::fields(cluster, &indices, columns.as_deref()),
         )),
         Statement::Select(select) => {
-            let mut mappings = Mappings::default();
-            for (_, index) in &indices {
-                for (name, kind) in &index.properties {
-                    mappings
-                        .properties
-                        .entry(name.clone())
-                        .or_insert_with(|| kind.clone());
-                }
-            }
+            let mappings = ql::merged(&indices);
             let columns = rows::columns(select, &mappings)?;
             let rows = if select.is_grouped() {
-                grouped_rows(engine, reader, select, &columns, &mappings)?
+                runner.grouped(select, &columns, &mappings)?
             } else {
-                let answered = search(
-                    engine,
-                    reader,
-                    &select.index,
-                    &dsl::body(select, &mappings)?,
-                )?;
-                answered["hits"]["hits"]
-                    .as_array()
-                    .map(|hits| {
-                        hits.iter()
-                            .map(|hit| rows::row(&columns, &hit["_source"]))
-                            .collect()
-                    })
-                    .unwrap_or_default()
+                runner
+                    .sources(select, &mappings)?
+                    .iter()
+                    .map(|source| rows::row(&columns, source))
+                    .collect()
             };
             Ok((columns, rows))
         }
     }
 }
 
-/// The rows of a grouped `select`: its groups, pass by pass and page by page.
-fn grouped_rows(
-    engine: &Engine,
-    reader: &Reader,
-    select: &Select,
-    columns: &[Column],
-    mappings: &Mappings,
-) -> Result<Vec<Vec<Value>>, SqlError> {
-    let aggregates = grouped::aggregates(select);
-    let mut groups = Vec::new();
-    for missing in grouped::passes(select) {
-        let mut after = None;
-        loop {
-            let body = grouped::body(select, &aggregates, mappings, &missing, after.as_ref())?;
-            let answered = search(engine, reader, &select.index, &body)?;
-            let (page, next) = grouped::page(select, &aggregates, &missing, &answered);
-            groups.extend(page);
-            match next {
-                Some(key) => after = Some(key),
-                None => break,
-            }
-        }
-    }
-    Ok(grouped::rows(
-        select,
-        columns,
-        &aggregates,
-        mappings,
-        &groups,
-    ))
-}
-
-/// The indices `expression` names, as `reader` may read them, each once with its mappings.
-fn indices(
-    engine: &Engine,
-    reader: &Reader,
-    expression: &str,
-) -> Result<Vec<(String, Mappings)>, SqlError> {
-    let (targets, _) =
-        restrictions::targets(engine, reader, expression).map_err(|error| engine_error(&error))?;
-    let mut indices: Vec<(String, Mappings)> = Vec::new();
-    for (meta, _) in targets {
-        if !indices.iter().any(|(name, _)| *name == meta.name) {
-            indices.push((meta.name.clone(), meta.mappings.clone()));
-        }
-    }
-    Ok(indices)
-}
-
-/// The `_search` answer of `body` on `index`, as `reader` may read it.
-fn search(engine: &Engine, reader: &Reader, index: &str, body: &Value) -> Result<Value, SqlError> {
-    let raw = body.to_string();
-    let node = search::request::body(raw.as_bytes()).map_err(|error| engine_error(&error))?;
-    let mut parsed =
-        search::request::search(node.as_ref(), None, None).map_err(|error| engine_error(&error))?;
-    let searched = Searched {
-        index,
-        reader,
-        only: None,
-    };
-    answer(engine, &searched, &mut parsed, raw.as_bytes(), None)
-        .map_err(|error| engine_error(&error))
-}
-
-/// An error of a search, as the SQL plugin wraps it.
-fn engine_error(error: &IndexError) -> SqlError {
-    let status = OpenSearchError::from(error.clone()).status().as_u16();
-    SqlError::engine(error, status)
-}
-
-fn text(body: String) -> Response {
+pub(crate) fn text(body: String) -> Response {
     ([(CONTENT_TYPE, "text/plain; charset=UTF-8")], body).into_response()
 }
 
 /// An error as the SQL plugin answers it.
-fn refused(error: &SqlError) -> Response {
+pub(crate) fn refused(error: &SqlError) -> Response {
     let status = StatusCode::from_u16(error.status).unwrap_or(StatusCode::BAD_REQUEST);
     (
         status,

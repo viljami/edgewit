@@ -76,6 +76,36 @@ pub async fn sql(
     }
 }
 
+/// `_plugins/_ppl`: `indices:data/read/search` on the index the query reads. A body without a query that parses is
+/// passed on, as for [`sql`].
+pub async fn ppl(
+    layer: &Layer,
+    subject: &Subject,
+    parts: Parts,
+    bytes: Bytes,
+    next: Next,
+) -> Response {
+    let body: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    let Some(query) = body["query"]
+        .as_str()
+        .and_then(|query| edgewit_core::ppl::parser::parse(query).ok())
+    else {
+        return run(parts, bytes, next).await;
+    };
+    let lacking = missing(
+        layer,
+        subject,
+        "indices:data/read/search",
+        &query.index,
+        false,
+    );
+    if lacking.is_empty() {
+        run(parts, bytes, next).await
+    } else {
+        refuse(subject, &lacking)
+    }
+}
+
 /// `POST /_aliases`: `indices:admin/aliases` on every index and alias an `add` or `remove` names, `indices:admin/delete`
 /// on the indices a `remove_index` names. A body whose actions do not read as the handler reads them is refused here.
 pub async fn aliases(

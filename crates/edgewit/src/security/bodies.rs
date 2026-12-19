@@ -54,6 +54,7 @@ pub async fn check(
         Body::Reindex => whole::reindex(layer, subject, parts, bytes, next).await,
         Body::Aliases => whole::aliases(layer, subject, parts, bytes, next).await,
         Body::Sql => whole::sql(layer, subject, parts, bytes, next).await,
+        Body::Ppl => whole::ppl(layer, subject, parts, bytes, next).await,
     }
 }
 

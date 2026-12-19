@@ -81,10 +81,12 @@ order of the later items.
   OpenSearch's SQL plugin answers it, in `jdbc`, `csv` or `raw`.
 - **SQL aggregates (3.8.0):** `GROUP BY` with `count`, `sum`, `avg`, `min` and `max`, `HAVING`, and `SHOW TABLES`
   and `DESCRIBE` to list indices and their fields.
+- **PPL (3.9.0):** `_plugins/_ppl` runs pipelines such as `source=logs | where status >= 500 | stats count() by host`
+  with `where`, `fields`, `sort`, `head`, `rename` and `stats`.
 
 ## Next
 
-- **SQL and PPL**, in two more milestones: PPL through `_plugins/_ppl`; then SQL functions and cursors.
+- **SQL and PPL**, in one more milestone: functions (PPL's `eval` and its other commands) and cursors.
 
 Alongside it:
 

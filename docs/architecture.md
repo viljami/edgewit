@@ -303,3 +303,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0045](adr/0045-validate-and-explain.md) Validate query and explain
 - [0046](adr/0046-sql-queries.md) SQL queries
 - [0047](adr/0047-sql-aggregates.md) SQL aggregates and the catalog
+- [0048](adr/0048-ppl.md) PPL
