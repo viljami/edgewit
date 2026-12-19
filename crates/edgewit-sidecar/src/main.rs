@@ -25,7 +25,8 @@ that Edgewit rejects with a 4xx other than 404, 409 and 429, is logged and ackno
 Edgewit:
   EDGEWIT_URL               http://host:port (default http://127.0.0.1:9200)
   EDGEWIT_INDEX             the index to write to (required; never created by the sidecar)
-  EDGEWIT_AUTH_TOKEN        bearer token, or EDGEWIT_AUTH_TOKEN_FILE: a file holding it
+  EDGEWIT_USERNAME          the internal user to send as HTTP Basic (default admin)
+  EDGEWIT_PASSWORD          its password, or EDGEWIT_PASSWORD_FILE: a file holding it; unset sends none
   SIDECAR_BATCH_DOCS        messages per _bulk request, 1 to 1000 (default 500)
   SIDECAR_BATCH_BYTES       document bytes per _bulk request, at most 4194304 (the default)
   SIDECAR_BATCH_WAIT_MS     how long to wait for a batch to fill (default 500)

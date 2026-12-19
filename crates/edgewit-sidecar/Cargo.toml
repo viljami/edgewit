@@ -28,6 +28,7 @@ opt-level = "z"
 
 [dependencies]
 async-nats = { version = "0.53.0", default-features = false, features = ["jetstream", "ring"] }
+base64 = "0.22"
 bytes = "1"
 futures-util = { version = "0.3", default-features = false }
 http-body-util = "0.1.5"

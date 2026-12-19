@@ -5,34 +5,32 @@ description: Give each person and service its own login and only the access it n
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-One [token](../authentication/) is enough when one person or one service talks to Edgewit. When several do, give each
-its own user and role: a log shipper that may only add documents to `logs-*`, a Grafana that may only read, and an
+Every request to Edgewit signs in as an internal user (see [Authentication](../authentication/)). Give each person and
+service its own user and role: a log shipper that may only add documents to `logs-*`, a Grafana that may only read, and an
 administrator who manages everything.
 
 Edgewit does this the way OpenSearch's security plugin does: **internal users**, **roles**, **role mappings** and
 **action groups**, with the same files and the same REST API under `/_plugins/_security/`. Roles written for
 OpenSearch work on Edgewit, and tools that manage OpenSearch users work too.
 
-Security is off by default. It replaces the token, so `auth.enabled` and `security.enabled` cannot both be on.
+Security is on by default, as in OpenSearch. It replaced the 2.x token in 3.0 (see
+[Upgrading to 3.0](../../project/upgrading-to-3/)).
 
-## Turn it on
+## Set it up
 
 <Steps>
 
-1. **Start Edgewit with security on and an initial admin password.** On the first start, Edgewit creates the user
+1. **Start Edgewit with an initial admin password.** On the first start, Edgewit creates the user
    `admin` with this password and gives it the built-in `all_access` role.
 
    ```sh
    docker run -d --name edgewit -p 9200:9200 -v edgewit-data:/data \
-     -e plugins.security.disabled=false \
      -e OPENSEARCH_INITIAL_ADMIN_PASSWORD='changeme-Correct-Horse-7' \
      ghcr.io/viljami/edgewit:latest
    ```
 
-   These are the OpenSearch image's own variables; Edgewit's `EDGEWIT_SECURITY__ENABLED=true` and
-   `EDGEWIT_INITIAL_ADMIN_PASSWORD` do the same, and win when both are set. From Edgewit 3.0 security is on by
-   default, as in OpenSearch, and `plugins.security.disabled=false` is no longer needed (see
-   [Upgrading to 3.0](../../project/upgrading-to-3/)).
+   This is the OpenSearch image's own variable; Edgewit's `EDGEWIT_INITIAL_ADMIN_PASSWORD` does the same, and wins
+   when both are set.
 
    Pick your own long password and keep it out of version control. It must be strong (see
    [password rules](#password-rules)), or Edgewit will not start. Without any user at all, Edgewit refuses to start
@@ -122,8 +120,9 @@ The legacy `/_opendistro/_security/` paths work too. Only users with a role in `
 (`all_access` and `security_rest_api_access` by default) may use the `api/` endpoints other than `account`. Password
 hashes are never returned.
 
-`GET /`, `GET /_cluster/health` and `GET /_plugins/_security/health` stay open, so load balancers and clients can probe
-Edgewit before they sign in.
+Only `GET /_plugins/_security/health` answers without credentials, so load balancers can probe Edgewit before they
+sign in. `GET /` and `GET /_cluster/health` need `cluster:monitor/main` and `cluster:monitor/health`, as in
+OpenSearch: give a monitoring user the action group `cluster_monitor` or the role `readall_and_monitor`.
 
 ## Keep the configuration in files
 
@@ -187,7 +186,7 @@ sign-ins are logged with the user name and client address, never the password.
 
 | Setting | Environment variable | Default | What it does |
 |---|---|---|---|
-| `security.enabled` | `EDGEWIT_SECURITY__ENABLED`, or OpenSearch's `plugins.security.disabled` (the opposite) and `DISABLE_SECURITY_PLUGIN=true` (off) | `false`; `true` from 3.0 | Turns users and roles on |
+| `security.enabled` | `EDGEWIT_SECURITY__ENABLED`, or OpenSearch's `plugins.security.disabled` (the opposite) and `DISABLE_SECURITY_PLUGIN=true` (off) | `true` | Turns users and roles on |
 | `security.source` | `EDGEWIT_SECURITY__SOURCE` | `api` | `api`: kept in the data directory and changed through the REST API. `files`: read from `config_dir` at every start |
 | `security.config_dir` | `EDGEWIT_SECURITY__CONFIG_DIR` | none | The directory of the four YAML files |
 | `security.password_strength` | `EDGEWIT_SECURITY__PASSWORD_STRENGTH` | `strong` | The minimum strength of a new password |

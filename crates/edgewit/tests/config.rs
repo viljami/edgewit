@@ -111,7 +111,7 @@ async fn t001_ac19_unknown_key_or_variable_fails_startup(
 #[case::writer_memory_wrong_type("writer_memory_mb = \"fifty\"\n", &[], &["writer_memory_mb", "fifty"])]
 #[case::log_level("[log]\nlevel = \"loud\"\n", &[], &["log.level", "loud"])]
 #[case::max_body_bytes("[limits]\nmax_body_bytes = -1\n", &[], &["limits.max_body_bytes", "-1"])]
-#[case::auth_enabled("[auth]\nenabled = \"yes\"\n", &[], &["auth.enabled", "yes"])]
+#[case::security_enabled("[security]\nenabled = \"yes\"\n", &[], &["security.enabled", "yes"])]
 #[case::env_log_level("", &[("EDGEWIT_LOG__LEVEL", "loud")], &["EDGEWIT_LOG__LEVEL", "loud"])]
 #[tokio::test]
 async fn t001_ac20_invalid_value_fails_startup(
@@ -225,7 +225,11 @@ async fn t040_ac27_unusable_data_dir_fails_startup(
 
     let stderr = startup_error(
         &[],
-        &[("EDGEWIT_DATA_DIR", path), ("EDGEWIT_BIND", "127.0.0.1:0")],
+        &[
+            ("EDGEWIT_DATA_DIR", path),
+            ("EDGEWIT_BIND", "127.0.0.1:0"),
+            ("DISABLE_SECURITY_PLUGIN", "true"),
+        ],
     )
     .await;
 
@@ -303,7 +307,11 @@ async fn start_server(dir: &TempDir, config: &str, env: &[(&str, &str)]) -> Serv
         let port = free_port().await;
         let bind = format!("127.0.0.1:{port}");
         let path = write_config(dir, &format!("bind = \"{bind}\"\n{config}"));
-        let mut child = spawn(&["--config", path.to_str().expect("utf-8 path")], env);
+        let env: Vec<_> = [("DISABLE_SECURITY_PLUGIN", "true")]
+            .into_iter()
+            .chain(env.iter().copied())
+            .collect();
+        let mut child = spawn(&["--config", path.to_str().expect("utf-8 path")], &env);
         match wait_for_root(&mut child, port).await {
             Ok(status) => {
                 assert!(
@@ -331,11 +339,7 @@ async fn t001_ac23_every_key_set_to_its_default_starts(temp_dir: TempDir) {
          max_concurrent_streams = 100\n\
          \n\
          [log]\n\
-         level = \"info\"\n\
-         \n\
-         [auth]\n\
-         enabled = false\n\
-         basic_username = \"edgewit\"\n",
+         level = \"info\"\n",
         data_dir = toml_path(&temp_dir),
     );
 

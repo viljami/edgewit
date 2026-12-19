@@ -381,7 +381,6 @@ impl Engine {
             mappings,
             aliases,
         } = crate::create_body::CreateBody::parse(&merged)?;
-        crate::create_body::warn_default_dynamic(name, &merged);
         Ok(IndexMeta {
             settings,
             mappings,

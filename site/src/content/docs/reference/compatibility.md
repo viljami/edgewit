@@ -126,8 +126,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 
 | Area | OpenSearch | Edgewit |
 |---|---|---|
-| Default `dynamic` mapping | `true` | `strict`: unmapped fields are rejected. `false` keeps them in `_source` unindexed. `GET /{index}/_mapping` always shows `dynamic` |
-| `dynamic: true` | maps new fields; `numeric_detection`, `dynamic_date_formats` and dynamic templates tune it | maps new fields with the same default types, on one node and in a cluster; a string's `keyword` subfield has no `ignore_above: 256`; no numeric detection, custom date formats or dynamic templates |
+| `dynamic: true` | maps new fields; `numeric_detection`, `dynamic_date_formats` and dynamic templates tune it | maps new fields with the same default types, on one node and in a cluster; a string's `keyword` subfield shows `ignore_above: 256` but, like every `ignore_above`, keeps long values; no numeric detection, custom date formats or dynamic templates |
 | `nested` fields | each object a hidden document; `nested` queries match within one object | stored as an object; a `nested` query runs on the whole document, so its clauses may match different objects |
 | `index: false`, `doc_values: false`, `ignore_above` | the field is not searchable, has no doc values, or skips long values | kept and shown as given, but the field is indexed and searchable as usual |
 | Highlighting | the `unified` highlighter cuts fragments at sentences | marks the same whole words in `_source` values, cuts fragments at word boundaries; a value shorter than `fragment_size` is one fragment, as in OpenSearch |
@@ -135,7 +134,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned, written synchronously and searched like primaries (round robin, no adaptive replica selection); `_primary_term` in write answers is 1 |
 | Shard balance | rebalanced when nodes join, by count, size, disk and awareness | rebalanced when nodes join, by copy count only, one move at a time |
 | Transport | OpenSearch's binary protocol on 9300 | HTTP on 9300, mutual TLS with `transport.tls.*`; nodes talk only to Edgewit nodes |
-| Reindex destination | created with dynamic mappings | created with its template and the source's mappings, since Edgewit's default is `strict` |
+| Reindex destination | created with dynamic mappings | created with its template and the first source index's mappings |
 | Snapshots | incremental segment copies; restored documents keep their versions | a full copy of the documents each time, restored through indexing, so `_version` starts again at 1; no global state; `fs` repositories only |
 | Routing | `_id` or a custom `routing` value | `_id` only; `routing` is refused |
 | Cluster settings | change the cluster's behavior | a common subset is validated and kept, but changes nothing |

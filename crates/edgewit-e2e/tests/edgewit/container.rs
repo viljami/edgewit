@@ -20,8 +20,15 @@ pub struct Container {
 }
 
 impl Container {
-    /// `docker run -d <docker_args> $EDGEWIT_IMAGE <command>`.
+    /// `docker run -d -e DISABLE_SECURITY_PLUGIN=true <docker_args> $EDGEWIT_IMAGE <command>`: security off, as the
+    /// tests of everything but security want it.
     pub async fn start(docker_args: &[&str], command: &[&str]) -> Self {
+        let args = [&["-e", "DISABLE_SECURITY_PLUGIN=true"], docker_args].concat();
+        Self::secured(&args, command).await
+    }
+
+    /// `docker run -d <docker_args> $EDGEWIT_IMAGE <command>`: the image's own default, security on.
+    pub async fn secured(docker_args: &[&str], command: &[&str]) -> Self {
         let output = Command::new("docker")
             .args(["run", "-d"])
             .args(docker_args)

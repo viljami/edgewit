@@ -11,17 +11,20 @@ Edgewit; your `took` and `_score` values may differ.
 <Steps>
 
 1. **Start Edgewit.** Data goes to a named volume, and port 9200 is OpenSearch's, so clients find it where they
-   expect.
+   expect. As with OpenSearch, security is on and the first start needs a password for the user `admin`; pick your
+   own strong one:
 
    ```sh
-   docker run -d --name edgewit -p 9200:9200 -v edgewit-data:/data ghcr.io/viljami/edgewit:latest
+   export EDGEWIT_PASSWORD='changeme-Correct-Horse-7'
+   docker run -d --name edgewit -p 9200:9200 -v edgewit-data:/data \
+     -e OPENSEARCH_INITIAL_ADMIN_PASSWORD="$EDGEWIT_PASSWORD" ghcr.io/viljami/edgewit:latest
    ```
 
    Check that it answers. It reports the OpenSearch version it follows, which is how clients detect what they talk
    to:
 
    ```sh
-   curl -s 'localhost:9200/?pretty'
+   curl -s -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/?pretty'
    ```
 
    ```json
@@ -37,10 +40,11 @@ Edgewit; your `took` and `_score` values may differ.
    }
    ```
 
-2. **Create an index.** Mappings are explicit: every field you search or aggregate on is declared.
+2. **Create an index.** Declare the fields you search or aggregate on. Any other field is mapped when it first
+   arrives, as in OpenSearch; add `"dynamic": "strict"` to refuse it instead.
 
    ```sh
-   curl -s -X PUT localhost:9200/logs -H 'content-type: application/json' -d '{
+   curl -s -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/logs -H 'content-type: application/json' -d '{
      "mappings": {
        "properties": {
          "@timestamp": { "type": "date" },
@@ -67,7 +71,7 @@ Edgewit; your `took` and `_score` values may differ.
      '{"@timestamp":"2026-12-15T08:00:01Z","level":"error","service":"api","latency_ms":950,"message":"GET /orders timed out talking to the database"}' \
      '{"index":{"_id":"3"}}' \
      '{"@timestamp":"2026-12-15T08:00:02Z","level":"info","service":"worker","latency_ms":40,"message":"order 1042 shipped"}' \
-   | curl -s -X POST 'localhost:9200/logs/_bulk?refresh=true' \
+   | curl -s -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/logs/_bulk?refresh=true' \
        -H 'content-type: application/x-ndjson' --data-binary @-
    ```
 
@@ -77,7 +81,7 @@ Edgewit; your `took` and `_score` values may differ.
 4. **Search.** Full text and filters combine in a `bool` query, as in OpenSearch:
 
    ```sh
-   curl -s 'localhost:9200/logs/_search?pretty' -H 'content-type: application/json' -d '{
+   curl -s -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/logs/_search?pretty' -H 'content-type: application/json' -d '{
      "query": {
        "bool": {
          "must":   { "match": { "message": "orders" } },
@@ -105,7 +109,7 @@ Edgewit; your `took` and `_score` values may differ.
 5. **Aggregate.** The 95th percentile latency per service:
 
    ```sh
-   curl -s 'localhost:9200/logs/_search?pretty' -H 'content-type: application/json' -d '{
+   curl -s -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/logs/_search?pretty' -H 'content-type: application/json' -d '{
      "size": 0,
      "aggs": {
        "by_service": {
@@ -136,9 +140,9 @@ Edgewit; your `took` and `_score` values may differ.
 </Steps>
 
 <Aside type="caution" title="Before you expose it">
-Auth is off by default, and Edgewit logs a warning when it listens on a non-loopback address without it. Turn on
-[token auth](../../guides/authentication/) before anything else can reach port 9200, and set `tls.cert_file` and
-`tls.key_file` ([configuration](../../guides/configuration/)) for traffic that leaves the host.
+Give each client its own user with only the access it needs ([Users and roles](../../guides/users-and-roles/)),
+and set `tls.cert_file` and `tls.key_file` ([configuration](../../guides/configuration/)) for traffic that leaves the
+host: Basic credentials cross plain HTTP in clear text. See [Authentication](../../guides/authentication/).
 </Aside>
 
 ## Next steps

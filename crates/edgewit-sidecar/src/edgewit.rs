@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use base64::{Engine, prelude::BASE64_STANDARD};
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full};
 use hyper::{Method, Request, header};
@@ -124,10 +125,14 @@ impl Edgewit {
             .method(Method::POST)
             .uri(format!("{}/_bulk", self.sink.url))
             .header(header::CONTENT_TYPE, "application/x-ndjson");
-        if let Some(token) = &self.sink.token {
-            let mut value = match header::HeaderValue::try_from(format!("Bearer {token}")) {
+        if let Some(credentials) = &self.sink.credentials {
+            let pair = format!("{}:{}", credentials.username, credentials.password);
+            let basic = format!("Basic {}", BASE64_STANDARD.encode(pair));
+            let mut value = match header::HeaderValue::try_from(basic) {
                 Ok(value) => value,
-                Err(err) => return Answer::RetryAll(format!("the token is not a header: {err}")),
+                Err(err) => {
+                    return Answer::RetryAll(format!("the credentials are not a header: {err}"));
+                }
             };
             value.set_sensitive(true);
             request = request.header(header::AUTHORIZATION, value);

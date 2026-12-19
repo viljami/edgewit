@@ -1,6 +1,6 @@
 # 0038. OpenSearch's defaults for 3.0
 
-Status: accepted. The 2.13 part is done; the 3.0 part lands with the release.
+Status: accepted and done (2.13 and 3.0).
 
 ## Context
 
@@ -34,9 +34,16 @@ In 3.0:
 - `auth.*` and `EDGEWIT_AUTH_TOKEN` are removed.
 - `GET /` and `GET /_cluster/health` need credentials like every other endpoint, as OpenSearch's do with anonymous
   access off (its default); `/_plugins/_security/health` stays open.
-- `dynamic` defaults to `true` for new indices; existing indices keep theirs.
+- `dynamic` defaults to `true` for new indices; existing indices keep theirs. As in OpenSearch, `GET` shows
+  `dynamic` only when the index was given it, and a dynamic string's `keyword` subfield shows `ignore_above: 256`.
+- The 2.13 upgrade warnings go. An `[auth]` table, `EDGEWIT_AUTH_TOKEN` or `EDGEWIT_AUTH__*` stops startup with an
+  error that points to the upgrade guide, rather than being ignored, so nobody believes a token still guards the node.
 
 ## Consequences
 
 - A 2.x node can be moved to the 3.0 behavior before the upgrade, and its warnings say how.
 - Edgewit's own variables stay, so existing 2.x deployments keep working until they upgrade.
+- Upgrading to 3.0 is a breaking change for a node that ran open or with the token: it needs an initial admin
+  password (or `DISABLE_SECURITY_PLUGIN=true`), and health checks need credentials (a user with `cluster_monitor`, or
+  the open `/_plugins/_security/health`). The guide "Upgrading to 3.0" lists every step.
+- Tests that start a server for anything but security turn it off explicitly.

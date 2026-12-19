@@ -27,6 +27,8 @@ impl Edgewit {
             &[
                 "-e".to_owned(),
                 format!("EDGEWIT_BIND=127.0.0.1:{port}"),
+                "-e".to_owned(),
+                "DISABLE_SECURITY_PLUGIN=true".to_owned(),
                 std::env::var("EDGEWIT_IMAGE").unwrap_or_else(|_| IMAGE.to_owned()),
             ],
         )

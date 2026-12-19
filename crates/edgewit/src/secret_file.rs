@@ -1,4 +1,4 @@
-//! Files that hold secrets (the auth token, TLS private keys): a startup warning when other users may read them,
+//! Files that hold secrets (TLS private keys): a startup warning when other users may read them,
 //! or anyone but their owner may change them.
 
 use std::{os::unix::fs::PermissionsExt, path::Path};

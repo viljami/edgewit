@@ -165,15 +165,29 @@ async fn requests_without_valid_credentials_get_a_basic_challenge(
     );
 }
 
+#[tokio::test]
+async fn only_the_security_health_check_needs_no_credentials() {
+    let fixture = fixture();
+
+    fixture
+        .server
+        .get("/_plugins/_security/health")
+        .await
+        .assert_status_ok();
+}
+
+/// As OpenSearch with anonymous access off, its default: load balancers probe with a user, or the security health.
 #[rstest]
 #[case::root("/")]
 #[case::cluster_health("/_cluster/health")]
-#[case::security_health("/_plugins/_security/health")]
 #[tokio::test]
-async fn health_checks_need_no_credentials(#[case] path: &str) {
+async fn root_and_cluster_health_need_credentials(#[case] path: &str) {
     let fixture = fixture();
 
-    fixture.server.get(path).await.assert_status_ok();
+    let response = fixture.server.get(path).await;
+
+    response.assert_status(StatusCode::UNAUTHORIZED);
+    response.assert_text("Unauthorized");
 }
 
 #[tokio::test]

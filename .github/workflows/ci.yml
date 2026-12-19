@@ -288,7 +288,7 @@ jobs:
           EDGEWIT_URL: http://localhost:9200
           EDGEWIT_IMAGE: edgewit:ci
         run: |
-          docker run -d --name edgewit -p 9200:9200 --memory 1g edgewit:ci
+          docker run -d --name edgewit -p 9200:9200 --memory 1g -e DISABLE_SECURITY_PLUGIN=true edgewit:ci
           cargo fetch --locked
           cargo insta test -p edgewit-e2e --check --unreferenced=reject
       - name: Container logs

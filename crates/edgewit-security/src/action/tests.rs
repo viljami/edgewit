@@ -20,8 +20,8 @@ fn index(action: &'static str, expression: &str, creates: bool) -> Access {
 }
 
 #[rstest]
-#[case::root("GET", "/", Access::Open)]
-#[case::health("GET", "/_cluster/health", Access::Open)]
+#[case::root("GET", "/", cluster(&["cluster:monitor/main"]))]
+#[case::health("GET", "/_cluster/health", cluster(&["cluster:monitor/health"]))]
 #[case::head_root("HEAD", "/", cluster(&["cluster:monitor/main"]))]
 #[case::search(
     "POST",

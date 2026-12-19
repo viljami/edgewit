@@ -2,7 +2,7 @@
 //!
 //! Test binaries:
 //! - `tests/compat.rs`: OpenSearch-compatible behavior. CI runs it against Edgewit AND real OpenSearch.
-//! - `tests/edgewit.rs`: Edgewit-only behavior (durability, auth, config). Runs against Edgewit only.
+//! - `tests/edgewit.rs`: Edgewit-only behavior (durability, security, config). Runs against Edgewit only.
 
 /// Base URL of the server under test, from `EDGEWIT_URL` (default `http://localhost:9200`).
 #[must_use]

@@ -20,12 +20,16 @@ docker pull ghcr.io/viljami/edgewit:latest
 | Tag | What it is |
 |---|---|
 | `latest`, `main` | The newest build of `main` that passed every gate |
-| `2.0.0`, `2.0` | A release, from a `v2.0.0` git tag, and the newest patch of a minor version |
-| `2.0.0-alpha.45` style | The Cargo version of a `main` build |
+| `3.0.0`, `3.0` | A release, from a `v3.0.0` git tag, and the newest patch of a minor version |
+| `3.0.1` style | The Cargo version of a `main` build |
 | `sha-<commit>` | One exact commit |
 
 The image runs as an unprivileged `edgewit` user, keeps its data in the `/data` volume and listens on port 9200.
 Arguments that start with `-` go to the server, so `docker run ghcr.io/viljami/edgewit --version` prints the version.
+
+As with OpenSearch's image, security is on: the first start needs `OPENSEARCH_INITIAL_ADMIN_PASSWORD`, a strong
+password for the user `admin`, and every request then signs in (see [Authentication](../../guides/authentication/)).
+`DISABLE_SECURITY_PLUGIN=true` runs without security, for a node nothing else can reach.
 
 <Tabs>
 <TabItem label="docker run">
@@ -34,6 +38,7 @@ Arguments that start with `-` go to the server, so `docker run ghcr.io/viljami/e
 docker run -d --name edgewit --restart unless-stopped \
   -p 9200:9200 \
   -v edgewit-data:/data \
+  -e OPENSEARCH_INITIAL_ADMIN_PASSWORD="$EDGEWIT_PASSWORD" \
   -e EDGEWIT_LOG__LEVEL=info \
   ghcr.io/viljami/edgewit:latest
 ```
@@ -50,6 +55,8 @@ services:
     volumes:
       - edgewit-data:/data
     environment:
+      # Read on the first start only, to create the user admin. Keep the value out of the file.
+      OPENSEARCH_INITIAL_ADMIN_PASSWORD: ${EDGEWIT_PASSWORD}
       EDGEWIT_LOG__LEVEL: info
     restart: unless-stopped
     # Optional: try a Raspberry Pi sized budget on your laptop.
@@ -75,7 +82,7 @@ You need Rust; `rustup` installs the version pinned in `rust-toolchain.toml` on 
 git clone https://github.com/viljami/edgewit
 cd edgewit
 cargo build --release -p edgewit
-EDGEWIT_DATA_DIR=./data ./target/release/edgewit
+EDGEWIT_DATA_DIR=./data OPENSEARCH_INITIAL_ADMIN_PASSWORD="$EDGEWIT_PASSWORD" ./target/release/edgewit
 ```
 
 Or build the image yourself, natively on the architecture you run:
@@ -94,7 +101,7 @@ built and crashes on the Pi 5, is banned from the dependency tree. See
 ## Checking it runs
 
 ```sh
-curl -s localhost:9200/_cluster/health
+curl -s -u "admin:$EDGEWIT_PASSWORD" localhost:9200/_cluster/health
 ```
 
 `status` is `red` while recovery replays the write-ahead log after a start, and `green` once it is done. Document APIs

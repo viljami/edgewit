@@ -110,8 +110,10 @@ fn engine(dir: &Path) -> Engine {
     let engine = Engine::new(catalog, dir, 15 << 20);
     engine.recover().unwrap();
     let mut meta = IndexMeta::new("logs").unwrap();
-    meta.mappings =
-        Mappings::parse(&serde_json::json!({"properties": {"n": {"type": "long"}}})).unwrap();
+    meta.mappings = Mappings::parse(
+        &serde_json::json!({"dynamic": "strict", "properties": {"n": {"type": "long"}}}),
+    )
+    .unwrap();
     meta.settings.number_of_replicas = 0;
     engine.catalog().create(meta).unwrap();
     engine

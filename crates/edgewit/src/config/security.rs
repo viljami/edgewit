@@ -1,5 +1,5 @@
-//! `security.*` (ADR 0032): users, roles and role mappings as OpenSearch's security plugin has them, in place of the
-//! single token. Off by default.
+//! `security.*` (ADR 0032): users, roles and role mappings as OpenSearch's security plugin has them. On by default,
+//! as in OpenSearch (ADR 0038).
 
 use std::path::PathBuf;
 
@@ -26,7 +26,7 @@ pub struct Security {
 impl Default for Security {
     fn default() -> Self {
         Self {
-            enabled: false,
+            enabled: true,
             config_dir: None,
             source: Source::default(),
             password_min_length: None,
@@ -66,7 +66,6 @@ pub enum Source {
 #[must_use]
 pub fn check(
     security: &Security,
-    auth_enabled: bool,
     clustered: bool,
     transport_tls: bool,
 ) -> Option<(&'static str, String)> {
@@ -77,12 +76,6 @@ pub fn check(
         return Some((
             "security.config_dir",
             "is needed with security.source = \"files\"".to_owned(),
-        ));
-    }
-    if auth_enabled {
-        return Some((
-            "auth.enabled",
-            "cannot be true with security.enabled: security replaces the token".to_owned(),
         ));
     }
     if !clustered {

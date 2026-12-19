@@ -12,9 +12,16 @@ pub struct Sink {
     /// `http://host:port`, without a trailing slash.
     pub url: String,
     pub index: String,
-    /// Sent as `Authorization: Bearer <token>` when set.
-    pub token: Option<String>,
+    /// Sent as HTTP Basic when set: an internal user of Edgewit's security, as in OpenSearch.
+    pub credentials: Option<Credentials>,
     pub batch: Batch,
+}
+
+/// An Edgewit internal user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Credentials {
+    pub username: String,
+    pub password: String,
 }
 
 /// How many messages one `_bulk` request carries.
@@ -73,10 +80,22 @@ impl Sink {
                 "EDGEWIT_URL: {url}: expected http://host:port without a path"
             ));
         }
+        for removed in ["EDGEWIT_AUTH_TOKEN", "EDGEWIT_AUTH_TOKEN_FILE"] {
+            if env(removed).is_some() {
+                return Err(format!(
+                    "{removed} is no longer supported: Edgewit 3.0 removed the token; set EDGEWIT_USERNAME and \
+                     EDGEWIT_PASSWORD (or EDGEWIT_PASSWORD_FILE) to an internal user"
+                ));
+            }
+        }
+        let credentials = secret(env, "EDGEWIT_PASSWORD")?.map(|password| Credentials {
+            username: env("EDGEWIT_USERNAME").unwrap_or_else(|| "admin".to_owned()),
+            password,
+        });
         Ok(Self {
             url,
             index: required(env, "EDGEWIT_INDEX")?,
-            token: secret(env, "EDGEWIT_AUTH_TOKEN")?,
+            credentials,
             batch: Batch {
                 docs: number(env, "SIDECAR_BATCH_DOCS", 500, 1, MAX_DOCS)?,
                 bytes: number(env, "SIDECAR_BATCH_BYTES", MAX_BYTES, 1, MAX_BYTES)?,

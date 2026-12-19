@@ -1,22 +1,24 @@
 ---
 title: 'Example: a locked-down Edgewit on a small device'
-description: Configure Edgewit for a device you flash and forget, with a config file, index definition files and token auth.
+description: Configure Edgewit for a device you flash and forget, with a config file, index definition files and users kept in files.
 date: 2026-12-16T10:30:00+02:00
 authors: edgewit
 tags: [example]
-excerpt: One config file, one index definition and a token. Edgewit starts with the index it needs, refuses documents that do not fit, and answers only to clients that know the token.
+excerpt: One config file, one index definition and three users. Edgewit starts with the index it needs, refuses documents that do not fit, and lets each client do only its own job.
 ---
 
 import { FileTree } from '@astrojs/starlight/components';
 
-A device in a cabinet should come up the same way every time, without someone running `curl` to create indices.
-This example sets up Edgewit for a fleet of Raspberry Pis that report their own health:
+A device in a cabinet should come up the same way every time, without someone running `curl` to create indices or
+users. This example sets up Edgewit for a fleet of Raspberry Pis that report their own health:
 
 - a config file instead of command-line flags,
 - an index definition file, so the index exists before the first write,
-- token auth, so only clients with the token can read or write.
+- users and roles in OpenSearch's own YAML files, so a device may only add its numbers and a monitoring probe may
+  only read health.
 
-We tested it with the Edgewit binary; the container image runs the same binary with the same settings.
+Updated for Edgewit 3.0, where security is on by default and the 2.x token is gone. We tested it with the Edgewit
+3.0 binary; the container image runs the same binary with the same settings.
 
 ## The files
 
@@ -25,8 +27,10 @@ We tested it with the Edgewit binary; the container image runs the same binary w
   - edgewit.toml
   - indices/
     - metrics.json
-- run/secrets/
-  - edgewit-token
+  - security/
+    - internal_users.yml
+    - roles.yml
+    - roles_mapping.yml
 </FileTree>
 
 ```toml title="etc/edgewit/edgewit.toml"
@@ -39,9 +43,10 @@ writer_memory_mb = 32
 [log]
 level = "info"
 
-[auth]
-enabled = true
-token_file = "/run/secrets/edgewit-token"
+# Security is on by default. Read users and roles from files at every start; the REST API only reads them.
+[security]
+source = "files"
+config_dir = "/etc/edgewit/security"
 ```
 
 ```json title="etc/edgewit/indices/metrics.json"
@@ -59,12 +64,52 @@ token_file = "/run/secrets/edgewit-token"
 }
 ```
 
-Create the token once, and keep it out of version control:
+`"dynamic": "strict"` matters here: since 3.0 an index maps unknown fields as OpenSearch does, and this one should
+refuse them instead.
 
-```sh
-mkdir -p run/secrets
-openssl rand -hex 32 > run/secrets/edgewit-token
-chmod 600 run/secrets/edgewit-token
+Three users: `admin` for you, `device` for the fleet and `probe` for monitoring. The files hold bcrypt hashes, never
+passwords. Make each hash with OpenSearch's `hash.sh` or any bcrypt tool, for example
+`htpasswd -nbBC 12 "" "$PASSWORD" | tr -d ':\n'`, and keep the file out of version control:
+
+```yaml title="etc/edgewit/security/internal_users.yml"
+_meta:
+  type: "internalusers"
+  config_version: 2
+
+admin:
+  hash: "$2y$12$..."
+  backend_roles: ["admin"]
+
+device:
+  hash: "$2y$12$..."
+  opendistro_security_roles: ["metrics_writer"]
+
+probe:
+  hash: "$2y$12$..."
+  opendistro_security_roles: ["probe"]
+```
+
+```yaml title="etc/edgewit/security/roles.yml"
+_meta:
+  type: "roles"
+  config_version: 2
+
+metrics_writer:
+  index_permissions:
+    - index_patterns: ["metrics"]
+      allowed_actions: ["index"]
+
+probe:
+  cluster_permissions: ["cluster_monitor"]
+```
+
+```yaml title="etc/edgewit/security/roles_mapping.yml"
+_meta:
+  type: "rolesmapping"
+  config_version: 2
+
+all_access:
+  backend_roles: ["admin"]
 ```
 
 ## Run it
@@ -78,7 +123,6 @@ services:
       - "9200:9200"
     volumes:
       - ./etc/edgewit:/etc/edgewit:ro
-      - ./run/secrets/edgewit-token:/run/secrets/edgewit-token:ro
       - edgewit-data:/data
     restart: unless-stopped
 
@@ -90,25 +134,28 @@ On start, the log says the index was created:
 
 ```
 INFO edgewit: index [metrics] created from its definition file
+INFO edgewit: security on: 3 internal users
 INFO edgewit: listening on 0.0.0.0:9200
 INFO edgewit: recovery done
 ```
 
 ## Use it
 
-Health checks need no token, so a load balancer or a monitoring probe can use them:
+Every request signs in, as with OpenSearch. A load balancer that only needs to know the node is up can use the one
+open endpoint; the probe reads cluster health and nothing else:
 
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' localhost:9200/_cluster/health   # 200
-curl -s -o /dev/null -w '%{http_code}\n' localhost:9200/metrics/_count    # 401
+curl -s -o /dev/null -w '%{http_code}\n' localhost:9200/_plugins/_security/health            # 200
+curl -s -o /dev/null -w '%{http_code}\n' localhost:9200/_cluster/health                      # 401
+curl -s -o /dev/null -w '%{http_code}\n' -u "probe:$PROBE_PASSWORD" localhost:9200/_cluster/health   # 200
+curl -s -o /dev/null -w '%{http_code}\n' -u "probe:$PROBE_PASSWORD" localhost:9200/metrics/_count    # 403
 ```
 
-Everything else needs the token, as Bearer or as the Basic password of the user `edgewit`. Each device reports its
-own numbers:
+Each device reports its own numbers, and may do nothing else: a search as `device` is a `403`
+`security_exception`.
 
 ```sh
-TOKEN=$(cat run/secrets/edgewit-token)
-curl -s -u "edgewit:$TOKEN" -X POST 'localhost:9200/metrics/_doc' \
+curl -s -u "device:$DEVICE_PASSWORD" -X POST 'localhost:9200/metrics/_doc' \
   -H 'content-type: application/json' \
   -d "{\"@timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"device\":\"$(hostname)\",\"cpu_temp_c\":48.3,\"load_1m\":0.42}"
 ```
@@ -126,7 +173,7 @@ index:
 }
 ```
 
-And the index cannot be deleted by accident while its definition file exists:
+And the index cannot be deleted by accident while its definition file exists, not even by `admin`:
 
 ```json
 {
@@ -149,4 +196,5 @@ clear error instead, because OpenSearch mappings cannot change a field's type. S
 
 - Edgewit speaks plain HTTP unless `tls.cert_file` and `tls.key_file` are set. If the device's port is reachable
   from a network you do not trust, turn on HTTPS.
-- Rotate the token by replacing the file and restarting; the old token stops working at once.
+- Change a password by replacing its hash in `internal_users.yml` and restarting; the old one stops working at once.
+- Make `internal_users.yml` readable by the Edgewit user only (`chmod 600`, or a secret with `mode: 0400`).

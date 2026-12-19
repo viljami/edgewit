@@ -247,7 +247,8 @@ impl Cluster {
     }
 }
 
-/// Starts the binary for `node`, configured by the OpenSearch image's variables.
+/// Starts the binary for `node`, configured by the OpenSearch image's variables, security off as these tests run
+/// without users or mutual TLS.
 fn spawn(node: &Node, seeds: &str, cluster: &str, env: &[(String, String)]) -> Child {
     let data_dir: &Path = &node.data_dir;
     Command::new(env!("CARGO_BIN_EXE_edgewit"))
@@ -261,6 +262,7 @@ fn spawn(node: &Node, seeds: &str, cluster: &str, env: &[(String, String)]) -> C
         .env("transport.port", node.transport.to_string())
         .env("discovery.seed_hosts", seeds)
         .env("cluster.initial_cluster_manager_nodes", "n1,n2,n3")
+        .env("DISABLE_SECURITY_PLUGIN", "true")
         .envs(env.iter().map(|(name, value)| (name, value)))
         .stdin(Stdio::null())
         .stdout(Stdio::null())

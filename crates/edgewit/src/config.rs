@@ -21,9 +21,6 @@ const KEYS: &[&str] = &[
     "limits.max_concurrent_streams",
     "limits.max_connections",
     "log.level",
-    "auth.enabled",
-    "auth.token_file",
-    "auth.basic_username",
     "tls.cert_file",
     "tls.key_file",
     "retention.check_interval_secs",
@@ -67,8 +64,6 @@ pub struct Config {
     #[serde(default)]
     pub log: Log,
     #[serde(default)]
-    pub auth: Auth,
-    #[serde(default)]
     pub tls: Tls,
     #[serde(default)]
     pub retention: Retention,
@@ -86,33 +81,6 @@ pub struct Config {
     pub path: Paths,
     #[serde(default)]
     pub security: security::Security,
-    /// Whether the file or the environment set `security.enabled`, rather than leaving it to the default.
-    #[serde(skip)]
-    pub security_chosen: bool,
-}
-
-impl Config {
-    /// Warnings about settings that Edgewit 3.0 changes, so a node can be moved before the upgrade: 3.0 turns
-    /// security on by default, as OpenSearch does, and removes the token (`auth.*`).
-    #[must_use]
-    pub fn upgrade_warnings(&self) -> Vec<String> {
-        let mut warnings = Vec::new();
-        if self.auth.enabled {
-            warnings.push(
-                "auth.* (the API token) is removed in Edgewit 3.0: move to security.enabled = true with internal \
-                 users; OPENSEARCH_INITIAL_ADMIN_PASSWORD creates the user admin on the first start"
-                    .to_owned(),
-            );
-        } else if !self.security_chosen {
-            warnings.push(
-                "security is off by default until Edgewit 3.0, which turns it on as OpenSearch does: set \
-                 OPENSEARCH_INITIAL_ADMIN_PASSWORD to start with the user admin, or DISABLE_SECURITY_PLUGIN=true \
-                 (security.enabled = false) to keep it off"
-                    .to_owned(),
-            );
-        }
-        warnings
-    }
 }
 
 /// `path.*`.
@@ -194,25 +162,6 @@ pub enum Level {
     Trace,
 }
 
-/// `auth.*`. The token itself is never part of the config (spec §6).
-#[derive(Debug, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct Auth {
-    pub enabled: bool,
-    pub token_file: Option<PathBuf>,
-    pub basic_username: String,
-}
-
-impl Default for Auth {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            token_file: None,
-            basic_username: "edgewit".to_owned(),
-        }
-    }
-}
-
 /// `tls.*` (ADR 0021): HTTPS from a PEM certificate chain and its private key. Both or neither.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -265,6 +214,9 @@ pub fn load(
         Some(path) => read_file(&path)?,
         None => Table::new(),
     };
+    if table.contains_key("auth") {
+        return Err(ConfigError(removed_auth("auth")));
+    }
     let sources = env::apply(&env, &mut table)?;
     // `toml::de::Error` keeps the key path private (only in its `Display`); `serde_path_to_error` exposes it so the
     // error can name the env var and value. Already in the tree through axum, so it adds no crate.
@@ -273,7 +225,6 @@ pub fn load(
             let key = err.path().to_string();
             invalid(&table, &sources, &key, err.inner())
         })?;
-    config.security_chosen = lookup(&table, "security.enabled").is_some();
     if config.data_dir.as_os_str().is_empty() {
         return Err(invalid(&table, &sources, "data_dir", "must not be empty"));
     }
@@ -329,7 +280,6 @@ pub fn load(
         .or_else(|| {
             security::check(
                 &config.security,
-                config.auth.enabled,
                 config.discovery.is_cluster(),
                 config.transport.tls.files().is_some(),
             )
@@ -338,6 +288,15 @@ pub fn load(
         return Err(invalid(&table, &sources, key, reason));
     }
     Ok(config)
+}
+
+/// The error for `what`, a setting of the token auth that Edgewit 3.0 removed (ADR 0038).
+fn removed_auth(what: &str) -> String {
+    format!(
+        "{what} is no longer supported: Edgewit 3.0 removed the token (auth.*); use security.enabled with internal \
+         users, as in OpenSearch (OPENSEARCH_INITIAL_ADMIN_PASSWORD creates the user admin), or \
+         DISABLE_SECURITY_PLUGIN=true. See Upgrading to 3.0"
+    )
 }
 
 /// The `--config` path, if given. Any other argument is an error.

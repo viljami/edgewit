@@ -8,7 +8,7 @@ use edgewit_core::engine::Engine;
 use tokio::net::TcpListener;
 
 use super::{Cluster, discovery, jobs, replication, route, sync, transport};
-use crate::{auth::Guard, config::Config, node::Node};
+use crate::{config::Config, node::Node};
 
 /// A started cluster node.
 pub struct Launched {
@@ -20,21 +20,14 @@ pub struct Launched {
 }
 
 /// Starts this node's part in the cluster: opens Raft, binds `transport.host:transport.port` and serves the
-/// transport (behind `transport_guard` when auth is enabled), brings the local catalog and shards to the last state
-/// this node applied, and starts discovery. Returns the API to serve. `guard` is the HTTP API's: its token also
-/// authenticates this node to the others.
+/// transport (nodes authenticate each other with mutual TLS, `transport.tls.*`), brings the local catalog and shards to
+/// the last state this node applied, and starts discovery. Returns the API to serve.
 ///
 /// # Errors
 ///
 /// A node that holds indices but was never part of a cluster (its data would be dropped), cluster files that cannot
 /// be opened, or a transport address that cannot be bound.
-pub async fn launch(
-    config: &Config,
-    engine: Arc<Engine>,
-    node: Arc<Node>,
-    guard: Option<&Guard>,
-    transport_guard: Option<Guard>,
-) -> io::Result<Launched> {
+pub async fn launch(config: &Config, engine: Arc<Engine>, node: Arc<Node>) -> io::Result<Launched> {
     // A single node's indices wait in `import` while the node joins empty (ADR 0025).
     let importing = {
         let (engine, data_dir) = (Arc::clone(&engine), config.data_dir.clone());
@@ -62,18 +55,11 @@ pub async fn launch(
         None => (None, None),
     };
     if let Some(warning) =
-        crate::auth::transport_warning(&config.auth, transport_addr, acceptor.is_some())
+        crate::security::warnings::transport_warning(transport_addr, acceptor.is_some())
     {
         tracing::warn!("{warning}");
     }
-    let cluster = Cluster::start(
-        config,
-        &node,
-        transport_addr,
-        guard.and_then(Guard::authorization),
-        client_tls,
-    )
-    .await?;
+    let cluster = Cluster::start(config, &node, transport_addr, client_tls).await?;
     // Before any request: a node opens only the shards the cluster gave it.
     sync::apply(&cluster, &engine, &node, &cluster.state());
     let inner = crate::app_in_cluster(
@@ -95,10 +81,6 @@ pub async fn launch(
         std::time::Duration::from_secs(config.ism.job_interval_secs),
     ));
     let transport_app = transport::router(Arc::clone(&context), config.limits.max_body_bytes);
-    let transport_app = match transport_guard {
-        Some(guard) => crate::auth::protect(transport_app, guard),
-        None => transport_app,
-    };
     tokio::spawn(crate::serve_limited(
         listener,
         transport_app,

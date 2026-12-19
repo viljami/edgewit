@@ -4,7 +4,7 @@
 
 use serde_json::{Map, Value};
 
-use super::{Dynamic, FieldType, MappingUpdate, Mappings, Properties, TextField};
+use super::{Dynamic, FieldType, MappingUpdate, Mappings, Properties, TextField, options::Options};
 use crate::date_format;
 
 /// The format a string must have to be mapped as a `date` (OpenSearch's first `dynamic_date_formats` entry).
@@ -12,6 +12,9 @@ const DATE_DETECTION: &str = "strict_date_optional_time";
 
 /// The subfield OpenSearch gives a dynamically mapped string.
 const KEYWORD: &str = "keyword";
+
+/// The `ignore_above` OpenSearch gives that subfield.
+const IGNORE_ABOVE: u64 = 256;
 
 impl Mappings {
     /// The fields `document` would add where `dynamic` is `true` (at the root or on an object), or `None` when it
@@ -23,8 +26,11 @@ impl Mappings {
         }
         let mut added = Properties::new();
         object(self, &self.properties, "", &mut added, document);
+        let mut options = Options::new();
+        keyword_limits(&added, "", &mut options);
         (!added.is_empty()).then_some(MappingUpdate {
             properties: added,
+            options,
             ..MappingUpdate::default()
         })
     }
@@ -89,6 +95,24 @@ fn field(
             if let Some(inferred) = infer(current, value) {
                 added.insert(key.to_owned(), inferred);
             }
+        }
+    }
+}
+
+/// Gives the `keyword` subfield of every string field in `added`, the new fields under `prefix`, OpenSearch's
+/// `ignore_above: 256`.
+fn keyword_limits(added: &Properties, prefix: &str, options: &mut Options) {
+    for (name, field) in added {
+        let path = format!("{prefix}{name}");
+        match field {
+            FieldType::Object(inner) => keyword_limits(inner, &format!("{path}."), options),
+            FieldType::Text(text) if text.fields.contains_key(KEYWORD) => {
+                options
+                    .entry(format!("{path}.{KEYWORD}"))
+                    .or_default()
+                    .insert("ignore_above".to_owned(), IGNORE_ABOVE.into());
+            }
+            _ => {}
         }
     }
 }

@@ -1,4 +1,4 @@
-//! Edgewit-only end-to-end tests (durability, auth, config).
+//! Edgewit-only end-to-end tests (durability, security, config).
 //!
 //! Snapshots here characterize Edgewit's own behavior that the tests already asserted before they used insta.
 
@@ -11,7 +11,6 @@ mod rejection;
 #[path = "../common/response.rs"]
 mod response;
 
-mod auth;
 mod bulk;
 mod cat;
 mod config;

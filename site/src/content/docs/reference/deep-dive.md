@@ -39,8 +39,8 @@ proxy with TLS in front of it.
 - **Clustering:** nodes find each other from seed hosts, elect a cluster manager, spread primaries and replicas over
   the data nodes and keep every acknowledged write when a node is lost. Every node answers the whole API. See
   [Running a cluster](../../guides/clustering/).
-- **Access control:** off, a single token (Bearer or HTTP Basic), or OpenSearch's security plugin model: internal
-  users, roles, role mappings and action groups, with the `/_plugins/_security/` REST API. See
+- **Access control:** OpenSearch's security plugin model, on by default as in OpenSearch: internal users, roles,
+  role mappings and action groups over HTTP Basic, with the `/_plugins/_security/` REST API. See
   [Authentication](../../guides/authentication/) and [Users and roles](../../guides/users-and-roles/).
 - **Operations:** one TOML file or `EDGEWIT_*` environment variables, index definition files, graceful shutdown, and
   an OpenAPI document served by the server itself (`GET /_edgewit/openapi.json`), which the
@@ -74,7 +74,7 @@ on real OpenSearch is a wrong test.
 CI also runs a real OpenSearch Dashboards (Discover, visualizations, TSVB, Timeline, dashboards) and a real Grafana
 (time series, terms, percentiles, pipeline metrics, logs and alert rules) against every build.
 
-Where Edgewit differs, it says so. The few documented differences (such as `dynamic: strict` being the default) are
+Where Edgewit differs, it says so. The few documented differences (such as `ignore_above` not skipping long values) are
 listed in [OpenSearch compatibility](../compatibility/). An endpoint or option Edgewit does not support answers with an
 OpenSearch-shaped error that says so, never with a silently different result.
 
