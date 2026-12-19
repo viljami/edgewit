@@ -15,6 +15,7 @@ pub mod filters;
 pub mod keyed;
 pub mod meta;
 pub mod moving;
+pub mod multi_terms;
 pub mod pipeline;
 pub mod plan;
 pub mod reader;

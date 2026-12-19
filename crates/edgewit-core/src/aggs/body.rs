@@ -213,7 +213,12 @@ fn terms(fields: &[&Field]) -> Result<AggKind, IndexError> {
     })
 }
 
-fn orders(field: &Field) -> Result<Vec<Order>, IndexError> {
+/// The `order` of a `terms` or `multi_terms`: one entry, or an array of them.
+///
+/// # Errors
+///
+/// `x_content_parse_exception` for a direction other than `asc` or `desc`.
+pub fn orders(field: &Field) -> Result<Vec<Order>, IndexError> {
     let entries: Vec<&Field> = match &field.value.kind {
         Kind::Object(entries) => entries.iter().collect(),
         Kind::Array(items) => items.iter().filter_map(Node::fields).flatten().collect(),

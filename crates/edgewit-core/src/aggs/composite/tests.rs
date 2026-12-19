@@ -30,6 +30,7 @@ fn composite(sources: Vec<SourceSpec>, size: usize, after: Option<Value>) -> Agg
             sources,
             size,
             after: after.map(object),
+            multi: None,
         })),
         source: Source::default(),
         subs: Vec::new(),
@@ -122,6 +123,7 @@ fn numbers_compare_as_numbers_and_text_as_bytes() {
         sources: vec![spec("x", false)],
         size: 10,
         after: None,
+        multi: None,
     };
     let order =
         |a: Value, b: Value| compare(&only, &object(json!({"x": a})), &object(json!({"x": b})));
