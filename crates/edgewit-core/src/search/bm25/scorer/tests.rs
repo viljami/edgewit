@@ -42,6 +42,7 @@ fn clause(index: &Index, field: Field, words: &[&str], slop: u32) -> ClauseDocs 
         terms,
         boost: 1.0,
         idf: 1.0,
+        doc_freqs: Vec::new(),
         slop,
     };
     ClauseDocs::new(postings.unwrap_or_default(), clause, 1.0)

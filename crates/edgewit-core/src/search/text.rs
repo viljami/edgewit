@@ -290,6 +290,7 @@ fn clause(
         terms,
         boost,
         idf,
+        doc_freqs,
         slop: 0,
     }
 }

@@ -1,0 +1,51 @@
+//! Queries as OpenSearch 3.10.1's `_validate/query?explain=true` showed them.
+
+use rstest::rstest;
+use serde_json::{Value, json};
+
+use super::describe;
+use crate::{json_tree, mapping::Mappings, search::query};
+
+fn shown(body: &Value) -> String {
+    let mappings = Mappings::parse(&json!({"properties": {
+        "t": {"type": "text"},
+        "k": {"type": "keyword"},
+        "n": {"type": "long"},
+    }}))
+    .expect("mappings");
+    let node = json_tree::parse(&body.to_string()).expect("json");
+    describe(&query::parse(&node).expect("query"), &mappings)
+}
+
+#[rstest]
+#[case(json!({"match_all": {}}), "ApproximateScoreQuery(originalQuery=*:*, approximationQuery=Approximate(*:*))")]
+#[case(json!({"match_all": {"boost": 2}}),
+    "(ApproximateScoreQuery(originalQuery=*:*, approximationQuery=Approximate(*:*)))^2.0")]
+#[case(json!({"term": {"k": "a"}}), "ConstantScore(k:a)")]
+#[case(json!({"term": {"t": "Quick"}}), "t:Quick")]
+#[case(json!({"term": {"n": 5}}), "IndexOrDocValuesQuery(indexQuery=n:[5 TO 5], dvQuery=n:[5 TO 5])")]
+#[case(json!({"term": {"k": {"value": "a", "boost": 2}}}), "(ConstantScore(k:a))^2.0")]
+#[case(json!({"terms": {"k": ["a", "b"]}}), "k:(a b)")]
+#[case(json!({"range": {"n": {"gte": 1, "lt": 10}}}),
+    "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=n:[1 TO 9], dvQuery=n:[1 TO 9]), \
+     approximationQuery=Approximate(n:[1 TO 9]))")]
+#[case(json!({"range": {"k": {"gte": "a"}}}), "IndexOrDocValuesQuery(indexQuery=k:[a TO *], dvQuery=k:[a TO *])")]
+#[case(json!({"exists": {"field": "k"}}), "ConstantScore(FieldExistsQuery [field=k])")]
+#[case(json!({"match": {"t": "Quick"}}), "t:quick")]
+#[case(json!({"match": {"t": {"query": "quick fox", "operator": "and"}}}), "+t:quick +t:fox")]
+#[case(json!({"match": {"t": {"query": "quick fox", "minimum_should_match": 2}}}), "(t:quick t:fox)~2")]
+#[case(json!({"match": {"k": "a"}}), "ConstantScore(k:a)")]
+#[case(json!({"match_phrase": {"t": "quick fox"}}), "t:\"quick fox\"")]
+#[case(json!({"bool": {"must": [{"match": {"t": "quick"}}], "filter": [{"term": {"k": "a"}}],
+    "should": [{"term": {"k": "b"}}], "must_not": [{"term": {"k": "c"}}]}}),
+    "+t:quick -ConstantScore(k:c) ConstantScore(k:b) #ConstantScore(k:a)")]
+#[case(json!({"bool": {"must": [{"match": {"t": "quick fox"}}], "boost": 2}}), "(+(t:quick t:fox))^2.0")]
+#[case(json!({"bool": {"should": [{"bool": {"must": [{"term": {"k": "a"}}, {"term": {"t": "x"}}]}}, {"match_all": {}}],
+    "minimum_should_match": 1}}),
+    "((+ConstantScore(k:a) +t:x) ApproximateScoreQuery(originalQuery=*:*, approximationQuery=Approximate(*:*)))~1")]
+#[case(json!({"constant_score": {"filter": {"term": {"k": "a"}}, "boost": 2}}), "(ConstantScore(ConstantScore(k:a)))^2.0")]
+#[case(json!({"prefix": {"k": "a"}}), "k:a*")]
+#[case(json!({"wildcard": {"k": "a*b"}}), "k:a*b")]
+fn queries_are_shown_as_lucene_shows_them(#[case] body: Value, #[case] expected: &str) {
+    assert_eq!(shown(&body), expected);
+}

@@ -29,6 +29,7 @@ mod composite;
 mod create_body;
 mod dashboards;
 mod dashboards_objects;
+mod debugging;
 mod delete;
 mod delete_by_query;
 mod document_checks;

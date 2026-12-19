@@ -183,7 +183,8 @@ fn maintenance_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState
         ))
 }
 
-/// `/_search` and `/_count` without an index, scroll and point in time (ADR 0034), and `_analyze` (ADR 0044).
+/// `/_search` and `/_count` without an index, scroll and point in time (ADR 0034), `_analyze` (ADR 0044) and
+/// `_validate/query` and `_explain` (ADR 0045).
 fn search_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     router
         .routes(documented(
@@ -215,6 +216,18 @@ fn search_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(documented(
             &[Method::GET, Method::POST],
             routes!(analyze::get, analyze::post),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(search::validate::get_all, search::validate::post_all),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(search::validate::get, search::validate::post),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(search::explain::get, search::explain::post),
         ))
 }
 

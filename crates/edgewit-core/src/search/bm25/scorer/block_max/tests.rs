@@ -51,6 +51,7 @@ fn clauses(reader: &SegmentReader, field: Field, count: usize) -> Vec<Bounded> {
                 terms: vec![(term, 0)],
                 boost: 1.0,
                 idf: weight,
+                doc_freqs: Vec::new(),
                 slop: 0,
             };
             Bounded {
@@ -183,6 +184,7 @@ fn phrase(reader: &SegmentReader, field: Field) -> Bounded {
         terms,
         boost: 1.0,
         idf: 2.5,
+        doc_freqs: Vec::new(),
         slop: 0,
     };
     Bounded {

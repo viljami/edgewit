@@ -1,0 +1,144 @@
+//! `GET|POST /{index}/_explain/{id}` (ADR 0045): whether one document matches a query, and how its score is
+//! computed.
+//! <https://docs.opensearch.org/3.10/api-reference/search-apis/explain/>
+
+use axum::{
+    Extension,
+    body::Bytes,
+    extract::{Path, Query, State},
+    http::{Method, StatusCode, Uri},
+    response::Response,
+};
+use edgewit_core::{error::IndexError, json_tree::Node, search};
+use serde_json::json;
+
+use super::url_query;
+use crate::{
+    error::OpenSearchError,
+    indices::{blocking, reject_path},
+    params, render,
+    security::{
+        Caller,
+        restrictions::{self, Reader},
+    },
+    state::AppState,
+};
+
+const PARAMS: &[&str] = &[
+    "q",
+    "df",
+    "default_operator",
+    "analyzer",
+    "analyze_wildcard",
+    "lenient",
+    "preference",
+];
+
+type Params = Query<Vec<(String, String)>>;
+
+/// Handles `GET /{index}/_explain/{id}`.
+///
+/// # Errors
+///
+/// 400 without a query, for a query that does not parse or build, for an unrecognized parameter and in a cluster;
+/// 404 for a missing index, and with `matched: false` for a missing document.
+#[utoipa::path(
+    get,
+    path = "/{index}/_explain/{id}",
+    params(("index" = String, Path, description = "The index, or an alias of one index."), ("id" = String, Path, description = "The document id.")),
+    responses((status = 200, description = "`matched`, and the explanation of the document's score."))
+)]
+pub async fn get(
+    State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
+    Path((index, id)): Path<(String, String)>,
+    uri: Uri,
+    Query(query): Params,
+    body: Bytes,
+) -> Result<Response, Response> {
+    reject_path(&Method::GET, uri.path(), &index)?;
+    let reader = Reader::new(caller.as_deref());
+    answer(state, reader, (index, id), &uri, &query, body).await
+}
+
+/// Handles `POST /{index}/_explain/{id}`, as `GET`.
+///
+/// # Errors
+///
+/// As [`get`].
+#[utoipa::path(
+    post,
+    path = "/{index}/_explain/{id}",
+    params(("index" = String, Path, description = "The index, or an alias of one index."), ("id" = String, Path, description = "The document id.")),
+    responses((status = 200, description = "`matched`, and the explanation of the document's score."))
+)]
+pub async fn post(
+    State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
+    Path((index, id)): Path<(String, String)>,
+    uri: Uri,
+    Query(query): Params,
+    body: Bytes,
+) -> Result<Response, Response> {
+    reject_path(&Method::POST, uri.path(), &index)?;
+    let reader = Reader::new(caller.as_deref());
+    answer(state, reader, (index, id), &uri, &query, body).await
+}
+
+async fn answer(
+    state: AppState,
+    reader: Reader,
+    (index, id): (String, String),
+    uri: &Uri,
+    query: &[(String, String)],
+    body: Bytes,
+) -> Result<Response, Response> {
+    params::check(uri, query, PARAMS)?;
+    let pretty = render::is_pretty(query)?;
+    if state.cluster.is_some() {
+        return Err(OpenSearchError::illegal_argument(
+            "[_explain] is not supported by Edgewit in a cluster yet",
+        )
+        .into());
+    }
+    // A body's query wins over `q`, as OpenSearch reads `q` only without one.
+    let body = if body.iter().all(u8::is_ascii_whitespace) {
+        url_query::apply(query, body)?
+    } else {
+        body
+    };
+    let parsed = parse(&body).map_err(OpenSearchError::from)?;
+    let engine = state.engine;
+    let (name, explained) = blocking(move || {
+        let (meta, shard) = engine.read_index_for(&index, &id)?;
+        let (_, filters) = restrictions::targets(&engine, &reader, &index)?;
+        let explained = search::explain::explain(&meta, &shard, &parsed, &filters, &id)?;
+        Ok(((meta.name, id), explained))
+    })
+    .await?;
+    let (index, id) = name;
+    let Some((matched, explanation)) = explained else {
+        let answer = json!({"_index": index, "_id": id, "matched": false});
+        let mut response = render::json(&answer, pretty);
+        *response.status_mut() = StatusCode::NOT_FOUND;
+        return Err(response);
+    };
+    let answer =
+        json!({"_index": index, "_id": id, "matched": matched, "explanation": explanation});
+    Ok(render::json(&answer, pretty))
+}
+
+/// The query of an `_explain` body: `{"query": ...}` and nothing else.
+fn parse(body: &[u8]) -> Result<search::query::Query, IndexError> {
+    let node = search::request::body(body)?;
+    let has_query = node
+        .as_ref()
+        .and_then(Node::fields)
+        .is_some_and(|fields| fields.iter().any(|field| field.name == "query"));
+    let query = search::request::count(node.as_ref())?;
+    if has_query {
+        Ok(query)
+    } else {
+        Err(IndexError::validation("query is missing"))
+    }
+}

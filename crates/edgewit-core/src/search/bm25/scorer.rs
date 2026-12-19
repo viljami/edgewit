@@ -107,6 +107,11 @@ impl ClauseDocs {
         }
     }
 
+    /// How often the clause occurs in `doc`, or `None` where it does not match (`_explain`, ADR 0045).
+    pub fn freq_at(&mut self, doc: DocId) -> Option<f32> {
+        (self.seek(doc) == doc).then_some(self.freq)
+    }
+
     fn advance_lead(&mut self) -> DocId {
         self.postings
             .first_mut()
@@ -138,7 +143,7 @@ impl ClauseDocs {
     }
 
     /// The clause's score at its current document, whose length decodes through `norm_inverse`.
-    fn score(&self, norm_inverse: f32) -> f32 {
+    pub fn score(&self, norm_inverse: f32) -> f32 {
         self.weight - self.weight / (1.0 + self.freq * norm_inverse)
     }
 }

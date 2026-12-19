@@ -38,7 +38,7 @@ Done in 2.11 (ADR 0035): close and open, `_flush`, `_forcemerge`, `_cache/clear`
 | Data streams (`PUT /_data_stream/{name}`, `op_type=create` routing) | Newer log shippers default to data streams |
 | `GET /_cluster/stats`, `_cluster/allocation/explain`, `_cluster/reroute`, `level=shards` in health | Monitoring |
 | A `.tasks` index, tasks for requests other than by-query and reindex, `wait_for_completion=false` in a cluster | The tasks API keeps the last 1000 results in memory (ADR 0041) |
-| `GET /{index}/_validate/query`, `/_explain/{id}`, `/_termvectors`, `/_search_shards` | Occasional |
+| `GET /{index}/_termvectors`, `/_search_shards` | Occasional |
 | `POST /_search/template`, `_render/template`, `_msearch/template` | Mustache templates |
 | ISM actions other than `rollover` and `delete` (`close`, `open`, `force_merge`, `read_only`, `replica_count`, `snapshot`, `shrink`, `notification`) and the change-policy API | Follows the index operations above |
 
@@ -97,5 +97,5 @@ and `geo_point` fields with `composite` and `date_range` (§4, ADR 0035). The ne
 2. Done in 3.1.0: document- and field-level security on a single node (§6, ADR 0040); tenants wait for demand.
 3. Done in 3.2.0: the tasks API and `wait_for_completion=false`, so long `_reindex` and by-query runs can be followed and cancelled (§3, ADR 0041).
 4. Done in 3.3.0 and 3.4.0: ingest pipelines without scripts (§2, ADR 0042), then the parsing processors (ADR 0043).
-5. Done in 3.5.0 (milestone 1): `_analyze` (ADR 0044). Milestone 2: `_validate/query` and `_explain` (§3), for query debugging.
+5. Done: `_analyze` in 3.5.0 (milestone 1, ADR 0044), and `_validate/query` and `_explain` in 3.6.0 (milestone 2, ADR 0045).
 6. SQL and PPL (§5), after a look at what Dashboards' Discover needs from PPL.

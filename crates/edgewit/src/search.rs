@@ -476,10 +476,12 @@ async fn run_count(
 }
 
 pub mod all;
+pub mod explain;
 mod options;
 pub mod pit;
 pub mod scroll;
 mod url_query;
+pub mod validate;
 
 #[cfg(test)]
 mod tests;

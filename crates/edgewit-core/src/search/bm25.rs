@@ -21,6 +21,7 @@ use tantivy::{
 
 use crate::store::NORMS;
 
+mod explain;
 mod impacts;
 mod scored;
 mod scorer;
@@ -185,6 +186,8 @@ pub struct Clause {
     /// The clause's own boost; the query's boost multiplies it before the idf, as Lucene nests boosts.
     pub boost: f32,
     pub idf: f32,
+    /// How many documents hold each term, for the explanation (`_explain`, ADR 0045).
+    pub doc_freqs: Vec<u64>,
     /// How far a phrase's terms may move from their places (`match_phrase`'s `slop`); 0 for the exact phrase.
     pub slop: u32,
 }
@@ -278,13 +281,9 @@ impl Weight for TextQuery {
     }
 
     fn explain(&self, reader: &SegmentReader, doc: DocId) -> tantivy::Result<Explanation> {
-        let mut scorer = self.score_segment(reader, 1.0)?;
-        if scorer.seek(doc) != doc {
-            return Err(tantivy::TantivyError::InvalidArgument(format!(
-                "document {doc} does not match"
-            )));
-        }
-        Ok(Explanation::new("BM25", scorer.score()))
+        self.explanation(reader, doc)?.ok_or_else(|| {
+            tantivy::TantivyError::InvalidArgument(format!("document {doc} does not match"))
+        })
     }
 }
 

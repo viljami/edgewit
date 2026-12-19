@@ -1,0 +1,295 @@
+//! A query as Lucene's `Query.toString` shows it in OpenSearch 3, for `_validate/query`'s `explanation` and
+//! `_explain`'s descriptions (ADR 0045): `t:quick`, `ConstantScore(k:a)`, `+a -b c #d`, `(x)^2.0`, and the
+//! `IndexOrDocValuesQuery` and `ApproximateScoreQuery` that OpenSearch builds for numbers. Queries whose Lucene form
+//! Edgewit does not reproduce are shown by their OpenSearch name and body fields instead.
+
+use std::borrow::Cow;
+
+use serde_json::Value;
+
+use super::{
+    compile::Context,
+    full_text::{Match, MatchPhrase, Operator},
+    query::{Bool, Query, Range},
+    term_pattern::{Kind, TermPattern},
+};
+use crate::{
+    analysis::Analyzer,
+    fields,
+    mapping::{FieldType, Mappings},
+};
+
+const MATCH_ALL: &str =
+    "ApproximateScoreQuery(originalQuery=*:*, approximationQuery=Approximate(*:*))";
+
+/// `query` with a `query_string` (such as `q=`) expanded into the queries it stands for on the index of `ctx`, so
+/// that [`describe`] can show it as Lucene does.
+#[must_use]
+pub fn expanded<'a>(query: &'a Query, ctx: &Context<'_>) -> Cow<'a, Query> {
+    match query {
+        Query::QueryString(inner) => {
+            super::query_string::expand(ctx, inner).map_or(Cow::Borrowed(query), Cow::Owned)
+        }
+        _ => Cow::Borrowed(query),
+    }
+}
+
+/// `query` on an index with `mappings`, as Lucene shows it.
+#[must_use]
+pub fn describe(query: &Query, mappings: &Mappings) -> String {
+    match query {
+        Query::MatchAll { boost } => boosted(MATCH_ALL.to_owned(), *boost),
+        Query::Term {
+            field,
+            value,
+            boost,
+        } => boosted(term(mappings, field, value), *boost),
+        Query::Terms {
+            field,
+            values,
+            boost,
+        } => {
+            let listed: Vec<String> = values.iter().map(text).collect();
+            boosted(format!("{field}:({})", listed.join(" ")), *boost)
+        }
+        Query::Range(range) => boosted(self::range(mappings, range), range.boost),
+        Query::Exists { field, boost } => boosted(
+            format!("ConstantScore(FieldExistsQuery [field={field}])"),
+            *boost,
+        ),
+        Query::Ids { values, boost } => boosted(format!("_id:({})", values.join(" ")), *boost),
+        Query::Bool(query) => boolean(mappings, query),
+        Query::Match(query) => matched(mappings, query),
+        Query::MatchPhrase(query) => phrase(mappings, query),
+        Query::TermPattern(query) => pattern(query),
+        Query::ConstantScore { filter, boost } => boosted(
+            format!("ConstantScore({})", describe(filter, mappings)),
+            *boost,
+        ),
+        Query::MultiMatch(_) => "multi_match".to_owned(),
+        Query::QueryString(query) => format!("query_string({})", query.query),
+        Query::PhrasePrefix(query) => format!("{}:\"{}*\"", query.field, query.query),
+        Query::Geo { field, .. } => format!("geo({field})"),
+    }
+}
+
+/// `query` with its boost, as Lucene's `BoostQuery` shows it: `(query)^2.0`.
+fn boosted(query: String, boost: f32) -> String {
+    if (boost - 1.0).abs() < f32::EPSILON {
+        query
+    } else {
+        format!("({query})^{}", java_float(boost))
+    }
+}
+
+/// Java's `Float.toString` for the boosts people write: `2.0`, `0.5`.
+#[must_use]
+pub fn java_float(value: f32) -> String {
+    if value.fract() == 0.0 && value.abs() < 1e7 {
+        format!("{value:.1}")
+    } else {
+        value.to_string()
+    }
+}
+
+fn text(value: &Value) -> String {
+    value
+        .as_str()
+        .map_or_else(|| value.to_string(), str::to_owned)
+}
+
+/// The integer range a numeric field holds, for its open bounds.
+fn integer_bounds(field: &FieldType) -> Option<(i64, i64)> {
+    Some(match field {
+        FieldType::Long => (i64::MIN, i64::MAX),
+        FieldType::Integer => (i32::MIN.into(), i32::MAX.into()),
+        FieldType::Short => (i16::MIN.into(), i16::MAX.into()),
+        FieldType::Byte => (i8::MIN.into(), i8::MAX.into()),
+        _ => return None,
+    })
+}
+
+fn points(field: &str, low: &str, high: &str) -> String {
+    format!(
+        "IndexOrDocValuesQuery(indexQuery={field}:[{low} TO {high}], dvQuery={field}:[{low} TO {high}])"
+    )
+}
+
+fn term(mappings: &Mappings, field: &str, value: &Value) -> String {
+    let value = text(value);
+    match fields::lookup(mappings, field) {
+        Some(FieldType::Text(_)) => format!("{field}:{value}"),
+        Some(kind) if integer_bounds(kind).is_some() => points(field, &value, &value),
+        _ => format!("ConstantScore({field}:{value})"),
+    }
+}
+
+fn range(mappings: &Mappings, range: &Range) -> String {
+    let field = &range.field;
+    let bound = |value: &Option<Value>| value.as_ref().map(text);
+    if let Some((min, max)) = fields::lookup(mappings, field).and_then(integer_bounds) {
+        let number =
+            |value: &Option<Value>| value.as_ref().and_then(|v| text(v).parse::<i64>().ok());
+        let low = number(&range.gte)
+            .or_else(|| number(&range.gt).map(|gt| gt.saturating_add(1)))
+            .unwrap_or(min);
+        let high = number(&range.lte)
+            .or_else(|| number(&range.lt).map(|lt| lt.saturating_sub(1)))
+            .unwrap_or(max);
+        let (low, high) = (low.to_string(), high.to_string());
+        return format!(
+            "ApproximateScoreQuery(originalQuery={}, approximationQuery=Approximate({field}:[{low} TO {high}]))",
+            points(field, &low, &high)
+        );
+    }
+    let low = bound(&range.gte).or_else(|| bound(&range.gt));
+    let high = bound(&range.lte).or_else(|| bound(&range.lt));
+    let (open, close) = (
+        if range.gt.is_some() { '{' } else { '[' },
+        if range.lt.is_some() { '}' } else { ']' },
+    );
+    let shown = format!(
+        "{field}:{open}{} TO {}{close}",
+        low.as_deref().unwrap_or("*"),
+        high.as_deref().unwrap_or("*")
+    );
+    format!("IndexOrDocValuesQuery(indexQuery={shown}, dvQuery={shown})")
+}
+
+/// Lucene's `BooleanQuery`: `must` as `+`, `must_not` as `-`, `should` bare and `filter` as `#`, in OpenSearch's
+/// order, a nested one in parentheses, and `~n` for `minimum_should_match`.
+fn boolean(mappings: &Mappings, query: &Bool) -> String {
+    let mut clauses = Vec::new();
+    let groups: [(&str, &[Query]); 4] = [
+        ("+", &query.must),
+        ("-", &query.must_not),
+        ("", &query.should),
+        ("#", &query.filter),
+    ];
+    for (prefix, group) in groups {
+        for clause in group {
+            let shown = describe(clause, mappings);
+            let shown = if is_boolean(clause, mappings) {
+                format!("({shown})")
+            } else {
+                shown
+            };
+            clauses.push(format!("{prefix}{shown}"));
+        }
+    }
+    let mut shown = clauses.join(" ");
+    if let Some(minimum) = query
+        .minimum_should_match
+        .as_deref()
+        .and_then(|minimum| minimum.parse::<i64>().ok())
+        .filter(|&minimum| minimum > 0)
+    {
+        shown = format!("({shown})~{minimum}");
+    }
+    boosted(shown, query.boost)
+}
+
+/// Whether Lucene builds `query` as a `BooleanQuery` without a boost, which a `BooleanQuery` around it shows in
+/// parentheses.
+fn is_boolean(query: &Query, mappings: &Mappings) -> bool {
+    let unboosted = |boost: f32| (boost - 1.0).abs() < f32::EPSILON;
+    match query {
+        Query::Bool(query) => unboosted(query.boost),
+        Query::Match(query) => {
+            unboosted(query.boost)
+                && tokens(
+                    mappings,
+                    &query.field,
+                    query.analyzer.as_deref(),
+                    &text(&query.query),
+                )
+                .is_some_and(|words| words.len() > 1)
+        }
+        _ => false,
+    }
+}
+
+/// The tokens `text` makes with `field`'s search analyzer, or `analyzer`.
+fn tokens(
+    mappings: &Mappings,
+    field: &str,
+    analyzer: Option<&str>,
+    text: &str,
+) -> Option<Vec<String>> {
+    let Some(FieldType::Text(mapped)) = fields::lookup(mappings, field) else {
+        return None;
+    };
+    let analyzer = analyzer
+        .and_then(Analyzer::named)
+        .unwrap_or_else(|| mapped.search_analyzer());
+    Some(
+        analyzer
+            .analyze(text)
+            .into_iter()
+            .map(|token| token.text)
+            .collect(),
+    )
+}
+
+fn matched(mappings: &Mappings, query: &Match) -> String {
+    let field = &query.field;
+    let Some(words) = tokens(
+        mappings,
+        field,
+        query.analyzer.as_deref(),
+        &text(&query.query),
+    ) else {
+        return boosted(term(mappings, field, &query.query), query.boost);
+    };
+    let terms: Vec<String> = words.iter().map(|word| format!("{field}:{word}")).collect();
+    let shown = match (terms.as_slice(), query.operator) {
+        ([one], _) => one.clone(),
+        (_, Operator::And) => terms
+            .iter()
+            .map(|t| format!("+{t}"))
+            .collect::<Vec<_>>()
+            .join(" "),
+        (_, Operator::Or) => {
+            let joined = terms.join(" ");
+            match query
+                .minimum_should_match
+                .as_deref()
+                .and_then(|minimum| minimum.parse::<i64>().ok())
+                .filter(|&minimum| minimum > 0)
+            {
+                Some(minimum) => format!("({joined})~{minimum}"),
+                None => joined,
+            }
+        }
+    };
+    boosted(shown, query.boost)
+}
+
+fn phrase(mappings: &Mappings, query: &MatchPhrase) -> String {
+    let field = &query.field;
+    let Some(words) = tokens(
+        mappings,
+        field,
+        query.analyzer.as_deref(),
+        &text(&query.query),
+    ) else {
+        return boosted(term(mappings, field, &query.query), query.boost);
+    };
+    let shown = match words.as_slice() {
+        [one] => format!("{field}:{one}"),
+        _ if query.slop > 0 => format!("{field}:\"{}\"~{}", words.join(" "), query.slop),
+        _ => format!("{field}:\"{}\"", words.join(" ")),
+    };
+    boosted(shown, query.boost)
+}
+
+fn pattern(query: &TermPattern) -> String {
+    let shown = match query.kind {
+        Kind::Prefix => format!("{}:{}*", query.field, query.value),
+        Kind::Wildcard => format!("{}:{}", query.field, query.value),
+    };
+    boosted(shown, query.boost)
+}
+
+#[cfg(test)]
+mod tests;
