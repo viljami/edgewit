@@ -92,26 +92,31 @@ impl Evaluator<'_> {
         }
     }
 
+    /// The value of argument `index`, `null` where there is none.
+    fn arg(&self, args: &[Expr], index: usize) -> Value {
+        args.get(index).map_or(Value::Null, |arg| self.value(arg))
+    }
+
     fn call(&self, name: &str, args: &[Expr]) -> Value {
         match name {
             "if" => {
-                let chosen = if self.value(&args[0]) == Value::Bool(true) {
+                let chosen = if self.arg(args, 0) == Value::Bool(true) {
                     1
                 } else {
                     2
                 };
-                return self.value(&args[chosen]);
+                return self.arg(args, chosen);
             }
             "ifnull" => {
-                let first = self.value(&args[0]);
+                let first = self.arg(args, 0);
                 return if first.is_null() {
-                    self.value(&args[1])
+                    self.arg(args, 1)
                 } else {
                     first
                 };
             }
-            "isnull" => return self.value(&args[0]).is_null().into(),
-            "isnotnull" => return (!self.value(&args[0]).is_null()).into(),
+            "isnull" => return self.arg(args, 0).is_null().into(),
+            "isnotnull" => return (!self.arg(args, 0).is_null()).into(),
             _ => {}
         }
         let values: Vec<Value> = args.iter().map(|arg| self.value(arg)).collect();
@@ -131,14 +136,17 @@ impl Evaluator<'_> {
             "mod" => arith(
                 Arith::Rem,
                 self.dialect == Dialect::Sql,
-                &values[0],
-                &values[1],
+                values.first().unwrap_or(&Value::Null),
+                values.get(1).unwrap_or(&Value::Null),
             ),
-            _ => match (values[0].as_str(), Num::of(&values[0])) {
-                (Some(text), _) => text_function(name, text, &values[1..]),
-                (_, Some(number)) => number_function(name, number, &values[1..]),
-                _ => Value::Null,
-            },
+            _ => {
+                let rest = values.get(1..).unwrap_or_default();
+                match values.first().map(|first| (first.as_str(), Num::of(first))) {
+                    Some((Some(text), _)) => text_function(name, text, rest),
+                    Some((_, Some(number))) => number_function(name, number, rest),
+                    _ => Value::Null,
+                }
+            }
         }
     }
 }
@@ -160,7 +168,7 @@ fn text_function(name: &str, text: &str, rest: &[Value]) -> Value {
 fn substring(text: &str, rest: &[Value]) -> Value {
     let chars: Vec<char> = text.chars().collect();
     let count = i64::try_from(chars.len()).unwrap_or(i64::MAX);
-    let start = rest[0].as_i64().unwrap_or_default();
+    let start = rest.first().and_then(Value::as_i64).unwrap_or_default();
     let from = match start {
         0 => return String::new().into(),
         start if start > 0 => start - 1,

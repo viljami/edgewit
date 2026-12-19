@@ -124,7 +124,7 @@ fn call(name: &str, dialect: Dialect, kinds: &[FieldType]) -> Result<FieldType, 
         "mod" if numbers(2) => Ok(wider(&kinds[0], &kinds[1])),
         // PPL answers `null` for a number function of something else.
         "abs" | "ceil" | "ceiling" | "floor" | "round" | "sqrt" | "pow" | "power" | "mod"
-            if dialect == Dialect::Ppl =>
+            if dialect == Dialect::Ppl && arity(name).contains(&kinds.len()) =>
         {
             Ok(FieldType::Double)
         }
@@ -144,6 +144,15 @@ fn call(name: &str, dialect: Dialect, kinds: &[FieldType]) -> Result<FieldType, 
             reason: "Invalid SQL query".to_owned(),
             details: format!("The following method is not supported in Schema: {name}"),
         }),
+    }
+}
+
+/// How many arguments a number function takes.
+fn arity(name: &str) -> std::ops::RangeInclusive<usize> {
+    match name {
+        "pow" | "power" | "mod" => 2..=2,
+        "round" => 1..=2,
+        _ => 1..=1,
     }
 }
 
