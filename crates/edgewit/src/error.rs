@@ -150,6 +150,13 @@ impl OpenSearchError {
         for (key, value) in self.detail.iter().flat_map(|detail| &detail.metadata) {
             cause.insert((*key).into(), value.as_str().into());
         }
+        if let Some(caused_by) = self
+            .detail
+            .as_ref()
+            .and_then(|detail| detail.caused_by.as_ref())
+        {
+            cause.insert("caused_by".into(), caused_by.cause().into());
+        }
         if self.kind == "search_phase_execution_exception"
             && let Some(inner) = self.inner()
         {
@@ -210,6 +217,8 @@ struct Detail {
     cause: Option<OpenSearchError>,
     /// Extra fields, such as an ingest processor's `processor_type`.
     metadata: Vec<(&'static str, String)>,
+    /// Rendered as `caused_by`.
+    caused_by: Option<OpenSearchError>,
 }
 
 /// Statuses follow OpenSearch (ADR 0005): `i_o_exception` is 500, as OpenSearch answers any exception it does not
@@ -233,7 +242,11 @@ impl From<IndexError> for OpenSearchError {
             | ErrorKind::RepositoryException
             | ErrorKind::SnapshotRestoreException
             | ErrorKind::SearchException
-            | ErrorKind::FailProcessorException => StatusCode::INTERNAL_SERVER_ERROR,
+            | ErrorKind::FailProcessorException
+            | ErrorKind::Exception
+            | ErrorKind::PatternParse
+            | ErrorKind::KeyParse
+            | ErrorKind::FindMatch => StatusCode::INTERNAL_SERVER_ERROR,
             ErrorKind::InvalidIndexNameException
             | ErrorKind::ResourceAlreadyExistsException
             | ErrorKind::IndexClosedException
@@ -265,7 +278,12 @@ impl From<IndexError> for OpenSearchError {
         };
         let position = error.position().map(|pos| (pos.line, pos.col));
         let metadata = error.metadata().to_vec();
-        let cause = error.detail.and_then(|detail| detail.cause).map(Self::from);
+        let (cause, caused_by) = error.detail.map_or((None, None), |detail| {
+            (
+                detail.cause.map(Self::from),
+                detail.caused_by.map(Self::from),
+            )
+        });
         Self {
             status,
             kind: error.kind.as_str(),
@@ -276,6 +294,7 @@ impl From<IndexError> for OpenSearchError {
             shard: error.shard,
             detail: (position.is_some()
                 || cause.is_some()
+                || caused_by.is_some()
                 || error.root_cause.is_some()
                 || !metadata.is_empty())
             .then(|| {
@@ -284,6 +303,7 @@ impl From<IndexError> for OpenSearchError {
                     position,
                     cause,
                     metadata,
+                    caused_by,
                 })
             }),
         }

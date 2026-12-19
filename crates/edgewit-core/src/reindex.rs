@@ -26,6 +26,8 @@ pub struct Request {
     pub dest: String,
     /// `dest.op_type: create`: only documents missing from `dest` are written.
     pub create: bool,
+    /// `dest.pipeline`: the ingest pipeline each copy runs.
+    pub pipeline: Option<String>,
 }
 
 /// What became of one copied document.
@@ -122,7 +124,7 @@ pub fn run(
                         index: request.dest.clone(),
                         id: Some(id.clone()),
                         payload: Payload::Source(doc.source),
-                        pipeline: None,
+                        pipeline: request.pipeline.clone(),
                     });
                 }
             }

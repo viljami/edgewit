@@ -48,6 +48,16 @@ impl Config {
         error
     }
 
+    /// `error` with the processor's type and tag, as OpenSearch adds them to a failure it wraps while parsing.
+    #[must_use]
+    pub fn wrap(&self, error: IndexError) -> IndexError {
+        let mut error = error.with_metadata("processor_type", &self.kind);
+        if let Some(tag) = &self.tag {
+            error = error.with_metadata("processor_tag", tag);
+        }
+        error
+    }
+
     fn missing(&self, name: &str) -> IndexError {
         self.error(Some(name), format!("[{name}] required property is missing"))
     }
@@ -179,6 +189,49 @@ impl Config {
                 .map(Some),
             Some(other) => Err(self.wrong(name, "a list", &other)),
         }
+    }
+
+    /// The required option `name` as a list of strings.
+    ///
+    /// # Errors
+    ///
+    /// A missing option, or one of another type.
+    pub fn list(&mut self, name: &str) -> Result<Vec<String>, IndexError> {
+        if self.map.get(name).is_none_or(Value::is_null) {
+            return Err(self.missing(name));
+        }
+        Ok(self.opt_list(name)?.unwrap_or_default())
+    }
+
+    /// The option `name` as a map of strings, if given.
+    ///
+    /// # Errors
+    ///
+    /// An option that is not a map.
+    pub fn opt_map(&mut self, name: &str) -> Result<Option<Map<String, Value>>, IndexError> {
+        match self.take(name) {
+            None => Ok(None),
+            Some(Value::Object(map)) => Ok(Some(map)),
+            Some(other) => Err(self.wrong(name, "a map", &other)),
+        }
+    }
+
+    /// The option `name` as Java's `Integer.parseInt` reads its text, `default` when it is missing.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `property cannot be converted to an int [x]`.
+    pub fn int(&mut self, name: &str, default: i32) -> Result<i32, IndexError> {
+        let Some(value) = self.take(name) else {
+            return Ok(default);
+        };
+        let text = java::to_string(&value);
+        text.parse().map_err(|_| {
+            self.error(
+                Some(name),
+                format!("[{name}] property cannot be converted to an int [{text}]"),
+            )
+        })
     }
 
     fn compile(&self, name: &str, text: &str) -> Result<Template, IndexError> {

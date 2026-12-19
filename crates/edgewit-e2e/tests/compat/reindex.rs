@@ -87,6 +87,51 @@ async fn reindex_copies_what_the_query_matches_up_to_max_docs() {
 }
 
 #[tokio::test]
+async fn reindex_runs_the_dest_pipeline_and_counts_a_dropped_copy_as_updated() {
+    let source = index_with_documents("reindex-pipe").await;
+    let marked = empty_index("reindex-pipe-marked").await;
+    let dropped = empty_index("reindex-pipe-dropped").await;
+    let mark = unique_name("mark");
+    let drop = unique_name("drop");
+    let set = json!({"processors": [{"set": {"field": "s", "value": "z"}}]}).to_string();
+    let none = json!({"processors": [{"drop": {}}]}).to_string();
+    ok("PUT", &format!("/_ingest/pipeline/{mark}"), Some(&set)).await;
+    ok("PUT", &format!("/_ingest/pipeline/{drop}"), Some(&none)).await;
+    let into = |dest: &str, pipeline: &str| {
+        body(
+            &json!({"index": source}),
+            &json!({"index": dest, "pipeline": pipeline}),
+        )
+    };
+
+    let set_answer = ok(
+        "POST",
+        "/_reindex?refresh=true",
+        Some(&into(&marked, &mark)),
+    )
+    .await;
+    let doc = ok("GET", &format!("/{marked}/_doc/4"), None).await;
+    let drop_answer = ok(
+        "POST",
+        "/_reindex?refresh=true",
+        Some(&into(&dropped, &drop)),
+    )
+    .await;
+    let left = ok("GET", &format!("/{dropped}/_count"), None).await;
+
+    for pipeline in [&mark, &drop] {
+        ok("DELETE", &format!("/_ingest/pipeline/{pipeline}"), None).await;
+    }
+    for index in [&source, &marked, &dropped] {
+        delete_index_quietly(index).await;
+    }
+    assert_eq!(counters(&set_answer), copied(5, 5, 0, 0));
+    assert_eq!(doc["_source"], json!({"x": 4, "s": "z"}));
+    assert_eq!(counters(&drop_answer), copied(5, 0, 5, 0));
+    assert_eq!(left["count"], 0, "{left}");
+}
+
+#[tokio::test]
 async fn reindex_creates_a_missing_destination() {
     let source = index_with_documents("reindex-new").await;
     let dest = unique_name("reindex-new-dst");

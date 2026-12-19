@@ -171,6 +171,7 @@ fn maintenance_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState
             routes!(ingest::put, ingest::get, ingest::delete),
         ))
         .routes(documented(&[Method::GET], routes!(ingest::get_all)))
+        .routes(documented(&[Method::GET], routes!(ingest::grok_patterns)))
         .routes(documented(
             &[Method::POST, Method::GET],
             routes!(ingest::simulate::stored),

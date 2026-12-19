@@ -89,6 +89,7 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/_ingest/pipeline/{id}",
             "/_ingest/pipeline/{id}/_simulate",
             "/_ingest/pipeline/_simulate",
+            "/_ingest/processor/grok",
             "/_snapshot",
             "/_snapshot/{repository}",
             "/_snapshot/{repository}/{snapshot}",
@@ -216,6 +217,7 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
         ("/_ingest/pipeline/{id}", &["delete", "get", "put"][..]),
         ("/_ingest/pipeline/{id}/_simulate", &["get", "post"][..]),
         ("/_ingest/pipeline/_simulate", &["get", "post"][..]),
+        ("/_ingest/processor/grok", &["get"][..]),
         ("/_snapshot", &["get"][..]),
         (
             "/_snapshot/{repository}",

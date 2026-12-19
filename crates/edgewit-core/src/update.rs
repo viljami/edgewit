@@ -52,7 +52,7 @@ impl UpdateRequest {
         for (key, raw) in fields {
             let value: Value = serde_json::from_str(raw.get()).map_err(json_error)?;
             let at = |offset: usize| position(body, offset);
-            let found = token(&value);
+            let found = crate::bulk::token(&value);
             let wrong_type = || {
                 IndexError::of(
                     ErrorKind::XContentParseException,
@@ -168,18 +168,6 @@ fn boolean(value: &Value) -> Option<bool> {
         Value::String(text) if text == "true" => Some(true),
         Value::String(text) if text == "false" => Some(false),
         _ => None,
-    }
-}
-
-/// The parser token OpenSearch names for a value.
-fn token(value: &Value) -> &'static str {
-    match value {
-        Value::Null => "VALUE_NULL",
-        Value::Bool(_) => "VALUE_BOOLEAN",
-        Value::Number(_) => "VALUE_NUMBER",
-        Value::String(_) => "VALUE_STRING",
-        Value::Array(_) => "START_ARRAY",
-        Value::Object(_) => "START_OBJECT",
     }
 }
 

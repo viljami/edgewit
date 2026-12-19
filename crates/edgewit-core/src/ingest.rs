@@ -4,7 +4,10 @@
 //! <https://docs.opensearch.org/3.10/ingest-pipelines/index/>
 
 pub mod config;
+pub mod dissect;
 pub mod document;
+pub mod grok;
+pub mod index_name;
 pub mod java;
 pub mod java_time;
 pub mod mustache;

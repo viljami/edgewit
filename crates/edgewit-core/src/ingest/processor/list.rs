@@ -52,7 +52,7 @@ impl Step for Split {
         let Value::String(text) = value else {
             return Err(not_a_string(&self.field, value));
         };
-        let parts = java_split(&self.separator, text, self.preserve_trailing)?;
+        let parts = java_split(&self.separator, text, None, self.preserve_trailing)?;
         doc.set(
             &self.target,
             Value::Array(parts.into_iter().map(Value::from).collect()),
@@ -61,9 +61,14 @@ impl Step for Split {
     }
 }
 
-/// `text` split as Java's `String.split` splits it: no empty first part for a match of nothing at the start, and
-/// no empty parts at the end unless `trailing`.
-fn java_split(separator: &Regex, text: &str, trailing: bool) -> Result<Vec<String>, IndexError> {
+/// `text` split as Java's `String.split` splits it: no empty first part for a match of nothing at the start, at
+/// most `limit` parts when given, and no empty parts at the end unless `trailing` or a `limit`.
+pub(super) fn java_split(
+    separator: &Regex,
+    text: &str,
+    limit: Option<usize>,
+    trailing: bool,
+) -> Result<Vec<String>, IndexError> {
     let mut parts = Vec::new();
     let mut last = 0;
     for found in separator.find_iter(text) {
@@ -71,11 +76,14 @@ fn java_split(separator: &Regex, text: &str, trailing: bool) -> Result<Vec<Strin
         if found.end() == 0 {
             continue;
         }
+        if limit.is_some_and(|limit| parts.len() + 1 >= limit) {
+            break;
+        }
         parts.push(text[last..found.start()].to_owned());
         last = found.end();
     }
     parts.push(text[last..].to_owned());
-    if !trailing {
+    if !trailing && limit.is_none() {
         while parts.len() > 1 && parts.last().is_some_and(String::is_empty) {
             parts.pop();
         }

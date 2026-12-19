@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use crate::call::ok;
 
 /// Runs `processor` on a document with `source` through `_simulate`: the source after it, or the error's reason.
-async fn simulate(processor: &Value, source: &Value) -> Result<Value, String> {
+pub(crate) async fn simulate(processor: &Value, source: &Value) -> Result<Value, String> {
     let body =
         json!({"pipeline": {"processors": [processor]}, "docs": [{"_source": source}]}).to_string();
     let answer = ok("POST", "/_ingest/pipeline/_simulate", Some(&body)).await;

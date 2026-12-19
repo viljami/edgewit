@@ -121,5 +121,27 @@ Edgewit runs `set`, `append`, `remove`, `remove_by_pattern`, `rename`, `copy`, `
 `uppercase`, `trim`, `urldecode`, `convert`, `bytes`, `split`, `join`, `sort`, `gsub`, `json`, `date`, `drop`, `fail`,
 `pipeline` and `foreach`, with `ignore_missing`, `ignore_failure`, `on_failure` and Mustache templates. It has no
 Painless, so a `script` processor or an `if` condition is refused when the pipeline is stored, and so is any other
-processor; `grok`, `dissect`, `kv` and `csv` come next. In a cluster a pipeline may not change `_index` or `_id`. See
+processor. In a cluster a pipeline may not change `_index` or `_id`. See
 [ADR 0042](https://github.com/viljami/edgewit/blob/main/docs/adr/0042-ingest-pipelines.md).
+
+### Parsing log lines
+
+`grok`, `dissect`, `kv`, `csv` and `html_strip` turn a raw line into fields. `grok` knows OpenSearch's 312 patterns
+(`GET /_ingest/processor/grok` lists them) and takes your own in `pattern_definitions`:
+
+```sh
+curl -u admin:changeme -X PUT localhost:9200/_ingest/pipeline/access -H 'content-type: application/json' -d '{
+  "processors": [
+    { "grok": { "field": "message", "patterns": ["%{IP:client} %{WORD:method} %{URIPATHPARAM:path} %{NUMBER:bytes:int}"] } },
+    { "kv": { "field": "path", "field_split": "&", "value_split": "=", "target_field": "query", "ignore_missing": true } },
+    { "fingerprint": { "fields": ["client", "path"] } }
+  ]
+}'
+```
+
+`dissect` is faster than `grok` when the line has fixed delimiters (`%{ts} %{level} %{msg}`). `fingerprint` hashes
+fields into a stable id, and `community_id` gives a network flow the id Zeek and Suricata use. `date_index_name` sends
+each document to a dated index such as `logs-2026-12-01`; Edgewit never creates an index on write, so create each
+dated index first. `_reindex` runs a pipeline on stored documents with `"dest": {"index": "...", "pipeline": "..."}`.
+Grok runs on Rust's `fancy-regex`, so rare Oniguruma syntax may match differently. See
+[ADR 0043](https://github.com/viljami/edgewit/blob/main/docs/adr/0043-ingest-parsing-processors.md).

@@ -70,13 +70,14 @@ order of the later items.
 - **Ingest pipelines (3.3.0):** stored pipelines, `_simulate`, `?pipeline=` on writes and `_bulk`, default and final
   pipelines, and 23 processors such as `set`, `rename`, `convert`, `date`, `split`, `gsub`, `json` and `foreach`.
   Scripts and `if` are refused. See [Streaming data in](../../guides/ingestion/#ingest-pipelines).
+- **Ingest processors that parse text (3.4.0):** `grok` with OpenSearch's 312 patterns and
+  `GET /_ingest/processor/grok`, `dissect`, `kv`, `csv`, `html_strip`, `date_index_name`, `fingerprint` and
+  `community_id`, and `dest.pipeline` in `_reindex`.
 
 ## Next
 
 In this order, one release each:
 
-- **More ingest processors:** `grok`, `dissect`, `kv`, `csv`, `html_strip`, `date_index_name`, `fingerprint` and
-  `community_id`, and `dest.pipeline` in `_reindex`.
 - **`_analyze`, `_validate/query` and `_explain`.**
 - **SQL and PPL** through `_plugins/_sql` and `_plugins/_ppl`.
 

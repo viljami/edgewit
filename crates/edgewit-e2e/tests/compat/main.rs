@@ -47,6 +47,7 @@ mod health_of;
 mod index_names;
 mod indices;
 mod ingest;
+mod ingest_parsers;
 mod ingest_processors;
 mod ip;
 mod ism;

@@ -39,7 +39,9 @@ pub fn unparsable(text: &str, format: &str) -> IndexError {
     IndexError::parse(format!("{reason}: [{reason}]"))
 }
 
-fn apply(mut time: i64, math: &str, round_up: bool) -> Option<i64> {
+/// `time` after the operations `math` (`+1d`, `/M`); `None` when one does not parse.
+#[must_use]
+pub fn apply(mut time: i64, math: &str, round_up: bool) -> Option<i64> {
     let mut rest = math;
     while let Some(op) = rest.chars().next() {
         rest = &rest[1..];

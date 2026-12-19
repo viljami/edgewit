@@ -4,12 +4,20 @@
 //! <https://docs.opensearch.org/3.10/ingest-pipelines/processors/index-processors/>
 
 mod case;
+mod community;
 mod convert;
+mod csv;
 mod date;
+mod date_index;
+mod dissect;
 mod fields;
+mod fingerprint;
 mod flow;
 mod foreach;
+mod grok;
+mod html;
 mod json;
+mod kv;
 mod list;
 mod set;
 mod text;
@@ -302,6 +310,14 @@ fn step(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
         "fail" => flow::fail(config)?,
         "pipeline" => flow::pipeline(config)?,
         "foreach" => foreach::parse(config)?,
+        "grok" => grok::parse(config)?,
+        "dissect" => dissect::parse(config)?,
+        "kv" => kv::parse(config)?,
+        "csv" => csv::parse(config)?,
+        "html_strip" => html::parse(config)?,
+        "fingerprint" => fingerprint::parse(config)?,
+        "community_id" => community::parse(config)?,
+        "date_index_name" => date_index::parse(config)?,
         "script" => {
             return Err(config.error(
                 None,
@@ -323,18 +339,10 @@ fn step(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
 /// Processor types OpenSearch 3.10 has that Edgewit does not run.
 const SUPPORTED_ELSEWHERE: &[&str] = &[
     "acl_routing",
-    "community_id",
-    "csv",
-    "date_index_name",
-    "dissect",
-    "fingerprint",
     "geoip",
     "geojson-feature",
-    "grok",
     "hierarchical_routing",
-    "html_strip",
     "ip2geo",
-    "kv",
     "ml_inference",
     "sparse_encoding",
     "split_to_fields",

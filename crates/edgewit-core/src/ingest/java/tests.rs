@@ -3,7 +3,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{double_string, to_string, type_name};
+use super::{double_string, parse_double, to_string, type_name};
 
 #[rstest]
 #[case(json!(1), "java.lang.Integer")]
@@ -34,4 +34,18 @@ fn doubles_print_as_java_prints_them(#[case] double: f64, #[case] text: &str) {
 fn lists_and_maps_print_as_java_collections() {
     assert_eq!(to_string(&json!(["x", 1, 2.0])), "[x, 1, 2.0]");
     assert_eq!(to_string(&json!({"k": "v"})), "{k=v}");
+}
+
+#[rstest]
+#[case("1.5", Ok(1.5))]
+#[case(" 2e3d ", Ok(2000.0))]
+#[case(".5", Ok(0.5))]
+#[case("", Err("empty String"))]
+#[case("abc", Err("For input string: \"abc\""))]
+#[case("inf", Err("For input string: \"inf\""))]
+fn decimals_parse_as_java_parses_them(#[case] text: &str, #[case] expected: Result<f64, &str>) {
+    assert_eq!(
+        parse_double(text).map_err(|error| error.reason),
+        expected.map_err(str::to_owned)
+    );
 }

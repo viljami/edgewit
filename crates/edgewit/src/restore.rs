@@ -274,7 +274,7 @@ fn write(
     while !operations.is_empty() {
         let rest = operations.split_off(operations.len().min(BATCH));
         let batch = std::mem::replace(&mut operations, rest);
-        for applied in crate::reindex::write(engine, peers.as_deref(), batch, true)? {
+        for applied in crate::reindex::write(engine, peers.as_deref(), batch, true, None)? {
             if let Applied::Failed(failure) = applied {
                 return Err(IndexError::of(
                     ErrorKind::IoException,

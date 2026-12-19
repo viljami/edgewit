@@ -54,7 +54,7 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `POST /{index}/_search/point_in_time`, `GET`, `DELETE /_search/point_in_time/_all`, `DELETE /_search/point_in_time` | Point in time, on a single node; search it with `pit` in a `/_search` body |
 | `GET`, `POST [/{index}]/_msearch` | Multi-search |
 | `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
-| `PUT`, `GET`, `DELETE /_ingest/pipeline/{id}`, `GET /_ingest/pipeline`, `GET`, `POST /_ingest/pipeline[/{id}]/_simulate` | Ingest pipelines, with `?pipeline=` on writes and `_bulk`, `index.default_pipeline` and `index.final_pipeline`. See [Ingest pipelines](../../guides/ingestion/#ingest-pipelines) |
+| `PUT`, `GET`, `DELETE /_ingest/pipeline/{id}`, `GET /_ingest/pipeline`, `GET`, `POST /_ingest/pipeline[/{id}]/_simulate`, `GET /_ingest/processor/grok` | Ingest pipelines, with `?pipeline=` on writes and `_bulk`, `dest.pipeline` in `_reindex`, `index.default_pipeline` and `index.final_pipeline`. See [Ingest pipelines](../../guides/ingestion/#ingest-pipelines) |
 | `/_plugins/_rollup/jobs/…` | Index rollups |
 | `/_plugins/_ism/…` | Index State Management: `rollover` and `delete` actions |
 | `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `api/account`, `api/permissionsinfo`, and users, roles, role mappings and action groups with `GET`, `PUT`, `PATCH` and `DELETE`. See [Users and roles](../../guides/users-and-roles/) |
@@ -152,14 +152,14 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | `filters` aggregation | one pass over the documents | one search per bucket, so a few filters are cheap and hundreds are slow; in a cluster, all searched shards must be on one node |
 | `fields` | shows unmapped fields with `include_unmapped`; `format` on numbers | mapped fields only; a `format` on a field that is not a date is a 400 |
 | `_field_caps` | `index_filter` in the body | no `index_filter` (a body is a 400) |
-| Ingest pipelines | every processor, `script` and `if` | 23 processors without scripts; `script`, `if` and the others are a 400; in a cluster a pipeline may not change `_index` or `_id`; a `_routing` it sets is ignored |
+| Ingest pipelines | every processor, `script` and `if` | 31 processors without scripts, `grok` and `dissect` included; `script`, `if` and the others (such as `geoip` and `user_agent`) are a 400; in a cluster a pipeline may not change `_index` or `_id`, so `date_index_name` does not run there; a `_routing` it sets is ignored; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
 
 ## Not supported yet
 
 Refused with a 400: regular expressions and fuzzy terms in `query_string`, `fuzziness`, custom and language analyzers, `multi_match` types `cross_fields`,
 `phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix` and `wildcard`, suggesters, `slice`, scroll and point
 in time in a cluster, `level=shards` in health, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
-`_update_by_query` too), PPL, remote reindex, the ingest processors `grok`, `dissect`, `kv`, `csv` and the others not listed above, `dest.pipeline` in `_reindex`, data streams, snapshot repositories other than `fs`, the snapshot `_status`, `_clone`, `_verify` and
+`_update_by_query` too), PPL, remote reindex, the ingest processors not listed above (such as `geoip` and `user_agent`), data streams, snapshot repositories other than `fs`, the snapshot `_status`, `_clone`, `_verify` and
 `_cleanup` APIs, `wait_for_completion=false` in a cluster, `_analyze`, and the `geo_shape` type and other geo queries and aggregations. See the [roadmap](../../project/roadmap/).
 
 OpenSearch's security plugin is implemented for internal users, roles, role mappings and action groups (see

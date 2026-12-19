@@ -217,7 +217,9 @@ impl Parser {
     }
 }
 
-fn token(value: &Value) -> &'static str {
+/// The parser token OpenSearch names for a value.
+#[must_use]
+pub fn token(value: &Value) -> &'static str {
     match value {
         Value::Null => "VALUE_NULL",
         Value::Bool(_) => "VALUE_BOOLEAN",

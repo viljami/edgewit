@@ -298,3 +298,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0040](adr/0040-document-and-field-level-security.md) Document- and field-level security
 - [0041](adr/0041-tasks-api.md) The tasks API
 - [0042](adr/0042-ingest-pipelines.md) Ingest pipelines without scripts
+- [0043](adr/0043-ingest-parsing-processors.md) Ingest processors that parse text
