@@ -73,12 +73,14 @@ order of the later items.
 - **Ingest processors that parse text (3.4.0):** `grok` with OpenSearch's 312 patterns and
   `GET /_ingest/processor/grok`, `dissect`, `kv`, `csv`, `html_strip`, `date_index_name`, `fingerprint` and
   `community_id`, and `dest.pipeline` in `_reindex`.
+- **The analyze API (3.5.0):** `_analyze` shows the tokens of a text, with the built-in analyzers, a field's analyzer,
+  or a tokenizer and filters, as OpenSearch answers it.
 
 ## Next
 
 In this order, one release each:
 
-- **`_analyze`, `_validate/query` and `_explain`.**
+- **`_validate/query` and `_explain`.**
 - **SQL and PPL** through `_plugins/_sql` and `_plugins/_ppl`.
 
 Alongside them:

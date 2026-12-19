@@ -2,6 +2,7 @@
 
 pub mod active_shards;
 pub mod aliases;
+pub mod analyze;
 pub mod bulk;
 pub mod cat;
 pub mod cluster;
@@ -182,7 +183,7 @@ fn maintenance_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState
         ))
 }
 
-/// `/_search` and `/_count` without an index, scroll and point in time (ADR 0034).
+/// `/_search` and `/_count` without an index, scroll and point in time (ADR 0034), and `_analyze` (ADR 0044).
 fn search_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     router
         .routes(documented(
@@ -207,6 +208,14 @@ fn search_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
             routes!(search::pit::list, search::pit::delete_all),
         ))
         .routes(documented(&[Method::DELETE], routes!(search::pit::delete)))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(analyze::get_all, analyze::post_all),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(analyze::get, analyze::post),
+        ))
 }
 
 /// The routes listed in the `OpenAPI` document (ADR 0004). Each `allowed` list matches its handler's `#[utoipa::path]`.

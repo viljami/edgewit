@@ -74,6 +74,8 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/{index}/_settings/{name}",
             "/_field_caps",
             "/{index}/_field_caps",
+            "/_analyze",
+            "/{index}/_analyze",
             "/{index}/_doc",
             "/{index}/_doc/{id}",
             "/{index}/_create/{id}",
@@ -199,6 +201,8 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
         ("/{index}/_settings/{name}", &["get"][..]),
         ("/_field_caps", &["get", "post"][..]),
         ("/{index}/_field_caps", &["get", "post"][..]),
+        ("/_analyze", &["get", "post"][..]),
+        ("/{index}/_analyze", &["get", "post"][..]),
         ("/{index}/_doc", &["post"][..]),
         (
             "/{index}/_doc/{id}",
