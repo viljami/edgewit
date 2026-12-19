@@ -76,6 +76,7 @@ mod scroll;
 mod search;
 mod settings_api;
 mod shards;
+mod sql;
 mod stats;
 mod tasks;
 mod templates;

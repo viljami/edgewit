@@ -42,12 +42,14 @@ pub mod restore;
 pub mod rollover;
 pub mod rollups;
 pub mod search;
+mod search_routes;
 pub mod secret_file;
 pub mod security;
 mod serve;
 pub mod settings;
 pub mod shutdown;
 pub mod snapshots;
+pub mod sql;
 pub mod state;
 pub mod stats;
 pub mod tasks;
@@ -183,155 +185,111 @@ fn maintenance_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState
         ))
 }
 
-/// `/_search` and `/_count` without an index, scroll and point in time (ADR 0034), `_analyze` (ADR 0044) and
-/// `_validate/query` and `_explain` (ADR 0045).
-fn search_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    router
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(search::all::get, search::all::post),
-        ))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(search::all::count_get, search::all::count_post),
-        ))
-        .routes(documented(
-            &[Method::GET, Method::POST, Method::DELETE],
-            routes!(search::scroll::next, search::scroll::clear),
-        ))
-        .routes(documented(
-            &[Method::GET, Method::POST, Method::DELETE],
-            routes!(search::scroll::next_by_id, search::scroll::clear_by_id),
-        ))
-        .routes(documented(&[Method::POST], routes!(search::pit::create)))
-        .routes(documented(
-            &[Method::GET, Method::DELETE],
-            routes!(search::pit::list, search::pit::delete_all),
-        ))
-        .routes(documented(&[Method::DELETE], routes!(search::pit::delete)))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(analyze::get_all, analyze::post_all),
-        ))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(analyze::get, analyze::post),
-        ))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(search::validate::get_all, search::validate::post_all),
-        ))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(search::validate::get, search::validate::post),
-        ))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(search::explain::get, search::explain::post),
-        ))
-}
-
 /// The routes listed in the `OpenAPI` document (ADR 0004). Each `allowed` list matches its handler's `#[utoipa::path]`.
 fn documented_routes() -> OpenApiRouter<AppState> {
-    copy_routes(cluster_routes(alias_and_plugin_routes(search_routes(
-        maintenance_routes(OpenApiRouter::with_openapi(openapi::ApiDoc::openapi())),
-    ))))
-    .routes(documented(
-        &[Method::GET, Method::HEAD],
-        routes!(info::root),
-    ))
-    .routes(documented(&[Method::GET], routes!(health::health)))
-    .routes(documented(&[Method::GET], routes!(health::health_of)))
-    .routes(documented(
-        &[Method::GET, Method::HEAD, Method::PUT, Method::DELETE],
-        routes!(
-            indices::get,
-            indices::head,
-            indices::create,
-            indices::delete
-        ),
-    ))
-    .routes(documented(
-        &[Method::GET, Method::PUT],
-        routes!(mappings::get, mappings::put),
-    ))
-    .routes(documented(&[Method::GET], routes!(mappings::get_all)))
-    .routes(documented(
-        &[Method::GET, Method::PUT],
-        routes!(settings::get, settings::put),
-    ))
-    .routes(documented(&[Method::GET], routes!(settings::get_named)))
-    .routes(documented(
-        &[Method::GET, Method::POST],
-        routes!(field_caps::get_all, field_caps::post_all),
-    ))
-    .routes(documented(
-        &[Method::GET, Method::POST],
-        routes!(field_caps::get, field_caps::post),
-    ))
-    .routes(documented(
-        &[
-            Method::GET,
-            Method::HEAD,
-            Method::PUT,
-            Method::POST,
-            Method::DELETE,
-        ],
-        routes!(
-            documents::read::get,
-            documents::read::head,
-            documents::put,
-            documents::post,
-            documents::delete
-        ),
-    ))
-    .routes(documented(
-        &[Method::POST],
-        routes!(documents::post_auto_id),
-    ))
-    .routes(documented(
-        &[Method::PUT, Method::POST],
-        routes!(documents::create_put, documents::create_post),
-    ))
-    .routes(documented(&[Method::POST], routes!(update::update)))
-    .routes(documented(
-        &[Method::PUT, Method::POST],
-        routes!(bulk::put_all, bulk::post_all),
-    ))
-    .routes(documented(
-        &[Method::PUT, Method::POST],
-        routes!(bulk::put, bulk::post),
-    ))
-    .routes(documented(
-        &[Method::GET, Method::POST],
-        routes!(refresh::get_all, refresh::post_all),
-    ))
-    .routes(documented(
-        &[Method::GET, Method::POST],
-        routes!(refresh::get, refresh::post),
-    ))
-    .routes(documented(
-        &[Method::GET, Method::POST],
-        routes!(search::get, search::post),
-    ))
-    .routes(documented(
-        &[Method::GET, Method::POST],
-        routes!(search::count_get, search::count_post),
-    ))
-    .routes(documented(
-        &[Method::GET, Method::POST],
-        routes!(msearch::get_all, msearch::post_all),
-    ))
-    .routes(documented(&[Method::GET], routes!(stats::all)))
-    .routes(documented(&[Method::GET], routes!(stats::all_metric)))
-    .routes(documented(&[Method::GET], routes!(stats::index)))
-    .routes(documented(&[Method::GET], routes!(stats::index_metric)))
-    .routes(documented(
-        &[Method::GET, Method::POST],
-        routes!(msearch::get, msearch::post),
-    ))
-    .routes(documented(&[Method::GET], routes!(openapi::document)))
-    .routes(documented(&[Method::GET], routes!(openapi::docs)))
+    let base = OpenApiRouter::with_openapi(openapi::ApiDoc::openapi());
+    copy_routes(cluster_routes(alias_and_plugin_routes(routes(base))))
+        .routes(documented(
+            &[Method::GET, Method::HEAD],
+            routes!(info::root),
+        ))
+        .routes(documented(&[Method::GET], routes!(health::health)))
+        .routes(documented(&[Method::GET], routes!(health::health_of)))
+        .routes(documented(
+            &[Method::GET, Method::HEAD, Method::PUT, Method::DELETE],
+            routes!(
+                indices::get,
+                indices::head,
+                indices::create,
+                indices::delete
+            ),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::PUT],
+            routes!(mappings::get, mappings::put),
+        ))
+        .routes(documented(&[Method::GET], routes!(mappings::get_all)))
+        .routes(documented(
+            &[Method::GET, Method::PUT],
+            routes!(settings::get, settings::put),
+        ))
+        .routes(documented(&[Method::GET], routes!(settings::get_named)))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(field_caps::get_all, field_caps::post_all),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(field_caps::get, field_caps::post),
+        ))
+        .routes(documented(
+            &[
+                Method::GET,
+                Method::HEAD,
+                Method::PUT,
+                Method::POST,
+                Method::DELETE,
+            ],
+            routes!(
+                documents::read::get,
+                documents::read::head,
+                documents::put,
+                documents::post,
+                documents::delete
+            ),
+        ))
+        .routes(documented(
+            &[Method::POST],
+            routes!(documents::post_auto_id),
+        ))
+        .routes(documented(
+            &[Method::PUT, Method::POST],
+            routes!(documents::create_put, documents::create_post),
+        ))
+        .routes(documented(&[Method::POST], routes!(update::update)))
+        .routes(documented(
+            &[Method::PUT, Method::POST],
+            routes!(bulk::put_all, bulk::post_all),
+        ))
+        .routes(documented(
+            &[Method::PUT, Method::POST],
+            routes!(bulk::put, bulk::post),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(refresh::get_all, refresh::post_all),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(refresh::get, refresh::post),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(search::get, search::post),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(search::count_get, search::count_post),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(msearch::get_all, msearch::post_all),
+        ))
+        .routes(documented(&[Method::GET], routes!(stats::all)))
+        .routes(documented(&[Method::GET], routes!(stats::all_metric)))
+        .routes(documented(&[Method::GET], routes!(stats::index)))
+        .routes(documented(&[Method::GET], routes!(stats::index_metric)))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(msearch::get, msearch::post),
+        ))
+        .routes(documented(&[Method::GET], routes!(openapi::document)))
+        .routes(documented(&[Method::GET], routes!(openapi::docs)))
+}
+
+/// The maintenance and search routes.
+fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    search_routes::routes(maintenance_routes(router))
 }
 
 /// The APIs that copy or rewrite documents in bulk: by query, `_reindex`, snapshots and their repositories, restore.

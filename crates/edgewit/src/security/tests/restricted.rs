@@ -11,7 +11,7 @@ use super::{Fixture, NEW_PASSWORD, as_login, as_user, fixture, reason};
 /// The role: kirk's documents of `people`, without `ssn`.
 fn own_documents() -> Value {
     json!({
-        "cluster_permissions": ["cluster_composite_ops"],
+        "cluster_permissions": ["cluster_composite_ops", "cluster:admin/opensearch/ql/sql/query"],
         "index_permissions": [{
             "index_patterns": ["people"],
             "dls": r#"{"term": {"owner": "${user.name}"}}"#,
@@ -144,6 +144,33 @@ async fn a_count_counts_only_own_documents(#[case] path: &str, #[case] pointer: 
 
     let count = answer.pointer(pointer).expect("count");
     assert!(count == &json!(2) || count == &json!("2"), "{answer}");
+}
+
+#[rstest]
+#[case::own("SELECT * FROM people", StatusCode::OK)]
+#[case::hidden_field("SELECT ssn FROM people", StatusCode::BAD_REQUEST)]
+#[case::other_index("SELECT k FROM secrets", StatusCode::FORBIDDEN)]
+#[tokio::test]
+async fn sql_reads_only_own_documents_without_hidden_fields(
+    #[case] statement: &str,
+    #[case] status: StatusCode,
+) {
+    let (fixture, (name, value)) = people().await;
+
+    let response = fixture
+        .server
+        .post("/_plugins/_sql")
+        .add_header(name, value)
+        .json(&json!({"query": statement}))
+        .await;
+
+    assert_eq!(response.status_code(), status, "{}", response.text());
+    if status == StatusCode::OK {
+        let answer: Value = response.json();
+        let rows = answer["datarows"].to_string();
+        assert_eq!(answer["total"], 2, "{answer}");
+        assert!(!rows.contains("spock") && !rows.contains("111"), "{answer}");
+    }
 }
 
 #[tokio::test]

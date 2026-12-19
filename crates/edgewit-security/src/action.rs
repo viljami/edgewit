@@ -45,6 +45,8 @@ pub enum Body {
     Reindex,
     /// `POST /_aliases`: `indices:admin/aliases` on every index and alias an action names.
     Aliases,
+    /// `_plugins/_sql`: `indices:data/read/search` on the index the statement reads.
+    Sql,
 }
 
 fn cluster(actions: &[&'static str]) -> Access {
@@ -239,6 +241,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_reindex"] => body(&["indices:data/write/reindex"], Body::Reindex),
         ["_aliases"] if reading => index("indices:admin/aliases/get", "*"),
         ["_aliases"] => body(&[], Body::Aliases),
+        ["_plugins", "_sql"] => body(&["cluster:admin/opensearch/ql/sql/query"], Body::Sql),
         ["_alias", ..] => index("indices:admin/aliases/get", "*"),
         ["_resolve", "index", name] => index("indices:admin/resolve/index", name),
         ["_snapshot", rest @ ..] => snapshots(method, rest),

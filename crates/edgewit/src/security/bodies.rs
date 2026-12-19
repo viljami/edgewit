@@ -5,7 +5,7 @@
 //!   does not exist); `_mget`: each document `indices:data/read/mget[shard]`; `_msearch`: each search
 //!   `indices:data/read/search`. A denied item is taken out of the body before the request runs, and its 403
 //!   `security_exception` is put back in the answer at its place, so the allowed items run as they would have.
-//! - `_reindex` and `POST /_aliases` are one request each: a denied index refuses all of it.
+//! - `_reindex`, `POST /_aliases` and `_plugins/_sql` are one request each: a denied index refuses all of it.
 //!
 //! The body is read whole first, which a `_bulk` otherwise streams (ADR 0007): with security on, a `_bulk` holds up to
 //! `limits.max_body_bytes` in memory. A body this module cannot read is passed on unchanged only where the endpoint
@@ -53,6 +53,7 @@ pub async fn check(
         }
         Body::Reindex => whole::reindex(layer, subject, parts, bytes, next).await,
         Body::Aliases => whole::aliases(layer, subject, parts, bytes, next).await,
+        Body::Sql => whole::sql(layer, subject, parts, bytes, next).await,
     }
 }
 

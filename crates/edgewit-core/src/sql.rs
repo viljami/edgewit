@@ -1,0 +1,118 @@
+//! OpenSearch's SQL (ADR 0046): `SELECT` statements over an index expression, run as searches, answered as
+//! OpenSearch's SQL plugin answers them.
+//! <https://docs.opensearch.org/3.10/search-plugins/sql/index/>
+
+use serde_json::{Value, json};
+
+use crate::{error::IndexError, search::validate::java_name};
+
+pub mod dsl;
+pub mod format;
+pub mod lexer;
+pub mod parser;
+pub mod rows;
+
+/// An error as the SQL plugin answers it: a status, `type`, `reason` and `details`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SqlError {
+    pub status: u16,
+    pub kind: String,
+    pub reason: String,
+    pub details: String,
+}
+
+impl SqlError {
+    fn invalid(kind: &str, details: String) -> Self {
+        Self {
+            status: 400,
+            kind: kind.to_owned(),
+            reason: "Invalid SQL query".to_owned(),
+            details,
+        }
+    }
+
+    /// A token out of place, and the position just after it.
+    #[must_use]
+    pub fn parser(token: &str, position: usize) -> Self {
+        Self::invalid(
+            "ParserException",
+            format!("ERROR. token : {token}, pos : {position}"),
+        )
+    }
+
+    /// A statement that ends early.
+    #[must_use]
+    pub fn eof() -> Self {
+        Self::invalid("EOFParserException", "EOF".to_owned())
+    }
+
+    /// A statement that is no query.
+    #[must_use]
+    pub fn not_a_query(sql: &str) -> Self {
+        Self::invalid(
+            "SQLFeatureNotSupportedException",
+            format!("Query must start with SELECT, DELETE, SHOW or DESCRIBE: {sql}"),
+        )
+    }
+
+    /// A statement that reads well but means nothing on the index, such as an unknown field.
+    #[must_use]
+    pub fn semantic(details: impl Into<String>) -> Self {
+        Self::invalid("SemanticCheckException", details.into())
+    }
+
+    /// A field the index does not have.
+    #[must_use]
+    pub fn unknown_field(name: &str) -> Self {
+        Self::semantic(format!(
+            "can't resolve Symbol(namespace=FIELD_NAME, name={name}) in type env"
+        ))
+    }
+
+    /// A request the SQL plugin refuses before reading the statement, such as an unknown `format`.
+    #[must_use]
+    pub fn illegal_argument(details: impl Into<String>) -> Self {
+        Self::invalid("IllegalArgumentException", details.into())
+    }
+
+    /// What Edgewit's SQL does not do yet (400, "not supported by Edgewit").
+    #[must_use]
+    pub fn unsupported(what: &str) -> Self {
+        Self::invalid(
+            "SQLFeatureNotSupportedException",
+            format!("{what} is not supported by Edgewit yet"),
+        )
+    }
+
+    /// An error of the search the statement ran as, answered with `status`, as the SQL plugin wraps it.
+    #[must_use]
+    pub fn engine(error: &IndexError, status: u16) -> Self {
+        let kind = java_name(error.kind.as_str());
+        let index = error
+            .index
+            .as_deref()
+            .map(|index| format!("[{index}] "))
+            .unwrap_or_default();
+        Self {
+            status,
+            reason: format!("Error occurred in OpenSearch engine: {}", error.reason),
+            details: format!(
+                "{index}{kind}[{}]\nFor more details, please send request for Json format to see the raw response from OpenSearch engine.",
+                error.reason
+            ),
+            kind,
+        }
+    }
+
+    /// The answer's body.
+    #[must_use]
+    pub fn render(&self) -> Value {
+        json!({
+            "error": {"reason": self.reason, "details": self.details, "type": self.kind},
+            "status": self.status,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;

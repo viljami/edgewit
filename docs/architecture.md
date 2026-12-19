@@ -301,3 +301,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0043](adr/0043-ingest-parsing-processors.md) Ingest processors that parse text
 - [0044](adr/0044-analyze-api.md) The analyze API
 - [0045](adr/0045-validate-and-explain.md) Validate query and explain
+- [0046](adr/0046-sql-queries.md) SQL queries

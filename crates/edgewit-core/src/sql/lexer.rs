@@ -1,0 +1,110 @@
+//! The tokens of an SQL statement (ADR 0046): names, `` `quoted` `` names, `'strings'` and `"strings"` (OpenSearch's
+//! SQL reads double quotes as strings), numbers and symbols. Keywords are names, compared without case.
+
+/// One token, with the character position it starts at.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Token {
+    /// A name or keyword, dots included (`o.x`).
+    Name(String),
+    /// A `` `quoted` `` name: never a keyword.
+    Quoted(String),
+    Text(String),
+    Number(String),
+    Symbol(&'static str),
+}
+
+const SYMBOLS: &[&str] = &[
+    "<>", "!=", "<=", ">=", "=", "<", ">", "(", ")", ",", "*", ";",
+];
+
+/// The tokens of `sql`, each with its position.
+///
+/// # Errors
+///
+/// The position of a character no token starts with, or of a string or quoted name left open.
+pub fn tokens(sql: &str) -> Result<Vec<(Token, usize)>, usize> {
+    let chars: Vec<char> = sql.chars().collect();
+    let mut out = Vec::new();
+    let mut at = 0;
+    while at < chars.len() {
+        let c = chars[at];
+        let start = at;
+        if c.is_whitespace() {
+            at += 1;
+            continue;
+        }
+        if c == '\'' || c == '"' || c == '`' {
+            let (text, end) = quoted(&chars, at, c).ok_or(start)?;
+            at = end;
+            out.push((
+                if c == '`' {
+                    Token::Quoted(text)
+                } else {
+                    Token::Text(text)
+                },
+                start,
+            ));
+            continue;
+        }
+        let signed = c == '-' && chars.get(at + 1).is_some_and(char::is_ascii_digit);
+        if c.is_ascii_digit()
+            || signed
+            || (c == '.' && chars.get(at + 1).is_some_and(char::is_ascii_digit))
+        {
+            at += 1;
+            while at < chars.len() && (chars[at].is_ascii_digit() || chars[at] == '.') {
+                at += 1;
+            }
+            out.push((Token::Number(chars[start..at].iter().collect()), start));
+            continue;
+        }
+        if c.is_alphabetic() || c == '_' || c == '@' {
+            while at < chars.len()
+                && (chars[at].is_alphanumeric() || matches!(chars[at], '_' | '.' | '-' | '*' | '@'))
+            {
+                at += 1;
+            }
+            out.push((Token::Name(chars[start..at].iter().collect()), start));
+            continue;
+        }
+        let rest: String = chars[at..chars.len().min(at + 2)].iter().collect();
+        let symbol = SYMBOLS
+            .iter()
+            .find(|symbol| rest.starts_with(**symbol))
+            .ok_or(start)?;
+        at += symbol.chars().count();
+        out.push((Token::Symbol(symbol), start));
+    }
+    Ok(out)
+}
+
+/// The text of a quoted token starting at `at`, a doubled quote standing for one, and the position after it.
+fn quoted(chars: &[char], at: usize, quote: char) -> Option<(String, usize)> {
+    let mut text = String::new();
+    let mut i = at + 1;
+    while i < chars.len() {
+        if chars[i] == quote {
+            if chars.get(i + 1) == Some(&quote) {
+                text.push(quote);
+                i += 2;
+                continue;
+            }
+            return Some((text, i + 1));
+        }
+        if chars[i] == '\\' && quote != '`' && i + 1 < chars.len() {
+            // `\%` and `\_` stay escaped for `LIKE`; any other escaped character stands for itself.
+            if matches!(chars[i + 1], '%' | '_') {
+                text.push('\\');
+            }
+            text.push(chars[i + 1]);
+            i += 2;
+            continue;
+        }
+        text.push(chars[i]);
+        i += 1;
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests;
