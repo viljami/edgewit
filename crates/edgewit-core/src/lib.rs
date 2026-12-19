@@ -28,6 +28,7 @@ pub mod ism;
 pub mod json_tree;
 pub mod mapping;
 pub mod name;
+pub mod progress;
 pub mod reindex;
 pub mod render;
 pub mod restrict;

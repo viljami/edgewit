@@ -1,28 +1,24 @@
-//! `POST /{index}/_delete_by_query` (T-148): deletes the documents a query matches.
+//! `POST /{index}/_delete_by_query` (T-148): deletes the documents a query matches, as a task that
+//! `wait_for_completion=false` runs in the background (ADR 0041).
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/delete-by-query/>
 
-use std::{sync::Arc, time::Instant};
+use std::time::Instant;
 
 use axum::{
     body::Bytes,
     extract::{Path, Query, State},
     http::{Method, StatusCode, Uri},
-    response::{IntoResponse, Response},
+    response::Response,
 };
 use edgewit_core::{
     delete_by_query::{self, Request, Rewrite},
-    engine::Engine,
     error::IndexError,
     json_tree::{Kind, Node},
     search,
 };
 use serde_json::{Value, json};
 
-use crate::{
-    error::OpenSearchError,
-    indices::{blocking, reject_path},
-    params, render,
-};
+use crate::{error::OpenSearchError, indices::reject_path, params, render, state::AppState, tasks};
 
 /// The parameters besides the global ones. `slices`, `scroll_size`, `scroll`, `requests_per_second`,
 /// `wait_for_active_shards` and `timeout` are accepted and change nothing: one shard deletes in one pass.
@@ -52,18 +48,18 @@ const PARAMS: &[&str] = &[
     responses((status = 200, description = "`total`, `deleted`, `batches` and the other counters."))
 )]
 pub async fn post(
-    State(engine): State<Arc<Engine>>,
+    State(state): State<AppState>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    by_query(engine, index, &uri, &query, &body, Rewrite::Delete).await
+    by_query(state, index, &uri, &query, &body, Rewrite::Delete).await
 }
 
-/// Runs a delete or update by query on this node's primaries.
+/// Runs a delete or update by query on this node's primaries, as a task (ADR 0041).
 pub(crate) async fn by_query(
-    engine: Arc<Engine>,
+    state: AppState,
     index: String,
     uri: &Uri,
     query: &[(String, String)],
@@ -74,9 +70,39 @@ pub(crate) async fn by_query(
     params::check(uri, query, PARAMS)?;
     let pretty = render::is_pretty(query)?;
     let refresh = params::boolean(query, "refresh")?.unwrap_or(false);
+    let wait = tasks::api::waits(query)?;
+    if !wait && state.cluster.is_some() {
+        return Err(OpenSearchError::illegal_argument(IN_A_CLUSTER).into());
+    }
     let started = Instant::now();
     let request = parse(query, body, rewrite)?;
-    let done = blocking(move || delete_by_query::run(&engine, &index, &request, refresh)).await?;
+    let task = match rewrite {
+        Rewrite::Delete => (
+            "indices:data/write/delete/byquery",
+            format!("delete-by-query [{index}]"),
+        ),
+        Rewrite::Update => (
+            "indices:data/write/update/byquery",
+            format!("update-by-query [{index}]"),
+        ),
+    };
+    let engine = state.engine;
+    let work: tasks::api::Work = Box::new(move |progress| {
+        let done = delete_by_query::run(&engine, &index, &request, refresh, progress)?;
+        Ok(respond(&done, rewrite, started))
+    });
+    tasks::api::run(&state.tasks, wait, task, pretty, work).await
+}
+
+/// `wait_for_completion=false` in a cluster, where each node runs its part.
+pub(crate) const IN_A_CLUSTER: &str = "wait_for_completion=false is not supported by Edgewit in a cluster yet: each node runs its part of the request";
+
+/// The status and body of a finished delete or update by query.
+fn respond(
+    done: &delete_by_query::Deleted,
+    rewrite: Rewrite,
+    started: Instant,
+) -> (StatusCode, Value) {
     let changed = match rewrite {
         Rewrite::Delete => vec![("deleted", done.deleted)],
         Rewrite::Update => vec![("updated", done.updated), ("deleted", 0)],
@@ -93,9 +119,15 @@ pub(crate) async fn by_query(
         ("version_conflicts", done.version_conflicts),
         ("noops", 0),
     ]);
-    let (status, body) = answer(counters, &failures.collect::<Vec<_>>(), started);
-    Ok((status, render::json(&body, pretty)).into_response())
+    let (status, mut body) = answer(counters, &failures.collect::<Vec<_>>(), started);
+    if done.cancelled {
+        body["canceled"] = CANCELED.into();
+    }
+    (status, body)
 }
+
+/// What a by query or reindex answer says when a cancel stopped it, as OpenSearch says it.
+pub(crate) const CANCELED: &str = "by user request";
 
 /// The request from the URL parameters and the body: a query, required unless `rewrite` updates (then everything).
 fn parse(
@@ -103,11 +135,6 @@ fn parse(
     body: &[u8],
     rewrite: Rewrite,
 ) -> Result<Request, OpenSearchError> {
-    if params::boolean(query, "wait_for_completion")? == Some(false) {
-        return Err(OpenSearchError::illegal_argument(
-            "wait_for_completion=false is not supported by Edgewit: there are no tasks",
-        ));
-    }
     let proceed = match params::last(query, "conflicts") {
         None | Some("abort") => false,
         Some("proceed") => true,

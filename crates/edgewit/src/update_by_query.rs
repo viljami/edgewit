@@ -2,15 +2,15 @@
 //! indexed with the index's mappings as they are now. Scripts are refused: Edgewit has no scripting language.
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/update-by-query/>
 
-use std::sync::Arc;
-
 use axum::{
     body::Bytes,
     extract::{Path, Query, State},
     http::Uri,
     response::Response,
 };
-use edgewit_core::{delete_by_query::Rewrite, engine::Engine};
+use edgewit_core::delete_by_query::Rewrite;
+
+use crate::state::AppState;
 
 /// Handles `POST /{index}/_update_by_query`, with the parameters of `_delete_by_query`.
 ///
@@ -25,11 +25,11 @@ use edgewit_core::{delete_by_query::Rewrite, engine::Engine};
     responses((status = 200, description = "`total`, `updated`, `batches` and the other counters."))
 )]
 pub async fn post(
-    State(engine): State<Arc<Engine>>,
+    State(state): State<AppState>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    crate::delete_by_query::by_query(engine, index, &uri, &query, &body, Rewrite::Update).await
+    crate::delete_by_query::by_query(state, index, &uri, &query, &body, Rewrite::Update).await
 }

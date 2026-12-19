@@ -72,6 +72,7 @@ mod search;
 mod settings_api;
 mod shards;
 mod stats;
+mod tasks;
 mod templates;
 mod term_pattern;
 mod update;

@@ -69,9 +69,12 @@ fn applied(engine: &Engine, operations: Vec<Operation>) -> Result<Vec<Applied>, 
 fn reindex_copies_every_match_in_batches_and_then_updates() {
     let dir = tempfile::tempdir().unwrap();
     let engine = engine(dir.path());
-    let first = run(&engine, &request(false, None), &mut |ops| {
-        applied(&engine, ops)
-    })
+    let first = run(
+        &engine,
+        &request(false, None),
+        &Progress::default(),
+        &mut |ops| applied(&engine, ops),
+    )
     .unwrap();
     assert_eq!(
         (first.total, first.created, first.updated, first.batches),
@@ -79,9 +82,12 @@ fn reindex_copies_every_match_in_batches_and_then_updates() {
     );
     let (dst, _) = engine.search_targets("dst").unwrap();
     assert_eq!(dst[0].1.get("4").unwrap().unwrap().source, r#"{"n":4}"#);
-    let again = run(&engine, &request(false, Some(3)), &mut |ops| {
-        applied(&engine, ops)
-    })
+    let again = run(
+        &engine,
+        &request(false, Some(3)),
+        &Progress::default(),
+        &mut |ops| applied(&engine, ops),
+    )
     .unwrap();
     assert_eq!((again.total, again.created, again.updated), (3, 0, 3));
 }
@@ -90,13 +96,19 @@ fn reindex_copies_every_match_in_batches_and_then_updates() {
 fn op_type_create_stops_at_the_first_existing_document_unless_conflicts_proceed() {
     let dir = tempfile::tempdir().unwrap();
     let engine = engine(dir.path());
-    run(&engine, &request(false, Some(1)), &mut |ops| {
-        applied(&engine, ops)
-    })
+    run(
+        &engine,
+        &request(false, Some(1)),
+        &Progress::default(),
+        &mut |ops| applied(&engine, ops),
+    )
     .unwrap();
-    let stopped = run(&engine, &request(true, None), &mut |ops| {
-        applied(&engine, ops)
-    })
+    let stopped = run(
+        &engine,
+        &request(true, None),
+        &Progress::default(),
+        &mut |ops| applied(&engine, ops),
+    )
     .unwrap();
     assert_eq!(stopped.version_conflicts, 1);
     assert_eq!(stopped.failures.len(), 1);
@@ -105,9 +117,37 @@ fn op_type_create_stops_at_the_first_existing_document_unless_conflicts_proceed(
         proceed: true,
         ..request(true, None)
     };
-    let done = run(&engine, &proceeding, &mut |ops| applied(&engine, ops)).unwrap();
+    let done = run(&engine, &proceeding, &Progress::default(), &mut |ops| {
+        applied(&engine, ops)
+    })
+    .unwrap();
     assert_eq!(
         (done.created, done.version_conflicts, done.failures.len()),
         (4 - stopped.created, 1 + stopped.created, 0)
+    );
+}
+
+#[test]
+fn progress_shows_the_counters_and_a_cancel_stops_before_the_next_batch() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    let progress = Progress::default();
+
+    let stopped = run(&engine, &request(false, None), &progress, &mut |ops| {
+        progress.cancel();
+        applied(&engine, ops)
+    })
+    .unwrap();
+
+    assert!(stopped.cancelled);
+    assert_eq!((stopped.total, stopped.created, stopped.batches), (5, 2, 1));
+    assert_eq!(
+        progress.status(),
+        Status {
+            total: 5,
+            created: 2,
+            batches: 1,
+            ..Status::default()
+        }
     );
 }
