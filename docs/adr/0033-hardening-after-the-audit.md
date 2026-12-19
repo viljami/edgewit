@@ -34,8 +34,9 @@ file published Edgewit on every interface with auth off.
 - **Warnings, not refusals,** for a token under 32 bytes and for token and key files other users can read or anyone
   but the owner can change: refusing would break deployments that work today, and a warning names the fix.
 - **`path.repo` follows symbolic links** on both sides before it compares a repository's location.
-- **The image is Debian 13 (trixie),** both base images pinned by digest as well as tag, security updates installed at
-  build, and Dependabot proposing new digests. The compose file listens on 127.0.0.1 and shows a token secret.
+- **The image is Debian 13 (trixie),** both base images pinned by digest as well as tag, and Dependabot proposing new
+  digests as Debian publishes security fixes. An `apt-get upgrade` at build was tried and dropped: it copied the
+  upgraded packages into a second layer and grew the image by about a third. The compose file listens on 127.0.0.1 and shows a token secret.
 - **`search.max_buckets`** set through `PUT _cluster/settings` takes effect on the node, for the empty buckets a
   histogram fills in.
 

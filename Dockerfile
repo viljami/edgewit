@@ -27,11 +27,10 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates crates
 RUN cargo build --release --locked -p edgewit && cp target/release/edgewit /edgewit
 
-# Debian 13 (trixie), the current stable release. Security fixes published since the base image was built are
-# installed at build time.
+# Debian 13 (trixie), the current stable release. Security fixes arrive as new digests of the pinned image, which
+# Dependabot proposes; an `apt-get upgrade` here would copy every upgraded package into a second layer.
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
-RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/* \
-    && groupadd -r edgewit && useradd -r -g edgewit -s /usr/sbin/nologin edgewit \
+RUN groupadd -r edgewit && useradd -r -g edgewit -s /usr/sbin/nologin edgewit \
     && mkdir -p /data && chown edgewit:edgewit /data
 COPY --from=builder /edgewit /usr/local/bin/edgewit
 # The ingestion sidecar (crates/edgewit-sidecar, ADR 0030) is disabled: an example, not built into this image.
