@@ -136,9 +136,9 @@ fn a_rollup_search_answers_as_the_source_does(#[case] body: Value) {
 #[case::no_size(json!({"aggs": {}}), "Rollup search must have size explicitly set to 0, but found -1")]
 #[case::size(json!({"size": 10}), "Rollup search must have size explicitly set to 0, but found 10")]
 #[case::percentiles(json!({"size": 0, "aggs": {"p": {"percentiles": {"field": "v"}}}}), "The percentiles aggregation is not currently supported in rollups")]
-#[case::finer(json!({"size": 0, "aggs": {"h": {"date_histogram": {"field": "t", "fixed_interval": "30m"}}}}), "multiples")]
-#[case::not_a_dimension(json!({"size": 0, "query": {"term": {"v": 1}}}), "[v] is not a dimension")]
-#[case::not_kept(json!({"size": 0, "aggs": {"m": {"min": {"field": "s"}}}}), "does not keep [min] for field [s]")]
+#[case::finer(json!({"size": 0, "aggs": {"h": {"date_histogram": {"field": "t", "fixed_interval": "30m"}}}}), "Edgewit can aggregate rollup job [h] only into date histogram intervals that are multiples of its own")]
+#[case::not_a_dimension(json!({"size": 0, "query": {"term": {"v": 1}}}), "The field [v] is not a dimension of rollup job [h]")]
+#[case::not_kept(json!({"size": 0, "aggs": {"m": {"min": {"field": "s"}}}}), "Rollup job [h] does not keep [min] for field [s]")]
 #[case::full_text(json!({"size": 0, "query": {"match": {"s": "s0"}}}), "The match query is not currently supported in rollups")]
 fn what_a_rollup_cannot_answer_is_refused(#[case] body: Value, #[case] reason: &str) {
     let dir = tempfile::tempdir().unwrap();
@@ -154,7 +154,7 @@ fn what_a_rollup_cannot_answer_is_refused(#[case] body: Value, #[case] reason: &
     );
     let cause = err.detail.unwrap().cause.unwrap();
     assert_eq!(cause.kind, ErrorKind::IllegalArgumentException);
-    assert!(cause.reason.contains(reason), "{}", cause.reason);
+    assert_eq!(cause.reason, reason);
 }
 
 #[test]

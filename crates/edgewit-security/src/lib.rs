@@ -14,6 +14,7 @@ pub mod authn;
 pub mod files;
 #[cfg(test)]
 mod fixtures;
+pub mod lockout;
 pub mod model;
 pub mod password;
 pub mod pattern;

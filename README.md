@@ -27,7 +27,10 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Simple to run:** one TOML file or environment variables, index definition files, and an OpenAPI document served
   by the server itself.
 - **Access control:** a single token, or OpenSearch's users, roles, role mappings and action groups with the security
-  plugin's REST API (`security.enabled`), so roles written for OpenSearch work unchanged.
+  plugin's REST API (`security.enabled`), so roles written for OpenSearch work unchanged. A client address that fails
+  to log in 10 times within an hour is blocked for 10 minutes, as OpenSearch's default failure listener does it.
+- **Hardened for the edge:** request body, connection and HTTP/2 stream limits on the API and the cluster transport,
+  warnings for short tokens and for key files others can read, and a Debian 13 image pinned by digest.
 
 The full list of endpoints, and the few places where Edgewit differs from OpenSearch on purpose, is on the
 [compatibility page](https://viljami.github.io/edgewit/reference/compatibility/).

@@ -10,6 +10,7 @@ mod import;
 mod replicas;
 mod snapshots;
 mod tls;
+mod transport;
 
 use std::{
     net::{SocketAddr, TcpListener},

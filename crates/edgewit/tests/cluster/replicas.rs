@@ -79,3 +79,53 @@ async fn replicas_take_over_a_lost_node_and_catch_it_up_when_it_returns() {
         })
         .await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_replica_larger_than_one_recovery_part_gets_every_document() {
+    let cluster = Cluster::start().await;
+    let coordinator = cluster.logs(r#"{"settings":{"number_of_shards":1,"number_of_replicas":0},
+        "mappings":{"properties":{"n":{"type":"long"},"tag":{"type":"keyword"},"text":{"type":"keyword","index":false}}}}"#).await;
+    // 120 documents of 100 KB: 12 MB, more than one 8 MB part of a copy.
+    let filler = "x".repeat(100 * 1024);
+    let mut lines = Vec::new();
+    for n in 10..130 {
+        lines.push(json!({"index": {"_index": "logs", "_id": n.to_string()}}).to_string());
+        lines.push(json!({"n": n, "text": filler}).to_string());
+    }
+    let (status, bulk) = cluster
+        .call(
+            coordinator,
+            Method::POST,
+            "/_bulk?refresh=true",
+            Some(&(lines.join("\n") + "\n")),
+        )
+        .await;
+    assert_eq!(
+        (status, &bulk["errors"]),
+        (StatusCode::OK, &json!(false)),
+        "{bulk}"
+    );
+
+    let (status, set) = cluster
+        .call(
+            coordinator,
+            Method::PUT,
+            "/logs/_settings",
+            Some(r#"{"index":{"number_of_replicas":1}}"#),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{set}");
+    cluster
+        .wait(coordinator, "/_cluster/health", |health| {
+            health["status"] == "green"
+        })
+        .await;
+    let counted = cluster
+        .get(coordinator, "/logs/_count?preference=_replica")
+        .await;
+    assert_eq!(
+        (&counted["count"], &counted["_shards"]["failed"]),
+        (&json!(130), &json!(0)),
+        "{counted}"
+    );
+}

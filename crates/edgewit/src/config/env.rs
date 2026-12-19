@@ -54,6 +54,7 @@ const TOML_TYPED_KEYS: &[&str] = &[
     "writer_memory_mb",
     "limits.max_body_bytes",
     "limits.max_concurrent_streams",
+    "limits.max_connections",
     "auth.enabled",
     "security.enabled",
     "security.password_min_length",

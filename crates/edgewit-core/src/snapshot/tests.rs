@@ -145,3 +145,35 @@ fn a_name_that_leaves_the_repository_reaches_nothing() {
     }
     assert!(layout::exists(&sibling, "s1"));
 }
+
+#[test]
+fn a_symbolic_link_inside_path_repo_cannot_lead_out_of_it() {
+    let (data, repo, outside) = (
+        tempfile::tempdir().unwrap(),
+        tempfile::tempdir().unwrap(),
+        tempfile::tempdir().unwrap(),
+    );
+    std::os::unix::fs::symlink(outside.path(), repo.path().join("escape")).unwrap();
+    std::os::unix::fs::symlink(repo.path().join("nightly"), repo.path().join("inside")).unwrap();
+    let repositories = repositories(data.path(), repo.path());
+
+    for location in ["escape", "escape/deeper"] {
+        let refused = repositories.put(
+            "out",
+            &json!({"type": "fs", "settings": {"location": location}}),
+        );
+        assert_eq!(
+            refused.unwrap_err().reason,
+            format!(
+                "[out] location [{location}] doesn't match any of the locations specified by path.repo"
+            )
+        );
+    }
+    std::fs::create_dir(repo.path().join("nightly")).unwrap();
+    repositories
+        .put(
+            "in",
+            &json!({"type": "fs", "settings": {"location": "inside"}}),
+        )
+        .unwrap();
+}

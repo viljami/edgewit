@@ -111,3 +111,57 @@ async fn serve_tls_answers_https_and_offers_h2() {
         "plain HTTP is not served on a TLS listener"
     );
 }
+
+/// Sends a `GET /` on `stream` and reads the status line of the answer, or `None` when none comes within `wait`.
+async fn status_line(stream: &mut TcpStream, wait: std::time::Duration) -> Option<String> {
+    stream
+        .write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        .await
+        .unwrap();
+    let mut buffer = [0_u8; 64];
+    let read = tokio::time::timeout(wait, stream.read(&mut buffer))
+        .await
+        .ok()?
+        .unwrap();
+    let text = String::from_utf8_lossy(&buffer[..read]).into_owned();
+    text.lines().next().map(str::to_owned)
+}
+
+#[tokio::test]
+async fn a_connection_past_max_connections_waits_until_one_closes() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let app = axum::Router::new().route("/", axum::routing::get(|| async { "ok" }));
+    let connections = super::Connections {
+        max_concurrent_streams: 100,
+        max_connections: 1,
+    };
+    tokio::spawn(super::serve_limited(
+        listener,
+        app,
+        None,
+        connections,
+        std::future::pending(),
+    ));
+    let wait = std::time::Duration::from_millis(300);
+
+    let mut first = TcpStream::connect(addr).await.unwrap();
+    assert_eq!(
+        status_line(&mut first, wait).await.as_deref(),
+        Some("HTTP/1.1 200 OK")
+    );
+    let mut second = TcpStream::connect(addr).await.unwrap();
+    assert_eq!(status_line(&mut second, wait).await, None);
+
+    drop(first);
+    let mut buffer = [0_u8; 64];
+    let read = tokio::time::timeout(std::time::Duration::from_secs(5), second.read(&mut buffer))
+        .await
+        .expect("the waiting connection is served once the first closes")
+        .unwrap();
+    assert!(
+        String::from_utf8_lossy(&buffer[..read]).starts_with("HTTP/1.1 200 OK\r\n"),
+        "{}",
+        String::from_utf8_lossy(&buffer[..read])
+    );
+}

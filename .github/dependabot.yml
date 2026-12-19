@@ -8,3 +8,8 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  # Keeps the Dockerfile's base image digests current.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

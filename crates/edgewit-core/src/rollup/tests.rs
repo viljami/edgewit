@@ -108,13 +108,16 @@ fn opensearch_refusals_keep_its_messages(#[case] overrides: Value, #[case] reaso
 }
 
 #[rstest]
-#[case::month(json!({"dimensions": [{"date_histogram": {"source_field": "@timestamp", "calendar_interval": "1M"}}]}))]
-#[case::zone(json!({"dimensions": [{"date_histogram": {"source_field": "@timestamp", "fixed_interval": "1h", "timezone": "Europe/Helsinki"}}]}))]
-#[case::cron(json!({"schedule": {"cron": {"expression": "0 * * * *", "timezone": "UTC"}}}))]
-fn what_edgewit_does_not_support_is_refused_by_name(#[case] overrides: Value) {
+#[case::month(json!({"dimensions": [{"date_histogram": {"source_field": "@timestamp", "calendar_interval": "1M"}}]}), "Edgewit does not support the rollup calendar_interval [1M]; use a fixed width up to 1w")]
+#[case::zone(json!({"dimensions": [{"date_histogram": {"source_field": "@timestamp", "fixed_interval": "1h", "timezone": "Europe/Helsinki"}}]}), "Edgewit supports rollup date histograms in UTC only")]
+#[case::cron(json!({"schedule": {"cron": {"expression": "0 * * * *", "timezone": "UTC"}}}), "Edgewit supports only an interval schedule for rollup jobs, not cron")]
+fn what_edgewit_does_not_support_is_refused_by_name(
+    #[case] overrides: Value,
+    #[case] reason: &str,
+) {
     let err = parse(&overrides).unwrap_err();
     assert_eq!(err.kind, ErrorKind::IllegalArgumentException);
-    assert!(err.reason.contains("Edgewit"), "{}", err.reason);
+    assert_eq!(err.reason, reason);
 }
 
 #[rstest]

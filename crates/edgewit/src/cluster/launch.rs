@@ -94,24 +94,18 @@ pub async fn launch(
         Arc::clone(&context),
         std::time::Duration::from_secs(config.ism.job_interval_secs),
     ));
-    let transport_app = transport::router(Arc::clone(&context));
+    let transport_app = transport::router(Arc::clone(&context), config.limits.max_body_bytes);
     let transport_app = match transport_guard {
         Some(guard) => crate::auth::protect(transport_app, guard),
         None => transport_app,
     };
-    match acceptor {
-        Some(acceptor) => tokio::spawn(crate::serve_tls(
-            listener,
-            transport_app,
-            acceptor,
-            std::future::pending(),
-        )),
-        None => tokio::spawn(crate::serve(
-            listener,
-            transport_app,
-            std::future::pending(),
-        )),
-    };
+    tokio::spawn(crate::serve_limited(
+        listener,
+        transport_app,
+        acceptor,
+        crate::Connections::from(&config.limits),
+        std::future::pending(),
+    ));
     tokio::spawn(discovery::run(Arc::clone(&cluster)));
     if importing {
         tokio::spawn(super::import::run(

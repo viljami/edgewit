@@ -218,7 +218,8 @@ When auth is enabled (M7), these endpoints need a token like every other endpoin
   | `index_definitions_dir` | unset: no definition files |
   | `writer_memory_mb` (per index) | `50`; minimum `15` (tantivy's minimum) |
   | `limits.max_body_bytes` | `104857600` (100 MB, OpenSearch's `http.max_content_length` default) |
-  | `limits.max_concurrent_streams` | `100` |
+  | `limits.max_concurrent_streams` | `100` (HTTP/2 requests in flight per connection) |
+  | `limits.max_connections` | `1024` (open connections per listener; more wait in the backlog) |
   | `log.level` | `info`; one of `error`, `warn`, `info`, `debug`, `trace` |
   | `auth.enabled` | `false` |
   | `auth.token_file` | unset |

@@ -26,14 +26,18 @@ openssl rand -hex 32 > /run/secrets/edgewit-token
 chmod 600 /run/secrets/edgewit-token
 ```
 
-Or with the image:
+Or with the image, the token mounted as a file (a Docker or Kubernetes secret works the same way):
 
 ```sh
 docker run -d -p 9200:9200 -v edgewit-data:/data \
+  -v "$PWD/edgewit-token:/run/secrets/edgewit-token:ro" \
   -e EDGEWIT_AUTH__ENABLED=true \
-  -e EDGEWIT_AUTH_TOKEN="$(cat edgewit-token)" \
+  -e EDGEWIT_AUTH__TOKEN_FILE=/run/secrets/edgewit-token \
   ghcr.io/viljami/edgewit:latest
 ```
+
+`EDGEWIT_AUTH_TOKEN` also works, but a variable shows in `docker inspect` and in `/proc/<pid>/environ`, so prefer the
+file.
 
 Surrounding whitespace, such as the final newline of a file, is dropped. Edgewit will not start when auth is on and
 the token is missing, empty or unreadable.
@@ -56,9 +60,18 @@ OpenSearch's security plugin accepts. Tokens are compared in constant time.
 
 A missing or wrong token gets a `401` with `WWW-Authenticate` challenges for Basic and Bearer.
 
+## Failed logins
+
+A wrong token is logged at `warn` with the client's address, never the token. A client address that sends a wrong
+token 10 times within an hour is blocked for 10 minutes: every request from it gets a `401`, even with the right
+token. These are the defaults of OpenSearch's `ip` auth failure listener. Requests without any credentials do not
+count, so a client that only finds out that auth is on is never blocked. The same limits apply to
+[users and roles](../users-and-roles/).
+
 <Aside type="caution" title="Use TLS for traffic that leaves the host">
-Edgewit does not terminate TLS. Basic and Bearer tokens travel in clear text over plain HTTP, so put a reverse proxy
-(Caddy, nginx, Traefik) with TLS in front of Edgewit for anything that crosses a network you do not trust.
+Basic and Bearer tokens travel in clear text over plain HTTP. Turn on HTTPS with `tls.cert_file` and `tls.key_file`
+(see [Configuration](../configuration/)), or put a reverse proxy (Caddy, nginx, Traefik) with TLS in front of Edgewit,
+for anything that crosses a network you do not trust.
 </Aside>
 
 ## The startup warning
@@ -70,3 +83,9 @@ WARN edgewit: auth is disabled and 0.0.0.0:9200 is not a loopback address: anyon
 ```
 
 Bind to `127.0.0.1:9200`, or turn auth on, to make it go away.
+
+Two more warnings point at a token that is easy to steal or guess:
+
+- A token shorter than 32 bytes. Generate one with `openssl rand -hex 32`.
+- A token file, or a TLS private key, that other users can read, or that anyone but its owner can change. Make it
+  `chmod 600`, or give the Docker or Kubernetes secret `mode: 0400`.

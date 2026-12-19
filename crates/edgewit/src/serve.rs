@@ -2,9 +2,12 @@
 //! bounded graceful drain (spec §2 C8).
 //!
 //! `axum::serve` gives hyper no timer, so hyper's 30 s header-read timeout never runs and a client that never
-//! finishes its headers holds a connection forever. This loop is `axum::serve` with a `TokioTimer`.
+//! finishes its headers holds a connection forever. This loop is `axum::serve` with a `TokioTimer`, which also
+//! closes an HTTP/1 keep-alive connection that sends no new request within that timeout. HTTP/2 connections get
+//! `limits.max_concurrent_streams` and keep-alive pings, so a peer that stops answering is dropped; and at most
+//! `limits.max_connections` connections are open at once, further clients waiting in the listen backlog.
 
-use std::{future::Future, net::SocketAddr, time::Duration};
+use std::{future::Future, net::SocketAddr, sync::Arc, time::Duration};
 
 use axum::{Router, extract::ConnectInfo, http::Request};
 use hyper_util::{
@@ -15,6 +18,7 @@ use hyper_util::{
 use tokio::{
     io::{AsyncRead, AsyncWrite},
     net::{TcpListener, TcpStream},
+    sync::{OwnedSemaphorePermit, Semaphore},
 };
 use tokio_rustls::TlsAcceptor;
 use tower::ServiceExt;
@@ -29,6 +33,35 @@ const DRAIN_LIMIT: Duration = Duration::from_secs(5);
 /// How long a client may take to finish the TLS handshake; one that stalls holds nothing longer.
 const HANDSHAKE_LIMIT: Duration = Duration::from_secs(10);
 
+/// How often an HTTP/2 connection is pinged, and how long the answer may take before the connection is closed.
+const PING_INTERVAL: Duration = Duration::from_secs(30);
+const PING_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// The limits on the connections a listener serves (`limits.*`).
+#[derive(Debug, Clone, Copy)]
+pub struct Connections {
+    /// `limits.max_concurrent_streams`: the requests one HTTP/2 connection may have in flight.
+    pub max_concurrent_streams: u32,
+    /// `limits.max_connections`: the connections open at once.
+    pub max_connections: usize,
+}
+
+impl Default for Connections {
+    fn default() -> Self {
+        let limits = crate::config::Limits::default();
+        Self::from(&limits)
+    }
+}
+
+impl From<&crate::config::Limits> for Connections {
+    fn from(limits: &crate::config::Limits) -> Self {
+        Self {
+            max_concurrent_streams: limits.max_concurrent_streams,
+            max_connections: usize::try_from(limits.max_connections).unwrap_or(usize::MAX),
+        }
+    }
+}
+
 /// Serves `app` on every connection `listener` accepts until `shutdown` resolves, then stops accepting and returns
 /// once every open connection has closed gracefully, or after [`DRAIN_LIMIT`].
 pub async fn serve(
@@ -36,7 +69,18 @@ pub async fn serve(
     app: Router,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) {
-    serve_with(listener, app, None, shutdown).await;
+    serve_with(listener, app, None, Connections::default(), shutdown).await;
+}
+
+/// [`serve`] or [`serve_tls`] (when `tls` is set) with `connections` as the limits.
+pub async fn serve_limited(
+    listener: TcpListener,
+    app: Router,
+    tls: Option<TlsAcceptor>,
+    connections: Connections,
+    shutdown: impl Future<Output = ()> + Send + 'static,
+) {
+    serve_with(listener, app, tls, connections, shutdown).await;
 }
 
 /// [`serve`] over TLS: every connection first completes a handshake with `acceptor`; one that fails or takes longer
@@ -47,23 +91,41 @@ pub async fn serve_tls(
     acceptor: TlsAcceptor,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) {
-    serve_with(listener, app, Some(acceptor), shutdown).await;
+    serve_with(
+        listener,
+        app,
+        Some(acceptor),
+        Connections::default(),
+        shutdown,
+    )
+    .await;
 }
 
 async fn serve_with(
     listener: TcpListener,
     app: Router,
     tls: Option<TlsAcceptor>,
+    connections: Connections,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) {
     let graceful = GracefulShutdown::new();
+    let open = Arc::new(Semaphore::new(connections.max_connections.max(1)));
     tokio::pin!(shutdown);
     loop {
+        // A connection is accepted only with a free slot; until then new clients wait in the backlog.
+        let permit = tokio::select! {
+            () = &mut shutdown => break,
+            permit = Arc::clone(&open).acquire_owned() => match permit {
+                Ok(permit) => permit,
+                Err(_) => break,
+            },
+        };
         tokio::select! {
             () = &mut shutdown => break,
             accepted = listener.accept() => match accepted {
                 Ok((stream, peer)) => {
-                    spawn_connection(stream, peer, tls.clone(), app.clone(), &graceful);
+                    let serving = Serving { tls: tls.clone(), app: app.clone(), connections, permit };
+                    spawn_connection(stream, peer, serving, &graceful);
                 }
                 Err(_) => tokio::time::sleep(ACCEPT_BACKOFF).await,
             },
@@ -75,24 +137,40 @@ async fn serve_with(
         .ok();
 }
 
+/// What one accepted connection is served with; its slot is given back when the connection ends.
+struct Serving {
+    tls: Option<TlsAcceptor>,
+    app: Router,
+    connections: Connections,
+    permit: OwnedSemaphorePermit,
+}
+
 fn spawn_connection(
     stream: TcpStream,
     peer: SocketAddr,
-    tls: Option<TlsAcceptor>,
-    app: Router,
+    serving: Serving,
     graceful: &GracefulShutdown,
 ) {
     let watcher = graceful.watcher();
     tokio::spawn(async move {
-        let Some(acceptor) = tls else {
-            connection(stream, peer, app, watcher).await;
-            return;
-        };
-        // A failed or stalled handshake concerns only that client.
-        if let Ok(Ok(stream)) = tokio::time::timeout(HANDSHAKE_LIMIT, acceptor.accept(stream)).await
-        {
-            connection(stream, peer, app, watcher).await;
+        let Serving {
+            tls,
+            app,
+            connections,
+            permit,
+        } = serving;
+        match tls {
+            None => connection(stream, peer, app, connections, watcher).await,
+            // A failed or stalled handshake concerns only that client.
+            Some(acceptor) => {
+                if let Ok(Ok(stream)) =
+                    tokio::time::timeout(HANDSHAKE_LIMIT, acceptor.accept(stream)).await
+                {
+                    connection(stream, peer, app, connections, watcher).await;
+                }
+            }
         }
+        drop(permit);
     });
 }
 
@@ -102,6 +180,7 @@ async fn connection(
     io: impl AsyncRead + AsyncWrite + Unpin + Send + 'static,
     peer: SocketAddr,
     app: Router,
+    connections: Connections,
     watcher: hyper_util::server::graceful::Watcher,
 ) {
     let app = app.map_request(move |mut request: Request<_>| {
@@ -111,6 +190,12 @@ async fn connection(
     let service = TowerToHyperService::new(app);
     let mut builder = Builder::new(TokioExecutor::new());
     builder.http1().timer(TokioTimer::new());
+    builder
+        .http2()
+        .timer(TokioTimer::new())
+        .max_concurrent_streams(connections.max_concurrent_streams)
+        .keep_alive_interval(PING_INTERVAL)
+        .keep_alive_timeout(PING_TIMEOUT);
     let connection = builder.serve_connection(TokioIo::new(io), service);
     // A failed connection (client reset, header-read timeout) concerns only that client.
     watcher.watch(connection).await.ok();

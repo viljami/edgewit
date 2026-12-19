@@ -272,7 +272,11 @@ fn validate(query: &[(String, String)]) -> Result<Option<Status>, OpenSearchErro
     let wanted = match params::last(query, "wait_for_status") {
         None => None,
         Some(text) => Some(Status::parse(text).ok_or_else(|| {
-            OpenSearchError::illegal_argument(format!("unknown cluster health status [{text}]"))
+            // OpenSearch reports Java's failed enum lookup of the value in upper case.
+            OpenSearchError::illegal_argument(format!(
+                "No enum constant org.opensearch.cluster.health.ClusterHealthStatus.{}",
+                text.to_uppercase()
+            ))
         })?),
     };
     params::time_value(query, "timeout")?;

@@ -1,7 +1,8 @@
 //! `GET` and `PUT /_cluster/settings`: OpenSearch's cluster settings API (ADR 0019). Edgewit accepts the cluster
 //! settings that tools and operators commonly set, validates their values as OpenSearch does, and keeps them:
-//! persistent ones in `<data_dir>/cluster_settings.json`, transient ones until the server stops. On one node they
-//! change nothing yet; they are kept so that scripts written for OpenSearch run unchanged.
+//! persistent ones in `<data_dir>/cluster_settings.json`, transient ones until the server stops. `search.max_buckets`
+//! limits the buckets an aggregation fills in; the others change nothing yet, and are kept so that scripts written for
+//! OpenSearch run unchanged.
 //! <https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-settings/>
 
 use std::{
@@ -103,6 +104,28 @@ struct Values {
     transient: Map<String, Value>,
 }
 
+impl Values {
+    /// A setting's value: the transient one over the persistent one.
+    fn get(&self, name: &str) -> Option<&Value> {
+        self.transient
+            .get(name)
+            .or_else(|| self.persistent.get(name))
+    }
+
+    /// Makes the settings that change what the node does take effect: `search.max_buckets`, the most buckets an
+    /// aggregation may fill in. The others are kept only.
+    fn take_effect(&self) {
+        let max_buckets = self
+            .get("search.max_buckets")
+            .and_then(|value| match value {
+                Value::String(text) => text.parse::<usize>().ok(),
+                other => other.as_u64().and_then(|n| usize::try_from(n).ok()),
+            })
+            .unwrap_or(edgewit_core::aggs::render::fill::MAX_BUCKETS);
+        edgewit_core::aggs::set_max_buckets(max_buckets);
+    }
+}
+
 /// The node's cluster settings, and where the persistent ones are kept.
 #[derive(Debug, Default)]
 pub struct Store {
@@ -122,12 +145,14 @@ impl Store {
             Err(err) if err.kind() == io::ErrorKind::NotFound => Map::new(),
             Err(err) => return Err(err),
         };
+        let values = Values {
+            persistent,
+            transient: Map::new(),
+        };
+        values.take_effect();
         Ok(Self {
             dir: Some(dir.to_owned()),
-            values: Mutex::new(Values {
-                persistent,
-                transient: Map::new(),
-            }),
+            values: Mutex::new(values),
         })
     }
 
@@ -142,10 +167,9 @@ impl Store {
             return Ok(());
         };
         let persistent = Self::load(dir)?.values().persistent;
-        self.values
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .persistent = persistent;
+        let mut values = self.values.lock().unwrap_or_else(PoisonError::into_inner);
+        values.persistent = persistent;
+        values.take_effect();
         Ok(())
     }
 
@@ -249,6 +273,7 @@ pub async fn put(
                 ))
             })?;
     }
+    next.take_effect();
     *values = next;
     drop(values);
     let set = |changes: &Map<String, Value>| {
@@ -298,31 +323,32 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
 
 /// Refuses a value its setting does not take, with OpenSearch's wording.
 fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearchError> {
-    let ok = match kind {
-        Kind::Bool => matches!(text, "true" | "false"),
-        Kind::Int(min) => {
-            let Ok(number) = text.parse::<i64>() else {
-                return Err(OpenSearchError::illegal_argument(format!(
-                    "Failed to parse value [{text}] for setting [{name}]"
-                )));
-            };
-            if number < min {
-                return Err(OpenSearchError::illegal_argument(format!(
-                    "Failed to parse value [{text}] for setting [{name}] must be >= {min}"
-                )));
-            }
-            true
+    let refused = |reason: String| Err(OpenSearchError::illegal_argument(reason));
+    match kind {
+        Kind::Bool if !matches!(text, "true" | "false") => refused(format!(
+            "Failed to parse value [{text}] as only [true] or [false] are allowed."
+        )),
+        Kind::Int(min) => match text.parse::<i64>() {
+            Err(_) => refused(format!(
+                "Failed to parse value [{text}] for setting [{name}]"
+            )),
+            Ok(number) if number < min => refused(format!(
+                "Failed to parse value [{text}] for setting [{name}] must be >= {min}"
+            )),
+            Ok(_) => Ok(()),
+        },
+        // OpenSearch names the setting without `cluster.routing.` and the value in upper case.
+        Kind::OneOf(words) if !words.contains(&text.to_ascii_lowercase().as_str()) => {
+            refused(format!(
+                "Illegal {} value [{}]",
+                name.trim_start_matches("cluster.routing."),
+                text.to_ascii_uppercase()
+            ))
         }
-        Kind::OneOf(words) => words.contains(&text.to_ascii_lowercase().as_str()),
-        Kind::Time => params::duration(text).is_some() || text == "-1",
-        Kind::Text => true,
-    };
-    if ok {
-        Ok(())
-    } else {
-        Err(OpenSearchError::illegal_argument(format!(
-            "illegal value [{text}] for setting [{name}]"
-        )))
+        Kind::Time if params::duration(text).is_none() && text != "-1" => refused(format!(
+            "failed to parse setting [{name}] with value [{text}] as a time value: unit is missing or unrecognized"
+        )),
+        _ => Ok(()),
     }
 }
 

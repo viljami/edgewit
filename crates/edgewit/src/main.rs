@@ -37,21 +37,14 @@ async fn main() -> ExitCode {
         }
     };
     edgewit::logging::init(config.log.level);
-    let env_token = std::env::var(edgewit::auth::TOKEN_ENV).ok();
-    let guard = match edgewit::auth::Guard::load(&config.auth, env_token) {
-        Ok(guard) => guard,
-        Err(err) => {
-            eprintln!("edgewit: {err}");
-            return ExitCode::FAILURE;
-        }
-    };
-    let tls = match tls_and_warnings(&config) {
-        Ok(tls) => tls,
-        Err(err) => {
-            eprintln!("edgewit: {err}");
-            return ExitCode::FAILURE;
-        }
-    };
+    let (guard, tls) =
+        match load_guard(&config).and_then(|guard| Ok((guard, tls_and_warnings(&config)?))) {
+            Ok(loaded) => loaded,
+            Err(err) => {
+                eprintln!("edgewit: {err}");
+                return ExitCode::FAILURE;
+            }
+        };
     // Before bind, so a server that cannot persist metadata never accepts a request (ADR 0005).
     let catalog = match Catalog::open(&config.data_dir) {
         Ok(catalog) => Arc::new(catalog),
@@ -105,12 +98,14 @@ async fn main() -> ExitCode {
     tracing::info!("listening on {}{https}", config.bind);
     spawn_background(&engine, &config, clustered);
     let app = edgewit::limits::limit_body(app, config.limits.max_body_bytes);
-    match tls {
-        Some(acceptor) => {
-            edgewit::serve_tls(listener, app, acceptor, edgewit::shutdown::signal()).await;
-        }
-        None => edgewit::serve(listener, app, edgewit::shutdown::signal()).await,
-    }
+    edgewit::serve_limited(
+        listener,
+        app,
+        tls,
+        edgewit::Connections::from(&config.limits),
+        edgewit::shutdown::signal(),
+    )
+    .await;
     // Spec §3 D7: commit everything, so the next start replays nothing.
     match tokio::task::spawn_blocking(move || engine.commit_all()).await {
         Ok(Ok(())) => ExitCode::SUCCESS,
@@ -120,6 +115,19 @@ async fn main() -> ExitCode {
         }
         Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
     }
+}
+
+/// The token guard when `auth.enabled` is on, after warning about a short token.
+fn load_guard(config: &edgewit::config::Config) -> Result<Option<edgewit::auth::Guard>, String> {
+    let env_token = std::env::var(edgewit::auth::TOKEN_ENV).ok();
+    let guard = edgewit::auth::Guard::load(&config.auth, env_token)?;
+    if let Some(warning) = guard
+        .as_ref()
+        .and_then(edgewit::auth::Guard::weak_token_warning)
+    {
+        tracing::warn!("{warning}");
+    }
+    Ok(guard)
 }
 
 /// Allows `path.repo` and starts recovery and the schedulers. In a cluster the manager runs rollups and ISM
@@ -177,7 +185,18 @@ fn tls_and_warnings(
     } else {
         edgewit::auth::startup_warnings(&config.auth, config.bind, tls.is_some())
     };
-    for warning in warnings {
+    let secret_files = [
+        (config.auth.token_file.as_deref(), "auth.token_file"),
+        (config.tls.key_file.as_deref(), "tls.key_file"),
+        (
+            config.transport.tls.key_file.as_deref(),
+            "transport.tls.key_file",
+        ),
+    ];
+    let exposed = secret_files.into_iter().filter_map(|(path, key)| {
+        path.and_then(|path| edgewit::secret_file::exposure_warning(path, key))
+    });
+    for warning in warnings.into_iter().chain(exposed) {
         tracing::warn!("{warning}");
     }
     Ok(tls)

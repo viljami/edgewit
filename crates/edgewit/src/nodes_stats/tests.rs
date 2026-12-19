@@ -4,13 +4,20 @@ use super::{selected_index_metrics, selected_metrics};
 
 const PATH: &str = "/_nodes/stats/x";
 
-fn reason(error: &edgewit_core::error::IndexError) -> String {
-    format!("{error:?}")
+/// The kind and reason of `error`, which must be OpenSearch's `illegal_argument_exception` naming the request path.
+fn assert_refused(error: &edgewit_core::error::IndexError, expected: &str) {
+    assert_eq!(
+        (error.kind, error.reason.as_str()),
+        (
+            edgewit_core::error::ErrorKind::IllegalArgumentException,
+            format!("request [{PATH}] {expected}").as_str()
+        )
+    );
 }
 
 #[test]
 fn no_list_or_all_selects_every_metric() {
-    assert!(selected_metrics(PATH, None, None).unwrap().contains(&"fs"));
+    assert_eq!(selected_metrics(PATH, None, None).unwrap(), super::METRICS);
     assert_eq!(
         selected_metrics(PATH, Some("_all"), None).unwrap(),
         selected_metrics(PATH, None, None).unwrap()
@@ -53,8 +60,7 @@ fn metric_errors_are_opensearchs(
     #[case] expected: &str,
 ) {
     let error = selected_metrics(PATH, metrics, index_metrics).unwrap_err();
-    assert!(reason(&error).contains(expected), "{error:?}");
-    assert!(reason(&error).contains(PATH), "{error:?}");
+    assert_refused(&error, expected);
 }
 
 #[test]
@@ -75,5 +81,5 @@ fn index_metrics_are_those_edgewit_reports_of_the_named() {
 #[case::unknowns_sorted("foo,bar", "contains unrecognized index metrics: [bar], [foo]")]
 fn index_metric_errors_are_opensearchs(#[case] list: &str, #[case] expected: &str) {
     let error = selected_index_metrics(PATH, Some(list)).unwrap_err();
-    assert!(reason(&error).contains(expected), "{error:?}");
+    assert_refused(&error, expected);
 }

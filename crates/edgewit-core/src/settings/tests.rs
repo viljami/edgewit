@@ -98,7 +98,11 @@ fn retention_without_the_date_field_is_refused(#[case] properties: serde_json::V
         .check_mappings(&mappings(&properties))
         .unwrap_err();
     assert_eq!(err.kind, crate::error::ErrorKind::IllegalArgumentException);
-    assert!(err.reason.contains("[@timestamp]"), "{}", err.reason);
+    assert_eq!(
+        err.reason,
+        "[index.data.retention] needs the timestamp field [@timestamp] (set by [index.timestamp_field]) mapped as a \
+         date field"
+    );
 }
 
 fn update(body: &str) -> Result<super::Update, crate::error::IndexError> {
@@ -223,7 +227,11 @@ fn update_to_retention_needs_the_index_timestamp_field() {
         )
         .unwrap_err();
     assert_eq!(err.kind, crate::error::ErrorKind::IllegalArgumentException);
-    assert!(err.reason.contains("[@timestamp]"), "{}", err.reason);
+    assert_eq!(
+        err.reason,
+        "[index.data.retention] needs the timestamp field [@timestamp] (set by [index.timestamp_field]) mapped as a \
+         date field"
+    );
 }
 
 #[rstest::rstest]

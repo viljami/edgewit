@@ -26,8 +26,6 @@ use super::{Cluster, route::Context};
 
 /// The transport path of a primary's writes.
 pub const REPLICATE: &str = "/_cluster_internal/replicate";
-/// The transport path of a whole copy of a shard.
-pub const RECOVER: &str = "/_cluster_internal/recover";
 /// The transport path of a primary's forced refresh, for its replicas.
 pub const REFRESH: &str = "/_cluster_internal/refresh";
 /// The transport path a node asks the cluster manager to record a replica's state on.
@@ -37,8 +35,6 @@ pub const PROPOSE: &str = "/_cluster_internal/propose";
 const WRITE_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long a replica may take to refresh.
 const REFRESH_TIMEOUT: Duration = Duration::from_secs(30);
-/// How long a replica may take to take a whole copy.
-const RECOVER_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// A primary's records for one shard.
 #[derive(Debug, Serialize, Deserialize)]
@@ -199,7 +195,7 @@ fn mark_stale(
     }
 }
 
-fn not_primary(uuid: &str, shard: u32) -> IndexError {
+pub(super) fn not_primary(uuid: &str, shard: u32) -> IndexError {
     IndexError {
         reason: format!("[{uuid}][{shard}] this node no longer holds the primary"),
         ..IndexError::shard_unavailable(uuid, shard)
@@ -213,7 +209,7 @@ pub(super) fn block_on<F: std::future::Future>(future: F) -> F::Output {
 }
 
 /// Whether `message` comes from the current primary of its shard, and this node holds a replica of it.
-async fn check(cluster: &Cluster, message: &Records) -> Result<(), Response> {
+pub(super) async fn check(cluster: &Cluster, message: &Records) -> Result<(), Response> {
     if !cluster.wait_synced(message.state_version).await {
         return Err((StatusCode::SERVICE_UNAVAILABLE, "behind the cluster state").into_response());
     }
@@ -272,27 +268,6 @@ pub async fn refresh(
     }
 }
 
-/// The transport endpoint of a whole copy: replaces this node's replica with it.
-pub async fn recover(
-    State(context): State<Arc<Context>>,
-    Json(message): Json<Records>,
-) -> Response {
-    if let Err(response) = check(&context.cluster, &message).await {
-        return response;
-    }
-    let engine = Arc::clone(&context.engine);
-    let next = message.next_seq_no.unwrap_or_default();
-    let restored = tokio::task::spawn_blocking(move || {
-        engine.restore_replica(&message.uuid, message.shard, &message.records, next)
-    })
-    .await;
-    match restored {
-        Ok(Ok(())) => Json(next).into_response(),
-        Ok(Err(err)) => (StatusCode::SERVICE_UNAVAILABLE, err.reason).into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
 /// The transport endpoint on the cluster manager: records a replica in sync or stale, or removes a node.
 pub async fn propose(
     State(context): State<Arc<Context>>,
@@ -345,7 +320,9 @@ pub async fn run(cluster: Arc<Cluster>, engine: Arc<Engine>) {
                     Arc::clone(&running),
                 );
                 tokio::task::spawn_blocking(move || {
-                    if let Err(err) = copy_to(&cluster, &engine, &key.0, key.1, &key.2) {
+                    if let Err(err) =
+                        super::recovery::copy_to(&cluster, &engine, &key.0, key.1, &key.2)
+                    {
                         tracing::info!(
                             "copying [{}][{}] to [{}]: {}",
                             key.0,
@@ -365,63 +342,4 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
-/// Copies this node's primary of shard `shard` of `uuid` to the replica on `node` and reports it in sync, while no
-/// write reaches the shard.
-fn copy_to(
-    cluster: &Arc<Cluster>,
-    engine: &Engine,
-    uuid: &str,
-    shard: u32,
-    node: &str,
-) -> Result<(), IndexError> {
-    let failed = |reason: String| IndexError {
-        reason,
-        ..IndexError::shard_unavailable(uuid, shard)
-    };
-    engine.with_snapshot(uuid, shard, |records, next_seq_no| {
-        let state = cluster.state();
-        let copies = state
-            .copies(uuid, shard)
-            .ok_or_else(|| not_primary(uuid, shard))?;
-        let member = state
-            .members
-            .get(node)
-            .ok_or_else(|| failed(format!("no node [{node}]")))?;
-        if copies.primary.as_deref() != Some(cluster.local.id.as_str())
-            || !copies.replicas.iter().any(|n| n == node)
-        {
-            return Err(not_primary(uuid, shard));
-        }
-        let message = Records {
-            uuid: uuid.to_owned(),
-            shard,
-            term: copies.term,
-            primary: cluster.local.id.clone(),
-            state_version: cluster.synced(),
-            records: records.to_vec(),
-            next_seq_no: Some(next_seq_no),
-        };
-        block_on(cluster.client.post_json::<_, u64>(
-            &member.transport,
-            RECOVER,
-            &message,
-            RECOVER_TIMEOUT,
-        ))
-        .map_err(|err| failed(err.message))?;
-        let command = Command::InSync(CopyOf {
-            uuid: uuid.to_owned(),
-            shard,
-            node: node.to_owned(),
-            term: copies.term,
-        });
-        let version = block_on(cluster.propose_anywhere(command)).map_err(failed)?;
-        // Writes wait until this node holds the state with the replica in sync, so none skips it.
-        if block_on(cluster.wait_synced(version)) {
-            Ok(())
-        } else {
-            Err(failed("the cluster state did not arrive".to_owned()))
-        }
-    })
 }

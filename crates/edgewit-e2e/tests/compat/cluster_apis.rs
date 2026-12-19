@@ -152,3 +152,41 @@ async fn waiting_for_green_times_out_while_a_replica_is_unassigned() {
         "{health}"
     );
 }
+
+/// A value a setting does not take is refused with OpenSearch's wording, which differs by the kind of setting.
+#[rstest::rstest]
+#[case::boolean(
+    r#"{"persistent":{"action.destructive_requires_name":"yes"}}"#,
+    "Failed to parse value [yes] as only [true] or [false] are allowed."
+)]
+#[case::below_minimum(
+    r#"{"persistent":{"cluster.max_shards_per_node":0}}"#,
+    "Failed to parse value [0] for setting [cluster.max_shards_per_node] must be >= 1"
+)]
+#[case::not_a_number(
+    r#"{"persistent":{"search.max_buckets":"many"}}"#,
+    "Failed to parse value [many] for setting [search.max_buckets]"
+)]
+#[case::allocation(
+    r#"{"persistent":{"cluster.routing.allocation.enable":"some"}}"#,
+    "Illegal allocation.enable value [SOME]"
+)]
+#[case::rebalance(
+    r#"{"persistent":{"cluster.routing.rebalance.enable":"x"}}"#,
+    "Illegal rebalance.enable value [X]"
+)]
+#[case::time(
+    r#"{"persistent":{"search.default_search_timeout":"zz"}}"#,
+    "failed to parse setting [search.default_search_timeout] with value [zz] as a time value: unit is missing or unrecognized"
+)]
+#[tokio::test]
+async fn a_value_a_setting_does_not_take_is_refused(#[case] body: &str, #[case] reason: &str) {
+    assert_eq!(
+        refused("PUT", "/_cluster/settings", Some(body)).await,
+        (
+            400,
+            "illegal_argument_exception".to_owned(),
+            reason.to_owned()
+        )
+    );
+}

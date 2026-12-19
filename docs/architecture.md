@@ -288,3 +288,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0029](adr/0029-allocator.md) mimalloc as the global allocator
 - [0030](adr/0030-sidecar-ingestion.md) Sidecar ingestion: a `_bulk` contract and sidecars for NATS JetStream and Apache Iggy
 - [0032](adr/0032-security.md) Users, roles and permissions as OpenSearch's security plugin has them
+- [0033](adr/0033-hardening-after-the-audit.md) Hardening after the 2.8.1 security audit

@@ -16,7 +16,7 @@ pub mod store;
 #[cfg(test)]
 mod tests;
 
-use std::{collections::BTreeSet, net::SocketAddr, sync::Arc};
+use std::{collections::BTreeSet, net::SocketAddr, sync::Arc, time::Instant};
 
 use axum::{
     Router,
@@ -30,6 +30,7 @@ use edgewit_core::engine::Engine;
 use edgewit_security::{
     Security, Subject,
     action::{Access, Required, classify},
+    lockout::Lockout,
     user::User,
 };
 use tokio::sync::Semaphore;
@@ -55,6 +56,8 @@ pub struct Layer {
     /// `security.restapi_roles_enabled`.
     pub restapi_roles: Vec<String>,
     checks: Semaphore,
+    /// Failed logins per client address.
+    lockout: Lockout,
     /// Changes through the REST API run one at a time.
     writes: tokio::sync::Mutex<()>,
 }
@@ -73,6 +76,7 @@ impl Layer {
             store,
             restapi_roles: settings.restapi_roles_enabled.clone(),
             checks: Semaphore::new(CONCURRENT_CHECKS),
+            lockout: Lockout::default(),
             writes: tokio::sync::Mutex::new(()),
         }
     }
@@ -154,10 +158,12 @@ async fn require(State(layer): State<Arc<Layer>>, request: Request, next: Next) 
         .extensions()
         .get::<ConnectInfo<SocketAddr>>()
         .map(|info| info.0);
-    let Some(subject) = layer
-        .authenticate(request.headers(), peer.map(|peer| peer.ip()))
-        .await
-    else {
+    let client = peer.map(|peer| peer.ip());
+    // A blocked client's password is not even checked, so it cannot keep the bcrypt checks busy either.
+    if client.is_some_and(|client| layer.lockout.is_blocked(client, Instant::now())) {
+        return unauthorized();
+    }
+    let Some(subject) = layer.authenticate(request.headers(), client).await else {
         // A wrong password, an unknown user or a malformed header; never the password itself. The name is the
         // client's text, so it is logged escaped.
         let name = request
@@ -170,6 +176,9 @@ async fn require(State(layer): State<Arc<Layer>>, request: Request, next: Next) 
                 tracing::warn!("failed login for user {name:?} from {peer}");
             } else {
                 tracing::warn!("failed login with a malformed Authorization header from {peer}");
+            }
+            if let Some(client) = client {
+                crate::auth::count_failure(&layer.lockout, client);
             }
         }
         return unauthorized();

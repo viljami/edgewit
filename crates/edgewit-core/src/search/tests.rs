@@ -174,15 +174,15 @@ fn only_refreshed_documents_are_found(items: Items) {
 }
 
 #[rstest]
-#[case::window(json!({"from": 9999, "size": 2}), "Result window is too large")]
-#[case::unmapped_sort(json!({"sort": [{"nope": "asc"}]}), "No mapping found for [nope]")]
+#[case::window(json!({"from": 9999, "size": 2}), "Result window is too large, from + size must be less than or equal to: [10000] but was [10001]. See the scroll api for a more efficient way to request large data sets. This limit can be set by changing the [index.max_result_window] index level setting.")]
+#[case::unmapped_sort(json!({"sort": [{"nope": "asc"}]}), "No mapping found for [nope] in order to sort on")]
 #[case::after_without_sort(json!({"search_after": [1]}), "Sort must contain at least one field.")]
-#[case::bad_number(json!({"query": {"term": {"n": "abc"}}}), "For input string: \"abc\"")]
+#[case::bad_number(json!({"query": {"term": {"n": "abc"}}}), "failed to create query: For input string: \"abc\"")]
 fn shard_failures_are_wrapped(items: Items, #[case] body: Value, #[case] reason: &str) {
     let error = items.search(&body).unwrap_err();
     assert_eq!(error.kind, ErrorKind::SearchPhaseExecutionException);
     let cause = error.detail.unwrap().cause.unwrap();
-    assert!(cause.reason.contains(reason), "{}", cause.reason);
+    assert_eq!(cause.reason, reason);
 }
 
 #[rstest]

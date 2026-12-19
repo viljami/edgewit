@@ -19,6 +19,7 @@ const KEYS: &[&str] = &[
     "writer_memory_mb",
     "limits.max_body_bytes",
     "limits.max_concurrent_streams",
+    "limits.max_connections",
     "log.level",
     "auth.enabled",
     "auth.token_file",
@@ -134,6 +135,7 @@ impl Default for Retention {
 pub struct Limits {
     pub max_body_bytes: u64,
     pub max_concurrent_streams: u32,
+    pub max_connections: u32,
 }
 
 impl Default for Limits {
@@ -141,6 +143,7 @@ impl Default for Limits {
         Self {
             max_body_bytes: 104_857_600,
             max_concurrent_streams: 100,
+            max_connections: 1024,
         }
     }
 }
