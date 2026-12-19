@@ -1,18 +1,21 @@
 //! `GET` and `POST /_field_caps` and `/{index}/_field_caps`: each field's type, and whether it is searchable and
-//! aggregatable, across indices (spec §4, M11). Grafana's OpenSearch data source checks its connection with it.
+//! aggregatable, across indices (spec §4, M11). Grafana's OpenSearch data source checks its connection with it. Fields
+//! that the user's field-level security hides are left out.
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/field-caps/>
 
 use std::sync::Arc;
 
 use axum::{
+    Extension,
     body::Bytes,
     extract::{Path, Query, State},
     http::{Method, Uri},
     response::Response,
 };
 use edgewit_core::{
-    catalog::Catalog,
+    catalog::{Catalog, IndexMeta},
     error::{ErrorKind, IndexError},
+    restrict,
 };
 use serde_json::Value;
 
@@ -20,6 +23,7 @@ use crate::{
     error::OpenSearchError,
     indices::{blocking, reject_path},
     params, render,
+    security::{Caller, restrictions::Reader},
 };
 
 const PARAMS: &[&str] = &[
@@ -43,11 +47,13 @@ const PARAMS: &[&str] = &[
 )]
 pub async fn get_all(
     State(catalog): State<Arc<Catalog>>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    field_caps(catalog, "*".to_owned(), &uri, &query, &body).await
+    let reader = Reader::new(caller.as_deref());
+    field_caps(catalog, reader, "*".to_owned(), &uri, &query, &body).await
 }
 
 /// Handles `POST /_field_caps`, as `GET`.
@@ -63,11 +69,13 @@ pub async fn get_all(
 )]
 pub async fn post_all(
     State(catalog): State<Arc<Catalog>>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    field_caps(catalog, "*".to_owned(), &uri, &query, &body).await
+    let reader = Reader::new(caller.as_deref());
+    field_caps(catalog, reader, "*".to_owned(), &uri, &query, &body).await
 }
 
 /// Handles `GET /{index}/_field_caps`: the fields whose full dotted names match `fields`, in the resolved indices.
@@ -89,13 +97,15 @@ pub async fn post_all(
 )]
 pub async fn get(
     State(catalog): State<Arc<Catalog>>,
+    caller: Option<Extension<Caller>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     reject_path(&Method::GET, uri.path(), &index)?;
-    field_caps(catalog, index, &uri, &query, &body).await
+    let reader = Reader::new(caller.as_deref());
+    field_caps(catalog, reader, index, &uri, &query, &body).await
 }
 
 /// Handles `POST /{index}/_field_caps`, as `GET`.
@@ -114,17 +124,20 @@ pub async fn get(
 )]
 pub async fn post(
     State(catalog): State<Arc<Catalog>>,
+    caller: Option<Extension<Caller>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     reject_path(&Method::POST, uri.path(), &index)?;
-    field_caps(catalog, index, &uri, &query, &body).await
+    let reader = Reader::new(caller.as_deref());
+    field_caps(catalog, reader, index, &uri, &query, &body).await
 }
 
 async fn field_caps(
     catalog: Arc<Catalog>,
+    reader: Reader,
     index: String,
     uri: &Uri,
     query: &[(String, String)],
@@ -170,10 +183,12 @@ async fn field_caps(
         } else {
             catalog.resolve(&index)?
         };
+        let metas: Vec<IndexMeta> = names.iter().filter_map(|name| catalog.get(name)).collect();
+        let restrictions = reader.restrictions(&metas)?;
         Ok::<_, IndexError>(
-            names
-                .iter()
-                .filter_map(|name| catalog.get(name))
+            metas
+                .into_iter()
+                .map(|meta| restrict::restrict_meta(meta, &restrictions))
                 .collect::<Vec<_>>(),
         )
     })

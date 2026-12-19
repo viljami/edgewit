@@ -495,4 +495,5 @@ fn the_initial_admin_password_comes_from_either_variable(
     assert_eq!(found.as_deref(), expected);
 }
 
+mod restricted;
 mod scrolls;

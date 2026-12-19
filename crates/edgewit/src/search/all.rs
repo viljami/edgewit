@@ -16,7 +16,8 @@ use super::Request;
 use crate::{
     cluster::Cluster,
     contexts::Contexts,
-    security::{Caller, user_name},
+    security::{Caller, restrictions::Reader, user_name},
+    state::AppState,
 };
 
 fn request(
@@ -24,7 +25,7 @@ fn request(
     uri: Uri,
     query: Vec<(String, String)>,
     body: Bytes,
-    user: Option<String>,
+    caller: Option<&Caller>,
 ) -> Request {
     Request {
         method,
@@ -33,7 +34,8 @@ fn request(
         uri,
         query,
         body,
-        user,
+        user: user_name(caller),
+        reader: Reader::new(caller),
     }
 }
 
@@ -60,7 +62,7 @@ pub async fn post(
         engine,
         contexts,
         cluster,
-        request(Method::POST, uri, query, body, user_name(caller.as_deref())),
+        request(Method::POST, uri, query, body, caller.as_deref()),
     )
     .await
 }
@@ -88,7 +90,7 @@ pub async fn get(
         engine,
         contexts,
         cluster,
-        request(Method::GET, uri, query, body, user_name(caller.as_deref())),
+        request(Method::GET, uri, query, body, caller.as_deref()),
     )
     .await
 }
@@ -104,16 +106,16 @@ pub async fn get(
     responses((status = 200, description = "`count`: the documents the query matches."))
 )]
 pub async fn count_post(
-    State(engine): State<Arc<Engine>>,
-    State(cluster): State<Option<Arc<Cluster>>>,
+    State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     super::run_count(
-        engine,
-        cluster,
-        request(Method::POST, uri, query, body, None),
+        state.engine,
+        state.cluster,
+        request(Method::POST, uri, query, body, caller.as_deref()),
     )
     .await
 }
@@ -129,16 +131,16 @@ pub async fn count_post(
     responses((status = 200, description = "`count`: the documents the query matches."))
 )]
 pub async fn count_get(
-    State(engine): State<Arc<Engine>>,
-    State(cluster): State<Option<Arc<Cluster>>>,
+    State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     super::run_count(
-        engine,
-        cluster,
-        request(Method::GET, uri, query, body, None),
+        state.engine,
+        state.cluster,
+        request(Method::GET, uri, query, body, caller.as_deref()),
     )
     .await
 }

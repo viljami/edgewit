@@ -1,0 +1,245 @@
+//! Document- and field-level security applied to a search (ADR 0040): what a user may read of an index. A
+//! [`Restriction`] adds a query every document must match, as an alias filter does, and hides fields: they leave the
+//! mappings the search compiles against, so a query, sort, aggregation or `fields` on them finds an unmapped field,
+//! and they leave the `_source` of hits, `top_hits` and highlights included.
+//! <https://docs.opensearch.org/latest/security/access-control/document-level-security/>
+//! <https://docs.opensearch.org/latest/security/access-control/field-level-security/>
+
+use std::{borrow::Cow, collections::BTreeMap, sync::Arc};
+
+use serde_json::{Map, Value};
+
+use crate::{
+    catalog::{IndexMeta, glob_matches},
+    mapping::{FieldType, Mappings, Properties},
+    search::{
+        Filters, Target,
+        query::{Bool, Query},
+    },
+};
+
+/// What a user may read of one index.
+#[derive(Debug, Clone, Default)]
+pub struct Restriction {
+    /// The documents that can be read: those this query matches. `None`: all of them.
+    pub query: Option<Query>,
+    /// The fields that can be read. `None`: all of them.
+    pub fields: Option<Arc<FieldRule>>,
+}
+
+impl Restriction {
+    /// The restriction of `queries` (a document is shown when any one matches) and of `fields` rules.
+    #[must_use]
+    pub fn new(queries: Vec<Query>, fields: &[Vec<String>]) -> Self {
+        let query = match queries.len() {
+            0 => None,
+            1 => queries.into_iter().next(),
+            _ => Some(Query::Bool(Bool {
+                should: queries,
+                minimum_should_match: Some("1".to_owned()),
+                boost: 1.0,
+                ..Bool::default()
+            })),
+        };
+        Self {
+            query,
+            fields: (!fields.is_empty()).then(|| Arc::new(FieldRule::new(fields))),
+        }
+    }
+}
+
+/// Restrictions by index name.
+pub type Restrictions = BTreeMap<String, Restriction>;
+
+/// `targets` and their alias `filters` with `restrictions` applied: each restricted index gets its query as one more
+/// filter, and mappings without its hidden fields.
+#[must_use]
+pub fn apply(
+    targets: Vec<Target>,
+    mut filters: Filters,
+    restrictions: &Restrictions,
+) -> (Vec<Target>, Filters) {
+    for (index, restriction) in restrictions {
+        if let Some(query) = &restriction.query {
+            let joined = match filters.remove(index) {
+                Some(alias) => Query::Bool(Bool {
+                    filter: vec![alias, query.clone()],
+                    boost: 1.0,
+                    ..Bool::default()
+                }),
+                None => query.clone(),
+            };
+            filters.insert(index.clone(), joined);
+        }
+    }
+    let targets = targets
+        .into_iter()
+        .map(|(meta, shard)| (restrict_meta(meta, restrictions), shard))
+        .collect();
+    (targets, filters)
+}
+
+/// `meta` with the fields its restriction hides taken out of its mappings, and the rule kept for `_source`.
+#[must_use]
+pub fn restrict_meta(mut meta: IndexMeta, restrictions: &Restrictions) -> IndexMeta {
+    if let Some(rule) = restrictions
+        .get(&meta.name)
+        .and_then(|restriction| restriction.fields.as_ref())
+    {
+        meta.mappings = rule.mappings(&meta.mappings);
+        meta.shown_fields = Some(Arc::clone(rule));
+    }
+    meta
+}
+
+/// A stored `_source` as `meta`'s restriction lets it be read.
+#[must_use]
+pub fn source<'a>(meta: &IndexMeta, bytes: &'a [u8]) -> Cow<'a, [u8]> {
+    match &meta.shown_fields {
+        Some(rule) => {
+            let shown = match serde_json::from_slice(bytes) {
+                Ok(Value::Object(object)) => rule.source(object),
+                _ => Map::new(),
+            };
+            Cow::Owned(serde_json::to_vec(&shown).unwrap_or_default())
+        }
+        None => Cow::Borrowed(bytes),
+    }
+}
+
+/// Field-level security: the fields of an index that can be read, from the `fls` rules of the grants that apply.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FieldRule(Vec<Rule>);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Rule {
+    /// Only fields these patterns name.
+    Show(Vec<String>),
+    /// Every field but those these patterns name (written `~name`).
+    Hide(Vec<String>),
+}
+
+impl FieldRule {
+    /// The rule of `fls` lists, one per grant: a field is shown when any one list shows it. A pattern names a field
+    /// and everything under it: `user` names `user.name`, `title` names its subfield `title.keyword`.
+    #[must_use]
+    pub fn new(fls: &[Vec<String>]) -> Self {
+        Self(
+            fls.iter()
+                .map(|entries| {
+                    let hidden: Vec<String> = entries
+                        .iter()
+                        .filter_map(|entry| entry.strip_prefix('~').map(str::to_owned))
+                        .collect();
+                    if hidden.is_empty() {
+                        Rule::Show(entries.clone())
+                    } else {
+                        Rule::Hide(hidden)
+                    }
+                })
+                .collect(),
+        )
+    }
+
+    /// Whether the field at the dotted `path` can be read.
+    #[must_use]
+    pub fn shows(&self, path: &str) -> bool {
+        self.0.iter().any(|rule| match rule {
+            Rule::Show(patterns) => names(patterns, path),
+            Rule::Hide(patterns) => !names(patterns, path),
+        })
+    }
+
+    /// `source` without the fields that cannot be read. An object or array left empty goes too.
+    #[must_use]
+    pub fn source(&self, source: Map<String, Value>) -> Map<String, Value> {
+        self.object(source, "")
+    }
+
+    fn object(&self, object: Map<String, Value>, prefix: &str) -> Map<String, Value> {
+        object
+            .into_iter()
+            .filter_map(|(name, value)| {
+                let path = join(prefix, &name);
+                self.value(value, &path).map(|value| (name, value))
+            })
+            .collect()
+    }
+
+    fn value(&self, value: Value, path: &str) -> Option<Value> {
+        match value {
+            Value::Object(object) if !object.is_empty() => {
+                let kept = self.object(object, path);
+                (!kept.is_empty()).then_some(Value::Object(kept))
+            }
+            Value::Array(items) if !items.is_empty() => {
+                let kept: Vec<Value> = items
+                    .into_iter()
+                    .filter_map(|item| self.value(item, path))
+                    .collect();
+                (!kept.is_empty()).then_some(Value::Array(kept))
+            }
+            leaf => self.shows(path).then_some(leaf),
+        }
+    }
+
+    /// `mappings` without the fields that cannot be read. A text field that cannot be read takes its subfields
+    /// with it; an object left without fields goes too.
+    #[must_use]
+    pub fn mappings(&self, mappings: &Mappings) -> Mappings {
+        Mappings {
+            properties: self.properties(&mappings.properties, ""),
+            ..mappings.clone()
+        }
+    }
+
+    fn properties(&self, properties: &Properties, prefix: &str) -> Properties {
+        let mut out = Properties::new();
+        for (name, field) in properties {
+            let path = join(prefix, name);
+            let kept = match field {
+                FieldType::Object(inner) if !inner.is_empty() => {
+                    let kept = self.properties(inner, &path);
+                    (!kept.is_empty()).then_some(FieldType::Object(kept))
+                }
+                FieldType::Text(text) if self.shows(&path) => {
+                    let mut text = text.clone();
+                    text.fields = self.properties(&text.fields, &path);
+                    Some(FieldType::Text(text))
+                }
+                FieldType::Text(_) => None,
+                other => self.shows(&path).then(|| other.clone()),
+            };
+            if let Some(kept) = kept {
+                out.insert(name.clone(), kept);
+            }
+        }
+        out
+    }
+}
+
+/// Whether one of `patterns` names `path` or an object above it.
+fn names(patterns: &[String], path: &str) -> bool {
+    let mut end = path.len();
+    loop {
+        let prefix = &path[..end];
+        if patterns.iter().any(|pattern| glob_matches(pattern, prefix)) {
+            return true;
+        }
+        match prefix.rfind('.') {
+            Some(dot) => end = dot,
+            None => return false,
+        }
+    }
+}
+
+fn join(prefix: &str, name: &str) -> String {
+    if prefix.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{prefix}.{name}")
+    }
+}
+
+#[cfg(test)]
+mod tests;

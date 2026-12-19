@@ -295,3 +295,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0037](adr/0037-counting-aggregations.md) Counting aggregations without the query
 - [0038](adr/0038-opensearch-defaults-for-3.md) OpenSearch's defaults for 3.0
 - [0039](adr/0039-security-audit-of-3.md) Security audit of 3.0: scrolls belong to their user
+- [0040](adr/0040-document-and-field-level-security.md) Document- and field-level security

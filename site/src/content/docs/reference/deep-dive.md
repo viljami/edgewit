@@ -83,7 +83,7 @@ OpenSearch-shaped error that says so, never with a silently different result.
 - **Small clusters.** A cluster is for a handful of nodes: copies are written synchronously and balanced by count, one
   move at a time. See [Running a cluster](../../guides/clustering/) for what it does and does not do.
 - **Not all of OpenSearch.** No scripts (Painless) beyond arithmetic in pipeline aggregations, no ingest pipelines,
-  and no `nested` fields as separate documents yet. No document- or field-level security. See
+  and no `nested` fields as separate documents yet. Document- and field-level security work on a single node only. See
   [compatibility](../compatibility/).
 - **Explicit mappings by default.** A document with an unmapped field is rejected unless the index says
   `dynamic: true` (map it, as OpenSearch does) or `dynamic: false` (keep it unindexed).

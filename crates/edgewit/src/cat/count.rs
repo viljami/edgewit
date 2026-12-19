@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use axum::{
+    Extension,
     extract::{Path, Query, State},
     http::Uri,
     response::Response,
@@ -12,7 +13,15 @@ use axum::{
 use edgewit_core::{alias::Alias, engine::Engine, search};
 
 use super::{PARAMS, answer, epoch_and_time};
-use crate::{cluster::Cluster, indices::blocking, params};
+use crate::{
+    indices::blocking,
+    params,
+    security::{
+        Caller,
+        restrictions::{self, Reader, unsupported},
+    },
+    state::AppState,
+};
 
 /// `_cat/count`'s columns.
 const COUNT: [&str; 3] = ["epoch", "timestamp", "count"];
@@ -38,12 +47,13 @@ const ALIASES: [&str; 6] = [
     responses((status = 200, description = "The document count, as one row."))
 )]
 pub async fn count_all(
-    State(engine): State<Arc<Engine>>,
-    State(cluster): State<Option<Arc<Cluster>>>,
+    State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    count(engine, cluster, "_all".to_owned(), &uri, &query).await
+    let reader = Reader::new(caller.as_deref());
+    count(state, reader, "_all".to_owned(), &uri, &query).await
 }
 
 /// Handles `GET /_cat/count/{index}`: the searchable documents of the indices an expression resolves to, through
@@ -59,24 +69,29 @@ pub async fn count_all(
     responses((status = 200, description = "The document count, as one row."))
 )]
 pub async fn count_some(
-    State(engine): State<Arc<Engine>>,
-    State(cluster): State<Option<Arc<Cluster>>>,
+    State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    count(engine, cluster, index, &uri, &query).await
+    let reader = Reader::new(caller.as_deref());
+    count(state, reader, index, &uri, &query).await
 }
 
 async fn count(
-    engine: Arc<Engine>,
-    cluster: Option<Arc<Cluster>>,
+    state: AppState,
+    reader: Reader,
     expr: String,
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
     params::check(uri, query, PARAMS)?;
-    if let Some(cluster) = cluster {
+    let engine = state.engine;
+    if let Some(cluster) = state.cluster {
+        if reader.restricts() {
+            return Err(unsupported("A count in a cluster", None).into());
+        }
         // In a cluster the count fans out as `_count` does; the shards no node holds are left out.
         let answer = crate::cluster::search::count(
             &cluster,
@@ -90,7 +105,7 @@ async fn count(
         return reply(query, total);
     }
     let total = blocking(move || {
-        let (targets, filters) = engine.search_targets(&expr)?;
+        let (targets, filters) = restrictions::targets(&engine, &reader, &expr)?;
         let match_all = search::query::Query::MatchAll { boost: 1.0 };
         search::count_filtered(&targets, &match_all, &filters)
     })

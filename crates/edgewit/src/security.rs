@@ -11,6 +11,7 @@
 pub mod api;
 pub mod bodies;
 pub mod indices;
+pub mod restrictions;
 pub mod store;
 #[cfg(test)]
 mod tests;
@@ -212,7 +213,10 @@ async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Ne
     match access {
         Access::SecurityApi(rest) => api::handle(&layer, &subject, peer, &rest, request).await,
         Access::Check(required) => {
-            if let Err(err) = layer.check(&subject, &required) {
+            if let Err(err) = layer
+                .check(&subject, &required)
+                .and_then(|()| restrictions::refuse(layer.engine.catalog(), &subject, &required))
+            {
                 return err.into_response();
             }
             match required.body {

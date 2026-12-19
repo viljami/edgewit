@@ -1,0 +1,245 @@
+//! Document- and field-level security on searches: hidden documents and fields are nowhere in the answer.
+
+use std::{collections::BTreeMap, sync::Arc};
+
+use rstest::{fixture, rstest};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+use super::{FieldRule, Restriction, Restrictions, apply};
+use crate::{
+    catalog::{Catalog, IndexMeta},
+    engine::Engine,
+    json_tree,
+    mapping::Mappings,
+    search::{self, query, request},
+    shard::Change,
+};
+
+/// The rule of `fls` lists separated by `|`, their entries by `,`.
+fn rule(fls: &str) -> FieldRule {
+    let fls: Vec<Vec<String>> = fls
+        .split('|')
+        .map(|entries| entries.split(',').map(str::to_owned).collect())
+        .collect();
+    FieldRule::new(&fls)
+}
+
+#[rstest]
+#[case::shown("title,user.*", &["title", "title.keyword", "user.name"], &["ssn", "user", "titles"])]
+#[case::hidden("~ssn,~user.secret", &["title", "user.name", "ssnx"], &["ssn", "user.secret", "user.secret.deep"])]
+#[case::wildcard("~sec*", &["title"], &["secret", "second.x"])]
+#[case::any_rule_shows("title|~ssn", &["title", "body"], &["ssn"])]
+fn a_rule_names_fields_and_what_is_under_them(
+    #[case] fls: &str,
+    #[case] shown: &[&str],
+    #[case] hidden: &[&str],
+) {
+    let rule = rule(fls);
+
+    for path in shown {
+        assert!(rule.shows(path), "{path} is shown");
+    }
+    for path in hidden {
+        assert!(!rule.shows(path), "{path} is hidden");
+    }
+}
+
+#[test]
+fn hidden_fields_leave_the_source_and_empty_objects_go() {
+    let source = json!({
+        "title": "t",
+        "ssn": "123",
+        "user": {"name": "kirk", "secret": "x"},
+        "tags": [{"secret": 1}, {"name": "a"}],
+        "vault": {"secret": "y"},
+        "empty": {}
+    });
+    let Value::Object(source) = source else {
+        unreachable!()
+    };
+
+    let shown = rule("~ssn,~*.secret").source(source);
+
+    assert_eq!(
+        Value::Object(shown),
+        json!({"title": "t", "user": {"name": "kirk"}, "tags": [{"name": "a"}], "empty": {}})
+    );
+}
+
+#[test]
+fn hidden_fields_leave_the_mappings() {
+    let mappings = Mappings::parse(&json!({"properties": {
+        "title": {"type": "text", "fields": {"keyword": {"type": "keyword"}}},
+        "body": {"type": "text", "fields": {"raw": {"type": "keyword"}}},
+        "user": {"properties": {"secret": {"type": "keyword"}}},
+        "n": {"type": "long"}
+    }}))
+    .unwrap();
+
+    let shown = rule("~body,~title.keyword,~user.secret").mappings(&mappings);
+
+    assert_eq!(
+        serde_json::to_value(&shown.properties).unwrap(),
+        json!({"title": {"text": {}}, "n": "long"})
+    );
+}
+
+/// An engine with index `people`: two documents of `kirk` and one of `spock`, each with a secret `ssn`.
+struct People {
+    _dir: TempDir,
+    engine: Engine,
+}
+
+impl People {
+    fn search(&self, body: &Value, restriction: Restriction) -> search::SearchResult {
+        let (targets, filters) = self.engine.search_targets("people").unwrap();
+        let restrictions = Restrictions::from([("people".to_owned(), restriction)]);
+        let (targets, filters) = apply(targets, filters, &restrictions);
+        let node = json_tree::parse(&body.to_string()).unwrap();
+        let mut parsed = request::search(Some(&node), None, None).unwrap();
+        parsed.filters = filters;
+        search::search(&targets, &parsed).unwrap()
+    }
+}
+
+#[fixture]
+fn people() -> People {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = Engine::new(
+        Arc::new(Catalog::open(dir.path()).unwrap()),
+        dir.path(),
+        15 << 20,
+    );
+    engine.recover().unwrap();
+    let mut meta = IndexMeta::new("people").unwrap();
+    meta.mappings = Mappings::parse(&json!({"properties": {
+        "owner": {"type": "keyword"},
+        "ssn": {"type": "keyword"},
+        "note": {"type": "text"}
+    }}))
+    .unwrap();
+    engine.catalog().create(meta).unwrap();
+    for (id, owner, ssn) in [
+        ("1", "kirk", "111"),
+        ("2", "spock", "222"),
+        ("3", "kirk", "333"),
+    ] {
+        let (_, shard) = engine.index_for("people", id).unwrap();
+        let source =
+            json!({"owner": owner, "ssn": ssn, "note": format!("note of {owner}")}).to_string();
+        shard.write(id, |_| Ok(Change::Index(source))).unwrap();
+    }
+    engine.refresh("people").unwrap();
+    People { _dir: dir, engine }
+}
+
+fn owner(name: &str) -> query::Query {
+    query::Query::Term {
+        field: "owner".to_owned(),
+        value: json!(name),
+        boost: 1.0,
+    }
+}
+
+fn hidden_ssn() -> Restriction {
+    Restriction::new(Vec::new(), &[vec!["~ssn".to_owned()]])
+}
+
+fn ids(result: &search::SearchResult) -> Vec<&str> {
+    let mut ids: Vec<&str> = result
+        .hits
+        .iter()
+        .map(|hit| hit["_id"].as_str().unwrap())
+        .collect();
+    ids.sort_unstable();
+    ids
+}
+
+#[rstest]
+fn the_query_leaves_other_documents_out(people: People) {
+    let only_kirk = Restriction::new(vec![owner("kirk")], &[]);
+    let kirk_or_spock = Restriction::new(vec![owner("kirk"), owner("spock")], &[]);
+
+    let restricted = people.search(
+        &json!({"aggs": {"o": {"terms": {"field": "owner"}}}}),
+        only_kirk,
+    );
+    let either = people.search(&json!({}), kirk_or_spock);
+
+    assert_eq!(ids(&restricted), ["1", "3"]);
+    assert_eq!(restricted.total, Some((2, true)));
+    assert_eq!(
+        restricted.aggregations.unwrap()["o"]["buckets"],
+        json!([{"key": "kirk", "doc_count": 2}])
+    );
+    assert_eq!(ids(&either), ["1", "2", "3"]);
+}
+
+#[rstest]
+#[case::term(json!({"query": {"term": {"ssn": "111"}}}))]
+#[case::exists(json!({"query": {"exists": {"field": "ssn"}}}))]
+#[case::query_string(json!({"query": {"query_string": {"query": "111"}}}))]
+#[case::query_string_field(json!({"query": {"query_string": {"query": "ssn:111"}}}))]
+#[case::multi_match(json!({"query": {"multi_match": {"query": "111", "fields": ["*"]}}}))]
+#[case::prefix(json!({"query": {"prefix": {"ssn": "1"}}}))]
+fn a_hidden_field_matches_nothing(people: People, #[case] body: Value) {
+    assert_eq!(people.search(&body, hidden_ssn()).hits, Vec::<Value>::new());
+}
+
+#[rstest]
+fn a_hidden_field_is_in_no_hit_part(people: People) {
+    let body = json!({
+        "query": {"bool": {"must": {"ids": {"values": ["1"]}}, "should": {"match": {"ssn": "111"}}}},
+        "fields": ["*"],
+        "docvalue_fields": ["ssn"],
+        "highlight": {"fields": {"*": {}}},
+        "aggs": {
+            "s": {"terms": {"field": "ssn"}},
+            "by": {"terms": {"field": "owner"}, "aggs": {"top": {"top_hits": {}}}}
+        }
+    });
+
+    let result = people.search(&body, hidden_ssn());
+    let hit = &result.hits[0];
+    let aggs = result.aggregations.unwrap();
+
+    assert_eq!(
+        hit["_source"],
+        json!({"owner": "kirk", "note": "note of kirk"})
+    );
+    assert_eq!(
+        hit["fields"],
+        json!({"owner": ["kirk"], "note": ["note of kirk"]})
+    );
+    assert_eq!(aggs["s"]["buckets"], json!([]));
+    assert_eq!(
+        aggs["by"]["buckets"][0]["top"]["hits"]["hits"][0]["_source"],
+        json!({"owner": "kirk", "note": "note of kirk"})
+    );
+    assert!(!hit.to_string().contains("111"), "{hit}");
+}
+
+#[rstest]
+fn an_alias_filter_and_the_query_both_apply(people: People) {
+    let (targets, mut filters) = people.engine.search_targets("people").unwrap();
+    filters.insert(
+        "people".to_owned(),
+        query::Query::Ids {
+            values: vec!["1".to_owned(), "2".to_owned()],
+            boost: 1.0,
+        },
+    );
+    let restrictions: Restrictions = BTreeMap::from([(
+        "people".to_owned(),
+        Restriction::new(vec![owner("kirk")], &[]),
+    )]);
+
+    let (targets, filters) = apply(targets, filters, &restrictions);
+    let node = json_tree::parse("{}").unwrap();
+    let mut parsed = request::search(Some(&node), None, None).unwrap();
+    parsed.filters = filters;
+    let result = search::search(&targets, &parsed).unwrap();
+
+    assert_eq!(ids(&result), ["1"]);
+}

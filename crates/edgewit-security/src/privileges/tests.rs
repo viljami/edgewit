@@ -149,3 +149,89 @@ fn a_user_name_with_a_wildcard_widens_nothing() {
 
     assert_eq!(substitute("${user.name}", &star), "\"");
 }
+
+fn restricted(roles: &str) -> Privileges {
+    let config = config("", roles, "", "");
+    let roles: BTreeSet<String> = ["a", "b"].iter().map(|&role| role.to_owned()).collect();
+    Privileges::compile(&config, roles, &kirk())
+}
+
+#[test]
+fn queries_of_every_matching_grant_join_and_fields_of_each_stay_apart() {
+    let privileges = restricted(
+        r#"
+a:
+  index_permissions:
+    - index_patterns: ["logs-*"]
+      dls: '{"term":{"owner":"${user.name}"}}'
+      fls: ["~ssn"]
+      allowed_actions: ["read"]
+b:
+  index_permissions:
+    - index_patterns: ["logs-web", "metrics"]
+      dls: '{"term":{"public":true}}'
+      fls: ["title", "body"]
+      allowed_actions: ["indices:monitor/*"]
+"#,
+    );
+
+    let web = privileges.restriction(&["logs-web"]).expect("restricted");
+    let app = privileges.restriction(&["logs-app"]).expect("restricted");
+
+    assert!(privileges.restricts());
+    assert_eq!(
+        web.queries,
+        [
+            r#"{"term":{"owner":"kirk"}}"#,
+            r#"{"term":{"public":true}}"#
+        ]
+    );
+    assert_eq!(web.fields, [vec!["~ssn"], vec!["title", "body"]]);
+    assert_eq!(app.queries, [r#"{"term":{"owner":"kirk"}}"#]);
+    assert_eq!(privileges.restriction(&["other"]), None);
+}
+
+#[test]
+fn an_alias_name_brings_its_grants() {
+    let privileges = restricted(
+        r#"
+a:
+  index_permissions:
+    - index_patterns: ["shared"]
+      fls: ["~secret"]
+      allowed_actions: ["read"]
+"#,
+    );
+
+    assert_eq!(
+        privileges
+            .restriction(&["logs-1", "shared"])
+            .map(|restriction| restriction.fields),
+        Some(vec![vec!["~secret".to_owned()]])
+    );
+}
+
+#[test]
+fn a_grant_without_restrictions_does_not_lift_another() {
+    let privileges = restricted(
+        r#"
+a:
+  index_permissions:
+    - index_patterns: ["logs"]
+      dls: '{"term":{"public":true}}'
+      allowed_actions: ["read"]
+b:
+  index_permissions:
+    - index_patterns: ["*"]
+      allowed_actions: ["read"]
+"#,
+    );
+
+    assert_eq!(
+        privileges
+            .restriction(&["logs"])
+            .map(|restriction| restriction.queries),
+        Some(vec![r#"{"term":{"public":true}}"#.to_owned()])
+    );
+    assert!(!restricted("b:\n  index_permissions: []\n").restricts());
+}

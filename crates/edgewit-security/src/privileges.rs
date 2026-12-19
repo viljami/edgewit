@@ -1,5 +1,6 @@
-//! What a set of roles allows: cluster actions, and actions on indices whose names match the roles' index patterns.
-//! Action groups are expanded here, recursively; a group that names itself, directly or not, adds nothing more.
+//! What a set of roles allows: cluster actions, and actions on indices whose names match the roles' index patterns,
+//! and what document- and field-level security leaves of those indices ([`Restriction`]). Action groups are expanded
+//! here, recursively; a group that names itself, directly or not, adds nothing more.
 //! <https://docs.opensearch.org/latest/security/access-control/permissions/>
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -7,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::{
     model::{ActionGroup, SecurityConfig},
     pattern::{Pattern, Patterns},
+    restriction::{self, Restriction},
     user::User,
 };
 
@@ -31,6 +33,10 @@ pub struct Privileges {
 struct IndexGrant {
     indices: Patterns,
     actions: Patterns,
+    /// The `dls` query with the user's variables filled in, when the grant sets one.
+    dls: Option<String>,
+    /// The `fls` entries, empty when the grant sets none.
+    fls: Vec<String>,
 }
 
 impl Privileges {
@@ -63,6 +69,12 @@ impl Privileges {
                 indices.push(IndexGrant {
                     indices: Patterns::new(patterns.iter().map(String::as_str)),
                     actions: Patterns::new(actions.iter().map(String::as_str)),
+                    dls: grant
+                        .dls
+                        .as_deref()
+                        .filter(|dls| !dls.trim().is_empty())
+                        .map(|dls| restriction::substitute(dls, user)),
+                    fls: grant.fls.clone(),
                 });
             }
         }
@@ -105,6 +117,37 @@ impl Privileges {
         self.indices
             .iter()
             .any(|grant| grant.indices.covers(&requested) && grant.actions.matches(action))
+    }
+}
+
+impl Privileges {
+    /// Whether any grant sets document- or field-level security, on any index.
+    #[must_use]
+    pub fn restricts(&self) -> bool {
+        self.indices
+            .iter()
+            .any(|grant| grant.dls.is_some() || !grant.fls.is_empty())
+    }
+
+    /// What document- and field-level security leave of the index named by any of `names` (its own name and its
+    /// aliases), or `None` when they leave all of it. Every grant whose index patterns match one of the names counts,
+    /// whatever its actions, as in OpenSearch: their `dls` queries are joined with OR, their `fls` rules show a field
+    /// any one of them shows. A grant without `dls` or `fls` does not lift the restriction of another
+    /// (`plugins.security.dfm_empty_overrides_all: false`, OpenSearch's default).
+    #[must_use]
+    pub fn restriction(&self, names: &[&str]) -> Option<Restriction> {
+        let mut out = Restriction::default();
+        for grant in self
+            .indices
+            .iter()
+            .filter(|grant| names.iter().any(|name| grant.indices.matches(name)))
+        {
+            out.queries.extend(grant.dls.clone());
+            if !grant.fls.is_empty() {
+                out.fields.push(grant.fls.clone());
+            }
+        }
+        (!out.is_empty()).then_some(out)
     }
 }
 

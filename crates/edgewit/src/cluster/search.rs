@@ -196,7 +196,13 @@ pub async fn answer(
         let (engine, index, raw) = (Arc::clone(engine), index.to_owned(), raw.to_vec());
         let mut parsed = parsed;
         return blocking(move || {
-            crate::search::answer(&engine, &index, &mut parsed, &raw, size, only.as_deref())
+            // The coordinator refuses a search by a user under document- or field-level security in a cluster.
+            let searched = crate::search::Searched {
+                index: &index,
+                reader: &crate::security::restrictions::Reader::default(),
+                only: only.as_deref(),
+            };
+            crate::search::answer(&engine, &searched, &mut parsed, &raw, size)
         })
         .await
         .map_err(Response::from);

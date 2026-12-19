@@ -1,11 +1,12 @@
 //! `GET` and `POST /_mget` and `/{index}/_mget`: OpenSearch's multi-get API. Each document is read in real time,
 //! as `GET /{index}/_doc/{id}` reads it; a document whose index does not exist gets an error item and the others
-//! are still answered.
+//! are still answered. Document- and field-level security apply as they do to the get API.
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/multi-get/>
 
 use std::sync::Arc;
 
 use axum::{
+    Extension,
     body::Bytes,
     extract::{Path, Query, State},
     http::{Method, Uri},
@@ -22,6 +23,7 @@ use crate::{
     error::OpenSearchError,
     indices::{blocking, reject_path},
     params, render,
+    security::{Caller, restrictions::Reader},
 };
 
 const PARAMS: &[&str] = &[
@@ -52,11 +54,13 @@ struct Doc {
 )]
 pub async fn get_all(
     State(engine): State<Arc<Engine>>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    answer(engine, None, &uri, &query, &body).await
+    let reader = Reader::new(caller.as_deref());
+    answer(engine, reader, None, &uri, &query, &body).await
 }
 
 /// Handles `POST /_mget`, the same as `GET`.
@@ -71,11 +75,13 @@ pub async fn get_all(
 )]
 pub async fn post_all(
     State(engine): State<Arc<Engine>>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    answer(engine, None, &uri, &query, &body).await
+    let reader = Reader::new(caller.as_deref());
+    answer(engine, reader, None, &uri, &query, &body).await
 }
 
 /// Handles `GET /{index}/_mget`: documents of `index` by default, also as a plain `ids` list.
@@ -91,13 +97,15 @@ pub async fn post_all(
 )]
 pub async fn get(
     State(engine): State<Arc<Engine>>,
+    caller: Option<Extension<Caller>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     reject_path(&Method::GET, uri.path(), &index)?;
-    answer(engine, Some(index), &uri, &query, &body).await
+    let reader = Reader::new(caller.as_deref());
+    answer(engine, reader, Some(index), &uri, &query, &body).await
 }
 
 /// Handles `POST /{index}/_mget`, the same as `GET`.
@@ -113,17 +121,20 @@ pub async fn get(
 )]
 pub async fn post(
     State(engine): State<Arc<Engine>>,
+    caller: Option<Extension<Caller>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     reject_path(&Method::POST, uri.path(), &index)?;
-    answer(engine, Some(index), &uri, &query, &body).await
+    let reader = Reader::new(caller.as_deref());
+    answer(engine, reader, Some(index), &uri, &query, &body).await
 }
 
 async fn answer(
     engine: Arc<Engine>,
+    reader: Reader,
     index: Option<String>,
     uri: &Uri,
     query: &[(String, String)],
@@ -135,7 +146,8 @@ async fn answer(
     params::boolean(query, "refresh")?;
     let default = url_source(query).map_err(OpenSearchError::from)?;
     let docs = parse(body, index.as_deref(), &default).map_err(OpenSearchError::from)?;
-    let items = blocking(move || Ok(docs.iter().map(|doc| item(&engine, doc)).collect())).await?;
+    let items =
+        blocking(move || Ok(docs.iter().map(|doc| item(&engine, &reader, doc)).collect())).await?;
     Ok(render::json(
         &json!({ "docs": Value::Array(items) }),
         pretty,
@@ -278,11 +290,17 @@ fn id_text(value: &Value) -> Result<String, IndexError> {
 }
 
 /// The answer for one document: the document, `found: false`, or the error that kept it from being read.
-fn item(engine: &Engine, doc: &Doc) -> Value {
+fn item(engine: &Engine, reader: &Reader, doc: &Doc) -> Value {
     let read = || -> Result<Value, IndexError> {
         let (meta, shard) = engine.read_index_for(&doc.index, &doc.id)?;
+        let not_found = || json!({"_index": meta.name, "_id": doc.id, "found": false});
         let Some(stored) = shard.get(&doc.id)? else {
-            return Ok(json!({"_index": meta.name, "_id": doc.id, "found": false}));
+            return Ok(not_found());
+        };
+        let source: Map<String, Value> =
+            serde_json::from_str(&stored.source).map_err(std::io::Error::other)?;
+        let Some(source) = reader.document(&meta, &shard, &doc.id, source)? else {
+            return Ok(not_found());
         };
         let mut out = json!({
             "_index": meta.name,
@@ -293,8 +311,6 @@ fn item(engine: &Engine, doc: &Doc) -> Value {
             "found": true,
         });
         if doc.source.enabled {
-            let source: Map<String, Value> =
-                serde_json::from_str(&stored.source).map_err(std::io::Error::other)?;
             out["_source"] = Value::Object(doc.source.apply(source));
         }
         Ok(out)

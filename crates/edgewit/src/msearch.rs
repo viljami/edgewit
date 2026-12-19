@@ -1,11 +1,13 @@
 //! `GET|POST [/{index}]/_msearch` (T-152): several searches in one request, as newline-delimited JSON pairs of a
 //! header (`index` and search options) and a `_search` body. Each search answers on its own, with its `status`; a
-//! body that does not parse fails the whole request, as in OpenSearch.
+//! body that does not parse fails the whole request, as in OpenSearch. Each search applies the user's document- and
+//! field-level security, as `_search` does.
 //! <https://docs.opensearch.org/3.10/api-reference/search-apis/multi-search/>
 
 use std::{sync::Arc, time::Instant};
 
 use axum::{
+    Extension,
     body::Bytes,
     extract::{Path, Query, State},
     http::Uri,
@@ -14,7 +16,17 @@ use axum::{
 use edgewit_core::{engine::Engine, error::IndexError, search};
 use serde_json::{Value, json};
 
-use crate::{error::OpenSearchError, indices::blocking, params, render, search::answer};
+use crate::{
+    error::OpenSearchError,
+    indices::blocking,
+    params, render,
+    search::{Searched, answer},
+    security::{
+        Caller,
+        restrictions::{Reader, unsupported},
+    },
+    state::AppState,
+};
 
 /// The URL parameters `_msearch` takes; they change nothing on one node.
 const PARAMS: &[&str] = &[
@@ -115,6 +127,7 @@ fn items(body: &[u8], default: &str) -> Result<Vec<Item>, IndexError> {
 async fn run(
     engine: Arc<Engine>,
     cluster: Option<Arc<crate::cluster::Cluster>>,
+    reader: Reader,
     index: &str,
     uri: &Uri,
     query: &[(String, String)],
@@ -125,6 +138,9 @@ async fn run(
     let started = Instant::now();
     let items = items(body, index).map_err(OpenSearchError::from)?;
     if let Some(cluster) = cluster {
+        if reader.restricts() {
+            return Err(unsupported("A search in a cluster", None).into());
+        }
         let mut responses = Vec::with_capacity(items.len());
         for item in items {
             let one = Instant::now();
@@ -155,14 +171,12 @@ async fn run(
             .into_iter()
             .map(|mut item| {
                 let one = Instant::now();
-                match answer(
-                    &engine,
-                    &item.index,
-                    &mut item.parsed,
-                    &item.raw,
-                    None,
-                    None,
-                ) {
+                let searched = Searched {
+                    index: &item.index,
+                    reader: &reader,
+                    only: None,
+                };
+                match answer(&engine, &searched, &mut item.parsed, &item.raw, None) {
                     Ok(mut answer) => {
                         answer["took"] = json!(millis(one));
                         answer["status"] = json!(200);
@@ -193,13 +207,23 @@ fn millis(since: Instant) -> u64 {
     responses((status = 200, description = "`responses`: each search's answer and `status`."))
 )]
 pub async fn post_all(
-    State(engine): State<Arc<Engine>>,
-    State(cluster): State<Option<Arc<crate::cluster::Cluster>>>,
+    State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    run(engine, cluster, "_all", &uri, &query, &body).await
+    let reader = Reader::new(caller.as_deref());
+    run(
+        state.engine,
+        state.cluster,
+        reader,
+        "_all",
+        &uri,
+        &query,
+        &body,
+    )
+    .await
 }
 
 /// Handles `GET /_msearch`, the same as `POST`.
@@ -213,13 +237,23 @@ pub async fn post_all(
     responses((status = 200, description = "`responses`: each search's answer and `status`."))
 )]
 pub async fn get_all(
-    State(engine): State<Arc<Engine>>,
-    State(cluster): State<Option<Arc<crate::cluster::Cluster>>>,
+    State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    run(engine, cluster, "_all", &uri, &query, &body).await
+    let reader = Reader::new(caller.as_deref());
+    run(
+        state.engine,
+        state.cluster,
+        reader,
+        "_all",
+        &uri,
+        &query,
+        &body,
+    )
+    .await
 }
 
 /// Handles `POST /{index}/_msearch`: `{index}` is the default for headers that name none.
@@ -234,14 +268,24 @@ pub async fn get_all(
     responses((status = 200, description = "`responses`: each search's answer and `status`."))
 )]
 pub async fn post(
-    State(engine): State<Arc<Engine>>,
-    State(cluster): State<Option<Arc<crate::cluster::Cluster>>>,
+    State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    run(engine, cluster, &index, &uri, &query, &body).await
+    let reader = Reader::new(caller.as_deref());
+    run(
+        state.engine,
+        state.cluster,
+        reader,
+        &index,
+        &uri,
+        &query,
+        &body,
+    )
+    .await
 }
 
 /// Handles `GET /{index}/_msearch`, the same as `POST`.
@@ -256,12 +300,22 @@ pub async fn post(
     responses((status = 200, description = "`responses`: each search's answer and `status`."))
 )]
 pub async fn get(
-    State(engine): State<Arc<Engine>>,
-    State(cluster): State<Option<Arc<crate::cluster::Cluster>>>,
+    State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    run(engine, cluster, &index, &uri, &query, &body).await
+    let reader = Reader::new(caller.as_deref());
+    run(
+        state.engine,
+        state.cluster,
+        reader,
+        &index,
+        &uri,
+        &query,
+        &body,
+    )
+    .await
 }

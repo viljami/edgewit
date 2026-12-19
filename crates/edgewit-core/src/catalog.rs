@@ -43,6 +43,9 @@ pub struct IndexMeta {
     /// Closed with `POST /{index}/_close`: its data stays, but it can be neither read nor written until opened.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub closed: bool,
+    /// For a search by a user with field-level security: the fields shown ([`crate::restrict`]). Never stored.
+    #[serde(skip)]
+    pub shown_fields: Option<std::sync::Arc<crate::restrict::FieldRule>>,
 }
 
 impl IndexMeta {
@@ -67,6 +70,7 @@ impl IndexMeta {
             mappings: Mappings::default(),
             aliases: BTreeMap::new(),
             closed: false,
+            shown_fields: None,
         })
     }
 }

@@ -198,11 +198,48 @@ A scroll belongs to the user who opened it, as in OpenSearch: another user, even
 `Wrong user in reader context` for its next page and cannot free it. A search on a point in time needs
 `indices:data/read/search` on every index, because it runs on `/_search`.
 
+## Document- and field-level security
+
+A role can limit the documents and fields its users read, as in OpenSearch. `dls` is a query, as JSON text, that a
+document must match; `fls` lists the fields to show, or with `~` the fields to hide:
+
+```bash
+curl -u 'admin:changeme-Correct-Horse-7' -X PUT localhost:9200/_plugins/_security/api/roles/own_tickets \
+  -H 'Content-Type: application/json' -d '{
+    "cluster_permissions": ["cluster_composite_ops_ro"],
+    "index_permissions": [{
+      "index_patterns": ["tickets-*"],
+      "dls": "{\"term\": {\"owner\": \"${user.name}\"}}",
+      "fls": ["~customer.phone", "~internal_notes"],
+      "allowed_actions": ["read"]
+    }]
+  }'
+```
+
+A user with this role finds only the tickets whose `owner` is their own name, and never sees `customer.phone` or
+`internal_notes`.
+
+- **Variables:** `${user.name}`, `${user.roles}` (backend roles, comma separated) and `${attr.internal.<name>}` (an
+  attribute of the internal user). A variable the user has no value for makes the query match nothing.
+- **Several roles:** the queries of every grant that matches the index (or one of its aliases) are joined with OR, and
+  a field is shown when any of the grants' `fls` shows it. A role without `dls` or `fls` does not lift another role's
+  restriction, as with OpenSearch's default `plugins.security.dfm_empty_overrides_all: false`.
+- **Fields:** one `fls` lists either fields to show or fields to hide. A name covers what is under it: `~customer`
+  hides `customer.phone`, and `~title` also hides `title.keyword`. Wildcards work (`~internal_*`). A hidden field acts as
+  unmapped: queries on it match nothing, it sorts and aggregates as a missing field, and it is absent from `_source`,
+  `fields` and highlights.
+- **Where it applies:** `_search`, `_msearch`, `_count`, `_cat/count`, scrolls, `GET /{index}/_doc/{id}`, `_mget` and
+  `_field_caps`. A get finds a document that has to match a query once it is refreshed, as a search does.
+- **Refused for a restricted index**, with a 403, rather than answered in full: `_update` and updates in `_bulk` (as
+  OpenSearch refuses them), `_delete_by_query`, `_update_by_query`, point in time, and, for a user with any
+  restriction, `_reindex` and searches in a cluster.
+- **Writes stay open**, as in OpenSearch: give a restricted role `read`, not `crud`, unless its users should also write
+  documents they cannot read back.
+
 ## Not supported yet
 
-These are refused rather than silently ignored: document- and field-level security and masked fields (`dls`, `fls`,
-`masked_fields`). Also not available: Dashboards tenants, LDAP, OpenID Connect, SAML, JWT, client certificates for
-users, API keys and audit logging.
+Refused rather than silently ignored: field masking (`masked_fields`). Also not available: Dashboards tenants, LDAP,
+OpenID Connect, SAML, JWT, client certificates for users, API keys and audit logging.
 
 <Aside type="caution" title="Use TLS for traffic that leaves the host">
 Passwords travel in clear text over plain HTTP. Put a reverse proxy with TLS in front of Edgewit for anything that
