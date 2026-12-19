@@ -1,15 +1,16 @@
 //! `POST /_reindex`: copies the documents a query matches from one index expression into another index. Each node
 //! copies its own primaries; a single node writes through `_bulk`, a cluster node through the cluster's `_bulk`.
-//! Scripts and remote sources are refused.
+//! Scripts and remote sources are refused. It runs as a task, in the background with `wait_for_completion=false`
+//! (ADR 0041).
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/reindex/>
 
-use std::{sync::Arc, time::Instant};
+use std::time::Instant;
 
 use axum::{
     body::Bytes,
     extract::{Query, State},
     http::{StatusCode, Uri},
-    response::{IntoResponse, Response},
+    response::Response,
 };
 use edgewit_core::{
     bulk::{self, Operation, Payload},
@@ -21,11 +22,13 @@ use edgewit_core::{
 use serde_json::{Map, Value, json};
 
 use crate::{
-    delete_by_query::{answer, failure},
+    delete_by_query::{CANCELED, IN_A_CLUSTER, answer, failure},
     documents::Refresh,
     error::OpenSearchError,
-    indices::{blocking, create_index},
+    indices::create_index,
     params, render,
+    state::AppState,
+    tasks,
 };
 
 /// The parameters besides the global ones; those not read are accepted and change nothing.
@@ -54,7 +57,7 @@ const PARAMS: &[&str] = &[
     responses((status = 200, description = "`total`, `created`, `updated`, `batches` and the other counters."))
 )]
 pub async fn post(
-    State(engine): State<Arc<Engine>>,
+    State(state): State<AppState>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
@@ -62,28 +65,28 @@ pub async fn post(
     params::check(&uri, &query, PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let refresh = params::boolean(&query, "refresh")?.unwrap_or(false);
-    if params::boolean(&query, "wait_for_completion")? == Some(false) {
-        return Err(OpenSearchError::illegal_argument(
-            "wait_for_completion=false is not supported by Edgewit: there are no tasks",
-        )
-        .into());
+    let wait = tasks::api::waits(&query)?;
+    if !wait && state.cluster.is_some() {
+        return Err(OpenSearchError::illegal_argument(IN_A_CLUSTER).into());
     }
     let started = Instant::now();
     let request = parse(&query, &body)?;
-    let done = blocking(move || {
+    let description = format!("reindex from [{}] to [{}]", request.source, request.dest);
+    let engine = state.engine;
+    let work: tasks::api::Work = Box::new(move |progress| {
         let peers = engine.peers();
         if peers.is_none()
             && let Some((dest, create)) = missing_dest(&engine, &body)
         {
             create_index(&engine, &dest, &create)?;
         }
-        reindex::run(&engine, &request, &mut |operations| {
+        let done = reindex::run(&engine, &request, progress, &mut |operations| {
             write(&engine, peers.as_deref(), operations, refresh)
-        })
-    })
-    .await?;
-    let (status, body) = respond(&done, started);
-    Ok((status, render::json(&body, pretty)).into_response())
+        })?;
+        Ok(respond(&done, started))
+    });
+    let task = ("indices:data/write/reindex", description);
+    tasks::api::run(&state.tasks, wait, task, pretty, work).await
 }
 
 /// Writes `operations` through the cluster's `_bulk` when `peers` is set, else through this node's.
@@ -351,5 +354,9 @@ fn respond(done: &Reindexed, started: Instant) -> (StatusCode, Value) {
         ("version_conflicts", done.version_conflicts),
         ("noops", done.noops),
     ];
-    answer(counters, &failures, started)
+    let (status, mut body) = answer(counters, &failures, started);
+    if done.cancelled {
+        body["canceled"] = CANCELED.into();
+    }
+    (status, body)
 }

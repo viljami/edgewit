@@ -9,6 +9,7 @@ use tantivy::{TantivyDocument, collector::DocSetCollector, schema::Value as _};
 use crate::{
     engine::Engine,
     error::IndexError,
+    progress::{Progress, Status},
     search::{self, Filters, compile, query::Query},
     shard::{Change, Decide, Outcome},
 };
@@ -29,6 +30,21 @@ pub struct Deleted {
     pub version_conflicts: u64,
     /// With `conflicts=abort`, the first conflicting document: its index and id.
     pub conflict: Option<(String, String)>,
+    /// Stopped by a cancel through the tasks API.
+    pub cancelled: bool,
+}
+
+impl Deleted {
+    fn status(&self, batches: u64) -> Status {
+        Status {
+            total: self.total,
+            deleted: self.deleted,
+            updated: self.updated,
+            batches,
+            version_conflicts: self.version_conflicts,
+            ..Status::default()
+        }
+    }
 }
 
 /// What a by query request does to each match.
@@ -52,7 +68,8 @@ pub struct Request {
 }
 
 /// Deletes, or writes again, the documents `request.query` matches on this node's primaries of the indices `expr`
-/// resolves to (aliases with filters included). Refreshes each index afterwards when `refresh` is set.
+/// resolves to (aliases with filters included). Refreshes each index afterwards when `refresh` is set. Keeps its
+/// counters in `progress` after each batch, and stops before the next one once `progress` is cancelled.
 ///
 /// # Errors
 ///
@@ -62,6 +79,7 @@ pub fn run(
     expr: &str,
     request: &Request,
     refresh: bool,
+    progress: &Progress,
 ) -> Result<Deleted, IndexError> {
     let (targets, filters) = engine.search_targets(expr)?;
     let mut outcome = Deleted::default();
@@ -75,7 +93,12 @@ pub fn run(
         let found = ids.len() as u64;
         left -= found;
         outcome.total += found;
+        progress.set(outcome.status(batches));
         for chunk in ids.chunks(BATCH_SIZE) {
+            if progress.is_cancelled() {
+                outcome.cancelled = true;
+                break;
+            }
             batches += 1;
             let ops: Vec<(String, Decide<'_>)> = chunk
                 .iter()
@@ -105,6 +128,7 @@ pub fn run(
                     }
                 }
             }
+            progress.set(outcome.status(batches));
             if outcome.conflict.is_some() {
                 break;
             }
@@ -112,7 +136,7 @@ pub fn run(
         if refresh {
             shard.refresh()?;
         }
-        if outcome.conflict.is_some() {
+        if outcome.conflict.is_some() || outcome.cancelled {
             break;
         }
     }

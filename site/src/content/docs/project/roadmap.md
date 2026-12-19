@@ -65,13 +65,13 @@ order of the later items.
 - **Document- and field-level security (3.1.0):** a role's `dls` query and `fls` fields limit what its users read, in
   searches, counts, scrolls, gets and `_field_caps`, as in OpenSearch. See
   [Users and roles](../../guides/users-and-roles/#document--and-field-level-security).
+- **The tasks API (3.2.0):** `_reindex`, `_delete_by_query` and `_update_by_query` can run in the background with
+  `wait_for_completion=false`, and `_tasks` follows and cancels them, as in OpenSearch.
 
 ## Next
 
 In this order, one release each:
 
-- **The tasks API** (`_tasks`), so long `_reindex`, `_update_by_query` and `_delete_by_query` runs can go to the
-  background and be followed or cancelled.
 - **Ingest pipelines** without scripts: the common processors, `_simulate`, and `pipeline` on writes.
 - **`_analyze`, `_validate/query` and `_explain`.**
 - **SQL and PPL** through `_plugins/_sql` and `_plugins/_ppl`.

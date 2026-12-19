@@ -8,6 +8,7 @@ use crate::{
     delete_by_query::{BATCH_SIZE, matching_ids},
     engine::Engine,
     error::IndexError,
+    progress::{Progress, Status},
     search::query::Query,
 };
 
@@ -58,12 +59,29 @@ pub struct Reindexed {
     pub version_conflicts: u64,
     /// The failure that stopped the request, if one did.
     pub failures: Vec<Failure>,
+    /// Stopped by a cancel through the tasks API.
+    pub cancelled: bool,
+}
+
+impl Reindexed {
+    fn status(&self) -> Status {
+        Status {
+            total: self.total,
+            created: self.created,
+            updated: self.updated,
+            batches: self.batches,
+            version_conflicts: self.version_conflicts,
+            noops: self.noops,
+            ..Status::default()
+        }
+    }
 }
 
 const CONFLICT: &str = "version_conflict_engine_exception";
 
 /// Copies what `request.query` matches on this node's primaries of `request.source` into `request.dest`, one batch
-/// at a time through `write`, which answers one [`Applied`] per operation.
+/// at a time through `write`, which answers one [`Applied`] per operation. Keeps its counters in `progress` after
+/// each batch, and stops before the next one once `progress` is cancelled.
 ///
 /// # Errors
 ///
@@ -71,6 +89,7 @@ const CONFLICT: &str = "version_conflict_engine_exception";
 pub fn run(
     engine: &Engine,
     request: &Request,
+    progress: &Progress,
     write: &mut dyn FnMut(Vec<Operation>) -> Result<Vec<Applied>, IndexError>,
 ) -> Result<Reindexed, IndexError> {
     let (targets, filters) = engine.search_targets(&request.source)?;
@@ -84,7 +103,12 @@ pub fn run(
         let ids = matching_ids(meta, shard, &request.query, &filters, left)?;
         left -= ids.len() as u64;
         done.total += ids.len() as u64;
+        progress.set(done.status());
         for chunk in ids.chunks(size) {
+            if progress.is_cancelled() {
+                done.cancelled = true;
+                return Ok(done);
+            }
             let mut operations = Vec::with_capacity(chunk.len());
             for id in chunk {
                 // A document deleted since the search is not copied.
@@ -110,6 +134,7 @@ pub fn run(
             for applied in write(operations)? {
                 stop |= !count(&mut done, applied, request.proceed);
             }
+            progress.set(done.status());
             if stop {
                 return Ok(done);
             }

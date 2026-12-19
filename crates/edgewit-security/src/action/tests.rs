@@ -79,6 +79,10 @@ fn index(action: &'static str, expression: &str, creates: bool) -> Access {
     index("indices:data/read/point_in_time/create", "logs", false)
 )]
 #[case::list_pits("GET", "/_search/point_in_time/_all", cluster(&["indices:data/read/point_in_time/readall"]))]
+#[case::list_tasks("GET", "/_tasks", cluster(&["cluster:monitor/tasks/lists"]))]
+#[case::get_task("GET", "/_tasks/node:1", cluster(&["cluster:monitor/task/get"]))]
+#[case::cancel_task("POST", "/_tasks/node:1/_cancel", cluster(&["cluster:admin/tasks/cancel"]))]
+#[case::cancel_tasks("POST", "/_tasks/_cancel", cluster(&["cluster:admin/tasks/cancel"]))]
 #[case::delete_pit("DELETE", "/_search/point_in_time", cluster(&["indices:data/read/point_in_time/delete"]))]
 #[case::close("POST", "/logs/_close", index("indices:admin/close", "logs", false))]
 #[case::open("POST", "/logs/_open", index("indices:admin/open", "logs", false))]
@@ -152,7 +156,7 @@ fn security_endpoints_go_to_the_security_layer(#[case] path: &str, #[case] rest:
 }
 
 #[rstest]
-#[case::unknown_system("GET", "/_tasks")]
+#[case::unknown_system("GET", "/_no_such_api")]
 #[case::unknown_endpoint("GET", "/logs/_termvectors")]
 #[case::trailing_slash("GET", "/logs/_search/")]
 #[case::unknown_cat("GET", "/_cat/fielddata")]

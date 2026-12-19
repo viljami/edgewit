@@ -194,6 +194,11 @@ fn system(method: &str, segments: &[&str]) -> Access {
             cluster(&["indices:data/read/point_in_time/delete"])
         }
         ["_search", "point_in_time", ..] => cluster(&["indices:data/read/point_in_time/readall"]),
+        ["_tasks"] => cluster(&["cluster:monitor/tasks/lists"]),
+        ["_tasks", "_cancel"] | ["_tasks", _, "_cancel"] => {
+            cluster(&["cluster:admin/tasks/cancel"])
+        }
+        ["_tasks", _] => cluster(&["cluster:monitor/task/get"]),
         ["_refresh"] => index("indices:admin/refresh", "*"),
         ["_flush"] => index("indices:admin/flush", "*"),
         ["_forcemerge"] => index("indices:admin/forcemerge", "*"),

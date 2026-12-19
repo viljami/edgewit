@@ -16,6 +16,8 @@ pub struct AppState {
     pub cluster: Option<Arc<crate::cluster::Cluster>>,
     /// Open scrolls and points in time (ADR 0034).
     pub contexts: Arc<crate::contexts::Contexts>,
+    /// The node's running tasks and kept task results (ADR 0041).
+    pub tasks: Arc<crate::tasks::Tasks>,
 }
 
 impl FromRef<AppState> for Arc<crate::contexts::Contexts> {

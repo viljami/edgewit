@@ -48,6 +48,7 @@ pub mod shutdown;
 pub mod snapshots;
 pub mod state;
 pub mod stats;
+pub mod tasks;
 pub mod templates;
 pub mod tls;
 pub mod update;
@@ -103,6 +104,7 @@ pub fn app_in_cluster(
         .layer(DefaultBodyLimit::disable())
         .with_state(AppState {
             engine,
+            tasks: Arc::new(tasks::Tasks::new(&node.id)),
             node,
             cluster,
             contexts: Arc::default(),
@@ -301,6 +303,10 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(documented(&[Method::POST], routes!(delete_by_query::post)))
         .routes(documented(&[Method::POST], routes!(update_by_query::post)))
         .routes(documented(&[Method::POST], routes!(reindex::post)))
+        .routes(documented(&[Method::GET], routes!(tasks::api::list)))
+        .routes(documented(&[Method::GET], routes!(tasks::api::get)))
+        .routes(documented(&[Method::POST], routes!(tasks::api::cancel_all)))
+        .routes(documented(&[Method::POST], routes!(tasks::api::cancel)))
         .routes(documented(&[Method::GET], routes!(snapshots::get_all)))
         .routes(documented(
             &[Method::DELETE, Method::GET, Method::POST, Method::PUT],

@@ -83,6 +83,21 @@ impl OpenSearchError {
         }
     }
 
+    /// A 504 `timeout_exception`: what OpenSearch answers a wait that ran out of time.
+    #[must_use]
+    pub fn timeout(reason: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::GATEWAY_TIMEOUT,
+            kind: "timeout_exception",
+            reason: reason.into(),
+            index: None,
+            index_uuid: None,
+            resource_type: None,
+            shard: false,
+            detail: None,
+        }
+    }
+
     /// A 405 `method_not_allowed_exception`. The caller adds the `Allow` header.
     #[must_use]
     pub fn method_not_allowed(reason: impl Into<String>) -> Self {
