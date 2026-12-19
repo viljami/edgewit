@@ -1,0 +1,271 @@
+//! Running pipelines on writes (ADR 0042): an `index` or `create` runs the pipeline it names (the `pipeline`
+//! parameter, or the bulk action's), else the index's `index.default_pipeline`, and then its
+//! `index.final_pipeline`, as OpenSearch's `IngestService` resolves them. `_none` names no pipeline.
+
+use std::{sync::Arc, time::Instant};
+
+use edgewit_core::{
+    engine::Engine,
+    error::{ErrorKind, IndexError},
+    ingest::{
+        Pipeline,
+        document::Document,
+        processor::{Env, Flow},
+    },
+    settings::IndexSettings,
+};
+use serde_json::{Map, Value};
+
+use super::Ingest;
+
+/// What a write does after its pipelines.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Prepared {
+    /// Writes `source` to `index` as `id`, generated when `None`.
+    Write {
+        index: String,
+        id: Option<String>,
+        source: String,
+    },
+    /// A pipeline dropped the document: nothing is written.
+    Dropped { index: String, id: Option<String> },
+}
+
+/// One `index` or `create` before its pipelines.
+#[derive(Debug, Clone, Copy)]
+pub struct Write<'a> {
+    pub index: &'a str,
+    pub id: Option<&'a str>,
+    pub source: &'a str,
+    /// The pipeline the request names, if any.
+    pub pipeline: Option<&'a str>,
+}
+
+impl Ingest {
+    /// Runs the pipelines of `write`; also whether any ran.
+    ///
+    /// # Errors
+    ///
+    /// A missing pipeline, a source that is not an object, a processor's failure, or a final pipeline that changes
+    /// the index.
+    pub fn prepare(
+        &self,
+        engine: &Engine,
+        write: Write<'_>,
+    ) -> Result<(Prepared, bool), IndexError> {
+        let settings = settings_for(engine, write.index);
+        let first = match write.pipeline {
+            Some(named) => Some(named.to_owned()),
+            None => settings
+                .as_ref()
+                .and_then(|settings| settings.default_pipeline.clone()),
+        }
+        .filter(|id| id != "_none");
+        let last = final_pipeline(settings.as_ref());
+        if first.is_none() && last.is_none() {
+            return Ok((unchanged(write), false));
+        }
+        let source: Map<String, Value> = match serde_json::from_str(write.source) {
+            Ok(Value::Object(map)) => map,
+            _ => {
+                return Err(IndexError::parse(
+                    "the document source must be a JSON object to run an ingest pipeline",
+                ));
+            }
+        };
+        let mut doc = Document::new(
+            source,
+            &[
+                ("_index", Some(write.index.to_owned())),
+                ("_id", write.id.map(str::to_owned)),
+            ],
+            edgewit_core::ingest::timestamp(),
+        );
+        let lookup = |id: &str| self.pipelines.pipeline(id).ok().flatten();
+        let mut env = Env {
+            pipelines: &lookup,
+            running: Vec::new(),
+            trace: None,
+        };
+        let mut last = last;
+        if let Some(id) = &first {
+            if run(&lookup, id, &mut doc, &mut env)? == Flow::Drop {
+                return Ok((dropped(&mut doc, write), true));
+            }
+            // A pipeline that moved the document to another index runs that index's final pipeline instead.
+            let index = current_index(&doc);
+            if index != write.index {
+                last = final_pipeline(settings_for(engine, &index).as_ref());
+            }
+        }
+        if let Some(id) = &last {
+            let before = current_index(&doc);
+            if run(&lookup, id, &mut doc, &mut env)? == Flow::Drop {
+                return Ok((dropped(&mut doc, write), true));
+            }
+            if current_index(&doc) != before {
+                return Err(IndexError::of(
+                    ErrorKind::IllegalStateException,
+                    format!("FINAL pipeline [{id}] can't change the target index"),
+                ));
+            }
+        }
+        let index = doc
+            .take_metadata("_index")
+            .unwrap_or_else(|| write.index.to_owned());
+        let id = doc.take_metadata("_id");
+        // Edgewit routes by `_id` only (spec §5), so a `_routing` a pipeline sets is not used.
+        doc.take_metadata("_routing");
+        if self.clustered && (index != write.index || id.as_deref() != write.id) {
+            return Err(IndexError::illegal_argument(
+                "an ingest pipeline that changes [_index] or [_id] is not supported by Edgewit in a cluster",
+            ));
+        }
+        let source = Value::Object(doc.into_ctx()).to_string();
+        Ok((Prepared::Write { index, id, source }, true))
+    }
+
+    /// Runs [`Ingest::prepare`] on each `index` and `create` of `operations`. Returns the operations to write, and
+    /// the items of those that failed or were dropped, by position; the time the pipelines took when any ran.
+    #[must_use]
+    pub fn operations(
+        &self,
+        engine: &Engine,
+        operations: Vec<edgewit_core::bulk::Operation>,
+        requested: Option<&str>,
+    ) -> Batch {
+        use edgewit_core::bulk::{Action, Payload};
+        let started = Instant::now();
+        let mut batch = Batch::default();
+        let mut ran = false;
+        for (position, mut operation) in operations.into_iter().enumerate() {
+            let Payload::Source(source) = &operation.payload else {
+                batch.write.push((position, operation));
+                continue;
+            };
+            if !matches!(operation.action, Action::Index | Action::Create) {
+                batch.write.push((position, operation));
+                continue;
+            }
+            let write = Write {
+                index: &operation.index,
+                id: operation.id.as_deref(),
+                source,
+                pipeline: operation.pipeline.as_deref().or(requested),
+            };
+            match self.prepare(engine, write) {
+                Ok((prepared, any)) => {
+                    ran |= any;
+                    match prepared {
+                        Prepared::Write { index, id, source } => {
+                            operation.index = index;
+                            operation.id = id;
+                            operation.payload = Payload::Source(source);
+                            batch.write.push((position, operation));
+                        }
+                        Prepared::Dropped { index, id } => batch.done.push((
+                            position,
+                            Done::Dropped {
+                                action: operation.action,
+                                index,
+                                id: id.unwrap_or_default(),
+                            },
+                        )),
+                    }
+                }
+                Err(error) => {
+                    ran = true;
+                    batch.done.push((
+                        position,
+                        Done::Failed(edgewit_core::bulk::Item {
+                            action: operation.action,
+                            index: operation.index,
+                            id: operation.id.unwrap_or_default(),
+                            copies: 0,
+                            result: Err(error),
+                        }),
+                    ));
+                }
+            }
+        }
+        batch.took = ran.then(|| started.elapsed());
+        batch
+    }
+}
+
+/// A bulk batch after its pipelines.
+#[derive(Debug, Default)]
+pub struct Batch {
+    /// The operations to write, by position in the batch.
+    pub write: Vec<(usize, edgewit_core::bulk::Operation)>,
+    /// The operations that end here, by position.
+    pub done: Vec<(usize, Done)>,
+    /// How long the pipelines took, when any ran.
+    pub took: Option<std::time::Duration>,
+}
+
+/// An operation that ends in its pipelines.
+#[derive(Debug)]
+pub enum Done {
+    Failed(edgewit_core::bulk::Item),
+    Dropped {
+        action: edgewit_core::bulk::Action,
+        index: String,
+        id: String,
+    },
+}
+
+/// Runs the stored pipeline `id` on `doc`.
+fn run(
+    lookup: &dyn Fn(&str) -> Option<Arc<Pipeline>>,
+    id: &str,
+    doc: &mut Document,
+    env: &mut Env<'_>,
+) -> Result<Flow, IndexError> {
+    let pipeline = lookup(id).ok_or_else(|| {
+        IndexError::illegal_argument(format!("pipeline with id [{id}] does not exist"))
+    })?;
+    pipeline.run(id, doc, env)
+}
+
+fn unchanged(write: Write<'_>) -> Prepared {
+    Prepared::Write {
+        index: write.index.to_owned(),
+        id: write.id.map(str::to_owned),
+        source: write.source.to_owned(),
+    }
+}
+
+fn dropped(doc: &mut Document, write: Write<'_>) -> Prepared {
+    Prepared::Dropped {
+        index: doc
+            .take_metadata("_index")
+            .unwrap_or_else(|| write.index.to_owned()),
+        id: doc.take_metadata("_id"),
+    }
+}
+
+fn current_index(doc: &Document) -> String {
+    doc.ctx()
+        .get("_index")
+        .map(edgewit_core::ingest::java::to_string)
+        .unwrap_or_default()
+}
+
+fn final_pipeline(settings: Option<&IndexSettings>) -> Option<String> {
+    settings
+        .and_then(|settings| settings.final_pipeline.clone())
+        .filter(|id| id != "_none")
+}
+
+/// The settings of index `name` (an index or an alias), or those a new index of that name would get from its
+/// templates.
+fn settings_for(engine: &Engine, name: &str) -> Option<IndexSettings> {
+    match engine.index(name) {
+        Ok(meta) => Some(meta.settings),
+        Err(_) => engine.new_index(name, b"{}").ok().map(|meta| meta.settings),
+    }
+}
+
+#[cfg(test)]
+mod tests;

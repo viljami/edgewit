@@ -25,6 +25,7 @@ pub const FILES: &[&str] = &[
     "ism.json",
     "rollups.json",
     edgewit_core::snapshot::FILE,
+    edgewit_core::ingest::store::FILE,
 ];
 
 /// The metadata as it is on this node's disk.
@@ -158,6 +159,7 @@ fn reload(engine: &Engine, node: &Node) {
     if let Err(err) = engine.reload_metadata() {
         tracing::error!("cannot reload the catalog: {err}");
     }
+    node.pipelines.reload();
     if let Err(err) = node.settings.reload() {
         tracing::error!("cannot reload the cluster settings: {err}");
     }

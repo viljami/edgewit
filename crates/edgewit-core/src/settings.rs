@@ -15,6 +15,8 @@ const SHARDS: &str = "index.number_of_shards";
 const REPLICAS: &str = "index.number_of_replicas";
 const REFRESH_INTERVAL: &str = "index.refresh_interval";
 const AUTO_EXPAND_REPLICAS: &str = "index.auto_expand_replicas";
+const DEFAULT_PIPELINE: &str = "index.default_pipeline";
+const FINAL_PIPELINE: &str = "index.final_pipeline";
 /// Amazon OpenSearch Serverless's retention and timestamp settings (ADR 0012).
 const RETENTION: &str = "index.data.retention";
 const TIMESTAMP_FIELD: &str = "index.timestamp_field";
@@ -52,6 +54,12 @@ pub struct IndexSettings {
     /// a single node does: `number_of_replicas` becomes the lower bound.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_expand_replicas: Option<String>,
+    /// `index.default_pipeline`: the ingest pipeline a write runs when it names none; `_none` for none (ADR 0042).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_pipeline: Option<String>,
+    /// `index.final_pipeline`: the ingest pipeline every write runs last (ADR 0042).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub final_pipeline: Option<String>,
 }
 
 /// OpenSearch's default: one replica, no `refresh_interval` shown.
@@ -66,6 +74,8 @@ impl Default for IndexSettings {
             rollup_index: false,
             rollover_alias: None,
             auto_expand_replicas: None,
+            default_pipeline: None,
+            final_pipeline: None,
         }
     }
 }
@@ -206,6 +216,8 @@ impl IndexSettings {
             (RETENTION, value) => self.retention_days = value.map(retention_days).transpose()?,
             (TIMESTAMP_FIELD, value) => self.timestamp_field = value.map(str::to_owned),
             (ROLLOVER_ALIAS, value) => self.rollover_alias = value.map(str::to_owned),
+            (DEFAULT_PIPELINE, value) => self.default_pipeline = value.map(str::to_owned),
+            (FINAL_PIPELINE, value) => self.final_pipeline = value.map(str::to_owned),
             (AUTO_EXPAND_REPLICAS, value) => {
                 if let Some(value) = value {
                     auto_expand_bounds(value)?;

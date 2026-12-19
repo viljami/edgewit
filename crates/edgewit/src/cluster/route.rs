@@ -74,6 +74,9 @@ pub fn classify(method: &Method, path: &str) -> Kind {
     match segments.as_slice() {
         ["_cluster", "settings"] if method == Method::PUT => Kind::Metadata,
         ["_cluster", "voting_config_exclusions"] | ["_snapshot", _] if write => Kind::Metadata,
+        ["_ingest", "pipeline", _] if matches!(*method, Method::PUT | Method::DELETE) => {
+            Kind::Metadata
+        }
         ["_index_template" | "_component_template", ..]
         | ["_aliases"]
         | ["_plugins", "_ism" | "_rollup", ..]

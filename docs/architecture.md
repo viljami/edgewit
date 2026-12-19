@@ -297,3 +297,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0039](adr/0039-security-audit-of-3.md) Security audit of 3.0: scrolls belong to their user
 - [0040](adr/0040-document-and-field-level-security.md) Document- and field-level security
 - [0041](adr/0041-tasks-api.md) The tasks API
+- [0042](adr/0042-ingest-pipelines.md) Ingest pipelines without scripts

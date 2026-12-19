@@ -67,12 +67,16 @@ order of the later items.
   [Users and roles](../../guides/users-and-roles/#document--and-field-level-security).
 - **The tasks API (3.2.0):** `_reindex`, `_delete_by_query` and `_update_by_query` can run in the background with
   `wait_for_completion=false`, and `_tasks` follows and cancels them, as in OpenSearch.
+- **Ingest pipelines (3.3.0):** stored pipelines, `_simulate`, `?pipeline=` on writes and `_bulk`, default and final
+  pipelines, and 23 processors such as `set`, `rename`, `convert`, `date`, `split`, `gsub`, `json` and `foreach`.
+  Scripts and `if` are refused. See [Streaming data in](../../guides/ingestion/#ingest-pipelines).
 
 ## Next
 
 In this order, one release each:
 
-- **Ingest pipelines** without scripts: the common processors, `_simulate`, and `pipeline` on writes.
+- **More ingest processors:** `grok`, `dissect`, `kv`, `csv`, `html_strip`, `date_index_name`, `fingerprint` and
+  `community_id`, and `dest.pipeline` in `_reindex`.
 - **`_analyze`, `_validate/query` and `_explain`.**
 - **SQL and PPL** through `_plugins/_sql` and `_plugins/_ppl`.
 

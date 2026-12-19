@@ -23,6 +23,12 @@ pub fn index(meta: &IndexMeta) -> Value {
     if let Some(expand) = &meta.settings.auto_expand_replicas {
         settings["auto_expand_replicas"] = expand.as_str().into();
     }
+    if let Some(pipeline) = &meta.settings.default_pipeline {
+        settings["default_pipeline"] = pipeline.as_str().into();
+    }
+    if let Some(pipeline) = &meta.settings.final_pipeline {
+        settings["final_pipeline"] = pipeline.as_str().into();
+    }
     if let Some(interval) = &meta.settings.refresh_interval {
         settings["refresh_interval"] = interval.as_str().into();
     }

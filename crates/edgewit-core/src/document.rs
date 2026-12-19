@@ -166,8 +166,8 @@ fn geo_point(full: &str, value: &Value) -> Result<(), IndexError> {
         // never becomes the root cause, so the mapper error stands alone.
         Err(crate::geo::Refusal::Malformed(cause)) => Err(IndexError {
             detail: Some(Box::new(crate::error::Detail {
-                position: None,
                 cause: Some(IndexError::parse(cause)),
+                ..crate::error::Detail::default()
             })),
             ..error
         }),

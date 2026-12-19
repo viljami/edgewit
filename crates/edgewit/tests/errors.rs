@@ -80,6 +80,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
             IndexError::of(kind, "No search context found for id [1]")
         }
         ErrorKind::IndexClosedException => IndexError::closed("logs", "uuid"),
+        ErrorKind::FailProcessorException => IndexError::of(kind, "bad document"),
         ErrorKind::RejectedExecutionException => {
             IndexError::of(kind, "Trying to create too many scroll contexts.")
         }
@@ -137,6 +138,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::context_missing(ErrorKind::SearchContextMissingException, StatusCode::NOT_FOUND)]
 #[case::search(ErrorKind::SearchException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::closed(ErrorKind::IndexClosedException, StatusCode::BAD_REQUEST)]
+#[case::fail_processor(ErrorKind::FailProcessorException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::rejected(ErrorKind::RejectedExecutionException, StatusCode::TOO_MANY_REQUESTS)]
 #[case::aggregation_execution(
     ErrorKind::AggregationExecutionException,

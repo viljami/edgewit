@@ -194,6 +194,14 @@ fn system(method: &str, segments: &[&str]) -> Access {
             cluster(&["indices:data/read/point_in_time/delete"])
         }
         ["_search", "point_in_time", ..] => cluster(&["indices:data/read/point_in_time/readall"]),
+        ["_ingest", "pipeline", .., "_simulate"] => {
+            cluster(&["cluster:admin/ingest/pipeline/simulate"])
+        }
+        ["_ingest", "pipeline", ..] if reading => cluster(&["cluster:admin/ingest/pipeline/get"]),
+        ["_ingest", "pipeline", ..] if method == "DELETE" => {
+            cluster(&["cluster:admin/ingest/pipeline/delete"])
+        }
+        ["_ingest", "pipeline", ..] => cluster(&["cluster:admin/ingest/pipeline/put"]),
         ["_tasks"] => cluster(&["cluster:monitor/tasks/lists"]),
         ["_tasks", "_cancel"] | ["_tasks", _, "_cancel"] => {
             cluster(&["cluster:admin/tasks/cancel"])

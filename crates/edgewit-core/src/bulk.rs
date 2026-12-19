@@ -65,6 +65,16 @@ pub struct Operation {
     /// `None` for an `index` or `create` that asks for a generated id.
     pub id: Option<String>,
     pub payload: Payload,
+    /// The ingest pipeline the action line names for an `index` or `create` (ADR 0042).
+    pub pipeline: Option<String>,
+}
+
+/// The metadata of an action line.
+#[derive(Debug, Default)]
+struct Metadata {
+    index: Option<String>,
+    id: Option<String>,
+    pipeline: Option<String>,
 }
 
 /// Turns NDJSON lines into operations, one line at a time.
@@ -73,7 +83,7 @@ pub struct Parser {
     default_index: Option<String>,
     line: usize,
     /// An action line waiting for its source line.
-    pending: Option<(Action, Option<String>, Option<String>)>,
+    pending: Option<(Action, Metadata)>,
 }
 
 impl Parser {
@@ -95,21 +105,21 @@ impl Parser {
     /// index, an id over 512 bytes, or an update body it cannot parse. The whole request fails with them.
     pub fn line(&mut self, text: &str) -> Result<Option<Operation>, IndexError> {
         self.line += 1;
-        if let Some((action, index, id)) = self.pending.take() {
-            return self.complete(action, index, id, text).map(Some);
+        if let Some((action, metadata)) = self.pending.take() {
+            return self.complete(action, metadata, text).map(Some);
         }
         if text.trim().is_empty() {
             return Ok(None);
         }
-        let (action, index, id) = self.action(text)?;
+        let (action, metadata) = self.action(text)?;
         if action == Action::Delete {
-            return self.complete(action, index, id, "").map(Some);
+            return self.complete(action, metadata, "").map(Some);
         }
-        self.pending = Some((action, index, id));
+        self.pending = Some((action, metadata));
         Ok(None)
     }
 
-    fn action(&self, text: &str) -> Result<(Action, Option<String>, Option<String>), IndexError> {
+    fn action(&self, text: &str) -> Result<(Action, Metadata), IndexError> {
         let line = self.line;
         let first = serde_json::from_str::<ActionLine>(text).map_err(|err| {
             IndexError::of(
@@ -142,23 +152,20 @@ impl Parser {
                 token(&metadata)
             )));
         };
-        let (index, id) = self.metadata(metadata)?;
-        Ok((action, index, id))
+        Ok((action, self.metadata(metadata)?))
     }
 
-    fn metadata(
-        &self,
-        metadata: Map<String, Value>,
-    ) -> Result<(Option<String>, Option<String>), IndexError> {
-        let (mut index, mut id) = (None, None);
+    fn metadata(&self, metadata: Map<String, Value>) -> Result<Metadata, IndexError> {
+        let mut out = Metadata::default();
         for (key, value) in metadata {
             let text = match &value {
                 Value::String(text) => text.clone(),
                 other => other.to_string(),
             };
             match key.as_str() {
-                "_index" => index = Some(text),
-                "_id" => id = Some(text),
+                "_index" => out.index = Some(text),
+                "_id" => out.id = Some(text),
+                "pipeline" => out.pipeline = Some(text),
                 _ => {
                     return Err(IndexError::illegal_argument(format!(
                         "Action/metadata line [{}] contains an unknown parameter [{key}]",
@@ -167,16 +174,20 @@ impl Parser {
                 }
             }
         }
-        Ok((index, id))
+        Ok(out)
     }
 
     fn complete(
         &self,
         action: Action,
-        index: Option<String>,
-        id: Option<String>,
+        metadata: Metadata,
         source: &str,
     ) -> Result<Operation, IndexError> {
+        let Metadata {
+            index,
+            id,
+            pipeline,
+        } = metadata;
         let index = index
             .or_else(|| self.default_index.clone())
             .ok_or_else(|| IndexError::validation("index is missing"))?;
@@ -195,6 +206,7 @@ impl Parser {
             index,
             id,
             payload,
+            pipeline: pipeline.filter(|_| matches!(action, Action::Index | Action::Create)),
         })
     }
 

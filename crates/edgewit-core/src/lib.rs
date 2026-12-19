@@ -23,6 +23,7 @@ pub mod fields;
 pub mod geo;
 pub mod id;
 pub mod index_stats;
+pub mod ingest;
 pub mod ip;
 pub mod ism;
 pub mod json_tree;

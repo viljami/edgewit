@@ -3,7 +3,10 @@
 //! is written, which is the backpressure: the client's sends wait on TCP flow control.
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/bulk/>
 
-use std::{sync::Arc, time::Instant};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use axum::{
     body::Body,
@@ -12,7 +15,7 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
-    bulk::{self, Item, Operation, Parser},
+    bulk::{self, Action, Item, Operation, Parser},
     engine::Engine,
     error::IndexError,
     shard::Outcome,
@@ -22,9 +25,10 @@ use serde_json::{Map, Value, json};
 
 use crate::{
     active_shards::ActiveShards,
-    documents::{Refresh, WRITE_PARAMS},
+    documents::{INDEX_PARAMS, Refresh},
     error::OpenSearchError,
     indices::{blocking, reject_path},
+    ingest::{Ingest, apply::Done},
     params, render,
 };
 
@@ -46,11 +50,12 @@ const BATCH_BYTES: usize = 4 << 20;
 )]
 pub async fn post_all(
     State(engine): State<Arc<Engine>>,
+    State(ingest): State<Ingest>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Body,
 ) -> Result<Response, Response> {
-    run(engine, &Method::POST, None, &uri, &query, body).await
+    run((engine, ingest), &Method::POST, None, &uri, &query, body).await
 }
 
 /// Handles `PUT /_bulk`, the same as `POST`.
@@ -66,11 +71,12 @@ pub async fn post_all(
 )]
 pub async fn put_all(
     State(engine): State<Arc<Engine>>,
+    State(ingest): State<Ingest>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Body,
 ) -> Result<Response, Response> {
-    run(engine, &Method::PUT, None, &uri, &query, body).await
+    run((engine, ingest), &Method::PUT, None, &uri, &query, body).await
 }
 
 /// Handles `POST /{index}/_bulk`: actions without `_index` write to `index`.
@@ -87,12 +93,21 @@ pub async fn put_all(
 )]
 pub async fn post(
     State(engine): State<Arc<Engine>>,
+    State(ingest): State<Ingest>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Body,
 ) -> Result<Response, Response> {
-    run(engine, &Method::POST, Some(index), &uri, &query, body).await
+    run(
+        (engine, ingest),
+        &Method::POST,
+        Some(index),
+        &uri,
+        &query,
+        body,
+    )
+    .await
 }
 
 /// Handles `PUT /{index}/_bulk`, the same as `POST`.
@@ -109,16 +124,25 @@ pub async fn post(
 )]
 pub async fn put(
     State(engine): State<Arc<Engine>>,
+    State(ingest): State<Ingest>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Body,
 ) -> Result<Response, Response> {
-    run(engine, &Method::PUT, Some(index), &uri, &query, body).await
+    run(
+        (engine, ingest),
+        &Method::PUT,
+        Some(index),
+        &uri,
+        &query,
+        body,
+    )
+    .await
 }
 
 async fn run(
-    engine: Arc<Engine>,
+    (engine, ingest): (Arc<Engine>, Ingest),
     method: &Method,
     index: Option<String>,
     uri: &Uri,
@@ -128,40 +152,71 @@ async fn run(
     if let Some(index) = &index {
         reject_path(method, uri.path(), index)?;
     }
-    params::check(uri, query, WRITE_PARAMS)?;
+    params::check(uri, query, INDEX_PARAMS)?;
     let refresh = Refresh::parse(query)?;
     let active = Arc::new(ActiveShards::parse(query)?);
     let pretty = render::is_pretty(query)?;
     let started = Instant::now();
-    let items = read(
-        &engine,
-        Parser::new(index),
-        body,
-        refresh != Refresh::No,
-        &active,
-    )
-    .await?;
-    let errors = items.iter().any(|item| item.result.is_err());
-    let items: Vec<Value> = items
+    let writer = Writer {
+        engine,
+        ingest,
+        pipeline: params::last(query, "pipeline").map(str::to_owned),
+        refresh: refresh != Refresh::No,
+        active,
+    };
+    let (entries, ingest_took) = read(&writer, Parser::new(index), body).await?;
+    let errors = entries
+        .iter()
+        .any(|entry| matches!(entry, Entry::Item(item) if item.result.is_err()));
+    let items: Vec<Value> = entries
         .into_iter()
-        .map(|item| render_item(item, refresh))
+        .map(|entry| match entry {
+            Entry::Item(item) => render_item(item, refresh),
+            Entry::Dropped { action, index, id } => {
+                let mut fields = crate::documents::dropped(&index, &id);
+                fields["status"] = 200.into();
+                json!({action.as_str(): fields})
+            }
+        })
         .collect();
-    let took = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-    Ok(render::json(
-        &json!({"took": took, "errors": errors, "items": items}),
-        pretty,
-    ))
+    let millis = |elapsed: Duration| u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
+    let mut answer = json!({"took": millis(started.elapsed()), "errors": errors, "items": items});
+    if let Some(ingest_took) = ingest_took {
+        answer["ingest_took"] = millis(ingest_took).into();
+    }
+    Ok(render::json(&answer, pretty))
 }
 
-/// Reads the body chunk by chunk and writes each full batch before reading on.
+/// What a bulk request writes with.
+struct Writer {
+    engine: Arc<Engine>,
+    ingest: Ingest,
+    /// The `pipeline` parameter: the pipeline of an `index` or `create` whose action names none.
+    pipeline: Option<String>,
+    refresh: bool,
+    active: Arc<ActiveShards>,
+}
+
+/// One entry of `items`.
+enum Entry {
+    Item(Item),
+    /// An ingest pipeline dropped the document.
+    Dropped {
+        action: Action,
+        index: String,
+        id: String,
+    },
+}
+
+/// Reads the body chunk by chunk and writes each full batch before reading on. Returns the entries, and how long
+/// ingest pipelines took when any ran.
 async fn read(
-    engine: &Arc<Engine>,
+    writer: &Writer,
     parser: Parser,
     mut body: Body,
-    refresh: bool,
-    active: &Arc<ActiveShards>,
-) -> Result<Vec<Item>, OpenSearchError> {
+) -> Result<(Vec<Entry>, Option<Duration>), OpenSearchError> {
     let mut items = Vec::new();
+    let mut ingest_took: Option<Duration> = None;
     let mut lines = Lines::new(parser);
     while let Some(frame) = body.frame().await {
         let frame = frame.map_err(|err| {
@@ -175,12 +230,12 @@ async fn read(
             lines.chunk(&chunk)?;
         }
         if lines.is_full() {
-            items.extend(write(engine, lines.take(), refresh, active).await?);
+            write(writer, lines.take(), &mut items, &mut ingest_took).await?;
         }
     }
     let last = lines.finish(!items.is_empty())?;
-    items.extend(write(engine, last, refresh, active).await?);
-    Ok(items)
+    write(writer, last, &mut items, &mut ingest_took).await?;
+    Ok((items, ingest_took))
 }
 
 /// Splits the body into lines, which may span chunks, and gathers their operations into a batch.
@@ -247,23 +302,48 @@ impl Lines {
     }
 }
 
+/// Runs the ingest pipelines of `operations`, writes what they leave, and adds the entries to `items` in order.
 async fn write(
-    engine: &Arc<Engine>,
+    writer: &Writer,
     operations: Vec<Operation>,
-    refresh: bool,
-    active: &Arc<ActiveShards>,
-) -> Result<Vec<Item>, OpenSearchError> {
+    items: &mut Vec<Entry>,
+    ingest_took: &mut Option<Duration>,
+) -> Result<(), OpenSearchError> {
     if operations.is_empty() {
-        return Ok(Vec::new());
+        return Ok(());
     }
-    let engine = Arc::clone(engine);
-    let active = Arc::clone(active);
-    blocking(move || {
-        bulk::execute(&engine, operations, refresh, &|meta, shard| {
+    let engine = Arc::clone(&writer.engine);
+    let ingest = writer.ingest.clone();
+    let pipeline = writer.pipeline.clone();
+    let active = Arc::clone(&writer.active);
+    let refresh = writer.refresh;
+    let (entries, took) = blocking(move || {
+        let batch = ingest.operations(&engine, operations, pipeline.as_deref());
+        let (positions, operations): (Vec<usize>, Vec<Operation>) = batch.write.into_iter().unzip();
+        let written = bulk::execute(&engine, operations, refresh, &|meta, shard| {
             active.wait(meta, shard)
-        })
+        })?;
+        let mut entries: Vec<(usize, Entry)> = positions
+            .into_iter()
+            .zip(written)
+            .map(|(position, item)| (position, Entry::Item(item)))
+            .collect();
+        entries.extend(batch.done.into_iter().map(|(position, done)| {
+            let entry = match done {
+                Done::Failed(item) => Entry::Item(item),
+                Done::Dropped { action, index, id } => Entry::Dropped { action, index, id },
+            };
+            (position, entry)
+        }));
+        entries.sort_by_key(|(position, _)| *position);
+        Ok((entries, batch.took))
     })
-    .await
+    .await?;
+    items.extend(entries.into_iter().map(|(_, entry)| entry));
+    if let Some(took) = took {
+        *ingest_took = Some(ingest_took.unwrap_or_default() + took);
+    }
+    Ok(())
 }
 
 /// One entry of `items`: `{"<action>": {...}}` with OpenSearch's fields and the item's HTTP status.
