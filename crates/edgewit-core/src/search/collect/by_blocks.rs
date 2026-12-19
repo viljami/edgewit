@@ -10,6 +10,7 @@ use std::{cmp::Ordering, sync::Arc};
 use tantivy::{
     DocId, DocSet, SegmentOrdinal, SegmentReader, TERMINATED,
     collector::Collector,
+    columnar::Column,
     query::{Scorer, Weight},
 };
 
@@ -43,10 +44,11 @@ impl TopHits {
             .keys
             .first_columns()
             .and_then(|columns| columns.only_i64())
+            .cloned()
         else {
             return Ok(None);
         };
-        let spans = spans(reader, &field.spec.field, column);
+        let spans = spans(reader, &field.spec.field, &column);
         let total = self.count_matches(weight, reader)?;
         if total == 0 {
             return Ok(Some(Collected::default()));
@@ -76,6 +78,8 @@ impl TopHits {
         let mut reading = Reading {
             child: &mut child,
             scorer: weight.scorer(reader, 1.0)?,
+            column,
+            descending: field.spec.descending,
             weight,
             reader,
             worst: None,
@@ -126,6 +130,9 @@ impl TopHits {
 struct Reading<'a> {
     child: &'a mut SegmentHits,
     scorer: Box<dyn Scorer>,
+    /// The first sort field's values.
+    column: Column<i64>,
+    descending: bool,
     weight: &'a dyn Weight,
     reader: &'a SegmentReader,
     /// The keys and global doc id of the last hit kept, once `keep` hits are kept.
@@ -145,6 +152,11 @@ impl Reading<'_> {
         let alive = self.reader.alive_bitset();
         let child = &mut *self.child;
         let fields = Arc::clone(&child.fields);
+        // The last hit's value, to drop a document whose value sorts after it without building its keys.
+        let worst = match self.worst.as_ref().map(|(keys, _)| &keys[0]) {
+            Some(Key::Long(value)) => Some(*value),
+            _ => None,
+        };
         // A scorer already past `start` is on its first match at or after it; seeking back is not allowed.
         let mut doc = if self.scorer.doc() >= start {
             self.scorer.doc()
@@ -152,7 +164,9 @@ impl Reading<'_> {
             self.scorer.seek(start)
         };
         while doc < end {
-            if alive.is_none_or(|alive| alive.is_alive(doc)) {
+            if alive.is_none_or(|alive| alive.is_alive(doc))
+                && !sorts_after(&self.column, self.descending, doc, worst)
+            {
                 let global = child.base + u64::from(doc);
                 let keep = self.worst.as_ref().is_none_or(|(worst, worst_global)| {
                     let first = child
@@ -187,6 +201,20 @@ impl Reading<'_> {
             self.worst = prune(child);
         }
         Ok(())
+    }
+}
+
+/// Whether `doc`'s value in `column` sorts strictly after `worst`; false when either is unknown (a document without a
+/// value sorts by the missing key, which only the keys compare).
+fn sorts_after(column: &Column<i64>, descending: bool, doc: DocId, worst: Option<i64>) -> bool {
+    let Some(worst) = worst else {
+        return false;
+    };
+    let values = column.values_for_doc(doc);
+    if descending {
+        values.max().is_some_and(|value| value < worst)
+    } else {
+        values.min().is_some_and(|value| value > worst)
     }
 }
 

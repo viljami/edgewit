@@ -9,6 +9,7 @@ use tantivy::{
 };
 
 mod block_max;
+pub mod conjunction;
 mod phrase;
 
 pub use block_max::{Bounded, run as block_max};
@@ -146,6 +147,8 @@ impl ClauseDocs {
 /// order.
 pub struct TextScorer {
     clauses: Vec<ClauseDocs>,
+    /// The clauses from the fewest documents to the most: when every clause must match, the rarest leads.
+    rarest: Vec<usize>,
     minimum: usize,
     norms: Option<Norms>,
     cache: [f32; 256],
@@ -161,8 +164,11 @@ impl TextScorer {
         norms: Option<Norms>,
         cache: &[f32; 256],
     ) -> Self {
+        let mut rarest: Vec<usize> = (0..clauses.len()).collect();
+        rarest.sort_by_key(|&index| clauses[index].size_hint());
         let mut scorer = Self {
             clauses,
+            rarest,
             minimum: minimum.max(1),
             norms,
             cache: *cache,
@@ -225,8 +231,8 @@ impl TextScorer {
     fn all_from(&mut self, mut target: DocId) -> DocId {
         loop {
             let mut agreed = true;
-            for clause in &mut self.clauses {
-                let doc = clause.seek(target);
+            for &index in &self.rarest {
+                let doc = self.clauses[index].seek(target);
                 if doc > target {
                     target = doc;
                     agreed = false;

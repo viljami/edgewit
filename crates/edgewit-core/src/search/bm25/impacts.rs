@@ -146,15 +146,29 @@ pub fn prune(
         return Ok(());
     };
     let mut doc = postings.doc();
-    for block in blocks {
+    let mut next = 0;
+    while let Some(block) = blocks.get(next) {
         if doc == TERMINATED {
             break;
         }
+        next += 1;
         if doc > block.last {
             continue;
         }
         if scoring.score(block.max_freq, block.min_length) <= threshold {
-            doc = postings.seek(block.last.saturating_add(1));
+            // Seek once past every block in a row that cannot beat the threshold: a seek decodes the block it lands
+            // in, so seeking block by block would decode each one skipped.
+            let mut last = block.last;
+            while let Some(skipped) = blocks.get(next)
+                && scoring.score(skipped.max_freq, skipped.min_length) <= threshold
+            {
+                last = skipped.last;
+                next += 1;
+            }
+            if next == blocks.len() {
+                break;
+            }
+            doc = postings.seek(last.saturating_add(1));
             continue;
         }
         while doc != TERMINATED && doc <= block.last {
