@@ -77,10 +77,13 @@ order of the later items.
   or a tokenizer and filters, as OpenSearch answers it.
 - **Validate query and explain (3.6.0):** `_validate/query` shows whether a query is valid and how Lucene sees it, and
   `_explain` shows how a document's score is computed, with OpenSearch's BM25 explanation.
+- **SQL queries (3.7.0):** `_plugins/_sql` runs `SELECT ... FROM ... WHERE ... ORDER BY ... LIMIT`, answered as
+  OpenSearch's SQL plugin answers it, in `jdbc`, `csv` or `raw`.
 
 ## Next
 
-- **SQL and PPL** through `_plugins/_sql` and `_plugins/_ppl`.
+- **SQL and PPL**, in three more milestones: SQL aggregates (`GROUP BY`, `HAVING`), `SHOW TABLES` and
+  `DESCRIBE`; PPL through `_plugins/_ppl`; then functions and cursors.
 
 Alongside it:
 

@@ -1,4 +1,4 @@
-//! `_reindex` and `POST /_aliases`: one request each, refused whole when any index it names is denied.
+//! `_reindex`, `POST /_aliases` and `_plugins/_sql`: one request each, refused whole when any index it names is denied.
 
 use axum::{
     body::Bytes,
@@ -39,6 +39,36 @@ pub async fn reindex(
         dest,
         true,
     ));
+    if lacking.is_empty() {
+        run(parts, bytes, next).await
+    } else {
+        refuse(subject, &lacking)
+    }
+}
+
+/// `_plugins/_sql`: `indices:data/read/search` on the index the statement reads. A body without a statement that
+/// parses is passed on: the handler refuses it before reading any index.
+pub async fn sql(
+    layer: &Layer,
+    subject: &Subject,
+    parts: Parts,
+    bytes: Bytes,
+    next: Next,
+) -> Response {
+    let body: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    let Some(select) = body["query"]
+        .as_str()
+        .and_then(|statement| edgewit_core::sql::parser::parse(statement).ok())
+    else {
+        return run(parts, bytes, next).await;
+    };
+    let lacking = missing(
+        layer,
+        subject,
+        "indices:data/read/search",
+        &select.index,
+        false,
+    );
     if lacking.is_empty() {
         run(parts, bytes, next).await
     } else {

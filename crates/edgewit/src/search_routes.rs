@@ -1,0 +1,59 @@
+//! The search routes: `/_search` and `/_count` without an index, scroll and point in time, and the debugging and
+//! query APIs.
+
+use axum::http::Method;
+use utoipa_axum::{router::OpenApiRouter, routes};
+
+use crate::{analyze, documented, search, sql, state::AppState};
+
+/// `/_search` and `/_count` without an index, scroll and point in time (ADR 0034), `_analyze` (ADR 0044) and
+/// `_validate/query` and `_explain` (ADR 0045).
+pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    router
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(search::all::get, search::all::post),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(search::all::count_get, search::all::count_post),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST, Method::DELETE],
+            routes!(search::scroll::next, search::scroll::clear),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST, Method::DELETE],
+            routes!(search::scroll::next_by_id, search::scroll::clear_by_id),
+        ))
+        .routes(documented(&[Method::POST], routes!(search::pit::create)))
+        .routes(documented(
+            &[Method::GET, Method::DELETE],
+            routes!(search::pit::list, search::pit::delete_all),
+        ))
+        .routes(documented(&[Method::DELETE], routes!(search::pit::delete)))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(analyze::get_all, analyze::post_all),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(analyze::get, analyze::post),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(search::validate::get_all, search::validate::post_all),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(search::validate::get, search::validate::post),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(search::explain::get, search::explain::post),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(sql::get, sql::post),
+        ))
+}
