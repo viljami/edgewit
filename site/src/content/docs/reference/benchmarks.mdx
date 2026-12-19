@@ -44,12 +44,12 @@ read from each container's cgroup.
 
 - **Corpus:** OpenSearch Benchmark's [`http_logs`](https://github.com/opensearch-project/opensearch-benchmark-workloads/tree/main/http_logs),
   file `documents-181998`: {int(summary.docs)} web server log lines.
-- **Mapping:** `http_logs`' own, cut to the types all three have (`clientip` is a `keyword`, `request` is `text`
-  with a `keyword` sub-field). Quickwit has no sub-fields, so it gets `request_raw` as a second field, and its
+- **Mapping:** `http_logs`' own for the fields the corpus holds (`clientip` is an `ip`, `request` is `text` with a
+  `keyword` sub-field; before 2.12, `clientip` was a `keyword`, as Edgewit had no `ip` type). Quickwit has no sub-fields, so it gets `request_raw` as a second field, and its
   `request` tokenizer splits words as OpenSearch's `standard` tokenizer does, so full-text searches find the same
   documents.
 - **Searches:** `http_logs`' search operations (term, bool filter, ranges, hourly `date_histogram` with and without
-  metrics, sorts), a `terms` aggregation in place of `multi_terms`, and full-text searches on `request`. The bodies
+  metrics, sorts), a `terms` aggregation in place of `multi_terms` (Quickwit has none), and full-text searches on `request`. The bodies
   are in [`workload.rs`](https://github.com/viljami/edgewit/blob/main/crates/edgewit-bench/src/workload.rs).
 - **Servers:** Docker, 2 CPUs and 2 GiB each; OpenSearch 3.10.1 with a 1 GiB heap; Quickwit 0.9.3 through its
   Elasticsearch-compatible API. OpenSearch's shard request cache and Quickwit's partial request cache are off,

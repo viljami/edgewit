@@ -17,7 +17,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Search:** structured and full-text queries (`match`, `match_phrase`, `multi_match`, `prefix`, `wildcard`) scored
   with BM25 as OpenSearch scores them, sorting, `search_after`, scroll, point in time, `collapse`, `_count`,
   `_msearch`, CIDR terms on `ip` fields, and `geo_bounding_box` and `geo_distance`.
-- **Aggregations:** `terms`, `histogram`, `date_histogram`, `range`, `date_range`, `composite` and metrics including `percentiles`,
+- **Aggregations:** `terms`, `histogram`, `date_histogram`, `range`, `date_range`, `composite`, `multi_terms` and metrics including `percentiles`,
   `cardinality` and `top_hits`, with sub-aggregations.
 - **Index management:** aliases, composable and component index templates, close and open,
   `_flush` and `_forcemerge`, rollover, Index State Management, index rollups, data

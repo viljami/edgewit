@@ -347,6 +347,7 @@ fn compare(composite: &Composite, a: &Map<String, Value>, b: &Map<String, Value>
 }
 
 /// Numbers numerically, text by its bytes, a missing value first.
+#[must_use]
 pub fn value_order(a: Option<&Value>, b: Option<&Value>) -> Ordering {
     match (a, b) {
         (Some(Value::Number(a)), Some(Value::Number(b))) => {

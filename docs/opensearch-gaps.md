@@ -44,7 +44,8 @@ Done in 2.11 (ADR 0035): close and open, `_flush`, `_forcemerge`, `_cache/clear`
 ## 4. Mappings and queries
 
 Done in 2.11 (ADR 0035): `ip` (term, CIDR, terms, range, sort, terms and cardinality aggregations), `geo_point`
-(`geo_bounding_box`, `geo_distance`), and the `composite` and `date_range` aggregations. Still missing:
+(`geo_bounding_box`, `geo_distance`), and the `composite` and `date_range` aggregations; `multi_terms` in 2.12.
+Still missing:
 
 | Missing | Note |
 |---|---|
@@ -52,7 +53,7 @@ Done in 2.11 (ADR 0035): `ip` (term, CIDR, terms, range, sort, terms and cardina
 | Custom date `format` patterns | Only built-in names are accepted |
 | Custom and language analyzers, normalizers, `fuzziness` | Refused with a 400 today |
 | Queries: `fuzzy`, `regexp`, `terms_set`, `function_score`, `script_score`, `more_like_this`, `geo_shape`, `geo_polygon`, `span_*`, `intervals`, `distance_feature`, `rank_feature`, `hybrid`, `neural`, `knn` | |
-| Aggregations: `significant_terms`, `rare_terms`, `auto_date_histogram`, `variable_width_histogram`, `ip_range`, `geo_*`, `nested`, `reverse_nested`, `children`, `sampler`, `diversified_sampler`, `percentile_ranks`, `median_absolute_deviation`, `weighted_avg`, `scripted_metric`, `adjacency_matrix`, `bucket_selector`, `bucket_sort`, `serial_diff`, `stats_bucket` family, `multi_terms` | `composite` with `missing_bucket` leaves documents without a value out |
+| Aggregations: `significant_terms`, `rare_terms`, `auto_date_histogram`, `variable_width_histogram`, `ip_range`, `geo_*`, `nested`, `reverse_nested`, `children`, `sampler`, `diversified_sampler`, `percentile_ranks`, `median_absolute_deviation`, `weighted_avg`, `scripted_metric`, `adjacency_matrix`, `bucket_selector`, `bucket_sort`, `serial_diff`, `stats_bucket` family | `composite` with `missing_bucket` leaves documents without a value out |
 | `routing` | Refused; `_id` always routes |
 | Painless and every `script` | A non-goal; a few `bucket_script` arithmetic forms are taken |
 

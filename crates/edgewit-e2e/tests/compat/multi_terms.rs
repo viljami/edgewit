@@ -36,7 +36,7 @@ async fn requests() -> String {
     name
 }
 
-fn bucket(key: Value, shown: &str, count: u64) -> Value {
+fn bucket(key: &Value, shown: &str, count: u64) -> Value {
     json!({"key": key, "key_as_string": shown, "doc_count": count})
 }
 
@@ -45,7 +45,7 @@ fn with_max(mut bucket: Value, max: f64) -> Value {
     bucket
 }
 
-fn result(other: u64, buckets: Vec<Value>) -> Value {
+fn result(other: u64, buckets: &[Value]) -> Value {
     json!({"m": {"doc_count_error_upper_bound": 0, "sum_other_doc_count": other, "buckets": buckets}})
 }
 
@@ -53,37 +53,37 @@ fn result(other: u64, buckets: Vec<Value>) -> Value {
 #[case::largest_first_cut_to_size(
     json!({"m": {"multi_terms": {"terms": [{"field": "k"}, {"field": "s"}], "size": 2},
                  "aggs": {"x": {"max": {"field": "s"}}}}}),
-    result(1, vec![
-        with_max(bucket(json!(["a", 200]), "a|200", 2), 200.0),
-        with_max(bucket(json!(["b", 200]), "b|200", 1), 200.0),
+    result(1, &[
+        with_max(bucket(&json!(["a", 200]), "a|200", 2), 200.0),
+        with_max(bucket(&json!(["b", 200]), "b|200", 1), 200.0),
     ]),
 )]
 #[case::dates_as_text(
     json!({"m": {"multi_terms": {"terms": [{"field": "k"}, {"field": "t"}]}}}),
-    result(0, vec![bucket(json!(["a", "2024-01-01T00:00:00.000Z"]), "a|2024-01-01T00:00:00.000Z", 1)]),
+    result(0, &[bucket(&json!(["a", "2024-01-01T00:00:00.000Z"]), "a|2024-01-01T00:00:00.000Z", 1)]),
 )]
 #[case::key_descending_with_missing(
     json!({"m": {"multi_terms": {"terms": [{"field": "k"}, {"field": "s", "missing": 0}],
                                  "order": {"_key": "desc"}}}}),
-    result(0, vec![
-        bucket(json!(["c", 0]), "c|0", 1),
-        bucket(json!(["b", 404]), "b|404", 1),
-        bucket(json!(["b", 200]), "b|200", 1),
-        bucket(json!(["a", 200]), "a|200", 2),
+    result(0, &[
+        bucket(&json!(["c", 0]), "c|0", 1),
+        bucket(&json!(["b", 404]), "b|404", 1),
+        bucket(&json!(["b", 200]), "b|200", 1),
+        bucket(&json!(["a", 200]), "a|200", 2),
     ]),
 )]
 #[case::min_doc_count(
     json!({"m": {"multi_terms": {"terms": [{"field": "k"}, {"field": "s"}], "min_doc_count": 2,
                                  "order": {"x": "desc"}}, "aggs": {"x": {"max": {"field": "s"}}}}}),
-    result(0, vec![with_max(bucket(json!(["a", 200]), "a|200", 2), 200.0)]),
+    result(0, &[with_max(bucket(&json!(["a", 200]), "a|200", 2), 200.0)]),
 )]
 #[case::by_a_metric(
     json!({"m": {"multi_terms": {"terms": [{"field": "s"}, {"field": "k"}], "order": {"x": "desc"}},
                  "aggs": {"x": {"max": {"field": "s"}}}}}),
-    result(0, vec![
-        with_max(bucket(json!([404, "b"]), "404|b", 1), 404.0),
-        with_max(bucket(json!([200, "a"]), "200|a", 2), 200.0),
-        with_max(bucket(json!([200, "b"]), "200|b", 1), 200.0),
+    result(0, &[
+        with_max(bucket(&json!([404, "b"]), "404|b", 1), 404.0),
+        with_max(bucket(&json!([200, "a"]), "200|a", 2), 200.0),
+        with_max(bucket(&json!([200, "b"]), "200|b", 1), 200.0),
     ]),
 )]
 #[tokio::test]

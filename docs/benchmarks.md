@@ -57,7 +57,8 @@ cgroup and the data directory's size, and checks that the servers report the sam
   `request.raw` has `ignore_above: 256`; `message` and `geoip` are left out (that file has neither). Before 2.12,
   Edgewit had no `ip` type, so `clientip` was a `keyword`.
 - **Searches:** `http_logs`' search operations (term, bool filter, ranges, hourly `date_histogram` with and without
-  metrics, sorts), a `terms` aggregation in place of `multi_terms` (which Edgewit has since 2.12, but Quickwit has not), and full-text searches on `request`
+  metrics, sorts), a `terms` aggregation in place of `multi_terms` (which Edgewit has since 2.12, but Quickwit
+  has not), and full-text searches on `request`
   (`match`, `match_phrase`, `multi_match`, `prefix`, `wildcard`). They are in
   [`workload.rs`](../crates/edgewit-bench/src/workload.rs). Histograms use `fixed_interval: 1h` and `match` its
   operator as `AND`: Quickwit takes no other spelling, and they mean the same to OpenSearch and Edgewit.

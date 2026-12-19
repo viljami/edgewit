@@ -101,7 +101,7 @@ pub fn prune(
     callback: &mut dyn FnMut(DocId, f32) -> f32,
 ) -> tantivy::Result<bool> {
     if query.clauses.len() < 2
-        || query.minimum < query.clauses.len()
+        || query.minimum != query.clauses.len()
         || query.clauses.iter().any(|clause| clause.terms.len() != 1)
     {
         return Ok(false);

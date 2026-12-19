@@ -94,7 +94,7 @@ formats `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `
 
 Bucket: `terms`, `histogram`, `date_histogram` (with `fixed_interval`, `calendar_interval` or the older
 `interval`), `range`, `date_range`, `filters`, `composite` (`terms`, `histogram` and `date_histogram` sources, paged
-with `after`). Metric: `avg`, `min`, `max`, `sum`, `stats`, `extended_stats`, `value_count`,
+with `after`), `multi_terms`. Metric: `avg`, `min`, `max`, `sum`, `stats`, `extended_stats`, `value_count`,
 `percentiles`, `cardinality` (with `precision_threshold`), `top_hits`. Pipeline: `derivative` (with `unit`),
 `cumulative_sum`, `moving_avg` (`simple`, `linear` and `ewma` models), `moving_fn` and `bucket_script`. Buckets can
 hold sub-aggregations.
