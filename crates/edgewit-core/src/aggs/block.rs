@@ -7,6 +7,8 @@
 
 use tantivy::DocId;
 
+use crate::search::column::spans::FINE;
+
 use super::{
     keyed::Keyed,
     plan::Plan,
@@ -32,29 +34,38 @@ pub fn collect(
     for (((agg, plan), reader), state) in aggs.iter().zip(plans).zip(readers).zip(states) {
         let done = match state {
             State::Buckets(buckets) => {
-                if let Some((slot, raw)) = reader.block_slot(docs) {
-                    let (segment, count) = (reader.segment, reader.slot_count());
-                    let bucket = buckets.slot(
-                        segment,
-                        count,
-                        slot,
-                        || reader.key(agg, raw),
-                        || Bucket::new(&agg.subs, true),
-                    );
-                    bucket.count += u64::try_from(docs.len()).unwrap_or(u64::MAX);
-                    collect(
-                        &agg.subs,
-                        &plan.subs,
-                        &mut reader.subs,
-                        &mut bucket.subs,
-                        docs,
-                    );
-                    continue;
+                // Each span's documents go to its bucket whole when its values share one; the documents of the
+                // spans between are read together.
+                let mut rest = 0;
+                let mut start = 0;
+                while let Some(&first) = docs.get(start) {
+                    let span = first / FINE;
+                    let end = start + docs[start..].partition_point(|doc| doc / FINE == span);
+                    let group = &docs[start..end];
+                    if let Some((slot, raw)) = reader.block_slot(group) {
+                        buckets_read(agg, plan, reader, buckets, &docs[rest..start]);
+                        rest = end;
+                        let (segment, count) = (reader.segment, reader.slot_count());
+                        let bucket = buckets.slot(
+                            segment,
+                            count,
+                            slot,
+                            || reader.key(agg, raw),
+                            || Bucket::new(&agg.subs, true),
+                        );
+                        bucket.count += u64::try_from(group.len()).unwrap_or(u64::MAX);
+                        collect(
+                            &agg.subs,
+                            &plan.subs,
+                            &mut reader.subs,
+                            &mut bucket.subs,
+                            group,
+                        );
+                    }
+                    start = end;
                 }
-                reader.block_slots(docs) && {
-                    buckets_block(agg, plan, reader, buckets, docs);
-                    true
-                }
+                buckets_read(agg, plan, reader, buckets, &docs[rest..]);
+                continue;
             }
             State::Stats { .. } => stats_block(plan, reader, state, docs, &mut shared),
             _ => false,
@@ -64,6 +75,45 @@ pub fn collect(
                 state::collect_doc(agg, plan, reader, state, doc);
             }
         }
+    }
+}
+
+/// Adds `docs` to `buckets`, reading their values: a block at once when the reader can slot them, else one
+/// document at a time.
+fn buckets_read(agg: &Agg, plan: &Plan, reader: &mut Reader, buckets: &mut Keyed, docs: &[DocId]) {
+    if docs.is_empty() {
+        return;
+    }
+    if agg.subs.is_empty() && reader.tally_block(docs) {
+        let (segment, count) = (reader.segment, reader.slot_count());
+        let (mut tally, touched) = (
+            std::mem::take(&mut reader.tally),
+            std::mem::take(&mut reader.touched),
+        );
+        for &(slot, raw) in &touched {
+            buckets
+                .slot(
+                    segment,
+                    count,
+                    slot,
+                    || reader.key(agg, raw),
+                    || Bucket::new(&agg.subs, true),
+                )
+                .count += std::mem::take(&mut tally[slot]);
+        }
+        (reader.tally, reader.touched) = (tally, touched);
+        return;
+    }
+    if reader.block_slots(docs) {
+        buckets_block(agg, plan, reader, buckets, docs);
+        return;
+    }
+    let mut state = State::Buckets(std::mem::take(buckets));
+    for &doc in docs {
+        state::collect_doc(agg, plan, reader, &mut state, doc);
+    }
+    if let State::Buckets(collected) = state {
+        *buckets = collected;
     }
 }
 

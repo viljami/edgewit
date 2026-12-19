@@ -1,10 +1,10 @@
 ---
 title: 'Edgewit, OpenSearch and Quickwit on the same 2.7 million logs'
-description: 'We ran Edgewit, OpenSearch and Quickwit side by side with the same data, searches and limits, profiled what Edgewit did slowly, fixed it, and ran everything again.'
-date: 2026-12-18T16:00:00+02:00
+description: 'Edgewit, OpenSearch and Quickwit side by side with the same data, searches and limits. The latest run first, compared with the runs before it, and what we changed in Edgewit between them.'
+date: 2026-12-19T12:00:00+02:00
 authors: edgewit
 tags: [performance, benchmark]
-excerpt: 'Same 2.7 million web server logs, same 21 searches, same 2 CPUs and 2 GiB each. Edgewit now answers 18 of the 21 searches faster than OpenSearch, one about even, and serves about twice its requests per second under load with an eighth of its memory. Quickwit, built for a different job, wins two searches.'
+excerpt: 'Same 2.7 million web server logs, same 21 searches, same 2 CPUs and 2 GiB each. Edgewit 2.12 answers 20 of the 21 searches faster than OpenSearch and 20 of 21 faster than Quickwit, and serves 2.8 times OpenSearch''s requests per second at 16 clients with an eighth of its memory.'
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -12,9 +12,76 @@ import { Aside } from '@astrojs/starlight/components';
 Edgewit is meant to replace OpenSearch on small machines, and Quickwit is the search engine closest to it: both are
 written in Rust on the [tantivy](https://github.com/quickwit-oss/tantivy) library. So we asked the obvious
 question: on the same data, with the same searches and the same hardware, how do the three compare? Then we used
-the answer to make Edgewit faster, and asked again.
+the answer to make Edgewit faster, and asked again. This post keeps the newest run at the top.
 
-## The setup
+## Latest run: Edgewit 2.12 (19 December 2026)
+
+All three loaded from empty disks, ingest included, then searched. Times are p50 for one client, with Edgewit's
+time from the run before (2.8.3, 18 December) beside it:
+
+| search | Edgewit 2.12 | Edgewit 2.8 | OpenSearch | Quickwit |
+|---|---:|---:|---:|---:|
+| `match_all` | **0.50 ms** | 0.71 ms | 3.26 ms | 8.59 ms |
+| term on a keyword | **0.54 ms** | 0.74 ms | 3.19 ms | 9.52 ms |
+| date range + status 400 | **0.70 ms** | 0.77 ms | 3.36 ms | 10.24 ms |
+| hourly histogram | **2.06 ms** | 3.74 ms | 4.59 ms | 27.16 ms |
+| filtered hourly histogram + min/max/avg | **18.5 ms** | 24.3 ms | 104.1 ms | 66.2 ms |
+| `terms` aggregation | **12.8 ms** | 18.5 ms | 40.5 ms | 17.2 ms |
+| sort by size, descending | **1.70 ms** | 2.67 ms | 2.87 ms | 19.66 ms |
+| sort by time, oldest first | **0.99 ms** | 1.17 ms | 12.17 ms | 19.28 ms |
+| `match`, one word | **1.07 ms** | 2.71 ms | 2.99 ms | 10.24 ms |
+| `match`, three words, AND | 13.1 ms | 16.5 ms | **12.5 ms** | 18.6 ms |
+| `match_phrase` | 26.0 ms | 22.8 ms | 33.7 ms | **12.0 ms** |
+| `multi_match` | **1.52 ms** | 2.78 ms | 3.25 ms | 11.27 ms |
+| leading wildcard on a keyword | **3.80 ms** | 4.26 ms | 10.95 ms | 27.04 ms |
+| full-text match sorted by time | **1.87 ms** | 2.68 ms | 2.52 ms | 23.04 ms |
+
+The other searches are in the
+[full results](https://github.com/viljami/edgewit/blob/main/bench/compare/results/2026-12-19-three-way.md).
+Edgewit answered **20 of the 21 faster than OpenSearch** (all but `match` with `AND`, where it is 5% behind) and
+20 of the 21 faster than Quickwit (all but `match_phrase`). In the run before, it was 18 and 19.
+
+Under load, with every search sent in turn:
+
+| clients | Edgewit 2.12 | Edgewit 2.8 | OpenSearch | Quickwit |
+|---:|---:|---:|---:|---:|
+| 1 | **218 req/s** | 182 req/s | 84 req/s | 50 req/s |
+| 4 | **482 req/s** | 362 req/s | 145 req/s | 87 req/s |
+| 16 | **489 req/s** | 385 req/s | 175 req/s | 71 req/s |
+
+At 16 clients Edgewit served 2.8 times OpenSearch's requests, and its p99 was 234 ms against OpenSearch's 393 ms.
+And the rest:
+
+| | Edgewit | OpenSearch | Quickwit |
+|---|---:|---:|---:|
+| `_bulk` ingest, until searchable | 52,573 docs/s | **66,256 docs/s** | 6,780 docs/s |
+| memory after the searches | **191 MiB** | 1,481 MiB | 279 MiB |
+| disk | 252 MiB | **179 MiB** | 693 MiB |
+
+### What changed in 2.12
+
+We profiled each search where OpenSearch was close or ahead, on unmerged segments as the benchmark loads them:
+
+- **One-word `match` skipped blocks by decoding them.** Skipping a block of 128 postings whose best score cannot
+  make the top ten meant seeking past it, and a seek decodes the block it lands on. Now a run of such blocks is
+  skipped with one seek. **2.7 ms became 1.1 ms.**
+- **`match` with `AND` sought through common words.** `english images gif` leads with its rarest word and checked
+  the others at each of its documents, but `images` is in 88% of the documents. Words that common are now read
+  once, in order, into a bit set, and checked there. **16.5 ms became 13.1 ms**, still 5% behind OpenSearch.
+- **Numeric sorts built keys for losers.** A document whose value the last kept hit already beats is now rejected
+  before its sort keys are built.
+- **Aggregations over every document ran a query for nothing.** With no query, Edgewit now takes each segment's
+  documents by number, a block at a time, and a `terms` or histogram count without sub-aggregations reads a
+  block's values and counts them in one pass. **The hourly histogram went from 3.7 to 2.1 ms and `terms` from 18.5
+  to 12.8 ms.**
+
+Hits, totals and scores are the same as before; the compatibility tests recorded from OpenSearch check them. The
+details are in [ADR 0036](https://github.com/viljami/edgewit/blob/main/docs/adr/0036-common-terms-and-skipped-blocks.md)
+and [ADR 0037](https://github.com/viljami/edgewit/blob/main/docs/adr/0037-counting-aggregations.md).
+
+## How we got here
+
+### The setup
 
 - **Data:** the [`http_logs`](https://github.com/opensearch-project/opensearch-benchmark-workloads/tree/main/http_logs)
   corpus from OpenSearch's own benchmark suite, 2,708,746 web server log lines from 1998.
@@ -22,7 +89,7 @@ the answer to make Edgewit faster, and asked again.
   metrics, sorts) plus a `terms` aggregation and full-text searches (`match`, `match_phrase`, `multi_match`,
   `prefix`, `wildcard`). Each runs 10 times to warm up and 50 times measured, then every search is sent
   round-robin by 1, 4 and 16 clients for 20 seconds each.
-- **Servers:** Edgewit 2.8, OpenSearch 3.10.1 and Quickwit 0.9.3, each in Docker with **2 CPUs and 2 GiB of
+- **Servers:** Edgewit (2.8.3 in the earlier runs, 2.12.1 in the latest), OpenSearch 3.10.1 and Quickwit 0.9.3, each in Docker with **2 CPUs and 2 GiB of
   memory**, one after the other on the same 4-core amd64 machine. OpenSearch gets a 1 GiB heap, as its docs advise.
 
 Making the comparison fair took more work than running it:
@@ -41,7 +108,7 @@ Making the comparison fair took more work than running it:
 
 Every number, the harness and the configuration are in the repository; the last section shows how to run it.
 
-## First run: where Edgewit stood
+### First run: where Edgewit stood (2.8, before the search work)
 
 Edgewit already served the most searches per second at every load: 247 requests a second at 16 clients, against
 170 for OpenSearch and 75 for Quickwit. But one client at a time found ten of the 21 searches slower than on
@@ -56,7 +123,7 @@ OpenSearch. These six by the most:
 | hourly histogram, all documents | 4.2 ms | 2.1 ms | 24.2 ms |
 | sort by size, descending | 3.7 ms | 1.8 ms | 18.4 ms |
 
-## What was slow, and why
+### What was slow in 2.8, and why
 
 We profiled each slow search on a release build, repeating it while `perf` sampled. The causes were specific:
 
@@ -80,7 +147,7 @@ We profiled each slow search on a release build, repeating it while `perf` sampl
 
 The details are in [ADR 0031](https://github.com/viljami/edgewit/blob/main/docs/adr/0031-search-speed-after-the-comparison.md).
 
-## Second run
+### Second run: Edgewit 2.8.3 (18 December 2026)
 
 We ran everything again from empty disks, ingest included. Times are p50 for one client:
 
@@ -124,13 +191,15 @@ Before this work Edgewit served 247 requests a second at 16 clients; now 385. An
 
 ## Reading the numbers honestly
 
-- **OpenSearch still ingests faster**, by about a third, and stores the same data in less disk. Ingest is the next
-  thing we will profile.
+- **OpenSearch still ingests faster**, by about a quarter in the latest run, and stores the same data in less disk.
+  Ingest is the next thing we will profile.
+- **`match` with `AND` is the one search OpenSearch still wins**, by 5%. Its common words would need tighter score
+  bounds than tantivy keeps to skip more.
 - **Quickwit is built for another job.** It keeps its index in object storage and searches many splits in
   parallel across a cluster; on one small box with local disk, each of its searches pays a fixed cost of several
   milliseconds. Its ingest went through a write-ahead log and per-shard rate limits that answered `429` until it
-  opened more shards. Where the work is heavy and columnar, it is very good: it beat both on `terms` and on
-  `match_phrase`.
+  opened more shards. Where the work is heavy and columnar, it is very good: it beat both on `match_phrase`, and
+  beat Edgewit 2.8 on `terms`.
 - **Quickwit's totals are estimates.** It ignores `track_total_hits` and for some searches reports fewer hits than
   match, still marked exact (1,097 for a term that matches over 10,000). The search times are comparable; its hit
   counts are not always.
@@ -142,8 +211,8 @@ Before this work Edgewit served 247 requests a second at 16 clients; now 385. An
 
 <Aside type="note">
 Edgewit's goal is not to beat OpenSearch at OpenSearch's scale. It is to answer the same API, as fast or faster, on
-a machine where OpenSearch does not fit: here it used an eighth of OpenSearch's memory and still served twice the
-searches.
+a machine where OpenSearch does not fit: here it used an eighth of OpenSearch's memory and still served nearly three
+times the searches.
 </Aside>
 
 ## Run it yourself

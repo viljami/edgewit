@@ -51,15 +51,17 @@ order of the later items.
   `_cache/clear`, component templates, nine more `_cat` endpoints, `_cluster/state`, per-index health, the `ip` and
   `geo_point` types (with CIDR terms, `geo_bounding_box` and `geo_distance`), and the `composite` and `date_range`
   aggregations.
+- **Faster searches (2.12):** one-word `match`, `match` with `AND` and numeric sorts skip more, the
+  `multi_terms` aggregation, and aggregations over every document count without running a query. Against OpenSearch
+  and Quickwit on the same data, see [Edgewit, OpenSearch and Quickwit](../../blog/edgewit-opensearch-quickwit/).
 
 ## Next
 
 - **Tail latency under load.** Edgewit's throughput is ahead, but its p99 with many clients is higher than
   OpenSearch's: the slowest searches hold up the rest.
-- **Leading wildcards.** The search where Edgewit is furthest behind. The remaining ideas, such as a reversed or n-gram
-  term index, are in [Phrase and wildcard searches](../../blog/phrase-and-wildcard-next/).
-- **Benchmarks against Quickwit and OpenSearch.** The same data, ingest and queries, comparing memory, image size,
-  throughput and latency.
+- **`match` with `AND` and numeric ranges.** The two searches of the comparison where OpenSearch is still ahead, by
+  about a tenth.
+- **Ingest speed.** OpenSearch still loads the comparison's data faster.
 - **Performance and size targets,** after the comparison: hard memory, image size and latency targets, set from the
   benchmark data and enforced in CI.
 

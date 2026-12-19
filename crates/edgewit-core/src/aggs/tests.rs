@@ -159,38 +159,8 @@ fn a_keyword_cannot_be_averaged(indices: Indices) {
 /// wholly in one bucket. Counts and sums must be those of the documents themselves.
 #[test]
 fn filtered_histograms_over_many_blocks_count_each_live_match_once() {
-    let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new(
-        Arc::new(Catalog::open(dir.path()).unwrap()),
-        dir.path(),
-        MEMORY,
-    );
-    engine.recover().unwrap();
-    let mut meta = IndexMeta::new("many").unwrap();
-    meta.mappings = Mappings::parse(&json!({
-        "properties": {"k": {"type": "keyword"}, "n": {"type": "long"}}
-    }))
-    .unwrap();
-    engine.catalog().create(meta).unwrap();
-    let (_, shard) = engine.index_for("many", "0").unwrap();
-    let count: i64 = 5000;
-    let ops: Vec<(String, crate::shard::Decide<'_>)> = (0..count)
-        .map(|n| {
-            let source = json!({"k": if n % 3 == 0 { "x" } else { "y" }, "n": n}).to_string();
-            let decide: crate::shard::Decide<'_> = Box::new(move |_| Ok(Change::Index(source)));
-            (n.to_string(), decide)
-        })
-        .collect();
-    assert!(shard.write_batch(ops).iter().all(Result::is_ok));
-    let deletes: Vec<(String, crate::shard::Decide<'_>)> = (0..count)
-        .filter(|n| n % 7 == 0)
-        .map(|n| {
-            let decide: crate::shard::Decide<'_> = Box::new(|_| Ok(Change::Delete));
-            (n.to_string(), decide)
-        })
-        .collect();
-    assert!(shard.write_batch(deletes).iter().all(Result::is_ok));
-    engine.refresh("many").unwrap();
+    let (_dir, engine) = many(COUNT);
+    let count = COUNT;
 
     let body = json!({
         "size": 0,
@@ -200,10 +170,7 @@ fn filtered_histograms_over_many_blocks_count_each_live_match_once() {
             "t": {"terms": {"field": "k"}}
         }
     });
-    let node = json_tree::parse(&body.to_string()).unwrap();
-    let request = request::search(Some(&node), None, None).unwrap();
-    let result = search::search(&engine.targets("many").unwrap(), &request).unwrap();
-    let got = Value::Object(result.aggregations.unwrap());
+    let (_, got) = search_many(&engine, &body);
 
     let live: Vec<i64> = (0..count).filter(|n| n % 3 == 0 && n % 7 != 0).collect();
     let buckets: Vec<Value> = (0..5)
@@ -223,4 +190,85 @@ fn filtered_histograms_over_many_blocks_count_each_live_match_once() {
         got["t"]["buckets"],
         json!([{"key": "x", "doc_count": live.len()}])
     );
+}
+
+/// Without a query, every live document is aggregated block by block without running one: the counts must still
+/// leave out the deleted documents, on the counting paths of `terms` and of `histogram` alike.
+#[test]
+fn match_all_aggregations_count_each_live_document_once() {
+    let (_dir, engine) = many(COUNT);
+    let body = json!({
+        "size": 0,
+        "aggs": {
+            "h": {"histogram": {"field": "n", "interval": 1000}},
+            "t": {"terms": {"field": "m"}}
+        }
+    });
+    let (total, got) = search_many(&engine, &body);
+
+    let live: Vec<i64> = (0..COUNT).filter(|n| n % 7 != 0).collect();
+    assert_eq!(total, Some((u64::try_from(live.len()).unwrap(), true)));
+    let in_bucket = |bucket: i64| live.iter().filter(|n| *n / 1000 == bucket).count();
+    let float = |n: i64| f64::from(i32::try_from(n).unwrap());
+    let histogram: Vec<Value> = (0..5)
+        .map(|bucket| json!({"key": float(bucket * 1000), "doc_count": in_bucket(bucket)}))
+        .collect();
+    assert_eq!(got["h"]["buckets"], Value::Array(histogram));
+    let mut terms: Vec<(usize, i64)> = (0..5)
+        .map(|m| (live.iter().filter(|n| *n % 5 == m).count(), m))
+        .collect();
+    terms.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    let terms: Vec<Value> = terms
+        .into_iter()
+        .map(|(doc_count, key)| json!({"key": key, "doc_count": doc_count}))
+        .collect();
+    assert_eq!(got["t"]["buckets"], Value::Array(terms));
+}
+
+/// Documents in index `many`, each with a keyword `k`, its number `n` and `m`, `n` modulo 5. Written in one
+/// batch, so they span several blocks of one segment, and every seventh deleted after.
+const COUNT: i64 = 5000;
+
+fn many(count: i64) -> (TempDir, Engine) {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = Engine::new(
+        Arc::new(Catalog::open(dir.path()).unwrap()),
+        dir.path(),
+        MEMORY,
+    );
+    engine.recover().unwrap();
+    let mut meta = IndexMeta::new("many").unwrap();
+    meta.mappings = Mappings::parse(&json!({
+        "properties": {"k": {"type": "keyword"}, "n": {"type": "long"}, "m": {"type": "long"}}
+    }))
+    .unwrap();
+    engine.catalog().create(meta).unwrap();
+    let (_, shard) = engine.index_for("many", "0").unwrap();
+    let ops: Vec<(String, crate::shard::Decide<'_>)> = (0..count)
+        .map(|n| {
+            let k = if n % 3 == 0 { "x" } else { "y" };
+            let source = json!({"k": k, "n": n, "m": n % 5}).to_string();
+            let decide: crate::shard::Decide<'_> = Box::new(move |_| Ok(Change::Index(source)));
+            (n.to_string(), decide)
+        })
+        .collect();
+    assert!(shard.write_batch(ops).iter().all(Result::is_ok));
+    let deletes: Vec<(String, crate::shard::Decide<'_>)> = (0..count)
+        .filter(|n| n % 7 == 0)
+        .map(|n| {
+            let decide: crate::shard::Decide<'_> = Box::new(|_| Ok(Change::Delete));
+            (n.to_string(), decide)
+        })
+        .collect();
+    assert!(shard.write_batch(deletes).iter().all(Result::is_ok));
+    engine.refresh("many").unwrap();
+    (dir, engine)
+}
+
+/// The total and the aggregations of searching index `many` with `body`.
+fn search_many(engine: &Engine, body: &Value) -> (Option<(u64, bool)>, Value) {
+    let node = json_tree::parse(&body.to_string()).unwrap();
+    let request = request::search(Some(&node), None, None).unwrap();
+    let result = search::search(&engine.targets("many").unwrap(), &request).unwrap();
+    (result.total, Value::Object(result.aggregations.unwrap()))
 }

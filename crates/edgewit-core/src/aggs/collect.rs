@@ -25,6 +25,7 @@ pub struct Aggregating {
     aggs: Arc<[Agg]>,
     plans: Arc<[Plan]>,
     states: Arc<Mutex<Vec<State>>>,
+    every: bool,
 }
 
 impl Aggregating {
@@ -34,7 +35,16 @@ impl Aggregating {
             aggs: Arc::from(aggs),
             plans: Arc::from(plans),
             states: Arc::new(Mutex::new(State::all(aggs, true))),
+            every: false,
         }
+    }
+
+    /// For a query that matches every document: each segment's documents are then taken a block at a time by
+    /// number, without running the query.
+    #[must_use]
+    pub fn every(mut self) -> Self {
+        self.every = true;
+        self
     }
 
     /// The shard's states, once the search has run.
@@ -65,6 +75,25 @@ impl SegmentAggregating {
             if self.docs.len() == BLOCK {
                 self.flush();
             }
+        }
+    }
+
+    /// Adds every live document of the segment, a block at a time.
+    fn every(&mut self, reader: &SegmentReader) {
+        let alive = reader.alive_bitset();
+        let step = DocId::try_from(BLOCK).unwrap_or(DocId::MAX);
+        let mut start = 0;
+        while start < reader.max_doc() {
+            let end = reader.max_doc().min(start.saturating_add(step));
+            match alive {
+                None => self.docs.extend(start..end),
+                Some(alive) => self
+                    .docs
+                    .extend((start..end).filter(|&doc| alive.is_alive(doc))),
+            }
+            self.count += u64::try_from(self.docs.len()).unwrap_or(u64::MAX);
+            self.flush();
+            start = end;
         }
     }
 
@@ -117,6 +146,10 @@ impl Collector for Aggregating {
         reader: &SegmentReader,
     ) -> tantivy::Result<u64> {
         let mut child = self.for_segment(segment, reader)?;
+        if self.every {
+            child.every(reader);
+            return Ok(child.harvest());
+        }
         match reader.alive_bitset() {
             None => weight.for_each_no_score(reader, &mut |found| child.add(found))?,
             Some(alive) => weight.for_each_no_score(reader, &mut |found| {

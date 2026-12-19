@@ -19,7 +19,7 @@ use super::{
 };
 use crate::search::column::{
     Columns,
-    spans::{self, BLOCK, Span},
+    spans::{self, FINE, Span},
 };
 
 /// How a number maps to its bucket's index, before the segment's smallest is taken away.
@@ -82,8 +82,12 @@ pub struct Reader {
     pub slots: Vec<(usize, i64)>,
     /// Documents counted per slot while a block is added, zero between blocks.
     pub tally: Vec<u64>,
+    /// The slots a counted block reached, in the order it first reached them, each with a value in it.
+    pub touched: Vec<(usize, i64)>,
     /// A block's first values, one per document.
     firsts: Vec<Option<i64>>,
+    /// A block's values, for a column with one in every document.
+    raws: Vec<i64>,
     ords: Vec<Option<u64>>,
     /// The column's spans (see [`spans`]), when whole blocks of documents may share a bucket.
     spans: Option<Arc<Vec<Span>>>,
@@ -116,7 +120,7 @@ impl Reader {
                         if !matches!(rule, Rule::Identity)
                             && column.get_cardinality() == Cardinality::Full =>
                     {
-                        Some(spans::spans(reader, &plan.path, column))
+                        Some(spans::fine(reader, &plan.path, column))
                     }
                     _ => None,
                 };
@@ -128,7 +132,9 @@ impl Reader {
                     values: Vec::new(),
                     slots: Vec::new(),
                     tally: Vec::new(),
+                    touched: Vec::new(),
                     firsts: Vec::new(),
+                    raws: Vec::new(),
                     ords: Vec::new(),
                     subs: Self::open(&agg.subs, &plan.subs, reader, segment)?,
                 })
@@ -245,6 +251,67 @@ impl Reader {
         }
     }
 
+    /// Counts `docs` per slot in `tally`, noting each slot reached in `touched`, when the column holds one
+    /// whole number in every document and each falls in the segment's slots. False otherwise, with nothing
+    /// counted: then the documents must be read another way.
+    pub fn tally_block(&mut self, docs: &[DocId]) -> bool {
+        self.touched.clear();
+        let Slotting::Numbers { rule, base, count } = self.slotting else {
+            return false;
+        };
+        let Some(column) = self
+            .columns
+            .only_i64()
+            .filter(|column| column.get_cardinality() == Cardinality::Full)
+        else {
+            return false;
+        };
+        self.raws.clear();
+        self.raws.resize(docs.len(), 0);
+        column.values.get_vals(docs, &mut self.raws);
+        self.tally.resize(count, 0);
+        // Neighbouring documents mostly share a bucket: the last one's values skip the division. A `terms`
+        // value is its own index, so it skips that test too.
+        let identity = matches!(rule, Rule::Identity);
+        let mut last: Option<(i64, i64, usize)> = None;
+        for &x in &self.raws {
+            let slot = match last {
+                _ if identity => match x.checked_sub(base).map(usize::try_from) {
+                    Some(Ok(slot)) if slot < count => slot,
+                    _ => {
+                        return self.untally();
+                    }
+                },
+                Some((low, high, slot)) if low <= x && x <= high => slot,
+                _ => {
+                    let index = rule.index(x);
+                    match usize::try_from(index.saturating_sub(base)) {
+                        Ok(slot) if slot < count => {
+                            last = rule.span(index).map(|(low, high)| (low, high, slot));
+                            slot
+                        }
+                        _ => {
+                            return self.untally();
+                        }
+                    }
+                }
+            };
+            if self.tally[slot] == 0 {
+                self.touched.push((slot, x));
+            }
+            self.tally[slot] += 1;
+        }
+        true
+    }
+
+    /// Takes back the counts of a block that [`Self::tally_block`] gave up on; always false.
+    fn untally(&mut self) -> bool {
+        for (slot, _) in self.touched.drain(..) {
+            self.tally[slot] = 0;
+        }
+        false
+    }
+
     /// The slot of every one of `docs`, and a value in it, when the blocks of the segment they lie in hold values
     /// that all fall in one bucket (see [`spans`]): then no value needs reading.
     #[must_use]
@@ -256,8 +323,8 @@ impl Reader {
         let (&first, &last) = (docs.first()?, docs.last()?);
         // Sorted, so every one of `docs` lies in the spans from the first's to the last's; spans exist only for
         // columns with a value in every document.
-        let from = usize::try_from(first / BLOCK).ok()?;
-        let to = usize::try_from(last / BLOCK).ok()?;
+        let from = usize::try_from(first / FINE).ok()?;
+        let to = usize::try_from(last / FINE).ok()?;
         let mut low = i64::MAX;
         let mut index = None;
         for span in spans.get(from..=to)? {

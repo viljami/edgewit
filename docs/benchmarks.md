@@ -80,7 +80,7 @@ cgroup and the data directory's size, and checks that the servers report the sam
   [`bench/compare/results`](../bench/compare/results). Quickwit joined in
   [`2026-12-18-quickwit-baseline.md`](../bench/compare/results/2026-12-18-quickwit-baseline.md), and the search
   work that run led to is ADR 0031. The latest is
-  [`2026-12-18-quickwit-after.md`](../bench/compare/results/2026-12-18-quickwit-after.md).
+  [`2026-12-19-three-way.md`](../bench/compare/results/2026-12-19-three-way.md), after ADRs 0036 and 0037.
 
 To run it (needs Docker, about 4 GB of disk and half an hour, most of it Quickwit's ingest):
 
