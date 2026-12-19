@@ -5,7 +5,7 @@ use edgewit_core::{
     engine::Engine,
     error::IndexError,
     mapping::Mappings,
-    search,
+    search::{self, request::SearchRequest},
     sql::{SqlError, dsl, grouped, parser::Select, rows::Column},
 };
 use serde_json::Value;
@@ -24,7 +24,8 @@ pub(crate) struct Runner<'a> {
 }
 
 impl Runner<'_> {
-    fn error(&self, error: &IndexError) -> SqlError {
+    /// `error` as the language answers it.
+    pub fn error(&self, error: &IndexError) -> SqlError {
         let status = OpenSearchError::from(error.clone()).status().as_u16();
         (self.wrap)(error, status)
     }
@@ -42,12 +43,17 @@ impl Runner<'_> {
         Ok(indices)
     }
 
+    /// The search request `body` reads as.
+    pub fn request(&self, body: &Value) -> Result<SearchRequest, SqlError> {
+        let raw = body.to_string();
+        let node = search::request::body(raw.as_bytes()).map_err(|error| self.error(&error))?;
+        search::request::search(node.as_ref(), None, None).map_err(|error| self.error(&error))
+    }
+
     /// The `_search` answer of `body` on `index`.
     pub fn search(&self, index: &str, body: &Value) -> Result<Value, SqlError> {
         let raw = body.to_string();
-        let node = search::request::body(raw.as_bytes()).map_err(|error| self.error(&error))?;
-        let mut parsed = search::request::search(node.as_ref(), None, None)
-            .map_err(|error| self.error(&error))?;
+        let mut parsed = self.request(body)?;
         let searched = Searched {
             index,
             reader: self.reader,

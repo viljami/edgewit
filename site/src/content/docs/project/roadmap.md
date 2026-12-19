@@ -83,10 +83,11 @@ order of the later items.
   and `DESCRIBE` to list indices and their fields.
 - **PPL (3.9.0):** `_plugins/_ppl` runs pipelines such as `source=logs | where status >= 500 | stats count() by host`
   with `where`, `fields`, `sort`, `head`, `rename` and `stats`.
+- **SQL cursors (3.10.0):** `fetch_size` pages large SQL answers behind a cursor, as JDBC and ODBC drivers read them.
 
 ## Next
 
-- **SQL and PPL**, in one more milestone: functions (PPL's `eval` and its other commands) and cursors.
+- **SQL and PPL functions:** SQL's functions and PPL's `eval`, `dedup`, `top` and `rare`.
 
 Alongside it:
 

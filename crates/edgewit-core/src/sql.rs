@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use crate::{error::IndexError, search::validate::java_name};
 
 pub mod catalog;
+pub mod cursor;
 pub mod dsl;
 pub mod format;
 pub mod grouped;
