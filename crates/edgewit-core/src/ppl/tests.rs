@@ -25,21 +25,25 @@ fn jdbc_names_ppl_types_and_has_no_status() {
             name: "k".into(),
             alias: None,
             kind: FieldType::Keyword,
+            computed: None,
         },
         Column {
             name: "n".into(),
             alias: None,
             kind: FieldType::Long,
+            computed: None,
         },
         Column {
             name: "i".into(),
             alias: None,
             kind: FieldType::Integer,
+            computed: None,
         },
         Column {
             name: "o".into(),
             alias: None,
             kind: FieldType::Object(BTreeMap::default()),
+            computed: None,
         },
     ];
 

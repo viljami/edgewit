@@ -121,7 +121,7 @@ fn head_takes_ten_by_default() {
 #[case::unknown("source=a | bogus", syntax("bogus", "source=a | bogus"))]
 #[case::empty("", syntax("<EOF>", ""))]
 #[case::early_end("source=a | where", syntax("<EOF>", "source=a | where"))]
-#[case::later("source=a | eval x = 1", unsupported("The [eval] command"))]
+#[case::later("source=a | parse k '(?<x>.*)'", unsupported("The [parse] command"))]
 fn bad_queries_are_refused(#[case] query: &str, #[case] error: SqlError) {
     assert_eq!(parse(query), Err(error));
 }

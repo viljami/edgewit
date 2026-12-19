@@ -84,12 +84,10 @@ order of the later items.
 - **PPL (3.9.0):** `_plugins/_ppl` runs pipelines such as `source=logs | where status >= 500 | stats count() by host`
   with `where`, `fields`, `sort`, `head`, `rename` and `stats`.
 - **SQL cursors (3.10.0):** `fetch_size` pages large SQL answers behind a cursor, as JDBC and ODBC drivers read them.
+- **SQL and PPL functions (3.11.0):** computed SQL columns such as `upper(host)` and `bytes / 1024`, and PPL's
+  `eval`, `dedup`, `top` and `rare`.
 
 ## Next
-
-- **SQL and PPL functions:** SQL's functions and PPL's `eval`, `dedup`, `top` and `rare`.
-
-Alongside it:
 
 - **Tail latency under load.** Edgewit's throughput is ahead, but its p99 with many clients is higher than
   OpenSearch's: the slowest searches hold up the rest.

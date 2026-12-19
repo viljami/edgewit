@@ -62,7 +62,7 @@ Still missing:
 
 | Plugin | Endpoints | Edge relevance |
 |---|---|---|
-| SQL and PPL functions; PPL's other commands | `_plugins/_sql` beyond `SELECT`, `GROUP BY` and the catalog (ADR 0046, ADR 0047), `_plugins/_ppl` beyond `where`, `fields`, `sort`, `head`, `rename` and `stats` (ADR 0048), `_plugins/_ppl`, `_plugins/_query` | Dashboards' Query Workbench, PPL in Discover |
+| More SQL and PPL functions; PPL's other commands | `_plugins/_sql` beyond `SELECT` with expression columns, `GROUP BY` and the catalog (ADR 0046, ADR 0047, ADR 0050), `_plugins/_ppl` beyond `where`, `fields`, `sort`, `head`, `rename`, `stats`, `eval`, `dedup`, `top` and `rare` (ADR 0048, ADR 0050), `_plugins/_ppl`, `_plugins/_query` | Dashboards' Query Workbench, PPL in Discover |
 | Alerting and notifications | `_plugins/_alerting`, `_plugins/_notifications` | Grafana alerting already works against Edgewit |
 | Anomaly detection, k-NN, neural search, ML Commons, learning to rank | | Heavy for a Pi |
 | Cross-cluster search and replication | | Edge to central forwarding is a later topic |
@@ -98,4 +98,4 @@ and `geo_point` fields with `composite` and `date_range` (§4, ADR 0035). The ne
 3. Done in 3.2.0: the tasks API and `wait_for_completion=false`, so long `_reindex` and by-query runs can be followed and cancelled (§3, ADR 0041).
 4. Done in 3.3.0 and 3.4.0: ingest pipelines without scripts (§2, ADR 0042), then the parsing processors (ADR 0043).
 5. Done: `_analyze` in 3.5.0 (milestone 1, ADR 0044), and `_validate/query` and `_explain` in 3.6.0 (milestone 2, ADR 0045).
-6. SQL and PPL (§5), in four milestones: SQL queries (done in 3.7.0, ADR 0046), SQL aggregates and the catalog (done in 3.8.0, ADR 0047), PPL (done in 3.9.0, ADR 0048), cursors (done in 3.10.0, ADR 0049), then functions and cursors.
+6. SQL and PPL (§5), in four milestones: SQL queries (done in 3.7.0, ADR 0046), SQL aggregates and the catalog (done in 3.8.0, ADR 0047), PPL (done in 3.9.0, ADR 0048), cursors (done in 3.10.0, ADR 0049) and functions (done in 3.11.0, ADR 0050).
