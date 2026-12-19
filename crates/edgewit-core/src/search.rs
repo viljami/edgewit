@@ -381,10 +381,11 @@ fn render_hit(
             Value::Null
         },
     );
-    let bytes = doc
+    let raw_source = doc
         .get_first(source_field)
         .and_then(|value| value.as_bytes())
         .unwrap_or_default();
+    let bytes = &*crate::restrict::source(meta, raw_source);
     if request.source.enabled {
         let source: Value = serde_json::from_slice(bytes).unwrap_or(Value::Null);
         let source = match source {

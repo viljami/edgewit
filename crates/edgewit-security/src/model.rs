@@ -47,12 +47,13 @@ pub struct Role {
 #[serde(default, deny_unknown_fields)]
 pub struct IndexPermission {
     pub index_patterns: Vec<String>,
-    /// Document-level security. Not supported: a role that sets it is refused, never applied without it.
+    /// Document-level security: a query, as JSON text, that the documents of these indices must match to be read.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dls: Option<String>,
-    /// Field-level security. Not supported, as `dls`.
+    /// Field-level security: the fields of these indices that can be read (`title`), or with `~`, those that cannot
+    /// (`~ssn`).
     pub fls: Vec<String>,
-    /// Field masking. Not supported, as `dls`.
+    /// Field masking. Not supported: a role that sets it is refused, never applied without it.
     pub masked_fields: Vec<String>,
     pub allowed_actions: Vec<String>,
 }

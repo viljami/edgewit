@@ -1,5 +1,6 @@
 //! Users and roles on the released image (ADR 0032): the initial admin, a user it adds through the security REST API,
-//! that user's limits, the one open health check, the startup refusal without any user and the removed token.
+//! that user's limits (document- and field-level security included), the one open health check, the startup refusal
+//! without any user and the removed token.
 //!
 //! Each test starts its own container from `EDGEWIT_IMAGE`. Every password is obviously fake.
 
@@ -22,7 +23,7 @@ async fn start() -> (Container, String) {
 }
 
 #[tokio::test]
-async fn the_admin_adds_a_reader_who_reads_only_its_indices() {
+async fn the_admin_adds_a_reader_who_reads_only_what_its_role_shows() {
     let (container, base) = start().await;
     let client = Client::new();
     let admin =
@@ -34,10 +35,24 @@ async fn the_admin_adds_a_reader_who_reads_only_its_indices() {
             .expect("create");
         assert_eq!(created.status(), StatusCode::OK, "{index}");
     }
+    for (id, team) in [("1", "ops"), ("2", "dev")] {
+        let doc = json!({"team": team, "ssn": format!("ssn-of-{team}")});
+        let indexed = admin(client.put(format!("{base}/logs-a/_doc/{id}?refresh=true")))
+            .json(&doc)
+            .send()
+            .await
+            .expect("index");
+        assert_eq!(indexed.status(), StatusCode::CREATED);
+    }
     let role = admin(client.put(format!("{base}/_plugins/_security/api/roles/logs_reader")))
         .json(&json!({
             "cluster_permissions": ["cluster_composite_ops_ro"],
-            "index_permissions": [{"index_patterns": ["logs-*"], "allowed_actions": ["read"]}]
+            "index_permissions": [{
+                "index_patterns": ["logs-*"],
+                "dls": r#"{"term": {"team": "ops"}}"#,
+                "fls": ["~ssn"],
+                "allowed_actions": ["read"]
+            }]
         }))
         .send()
         .await
@@ -61,6 +76,9 @@ async fn the_admin_adds_a_reader_who_reads_only_its_indices() {
     let denied = analyst("/secret/_search").send().await.expect("search");
 
     assert_eq!(allowed.status(), StatusCode::OK);
+    let found: Value = allowed.json().await.expect("json");
+    assert_eq!(found["hits"]["total"]["value"], 1);
+    assert_eq!(found["hits"]["hits"][0]["_source"], json!({"team": "ops"}));
     assert_eq!(denied.status(), StatusCode::FORBIDDEN);
     let error: Value = denied.json().await.expect("json");
     assert_eq!(error["error"]["type"], "security_exception");

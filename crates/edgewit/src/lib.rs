@@ -239,8 +239,8 @@ fn documented_routes() -> OpenApiRouter<AppState> {
             Method::DELETE,
         ],
         routes!(
-            documents::get,
-            documents::head,
+            documents::read::get,
+            documents::read::head,
             documents::put,
             documents::post,
             documents::delete

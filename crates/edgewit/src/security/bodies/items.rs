@@ -1,4 +1,5 @@
-//! `_bulk`, `_mget` and `_msearch`: denied items are taken out and answered with a 403 at their place.
+//! `_bulk`, `_mget` and `_msearch`: denied items are taken out and answered with a 403 at their place. A `_bulk`
+//! update of an index under document- or field-level security is denied as OpenSearch denies it.
 
 use axum::{
     body::Bytes,
@@ -11,7 +12,11 @@ use edgewit_security::Subject;
 use serde_json::{Value, json};
 
 use super::{Layer, denied, missing, run, run_and_merge};
-use crate::render;
+use crate::{
+    error::OpenSearchError,
+    render,
+    security::restrictions::{UPDATE_REFUSED, restricted},
+};
 
 const BULK_ITEM: &str = "indices:data/write/bulk[s]";
 const MGET_ITEM: &str = "indices:data/read/mget[shard]";
@@ -45,13 +50,22 @@ pub async fn bulk(
         position = line_end + 1;
         if let Some(operation) = parsed {
             let lacking = missing(layer, subject, BULK_ITEM, &operation.index, true);
-            let denied = (!lacking.is_empty()).then(|| {
+            let error = if !lacking.is_empty() {
+                Some(denied(subject, &lacking)["error"].clone())
+            } else if operation.action.as_str() == "update"
+                && restricted(layer.engine.catalog(), subject, &operation.index).is_some()
+            {
+                Some(OpenSearchError::security(UPDATE_REFUSED).body()["error"].clone())
+            } else {
+                None
+            };
+            let denied = error.map(|error| {
                 let id = operation
                     .id
                     .clone()
                     .or_else(|| edgewit_core::id::generate().ok());
-                let mut item = denied(subject, &lacking)["error"].clone();
-                item = json!({"_index": operation.index, "_id": id, "status": 403, "error": item});
+                let item =
+                    json!({"_index": operation.index, "_id": id, "status": 403, "error": error});
                 json!({ operation.action.as_str(): item })
             });
             operations.push(Operation {

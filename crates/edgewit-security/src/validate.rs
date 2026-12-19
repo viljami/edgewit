@@ -1,6 +1,7 @@
 //! What Edgewit refuses in a security configuration, whether from files or from the REST API: anything it would
-//! otherwise have to ignore. A role with document- or field-level security, or field masking, is refused rather than
-//! applied without them, since applying it without them would show data the role is meant to hide.
+//! otherwise have to ignore. A role with field masking is refused rather than applied without it, since applying it
+//! without it would show data the role is meant to hide; so is a `dls` that is not a JSON object, or an `fls` that
+//! mixes fields to show and fields to hide.
 
 use crate::{
     files::LoadError,
@@ -48,22 +49,38 @@ pub fn user(user: &InternalUser) -> Result<(), String> {
     Ok(())
 }
 
-/// A role may not use document-level security, field-level security or field masking.
+/// A role's `dls` must be a JSON object, its `fls` all fields to show or all fields to hide (`~`), and it may not use
+/// field masking.
 ///
 /// # Errors
 ///
-/// The first of them the role sets.
+/// The first of them the role breaks.
 pub fn role(role: &Role) -> Result<(), String> {
     for grant in &role.index_permissions {
-        if grant
-            .dls
-            .as_deref()
-            .is_some_and(|dls| !dls.trim().is_empty())
+        if let Some(dls) = grant.dls.as_deref().filter(|dls| !dls.trim().is_empty())
+            && serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(dls).is_err()
         {
-            return Err(unsupported("dls (document-level security)"));
+            return Err(format!(
+                "dls (document-level security) is not a JSON object: {dls}"
+            ));
         }
-        if !grant.fls.is_empty() {
-            return Err(unsupported("fls (field-level security)"));
+        if grant
+            .fls
+            .iter()
+            .any(|field| field.trim_start_matches('~').is_empty())
+        {
+            return Err("fls (field-level security) has an empty field name".to_owned());
+        }
+        let hidden = grant
+            .fls
+            .iter()
+            .filter(|field| field.starts_with('~'))
+            .count();
+        if hidden != 0 && hidden != grant.fls.len() {
+            return Err(
+                "fls (field-level security) mixes fields to show and fields to hide (~); use one or the other"
+                    .to_owned(),
+            );
         }
         if !grant.masked_fields.is_empty() {
             return Err(unsupported("masked_fields (field masking)"));

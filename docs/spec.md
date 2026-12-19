@@ -30,7 +30,7 @@ It is built for private networks (VPC, LAN, edge devices such as the Raspberry P
 ### Non-goals (v1)
 
 - Replication on one node. Edgewit runs as one node (ADR 0019), where replicas are stored and reported unassigned as OpenSearch reports a replica no node can take, or as a cluster that spreads primaries and replicas over its data nodes (ADR 0022, ADR 0023).
-- Multi-tenancy (OpenSearch Dashboards tenants), document- and field-level security, and external identity providers (LDAP, OIDC, SAML, JWT). Users, roles and index permissions are in (M19, ADR 0032).
+- Multi-tenancy (OpenSearch Dashboards tenants), field masking, and external identity providers (LDAP, OIDC, SAML, JWT). Users, roles and index permissions are in (M19, ADR 0032), and so are document- and field-level security (ADR 0040).
 - Scripts (Painless), ingest pipelines.
 - Plugins. They come after v1; see §9.
 - Changing a mapping after an index is created, beyond what §4 allows.
@@ -271,7 +271,8 @@ With security on (the default), these endpoints need credentials like every othe
   - `_bulk`, `_mget` and `_msearch` check each item, and a refused item gets its own 403 in the answer while the others run; `_reindex` and `_aliases` check every index they name.
   - The security REST API under `/_plugins/_security/` (`authinfo`, `api/account`, `api/permissionsinfo`, and `api/internalusers`, `api/roles`, `api/rolesmapping`, `api/actiongroups` with GET, PUT, PATCH and DELETE) answers as OpenSearch's does. Hashes are never shown.
   - A scroll belongs to the user who opened it, as in OpenSearch's security plugin: another user's `/_search/scroll` gets 403 `security_exception` "Wrong user in reader context", and freeing another user's scroll frees nothing (ADR 0039). A `pit` search runs on `/_search`, so it needs `indices:data/read/search` on every index (**documented divergence:** OpenSearch checks the point in time's own indices).
-  - Refused rather than ignored: `dls`, `fls` and `masked_fields` in a role, and any key OpenSearch does not have.
+  - **Document- and field-level security (ADR 0040):** a role's `dls` query (with `${user.name}`, `${user.roles}` and `${attr.internal.<name>}`) limits the documents and its `fls` (`field`, or `~field` to hide) the fields of the indices its patterns match, as in OpenSearch: the queries of all matching grants are joined with OR, a field is shown when any rule shows it, and a grant without them lifts nothing. Searches, `_msearch`, `_count`, `_cat/count`, scrolls, gets, `_mget` and `_field_caps` apply them; a hidden field is unmapped for queries, sorts and aggregations and absent from `_source` and highlights. For a restricted index, `_update` and `_bulk` updates get OpenSearch's 403 "Update is not supported when FLS or DLS or Fieldmasking is activated"; `_delete_by_query`, `_update_by_query`, point in time, `_reindex` and searches in a cluster get a 403 `security_exception` that they are not supported yet.
+  - Refused rather than ignored: `masked_fields` in a role, a `dls` that is not a JSON object, an `fls` that mixes shown and hidden fields, and any key OpenSearch does not have.
 - **TLS (ADR 0021):** with `tls.cert_file` and `tls.key_file` the listener speaks only HTTPS (TLS 1.2 and 1.3, rustls's defaults; ALPN `h2` and `http/1.1`). One without the other, an unreadable file, a file without a certificate or a key that does not fit it stops startup. The files are read at startup; a renewed certificate takes a restart.
 - **Index definition files:**
   - Each `{name}.json` in `index_definitions_dir` holds an OpenSearch create-index body. The index is created at startup if it is missing.

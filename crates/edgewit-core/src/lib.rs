@@ -30,6 +30,7 @@ pub mod mapping;
 pub mod name;
 pub mod reindex;
 pub mod render;
+pub mod restrict;
 pub mod rollover;
 pub mod rollup;
 pub mod routing;

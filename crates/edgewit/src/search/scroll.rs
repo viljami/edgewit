@@ -25,7 +25,11 @@ use crate::{
     error::OpenSearchError,
     indices::blocking,
     params, render,
-    security::{Caller, user_name},
+    security::{
+        Caller,
+        restrictions::{self, Reader},
+        user_name,
+    },
 };
 
 /// The parameters of `/_search/scroll`.
@@ -55,12 +59,12 @@ pub(super) fn single_node(cluster: Option<&Arc<Cluster>>) -> Result<(), OpenSear
     Ok(())
 }
 
-/// Opens a scroll for `parsed` over `index`, owned by `owner` when security is on, and answers its first page with
-/// `_scroll_id`.
+/// Opens a scroll for `parsed` over `index`, owned by `owner` when security is on and restricted as `reader` may
+/// read, and answers its first page with `_scroll_id`. Later pages search the same restricted shards.
 pub(super) async fn start(
     engine: Arc<Engine>,
     contexts: Arc<Contexts>,
-    owner: Option<String>,
+    (owner, reader): (Option<String>, Reader),
     index: String,
     mut parsed: SearchRequest,
     keep: &str,
@@ -85,7 +89,7 @@ pub(super) async fn start(
         error.on_shard(&index)
     })?;
     blocking(move || {
-        let (targets, filters) = engine.search_targets(&index)?;
+        let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
         parsed.filters.clone_from(&filters);
         let sorted = !parsed.sort.is_empty();
         if !sorted {

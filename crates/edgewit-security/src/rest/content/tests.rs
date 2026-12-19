@@ -159,7 +159,7 @@ fn an_admin_may_set_reserved_and_hidden() {
 }
 
 #[rstest]
-#[case::dls(json!({"index_permissions": [{"index_patterns": ["*"], "dls": "{}", "allowed_actions": ["read"]}]}), 400)]
+#[case::dls(json!({"index_permissions": [{"index_patterns": ["*"], "dls": "not json", "allowed_actions": ["read"]}]}), 400)]
 #[case::rest_admin(json!({"cluster_permissions": ["restapi:admin/internalusers"]}), 403)]
 fn roles_without_dls_or_rest_admin_permissions(#[case] body: Value, #[case] status: u16) {
     let reply = check(Kind::Roles, "ops", &body, true, None).expect_err("refused");

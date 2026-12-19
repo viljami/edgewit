@@ -1,0 +1,244 @@
+//! Document- and field-level security (ADR 0040): user `kirk` reads only his own documents of `people`, without
+//! their `ssn`, through every endpoint that reads documents; the endpoints that cannot apply that refuse him.
+
+use axum::http::{HeaderName, HeaderValue, StatusCode};
+use axum_test::TestServer;
+use rstest::rstest;
+use serde_json::{Value, json};
+
+use super::{Fixture, NEW_PASSWORD, as_login, as_user, fixture, reason};
+
+/// The role: kirk's documents of `people`, without `ssn`.
+fn own_documents() -> Value {
+    json!({
+        "cluster_permissions": ["cluster_composite_ops"],
+        "index_permissions": [{
+            "index_patterns": ["people"],
+            "dls": r#"{"term": {"owner": "${user.name}"}}"#,
+            "fls": ["~ssn"],
+            "allowed_actions": ["crud"]
+        }]
+    })
+}
+
+async fn admin(server: &TestServer, method: &str, path: &str, body: &Value) {
+    let (name, value) = as_user("admin");
+    let request = match method {
+        "PUT" => server.put(path),
+        _ => server.post(path),
+    };
+    let response = request.add_header(name, value).json(body).await;
+    assert!(
+        response.status_code().is_success(),
+        "{path}: {}",
+        response.text()
+    );
+}
+
+/// The fixture with `people` (documents 1 and 3 of kirk, 2 of spock) and user `kirk` with [`own_documents`].
+async fn people() -> (Fixture, (HeaderName, HeaderValue)) {
+    let fixture = fixture();
+    let server = &fixture.server;
+    let mappings = json!({"mappings": {"properties": {
+        "owner": {"type": "keyword"}, "ssn": {"type": "keyword"}, "note": {"type": "text"}
+    }}});
+    admin(server, "PUT", "/people", &mappings).await;
+    for (id, owner, ssn) in [
+        ("1", "kirk", "111"),
+        ("2", "spock", "222"),
+        ("3", "kirk", "333"),
+    ] {
+        let doc = json!({"owner": owner, "ssn": ssn, "note": format!("note of {owner}")});
+        admin(server, "PUT", &format!("/people/_doc/{id}"), &doc).await;
+    }
+    admin(server, "POST", "/people/_refresh", &json!({})).await;
+    let api = "/_plugins/_security/api";
+    admin(
+        server,
+        "PUT",
+        &format!("{api}/roles/own_documents"),
+        &own_documents(),
+    )
+    .await;
+    let user = json!({"password": NEW_PASSWORD, "opendistro_security_roles": ["own_documents"]});
+    admin(server, "PUT", &format!("{api}/internalusers/kirk"), &user).await;
+    (fixture, as_login("kirk", NEW_PASSWORD))
+}
+
+/// The ids of a search answer's hits, sorted, and whether the answer shows any `ssn` value.
+fn hits(answer: &Value) -> (Vec<String>, bool) {
+    let hits = answer["hits"]["hits"].as_array().expect("hits");
+    let mut ids: Vec<String> = hits
+        .iter()
+        .map(|hit| hit["_id"].as_str().expect("id").to_owned())
+        .collect();
+    ids.sort_unstable();
+    let text = answer.to_string();
+    (
+        ids,
+        ["111", "222", "333"].iter().any(|ssn| text.contains(ssn)),
+    )
+}
+
+#[rstest]
+#[case::index_path("/people/_search")]
+#[case::every_index("/_search")]
+#[case::scroll("/people/_search?scroll=1m")]
+#[tokio::test]
+async fn a_search_shows_only_own_documents_without_hidden_fields(#[case] path: &str) {
+    let (fixture, (name, value)) = people().await;
+    let body = json!({"aggs": {"ssn": {"terms": {"field": "ssn"}}, "owner": {"terms": {"field": "owner"}}}});
+
+    let answer: Value = fixture
+        .server
+        .post(path)
+        .add_header(name, value)
+        .json(&body)
+        .await
+        .json();
+
+    assert_eq!(hits(&answer), (vec!["1".to_owned(), "3".to_owned()], false));
+    assert_eq!(answer["hits"]["total"]["value"], 2);
+    assert_eq!(answer["aggregations"]["ssn"]["buckets"], json!([]));
+    assert_eq!(
+        answer["aggregations"]["owner"]["buckets"],
+        json!([{"key": "kirk", "doc_count": 2}])
+    );
+}
+
+#[tokio::test]
+async fn a_hidden_field_matches_nothing_and_msearch_applies_the_role() {
+    let (fixture, (name, value)) = people().await;
+    let lines = "{\"index\": \"people\"}\n{\"query\": {\"term\": {\"ssn\": \"111\"}}}\n{}\n{\"query\": {\"match_all\": {}}}\n";
+
+    let answer: Value = fixture
+        .server
+        .post("/_msearch")
+        .add_header(name, value)
+        .content_type("application/x-ndjson")
+        .text(lines)
+        .await
+        .json();
+
+    assert_eq!(hits(&answer["responses"][0]), (Vec::new(), false));
+    assert_eq!(
+        hits(&answer["responses"][1]),
+        (vec!["1".to_owned(), "3".to_owned()], false)
+    );
+}
+
+#[rstest]
+#[case::index_path("/people/_count", "/count")]
+#[case::every_index("/_count", "/count")]
+#[case::cat("/_cat/count/people?format=json", "/0/count")]
+#[tokio::test]
+async fn a_count_counts_only_own_documents(#[case] path: &str, #[case] pointer: &str) {
+    let (fixture, (name, value)) = people().await;
+
+    let answer: Value = fixture
+        .server
+        .get(path)
+        .add_header(name, value)
+        .await
+        .json();
+
+    let count = answer.pointer(pointer).expect("count");
+    assert!(count == &json!(2) || count == &json!("2"), "{answer}");
+}
+
+#[tokio::test]
+async fn a_get_finds_only_own_documents_without_hidden_fields() {
+    let (fixture, (name, value)) = people().await;
+    let server = &fixture.server;
+
+    let own = server
+        .get("/people/_doc/1")
+        .add_header(name.clone(), value.clone())
+        .await;
+    let other = server
+        .get("/people/_doc/2")
+        .add_header(name.clone(), value.clone())
+        .await;
+    let checked = server
+        .method(axum::http::Method::HEAD, "/people/_doc/2")
+        .add_header(name.clone(), value.clone())
+        .await;
+    let many: Value = server
+        .post("/people/_mget")
+        .add_header(name.clone(), value.clone())
+        .json(&json!({"ids": ["1", "2"]}))
+        .await
+        .json();
+    let caps: Value = server
+        .get("/people/_field_caps?fields=*")
+        .add_header(name, value)
+        .await
+        .json();
+
+    own.assert_status_ok();
+    assert_eq!(
+        own.json::<Value>()["_source"],
+        json!({"owner": "kirk", "note": "note of kirk"})
+    );
+    other.assert_status(StatusCode::NOT_FOUND);
+    assert_eq!(other.json::<Value>()["found"], false);
+    checked.assert_status(StatusCode::NOT_FOUND);
+    assert_eq!(
+        many["docs"][0]["_source"],
+        json!({"owner": "kirk", "note": "note of kirk"})
+    );
+    assert_eq!(many["docs"][1]["found"], false);
+    assert!(caps["fields"].get("owner").is_some(), "{caps}");
+    assert!(caps["fields"].get("ssn").is_none(), "{caps}");
+}
+
+#[rstest]
+#[case::update("/people/_update/1", json!({"doc": {"note": "x"}}), "Update is not supported when FLS or DLS or Fieldmasking is activated")]
+#[case::delete_by_query("/people/_delete_by_query", json!({"query": {"match_all": {}}}), "indices:data/write/delete/byquery is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls) on [people]")]
+#[case::update_by_query("/people/_update_by_query", json!({}), "indices:data/write/update/byquery is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls) on [people]")]
+#[case::point_in_time("/people/_search/point_in_time?keep_alive=1m", json!({}), "indices:data/read/point_in_time/create is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls) on [people]")]
+#[case::reindex("/_reindex", json!({"source": {"index": "people"}, "dest": {"index": "copy"}}), "_reindex is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls)")]
+#[case::pit_search("/_search", json!({"pit": {"id": "any"}}), "A point in time search is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls)")]
+#[tokio::test]
+async fn what_cannot_apply_the_role_is_refused(
+    #[case] path: &str,
+    #[case] body: Value,
+    #[case] message: &str,
+) {
+    let (fixture, (name, value)) = people().await;
+
+    let response = fixture
+        .server
+        .post(path)
+        .add_header(name, value)
+        .json(&body)
+        .await;
+
+    response.assert_status(StatusCode::FORBIDDEN);
+    assert_eq!(reason(&response), message);
+}
+
+#[tokio::test]
+async fn a_bulk_update_is_refused_and_other_operations_run() {
+    let (fixture, (name, value)) = people().await;
+    let lines = concat!(
+        "{\"update\": {\"_index\": \"people\", \"_id\": \"1\"}}\n{\"doc\": {\"note\": \"x\"}}\n",
+        "{\"index\": {\"_index\": \"people\", \"_id\": \"4\"}}\n{\"owner\": \"kirk\"}\n",
+    );
+
+    let answer: Value = fixture
+        .server
+        .post("/_bulk")
+        .add_header(name, value)
+        .content_type("application/x-ndjson")
+        .text(lines)
+        .await
+        .json();
+
+    assert_eq!(answer["items"][0]["update"]["status"], 403);
+    assert_eq!(
+        answer["items"][0]["update"]["error"]["reason"],
+        "Update is not supported when FLS or DLS or Fieldmasking is activated"
+    );
+    assert_eq!(answer["items"][1]["index"]["status"], 201);
+}

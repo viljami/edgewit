@@ -74,7 +74,9 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 
 | Missing | Note |
 |---|---|
-| Document-level security (`dls`), field-level security (`fls`), `masked_fields` | Refused at load and in the API. Needs a query filter per request and `_source` filtering in every read path, `_mget` and highlighting included |
+| `masked_fields` | Refused at load and in the API |
+| Document- and field-level security in a cluster, `_reindex`, `_delete_by_query`, `_update_by_query` and point in time | Refused with a 403 for a restricted user; searches, gets, `_mget`, `_msearch`, counts and `_field_caps` apply them on a single node (ADR 0040) |
+| `plugins.security.dfm_empty_overrides_all`, `plugins.security.dls.write_blocked` | OpenSearch's defaults (`false`) only |
 | Dashboards tenants | `tenant_permissions` are kept, grant nothing; no `securitytenant` header |
 | LDAP, Active Directory, OIDC, SAML, JWT, proxy and client-certificate authentication | Basic with internal users only |
 | API keys and on-behalf-of tokens | |
@@ -91,7 +93,7 @@ Done: scroll and point in time (§1, ADR 0034); the index operations, `_cat` end
 and `geo_point` fields with `composite` and `date_range` (§4, ADR 0035). The next milestones, each usable alone:
 
 1. Done in 3.0.1: a security audit of 3.0 and a test-strictness pass (ADR 0039).
-2. Document- and field-level security (§6); tenants wait for demand.
+2. Done in 3.1.0: document- and field-level security on a single node (§6, ADR 0040); tenants wait for demand.
 3. The tasks API and `wait_for_completion=false`, so long `_reindex` and `_delete_by_query` runs can be followed (§3).
 4. Ingest pipelines without scripts (§2).
 5. `_analyze`, `_validate/query` and `_explain` (§3), for analyzer and query debugging.

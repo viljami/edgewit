@@ -27,7 +27,11 @@ use crate::{
     params,
     preference::Preference,
     render,
-    security::{Caller, user_name},
+    security::{
+        Caller,
+        restrictions::{self, Reader, unsupported},
+        user_name,
+    },
     state::AppState,
 };
 
@@ -78,6 +82,8 @@ struct Request {
     body: Bytes,
     /// The signed-in user, who owns a scroll this search opens.
     user: Option<String>,
+    /// What the signed-in user may read.
+    reader: Reader,
 }
 
 /// Handles `POST /{index}/_search`.
@@ -112,6 +118,7 @@ pub async fn post(
             query,
             body,
             user: user_name(caller.as_deref()),
+            reader: Reader::new(caller.as_deref()),
         },
     )
     .await
@@ -148,6 +155,7 @@ pub async fn get(
             query,
             body,
             user: user_name(caller.as_deref()),
+            reader: Reader::new(caller.as_deref()),
         },
     )
     .await
@@ -165,16 +173,16 @@ pub async fn get(
     responses((status = 200, description = "`count`: the documents the query matches."))
 )]
 pub async fn count_post(
-    State(engine): State<Arc<Engine>>,
-    State(cluster): State<Option<Arc<Cluster>>>,
+    State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     run_count(
-        engine,
-        cluster,
+        state.engine,
+        state.cluster,
         Request {
             method: Method::POST,
             index,
@@ -183,6 +191,7 @@ pub async fn count_post(
             query,
             body,
             user: None,
+            reader: Reader::new(caller.as_deref()),
         },
     )
     .await
@@ -200,16 +209,16 @@ pub async fn count_post(
     responses((status = 200, description = "`count`: the documents the query matches."))
 )]
 pub async fn count_get(
-    State(engine): State<Arc<Engine>>,
-    State(cluster): State<Option<Arc<Cluster>>>,
+    State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     run_count(
-        engine,
-        cluster,
+        state.engine,
+        state.cluster,
         Request {
             method: Method::GET,
             index,
@@ -218,6 +227,7 @@ pub async fn count_get(
             query,
             body,
             user: None,
+            reader: Reader::new(caller.as_deref()),
         },
     )
     .await
@@ -274,6 +284,14 @@ async fn run_search(
         parsed.source = source;
     }
     let scroll = params::last(&request.query, "scroll").map(str::to_owned);
+    if request.reader.restricts() {
+        if pit.is_some() {
+            return Err(unsupported("A point in time search", None).into());
+        }
+        if cluster.is_some() {
+            return Err(unsupported("A search in a cluster", None).into());
+        }
+    }
     if pit.is_some() || scroll.is_some() {
         scroll::single_node(cluster.as_ref())?;
         let mut body = match pit {
@@ -281,7 +299,8 @@ async fn run_search(
             Some((_, id, keep)) => pit::search_in(contexts, id, keep, parsed).await?,
             None => {
                 let keep = scroll.unwrap_or_default();
-                scroll::start(engine, contexts, request.user, request.index, parsed, &keep).await?
+                let owner = (request.user, request.reader);
+                scroll::start(engine, contexts, owner, request.index, parsed, &keep).await?
             }
         };
         body["took"] = json!(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
@@ -310,7 +329,16 @@ async fn run_search(
             .await?
     } else {
         let only = preference.shards;
-        blocking(move || answer(&engine, &index, &mut parsed, &raw, size, only.as_deref())).await?
+        let reader = request.reader;
+        blocking(move || {
+            let searched = Searched {
+                index: &index,
+                reader: &reader,
+                only: only.as_deref(),
+            };
+            answer(&engine, &searched, &mut parsed, &raw, size)
+        })
+        .await?
     };
     let took = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     body["took"] = json!(took);
@@ -320,22 +348,29 @@ async fn run_search(
     Ok(render::json(&body, pretty))
 }
 
-/// Runs a parsed search over the indices `index` names: the `_search` answer without `took`. `raw` is the body as
-/// sent, which a rollup index reads in its source's terms (ADR 0013).
+/// What a search runs on: the indices `index` names, as `reader` may read them, and only the shards `only` names
+/// when it names any.
+pub(crate) struct Searched<'a> {
+    pub index: &'a str,
+    pub reader: &'a Reader,
+    pub only: Option<&'a [u32]>,
+}
+
+/// Runs a parsed search: the `_search` answer without `took`. `raw` is the body as sent, which a rollup index reads
+/// in its source's terms (ADR 0013).
 ///
 /// # Errors
 ///
 /// Those of the search: a missing index, a query that does not fit the mapping.
 pub(crate) fn answer(
     engine: &Engine,
-    index: &str,
+    searched: &Searched<'_>,
     parsed: &mut search::request::SearchRequest,
     raw: &[u8],
     size: Option<i64>,
-    only: Option<&[u32]>,
 ) -> Result<Value, edgewit_core::error::IndexError> {
-    let (targets, filters) = engine.search_targets(index)?;
-    let targets = keep_shards(targets, only);
+    let (targets, filters) = restrictions::targets(engine, searched.reader, searched.index)?;
+    let targets = keep_shards(targets, searched.only);
     parsed.filters = filters;
     let jobs: Vec<Job> = if targets.iter().any(|(meta, _)| meta.settings.rollup_index) {
         engine
@@ -415,14 +450,18 @@ async fn run_count(
     let body = search::request::body(&request.body).map_err(OpenSearchError::from)?;
     let query = search::request::count(body.as_ref()).map_err(OpenSearchError::from)?;
     let index = request.index;
+    let reader = request.reader;
     if let Some(cluster) = cluster {
+        if reader.restricts() {
+            return Err(unsupported("A count in a cluster", None).into());
+        }
         let body =
             crate::cluster::search::count(&cluster, &engine, &index, &request.body, preference)
                 .await?;
         return Ok(render::json(&body, pretty));
     }
     let (count, targets) = blocking(move || {
-        let (targets, filters) = engine.search_targets(&index)?;
+        let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
         let targets = keep_shards(targets, preference.shards.as_deref());
         Ok((
             search::count_filtered(&targets, &query, &filters)?,

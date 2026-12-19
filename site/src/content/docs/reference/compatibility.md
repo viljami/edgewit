@@ -160,5 +160,5 @@ in time in a cluster, `level=shards` in health, scripts beyond the arithmetic of
 `_cleanup` APIs, the tasks API, `_analyze`, and the `geo_shape` type and other geo queries and aggregations. See the [roadmap](../../project/roadmap/).
 
 OpenSearch's security plugin is implemented for internal users, roles, role mappings and action groups (see
-[Users and roles](../../guides/users-and-roles/)); tenants, API keys, document- or field-level security, field masking
-and audit logs are not.
+[Users and roles](../../guides/users-and-roles/)), document- and field-level security included on a single node;
+tenants, API keys, field masking and audit logs are not.
