@@ -74,6 +74,23 @@ pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::MatchPhrase(query) => super::text::match_phrase(ctx, query)?,
         Query::PhrasePrefix(query) => super::phrase_prefix::compile(ctx, query)?,
         Query::ConstantScore { filter, boost } => constant(compile(filter, ctx)?, *boost),
+        Query::Geo {
+            field,
+            shape,
+            boost,
+        } => match fields::lookup(ctx.mappings, field) {
+            Some(FieldType::GeoPoint) => column(field, Test::Geo(*shape), *boost),
+            None => Box::new(EmptyQuery),
+            Some(other) => {
+                return Err(shard_error(
+                    ctx,
+                    format!(
+                        "field [{field}] is not a geo_point field, but of type [{}]",
+                        other.name()
+                    ),
+                ));
+            }
+        },
         Query::MultiMatch(query) => super::multi_match::compile(ctx, query)?,
         Query::TermPattern(query) => super::term_pattern::compile(ctx, query)?,
         Query::QueryString(query) => compile(&super::query_string::expand(ctx, query)?, ctx)?,
@@ -222,6 +239,8 @@ pub(super) fn term(
             );
             constant(Box::new(query), boost)
         }
+        FieldType::Ip => ip_term(ctx, path, value, boost)?,
+        FieldType::GeoPoint => return Err(exact_geo(ctx, path)),
         FieldType::Boolean => {
             let flag = boolean_value(ctx, value)?;
             let score = bm25(ctx, path, flag) * boost;
@@ -242,6 +261,44 @@ pub(super) fn term(
         FieldType::Object(_) => Box::new(EmptyQuery),
         _ => numbers_equal(ctx, path, vec![number(ctx, field, value)?], boost),
     })
+}
+
+/// A term on an `ip` field: one address, or every address of a CIDR block.
+fn ip_term(
+    ctx: &Context<'_>,
+    path: &str,
+    value: &Value,
+    boost: f32,
+) -> Result<Compiled, IndexError> {
+    let written = text(value);
+    if let Some((first, last)) = crate::ip::cidr(&written) {
+        let test = Test::Text(Bound::Included(first), Bound::Included(last));
+        return Ok(column(path, test, boost));
+    }
+    let indexed = crate::ip::encode(&written).ok_or_else(|| not_an_ip(ctx, value))?;
+    let query = TermQuery::new(keyword_term(ctx, path, &indexed), IndexRecordOption::Basic);
+    Ok(constant(Box::new(query), boost))
+}
+
+/// OpenSearch's error for a term on a `geo_point` field.
+fn exact_geo(ctx: &Context<'_>, path: &str) -> IndexError {
+    shard_error(
+        ctx,
+        format!(
+            "Geometry fields do not support exact searching, use dedicated geometry queries instead: [{path}]"
+        ),
+    )
+}
+
+/// OpenSearch's error for a query value that is no address.
+fn not_an_ip(ctx: &Context<'_>, value: &Value) -> IndexError {
+    shard_error(
+        ctx,
+        format!(
+            "failed to create query: '{}' is not an IP string literal.",
+            text(value)
+        ),
+    )
 }
 
 /// Lucene's BM25 score of a one-term boolean match: no norms, so the length factor is 1.
@@ -288,7 +345,8 @@ fn terms(
                 .map(|value| keyword_term(ctx, path, &text(value)));
             constant(Box::new(TermSetQuery::new(terms)), boost)
         }
-        FieldType::Boolean | FieldType::Date(_) => {
+        FieldType::GeoPoint => return Err(exact_geo(ctx, path)),
+        FieldType::Boolean | FieldType::Date(_) | FieldType::Ip => {
             let clauses = values
                 .iter()
                 .map(|value| Ok((Occur::Should, term(ctx, path, value, 1.0)?)))
@@ -321,7 +379,35 @@ fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexError> {
             let test = Test::Text(bound(&range.gte, &range.gt), bound(&range.lte, &range.lt));
             return Ok(column(&range.field, test, range.boost));
         }
+        FieldType::Ip => {
+            let bound = |value: &Value, excluded: bool| {
+                let indexed =
+                    crate::ip::encode(&text(value)).ok_or_else(|| not_an_ip(ctx, value))?;
+                Ok::<_, IndexError>(if excluded {
+                    Bound::Excluded(indexed)
+                } else {
+                    Bound::Included(indexed)
+                })
+            };
+            let side =
+                |included: &Option<Value>, excluded: &Option<Value>| match (included, excluded) {
+                    (_, Some(value)) => bound(value, true),
+                    (Some(value), None) => bound(value, false),
+                    (None, None) => Ok(Bound::Unbounded),
+                };
+            let test = Test::Text(side(&range.gte, &range.gt)?, side(&range.lte, &range.lt)?);
+            return Ok(column(&range.field, test, range.boost));
+        }
         FieldType::Object(_) | FieldType::Boolean => return Ok(Box::new(EmptyQuery)),
+        FieldType::GeoPoint => {
+            return Err(shard_error(
+                ctx,
+                format!(
+                    "failed to create query: Field [{}] of type [geo_point] does not support range queries",
+                    range.field
+                ),
+            ));
+        }
         FieldType::Date(_) => {
             let format = range.format.as_deref();
             let at =

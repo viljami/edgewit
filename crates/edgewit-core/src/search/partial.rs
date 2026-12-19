@@ -194,6 +194,13 @@ pub fn reduce(
         }
     });
     let show_max = request.size > 0 && scoring;
+    let mut aggregations = aggregated.map(Reduction::finish).transpose()?;
+    if let (Some(rendered), Some(aggs)) = (&mut aggregations, &request.aggs) {
+        let first = partials
+            .first()
+            .map_or("", |partial| partial.index.as_str());
+        aggs::composite::collapse(aggs, rendered).map_err(|err| err.on_shard(first))?;
+    }
     Ok(SearchResult {
         total,
         max_score: if show_max {
@@ -203,6 +210,6 @@ pub fn reduce(
         },
         hits: page,
         shards: partials.len(),
-        aggregations: aggregated.map(Reduction::finish).transpose()?,
+        aggregations,
     })
 }

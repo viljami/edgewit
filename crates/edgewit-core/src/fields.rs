@@ -110,6 +110,10 @@ pub fn coerce(field: &FieldType, value: &Value) -> Option<Indexed> {
             _ => None,
         },
         FieldType::Date(_) => date_format::millis(date_format(field), value).map(Indexed::Date),
+        FieldType::Ip => crate::ip::encode(value.as_str()?).map(Indexed::Keyword),
+        FieldType::GeoPoint => crate::geo::parse(value, "")
+            .ok()
+            .map(|point| Indexed::Keyword(point.indexed())),
         FieldType::Text(text) => match value {
             Value::String(string) => Some(Indexed::Text(string.clone(), text.index_analyzer())),
             Value::Number(_) | Value::Bool(_) => {
@@ -162,6 +166,16 @@ fn float(value: &Value) -> Option<f64> {
         _ => None,
     }?;
     number.is_finite().then_some(number)
+}
+
+/// Whether `value` is one `geo_point` written as an array of numbers (`[lon, lat]`), not an array of points.
+#[must_use]
+pub fn is_coordinates(field: &FieldType, value: &Value) -> bool {
+    matches!(field, FieldType::GeoPoint)
+        && value
+            .as_array()
+            .and_then(|items| items.first())
+            .is_some_and(Value::is_number)
 }
 
 /// Every mapped value of a document `source` that passed [`crate::document::check`], with its dotted path.
@@ -222,7 +236,11 @@ fn objects(properties: &Properties, path: &str, value: &Value, out: &mut Vec<(St
 
 fn values(field: &FieldType, path: &str, value: &Value, out: &mut Vec<(String, Indexed)>) {
     match value {
-        Value::Array(items) => items.iter().for_each(|item| values(field, path, item, out)),
+        Value::Array(items) if !is_coordinates(field, value) => {
+            for item in items {
+                values(field, path, item, out);
+            }
+        }
         Value::Null => {}
         _ => {
             if let Some(indexed) = coerce(field, value) {

@@ -14,6 +14,14 @@ pub struct AppState {
     pub node: Arc<crate::node::Node>,
     /// This node's part in a cluster (ADR 0022); `None` on a single node.
     pub cluster: Option<Arc<crate::cluster::Cluster>>,
+    /// Open scrolls and points in time (ADR 0034).
+    pub contexts: Arc<crate::contexts::Contexts>,
+}
+
+impl FromRef<AppState> for Arc<crate::contexts::Contexts> {
+    fn from_ref(state: &AppState) -> Self {
+        Arc::clone(&state.contexts)
+    }
 }
 
 impl FromRef<AppState> for Option<Arc<crate::cluster::Cluster>> {

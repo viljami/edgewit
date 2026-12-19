@@ -55,7 +55,8 @@ pub enum Kind {
     Bulk,
     Mget,
     Search,
-    /// Runs on every data node: `_refresh`, `_delete_by_query`, `_update_by_query` and `_stats`.
+    /// Runs on every data node: `_refresh`, `_flush`, `_forcemerge`, `_cache/clear`, `_delete_by_query`,
+    /// `_update_by_query` and `_stats`.
     Broadcast,
     /// `_reindex`: creates a missing destination, then runs on every data node.
     Reindex,
@@ -73,20 +74,25 @@ pub fn classify(method: &Method, path: &str) -> Kind {
     match segments.as_slice() {
         ["_cluster", "settings"] if method == Method::PUT => Kind::Metadata,
         ["_cluster", "voting_config_exclusions"] | ["_snapshot", _] if write => Kind::Metadata,
-        ["_index_template", ..] | ["_aliases"] | ["_plugins", "_ism" | "_rollup", ..] if write => {
+        ["_index_template" | "_component_template", ..]
+        | ["_aliases"]
+        | ["_plugins", "_ism" | "_rollup", ..]
+            if write =>
+        {
             Kind::Metadata
         }
         ["_bulk"] | [_, "_bulk"] => Kind::Bulk,
         ["_search" | "_count" | "_msearch"] | [_, "_search" | "_count" | "_msearch"] => {
             Kind::Search
         }
-        ["_refresh" | "_stats"]
-        | ["_stats", _]
+        ["_refresh" | "_stats" | "_flush" | "_forcemerge"]
+        | ["_stats" | "_cache", _]
         | [
             _,
-            "_refresh" | "_delete_by_query" | "_update_by_query" | "_stats",
+            "_refresh" | "_delete_by_query" | "_update_by_query" | "_stats" | "_flush"
+            | "_forcemerge",
         ]
-        | [_, "_stats", _] => Kind::Broadcast,
+        | [_, "_stats" | "_cache", _] => Kind::Broadcast,
         ["_reindex"] if method == Method::POST => Kind::Reindex,
         ["_snapshot", _, _] if matches!(*method, Method::PUT | Method::POST) => Kind::Snapshot,
         ["_nodes", "stats", ..] | ["_nodes", _, "stats", ..] => Kind::NodesStats,
@@ -96,7 +102,8 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         }
         [
             name,
-            "_mapping" | "_mappings" | "_settings" | "_alias" | "_aliases" | "_rollover",
+            "_mapping" | "_mappings" | "_settings" | "_alias" | "_aliases" | "_rollover" | "_close"
+            | "_open",
             ..,
         ] if !name.starts_with('_') && write => Kind::Metadata,
         [index, "_doc"] if method == Method::POST => Kind::AutoId {
@@ -292,7 +299,12 @@ pub(super) async fn broadcast(context: &Arc<Context>, request: Request) -> Respo
     let Ok(here_body) = to_bytes(here_body, usize::MAX).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    if parts.uri.path().ends_with("_refresh") {
+    // These count the shards from the catalog, which every node has: this node's answer is the cluster's.
+    let path = parts.uri.path();
+    if ["_refresh", "_flush", "_forcemerge", "_cache/clear"]
+        .iter()
+        .any(|end| path.ends_with(end))
+    {
         return Response::from_parts(head, Body::from(here_body));
     }
     let mut merged: Value = serde_json::from_slice(&here_body).unwrap_or(Value::Null);

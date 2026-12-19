@@ -1,0 +1,74 @@
+//! The routes of the `_cat` APIs.
+
+use axum::http::Method;
+use utoipa_axum::{router::OpenApiRouter, routes};
+
+use crate::{cat, documented, state::AppState};
+
+/// Adds every `_cat` route to `router`.
+pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    router
+        .routes(documented(&[Method::GET], routes!(cat::all)))
+        .routes(documented(&[Method::GET], routes!(cat::some)))
+        .routes(documented(&[Method::GET], routes!(cat::cluster::health)))
+        .routes(documented(&[Method::GET], routes!(cat::cluster::nodes)))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::cluster::shards_all),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::cluster::shards_some),
+        ))
+        .routes(documented(&[Method::GET], routes!(cat::count::count_all)))
+        .routes(documented(&[Method::GET], routes!(cat::count::count_some)))
+        .routes(documented(&[Method::GET], routes!(cat::count::aliases_all)))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::count::aliases_some),
+        ))
+        .routes(documented(&[Method::GET], routes!(cat::templates::all)))
+        .routes(documented(&[Method::GET], routes!(cat::plugins::plugins)))
+        .routes(documented(&[Method::GET], routes!(cat::node_info::master)))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::node_info::cluster_manager),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::node_info::pending_tasks),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::node_info::thread_pool),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::node_info::allocation),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::node_info::repositories),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::node_info::snapshots),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::segments::segments_all),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::segments::segments_some),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::segments::recovery_all),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::segments::recovery_some),
+        ))
+        .routes(documented(&[Method::GET], routes!(cat::templates::some)))
+}

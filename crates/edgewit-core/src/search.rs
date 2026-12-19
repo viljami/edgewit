@@ -12,12 +12,14 @@ pub mod constant_score;
 pub mod dis_max;
 pub mod fetch_fields;
 pub mod full_text;
+pub mod geo_query;
 pub mod highlight;
 pub mod hit_count;
 pub mod multi_match;
 pub mod nested;
 pub mod partial;
 pub mod phrase_prefix;
+pub mod pinned;
 pub mod query;
 pub mod query_string;
 pub mod request;
@@ -233,6 +235,8 @@ fn finish(
     if let Some(aggs) = &request.aggs {
         aggs::top_hits::fill(targets, request, aggs, &mut rendered)?;
         aggs::meta::add(aggs, &mut rendered);
+        let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
+        aggs::composite::collapse(aggs, &mut rendered).map_err(|err| err.on_shard(first))?;
     }
     Ok(Some(rendered))
 }

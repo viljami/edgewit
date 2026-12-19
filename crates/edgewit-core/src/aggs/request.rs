@@ -80,15 +80,19 @@ pub enum AggKind {
         bounds: Option<(Value, Value)>,
         keyed: bool,
     },
+    /// `range`, or `date_range` with the `time_zone` its date bounds are read and shown in.
     Range {
         ranges: Vec<RangeSpec>,
         keyed: bool,
+        dates: Option<super::zone::Zone>,
     },
     /// The best documents of the bucket (T-153). The aggregation engine never sees it: `top_hits::strip` takes it
     /// out, and `top_hits::fill` runs it as a search of the bucket's documents.
     TopHits(Box<crate::search::request::SearchRequest>),
     /// One bucket per query; run like `top_hits`, as searches (`filters::run`).
     Filters(super::filters::Filters),
+    /// Buckets keyed by several sources; run as a chain of their aggregations (`composite::expand`).
+    Composite(Box<super::composite::Composite>),
     /// `derivative`, `cumulative_sum` or `moving_avg` over the buckets of the parent histogram.
     Pipeline(super::pipeline::Pipeline),
 }
@@ -110,7 +114,9 @@ impl AggKind {
             Self::Terms { .. } => "terms",
             Self::Histogram { .. } => "histogram",
             Self::DateHistogram { .. } => "date_histogram",
-            Self::Range { .. } => "range",
+            Self::Range { dates: None, .. } => "range",
+            Self::Range { dates: Some(_), .. } => "date_range",
+            Self::Composite(_) => "composite",
             Self::TopHits(_) => "top_hits",
             Self::Filters(_) => "filters",
             Self::Pipeline(pipeline) => pipeline.kind.name(),
@@ -127,6 +133,7 @@ impl AggKind {
                 | Self::DateHistogram { .. }
                 | Self::Range { .. }
                 | Self::Filters(_)
+                | Self::Composite(_)
         )
     }
 }
@@ -226,6 +233,8 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
                 }
                 let (kind, source) = if name == "top_hits" {
                     (super::top_hits::parse(&part.value)?, Source::default())
+                } else if name == "composite" {
+                    (super::composite::parse(&part.value)?, Source::default())
                 } else if name == "filters" {
                     (
                         super::filters::parse(&entry.name, &part.value)?,

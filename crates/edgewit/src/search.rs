@@ -20,6 +20,7 @@ use serde_json::{Map, Value, json};
 
 use crate::{
     cluster::Cluster,
+    contexts::Contexts,
     error::OpenSearchError,
     indices::{blocking, reject_path},
     params,
@@ -39,6 +40,7 @@ const SEARCH_PARAMS: &[&str] = &[
     "analyzer",
     "analyze_wildcard",
     "lenient",
+    "scroll",
 ];
 
 /// The URL parameters `_count` takes besides the global ones.
@@ -66,6 +68,8 @@ fn search_type(query: &[(String, String)]) -> Result<bool, OpenSearchError> {
 struct Request {
     method: Method,
     index: String,
+    /// `/_search` without an index: the only path a `pit` search takes.
+    indexless: bool,
     uri: Uri,
     query: Vec<(String, String)>,
     body: Bytes,
@@ -85,6 +89,7 @@ struct Request {
 )]
 pub async fn post(
     State(engine): State<Arc<Engine>>,
+    State(contexts): State<Arc<Contexts>>,
     State(cluster): State<Option<Arc<Cluster>>>,
     Path(index): Path<String>,
     uri: Uri,
@@ -93,10 +98,12 @@ pub async fn post(
 ) -> Result<Response, Response> {
     run_search(
         engine,
+        contexts,
         cluster,
         Request {
             method: Method::POST,
             index,
+            indexless: false,
             uri,
             query,
             body,
@@ -118,6 +125,7 @@ pub async fn post(
 )]
 pub async fn get(
     State(engine): State<Arc<Engine>>,
+    State(contexts): State<Arc<Contexts>>,
     State(cluster): State<Option<Arc<Cluster>>>,
     Path(index): Path<String>,
     uri: Uri,
@@ -126,10 +134,12 @@ pub async fn get(
 ) -> Result<Response, Response> {
     run_search(
         engine,
+        contexts,
         cluster,
         Request {
             method: Method::GET,
             index,
+            indexless: false,
             uri,
             query,
             body,
@@ -163,6 +173,7 @@ pub async fn count_post(
         Request {
             method: Method::POST,
             index,
+            indexless: false,
             uri,
             query,
             body,
@@ -196,6 +207,7 @@ pub async fn count_get(
         Request {
             method: Method::GET,
             index,
+            indexless: false,
             uri,
             query,
             body,
@@ -223,6 +235,7 @@ fn shards(count: usize) -> Value {
 
 async fn run_search(
     engine: Arc<Engine>,
+    contexts: Arc<Contexts>,
     cluster: Option<Arc<Cluster>>,
     mut request: Request,
 ) -> Result<Response, Response> {
@@ -233,6 +246,10 @@ async fn run_search(
         .copied()
         .collect();
     params::check(&request.uri, &request.query, &accepted)?;
+    let pit = pit::take(&request.body)?;
+    if let Some((rest, _, _)) = &pit {
+        request.body = rest.clone();
+    }
     request.body = url_query::apply(&request.query, request.body)?;
     let as_int = options::total_as_int(&request.query)?;
     request.body = options::track_total_hits(&request.query, as_int, request.body)?;
@@ -248,6 +265,23 @@ async fn run_search(
     parsed.dfs = dfs;
     if let Some(source) = options::source(&request.query)? {
         parsed.source = source;
+    }
+    let scroll = params::last(&request.query, "scroll").map(str::to_owned);
+    if pit.is_some() || scroll.is_some() {
+        scroll::single_node(cluster.as_ref())?;
+        let mut body = match pit {
+            Some(_) if !request.indexless => return Err(pit::on_index_path().into()),
+            Some((_, id, keep)) => pit::search_in(contexts, id, keep, parsed).await?,
+            None => {
+                let keep = scroll.unwrap_or_default();
+                scroll::start(engine, contexts, request.index, parsed, &keep).await?
+            }
+        };
+        body["took"] = json!(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
+        if as_int {
+            options::plain_total(&mut body);
+        }
+        return Ok(render::json(&body, pretty));
     }
     let Some(index) = options::available(&engine, &request.query, &request.index)? else {
         let nothing = search::SearchResult {
@@ -309,6 +343,15 @@ pub(crate) fn answer(
     let result = match rollup::search::job_of(&targets, &jobs)? {
         Some(job) => rollup::search::search(&targets, &job, raw, size)?,
         None => search::search(&targets, parsed)?,
+    };
+    // A search that reaches no shard, such as a pattern matching only closed indices, scores nothing at 0.0.
+    let result = if targets.is_empty() {
+        search::SearchResult {
+            max_score: Some(json!(0.0)),
+            ..result
+        }
+    } else {
+        result
     };
     Ok(render_result(result, parsed.size))
 }
@@ -386,7 +429,10 @@ async fn run_count(
     ))
 }
 
+pub mod all;
 mod options;
+pub mod pit;
+pub mod scroll;
 mod url_query;
 
 #[cfg(test)]

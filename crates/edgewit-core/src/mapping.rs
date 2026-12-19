@@ -192,6 +192,10 @@ pub enum FieldType {
     Boolean,
     /// The `format`, or `None` for OpenSearch's default [`DEFAULT_DATE_FORMAT`].
     Date(Option<String>),
+    /// An IPv4 or IPv6 address ([`crate::ip`]).
+    Ip,
+    /// A latitude and longitude ([`crate::geo`]).
+    GeoPoint,
     Text(TextField),
     Object(Properties),
 }
@@ -209,6 +213,8 @@ impl FieldType {
             "float" => Self::Float,
             "boolean" => Self::Boolean,
             "date" => Self::Date(None),
+            "ip" => Self::Ip,
+            "geo_point" => Self::GeoPoint,
             "text" => Self::Text(TextField::default()),
             "object" => Self::Object(Properties::new()),
             _ => return None,
@@ -228,6 +234,8 @@ impl FieldType {
             Self::Float => "float",
             Self::Boolean => "boolean",
             Self::Date(_) => "date",
+            Self::Ip => "ip",
+            Self::GeoPoint => "geo_point",
             Self::Text(_) => "text",
             Self::Object(_) => "object",
         }

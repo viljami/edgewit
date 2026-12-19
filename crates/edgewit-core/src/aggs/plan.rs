@@ -52,9 +52,16 @@ fn plan(agg: &Agg, mappings: &Mappings) -> Result<Plan, IndexError> {
             | AggKind::Terms { .. }
             | AggKind::Metric(super::request::Metric::ValueCount)
     );
-    if numeric && typed == Typed::Keyword {
+    let counted = matches!(
+        agg.kind,
+        AggKind::Metric(super::request::Metric::ValueCount)
+    );
+    if numeric && matches!(typed, Typed::Keyword | Typed::Ip)
+        || typed == Typed::GeoPoint && !counted
+    {
+        let kind = field.map_or("keyword", FieldType::name);
         return Err(IndexError::illegal_argument(format!(
-            "Field [{path}] of type [keyword] is not supported for aggregation [{}]",
+            "Field [{path}] of type [{kind}] is not supported for aggregation [{}]",
             agg.kind.name()
         )));
     }
@@ -77,7 +84,11 @@ fn plan(agg: &Agg, mappings: &Mappings) -> Result<Plan, IndexError> {
                 "Invalid interval specified, must be non-null and non-empty",
             ));
         }
-        AggKind::Range { ranges: specs, .. } => {
+        AggKind::Range {
+            ranges: specs,
+            dates,
+            ..
+        } => {
             if specs.is_empty() {
                 return Err(IndexError::illegal_argument(format!(
                     "No [ranges] specified for the [{}] aggregation",
@@ -85,9 +96,14 @@ fn plan(agg: &Agg, mappings: &Mappings) -> Result<Plan, IndexError> {
                 )));
             }
             for spec in specs {
+                let format = agg.source.format.as_deref().or(date_format.as_deref());
+                let at = |value: &Value| match (dates, format) {
+                    (Some(zone), Some(format)) => date_bound(value, format, zone),
+                    _ => Ok(number(value)),
+                };
                 ranges.push((
-                    spec.from.as_ref().and_then(number),
-                    spec.to.as_ref().and_then(number),
+                    spec.from.as_ref().map(at).transpose()?.flatten(),
+                    spec.to.as_ref().map(at).transpose()?.flatten(),
                 ));
             }
         }
@@ -117,6 +133,30 @@ fn plan(agg: &Agg, mappings: &Mappings) -> Result<Plan, IndexError> {
         bounds,
         subs: resolve(&agg.subs, mappings)?,
     })
+}
+
+/// A `date_range` bound: epoch milliseconds as a number, or a date in `format` with date math (`now-1d/d`,
+/// `2026-01-01||+1M`), read as local time in `zone`.
+fn date_bound(
+    value: &Value,
+    format: &str,
+    zone: &super::zone::Zone,
+) -> Result<Option<f64>, IndexError> {
+    let Value::String(text) = value else {
+        return Ok(value.as_f64());
+    };
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
+        });
+    let millis = crate::date_math::resolve(text, format, now, false)?;
+    let millis = if text.starts_with("now") {
+        millis
+    } else {
+        zone.to_utc(millis)
+    };
+    Ok(Some(super::values::to_f64(millis)))
 }
 
 /// A bound as a number: a date in the field's format (or date math), or a number.

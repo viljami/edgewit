@@ -9,7 +9,11 @@ use axum::{
     http::{StatusCode, Uri},
     response::Response,
 };
-use edgewit_core::{engine::Engine, template};
+use edgewit_core::{
+    engine::Engine,
+    error::{ErrorKind, IndexError},
+    template,
+};
 use serde_json::{Value, json};
 
 use crate::{
@@ -48,7 +52,21 @@ pub async fn put(
     let pretty = render::is_pretty(&query)?;
     let create = params::boolean(&query, "create")?.unwrap_or(false);
     let parsed = template::parse(&name, &body).map_err(OpenSearchError::from)?;
-    blocking(move || engine.templates().put(&name, parsed, create)).await?;
+    blocking(move || {
+        let missing = engine.component_templates().missing(&parsed.composed_of)?;
+        if !missing.is_empty() {
+            return Err(IndexError::of(
+                ErrorKind::InvalidIndexTemplateException,
+                format!(
+                    "index_template [{name}] invalid, cause [index template [{name}] specifies component templates \
+                     [{}] that do not exist]",
+                    missing.join(", ")
+                ),
+            ));
+        }
+        engine.templates().put(&name, parsed, create)
+    })
+    .await?;
     Ok(render::json(&json!({"acknowledged": true}), pretty))
 }
 

@@ -7,7 +7,7 @@
 use std::{sync::Arc, time::Duration};
 
 use axum::{
-    extract::{Query, State},
+    extract::{Path, Query, State},
     http::{StatusCode, Uri},
     response::{IntoResponse, Response},
 };
@@ -95,9 +95,15 @@ impl Health {
     /// The health of every index the catalog holds. Before recovery ends the primaries are initializing.
     #[must_use]
     pub fn of(engine: &Engine) -> Self {
+        Self::of_indices(engine, &engine.catalog().list())
+    }
+
+    /// The health of the indices `metas` on one node.
+    #[must_use]
+    pub fn of_indices(engine: &Engine, metas: &[IndexMeta]) -> Self {
         let recovered = engine.is_recovered();
         let (mut primaries, mut unassigned) = (0, 0);
-        for meta in engine.catalog().list() {
+        for meta in metas {
             let shards = u64::from(meta.settings.number_of_shards);
             primaries += shards;
             unassigned += shards * u64::from(meta.settings.number_of_replicas);
@@ -125,10 +131,16 @@ impl Health {
     /// while a replica is unassigned or still being copied, green otherwise.
     #[must_use]
     pub fn of_cluster(state: &ClusterState) -> Self {
+        Self::of_cluster_indices(state, |_| true)
+    }
+
+    /// The health of the indices of a cluster whose uuid `keep` accepts.
+    #[must_use]
+    pub fn of_cluster_indices(state: &ClusterState, keep: impl Fn(&str) -> bool) -> Self {
         let (mut primaries, mut missing, mut active, mut initializing, mut unassigned) =
             (0, 0, 0, 0, 0);
         let mut relocating = 0;
-        for (uuid, index) in &state.metadata.indices {
+        for (uuid, index) in state.metadata.indices.iter().filter(|(uuid, _)| keep(uuid)) {
             for number in 0..index.shards {
                 if matches!(state.shard(uuid, number), ShardState::Started(_)) {
                     primaries += 1;
@@ -189,6 +201,17 @@ impl Health {
         }
     }
 
+    /// The health of the indices `metas` alone: the cluster's view of them in a cluster, else this node's.
+    #[must_use]
+    pub fn of_some(engine: &Engine, cluster: Option<&Cluster>, metas: &[IndexMeta]) -> Self {
+        match cluster {
+            Some(cluster) => Self::of_cluster_indices(&cluster.state(), |uuid| {
+                metas.iter().any(|meta| meta.uuid == uuid)
+            }),
+            None => Self::of_indices(engine, metas),
+        }
+    }
+
     /// The share of shard copies that are active, in percent, computed in OpenSearch's order; 100 when there are none.
     #[must_use]
     pub fn active_percent(&self) -> f64 {
@@ -221,20 +244,61 @@ pub async fn health(
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    params::check(&uri, &query, ALLOWED)?;
-    let pretty = render::is_pretty(&query)?;
-    let wanted = validate(&query)?;
-    let settled = params::boolean(&query, "wait_for_no_relocating_shards")?.unwrap_or(false);
-    let timeout = params::last(&query, "timeout")
+    answer(engine, &node, cluster, None, &uri, &query).await
+}
+
+/// Handles `GET /_cluster/health/{index}`: the health of the indices `index` names, red while one is missing, as
+/// [`health`] waits and answers.
+///
+/// # Errors
+///
+/// A 400 for an unrecognized parameter or an invalid value.
+#[utoipa::path(
+    get,
+    path = "/_cluster/health/{index}",
+    params(("index" = String, Path, description = "An index expression.")),
+    responses((status = 200, description = "The health of those indices.", content_type = "application/json"))
+)]
+pub async fn health_of(
+    State(engine): State<Arc<Engine>>,
+    State(node): State<Arc<Node>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    answer(engine, &node, cluster, Some(index), &uri, &query).await
+}
+
+async fn answer(
+    engine: Arc<Engine>,
+    node: &Node,
+    cluster: Option<Arc<Cluster>>,
+    expr: Option<String>,
+    uri: &Uri,
+    query: &[(String, String)],
+) -> Result<Response, Response> {
+    params::check(uri, query, ALLOWED)?;
+    let pretty = render::is_pretty(query)?;
+    let (wanted, by_index) = validate(query)?;
+    let settled = params::boolean(query, "wait_for_no_relocating_shards")?.unwrap_or(false);
+    let timeout = params::last(query, "timeout")
         .and_then(params::duration)
         .unwrap_or(DEFAULT_TIMEOUT);
     let deadline = tokio::time::Instant::now() + timeout;
     loop {
-        let health = Health::current(Arc::clone(&engine), cluster.as_deref()).await?;
-        let reached = wanted.is_none_or(|wanted| health.status >= wanted)
+        let (health, indices) =
+            measure(&engine, cluster.as_ref(), expr.as_deref(), by_index).await?;
+        // A named index that does not exist yet is waited for, as OpenSearch does.
+        let reached = indices.is_some()
+            && wanted.is_none_or(|wanted| health.status >= wanted)
             && (!settled || health.relocating == 0);
         if reached || tokio::time::Instant::now() >= deadline {
-            let mut response = render::json(&body(&node, &health, !reached), pretty);
+            let mut body = body(node, &health, !reached);
+            if let Some(Some(indices)) = indices {
+                body["indices"] = indices;
+            }
+            let mut response = render::json(&body, pretty);
             if !reached {
                 *response.status_mut() = StatusCode::REQUEST_TIMEOUT;
             }
@@ -242,6 +306,65 @@ pub async fn health(
         }
         tokio::time::sleep(POLL).await;
     }
+}
+
+/// The health of the cluster, or of the indices `expr` names, and with `by_index` each index's own health. The second
+/// part is none while a named index is missing: the health is then red with no shards.
+async fn measure(
+    engine: &Arc<Engine>,
+    cluster: Option<&Arc<Cluster>>,
+    expr: Option<&str>,
+    by_index: bool,
+) -> Result<(Health, Option<Option<Value>>), Response> {
+    let (engine, cluster, expr) = (
+        Arc::clone(engine),
+        cluster.cloned(),
+        expr.map(str::to_owned),
+    );
+    blocking(move || {
+        let catalog = engine.catalog();
+        let cluster = cluster.as_deref();
+        let metas = match expr.as_deref().map(|expr| catalog.resolve(expr)) {
+            None => catalog.list(),
+            Some(Ok(names)) => names.iter().filter_map(|name| catalog.get(name)).collect(),
+            Some(Err(_)) => {
+                let mut health = Health::of_some(&engine, cluster, &[]);
+                health.status = Status::Red;
+                return Ok((health, None));
+            }
+        };
+        let health = match (expr, cluster) {
+            (None, Some(cluster)) => Health::of_cluster(&cluster.state()),
+            _ => Health::of_some(&engine, cluster, &metas),
+        };
+        let indices = Some(by_index.then(|| {
+            metas
+                .iter()
+                .map(|meta| {
+                    let one = Health::of_some(&engine, cluster, std::slice::from_ref(meta));
+                    (meta.name.clone(), index_body(meta, &one))
+                })
+                .collect::<serde_json::Map<_, _>>()
+                .into()
+        }));
+        Ok((health, indices))
+    })
+    .await
+    .map_err(IntoResponse::into_response)
+}
+
+/// One index's entry under `indices` with `level=indices`.
+fn index_body(meta: &IndexMeta, health: &Health) -> Value {
+    json!({
+        "status": health.status.as_str(),
+        "number_of_shards": meta.settings.number_of_shards,
+        "number_of_replicas": meta.settings.number_of_replicas,
+        "active_primary_shards": health.primaries,
+        "active_shards": health.active,
+        "relocating_shards": health.relocating,
+        "initializing_shards": health.initializing,
+        "unassigned_shards": health.unassigned,
+    })
 }
 
 /// The health body.
@@ -267,8 +390,9 @@ fn body(node: &Node, health: &Health, timed_out: bool) -> Value {
     })
 }
 
-/// Checks the values of the accepted parameters, with OpenSearch's wording. Returns the status to wait for.
-fn validate(query: &[(String, String)]) -> Result<Option<Status>, OpenSearchError> {
+/// Checks the values of the accepted parameters, with OpenSearch's wording. Returns the status to wait for, and
+/// whether `level=indices` asks for each index's health.
+fn validate(query: &[(String, String)]) -> Result<(Option<Status>, bool), OpenSearchError> {
     let wanted = match params::last(query, "wait_for_status") {
         None => None,
         Some(text) => Some(Status::parse(text).ok_or_else(|| {
@@ -282,12 +406,13 @@ fn validate(query: &[(String, String)]) -> Result<Option<Status>, OpenSearchErro
     params::time_value(query, "timeout")?;
     params::time_value(query, "cluster_manager_timeout")?;
     params::boolean(query, "local")?;
-    if let Some(level) = params::last(query, "level").filter(|level| *level != "cluster") {
+    let level = params::last(query, "level").unwrap_or("cluster");
+    if !matches!(level, "cluster" | "indices") {
         return Err(OpenSearchError::illegal_argument(format!(
-            "level [{level}] is not supported, only [cluster]"
+            "level [{level}] is not supported, only [cluster] and [indices]"
         )));
     }
-    Ok(wanted)
+    Ok((wanted, level == "indices"))
 }
 
 #[cfg(test)]

@@ -21,14 +21,19 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `POST`, `DELETE /_cluster/voting_config_exclusions` | Voting configuration exclusions, in a cluster |
 | `GET /_nodes[/{node_id}][/{metric}]` | Nodes info: `settings`, `http`, `plugins` |
 | `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`; the JVM, thread pool and transport metrics are left out |
-| `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases` | `_cat` APIs, as text or `?format=json`, with `v` and `h` |
+| `GET /_cluster/health/{index}`, `level=indices` | Health of some indices, and per index |
+| `GET /_cluster/state[/{metric}[/{index}]]` | Cluster state: nodes, metadata, templates, routing table, blocks |
+| `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/recovery` | `_cat` APIs, as text or `?format=json`, with `v` and `h` |
 | `PUT`, `GET`, `HEAD`, `DELETE /{index}` | Create, get, check and delete indices |
+| `POST /{index}/_close`, `POST /{index}/_open` | Close and open indices |
+| `POST [/{index}]/_flush`, `/_forcemerge`, `/_cache/clear` | Flush (a commit), force merge to `max_num_segments`, clear cache (Edgewit keeps none) |
 | `PUT`, `GET /{index}/_mapping` | Add fields; get mappings |
 | `PUT`, `GET /{index}/_settings`, `GET /{index}/_settings/{name}` | Get and change index settings, with `flat_settings` |
 | `GET`, `POST [/{index}]/_field_caps` | Field capabilities: type, `searchable` and `aggregatable` per field, with `fields` patterns, `include_unmapped` and `ignore_unavailable` |
 | `GET /_stats`, `GET /{index}/_stats[/{metric}]` | Index statistics |
 | `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases, filtered aliases and write indices |
-| `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_index_template/{name}` | Composable index templates |
+| `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_index_template/{name}` | Composable index templates, with `composed_of` |
+| `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_component_template/{name}` | Component templates |
 | `POST /{alias}/_rollover[/{new_index}]` | Rollover with conditions |
 | `PUT`, `POST /{index}/_doc/{id}`, `POST /{index}/_doc` | Index a document |
 | `PUT`, `POST /{index}/_create/{id}` | Create only; `409` if it exists |
@@ -42,8 +47,10 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}/{snapshot}` | Take, list and delete snapshots |
 | `POST /_snapshot/{repository}/{snapshot}/_restore` | Restore, with `indices`, `rename_pattern`, `rename_replacement`, `include_aliases`, `index_settings` and `ignore_index_settings` |
 | `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions |
-| `GET`, `POST /{index}/_search` | Search, with `q` (a `query_string` that replaces the body's query, with `df` and `default_operator`), `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...) and `search_type=dfs_query_then_fetch` |
-| `GET`, `POST /{index}/_count` | Count, with `q` |
+| `GET`, `POST [/{index}]/_search` | Search, with `q` (a `query_string` that replaces the body's query, with `df` and `default_operator`), `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...) and `search_type=dfs_query_then_fetch` |
+| `GET`, `POST [/{index}]/_count` | Count, with `q` |
+| `?scroll=` on `_search`, `GET`, `POST`, `DELETE /_search/scroll` | Scroll, on a single node: pages over the index as it was when the scroll opened |
+| `POST /{index}/_search/point_in_time`, `GET`, `DELETE /_search/point_in_time/_all`, `DELETE /_search/point_in_time` | Point in time, on a single node; search it with `pit` in a `/_search` body |
 | `GET`, `POST [/{index}]/_msearch` | Multi-search |
 | `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
 | `/_plugins/_rollup/jobs/…` | Index rollups |
@@ -68,13 +75,14 @@ or the OpenSearch Docker image's environment variables.
 ## Field types
 
 `keyword`, `text`, `long`, `integer`, `short`, `byte`, `double`, `float`, `boolean`, `date` (with the built-in
-formats `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `epoch_millis` and `epoch_second`), and
-`object`, flattened to dotted paths. `text` fields may have sub-fields, such as a `keyword` under `request.raw`.
+formats `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `epoch_millis` and `epoch_second`), `ip`
+(IPv4 and IPv6), `geo_point` (every OpenSearch input form), and `object`, flattened to dotted paths. `text` fields may have sub-fields, such as a `keyword` under `request.raw`.
 
 ## Queries
 
 - **Structured:** `match_all`, `term`, `terms`, `range` (`gt`, `gte`, `lt`, `lte`, date math such as `now-7d`,
-  `format`), `exists`, `ids` and `bool` (`must`, `should`, `must_not`, `filter`).
+  `format`), `exists`, `ids` and `bool` (`must`, `should`, `must_not`, `filter`). CIDR blocks in `term` on `ip` fields.
+- **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` fields.
 - **Full text:** `match`, `match_phrase`, `multi_match`, `prefix` and `wildcard`, BM25-scored as OpenSearch scores
   them, with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers.
 - **Query string:** `query_string` and the `q` URL parameter, in Lucene's syntax: `field:value`, `"phrases"~2`,
@@ -85,7 +93,8 @@ formats `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `
 ## Aggregations
 
 Bucket: `terms`, `histogram`, `date_histogram` (with `fixed_interval`, `calendar_interval` or the older
-`interval`), `range`, `filters`. Metric: `avg`, `min`, `max`, `sum`, `stats`, `extended_stats`, `value_count`,
+`interval`), `range`, `date_range`, `filters`, `composite` (`terms`, `histogram` and `date_histogram` sources, paged
+with `after`). Metric: `avg`, `min`, `max`, `sum`, `stats`, `extended_stats`, `value_count`,
 `percentiles`, `cardinality` (with `precision_threshold`), `top_hits`. Pipeline: `derivative` (with `unit`),
 `cumulative_sum`, `moving_avg` (`simple`, `linear` and `ewma` models), `moving_fn` and `bucket_script`. Buckets can
 hold sub-aggregations.
@@ -146,13 +155,11 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 ## Not supported yet
 
 Refused with a 400: regular expressions and fuzzy terms in `query_string`, `fuzziness`, custom and language analyzers, `multi_match` types `cross_fields`,
-`phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix` and `wildcard`, suggesters, scroll and
-point in time, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
-`_update_by_query` too), PPL, remote reindex, ingest pipelines, component
-templates, data streams, snapshot repositories other than `fs`, the snapshot `_status`, `_clone`, `_verify` and
-`_cleanup` APIs, and the `ip` and `geo_point` types. See the [roadmap](../../project/roadmap/).
+`phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix` and `wildcard`, suggesters, `slice`, scroll and point
+in time in a cluster, `level=shards` in health, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
+`_update_by_query` too), PPL, remote reindex, ingest pipelines, data streams, snapshot repositories other than `fs`, the snapshot `_status`, `_clone`, `_verify` and
+`_cleanup` APIs, the tasks API, `_analyze`, and the `geo_shape` type and other geo queries and aggregations. See the [roadmap](../../project/roadmap/).
 
-OpenSearch's security plugin is not implemented either: there are no users, roles, role mappings, action groups,
-tenants, API keys, document- or field-level security, field masking or audit logs, and the
-`/_plugins/_security/…` APIs answer as unknown routes. Edgewit has one shared token, which grants everything; see
-[Authentication](../../guides/authentication/).
+OpenSearch's security plugin is implemented for internal users, roles, role mappings and action groups (see
+[Users and roles](../../guides/users-and-roles/)); tenants, API keys, document- or field-level security, field masking
+and audit logs are not.

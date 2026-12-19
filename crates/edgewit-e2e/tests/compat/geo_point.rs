@@ -1,0 +1,192 @@
+//! `geo_point` fields with `geo_bounding_box` and `geo_distance`.
+//! <https://docs.opensearch.org/3.10/field-types/supported-field-types/geo-point/>
+
+use reqwest::StatusCode;
+use rstest::rstest;
+use serde_json::{Value, json};
+
+use crate::{
+    call::{call, ok, refused},
+    index::{delete_index_quietly, put_index, unique_name},
+};
+
+/// Five Nordic cities, each point written in another of OpenSearch's forms.
+async fn cities() -> String {
+    let name = unique_name("geo");
+    let body = json!({"mappings": {"properties": {"loc": {"type": "geo_point"}}}});
+    assert_eq!(put_index(&name, Some(&body)).await.status(), StatusCode::OK);
+    let bulk = [
+        r#"{"index":{"_id":"hel"}}"#,
+        r#"{"loc":{"lat":60.1699,"lon":24.9384}}"#,
+        r#"{"index":{"_id":"tku"}}"#,
+        r#"{"loc":"60.4518,22.2666"}"#,
+        r#"{"index":{"_id":"sto"}}"#,
+        r#"{"loc":[18.0686,59.3293]}"#,
+        r#"{"index":{"_id":"osl"}}"#,
+        r#"{"loc":"POINT (10.7522 59.9139)"}"#,
+        r#"{"index":{"_id":"gh"}}"#,
+        r#"{"loc":"u6sce"}"#,
+        "",
+    ]
+    .join("\n");
+    let answer = ok("POST", &format!("/{name}/_bulk?refresh=true"), Some(&bulk)).await;
+    assert_eq!(answer["errors"], false, "{answer}");
+    name
+}
+
+fn ids(answer: &Value) -> Vec<&str> {
+    let mut ids: Vec<&str> = answer["hits"]["hits"]
+        .as_array()
+        .expect("hits")
+        .iter()
+        .map(|hit| hit["_id"].as_str().unwrap())
+        .collect();
+    ids.sort_unstable();
+    ids
+}
+
+#[rstest]
+#[case::corners(json!({"geo_bounding_box": {"loc": {
+    "top_left": {"lat": 61, "lon": 20}, "bottom_right": {"lat": 60, "lon": 26},
+}}}), &["hel", "tku"])]
+#[case::sides(json!({"geo_bounding_box": {"loc": {"top": 61, "left": 20, "bottom": 60, "right": 26}}}), &["hel", "tku"])]
+#[case::distance(json!({"geo_distance": {"distance": "200km", "loc": {"lat": 60.17, "lon": 24.94}}}), &["hel", "tku"])]
+#[case::distance_text_point(json!({"geo_distance": {"distance": "200km", "loc": "60.17,24.94"}}), &["hel", "tku"])]
+#[case::wide_filter(
+    json!({"bool": {"filter": {"geo_distance": {"distance": "1000km", "loc": [24.94, 60.17]}}}}),
+    &["gh", "hel", "osl", "sto", "tku"]
+)]
+#[case::exists(json!({"exists": {"field": "loc"}}), &["gh", "hel", "osl", "sto", "tku"])]
+#[tokio::test]
+async fn a_geo_query_finds_the_points_inside(#[case] query: Value, #[case] expected: &[&str]) {
+    let name = cities().await;
+
+    let answer = ok(
+        "POST",
+        &format!("/{name}/_search"),
+        Some(&json!({"query": query, "_source": false}).to_string()),
+    )
+    .await;
+
+    delete_index_quietly(&name).await;
+    assert_eq!(ids(&answer), expected, "{answer}");
+}
+
+#[tokio::test]
+async fn points_show_as_geojson_count_and_have_caps() {
+    let name = cities().await;
+
+    let shown = ok(
+        "POST",
+        &format!("/{name}/_search"),
+        Some(r#"{"_source":false,"fields":["loc"],"query":{"ids":{"values":["sto"]}}}"#),
+    )
+    .await;
+    let counted = ok(
+        "POST",
+        &format!("/{name}/_search"),
+        Some(r#"{"size":0,"aggs":{"a":{"value_count":{"field":"loc"}}}}"#),
+    )
+    .await;
+    let caps = ok("GET", &format!("/{name}/_field_caps?fields=loc"), None).await;
+
+    delete_index_quietly(&name).await;
+    assert_eq!(
+        shown["hits"]["hits"][0]["fields"]["loc"],
+        json!([{"coordinates": [18.0686, 59.3293], "type": "Point"}])
+    );
+    assert_eq!(counted["aggregations"]["a"]["value"], 5, "{counted}");
+    assert_eq!(
+        caps["fields"]["loc"],
+        json!({"geo_point": {"type": "geo_point", "searchable": true, "aggregatable": true}})
+    );
+}
+
+#[rstest]
+#[case::term(
+    r#"{"query":{"term":{"loc":"60,24"}}}"#,
+    "Geometry fields do not support exact searching, use dedicated geometry queries instead: [loc]"
+)]
+#[case::range(
+    r#"{"query":{"range":{"loc":{"gte":1}}}}"#,
+    "failed to create query: Field [loc] of type [geo_point] does not support range queries"
+)]
+#[case::sort(
+    r#"{"sort":["loc"]}"#,
+    "can't sort on geo_point field without using specific sorting feature, like geo_distance"
+)]
+#[case::terms_agg(
+    r#"{"size":0,"aggs":{"a":{"terms":{"field":"loc"}}}}"#,
+    "Field [loc] of type [geo_point] is not supported for aggregation [terms]"
+)]
+#[tokio::test]
+async fn a_search_refuses_what_opensearch_refuses(#[case] body: &str, #[case] cause: &str) {
+    let name = cities().await;
+
+    let (status, answer) = call("POST", &format!("/{name}/_search"), Some(body)).await;
+
+    delete_index_quietly(&name).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    assert_eq!(
+        answer["error"]["type"], "search_phase_execution_exception",
+        "{answer}"
+    );
+    assert_eq!(
+        answer["error"]["root_cause"][0]["reason"], cause,
+        "{answer}"
+    );
+}
+
+#[tokio::test]
+async fn an_unknown_parameter_is_refused() {
+    let name = cities().await;
+
+    let (status, answer) = call(
+        "POST",
+        &format!("/{name}/_search"),
+        Some(r#"{"query":{"geo_distance":{"distance":"200km","loc":{"lat":60.17,"lon":24.94},"foo":1}}}"#),
+    )
+    .await;
+
+    delete_index_quietly(&name).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    assert_eq!(
+        answer["error"]["reason"], "failed to parse [geo_distance] query. unexpected field [foo]",
+        "{answer}"
+    );
+}
+
+#[rstest]
+#[case::geohash(
+    r#"{"loc":"nope"}"#,
+    "parse_exception",
+    "unsupported symbol [o] in geohash [nope]"
+)]
+#[case::latitude(
+    r#"{"loc":{"lat":95,"lon":0}}"#,
+    "mapper_parsing_exception",
+    "failed to parse field [loc] of type [geo_point]"
+)]
+#[tokio::test]
+async fn a_bad_point_is_refused(#[case] document: &str, #[case] root: &str, #[case] reason: &str) {
+    let name = cities().await;
+
+    let (status, answer) = call("PUT", &format!("/{name}/_doc/bad"), Some(document)).await;
+    let top = refused("PUT", &format!("/{name}/_doc/bad"), Some(document)).await;
+
+    delete_index_quietly(&name).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    assert_eq!(answer["error"]["root_cause"][0]["type"], root, "{answer}");
+    assert_eq!(
+        answer["error"]["root_cause"][0]["reason"], reason,
+        "{answer}"
+    );
+    assert_eq!(
+        top,
+        (
+            400,
+            "mapper_parsing_exception".to_owned(),
+            "failed to parse field [loc] of type [geo_point]".to_owned()
+        )
+    );
+}

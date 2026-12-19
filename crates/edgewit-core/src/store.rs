@@ -461,6 +461,7 @@ impl std::fmt::Debug for Store {
 }
 
 mod export;
+mod merge;
 mod order;
 #[cfg(test)]
 mod tests;

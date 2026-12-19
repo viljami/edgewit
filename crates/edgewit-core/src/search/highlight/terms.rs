@@ -116,7 +116,11 @@ fn collect(query: &Query, out: &mut Vec<Matcher>) {
             }
         }
         Query::ConstantScore { filter, .. } => collect(filter, out),
-        Query::MatchAll { .. } | Query::Range(_) | Query::Exists { .. } | Query::Ids { .. } => {}
+        Query::MatchAll { .. }
+        | Query::Range(_)
+        | Query::Exists { .. }
+        | Query::Ids { .. }
+        | Query::Geo { .. } => {}
     }
 }
 

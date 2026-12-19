@@ -33,17 +33,17 @@ async fn create_keeps_dynamic_on_object_field() {
 }
 
 #[rstest]
-#[case::ip(
-    r#"{"mappings":{"properties":{"addr":{"type":"ip"}}}}"#,
-    "type [ip] on field [addr] is not supported by Edgewit"
+#[case::binary(
+    r#"{"mappings":{"properties":{"addr":{"type":"binary"}}}}"#,
+    "type [binary] on field [addr] is not supported by Edgewit"
 )]
 #[case::geo_shape(
     r#"{"mappings":{"properties":{"addr":{"type":"geo_shape"}}}}"#,
     "type [geo_shape] on field [addr] is not supported by Edgewit"
 )]
-#[case::geo_point(
-    r#"{"mappings":{"properties":{"addr":{"type":"geo_point"}}}}"#,
-    "type [geo_point] on field [addr] is not supported by Edgewit"
+#[case::wildcard(
+    r#"{"mappings":{"properties":{"addr":{"type":"wildcard"}}}}"#,
+    "type [wildcard] on field [addr] is not supported by Edgewit"
 )]
 #[case::opensearch_only_analyzer(
     r#"{"mappings":{"properties":{"t":{"type":"text","analyzer":"english"}}}}"#,
@@ -118,8 +118,8 @@ async fn put_mapping_rejects_unsupported_mapping() {
             "Edgewit supports [dynamic] [strict], [false] or [true], got [runtime]",
         ),
         (
-            json!({"properties": {"m": {"type": "ip"}}}),
-            "type [ip] on field [m] is not supported by Edgewit",
+            json!({"properties": {"m": {"type": "binary"}}}),
+            "type [binary] on field [m] is not supported by Edgewit",
         ),
         (
             json!({"properties": {"q": {"type": "keyword", "copy_to": "z"}}}),

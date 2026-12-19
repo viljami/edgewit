@@ -84,9 +84,14 @@ fn one(agg: &Agg, plan: &Plan, state: State) -> Result<Value, IndexError> {
         (AggKind::Cardinality { .. }, State::Cardinality(distinct)) => {
             json!({"value": distinct.count()})
         }
-        (AggKind::Range { ranges, keyed }, State::Ranges(buckets)) => {
-            range(agg, plan, ranges, buckets, *keyed)?
-        }
+        (
+            AggKind::Range {
+                ranges,
+                keyed,
+                dates,
+            },
+            State::Ranges(buckets),
+        ) => range(agg, plan, ranges, buckets, *keyed, dates.as_ref())?,
         (_, State::Buckets(buckets)) => bucketed(agg, plan, buckets.into_sorted())?,
         _ => Value::Null,
     })
@@ -257,7 +262,11 @@ fn terms(
             Key::Text(_) => None,
             _ => plan.typed.text(as_f64(&key)),
         };
-        (key_value(&key), text, bucket)
+        let shown = plan
+            .typed
+            .key_value(&key)
+            .unwrap_or_else(|| key_value(&key));
+        (shown, text, bucket)
     });
     let Value::Object(mut out) = listed(agg, plan, entries, false)? else {
         return Ok(Value::Null);
@@ -359,7 +368,12 @@ fn range(
     specs: &[super::request::RangeSpec],
     buckets: Vec<Bucket>,
     keyed: bool,
+    zone: Option<&super::zone::Zone>,
 ) -> Result<Value, IndexError> {
+    let shown = |x: f64| match zone {
+        Some(zone) => plan.typed.text_in(x, zone),
+        None => plan.typed.text(x),
+    };
     let mut entries: Vec<RangeEntry> = plan
         .ranges
         .iter()
@@ -376,7 +390,7 @@ fn range(
     let mut list = Vec::new();
     let mut by_key = Map::new();
     for (from, to, key, bucket) in entries {
-        let text = |x: Option<f64>| x.map(|x| plan.typed.text(x).unwrap_or_else(|| java_double(x)));
+        let text = |x: Option<f64>| x.map(|x| shown(x).unwrap_or_else(|| java_double(x)));
         let key = key.unwrap_or_else(|| {
             format!(
                 "{}-{}",
@@ -391,7 +405,7 @@ fn range(
         for (name, x) in [("from", from), ("to", to)] {
             if let Some(x) = x {
                 out.insert(name.into(), number(x));
-                if let Some(text) = plan.typed.text(x) {
+                if let Some(text) = shown(x) {
                     out.insert(format!("{name}_as_string"), text.into());
                 }
             }

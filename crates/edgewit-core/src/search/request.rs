@@ -171,7 +171,7 @@ pub fn search(
             "aggs" | "aggregations" => {
                 let parsed = aggs::parse(field)?;
                 aggs::pipeline::check_parents(&parsed, None)?;
-                request.aggs = Some(parsed);
+                request.aggs = Some(aggs::composite::expand(parsed));
             }
             "collapse" => request.collapse = Some(super::collapse::parse(field)?),
             "version" => request.hit_meta.version = matches!(field.value.kind, Kind::Bool(true)),

@@ -289,3 +289,5 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0030](adr/0030-sidecar-ingestion.md) Sidecar ingestion: a `_bulk` contract and sidecars for NATS JetStream and Apache Iggy
 - [0032](adr/0032-security.md) Users, roles and permissions as OpenSearch's security plugin has them
 - [0033](adr/0033-hardening-after-the-audit.md) Hardening after the 2.8.1 security audit
+- [0034](adr/0034-scroll-and-point-in-time.md) Scroll and point in time
+- [0035](adr/0035-opensearch-gaps-after-2-10.md) The OpenSearch gaps closed after 2.10

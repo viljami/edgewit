@@ -21,6 +21,10 @@ pub enum Typed {
     /// Not mapped (or an object): no values.
     Unmapped,
     Keyword,
+    /// A `geo_point`: only counted ([`crate::geo`]).
+    GeoPoint,
+    /// An `ip` field: keys are indexed texts that sort as the addresses do, and show as addresses ([`crate::ip`]).
+    Ip,
     /// `long`, `integer`, `short` and `byte`.
     Integer,
     Double,
@@ -37,6 +41,8 @@ impl Typed {
     pub fn of(field: Option<&FieldType>, format: Option<&str>) -> Self {
         match field {
             Some(FieldType::Keyword) => Self::Keyword,
+            Some(FieldType::Ip) => Self::Ip,
+            Some(FieldType::GeoPoint) => Self::GeoPoint,
             Some(FieldType::Long | FieldType::Integer | FieldType::Short | FieldType::Byte) => {
                 Self::Integer
             }
@@ -58,7 +64,9 @@ impl Typed {
         out.clear();
         match self {
             Self::Unmapped => {}
-            Self::Keyword => out.extend(columns.texts(doc).into_iter().map(Val::Text)),
+            Self::Keyword | Self::Ip | Self::GeoPoint => {
+                out.extend(columns.texts(doc).into_iter().map(Val::Text));
+            }
             Self::Bool => out.extend(columns.bools(doc).map(|b| Val::Int(i64::from(b)))),
             Self::Integer | Self::Date(_) => out.extend(columns.numbers(doc).map(|n| match n {
                 Num::Int(n) => Val::Int(n),
@@ -79,7 +87,8 @@ impl Typed {
             _ => return None,
         };
         match self {
-            Self::Unmapped | Self::Keyword => Some(Val::Text(text)),
+            Self::Unmapped | Self::Keyword | Self::GeoPoint => Some(Val::Text(text)),
+            Self::Ip => crate::ip::encode(&text).map(Val::Text),
             Self::Bool => match text.as_str() {
                 "true" => Some(Val::Int(1)),
                 "false" => Some(Val::Int(0)),
@@ -104,6 +113,15 @@ impl Typed {
                 ))
             }
             _ => self.text(value),
+        }
+    }
+
+    /// A bucket key as JSON: an address for an `ip` field, else the key itself.
+    #[must_use]
+    pub fn key_value(&self, key: &Key) -> Option<Value> {
+        match (self, key) {
+            (Self::Ip, Key::Text(text)) => crate::ip::decode(text).map(Value::String),
+            _ => None,
         }
     }
 

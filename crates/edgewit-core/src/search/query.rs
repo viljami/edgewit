@@ -44,6 +44,12 @@ pub enum Query {
     QueryString(super::query_string::QueryString),
     /// `match_phrase_prefix`.
     PhrasePrefix(super::phrase_prefix::PhrasePrefix),
+    /// `geo_bounding_box` and `geo_distance` on a `geo_point` field.
+    Geo {
+        field: String,
+        shape: crate::geo::Shape,
+        boost: f32,
+    },
     /// `constant_score`: `filter`, every match scored `boost`.
     ConstantScore {
         filter: Box<Query>,
@@ -120,6 +126,8 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
         "match_phrase_prefix" => super::phrase_prefix::parse(body),
         "nested" => super::nested::parse(body),
         "constant_score" => super::constant_score::parse(body),
+        "geo_bounding_box" => super::geo_query::bounding_box(body),
+        "geo_distance" => super::geo_query::distance(body),
         name => Err(IndexError::parsing(
             format!("unknown query [{name}]"),
             body.pos,

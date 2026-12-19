@@ -47,6 +47,10 @@ order of the later items.
   image pinned by digest. `search.max_buckets` set through `_cluster/settings` now takes effect.
 - **A test-strength audit:** partial matches on error texts that clients see now assert the whole text, and two
   redacted snapshots that hid wording different from OpenSearch's were fixed and pinned against OpenSearch.
+- **More of OpenSearch (2.11):** scroll and point in time, close and open, `_flush`, `_forcemerge` and
+  `_cache/clear`, component templates, nine more `_cat` endpoints, `_cluster/state`, per-index health, the `ip` and
+  `geo_point` types (with CIDR terms, `geo_bounding_box` and `geo_distance`), and the `composite` and `date_range`
+  aggregations.
 
 ## Next
 
@@ -67,9 +71,8 @@ These are designed or sketched, and wait for users who need them:
   which you need.
 - **A change feed** (`_changes` from a `_seq_no`), so other systems can follow an index.
 - **WebAssembly transforms** in the sidecar, for custom per-message code without rebuilding anything.
-- **More of OpenSearch:** dynamic templates and `numeric_detection`, regular expressions and fuzzy terms in `query_string`, component templates, incremental snapshots and other repository types, a
-  metrics endpoint, the `ip` and `geo_point` types, and `nested` fields as separate documents (today a `nested`
+- **More of OpenSearch:** dynamic templates and `numeric_detection`, regular expressions and fuzzy terms in `query_string`, incremental snapshots and other repository types, a
+  metrics endpoint, ingest pipelines, the tasks API, `_analyze`, SQL and PPL, and `nested` fields as separate documents (today a `nested`
   field is stored as an object).
-- **Users and access control,** as in OpenSearch's security plugin: users, roles mapped to index and cluster
-  permissions, and read-only access, in place of the one shared token. Document- and field-level security and
-  tenants would come after that, if anyone needs them.
+- **Document- and field-level security and tenants,** on top of the users and roles Edgewit already has, if anyone
+  needs them.

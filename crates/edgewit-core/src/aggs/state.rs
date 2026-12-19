@@ -105,7 +105,8 @@ impl State {
             AggKind::Cardinality { precision } => Self::Cardinality(Distinct::new(*precision)),
             // `top_hits` and `filters` never reach the engine (`top_hits::strip`).
             AggKind::TopHits(_) | AggKind::Filters(_) => Self::Cardinality(Distinct::new(0)),
-            AggKind::Pipeline(_) => Self::Empty,
+            // A composite collects through the chain beside it (`composite::expand`).
+            AggKind::Pipeline(_) | AggKind::Composite(_) => Self::Empty,
             AggKind::Terms { .. } | AggKind::Histogram { .. } | AggKind::DateHistogram { .. } => {
                 Self::Buckets(Keyed::default())
             }
