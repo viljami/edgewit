@@ -312,7 +312,13 @@ fn collect_target(
     let aggregating = aggs::Aggregating::new(aggs, &plans);
     let mut collected = if plan.keep == 0 {
         // No hits to keep: the matches the aggregations collect anyway are the count.
-        let total = searcher.search(&*query, &aggregating).map_err(io)?;
+        let every = matches!(*effective, Query::MatchAll { .. });
+        let total = if every {
+            searcher.search(&*query, &aggregating.clone().every())
+        } else {
+            searcher.search(&*query, &aggregating)
+        }
+        .map_err(io)?;
         Collected {
             total,
             ..Collected::default()

@@ -1,5 +1,7 @@
 //! The lowest and highest value of every 1024 documents of a segment's whole-number column, and whether one of them
-//! lacks a value: enough to skip a block that cannot hold a wanted value, or to put a whole block in one bucket.
+//! lacks a value: enough to skip a block that cannot hold a wanted value. Aggregations use spans of [`FINE`]
+//! documents, to put a whole span in one bucket: documents written by concurrent `_bulk` requests alternate every
+//! batch, so a longer span often reaches into another time.
 //!
 //! Computed the first time a segment's column asks, then kept: a segment never changes once written.
 
@@ -18,6 +20,9 @@ use tantivy::{
 /// Documents per block.
 pub const BLOCK: DocId = 1024;
 
+/// Documents per span of [`fine`].
+pub const FINE: DocId = 128;
+
 /// The cached tables past which the cache starts over.
 const MAX_CACHED: usize = 1024;
 
@@ -30,11 +35,22 @@ pub struct Span {
     pub missing: bool,
 }
 
-/// The spans of `column`, the column of `path` in the segment `reader`, cached.
+/// The spans of `column`, the column of `path` in the segment `reader`, one per [`BLOCK`] documents, cached.
+#[must_use]
 pub fn spans(reader: &SegmentReader, path: &str, column: &Column<i64>) -> Arc<Vec<Span>> {
-    type Cache = BTreeMap<(SegmentId, String), Arc<Vec<Span>>>;
+    cached(reader, path, column, BLOCK)
+}
+
+/// The spans of `column`, the column of `path` in the segment `reader`, one per [`FINE`] documents, cached.
+#[must_use]
+pub fn fine(reader: &SegmentReader, path: &str, column: &Column<i64>) -> Arc<Vec<Span>> {
+    cached(reader, path, column, FINE)
+}
+
+fn cached(reader: &SegmentReader, path: &str, column: &Column<i64>, size: DocId) -> Arc<Vec<Span>> {
+    type Cache = BTreeMap<(SegmentId, String, DocId), Arc<Vec<Span>>>;
     static CACHE: Mutex<Cache> = Mutex::new(BTreeMap::new());
-    let key = (reader.segment_id(), path.to_owned());
+    let key = (reader.segment_id(), path.to_owned(), size);
     if let Some(found) = CACHE
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -42,7 +58,7 @@ pub fn spans(reader: &SegmentReader, path: &str, column: &Column<i64>) -> Arc<Ve
     {
         return Arc::clone(found);
     }
-    let built = Arc::new(measure(column, reader.max_doc()));
+    let built = Arc::new(measure_by(column, reader.max_doc(), size));
     let mut cache = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
     if cache.len() >= MAX_CACHED {
         cache.clear();
@@ -54,12 +70,18 @@ pub fn spans(reader: &SegmentReader, path: &str, column: &Column<i64>) -> Arc<Ve
 /// The span of every block of `max_doc` documents in `column`.
 #[must_use]
 pub fn measure(column: &Column<i64>, max_doc: DocId) -> Vec<Span> {
+    measure_by(column, max_doc, BLOCK)
+}
+
+/// The span of every `size` documents of `max_doc` in `column`.
+#[must_use]
+pub fn measure_by(column: &Column<i64>, max_doc: DocId, size: DocId) -> Vec<Span> {
     let full = column.get_cardinality() == Cardinality::Full && column.num_docs() >= max_doc;
-    let mut buffer = vec![0_i64; BLOCK as usize];
+    let mut buffer = vec![0_i64; size as usize];
     (0..max_doc)
-        .step_by(BLOCK as usize)
+        .step_by(size as usize)
         .map(|start| {
-            let end = start.saturating_add(BLOCK).min(max_doc);
+            let end = start.saturating_add(size).min(max_doc);
             if full {
                 let values = &mut buffer[..(end - start) as usize];
                 column.values.get_range(u64::from(start), values);
