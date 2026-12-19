@@ -11,11 +11,21 @@ impl Container {
     pub fn start(image: &str) -> Result<Self, Box<dyn Error>> {
         let volume = docker(&["volume", "create"])?;
         let mount = format!("{volume}:/data");
-        let id = docker(&["run", "-d", "-v", &mount, "-p", "127.0.0.1::9200", image]).inspect_err(
-            |_| {
-                let _ = docker(&["volume", "rm", "-f", &volume]);
-            },
-        )?;
+        // Security off, as in the comparison's compose file: the benchmark measures search, not login checks.
+        let args = [
+            "run",
+            "-d",
+            "-e",
+            "DISABLE_SECURITY_PLUGIN=true",
+            "-v",
+            &mount,
+            "-p",
+            "127.0.0.1::9200",
+            image,
+        ];
+        let id = docker(&args).inspect_err(|_| {
+            let _ = docker(&["volume", "rm", "-f", &volume]);
+        })?;
         Ok(Self { id, volume })
     }
 
