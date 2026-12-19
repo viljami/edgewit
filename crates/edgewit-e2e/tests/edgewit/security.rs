@@ -1,5 +1,5 @@
 //! Users and roles on the released image (ADR 0032): the initial admin, a user it adds through the security REST API,
-//! that user's limits, the open health checks and the startup refusal without any user.
+//! that user's limits, the one open health check, the startup refusal without any user and the removed token.
 //!
 //! Each test starts its own container from `EDGEWIT_IMAGE`. Every password is obviously fake.
 
@@ -8,24 +8,15 @@ use serde_json::{Value, json};
 
 use crate::container::Container;
 
-const ENABLED_ENV: &str = "EDGEWIT_SECURITY__ENABLED=true";
 const ADMIN_PASSWORD: &str = "changeme-Correct-Horse-7";
 const USER_PASSWORD: &str = "changeme-Battery-Staple-9";
 
-/// A container with security on and the initial admin, set by OpenSearch's own variables, and its base URL once
-/// `GET /` answers.
+/// A container with the image's default security and the initial admin from OpenSearch's own variable, and its base
+/// URL once `GET /` answers (401: it needs credentials, as in OpenSearch).
 async fn start() -> (Container, String) {
     let admin_env = format!("OPENSEARCH_INITIAL_ADMIN_PASSWORD={ADMIN_PASSWORD}");
-    let args = [
-        "-e",
-        "plugins.security.disabled=false",
-        "-e",
-        &admin_env,
-        "-p",
-        "127.0.0.1::9200",
-    ];
-    let container = Container::start(&args, &[]).await;
-    assert_eq!(container.wait_for_root(9200).await, 200);
+    let container = Container::secured(&["-e", &admin_env, "-p", "127.0.0.1::9200"], &[]).await;
+    assert_eq!(container.wait_for_root(9200).await, 401);
     let base = format!("http://127.0.0.1:{}", container.host_port(9200).await);
     (container, base)
 }
@@ -101,22 +92,26 @@ async fn wrong_credentials_get_a_challenge_and_a_log_line() {
 }
 
 #[tokio::test]
-async fn health_checks_stay_open() {
+async fn only_the_security_health_check_answers_without_credentials() {
     let (_container, base) = start().await;
+    let get = |path: &str| Client::new().get(format!("{base}{path}")).send();
 
-    for path in ["/", "/_cluster/health", "/_plugins/_security/health"] {
-        let response = Client::new()
-            .get(format!("{base}{path}"))
-            .send()
-            .await
-            .expect("request");
-        assert_eq!(response.status(), StatusCode::OK, "{path}");
+    for path in ["/", "/_cluster/health"] {
+        let response = get(path).await.expect("request");
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{path}");
+        assert_eq!(
+            response.headers()[header::WWW_AUTHENTICATE],
+            r#"Basic realm="OpenSearch Security""#,
+            "{path}"
+        );
     }
+    let health = get("/_plugins/_security/health").await.expect("request");
+    assert_eq!(health.status(), StatusCode::OK);
 }
 
 #[tokio::test]
-async fn security_without_any_user_stops_at_startup() {
-    let container = Container::start(&["-e", ENABLED_ENV], &[]).await;
+async fn the_default_image_without_any_user_stops_at_startup() {
+    let container = Container::secured(&[], &[]).await;
 
     let code = container.docker("wait", &[]).await;
 
@@ -126,4 +121,21 @@ async fn security_without_any_user_stops_at_startup() {
         logs.contains("there is no internal user: add internal_users.yml to security.config_dir, or set OPENSEARCH_INITIAL_ADMIN_PASSWORD for the first start"),
         "{logs}"
     );
+}
+
+/// The 2.x token is gone in 3.0; a container that still sets it stops and says what replaced it, without echoing it.
+#[tokio::test]
+async fn the_removed_token_stops_at_startup() {
+    let container = Container::start(&["-e", "EDGEWIT_AUTH_TOKEN=test-token"], &[]).await;
+
+    let code = container.docker("wait", &[]).await;
+
+    assert_eq!(code.trim(), "1");
+    let logs = container.logs().await;
+    assert!(
+        logs.contains("EDGEWIT_AUTH_TOKEN is no longer supported"),
+        "{logs}"
+    );
+    assert!(logs.contains("Upgrading to 3.0"), "{logs}");
+    assert!(!logs.contains("test-token"), "{logs}");
 }

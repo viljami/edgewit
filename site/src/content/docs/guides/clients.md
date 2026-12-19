@@ -10,8 +10,8 @@ Anything that talks to OpenSearch over its REST API can talk to Edgewit, as long
 
 - **No TLS.** Use `http://`, or put a TLS proxy in front. Turn certificate verification off only for a proxy with a
   self-signed certificate, never as a habit.
-- **Credentials.** With [auth](../authentication/) on, use Basic with the user name `edgewit` (or your
-  `auth.basic_username`) and the token as the password.
+- **Credentials.** Security is on by default, as in OpenSearch: use Basic with an internal user's name and password
+  (see [Authentication](../authentication/)).
 - **Create indices first.** Edgewit never creates an index on write; a write to a missing index is a `404`
   `index_not_found_exception`, as OpenSearch answers with `action.auto_create_index: false`. Create the index, or use
   an [index definition file](../index-definitions/).

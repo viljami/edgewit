@@ -10,7 +10,7 @@ use crate::{
 
 /// The AC13 index: a keyword, a date and an object with a long.
 fn existing() -> Mappings {
-    Mappings::parse(&json!({"properties": {
+    Mappings::parse(&json!({"dynamic": "strict", "properties": {
         "lvl": {"type": "keyword"},
         "ts": {"type": "date"},
         "o": {"properties": {"x": {"type": "long"}}}
@@ -59,6 +59,18 @@ fn identical_fields_change_nothing(#[case] update: Value) {
 #[case::absent_keeps_it(json!({"properties": {}}), Dynamic::Strict)]
 fn dynamic_changes_only_when_given(#[case] update: Value, #[case] expected: Dynamic) {
     assert_eq!(merged(&update).unwrap().dynamic, expected);
+}
+
+/// An index created without `dynamic` shows it once a mapping update gives it, as OpenSearch does.
+#[rstest]
+#[case::given(json!({"dynamic": true}), json!({"dynamic": "true"}))]
+#[case::absent(json!({"properties": {}}), json!({}))]
+fn a_given_dynamic_is_shown_from_then_on(#[case] update: Value, #[case] shown: Value) {
+    let mut mappings = Mappings::parse(&json!({})).unwrap();
+    mappings
+        .merge(&MappingUpdate::parse(&update).unwrap())
+        .unwrap();
+    assert_eq!(mappings.render(), shown);
 }
 
 #[rstest]

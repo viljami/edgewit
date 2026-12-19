@@ -37,14 +37,13 @@ async fn main() -> ExitCode {
         }
     };
     edgewit::logging::init(config.log.level);
-    let (guard, tls) =
-        match load_guard(&config).and_then(|guard| Ok((guard, tls_and_warnings(&config)?))) {
-            Ok(loaded) => loaded,
-            Err(err) => {
-                eprintln!("edgewit: {err}");
-                return ExitCode::FAILURE;
-            }
-        };
+    let tls = match tls_and_warnings(&config) {
+        Ok(tls) => tls,
+        Err(err) => {
+            eprintln!("edgewit: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
     // Before bind, so a server that cannot persist metadata never accepts a request (ADR 0005).
     let catalog = match Catalog::open(&config.data_dir) {
         Ok(catalog) => Arc::new(catalog),
@@ -70,7 +69,7 @@ async fn main() -> ExitCode {
     let engine = Arc::new(Engine::new(catalog, &config.data_dir, writer_memory));
     let clustered = config.discovery.is_cluster();
     let api = if clustered {
-        match cluster_api(&config, &engine, &node, guard.as_ref()).await {
+        match cluster_api(&config, &engine, &node).await {
             Ok(api) => api,
             Err(err) => {
                 eprintln!("edgewit: {err}");
@@ -80,7 +79,7 @@ async fn main() -> ExitCode {
     } else {
         edgewit::app_with(Arc::clone(&engine), node)
     };
-    let app = match protect(api, &config, &engine, guard) {
+    let app = match protect(api, &config, &engine) {
         Ok(app) => app,
         Err(err) => {
             eprintln!("edgewit: {err}");
@@ -117,19 +116,6 @@ async fn main() -> ExitCode {
     }
 }
 
-/// The token guard when `auth.enabled` is on, after warning about a short token.
-fn load_guard(config: &edgewit::config::Config) -> Result<Option<edgewit::auth::Guard>, String> {
-    let env_token = std::env::var(edgewit::auth::TOKEN_ENV).ok();
-    let guard = edgewit::auth::Guard::load(&config.auth, env_token)?;
-    if let Some(warning) = guard
-        .as_ref()
-        .and_then(edgewit::auth::Guard::weak_token_warning)
-    {
-        tracing::warn!("{warning}");
-    }
-    Ok(guard)
-}
-
 /// Allows `path.repo` and starts recovery and the schedulers. In a cluster the manager runs rollups and ISM
 /// ([`edgewit::cluster::jobs`]).
 fn spawn_background(engine: &Arc<Engine>, config: &edgewit::config::Config, clustered: bool) {
@@ -149,44 +135,32 @@ fn spawn_background(engine: &Arc<Engine>, config: &edgewit::config::Config, clus
     ));
 }
 
-/// Joins the cluster (ADR 0022) and returns the API that coordinates over it. The transport takes the same token
-/// as the HTTP API.
+/// Joins the cluster (ADR 0022) and returns the API that coordinates over it.
 async fn cluster_api(
     config: &edgewit::config::Config,
     engine: &Arc<Engine>,
     node: &Arc<edgewit::node::Node>,
-    guard: Option<&edgewit::auth::Guard>,
 ) -> Result<axum::Router, String> {
-    let transport_guard =
-        edgewit::auth::Guard::load(&config.auth, std::env::var(edgewit::auth::TOKEN_ENV).ok())
-            .map_err(|err| err.clone())?;
-    let launched = edgewit::cluster::launch::launch(
-        config,
-        Arc::clone(engine),
-        Arc::clone(node),
-        guard,
-        transport_guard,
-    )
-    .await
-    .map_err(|err| format!("cannot join the cluster: {err}"))?;
+    let launched = edgewit::cluster::launch::launch(config, Arc::clone(engine), Arc::clone(node))
+        .await
+        .map_err(|err| format!("cannot join the cluster: {err}"))?;
     Ok(launched.api)
 }
 
 /// The TLS acceptor, if `tls.*` is set, after logging the warnings for an API other machines can reach without
-/// credentials, or with credentials in cleartext, and for settings that Edgewit 3.0 changes.
+/// credentials, or with credentials in cleartext.
 fn tls_and_warnings(
     config: &edgewit::config::Config,
 ) -> Result<Option<tokio_rustls::TlsAcceptor>, String> {
     let tls = edgewit::tls::from_config(&config.tls)?;
-    let warnings = if config.security.enabled {
-        edgewit::security::cleartext_warning(config.bind, tls.is_some())
-            .into_iter()
-            .collect()
-    } else {
-        edgewit::auth::startup_warnings(&config.auth, config.bind, tls.is_some())
-    };
+    let enabled = config.security.enabled;
+    let warnings = [
+        edgewit::security::warnings::exposure_warning(enabled, config.bind),
+        enabled
+            .then(|| edgewit::security::warnings::cleartext_warning(config.bind, tls.is_some()))
+            .flatten(),
+    ];
     let secret_files = [
-        (config.auth.token_file.as_deref(), "auth.token_file"),
         (config.tls.key_file.as_deref(), "tls.key_file"),
         (
             config.transport.tls.key_file.as_deref(),
@@ -196,33 +170,25 @@ fn tls_and_warnings(
     let exposed = secret_files.into_iter().filter_map(|(path, key)| {
         path.and_then(|path| edgewit::secret_file::exposure_warning(path, key))
     });
-    for warning in warnings
-        .into_iter()
-        .chain(exposed)
-        .chain(config.upgrade_warnings())
-    {
+    for warning in warnings.into_iter().flatten().chain(exposed) {
         tracing::warn!("{warning}");
     }
     Ok(tls)
 }
 
-/// `api` behind users and roles when `security.enabled` is on, else behind the token when `auth.enabled` is on.
+/// `api` behind users and roles when `security.enabled` is on, as it is by default.
 fn protect(
     api: axum::Router,
     config: &edgewit::config::Config,
     engine: &Arc<Engine>,
-    guard: Option<edgewit::auth::Guard>,
 ) -> Result<axum::Router, String> {
-    if config.security.enabled {
-        return Ok(edgewit::security::protect(
-            api,
-            security_layer(config, engine)?,
-        ));
+    if !config.security.enabled {
+        return Ok(api);
     }
-    Ok(match guard {
-        Some(guard) => edgewit::auth::protect(api, guard),
-        None => api,
-    })
+    Ok(edgewit::security::protect(
+        api,
+        security_layer(config, engine)?,
+    ))
 }
 
 /// Loads users, roles and role mappings (ADR 0032) once `data_dir` exists, before the server accepts a request.

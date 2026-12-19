@@ -18,9 +18,9 @@ fn fields(pairs: &[(&str, FieldType)]) -> Properties {
 }
 
 #[test]
-fn empty_is_strict_without_fields() {
+fn empty_is_dynamic_true_without_fields() {
     assert_eq!(parsed(&json!({})), Mappings::default());
-    assert_eq!(Mappings::default().dynamic, Dynamic::Strict);
+    assert_eq!(Mappings::default().dynamic, Dynamic::True);
 }
 
 #[rstest]
@@ -219,9 +219,17 @@ fn date_format_is_kept_unless_default(#[case] format: &str, #[case] stored: Opti
     assert_eq!(mappings.render()["properties"]["t"], shown);
 }
 
+/// OpenSearch shows `dynamic` only when the index was given it.
 #[test]
-fn render_without_fields_shows_dynamic_only() {
-    assert_eq!(Mappings::default().render(), json!({"dynamic": "strict"}));
+fn render_without_fields_or_a_given_dynamic_is_empty() {
+    assert_eq!(parsed(&json!({})).render(), json!({}));
+    assert_eq!(Mappings::default().render(), json!({}));
+}
+
+#[test]
+fn a_catalog_from_before_3_shows_its_dynamic() {
+    let stored: Mappings = serde_json::from_str(r#"{"dynamic":"strict"}"#).unwrap();
+    assert_eq!(stored.render(), json!({"dynamic": "strict"}));
 }
 
 #[test]

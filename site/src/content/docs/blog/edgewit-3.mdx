@@ -1,0 +1,134 @@
+---
+title: 'Edgewit 3.0: OpenSearch''s defaults, secure from the first start'
+description: 'Why Edgewit 3.0 follows 2.0 so soon, what it changes to start the way OpenSearch starts, and everything that landed between the two: clustering, users and roles, scroll and point in time, new field types and aggregations, and a server that beats OpenSearch on 20 of 21 searches.'
+date: 2026-12-19T12:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Edgewit 3.0 starts the way OpenSearch does: security on, an initial admin password, credentials on every endpoint, and dynamic mappings. It also wraps up everything since 2.0, with the benchmark and the security audit to back it.'
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Edgewit 2.0.0 came out on 17 December. Two days later, here is 3.0.0. A major version this soon deserves an
+explanation, so that comes first; then what changes, what arrived since 2.0, and the numbers behind it.
+
+## Why 3.0 now
+
+Edgewit has one rule above the others: **OpenSearch is the source of truth.** If a client, a dashboard or a
+`docker-compose.yml` works against OpenSearch, it should work against Edgewit and mean the same thing.
+
+Authentication broke that rule in the worst direction. OpenSearch's image starts with its security plugin on. It will
+not start without `OPENSEARCH_INITIAL_ADMIN_PASSWORD`, and every request, `GET /` included, needs credentials.
+Edgewit 2.x started open, kept users and roles behind its own switch, and had a token of its own that OpenSearch has
+never had. So a compose file written for a secured OpenSearch started an Edgewit that anyone on the network could read
+and change, without an error or a word in the log.
+
+Changing a default that clients rely on is a breaking change, and semantic versioning says breaking changes get a new
+major version. We would rather make that jump while Edgewit is young than keep a default that quietly downgrades
+security. While we were at it, we matched the one other default that differed, `dynamic` mappings, so there is one
+upgrade to plan for, not two.
+
+Checking it found a real bug, too. The image's entrypoint ran under `dash`, which drops environment variables whose
+names are not shell identifiers, so OpenSearch's dotted names (`cluster.name`, `node.name`,
+`plugins.security.disabled`) never reached the server inside the container. The entrypoint now runs under bash, and
+an end-to-end test starts the image with those variables and checks the server saw them.
+
+## What changes in 3.0
+
+- **Security is on by default.** The first start needs `OPENSEARCH_INITIAL_ADMIN_PASSWORD` (or Edgewit's
+  `EDGEWIT_INITIAL_ADMIN_PASSWORD`), which creates the user `admin`. Without any user, Edgewit stops with an error
+  that says what to set. `DISABLE_SECURITY_PLUGIN=true` runs without security, exactly as it does for OpenSearch's
+  image, and Edgewit then warns if the node listens on an address other machines can reach.
+- **`GET /` and `GET /_cluster/health` need credentials,** as in OpenSearch. `/_plugins/_security/health` is the one
+  endpoint that answers without them, for load balancers.
+- **The token is gone.** `auth.*` and `EDGEWIT_AUTH_TOKEN` were Edgewit's own; a node that still sets them stops at
+  startup and points to the upgrade guide, so nobody believes a token still guards it.
+- **`dynamic` defaults to `true`** for new indices, with OpenSearch's `keyword` subfield and its `ignore_above: 256`.
+  `GET /{index}/_mapping` shows `dynamic` only when the index was given it, as OpenSearch does. Indices created by
+  2.x keep their `strict`.
+
+Every step is in [Upgrading to 3.0](../../project/upgrading-to-3/). Edgewit 2.13 already reads OpenSearch's names
+for all of it, so a node can be moved before the upgrade.
+
+## Everything since 2.0
+
+2.0 was one node. Since then:
+
+- **Clustering.** Nodes discover each other, elect a cluster manager (Raft), spread primaries and replicas over the
+  data nodes, fail over to an in-sync replica without losing an acknowledged write, rebalance when nodes join, and
+  read from replicas. Every node answers the whole API. See [Clustering is here](../clustering-is-here/) and
+  [Clusters that grow](../clusters-that-grow/).
+- **Users and roles,** as OpenSearch's security plugin has them: internal users, roles, role mappings, action groups,
+  the `/_plugins/_security/` REST API, and permission checks on every endpoint and on each item of `_bulk`, `_mget`
+  and `_msearch`. Roles written for OpenSearch work unchanged. See [Users and roles](../../guides/users-and-roles/).
+- **HTTPS** from a PEM certificate and key, and mutual TLS between cluster nodes.
+- **More of OpenSearch:** `_reindex`, `_update_by_query`, snapshots and restore, `query_string` and `?q=`, `dynamic:
+  true` mappings, scroll and point in time, close and open, `_flush`, `_forcemerge`, component templates,
+  `_cluster/state`, nine more `_cat` endpoints, the `ip` and `geo_point` types, and the `composite`, `date_range`
+  and `multi_terms` aggregations. See [IP addresses, map points and the index operations tools
+  expect](../ip-geo-and-index-operations/).
+- **Grafana and OpenSearch Dashboards** work end to end, and CI tests both against the real thing. See
+  [Grafana dashboards on Edgewit](../grafana-on-edgewit/) and
+  [OpenSearch Dashboards on Edgewit](../opensearch-dashboards-on-edgewit/).
+- **Streaming in:** a documented `_bulk` contract for producers, and an example sidecar for NATS JetStream and
+  Apache Iggy, which now signs in as an internal user. See [Streaming data in](../../guides/ingestion/).
+- **mimalloc,** which nearly doubled `_bulk` throughput and runs unchanged on 4K, 16K (Raspberry Pi 5) and 64K-page
+  kernels. See [Allocators and Edgewit](../allocators-and-edgewit/).
+
+## The proof: performance
+
+The latest run of [Edgewit, OpenSearch and Quickwit](../edgewit-opensearch-quickwit/) put the three on the same
+2.7 million web server logs, the same 21 searches, and 2 CPUs and 2 GiB each. Edgewit answered 20 of the 21
+searches faster than OpenSearch, and 20 of 21 faster than Quickwit (p50, one client):
+
+| | Edgewit | OpenSearch 3.10.1 | Quickwit 0.9.3 |
+|---|---:|---:|---:|
+| `match_all` | **0.50 ms** | 3.26 ms | 8.59 ms |
+| hourly histogram | **2.06 ms** | 4.59 ms | 27.16 ms |
+| filtered histogram with min, max and avg | **18.5 ms** | 104.1 ms | 66.2 ms |
+| mixed load, 16 clients | **489 requests/s** | 175 requests/s | 71 requests/s |
+| memory after the searches | **191 MiB** | 1481 MiB | 279 MiB |
+
+The two searches Edgewit loses are `match` with `AND` against OpenSearch (0.95×) and a phrase search against
+Quickwit. OpenSearch still loads the data faster (66,000 documents a second against Edgewit's 53,000). The full
+tables, the command that ran them and the runs before are in the post and in
+[`bench/compare/results`](https://github.com/viljami/edgewit/tree/main/bench/compare/results).
+
+All three ran without security, to compare search engines rather than login checks. With security on, Edgewit
+checks a password with bcrypt once per user and client per hour and remembers the result, as OpenSearch's
+authentication cache does, so a client that keeps its connection pays for bcrypt once.
+
+## The proof: security and tests
+
+For 2.10 we audited Edgewit 2.8.1 as an attacker would see it. Every finding is fixed and written down in
+[ADR 0033](https://github.com/viljami/edgewit/blob/main/docs/adr/0033-hardening-after-the-audit.md):
+
+- the cluster transport reads bounded bodies, and copies a shard in parts of at most 8 MB;
+- a join can no longer move a live node to another address;
+- a client that fails to log in 10 times within an hour is locked out for 10 minutes, OpenSearch's default;
+- HTTP/2 streams and connections are limited and idle connections are closed;
+- a symbolic link cannot lead a snapshot repository out of `path.repo`;
+- `search.max_buckets` caps aggregations, also when set through `_cluster/settings`;
+- the image is Debian 13 pinned by digest, and a key file others can read is warned about at startup.
+
+The same release audited the tests themselves: partial matches on error texts that clients see now assert the whole
+text, and two snapshots that hid wording different from OpenSearch's were fixed and pinned against OpenSearch. 3.0
+closes the last gap the audit could not: a node no longer starts open by accident.
+
+Each compatibility test runs against a real OpenSearch 3.10.1 as well as Edgewit, on amd64 and arm64, and the 3.0
+image passes all 356 of them, plus the Edgewit end-to-end suite that starts the image with security on and off.
+
+<Aside type="note" title="What comes next">
+In this order: a security audit of 3.0 itself and another pass at test strictness, then document- and field-level
+security, the tasks API, ingest pipelines without scripts, `_analyze` with `_validate/query` and `_explain`, and SQL
+and PPL. See the [roadmap](../../project/roadmap/).
+</Aside>
+
+## Try it
+
+```sh
+export EDGEWIT_PASSWORD='changeme-Correct-Horse-7'   # pick your own strong password
+docker run -d -p 9200:9200 -v edgewit-data:/data \
+  -e OPENSEARCH_INITIAL_ADMIN_PASSWORD="$EDGEWIT_PASSWORD" ghcr.io/viljami/edgewit:3.0.0
+curl -u "admin:$EDGEWIT_PASSWORD" localhost:9200
+```

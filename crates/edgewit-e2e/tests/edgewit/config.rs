@@ -95,7 +95,7 @@ async fn t001_ac18_env_bind_overrides_file_from_edgewit_config(config_dir: TempD
 }
 
 /// The OpenSearch image's own variables, whose names are not shell identifiers, reach Edgewit through the image's
-/// entrypoint (ADR 0019), and the default security warns about 3.0.
+/// entrypoint (ADR 0019), and security turned off on a reachable address is warned about.
 #[tokio::test]
 async fn opensearch_variables_reach_the_server_through_the_entrypoint() {
     let container = Container::start(
@@ -121,9 +121,8 @@ async fn opensearch_variables_reach_the_server_through_the_entrypoint() {
     assert_eq!(root["cluster_name"], "from-opensearch-variable");
     let logs = container.logs().await;
     assert!(
-        logs.contains(
-            "security is off by default until Edgewit 3.0, which turns it on as OpenSearch does"
-        ),
+        logs.lines().any(|line| line.contains("WARN")
+            && line.contains("security is off and 0.0.0.0:9200 is not a loopback address")),
         "{logs}"
     );
 }

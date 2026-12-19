@@ -37,10 +37,8 @@ max_connections = 1024         # connections open at once; more wait until one c
 [log]
 level = "info"          # error, warn, info, debug or trace
 
-[auth]
-enabled = false
-# token_file = "/run/secrets/edgewit-token"
-basic_username = "edgewit"
+[security]
+enabled = true          # as in OpenSearch; DISABLE_SECURITY_PLUGIN=true turns it off
 
 [retention]
 check_interval_secs = 3600   # how often indices with index.data.retention are swept
@@ -79,9 +77,7 @@ edgewit --config edgewit.toml
 | `limits.max_concurrent_streams` | `EDGEWIT_LIMITS__MAX_CONCURRENT_STREAMS` | `100` | Requests in flight on one HTTP/2 connection. HTTP/2 connections are also pinged every 30 s and closed when a ping goes unanswered for 20 s |
 | `limits.max_connections` | `EDGEWIT_LIMITS__MAX_CONNECTIONS` | `1024` | Connections open at once, on the API and on the cluster transport each. Further clients wait until one closes. An idle HTTP/1 keep-alive connection is closed after 30 s |
 | `log.level` | `EDGEWIT_LOG__LEVEL` | `info` | `error`, `warn`, `info`, `debug` or `trace` |
-| `auth.enabled` | `EDGEWIT_AUTH__ENABLED` | `false` | Require a token on every request but `GET /` and `GET /_cluster/health` |
-| `auth.token_file` | `EDGEWIT_AUTH__TOKEN_FILE` | unset | File that holds the token |
-| `auth.basic_username` | `EDGEWIT_AUTH__BASIC_USERNAME` | `edgewit` | User name accepted with HTTP Basic |
+| `security.enabled` | `EDGEWIT_SECURITY__ENABLED`, `DISABLE_SECURITY_PLUGIN=true` or `plugins.security.disabled` | `true` | Internal users and roles on every request, as OpenSearch's security plugin. The other `security.*` keys are in [Users and roles](../users-and-roles/#settings) |
 | `tls.cert_file` | `EDGEWIT_TLS__CERT_FILE` | unset | PEM certificate chain; with `tls.key_file`, Edgewit serves only HTTPS |
 | `tls.key_file` | `EDGEWIT_TLS__KEY_FILE` | unset | PEM private key of that certificate |
 | `retention.check_interval_secs` | `EDGEWIT_RETENTION__CHECK_INTERVAL_SECS` | `3600` | How often indices with `index.data.retention` are swept for expired documents |
@@ -97,8 +93,10 @@ edgewit --config edgewit.toml
 | `transport.tls.cert_file`, `transport.tls.key_file`, `transport.tls.ca_file` | `EDGEWIT_TRANSPORT__TLS__CERT_FILE`, … | unset | Mutual TLS between nodes; all three or none |
 | `path.repo` | `EDGEWIT_PATH__REPO` (comma list) or `path.repo` | empty | Directories snapshot repositories may live in; none until set |
 
-Two more variables are not keys: `EDGEWIT_CONFIG` names the config file, and `EDGEWIT_AUTH_TOKEN` holds the token
-when no `auth.token_file` is set. See [Authentication](../authentication/).
+Two more variables are not keys: `EDGEWIT_CONFIG` names the config file, and `EDGEWIT_INITIAL_ADMIN_PASSWORD` (or
+OpenSearch's `OPENSEARCH_INITIAL_ADMIN_PASSWORD`) creates the user `admin` on the first start. See
+[Authentication](../authentication/). The 2.x token (`[auth]`, `EDGEWIT_AUTH_TOKEN`, `EDGEWIT_AUTH__*`) was removed
+in 3.0 and stops startup; see [Upgrading to 3.0](../../project/upgrading-to-3/).
 
 The environment variable for a key is `EDGEWIT_` and the key in upper case, with `__` (two underscores) for each
 level of nesting: `log.level` is `EDGEWIT_LOG__LEVEL`.

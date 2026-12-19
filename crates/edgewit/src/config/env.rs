@@ -11,8 +11,10 @@ use super::{ConfigError, KEYS};
 const PREFIX: &str = "EDGEWIT_";
 /// Names the config file; not a key.
 const CONFIG: &str = "EDGEWIT_CONFIG";
-/// Read by auth (spec §6), never part of the config and never echoed.
+/// The token of Edgewit 2's own auth, removed in 3.0 (ADR 0038).
 const AUTH_TOKEN: &str = "EDGEWIT_AUTH_TOKEN";
+/// The prefix of the variables of the removed `auth.*` keys.
+const AUTH_KEYS: &str = "EDGEWIT_AUTH__";
 // Read by security on its first start (ADR 0032), never part of the config and never echoed.
 use crate::security::INITIAL_ADMIN_ENV as INITIAL_ADMIN_PASSWORD;
 /// The keys whose value is a list; an environment variable gives them comma-separated.
@@ -61,7 +63,6 @@ const TOML_TYPED_KEYS: &[&str] = &[
     "limits.max_body_bytes",
     "limits.max_concurrent_streams",
     "limits.max_connections",
-    "auth.enabled",
     "security.enabled",
     "security.password_min_length",
     "retention.check_interval_secs",
@@ -83,11 +84,16 @@ pub(super) fn apply(
 ) -> Result<HashMap<String, String>, ConfigError> {
     let mut sources = HashMap::new();
     apply_opensearch(env, table, &mut sources);
+    if let Some((name, _)) = env
+        .iter()
+        .find(|(name, _)| name == AUTH_TOKEN || name.starts_with(AUTH_KEYS))
+    {
+        return Err(ConfigError(super::removed_auth(name)));
+    }
     let mut vars: Vec<&(String, String)> = env
         .iter()
         .filter(|(name, _)| {
-            name.starts_with(PREFIX)
-                && ![CONFIG, AUTH_TOKEN, INITIAL_ADMIN_PASSWORD].contains(&name.as_str())
+            name.starts_with(PREFIX) && ![CONFIG, INITIAL_ADMIN_PASSWORD].contains(&name.as_str())
         })
         .collect();
     vars.sort();
@@ -144,7 +150,7 @@ fn security_switch(name: &str, raw: &str) -> Option<Value> {
 }
 
 /// A variable's value for `key`. An env value is always text, so string and path keys take it verbatim
-/// (`EDGEWIT_AUTH__BASIC_USERNAME=123` is the user "123"); only numeric and boolean keys parse it as TOML, so a wrong
+/// (`EDGEWIT_NODE__NAME=123` is the node "123"); only numeric and boolean keys parse it as TOML, so a wrong
 /// type still fails deserialization with the key's error.
 fn parse(key: &str, raw: &str) -> Value {
     if LIST_KEYS.contains(&key) {

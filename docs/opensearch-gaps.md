@@ -1,7 +1,7 @@
 # What Edgewit still lacks from OpenSearch
 
 A survey of OpenSearch 3.10's REST API, mappings, queries and plugins against Edgewit 2.9, made when users and roles
-(M19, ADR 0032) were added, and brought up to date for 2.11 (ADR 0034, ADR 0035). `docs/spec.md` stays the definition of what Edgewit does; this page lists what it does
+(M19, ADR 0032) were added, and brought up to date for 2.11 (ADR 0034, ADR 0035) and 3.0 (ADR 0038: OpenSearch's security and `dynamic` defaults). `docs/spec.md` stays the definition of what Edgewit does; this page lists what it does
 not, so the next milestones can be chosen from it. Each gap already answers with an OpenSearch error (400, 404 or 405)
 rather than a different behavior, as spec §1 requires.
 
@@ -89,8 +89,9 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 Done: scroll and point in time (§1, ADR 0034); the index operations, `_cat` endpoints and `_cluster/state` (§3); `ip`
 and `geo_point` fields with `composite` and `date_range` (§4, ADR 0035). The next milestones, each usable alone:
 
-1. Document- and field-level security, then tenants (§6).
-2. Ingest pipelines without scripts (§2).
+1. A security audit of 3.0 and a test-strictness pass.
+2. Document- and field-level security (§6); tenants wait for demand.
 3. The tasks API and `wait_for_completion=false`, so long `_reindex` and `_delete_by_query` runs can be followed (§3).
-4. `_analyze`, `_validate/query` and `_explain` (§3), for analyzer and query debugging.
-5. SQL and PPL (§5), after a look at what Dashboards' Discover needs from PPL.
+4. Ingest pipelines without scripts (§2).
+5. `_analyze`, `_validate/query` and `_explain` (§3), for analyzer and query debugging.
+6. SQL and PPL (§5), after a look at what Dashboards' Discover needs from PPL.

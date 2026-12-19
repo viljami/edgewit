@@ -28,11 +28,11 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Durable:** every acknowledged write is fsync'd to a write-ahead log first, and recovery replays it after a crash.
 - **Simple to run:** one TOML file or environment variables, index definition files, and an OpenAPI document served
   by the server itself.
-- **Access control:** a single token, or OpenSearch's users, roles, role mappings and action groups with the security
-  plugin's REST API (`security.enabled`), so roles written for OpenSearch work unchanged. A client address that fails
+- **Access control, on by default as in OpenSearch:** OpenSearch's users, roles, role mappings and action groups with
+  the security plugin's REST API, so roles written for OpenSearch work unchanged. A client address that fails
   to log in 10 times within an hour is blocked for 10 minutes, as OpenSearch's default failure listener does it.
 - **Hardened for the edge:** request body, connection and HTTP/2 stream limits on the API and the cluster transport,
-  warnings for short tokens and for key files others can read, and a Debian 13 image pinned by digest.
+  warnings for an open node and for key files others can read, and a Debian 13 image pinned by digest.
 
 The full list of endpoints, and the few places where Edgewit differs from OpenSearch on purpose, is on the
 [compatibility page](https://viljami.github.io/edgewit/reference/compatibility/).
@@ -43,8 +43,10 @@ yet is listed in [`docs/opensearch-gaps.md`](docs/opensearch-gaps.md).
 ## Quick start
 
 ```sh
-docker run -d --name edgewit -p 9200:9200 -v edgewit-data:/data ghcr.io/viljami/edgewit:latest
-curl localhost:9200
+export EDGEWIT_PASSWORD='changeme-Correct-Horse-7'   # pick your own strong password
+docker run -d --name edgewit -p 9200:9200 -v edgewit-data:/data \
+  -e OPENSEARCH_INITIAL_ADMIN_PASSWORD="$EDGEWIT_PASSWORD" ghcr.io/viljami/edgewit:latest
+curl -u "admin:$EDGEWIT_PASSWORD" localhost:9200
 ```
 
 Then follow the [quick start](https://viljami.github.io/edgewit/getting-started/quick-start/), or see
@@ -66,7 +68,7 @@ make oracle      # the compatibility tests against a real OpenSearch
 | Path | What |
 |---|---|
 | `crates/edgewit-core` | The library: indices, durable writes, search, aggregations. No HTTP |
-| `crates/edgewit` | The server: the OpenSearch HTTP API, configuration and auth |
+| `crates/edgewit` | The server: the OpenSearch HTTP API, configuration and security |
 | `crates/edgewit-security` | Users, roles and permissions as OpenSearch's security plugin has them |
 | `crates/edgewit-e2e` | Compatibility and end-to-end tests, run against OpenSearch and Edgewit |
 | `crates/edgewit-bench` | Memory and comparison benchmarks ([`docs/benchmarks.md`](docs/benchmarks.md)) |

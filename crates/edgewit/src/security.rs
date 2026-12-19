@@ -1,9 +1,8 @@
-//! Users, roles and permissions in front of the API (ADR 0032), when `security.enabled` is on: the HTTP side of the
-//! `edgewit-security` crate. It takes the place of the single token (`auth.*`, ADR 0010), which stays as it is when
-//! security is off.
+//! Users, roles and permissions in front of the API (ADR 0032), when `security.enabled` is on, as it is by default
+//! (ADR 0038): the HTTP side of the `edgewit-security` crate.
 //!
-//! Every request but `GET /`, `GET /_cluster/health` and `/_plugins/_security/health` needs HTTP Basic credentials
-//! of an internal user (401 otherwise, as OpenSearch answers). The permission its endpoint needs
+//! Every request but `/_plugins/_security/health` needs HTTP Basic credentials of an internal user (401 otherwise, as
+//! OpenSearch answers), `GET /` and `GET /_cluster/health` included. The permission its endpoint needs
 //! ([`edgewit_security::action::classify`]) must be granted by the user's roles, or the answer is OpenSearch's 403
 //! `security_exception`, `no permissions for [<actions>] and User [name=…, backend_roles=[…], requestedTenant=null]`.
 //! Requests that name indices in their body are checked item by item ([`bodies`]); the security plugin's endpoints are
@@ -15,8 +14,14 @@ pub mod indices;
 pub mod store;
 #[cfg(test)]
 mod tests;
+pub mod warnings;
 
-use std::{collections::BTreeSet, net::SocketAddr, sync::Arc, time::Instant};
+use std::{
+    collections::BTreeSet,
+    net::{IpAddr, SocketAddr},
+    sync::Arc,
+    time::Instant,
+};
 
 use axum::{
     Router,
@@ -157,9 +162,6 @@ pub fn protect(router: Router, layer: Arc<Layer>) -> Router {
 
 async fn require(State(layer): State<Arc<Layer>>, request: Request, next: Next) -> Response {
     let access = classify(request.method().as_str(), request.uri().path());
-    if access == Access::Open {
-        return next.run(request).await;
-    }
     if let Access::SecurityApi(rest) = &access
         && rest.first().map(String::as_str) == Some("health")
     {
@@ -189,13 +191,12 @@ async fn require(State(layer): State<Arc<Layer>>, request: Request, next: Next) 
                 tracing::warn!("failed login with a malformed Authorization header from {peer}");
             }
             if let Some(client) = client {
-                crate::auth::count_failure(&layer.lockout, client);
+                count_failure(&layer.lockout, client);
             }
         }
         return unauthorized();
     };
     match access {
-        Access::Open => next.run(request).await,
         Access::SecurityApi(rest) => api::handle(&layer, &subject, peer, &rest, request).await,
         Access::Check(required) => {
             if let Err(err) = layer.check(&subject, &required) {
@@ -209,12 +210,15 @@ async fn require(State(layer): State<Arc<Layer>>, request: Request, next: Next) 
     }
 }
 
-/// The startup warning when passwords would cross the network unencrypted: a non-loopback `bind` and no `tls.*`.
-#[must_use]
-pub fn cleartext_warning(bind: SocketAddr, tls: bool) -> Option<String> {
-    (!tls && !bind.ip().is_loopback()).then(|| {
-        format!("tls is off and {bind} is not a loopback address: passwords cross the network unencrypted; set tls.cert_file and tls.key_file, or put a TLS proxy in front")
-    })
+/// Counts a failed login of `client` in `lockout`, and logs when that blocks it.
+pub fn count_failure(lockout: &Lockout, client: IpAddr) {
+    if lockout.fail(client, Instant::now()) {
+        tracing::warn!(
+            "blocking {client} for {} s after {} failed logins",
+            edgewit_security::lockout::BLOCK_EXPIRY.as_secs(),
+            edgewit_security::lockout::ALLOWED_TRIES
+        );
+    }
 }
 
 /// The user name and password of an HTTP Basic `Authorization` header. The scheme is case-insensitive.

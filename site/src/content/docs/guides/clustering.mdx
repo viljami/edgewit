@@ -25,6 +25,7 @@ services:
     environment:
       cluster.name: logs
       node.name: edgewit-1
+      DISABLE_SECURITY_PLUGIN: "true"
       discovery.seed_hosts: edgewit-1,edgewit-2,edgewit-3
       cluster.initial_cluster_manager_nodes: edgewit-1,edgewit-2,edgewit-3
     volumes: [data-1:/data]
@@ -34,6 +35,7 @@ services:
     environment:
       cluster.name: logs
       node.name: edgewit-2
+      DISABLE_SECURITY_PLUGIN: "true"
       discovery.seed_hosts: edgewit-1,edgewit-2,edgewit-3
       cluster.initial_cluster_manager_nodes: edgewit-1,edgewit-2,edgewit-3
     volumes: [data-2:/data]
@@ -42,6 +44,7 @@ services:
     environment:
       cluster.name: logs
       node.name: edgewit-3
+      DISABLE_SECURITY_PLUGIN: "true"
       discovery.seed_hosts: edgewit-1,edgewit-2,edgewit-3
       cluster.initial_cluster_manager_nodes: edgewit-1,edgewit-2,edgewit-3
     volumes: [data-3:/data]
@@ -51,6 +54,9 @@ volumes:
   data-2:
   data-3:
 ```
+
+This first cluster runs without security, as OpenSearch's own development compose file does, so keep it on a network
+nothing else reaches; [Securing the transport](#securing-the-transport) turns users and mutual TLS on.
 
 Setting `discovery.seed_hosts` or `cluster.initial_cluster_manager_nodes` makes a node join a cluster. The nodes
 listed in `cluster.initial_cluster_manager_nodes` bootstrap a new cluster once they have all found each other; after
@@ -154,9 +160,10 @@ and says which index: start the node again, or add replicas first.
 
 ## Securing the transport
 
-Use the same [auth token](../authentication/) on every node: with auth on, the transport needs it too. To encrypt the
-traffic between nodes, give each node a certificate from your own authority. Each node then accepts only nodes whose
-certificate that authority signed:
+The transport carries no user credentials, so a cluster with security on needs mutual TLS between its nodes
+(`transport.tls.*`) and `security.source = "files"`, with the same security files on every node (see
+[Users and roles](../users-and-roles/)); drop `DISABLE_SECURITY_PLUGIN` once both are in place. Give each node a
+certificate from your own authority. Each node then accepts only nodes whose certificate that authority signed:
 
 ```yaml
     environment:

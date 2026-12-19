@@ -23,7 +23,8 @@ fn values_get_opensearchs_default_types() {
         "name": "Ada", "count": 3, "ratio": 0.5, "ok": true, "at": "2026-12-17T21:14:00Z", "day": "2026-12-17",
         "year": "2026", "nothing": null, "tags": ["a", "b"], "empty": [], "owner": {"id": 7},
     });
-    let keyword = json!({"type": "text", "fields": {"keyword": {"type": "keyword"}}});
+    let keyword =
+        json!({"type": "text", "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}});
 
     assert_eq!(
         added(&json!({"dynamic": true}), document),
@@ -48,7 +49,7 @@ fn only_new_fields_are_added_at_any_depth() {
         ),
         Some(
             json!({"properties": {"owner": {"properties": {"age": {"type": "long"}, "name": {
-                "type": "text", "fields": {"keyword": {"type": "keyword"}},
+                "type": "text", "fields": {"keyword": {"type": "keyword", "ignore_above": 256}},
             }}}}})
         )
     );
@@ -72,7 +73,15 @@ fn the_first_value_of_an_array_decides() {
 }
 
 #[test]
+fn the_default_adds_new_fields_as_opensearch_does() {
+    assert_eq!(
+        added(&json!({}), json!({"x": 1})),
+        Some(json!({"properties": {"x": {"type": "long"}}}))
+    );
+}
+
+#[test]
 fn strict_and_false_add_nothing() {
-    assert_eq!(added(&json!({}), json!({"x": 1})), None);
+    assert_eq!(added(&json!({"dynamic": "strict"}), json!({"x": 1})), None);
     assert_eq!(added(&json!({"dynamic": false}), json!({"x": 1})), None);
 }

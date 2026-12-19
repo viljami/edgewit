@@ -4,8 +4,12 @@ use rstest::rstest;
 
 use crate::config::{Config, ConfigError, load};
 
+/// Loads with `vars` and security off, which a cluster without security files and mutual TLS needs.
 fn load_env(vars: &[(&str, &str)]) -> Result<Config, ConfigError> {
-    let mut env = vec![("EDGEWIT_DATA_DIR".to_owned(), "/tmp/x".to_owned())];
+    let mut env = vec![
+        ("EDGEWIT_DATA_DIR".to_owned(), "/tmp/x".to_owned()),
+        ("DISABLE_SECURITY_PLUGIN".to_owned(), "true".to_owned()),
+    ];
     env.extend(
         vars.iter()
             .map(|(name, value)| ((*name).to_owned(), (*value).to_owned())),

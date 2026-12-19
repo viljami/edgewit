@@ -12,7 +12,7 @@ order of the later items.
 - The OpenSearch-compatible single node: indices, explicit mappings, documents, `_bulk`, search, aggregations and full
   text, tested against OpenSearch 3.10.1 on amd64 and arm64.
 - Durable writes with a write-ahead log, crash recovery and graceful shutdown.
-- Token auth (Bearer and Basic) and index definition files.
+- Index definition files, and token auth (Bearer and Basic) until 3.0 replaced it with users and roles.
 - Aliases, index templates, rollover, `_msearch`, `_mget`, `_delete_by_query`, `_stats`, data retention, index
   rollups and Index State Management.
 - Indices with several shards, routed as OpenSearch routes them, and the cluster and node APIs (`_nodes`,
@@ -56,17 +56,28 @@ order of the later items.
   and Quickwit on the same data, see [Edgewit, OpenSearch and Quickwit](../../blog/edgewit-opensearch-quickwit/).
 
 - **OpenSearch's security switches (2.13):** `DISABLE_SECURITY_PLUGIN`, `plugins.security.disabled` and
-  `OPENSEARCH_INITIAL_ADMIN_PASSWORD` work as in OpenSearch's image, and startup warns about what 3.0 changes. See
-  [Upgrading to 3.0](../upgrading-to-3/).
+  `OPENSEARCH_INITIAL_ADMIN_PASSWORD` work as in OpenSearch's image, and startup warns about what 3.0 changes.
+- **Edgewit 3.0: OpenSearch's defaults.** Security is on by default and `GET /` and `_cluster/health` need
+  credentials, as in OpenSearch; the 2.x token is removed; new indices default to `dynamic: true`. See
+  [Edgewit 3.0](../../blog/edgewit-3/) and [Upgrading to 3.0](../upgrading-to-3/).
 
 ## Next
 
-- **Edgewit 3.0:** OpenSearch's defaults, with security on and `dynamic: true`, and the token removed.
+In this order, one release each:
+
+- **A security audit of 3.0** and a pass that tightens any test that could pass on a wrong answer.
+- **Document- and field-level security** (`dls`, `fls` and `masked_fields` in roles), which 3.0 still refuses.
+- **The tasks API** (`_tasks`), so long `_reindex`, `_update_by_query` and `_delete_by_query` runs can go to the
+  background and be followed or cancelled.
+- **Ingest pipelines** without scripts: the common processors, `_simulate`, and `pipeline` on writes.
+- **`_analyze`, `_validate/query` and `_explain`.**
+- **SQL and PPL** through `_plugins/_sql` and `_plugins/_ppl`.
+
+Alongside them:
 
 - **Tail latency under load.** Edgewit's throughput is ahead, but its p99 with many clients is higher than
   OpenSearch's: the slowest searches hold up the rest.
-- **`match` with `AND` and numeric ranges.** The two searches of the comparison where OpenSearch is still ahead, by
-  about a tenth.
+- **`match` with `AND`.** The one search of the comparison where OpenSearch is still ahead, by about 5%.
 - **Ingest speed.** OpenSearch still loads the comparison's data faster.
 - **Performance and size targets,** after the comparison: hard memory, image size and latency targets, set from the
   benchmark data and enforced in CI.
@@ -80,7 +91,6 @@ These are designed or sketched, and wait for users who need them:
 - **A change feed** (`_changes` from a `_seq_no`), so other systems can follow an index.
 - **WebAssembly transforms** in the sidecar, for custom per-message code without rebuilding anything.
 - **More of OpenSearch:** dynamic templates and `numeric_detection`, regular expressions and fuzzy terms in `query_string`, incremental snapshots and other repository types, a
-  metrics endpoint, ingest pipelines, the tasks API, `_analyze`, SQL and PPL, and `nested` fields as separate documents (today a `nested`
+  metrics endpoint, and `nested` fields as separate documents (today a `nested`
   field is stored as an object).
-- **Document- and field-level security and tenants,** on top of the users and roles Edgewit already has, if anyone
-  needs them.
+- **Tenants and API keys,** on top of the users and roles Edgewit already has, if anyone needs them.

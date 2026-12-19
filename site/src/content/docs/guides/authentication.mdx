@@ -1,96 +1,78 @@
 ---
 title: Authentication
-description: Require a token with Bearer or HTTP Basic auth, the way OpenSearch clients expect.
+description: How clients sign in to Edgewit 3.0, the way they sign in to OpenSearch, and the startup warnings that guard an open node.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-<Aside type="caution">
-The token is removed in Edgewit 3.0, which turns OpenSearch's users and roles on by default instead. Move to
-[Users and roles](../users-and-roles/) before upgrading; see [Upgrading to 3.0](../../project/upgrading-to-3/).
+Edgewit authenticates the way OpenSearch's security plugin does: every request carries the HTTP Basic credentials of an
+internal user, and the user's roles decide what it may do. Security is on by default, as in OpenSearch. Creating users
+and roles is covered in [Users and roles](../users-and-roles/).
+
+<Aside type="note" title="Coming from 2.x?">
+The single token (`auth.*`, `EDGEWIT_AUTH_TOKEN`) was removed in 3.0. A node that still sets it stops at startup with
+an error that says so. See [Upgrading to 3.0](../../project/upgrading-to-3/).
 </Aside>
 
-Auth is off by default. With it on, every request needs the token, except `GET /` and `GET /_cluster/health`, which
-clients and load balancers probe before they authenticate.
+## Start with an admin
 
-## Turn it on
-
-The token never goes in the config file. Put it in a file, or in the `EDGEWIT_AUTH_TOKEN` variable, but not both:
-
-```toml title="edgewit.toml"
-data_dir = "/var/lib/edgewit"
-
-[auth]
-enabled = true
-token_file = "/run/secrets/edgewit-token"
-```
-
-```sh
-# Generate a long random token once and keep it out of version control.
-openssl rand -hex 32 > /run/secrets/edgewit-token
-chmod 600 /run/secrets/edgewit-token
-```
-
-Or with the image, the token mounted as a file (a Docker or Kubernetes secret works the same way):
+The first start needs a password for the user `admin`, read only while there is no user yet:
 
 ```sh
 docker run -d -p 9200:9200 -v edgewit-data:/data \
-  -v "$PWD/edgewit-token:/run/secrets/edgewit-token:ro" \
-  -e EDGEWIT_AUTH__ENABLED=true \
-  -e EDGEWIT_AUTH__TOKEN_FILE=/run/secrets/edgewit-token \
+  -e OPENSEARCH_INITIAL_ADMIN_PASSWORD='changeme-Correct-Horse-7' \
   ghcr.io/viljami/edgewit:latest
 ```
 
-`EDGEWIT_AUTH_TOKEN` also works, but a variable shows in `docker inspect` and in `/proc/<pid>/environ`, so prefer the
-file.
+Pick your own long password and keep it out of version control. Without any user and without this variable, Edgewit
+refuses to start rather than run open.
 
-Surrounding whitespace, such as the final newline of a file, is dropped. Edgewit will not start when auth is on and
-the token is missing, empty or unreadable.
+## Send credentials
 
-## Send the token
-
-Two forms are accepted:
+Every OpenSearch client has user name and password fields, and they work unchanged:
 
 ```sh
-# Bearer
-curl -H "Authorization: Bearer $TOKEN" localhost:9200/logs/_search
-
-# HTTP Basic: any OpenSearch client's user name and password fields.
-# The user name is auth.basic_username ("edgewit" by default), the password is the token.
-curl -u "edgewit:$TOKEN" localhost:9200/logs/_search
+curl -u "admin:$EDGEWIT_PASSWORD" localhost:9200/logs/_search
 ```
 
-Basic is the form most OpenSearch tools offer (Grafana, Fluent Bit, Vector, Logstash), because it is what
-OpenSearch's security plugin accepts. Tokens are compared in constant time.
+Grafana, Fluent Bit, Vector, Logstash, the OpenSearch clients and the example sidecar all send HTTP Basic. A missing
+or wrong password gets a `401` with `WWW-Authenticate: Basic realm="OpenSearch Security"`; a user without the
+permission gets a `403` `security_exception`.
 
-A missing or wrong token gets a `401` with `WWW-Authenticate` challenges for Basic and Bearer.
+`GET /` and `GET /_cluster/health` need credentials too, as in OpenSearch. A health check needs a user whose roles
+grant `cluster_monitor` (or the role `readall_and_monitor`); a check that only needs to know the node is up can use
+`/_plugins/_security/health`, which answers without any.
 
 ## Failed logins
 
-A wrong token is logged at `warn` with the client's address, never the token. A client address that sends a wrong
-token 10 times within an hour is blocked for 10 minutes: every request from it gets a `401`, even with the right
-token. These are the defaults of OpenSearch's `ip` auth failure listener. Requests without any credentials do not
-count, so a client that only finds out that auth is on is never blocked. The same limits apply to
-[users and roles](../users-and-roles/).
+A wrong password is logged at `warn` with the user name and the client's address, never the password. A client
+address that fails 10 times within an hour is blocked for 10 minutes: every request from it gets a `401`, even with
+the right password. These are the defaults of OpenSearch's `ip` auth failure listener. Requests without any
+credentials do not count.
 
 <Aside type="caution" title="Use TLS for traffic that leaves the host">
-Basic and Bearer tokens travel in clear text over plain HTTP. Turn on HTTPS with `tls.cert_file` and `tls.key_file`
-(see [Configuration](../configuration/)), or put a reverse proxy (Caddy, nginx, Traefik) with TLS in front of Edgewit,
-for anything that crosses a network you do not trust.
+Basic credentials travel in clear text over plain HTTP. Turn on HTTPS with `tls.cert_file` and `tls.key_file` (see
+[Configuration](../configuration/)), or put a reverse proxy (Caddy, nginx, Traefik) with TLS in front of Edgewit, for
+anything that crosses a network you do not trust.
 </Aside>
 
-## The startup warning
+## Running without security
 
-With auth off and `bind` on a non-loopback address, Edgewit logs:
+`DISABLE_SECURITY_PLUGIN=true` turns security off, as it does for OpenSearch's image (`plugins.security.disabled=true`
+and `security.enabled = false` in the config file do the same). Do it only on a node nothing else can reach.
 
-```
-WARN edgewit: auth is disabled and 0.0.0.0:9200 is not a loopback address: anyone who can reach it can read and change every index
-```
+## The startup warnings
 
-Bind to `127.0.0.1:9200`, or turn auth on, to make it go away.
+Edgewit warns at startup about a node that is easy to reach or to read:
 
-Two more warnings point at a token that is easy to steal or guess:
+- Security off on a non-loopback address:
 
-- A token shorter than 32 bytes. Generate one with `openssl rand -hex 32`.
-- A token file, or a TLS private key, that other users can read, or that anyone but its owner can change. Make it
-  `chmod 600`, or give the Docker or Kubernetes secret `mode: 0400`.
+  ```
+  WARN edgewit: security is off and 0.0.0.0:9200 is not a loopback address: anyone who can reach it can read and change every index
+  ```
+
+  Bind to `127.0.0.1:9200`, or leave security on, to make it go away.
+
+- Security on, a non-loopback address and no `tls.*`: passwords cross the network unencrypted.
+- A TLS private key that other users can read, or that anyone but its owner can change. Make it `chmod 600`, or give
+  the Docker or Kubernetes secret `mode: 0400`.

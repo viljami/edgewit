@@ -16,6 +16,7 @@ impl Mappings {
     pub fn merge(&mut self, update: &MappingUpdate) -> Result<(), IndexError> {
         if let Some(dynamic) = update.dynamic {
             self.dynamic = dynamic;
+            self.dynamic_set = true;
         }
         if let Some(meta) = &update.meta {
             self.meta = Some(meta.clone());

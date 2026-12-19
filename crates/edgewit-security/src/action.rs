@@ -13,8 +13,6 @@ pub const CREATE_INDEX: &str = "indices:admin/create";
 /// What a request needs before it may run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Access {
-    /// Open without credentials: `GET /` and `GET /_cluster/health`, for load balancers and health checks.
-    Open,
     /// A security plugin endpoint (`/_plugins/_security/…`), answered by the security layer itself.
     SecurityApi(Vec<String>),
     /// Permissions to check.
@@ -92,7 +90,6 @@ pub fn classify(method: &str, path: &str) -> Access {
         ["_plugins" | "_opendistro", "_security", rest @ ..] => {
             Access::SecurityApi(rest.iter().map(|part| (*part).to_owned()).collect())
         }
-        [""] | ["_cluster", "health"] if method == "GET" => Access::Open,
         [""] => cluster(&["cluster:monitor/main"]),
         [first, ..] if first.starts_with('_') => system(method, &segments),
         [target] => match method {
@@ -170,7 +167,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
     match segments {
         ["_cluster", "settings"] if reading => cluster(&["cluster:monitor/state"]),
         ["_cluster", "state", ..] => cluster(&["cluster:monitor/state"]),
-        ["_cluster", "health", _] => cluster(&["cluster:monitor/health"]),
+        ["_cluster", "health", ..] => cluster(&["cluster:monitor/health"]),
         ["_cluster", "settings"] => cluster(&["cluster:admin/settings/update"]),
         ["_cluster", "voting_config_exclusions"] if method == "DELETE" => {
             cluster(&["cluster:admin/voting_config/clear_exclusions"])

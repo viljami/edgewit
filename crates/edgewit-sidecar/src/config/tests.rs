@@ -20,7 +20,7 @@ fn the_sink_has_defaults_below_one_bulk_batch() {
         Sink {
             url: "http://127.0.0.1:9200".to_owned(),
             index: "logs".to_owned(),
-            token: None,
+            credentials: None,
             batch: Batch {
                 docs: 500,
                 bytes: 4 << 20,
@@ -35,14 +35,21 @@ fn the_sink_reads_every_variable() {
     let sink = Sink::from_env(&env(&[
         ("EDGEWIT_URL", "http://edgewit:9200/"),
         ("EDGEWIT_INDEX", "logs"),
-        ("EDGEWIT_AUTH_TOKEN", "test-token"),
+        ("EDGEWIT_USERNAME", "sidecar"),
+        ("EDGEWIT_PASSWORD", "changeme"),
         ("SIDECAR_BATCH_DOCS", "1000"),
         ("SIDECAR_BATCH_BYTES", "1024"),
         ("SIDECAR_BATCH_WAIT_MS", "50"),
     ]))
     .unwrap();
     assert_eq!(sink.url, "http://edgewit:9200");
-    assert_eq!(sink.token.as_deref(), Some("test-token"));
+    assert_eq!(
+        sink.credentials,
+        Some(Credentials {
+            username: "sidecar".to_owned(),
+            password: "changeme".to_owned(),
+        })
+    );
     assert_eq!(
         sink.batch,
         Batch {
@@ -54,17 +61,23 @@ fn the_sink_reads_every_variable() {
 }
 
 #[test]
-fn a_token_comes_from_a_file_without_its_newline() {
+fn a_password_comes_from_a_file_without_its_newline_for_the_default_admin() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("token");
-    std::fs::write(&path, "test-token\n").unwrap();
+    let path = dir.path().join("password");
+    std::fs::write(&path, "changeme\n").unwrap();
     let path = path.to_str().unwrap();
     let sink = Sink::from_env(&env(&[
         ("EDGEWIT_INDEX", "logs"),
-        ("EDGEWIT_AUTH_TOKEN_FILE", path),
+        ("EDGEWIT_PASSWORD_FILE", path),
     ]))
     .unwrap();
-    assert_eq!(sink.token.as_deref(), Some("test-token"));
+    assert_eq!(
+        sink.credentials,
+        Some(Credentials {
+            username: "admin".to_owned(),
+            password: "changeme".to_owned(),
+        })
+    );
 }
 
 #[rstest]
@@ -98,9 +111,14 @@ fn a_token_comes_from_a_file_without_its_newline() {
     &[("EDGEWIT_INDEX", "logs"), ("SIDECAR_BATCH_WAIT_MS", "1s")],
     "SIDECAR_BATCH_WAIT_MS: 1s: expected a whole number from 1 to 60000"
 )]
-#[case::missing_token_file(
-    &[("EDGEWIT_INDEX", "logs"), ("EDGEWIT_AUTH_TOKEN_FILE", "/nonexistent/token")],
-    "EDGEWIT_AUTH_TOKEN_FILE: /nonexistent/token: No such file or directory (os error 2)"
+#[case::missing_password_file(
+    &[("EDGEWIT_INDEX", "logs"), ("EDGEWIT_PASSWORD_FILE", "/nonexistent/password")],
+    "EDGEWIT_PASSWORD_FILE: /nonexistent/password: No such file or directory (os error 2)"
+)]
+#[case::removed_token(
+    &[("EDGEWIT_INDEX", "logs"), ("EDGEWIT_AUTH_TOKEN", "test-token")],
+    "EDGEWIT_AUTH_TOKEN is no longer supported: Edgewit 3.0 removed the token; set EDGEWIT_USERNAME and \
+     EDGEWIT_PASSWORD (or EDGEWIT_PASSWORD_FILE) to an internal user"
 )]
 fn a_bad_sink_is_refused(#[case] pairs: &[(&str, &str)], #[case] error: &str) {
     assert_eq!(Sink::from_env(&env(pairs)), Err(error.to_owned()));

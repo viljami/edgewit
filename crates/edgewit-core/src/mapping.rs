@@ -65,9 +65,12 @@ const DATE_FORMATS: [&str; 5] = [
 pub type Properties = BTreeMap<String, FieldType>;
 
 /// An index's mappings: `dynamic` and the fields, at the root only (ADR 0005).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Mappings {
     pub dynamic: Dynamic,
+    /// Whether the index was given `dynamic`: OpenSearch shows it only then. A catalog from before 3.0 always gave it.
+    #[serde(default = "given")]
+    pub dynamic_set: bool,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub properties: Properties,
     /// The root's `_meta`, kept as given.
@@ -76,6 +79,23 @@ pub struct Mappings {
     /// The parameters that change no type, by field path ([`options`]).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub options: Options,
+}
+
+impl Default for Mappings {
+    /// No fields, and OpenSearch's default `dynamic` without having been given it.
+    fn default() -> Self {
+        Self {
+            dynamic: Dynamic::default(),
+            dynamic_set: false,
+            properties: Properties::new(),
+            meta: None,
+            options: Options::new(),
+        }
+    }
+}
+
+fn given() -> bool {
+    true
 }
 
 /// A mapping body as `PUT /{index}/_mapping` reads it: like a create body's `mappings`, but an absent `dynamic`
@@ -153,16 +173,17 @@ impl MappingUpdate {
     }
 }
 
-/// What happens to a document field the mappings do not name (spec §4). `strict` is Edgewit's default.
+/// What happens to a document field the mappings do not name (spec §4). `true` is the default, as in OpenSearch
+/// (ADR 0038).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Dynamic {
     /// A document with an unmapped field is rejected.
-    #[default]
     Strict,
     /// Unmapped fields are kept in `_source` but not indexed.
     False,
     /// Unmapped fields are added to the mappings with an inferred type, then indexed (ADR 0026).
+    #[default]
     True,
 }
 
@@ -243,7 +264,7 @@ impl FieldType {
 }
 
 impl Mappings {
-    /// Parses the create body's `mappings` value; an absent `dynamic` is Edgewit's default, `strict`.
+    /// Parses the create body's `mappings` value; an absent `dynamic` is OpenSearch's default, `true`.
     ///
     /// # Errors
     ///
@@ -252,17 +273,21 @@ impl Mappings {
         let update = MappingUpdate::parse(value)?;
         Ok(Self {
             dynamic: update.dynamic.unwrap_or_default(),
+            dynamic_set: update.dynamic.is_some(),
             properties: update.properties,
             meta: update.meta,
             options: update.options,
         })
     }
 
-    /// The mappings as OpenSearch's `GET /{index}` shows them: `dynamic` as a string and always present, `properties`
+    /// The mappings as OpenSearch's `GET /{index}` shows them: `dynamic` as a string when it was given, `properties`
     /// only when there are fields, and objects with fields without `"type":"object"`.
     #[must_use]
     pub fn render(&self) -> Value {
-        let mut out = json!({ "dynamic": self.dynamic.as_str() });
+        let mut out = json!({});
+        if self.dynamic_set {
+            out["dynamic"] = json!(self.dynamic.as_str());
+        }
         if let Some(meta) = &self.meta {
             out["_meta"] = meta.clone();
         }

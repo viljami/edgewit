@@ -2,7 +2,6 @@
 
 pub mod active_shards;
 pub mod aliases;
-pub mod auth;
 pub mod bulk;
 pub mod cat;
 pub mod cluster;

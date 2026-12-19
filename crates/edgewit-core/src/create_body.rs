@@ -59,23 +59,5 @@ impl CreateBody {
     }
 }
 
-/// Warns when the create body `merged` (with its templates) leaves `dynamic` to the default: Edgewit 3.0 changes it
-/// from `strict` to OpenSearch's `true`.
-pub fn warn_default_dynamic(name: &str, merged: &[u8]) {
-    if !names_dynamic(merged) {
-        tracing::warn!(
-            "index [{name}] is created with dynamic: strict, the default until Edgewit 3.0, which defaults to true as \
-             OpenSearch does; set dynamic in the mappings or a template to keep strict"
-        );
-    }
-}
-
-/// Whether the create body `merged` sets the root `dynamic` of its mappings.
-#[must_use]
-pub fn names_dynamic(merged: &[u8]) -> bool {
-    serde_json::from_slice::<serde_json::Value>(merged)
-        .is_ok_and(|body| body.pointer("/mappings/dynamic").is_some())
-}
-
 #[cfg(test)]
 mod tests;

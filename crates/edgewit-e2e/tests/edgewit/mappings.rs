@@ -146,7 +146,7 @@ async fn put_mapping_rejects_unsupported_mapping() {
         .unwrap();
 
     delete_index_quietly(&name).await;
-    assert_eq!(before[&name]["mappings"]["dynamic"], "strict", "{before}");
+    assert_eq!(before[&name]["mappings"], json!({}), "{before}");
     for ((status, body), (update, reason)) in answers.iter().zip(&cases) {
         assert_eq!(*status, StatusCode::BAD_REQUEST, "{update}: {body}");
         assert_eq!(

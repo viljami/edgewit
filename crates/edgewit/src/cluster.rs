@@ -29,7 +29,6 @@ use std::{
     time::Duration,
 };
 
-use axum::http::HeaderValue;
 use edgewit_cluster::{
     ClusterState, Command, Member, Raft,
     client::Client,
@@ -91,13 +90,12 @@ impl Cluster {
         config: &Config,
         node: &Node,
         transport: SocketAddr,
-        authorization: Option<HeaderValue>,
         tls: Option<rustls::ClientConfig>,
     ) -> io::Result<Arc<Self>> {
         let dir = config.data_dir.join("cluster");
         let log = LogStore::open(&dir.join("raft"))?;
         let machine = StateMachine::open(&dir.join("state"))?;
-        let client = Client::with_tls(authorization, tls);
+        let client = Client::with_tls(None, tls);
         let seed_hosts: Vec<String> = config
             .discovery
             .seed_hosts

@@ -16,35 +16,31 @@ fn enabled(source: Source, config_dir: Option<&str>) -> Security {
 }
 
 #[test]
-fn disabled_security_is_never_refused() {
-    assert_eq!(check(&Security::default(), true, true, false), None);
+fn security_is_on_by_default_and_disabled_security_is_never_refused() {
+    assert!(Security::default().enabled);
+    let disabled = Security {
+        enabled: false,
+        ..Security::default()
+    };
+    assert_eq!(check(&disabled, true, false), None);
 }
 
 #[rstest]
-#[case::files_without_dir(
-    enabled(Source::Files, None),
-    false,
-    false,
-    false,
-    "security.config_dir"
-)]
-#[case::with_the_token(enabled(Source::Api, None), true, false, false, "auth.enabled")]
-#[case::api_in_a_cluster(enabled(Source::Api, None), false, true, true, "security.source")]
+#[case::files_without_dir(enabled(Source::Files, None), false, false, "security.config_dir")]
+#[case::api_in_a_cluster(enabled(Source::Api, None), true, true, "security.source")]
 #[case::cluster_without_mutual_tls(
     enabled(Source::Files, Some("/etc/edgewit/security")),
-    false,
     true,
     false,
     "security.enabled"
 )]
 fn conflicting_settings_are_refused(
     #[case] security: Security,
-    #[case] auth: bool,
     #[case] clustered: bool,
     #[case] transport_tls: bool,
     #[case] key: &str,
 ) {
-    let (refused, _) = check(&security, auth, clustered, transport_tls).expect("refused");
+    let (refused, _) = check(&security, clustered, transport_tls).expect("refused");
 
     assert_eq!(refused, key);
 }
@@ -53,5 +49,5 @@ fn conflicting_settings_are_refused(
 #[case::single_node_api(enabled(Source::Api, None), false)]
 #[case::cluster_files_with_tls(enabled(Source::Files, Some("/etc/edgewit/security")), true)]
 fn workable_settings_pass(#[case] security: Security, #[case] clustered: bool) {
-    assert_eq!(check(&security, false, clustered, true), None);
+    assert_eq!(check(&security, clustered, true), None);
 }

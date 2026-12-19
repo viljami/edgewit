@@ -35,14 +35,11 @@ fn assert_mentions(message: &str, needles: &[&str]) {
 #[rstest]
 #[case::integer_text("123")]
 #[case::boolean_text("true")]
-fn t026_ac1_env_basic_username_is_kept_verbatim(#[case] username: &str) {
-    let config = load_env(&[
-        ("EDGEWIT_DATA_DIR", "/tmp/x"),
-        ("EDGEWIT_AUTH__BASIC_USERNAME", username),
-    ])
-    .unwrap_or_else(|err| panic!("{username:?} is a valid user name: {err}"));
+fn t026_ac1_env_node_name_is_kept_verbatim(#[case] name: &str) {
+    let config = load_env(&[("EDGEWIT_DATA_DIR", "/tmp/x"), ("EDGEWIT_NODE__NAME", name)])
+        .unwrap_or_else(|err| panic!("{name:?} is a valid node name: {err}"));
 
-    assert_eq!(config.auth.basic_username, username);
+    assert_eq!(config.node.name, name);
 }
 
 #[test]
@@ -65,7 +62,7 @@ fn t026_ac2_env_string_key_is_still_validated(#[case] var: &str, #[case] value: 
 
 #[rstest]
 #[case::writer_memory_mb("EDGEWIT_WRITER_MEMORY_MB", "fifty")]
-#[case::auth_enabled("EDGEWIT_AUTH__ENABLED", "yes")]
+#[case::security_enabled("EDGEWIT_SECURITY__ENABLED", "yes")]
 #[case::max_body_bytes("EDGEWIT_LIMITS__MAX_BODY_BYTES", "lots")]
 fn t026_ac3_env_numeric_or_boolean_key_rejects_wrong_type(#[case] var: &str, #[case] value: &str) {
     let err = load_env(&[("EDGEWIT_DATA_DIR", "/tmp/x"), (var, value)])
@@ -111,9 +108,9 @@ fn assert_hides_secret(message: &str) {
 }
 
 #[rstest]
-#[case::auth_token(
-    "data_dir = \"/tmp/x\"\n[auth]\ntoken = \"test-secret-value\"\n",
-    "auth.token"
+#[case::tls_token(
+    "data_dir = \"/tmp/x\"\n[tls]\ntoken = \"test-secret-value\"\n",
+    "tls.token"
 )]
 #[case::top_level_token("data_dir = \"/tmp/x\"\ntoken = \"test-secret-value\"\n", "token")]
 #[case::limits_password(
@@ -130,7 +127,7 @@ fn t025_ac1_unknown_key_error_names_key_without_value(#[case] text: &str, #[case
 
 #[test]
 fn t025_ac2_parse_error_names_path_and_line_without_source_text() {
-    let (path, err) = load_text("data_dir = \"/tmp/x\"\n[auth]\ntoken = \"test-secret-value\n");
+    let (path, err) = load_text("data_dir = \"/tmp/x\"\n[tls]\ntoken = \"test-secret-value\n");
     let message = err.to_string();
 
     assert_mentions(&message, &[&path]);
@@ -143,20 +140,20 @@ fn t025_ac2_parse_error_names_path_and_line_without_source_text() {
 fn t025_ac3_unknown_env_var_error_names_var_without_value() {
     let err = load_env(&[
         ("EDGEWIT_DATA_DIR", "/tmp/x"),
-        ("EDGEWIT_AUTH__TOKEN", SECRET),
+        ("EDGEWIT_TLS__TOKEN", SECRET),
     ])
-    .expect_err("EDGEWIT_AUTH__TOKEN is not a config variable");
+    .expect_err("EDGEWIT_TLS__TOKEN is not a config variable");
     let message = err.to_string();
 
-    assert_mentions(&message, &["EDGEWIT_AUTH__TOKEN"]);
+    assert_mentions(&message, &["EDGEWIT_TLS__TOKEN"]);
     assert_hides_secret(&message);
 }
 
 #[test]
 fn t025_ac4_known_key_error_still_names_rejected_value() {
-    let (_, err) = load_text("data_dir = \"/tmp/x\"\n[auth]\nenabled = \"yes\"\n");
+    let (_, err) = load_text("data_dir = \"/tmp/x\"\n[security]\nenabled = \"yes\"\n");
 
-    assert_mentions(&err.to_string(), &["auth.enabled", "yes"]);
+    assert_mentions(&err.to_string(), &["security.enabled", "yes"]);
 }
 
 /// A temporary directory that holds config files for one test.
@@ -184,9 +181,7 @@ fn t024_ac1_defaults_fill_every_unset_key() {
     assert_eq!(config.limits.max_concurrent_streams, 100);
     assert_eq!(config.limits.max_connections, 1024);
     assert_eq!(config.log.level, Level::Info);
-    assert!(!config.auth.enabled);
-    assert_eq!(config.auth.token_file, None);
-    assert_eq!(config.auth.basic_username, "edgewit");
+    assert!(config.security.enabled);
 }
 
 #[rstest]
@@ -222,10 +217,9 @@ fn t024_ac2_config_arg_wins_over_edgewit_config(config_dir: TempDir) {
 }
 
 #[test]
-fn t024_ac3_auth_token_and_non_edgewit_vars_are_ignored() {
+fn t024_ac3_non_edgewit_vars_are_ignored() {
     let config = load_env(&[
         ("EDGEWIT_DATA_DIR", "/tmp/x"),
-        ("EDGEWIT_AUTH_TOKEN", "test-token"),
         ("PATH", "/usr/bin"),
         ("HOME", "/home/test"),
     ])
@@ -363,8 +357,6 @@ fn opensearch_security_switches_set_security_enabled(
     all.extend_from_slice(vars);
     let config = load_env(&all).unwrap();
     assert_eq!(config.security.enabled, enabled);
-    assert!(config.security_chosen);
-    assert_eq!(config.upgrade_warnings(), Vec::<String>::new());
 }
 
 #[test]
@@ -374,8 +366,7 @@ fn disable_security_plugin_other_than_true_changes_nothing() {
         ("DISABLE_SECURITY_PLUGIN", "false"),
     ])
     .unwrap();
-    assert!(!config.security.enabled);
-    assert!(!config.security_chosen);
+    assert!(config.security.enabled);
 }
 
 #[test]
@@ -395,31 +386,31 @@ fn security_disabled_setting_must_be_a_boolean() {
     );
 }
 
-#[test]
-fn the_security_default_warns_that_3_0_turns_it_on() {
-    let config = load_env(&[("EDGEWIT_DATA_DIR", "/d")]).unwrap();
+#[rstest]
+#[case::token("EDGEWIT_AUTH_TOKEN")]
+#[case::enabled("EDGEWIT_AUTH__ENABLED")]
+#[case::token_file("EDGEWIT_AUTH__TOKEN_FILE")]
+fn the_removed_token_variables_stop_startup_and_say_what_to_use(#[case] var: &str) {
+    let err = load_env(&[("EDGEWIT_DATA_DIR", "/d"), (var, "test-token")]).unwrap_err();
+
     assert_eq!(
-        config.upgrade_warnings(),
-        [
-            "security is off by default until Edgewit 3.0, which turns it on as OpenSearch does: set \
-          OPENSEARCH_INITIAL_ADMIN_PASSWORD to start with the user admin, or DISABLE_SECURITY_PLUGIN=true \
-          (security.enabled = false) to keep it off"
-        ]
+        err.to_string(),
+        format!(
+            "{var} is no longer supported: Edgewit 3.0 removed the token (auth.*); use security.enabled with \
+             internal users, as in OpenSearch (OPENSEARCH_INITIAL_ADMIN_PASSWORD creates the user admin), or \
+             DISABLE_SECURITY_PLUGIN=true. See Upgrading to 3.0"
+        )
     );
 }
 
 #[test]
-fn the_token_warns_that_3_0_removes_it() {
-    let config = load_env(&[
-        ("EDGEWIT_DATA_DIR", "/d"),
-        ("EDGEWIT_AUTH__ENABLED", "true"),
-    ])
-    .unwrap();
+fn the_removed_auth_table_stops_startup_without_echoing_it() {
+    let (_, err) = load_text("data_dir = \"/tmp/x\"\n[auth]\nenabled = true\n");
+
     assert_eq!(
-        config.upgrade_warnings(),
-        [
-            "auth.* (the API token) is removed in Edgewit 3.0: move to security.enabled = true with internal \
-          users; OPENSEARCH_INITIAL_ADMIN_PASSWORD creates the user admin on the first start"
-        ]
+        err.to_string(),
+        "auth is no longer supported: Edgewit 3.0 removed the token (auth.*); use security.enabled with internal \
+         users, as in OpenSearch (OPENSEARCH_INITIAL_ADMIN_PASSWORD creates the user admin), or \
+         DISABLE_SECURITY_PLUGIN=true. See Upgrading to 3.0"
     );
 }

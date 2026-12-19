@@ -23,7 +23,7 @@ image:
 # Run the e2e suite against the local image.
 e2e: image
 	docker rm -f edgewit-e2e >/dev/null 2>&1 || true
-	docker run -d --name edgewit-e2e -p 9200:9200 edgewit:local
+	docker run -d --name edgewit-e2e -p 9200:9200 -e DISABLE_SECURITY_PLUGIN=true edgewit:local
 	EDGEWIT_URL=http://localhost:9200 EDGEWIT_IMAGE=edgewit:local cargo test -p edgewit-e2e --locked; \
 	  status=$$?; docker rm -f edgewit-e2e >/dev/null; exit $$status
 

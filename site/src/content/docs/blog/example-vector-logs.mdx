@@ -82,7 +82,7 @@ sinks:
 ```
 
 - `api_version: v8` tells Vector which request format to use without probing; OpenSearch accepts the same format.
-- With [auth](../../guides/authentication/) on, add `auth: { strategy: basic, user: edgewit, password: "${EDGEWIT_TOKEN}" }`
+- With [security](../../guides/authentication/) on (the default from 3.0), add `auth: { strategy: basic, user: vector, password: "${EDGEWIT_PASSWORD}" }`
   to the sink.
 
 Run it:

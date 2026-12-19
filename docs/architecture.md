@@ -114,11 +114,11 @@ and `aggs::meta` shows each aggregation's `meta`. `crates/edgewit` adds `filter_
 `resolve` (`_resolve/index`), `cat::{templates, plugins}`, `GET /_mapping`, `GET /_aliases`, `GET /_template`, and
 the `_search` URL options in `search::options`.
 
-## Auth and index definitions (M7, ADR 0010)
+## Index definitions (M7, ADR 0010)
 
-`crates/edgewit::auth` loads the token (`Guard::load`), checks `Authorization` (Bearer, or Basic with the token as
-password, compared in constant time) and wraps the whole router (`protect`); `GET /` and `GET /_cluster/health` stay
-open. `edgewit-core::definitions` reads `index_definitions_dir` and applies it to the catalog before the bind;
+The M7 token (`crates/edgewit::auth`) was removed in 3.0 (ADR 0038); `crates/edgewit::security` and
+`edgewit-security` check internal users instead (M19, ADR 0032), and `security::warnings` holds the startup warnings
+about exposure and cleartext passwords. `edgewit-core::definitions` reads `index_definitions_dir` and applies it to the catalog before the bind;
 `Catalog::protect` makes those indices undeletable through the API.
 
 ## Full-text search (M8, ADR 0011)
@@ -241,7 +241,7 @@ does the source acknowledge the messages to its broker.
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `limits::limit_body`
-(413 over `limits.max_body_bytes`) → `security::protect` (when `security.enabled`) or `auth::protect` (when `auth.enabled`) → `app()` router →
+(413 over `limits.max_body_bytes`) → `security::protect` (when `security.enabled`, the default) → `app()` router →
 handler → `render` (JSON, `?pretty`) or `OpenSearchError`. Unmatched paths and methods go to the router fallbacks in
 `error`, which also return `OpenSearchError`. Nothing returns a plain-text or empty error body, except the 401 and the 413, which match OpenSearch's.
 

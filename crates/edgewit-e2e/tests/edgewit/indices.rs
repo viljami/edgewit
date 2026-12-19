@@ -31,7 +31,7 @@ async fn create(name: &str) {
 }
 
 #[tokio::test]
-async fn create_without_body_makes_empty_strict_index() {
+async fn create_without_body_makes_empty_index() {
     let name = unique_name("create");
 
     let response = put_index(&name, None).await;
@@ -44,7 +44,7 @@ async fn create_without_body_makes_empty_strict_index() {
     );
     let index = get_index(&name).await;
     delete_index_quietly(&name).await;
-    assert_eq!(index["mappings"], json!({"dynamic": "strict"}));
+    assert_eq!(index["mappings"], json!({}));
     assert_eq!(index["aliases"], json!({}));
     assert_eq!(index_setting(&index, "/number_of_replicas"), "1");
     assert_eq!(index_setting(&index, "/number_of_shards"), "1");
@@ -52,9 +52,7 @@ async fn create_without_body_makes_empty_strict_index() {
         assert_json_snapshot!(index, @r#"
             {
               "aliases": {},
-              "mappings": {
-                "dynamic": "strict"
-              },
+              "mappings": {},
               "settings": {
                 "index": {
                   "creation_date": "[string]",

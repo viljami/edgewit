@@ -14,7 +14,7 @@ if [ -z "${SERVER_BIN:-}" ]; then
 fi
 
 data_dir=$(mktemp -d)
-EDGEWIT_DATA_DIR="$data_dir" EDGEWIT_BIND="127.0.0.1:$port" EDGEWIT_LOG__LEVEL=warn "$SERVER_BIN" &
+DISABLE_SECURITY_PLUGIN=true EDGEWIT_DATA_DIR="$data_dir" EDGEWIT_BIND="127.0.0.1:$port" EDGEWIT_LOG__LEVEL=warn "$SERVER_BIN" &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$data_dir"' EXIT
 

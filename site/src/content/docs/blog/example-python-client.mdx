@@ -101,4 +101,5 @@ steady stream of readings, send them in batches of a few hundred to a few thousa
   formats.
 - Writing to an index that does not exist is a `404`, as with OpenSearch's `action.auto_create_index: false`. Create
   indices first, or ship them as [index definition files](../../guides/index-definitions/).
-- With [auth](../../guides/authentication/) on, pass `http_auth=("edgewit", token)`.
+- With [security](../../guides/authentication/) on (the default from 3.0), pass `http_auth=("admin", password)`, or
+  better, a user with only the access the script needs.

@@ -8,7 +8,7 @@ use tokio::{
 };
 
 use super::*;
-use crate::config::Batch;
+use crate::config::{Batch, Credentials};
 
 /// A fake Edgewit that answers each request with the next scripted `(status, body)` and keeps every request.
 struct Fake {
@@ -85,11 +85,14 @@ impl Fake {
     }
 }
 
-fn edgewit(url: &str, token: Option<&str>) -> Edgewit {
+fn edgewit(url: &str, credentials: Option<(&str, &str)>) -> Edgewit {
     Edgewit::new(Sink {
         url: url.to_owned(),
         index: "logs".to_owned(),
-        token: token.map(str::to_owned),
+        credentials: credentials.map(|(username, password)| Credentials {
+            username: username.to_owned(),
+            password: password.to_owned(),
+        }),
         batch: Batch {
             docs: 10,
             bytes: 1 << 20,
@@ -182,16 +185,16 @@ async fn a_failed_request_is_sent_again_whole() {
 }
 
 #[tokio::test]
-async fn the_token_is_sent_as_a_bearer() {
+async fn the_credentials_are_sent_as_basic() {
     let fake = Fake::start(vec![items(&[201])]).await;
     let (_stop, shutdown) = Shutdown::manual();
-    edgewit(&fake.url, Some("test-token"))
+    edgewit(&fake.url, Some(("sidecar", "changeme")))
         .settle(&docs(1), &shutdown)
         .await;
     let request = fake.requests.lock().await[0].to_ascii_lowercase();
     assert!(request.starts_with("post /_bulk http/1.1\r\n"), "{request}");
     assert!(
-        request.contains("authorization: bearer test-token\r\n"),
+        request.contains("authorization: basic c2lkzwnhcjpjagfuz2vtzq==\r\n"),
         "{request}"
     );
     assert!(
