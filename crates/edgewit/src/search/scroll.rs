@@ -351,7 +351,7 @@ fn free(
     }
     let freed: usize = if ids.iter().any(|id| id == "_all") {
         contexts
-            .remove_all(true)
+            .remove_all(true, user)
             .iter()
             .map(|(_, context)| context.targets.len())
             .sum()

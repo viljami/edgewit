@@ -97,7 +97,7 @@ fn remove_all_takes_only_the_kind_asked_for() {
         .insert(context(false, Duration::from_secs(60)))
         .unwrap();
 
-    assert_eq!(contexts.remove_all(true).len(), 1);
+    assert_eq!(contexts.remove_all(true, None).len(), 1);
     assert_eq!(
         contexts
             .pits()

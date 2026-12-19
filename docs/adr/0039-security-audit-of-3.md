@@ -17,7 +17,8 @@ bodies, the contexts scroll and point in time keep between requests, the startup
   grants to ordinary readers. Such a user could guess the id of a scroll another user opened on an index they may not
   read, and page through it. Each scroll now keeps the user who opened it; another user's next page is OpenSearch's 403
   `security_exception` "Wrong user in reader context", as its security plugin answers, and freeing another user's
-  scroll frees nothing (`num_freed: 0`). Without security, scrolls have no owner.
+  scroll frees nothing (`num_freed: 0`), also through `DELETE /_search/scroll/_all`, which frees only the caller's
+  own scrolls. Without security, scrolls have no owner.
 - **Low: anything below `/_plugins/_security/health` answered without credentials.** Only the exact path is open now.
 - **Point in time: stricter than OpenSearch, not open.** A `pit` search runs on `/_search`, which needs
   `indices:data/read/search` on every index, so a stolen id gives nothing the user could not already read. OpenSearch

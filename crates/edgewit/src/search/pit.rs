@@ -217,7 +217,7 @@ pub async fn delete_all(
 ) -> Result<Response, Response> {
     let pretty = render::is_pretty(&query)?;
     let pits: Vec<Value> = contexts
-        .remove_all(false)
+        .remove_all(false, None)
         .into_iter()
         .map(|(id, _)| json!({"successful": true, "pit_id": id}))
         .collect();

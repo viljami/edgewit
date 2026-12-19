@@ -8,10 +8,11 @@ use serde_json::{Value, json};
 use super::{as_user, fixture, indices, reason};
 
 #[rstest]
-#[case::index_path("/secret/_search?scroll=1m")]
-#[case::every_index("/_search?scroll=1m")]
+#[case::index_path("/secret/_search?scroll=1m", false)]
+#[case::every_index("/_search?scroll=1m", false)]
+#[case::freeing_all("/secret/_search?scroll=1m", true)]
 #[tokio::test]
-async fn another_user_cannot_continue_or_free_a_scroll(#[case] open: &str) {
+async fn another_user_cannot_continue_or_free_a_scroll(#[case] open: &str, #[case] all: bool) {
     let fixture = fixture();
     let server = &fixture.server;
     indices(server).await;
@@ -36,8 +37,9 @@ async fn another_user_cannot_continue_or_free_a_scroll(#[case] open: &str) {
         .add_header(thief.clone(), password.clone())
         .json(&json!({"scroll_id": id}))
         .await;
+    let target = if all { "_all" } else { id.as_str() };
     let freed: Value = server
-        .delete(&format!("/_search/scroll/{id}"))
+        .delete(&format!("/_search/scroll/{target}"))
         .add_header(thief, password)
         .await
         .json();

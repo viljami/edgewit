@@ -185,13 +185,15 @@ impl Contexts {
         self.lock().by_id.remove(&id)
     }
 
-    /// Frees every scroll, or every point in time, answering their ids and contexts.
-    pub fn remove_all(&self, scrolls: bool) -> Vec<(String, Context)> {
+    /// Frees every scroll, or every point in time, that `user` may use ([`Self::belongs_to`]), answering their ids and
+    /// contexts.
+    pub fn remove_all(&self, scrolls: bool, user: Option<&str>) -> Vec<(String, Context)> {
         let mut open = self.lock();
         let ids: Vec<u64> = open
             .by_id
             .iter()
             .filter(|(_, context)| context.scroll.is_some() == scrolls)
+            .filter(|(_, context)| context.owner.is_none() || context.owner.as_deref() == user)
             .map(|(id, _)| *id)
             .collect();
         let prefix = if scrolls { SCROLL_PREFIX } else { PIT_PREFIX };
