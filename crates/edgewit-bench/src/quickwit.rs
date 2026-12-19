@@ -33,7 +33,7 @@ pub fn index_body() -> String {
             "field_mappings": [
                 {"name": "@timestamp", "type": "datetime", "input_formats": ["rfc3339", "unix_timestamp"],
                  "output_format": "unix_timestamp_secs", "fast_precision": "seconds", "fast": true},
-                {"name": "clientip", "type": "text", "tokenizer": "raw", "fast": true},
+                {"name": "clientip", "type": "ip", "fast": true},
                 {"name": "request", "type": "text", "tokenizer": "standard", "record": "position"},
                 {"name": "request_raw", "type": "text", "tokenizer": "raw", "fast": true},
                 {"name": "status", "type": "i64", "fast": true},

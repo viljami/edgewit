@@ -20,7 +20,7 @@ use crate::{
 /// OpenSearch's default `size`.
 const DEFAULT_SIZE: usize = 10;
 /// The most buckets one source of the chain keeps: OpenSearch's default `search.max_buckets`.
-const SOURCE_BUCKETS: usize = 65_535;
+pub const SOURCE_BUCKETS: usize = 65_535;
 /// The name of each aggregation of the chain below the first.
 const CHAIN: &str = "\u{1}composite";
 
@@ -29,6 +29,8 @@ pub struct Composite {
     pub sources: Vec<SourceSpec>,
     pub size: usize,
     pub after: Option<Map<String, Value>>,
+    /// Set when the chain runs a `multi_terms` (see [`multi_terms`](super::multi_terms)).
+    pub multi: Option<super::multi_terms::MultiTerms>,
 }
 
 /// One source: its name, its aggregation, and the order of its values.
@@ -93,6 +95,7 @@ pub fn parse(node: &Node) -> Result<AggKind, IndexError> {
         sources,
         size,
         after,
+        multi: None,
     })))
 }
 
@@ -188,9 +191,12 @@ pub fn expand(aggs: Vec<Agg>) -> Vec<Agg> {
     out
 }
 
-fn nested(aggs: &[Agg]) -> bool {
-    aggs.iter()
-        .any(|agg| matches!(agg.kind, AggKind::Composite(_)) || nested(&agg.subs))
+/// The first `composite` or `multi_terms` inside `aggs` or their sub-aggregations.
+fn nested(aggs: &[Agg]) -> Option<&Composite> {
+    aggs.iter().find_map(|agg| match &agg.kind {
+        AggKind::Composite(composite) => Some(composite.as_ref()),
+        _ => nested(&agg.subs),
+    })
 }
 
 /// The Java factory OpenSearch names for a parent aggregation in its error.
@@ -212,11 +218,18 @@ fn factory(kind: &AggKind) -> &'static str {
 ///
 /// `illegal_argument_exception` when `after` lacks a source's value, or for a `composite` inside another aggregation.
 pub fn collapse(aggs: &[Agg], rendered: &mut Map<String, Value>) -> Result<(), IndexError> {
-    if let Some(parent) = aggs.iter().find(|agg| nested(&agg.subs)) {
-        return Err(IndexError::illegal_argument(format!(
-            "[composite] aggregation cannot be used with a parent aggregation of type: [{}]",
-            factory(&parent.kind)
-        )));
+    if let Some((parent, inner)) = aggs
+        .iter()
+        .find_map(|agg| nested(&agg.subs).map(|inner| (agg, inner)))
+    {
+        return Err(IndexError::illegal_argument(if inner.multi.is_some() {
+            "[multi_terms] under another aggregation is not supported by Edgewit".to_owned()
+        } else {
+            format!(
+                "[composite] aggregation cannot be used with a parent aggregation of type: [{}]",
+                factory(&parent.kind)
+            )
+        }));
     }
     for agg in aggs {
         let AggKind::Composite(composite) = &agg.kind else {
@@ -227,6 +240,14 @@ pub fn collapse(aggs: &[Agg], rendered: &mut Map<String, Value>) -> Result<(), I
             .unwrap_or(Value::Null);
         let mut rows = Vec::new();
         flatten(composite, &chain, 0, &mut Map::new(), &mut rows);
+        if let Some(multi) = &composite.multi {
+            let mut out = super::multi_terms::render(multi, composite.sources.len(), rows);
+            if let Some(meta) = &agg.meta {
+                out.insert("meta".into(), meta.clone());
+            }
+            rendered.insert(agg.name.clone(), Value::Object(out));
+            continue;
+        }
         rows.sort_by(|a, b| compare(composite, &a.0, &b.0));
         if let Some(after) = &composite.after {
             for spec in &composite.sources {
@@ -281,9 +302,13 @@ fn flatten(
         let Value::Object(bucket) = bucket else {
             continue;
         };
-        // A date shows as text only when the source gives a `format`, else as epoch milliseconds.
+        // A date shows as text only when the source gives a `format`, else as epoch milliseconds; `multi_terms`
+        // shows every value as its `terms` bucket shows it as text, when it does.
         let shown = match (&spec.kind, &spec.source.format) {
             (AggKind::DateHistogram { .. }, Some(_)) => bucket.get("key_as_string"),
+            (AggKind::Terms { .. }, _) if composite.multi.is_some() => {
+                bucket.get("key_as_string").or_else(|| bucket.get("key"))
+            }
             _ => bucket.get("key"),
         };
         key.insert(spec.name.clone(), shown.cloned().unwrap_or(Value::Null));
@@ -322,7 +347,7 @@ fn compare(composite: &Composite, a: &Map<String, Value>, b: &Map<String, Value>
 }
 
 /// Numbers numerically, text by its bytes, a missing value first.
-fn value_order(a: Option<&Value>, b: Option<&Value>) -> Ordering {
+pub fn value_order(a: Option<&Value>, b: Option<&Value>) -> Ordering {
     match (a, b) {
         (Some(Value::Number(a)), Some(Value::Number(b))) => {
             let (a, b) = (a.as_f64().unwrap_or(0.0), b.as_f64().unwrap_or(0.0));

@@ -55,6 +55,7 @@ mod mappings;
 mod mget;
 mod msearch;
 mod multi_match;
+mod multi_terms;
 mod nodes_stats;
 mod open_close;
 mod params;

@@ -213,7 +213,7 @@ fn terms(fields: &[&Field]) -> Result<AggKind, IndexError> {
     })
 }
 
-fn orders(field: &Field) -> Result<Vec<Order>, IndexError> {
+pub fn orders(field: &Field) -> Result<Vec<Order>, IndexError> {
     let entries: Vec<&Field> = match &field.value.kind {
         Kind::Object(entries) => entries.iter().collect(),
         Kind::Array(items) => items.iter().filter_map(Node::fields).flatten().collect(),

@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 /// The index both servers load.
 pub const INDEX: &str = "logs";
 
-/// The `PUT /logs` body. `http_logs` maps `clientip` as `ip`, `request.raw` with `ignore_above` and `message`
-/// unindexed; Edgewit has none of those, so both servers get `keyword` and plain fields.
+/// The `PUT /logs` body: `http_logs`' own mapping of the fields the corpus holds, `clientip` as `ip` and
+/// `request.raw` with `ignore_above`.
 pub fn index_body() -> String {
     json!({
         "settings": {"number_of_shards": 1, "number_of_replicas": 0},
@@ -16,8 +16,8 @@ pub fn index_body() -> String {
             "dynamic": "strict",
             "properties": {
                 "@timestamp": {"type": "date", "format": "strict_date_optional_time||epoch_second"},
-                "clientip": {"type": "keyword"},
-                "request": {"type": "text", "fields": {"raw": {"type": "keyword"}}},
+                "clientip": {"type": "ip"},
+                "request": {"type": "text", "fields": {"raw": {"type": "keyword", "ignore_above": 256}}},
                 "status": {"type": "integer"},
                 "size": {"type": "integer"}
             }
@@ -48,7 +48,7 @@ fn search(name: &'static str, body: Value) -> Search {
 }
 
 /// The searches, in the order they run: `http_logs`' operations first (with `multi_terms` replaced by a `terms`
-/// aggregation, which Edgewit has), then full text. Hourly histograms use `fixed_interval: 1h` and `match` its
+/// aggregation, which Quickwit has), then full text. Hourly histograms use `fixed_interval: 1h` and `match` its
 /// operator in capitals: the same for OpenSearch and Edgewit, and the only spellings Quickwit takes.
 #[must_use]
 pub fn searches() -> Vec<Search> {

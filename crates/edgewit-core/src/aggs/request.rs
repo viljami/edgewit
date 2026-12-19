@@ -116,6 +116,7 @@ impl AggKind {
             Self::DateHistogram { .. } => "date_histogram",
             Self::Range { dates: None, .. } => "range",
             Self::Range { dates: Some(_), .. } => "date_range",
+            Self::Composite(composite) if composite.multi.is_some() => "multi_terms",
             Self::Composite(_) => "composite",
             Self::TopHits(_) => "top_hits",
             Self::Filters(_) => "filters",
@@ -235,6 +236,11 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
                     (super::top_hits::parse(&part.value)?, Source::default())
                 } else if name == "composite" {
                     (super::composite::parse(&part.value)?, Source::default())
+                } else if name == "multi_terms" {
+                    (
+                        super::multi_terms::parse(&entry.name, &part.value)?,
+                        Source::default(),
+                    )
                 } else if name == "filters" {
                     (
                         super::filters::parse(&entry.name, &part.value)?,
