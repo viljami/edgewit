@@ -1,5 +1,5 @@
-//! The rows a PPL query's commands run on after its search (ADR 0048): each row's values by column name, the
-//! columns shown, and the fields the next command may name.
+//! The rows a PPL query's commands run on after its search (ADR 0048, ADR 0050): each row's values by column name,
+//! the columns shown, and the fields the next command may name.
 
 use serde_json::{Map, Value};
 
@@ -20,14 +20,14 @@ pub struct Table {
     /// that picks columns, those columns.
     available: Vec<Column>,
     rows: Vec<Map<String, Value>>,
+    /// Whether the rows are in an order a command asked for, which `dedup` keeps.
+    ordered: bool,
 }
 
+mod reduce;
+
 fn column(name: String, kind: FieldType) -> Column {
-    Column {
-        name,
-        alias: None,
-        kind,
-    }
+    Column::plain(name, kind)
 }
 
 impl Table {
@@ -63,7 +63,15 @@ impl Table {
             columns,
             available,
             rows,
+            ordered: false,
         }
+    }
+
+    /// The table, with its rows marked as sorted by the search when `ordered`.
+    #[must_use]
+    pub fn sorted(mut self, ordered: bool) -> Self {
+        self.ordered = ordered;
+        self
     }
 
     /// The rows of `stats`: each column under its alias or name.
@@ -87,6 +95,7 @@ impl Table {
             available: columns.clone(),
             columns,
             rows,
+            ordered: true,
         }
     }
 
@@ -165,6 +174,7 @@ impl Table {
                 }
                 self.rows
                     .sort_by(|left, right| grouped::compare_rows(order, left, right));
+                self.ordered = true;
             }
             Command::Head { count, from } => {
                 let skip = usize::try_from(*from).unwrap_or(usize::MAX);
@@ -189,6 +199,19 @@ impl Table {
             Command::Stats { .. } => {
                 return Err(unsupported("A [stats] after a command other than [where]"));
             }
+            Command::Eval(assignments) => return self.eval(assignments),
+            Command::Dedup {
+                count,
+                fields,
+                keepempty,
+                consecutive,
+            } => return self.dedup(*count, fields, *keepempty, *consecutive),
+            Command::Top {
+                rare,
+                count,
+                fields,
+                by,
+            } => return self.top(*rare, *count, fields, by),
         }
         Ok(self)
     }

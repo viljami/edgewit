@@ -7,10 +7,12 @@ use serde_json::{Number, Value};
 
 use super::{
     SqlError,
+    expression::Expr,
     lexer::{Token, tokens},
 };
 
 mod catalog;
+mod column;
 mod condition;
 
 /// A statement.
@@ -77,20 +79,29 @@ pub struct Column {
     pub alias: Option<String>,
 }
 
-/// What a column shows: a field, or an aggregate of the rows of a group.
+/// What a column shows: a field, an aggregate of the rows of a group, or an expression (ADR 0050).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Item {
     Field(String),
     Aggregate(Aggregate),
+    Expression(Expression),
+}
+
+/// A computed column: the expression, and its name as written (`upper(k)`, `n + 1`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Expression {
+    pub expr: Expr,
+    pub name: String,
 }
 
 impl Item {
-    /// The column's name: the field, or the aggregate as written (`count(*)`).
+    /// The column's name: the field, or the aggregate or expression as written (`count(*)`).
     #[must_use]
     pub fn name(&self) -> &str {
         match self {
             Self::Field(field) => field,
             Self::Aggregate(aggregate) => &aggregate.name,
+            Self::Expression(expression) => &expression.name,
         }
     }
 }
@@ -188,6 +199,7 @@ pub fn parse(sql: &str) -> Result<Statement, SqlError> {
         SqlError::parser(&sql.chars().skip(at).take(1).collect::<String>(), at + 1)
     })?;
     let mut parser = Parser {
+        text: sql.to_owned(),
         tokens: read,
         at: 0,
     };
@@ -215,6 +227,7 @@ pub fn parse(sql: &str) -> Result<Statement, SqlError> {
 #[must_use]
 pub fn aggregate_named(text: &str) -> Option<Aggregate> {
     let mut parser = Parser {
+        text: text.to_owned(),
         tokens: tokens(text).ok()?,
         at: 0,
     };
@@ -223,6 +236,7 @@ pub fn aggregate_named(text: &str) -> Option<Aggregate> {
 }
 
 struct Parser {
+    text: String,
     tokens: Vec<(Token, usize)>,
     at: usize,
 }
@@ -310,19 +324,6 @@ impl Parser {
             return Ok(Columns::All);
         }
         self.list(Self::column).map(Columns::Named)
-    }
-
-    fn column(&mut self) -> Result<Column, SqlError> {
-        let item = match self.aggregate()? {
-            Some(aggregate) => Item::Aggregate(aggregate),
-            None => Item::Field(self.name()?),
-        };
-        // `AS` is optional before an alias.
-        let named = self.take_keyword("AS")
-            || matches!(self.tokens.get(self.at), Some((Token::Name(word), _)) if !is_reserved(word))
-            || matches!(self.tokens.get(self.at), Some((Token::Quoted(_), _)));
-        let alias = if named { Some(self.name()?) } else { None };
-        Ok(Column { item, alias })
     }
 
     fn order(&mut self) -> Result<Order, SqlError> {
@@ -437,7 +438,7 @@ impl Parser {
         self.unexpected_at(self.at.saturating_sub(1))
     }
 
-    fn unexpected_at(&self, at: usize) -> SqlError {
+    pub(super) fn unexpected_at(&self, at: usize) -> SqlError {
         match self.tokens.get(at) {
             Some((token, start)) => {
                 let text = shown(token);
@@ -459,7 +460,7 @@ fn shown(token: &Token) -> String {
 }
 
 /// Words that end a column list or a condition, and so are no names there.
-fn is_reserved(word: &str) -> bool {
+pub(crate) fn is_reserved(word: &str) -> bool {
     const RESERVED: &[&str] = &[
         "SELECT", "FROM", "WHERE", "ORDER", "BY", "LIMIT", "OFFSET", "AND", "OR", "NOT", "AS",
         "ASC", "DESC", "IN", "BETWEEN", "LIKE", "IS", "NULL", "NULLS", "GROUP", "HAVING",

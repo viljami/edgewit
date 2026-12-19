@@ -94,11 +94,13 @@ fn groups_show_under_their_aliases() {
                 name: "count()".into(),
                 alias: Some("c".into()),
                 kind: FieldType::Long,
+                computed: None,
             },
             Column {
                 name: "k".into(),
                 alias: None,
                 kind: FieldType::Keyword,
+                computed: None,
             },
         ],
         vec![vec![json!(2), json!("a")], vec![json!(1), json!("b")]],

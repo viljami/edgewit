@@ -1,5 +1,5 @@
-//! PPL queries (ADR 0048): `[search] source=<index>[, <index>] [<condition>]`, then commands after `|`: `where`,
-//! `fields`, `sort`, `head`, `rename` and `stats`.
+//! PPL queries (ADR 0048, ADR 0050): `[search] source=<index>[, <index>] [<condition>]`, then commands after `|`:
+//! `where`, `fields`, `sort`, `head`, `rename`, `stats`, `eval`, `dedup`, `top` and `rare`.
 //! <https://docs.opensearch.org/3.10/search-plugins/sql/ppl/functions/>
 
 use serde_json::Value;
@@ -7,11 +7,13 @@ use serde_json::Value;
 use super::{syntax, unsupported};
 use crate::sql::{
     SqlError,
+    expression::Expr,
     lexer::{Token, tokens},
     parser::{Aggregate, Condition, Function, Order},
 };
 
 mod expression;
+mod reduce;
 
 /// A query: the index expression, the search's condition, and the commands after it.
 #[derive(Debug, Clone, PartialEq)]
@@ -41,14 +43,26 @@ pub enum Command {
         aggregates: Vec<(Aggregate, Option<String>)>,
         by: Vec<String>,
     },
+    /// `eval a = n + 1, b = upper(k)`: each field and its expression, in order.
+    Eval(Vec<(String, Expr)>),
+    /// `dedup [count] a, b [keepempty=true] [consecutive=true]`.
+    Dedup {
+        count: u64,
+        fields: Vec<String>,
+        keepempty: bool,
+        consecutive: bool,
+    },
+    /// `top [count] a, b [by c]`, or `rare` with `rare` set: the most (or least) common values and their counts.
+    Top {
+        rare: bool,
+        count: u64,
+        fields: Vec<String>,
+        by: Vec<String>,
+    },
 }
 
 /// The commands PPL has that Edgewit does not run yet.
 const LATER: &[&str] = &[
-    "eval",
-    "dedup",
-    "top",
-    "rare",
     "parse",
     "grok",
     "patterns",
@@ -146,11 +160,7 @@ impl Parser {
             }
             "sort" => Ok(Command::Sort(self.list(Self::order)?)),
             "head" => {
-                let count = if matches!(self.tokens.get(self.at), Some((Token::Number(_), _))) {
-                    self.count()?
-                } else {
-                    10
-                };
+                let count = self.optional_count(10)?;
                 let from = if self.take_keyword("from") {
                     self.count()?
                 } else {
@@ -180,6 +190,9 @@ impl Parser {
                 };
                 Ok(Command::Stats { aggregates, by })
             }
+            "eval" => self.eval(),
+            "dedup" => self.dedup(),
+            "top" | "rare" => self.top(word == "rare"),
             _ => {
                 self.at -= 1;
                 Err(self.unexpected())

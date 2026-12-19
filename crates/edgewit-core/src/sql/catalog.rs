@@ -48,11 +48,7 @@ const FIELD_COLUMNS: &[(&str, char)] = &[
 ];
 
 fn column(name: &str, kind: FieldType) -> Column {
-    Column {
-        name: name.to_owned(),
-        alias: None,
-        kind,
-    }
+    Column::plain(name, kind)
 }
 
 /// `SHOW TABLES`' columns.

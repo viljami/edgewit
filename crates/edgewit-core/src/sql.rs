@@ -9,6 +9,7 @@ use crate::{error::IndexError, search::validate::java_name};
 pub mod catalog;
 pub mod cursor;
 pub mod dsl;
+pub mod expression;
 pub mod format;
 pub mod grouped;
 pub mod lexer;

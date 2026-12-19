@@ -49,3 +49,50 @@ fn rows_show_each_value_in_its_column_type() {
     );
     assert_eq!(row(&columns, &json!({})), vec![Value::Null; 7]);
 }
+
+fn mappings() -> Mappings {
+    Mappings::parse(&json!({"properties": {
+        "k": {"type": "keyword"}, "n": {"type": "long"}, "ts": {"type": "date"},
+    }}))
+    .unwrap_or_default()
+}
+
+#[test]
+fn expression_columns_are_named_as_written_and_computed() {
+    let select = select_of("SELECT upper(k) AS u, n + 1, length(k) FROM i");
+
+    let found = columns(&select, &mappings());
+
+    let found = found.unwrap_or_default();
+    let names: Vec<(&str, Option<&str>)> = found
+        .iter()
+        .map(|column| (column.name.as_str(), column.alias.as_deref()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("upper(k)", Some("u")),
+            ("n + 1", None),
+            ("length(k)", None)
+        ]
+    );
+    assert_eq!(
+        row(&found, &json!({"k": "ab", "n": "4"})),
+        [json!("AB"), json!(5), json!(2)]
+    );
+}
+
+#[rstest]
+#[case::beside_a_group(
+    "SELECT upper(k), count(*) FROM i GROUP BY k",
+    "An expression column beside GROUP BY or an aggregate"
+)]
+#[case::in_the_order(
+    "SELECT n + 1 AS m FROM i ORDER BY m",
+    "An ORDER BY on an expression column"
+)]
+fn what_expressions_do_not_do_yet_is_refused(#[case] sql: &str, #[case] what: &str) {
+    let found = columns(&select_of(sql), &mappings());
+
+    assert_eq!(found, Err(crate::sql::SqlError::unsupported(what)));
+}

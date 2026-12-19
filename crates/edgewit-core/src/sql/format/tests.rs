@@ -10,11 +10,13 @@ fn columns() -> Vec<Column> {
             name: "k".into(),
             alias: Some("key".into()),
             kind: FieldType::Keyword,
+            computed: None,
         },
         Column {
             name: "n".into(),
             alias: None,
             kind: FieldType::Long,
+            computed: None,
         },
     ]
 }

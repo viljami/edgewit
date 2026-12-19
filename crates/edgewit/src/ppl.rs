@@ -133,6 +133,7 @@ fn execute(
         Table::of_groups(columns, rows)
     } else {
         Table::of_sources(&mappings, &runner.sources(&planned.select, &mappings)?)
+            .sorted(!planned.select.order.is_empty())
     };
     let table = table.apply(&planned.rest)?;
     let rows = table.rows();

@@ -5,6 +5,7 @@ use serde_json::{Map, Value, json};
 
 use super::{
     SqlError,
+    expression::{self, Dialect, Expr},
     parser::{Columns, Function, Item, Select},
 };
 use crate::{
@@ -18,6 +19,28 @@ pub struct Column {
     pub name: String,
     pub alias: Option<String>,
     pub kind: FieldType,
+    /// For a computed column, its expression and the fields it reads.
+    pub computed: Option<Computed>,
+}
+
+/// An expression column (ADR 0050): the expression, and the name and type of each field it reads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Computed {
+    pub expr: Expr,
+    pub fields: Vec<(String, FieldType)>,
+}
+
+impl Column {
+    /// A column of a field, or of a value that is no expression, named `name`.
+    #[must_use]
+    pub fn plain(name: impl Into<String>, kind: FieldType) -> Self {
+        Self {
+            name: name.into(),
+            alias: None,
+            kind,
+            computed: None,
+        }
+    }
 }
 
 impl Column {
@@ -46,24 +69,70 @@ pub fn columns(select: &Select, mappings: &Mappings) -> Result<Vec<Column>, SqlE
             .into_iter()
             .filter_map(|name| {
                 let kind = mappings.properties.get(&name)?.clone();
-                Some(Column {
-                    name,
-                    alias: None,
-                    kind,
-                })
+                Some(Column::plain(name, kind))
             })
             .collect()),
-        Columns::Named(named) => named
-            .iter()
-            .map(|column| {
-                Ok(Column {
-                    name: column.item.name().to_owned(),
-                    alias: column.alias.clone(),
-                    kind: kind_of(&column.item, mappings)?,
+        Columns::Named(named) => {
+            let columns = named
+                .iter()
+                .map(|column| {
+                    Ok(Column {
+                        name: column.item.name().to_owned(),
+                        alias: column.alias.clone(),
+                        kind: kind_of(&column.item, mappings)?,
+                        computed: computed(&column.item, mappings),
+                    })
                 })
-            })
-            .collect(),
+                .collect::<Result<Vec<_>, SqlError>>()?;
+            refuse_computed(select, &columns)?;
+            Ok(columns)
+        }
     }
+}
+
+/// The expression of a computed column, with the fields it reads.
+fn computed(item: &Item, mappings: &Mappings) -> Option<Computed> {
+    let Item::Expression(expression) = item else {
+        return None;
+    };
+    let mut names = Vec::new();
+    expression.expr.fields(&mut names);
+    let fields = names
+        .into_iter()
+        .filter_map(|name| {
+            let kind = fields::lookup(mappings, &name)?.clone();
+            Some((name, kind))
+        })
+        .collect();
+    Some(Computed {
+        expr: expression.expr.clone(),
+        fields,
+    })
+}
+
+/// Refuses what Edgewit does not do with computed columns yet: group or aggregate beside them, or order by them.
+fn refuse_computed(select: &Select, columns: &[Column]) -> Result<(), SqlError> {
+    let computed: Vec<&Column> = columns
+        .iter()
+        .filter(|column| column.computed.is_some())
+        .collect();
+    if computed.is_empty() {
+        return Ok(());
+    }
+    if select.is_grouped() {
+        return Err(SqlError::unsupported(
+            "An expression column beside GROUP BY or an aggregate",
+        ));
+    }
+    let named = |field: &str| {
+        computed
+            .iter()
+            .any(|column| column.name == field || column.alias.as_deref() == Some(field))
+    };
+    if select.order.iter().any(|order| named(&order.field)) {
+        return Err(SqlError::unsupported("An ORDER BY on an expression column"));
+    }
+    Ok(())
 }
 
 /// The type of a column's values: the field's, or the aggregate's (`count` a `long`, `avg` a `double`, the others
@@ -76,6 +145,7 @@ fn kind_of(item: &Item, mappings: &Mappings) -> Result<FieldType, SqlError> {
     };
     match item {
         Item::Field(name) => field(name),
+        Item::Expression(expression) => expression::kind(&expression.expr, Dialect::Sql, &field),
         Item::Aggregate(aggregate) => {
             let kind = aggregate.field.as_deref().map(field).transpose()?;
             Ok(match aggregate.function {
@@ -121,8 +191,20 @@ pub fn hash_order(mut names: Vec<String>) -> Vec<String> {
 pub fn row(columns: &[Column], source: &Value) -> Vec<Value> {
     columns
         .iter()
-        .map(|column| {
-            value_at(source, &column.name).map_or(Value::Null, |value| cell(&column.kind, value))
+        .map(|column| match &column.computed {
+            Some(computed) => {
+                let field = |name: &str| {
+                    computed
+                        .fields
+                        .iter()
+                        .find(|(field, _)| field == name)
+                        .and_then(|(_, kind)| Some(cell(kind, value_at(source, name)?)))
+                        .unwrap_or(Value::Null)
+                };
+                expression::evaluate(&computed.expr, &column.kind, Dialect::Sql, &field)
+            }
+            None => value_at(source, &column.name)
+                .map_or(Value::Null, |value| cell(&column.kind, value)),
         })
         .collect()
 }

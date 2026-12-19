@@ -363,7 +363,7 @@ pub(crate) fn holds(condition: &Condition, row: &Map<String, Value>) -> bool {
 
 /// How two values compare: numbers as numbers, strings and booleans as themselves; `None` with `null` or across
 /// kinds.
-fn compare(left: &Value, right: &Value) -> Option<Ordering> {
+pub(crate) fn compare(left: &Value, right: &Value) -> Option<Ordering> {
     match (left, right) {
         (Value::Number(left), Value::Number(right)) => left.as_f64()?.partial_cmp(&right.as_f64()?),
         (Value::String(left), Value::String(right)) => Some(left.cmp(right)),

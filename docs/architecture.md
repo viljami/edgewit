@@ -305,3 +305,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0047](adr/0047-sql-aggregates.md) SQL aggregates and the catalog
 - [0048](adr/0048-ppl.md) PPL
 - [0049](adr/0049-sql-cursors.md) SQL cursors
+- [0050](adr/0050-ql-functions.md) SQL and PPL functions
