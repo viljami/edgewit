@@ -79,6 +79,7 @@ export default defineConfig({
 					label: 'Project',
 					items: [
 						{ label: 'Roadmap', slug: 'project/roadmap' },
+						{ label: 'Upgrading to 3.0', slug: 'project/upgrading-to-3' },
 						{ label: 'Contributing and discussion', slug: 'project/contributing' },
 					],
 				},

@@ -11,6 +11,9 @@ services:
     container_name: compare-edgewit
     ports:
       - "127.0.0.1:9200:9200"
+    environment:
+      # Security off, as for OpenSearch below (Edgewit 3.0 turns it on by default).
+      - DISABLE_SECURITY_PLUGIN=true
     volumes:
       - edgewit-data:/data
     cpus: ${BENCH_CPUS:-2}

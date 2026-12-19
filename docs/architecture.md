@@ -293,3 +293,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0035](adr/0035-opensearch-gaps-after-2-10.md) The OpenSearch gaps closed after 2.10
 - [0036](adr/0036-common-terms-and-skipped-blocks.md) Common terms, skipped blocks and numeric sorts
 - [0037](adr/0037-counting-aggregations.md) Counting aggregations without the query
+- [0038](adr/0038-opensearch-defaults-for-3.md) OpenSearch's defaults for 3.0

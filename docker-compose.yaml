@@ -1,5 +1,5 @@
 # A local Edgewit for trying it out. It listens on 127.0.0.1 only: to reach it from other machines, turn on
-# security (users and roles) or the token, and TLS, first. See the configuration guide.
+# security (users and roles) and TLS first. See the configuration guide.
 services:
   edgewit:
     build:
@@ -14,13 +14,10 @@ services:
       - edgewit_data:/data
     environment:
       - EDGEWIT_LOG__LEVEL=info
-      # To require a token, uncomment these and the `secrets` blocks, and put a long random token in
-      # ./edgewit-token (for example `openssl rand -hex 32 > edgewit-token && chmod 600 edgewit-token`).
-      # - EDGEWIT_AUTH__ENABLED=true
-      # - EDGEWIT_AUTH__TOKEN_FILE=/run/secrets/edgewit_token
-    # secrets:
-    #   - source: edgewit_token
-    #     mode: 0400
+      # Security off, said explicitly as for OpenSearch: Edgewit 3.0 turns it on by default. To require users
+      # instead, remove this line and set OPENSEARCH_INITIAL_ADMIN_PASSWORD (for example from an untracked
+      # .env file) to create the user admin on the first start. See "Users and roles".
+      - DISABLE_SECURITY_PLUGIN=true
     restart: unless-stopped
     # Optional: simulate a Raspberry Pi's limits locally.
     # deploy:
@@ -28,10 +25,6 @@ services:
     #     limits:
     #       cpus: '1.0'
     #       memory: 256M
-
-# secrets:
-#   edgewit_token:
-#     file: ./edgewit-token
 
 volumes:
   edgewit_data:

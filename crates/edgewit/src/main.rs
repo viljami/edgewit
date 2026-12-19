@@ -173,7 +173,7 @@ async fn cluster_api(
 }
 
 /// The TLS acceptor, if `tls.*` is set, after logging the warnings for an API other machines can reach without
-/// credentials, or with credentials in cleartext.
+/// credentials, or with credentials in cleartext, and for settings that Edgewit 3.0 changes.
 fn tls_and_warnings(
     config: &edgewit::config::Config,
 ) -> Result<Option<tokio_rustls::TlsAcceptor>, String> {
@@ -196,7 +196,11 @@ fn tls_and_warnings(
     let exposed = secret_files.into_iter().filter_map(|(path, key)| {
         path.and_then(|path| edgewit::secret_file::exposure_warning(path, key))
     });
-    for warning in warnings.into_iter().chain(exposed) {
+    for warning in warnings
+        .into_iter()
+        .chain(exposed)
+        .chain(config.upgrade_warnings())
+    {
         tracing::warn!("{warning}");
     }
     Ok(tls)
@@ -226,13 +230,11 @@ fn security_layer(
     config: &edgewit::config::Config,
     engine: &Arc<Engine>,
 ) -> Result<Arc<edgewit::security::Layer>, String> {
-    let initial_admin = std::env::var(edgewit::security::INITIAL_ADMIN_ENV).ok();
+    let initial_admin = edgewit::security::initial_admin_password(|name| std::env::var(name).ok());
     let (security_config, store) = edgewit::security::store::load(
         &config.security,
         &config.data_dir,
-        initial_admin
-            .as_deref()
-            .filter(|password| !password.is_empty()),
+        initial_admin.as_deref(),
     )
     .map_err(|err| format!("security: {err}"))?;
     let users = security_config.internal_users.len();

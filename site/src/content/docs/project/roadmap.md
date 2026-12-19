@@ -55,7 +55,13 @@ order of the later items.
   `multi_terms` aggregation, and aggregations over every document count without running a query. Against OpenSearch
   and Quickwit on the same data, see [Edgewit, OpenSearch and Quickwit](../../blog/edgewit-opensearch-quickwit/).
 
+- **OpenSearch's security switches (2.13):** `DISABLE_SECURITY_PLUGIN`, `plugins.security.disabled` and
+  `OPENSEARCH_INITIAL_ADMIN_PASSWORD` work as in OpenSearch's image, and startup warns about what 3.0 changes. See
+  [Upgrading to 3.0](../upgrading-to-3/).
+
 ## Next
+
+- **Edgewit 3.0:** OpenSearch's defaults, with security on and `dynamic: true`, and the token removed.
 
 - **Tail latency under load.** Edgewit's throughput is ahead, but its p99 with many clients is higher than
   OpenSearch's: the slowest searches hold up the rest.

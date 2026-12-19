@@ -37,9 +37,20 @@ use tokio::sync::Semaphore;
 
 use crate::{config, error::OpenSearchError};
 
-/// The environment variable with the password of the `admin` user created on the first start (spec §6), as
-/// OpenSearch's `OPENSEARCH_INITIAL_ADMIN_PASSWORD`.
+/// The environment variable with the password of the `admin` user created on the first start (spec §6).
 pub const INITIAL_ADMIN_ENV: &str = "EDGEWIT_INITIAL_ADMIN_PASSWORD";
+
+/// OpenSearch's name for [`INITIAL_ADMIN_ENV`], read when Edgewit's own is not set.
+pub const OPENSEARCH_INITIAL_ADMIN_ENV: &str = "OPENSEARCH_INITIAL_ADMIN_PASSWORD";
+
+/// The initial admin password from the environment read by `var`: Edgewit's variable, else OpenSearch's. An empty
+/// value counts as unset.
+pub fn initial_admin_password(var: impl Fn(&str) -> Option<String>) -> Option<String> {
+    [INITIAL_ADMIN_ENV, OPENSEARCH_INITIAL_ADMIN_ENV]
+        .into_iter()
+        .filter_map(var)
+        .find(|password| !password.is_empty())
+}
 
 /// The challenge OpenSearch's security plugin sends with a 401.
 const CHALLENGE: &str = r#"Basic realm="OpenSearch Security""#;

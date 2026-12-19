@@ -93,3 +93,37 @@ async fn t001_ac18_env_bind_overrides_file_from_edgewit_config(config_dir: TempD
 
     assert_eq!(container.wait_for_root(9400).await, 200);
 }
+
+/// The OpenSearch image's own variables, whose names are not shell identifiers, reach Edgewit through the image's
+/// entrypoint (ADR 0019), and the default security warns about 3.0.
+#[tokio::test]
+async fn opensearch_variables_reach_the_server_through_the_entrypoint() {
+    let container = Container::start(
+        &[
+            "-e",
+            "cluster.name=from-opensearch-variable",
+            "-p",
+            "127.0.0.1::9200",
+        ],
+        &[],
+    )
+    .await;
+    assert_eq!(container.wait_for_root(9200).await, 200);
+    let base = format!("http://127.0.0.1:{}", container.host_port(9200).await);
+
+    let root: serde_json::Value = reqwest::get(format!("{base}/"))
+        .await
+        .expect("GET /")
+        .json()
+        .await
+        .expect("json");
+
+    assert_eq!(root["cluster_name"], "from-opensearch-variable");
+    let logs = container.logs().await;
+    assert!(
+        logs.contains(
+            "security is off by default until Edgewit 3.0, which turns it on as OpenSearch does"
+        ),
+        "{logs}"
+    );
+}

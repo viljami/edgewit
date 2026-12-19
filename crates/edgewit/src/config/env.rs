@@ -46,6 +46,12 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
     ("path.repo", "path.repo"),
 ];
 
+/// The OpenSearch Docker image's switch for its security plugin: `true` turns security off.
+const DISABLE_SECURITY_PLUGIN: &str = "DISABLE_SECURITY_PLUGIN";
+
+/// OpenSearch's setting that turns its security plugin off, as the Docker image takes settings from the environment.
+const SECURITY_DISABLED: &str = "plugins.security.disabled";
+
 /// The prefix of the OpenSearch Docker image's node attribute variables (`node.attr.zone=a`).
 const NODE_ATTR: &str = "node.attr.";
 
@@ -115,7 +121,25 @@ fn apply_opensearch(
         } else if let Some((_, key)) = OPENSEARCH_VARS.iter().find(|(var, _)| var == name) {
             set(table, key, parse(key, raw));
             sources.insert((*key).to_owned(), name.clone());
+        } else if let Some(enabled) = security_switch(name, raw) {
+            set(table, "security.enabled", enabled);
+            sources.insert("security.enabled".to_owned(), name.clone());
         }
+    }
+}
+
+/// The value of `security.enabled` that the OpenSearch variable `name` set to `raw` asks for: `DISABLE_SECURITY_PLUGIN`
+/// turns security off only when `true`, as in the OpenSearch image; `plugins.security.disabled` is the opposite of
+/// `security.enabled`, and a value that is not a boolean is passed on, so it fails with the key's error.
+fn security_switch(name: &str, raw: &str) -> Option<Value> {
+    match name {
+        DISABLE_SECURITY_PLUGIN => (raw == "true").then_some(Value::Boolean(false)),
+        SECURITY_DISABLED => Some(match raw {
+            "true" => Value::Boolean(false),
+            "false" => Value::Boolean(true),
+            _ => Value::String(raw.to_owned()),
+        }),
+        _ => None,
     }
 }
 

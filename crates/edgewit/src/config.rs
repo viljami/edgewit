@@ -86,6 +86,33 @@ pub struct Config {
     pub path: Paths,
     #[serde(default)]
     pub security: security::Security,
+    /// Whether the file or the environment set `security.enabled`, rather than leaving it to the default.
+    #[serde(skip)]
+    pub security_chosen: bool,
+}
+
+impl Config {
+    /// Warnings about settings that Edgewit 3.0 changes, so a node can be moved before the upgrade: 3.0 turns
+    /// security on by default, as OpenSearch does, and removes the token (`auth.*`).
+    #[must_use]
+    pub fn upgrade_warnings(&self) -> Vec<String> {
+        let mut warnings = Vec::new();
+        if self.auth.enabled {
+            warnings.push(
+                "auth.* (the API token) is removed in Edgewit 3.0: move to security.enabled = true with internal \
+                 users; OPENSEARCH_INITIAL_ADMIN_PASSWORD creates the user admin on the first start"
+                    .to_owned(),
+            );
+        } else if !self.security_chosen {
+            warnings.push(
+                "security is off by default until Edgewit 3.0, which turns it on as OpenSearch does: set \
+                 OPENSEARCH_INITIAL_ADMIN_PASSWORD to start with the user admin, or DISABLE_SECURITY_PLUGIN=true \
+                 (security.enabled = false) to keep it off"
+                    .to_owned(),
+            );
+        }
+        warnings
+    }
 }
 
 /// `path.*`.
@@ -246,6 +273,7 @@ pub fn load(
             let key = err.path().to_string();
             invalid(&table, &sources, &key, err.inner())
         })?;
+    config.security_chosen = lookup(&table, "security.enabled").is_some();
     if config.data_dir.as_os_str().is_empty() {
         return Err(invalid(&table, &sources, "data_dir", "must not be empty"));
     }

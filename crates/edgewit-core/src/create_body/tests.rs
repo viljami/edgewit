@@ -137,3 +137,16 @@ fn retention_needs_its_timestamp_field_in_the_same_body() {
     let err = CreateBody::parse(body.as_bytes()).expect_err("refused body");
     assert_eq!(err.kind, ErrorKind::IllegalArgumentException);
 }
+
+#[rstest::rstest]
+#[case::strict(r#"{"mappings": {"dynamic": "strict"}}"#, true)]
+#[case::boolean(r#"{"mappings": {"dynamic": false, "properties": {}}}"#, true)]
+#[case::no_dynamic(r#"{"mappings": {"properties": {"a": {"type": "long"}}}}"#, false)]
+#[case::nested_dynamic_only(
+    r#"{"mappings": {"properties": {"o": {"type": "object", "dynamic": true}}}}"#,
+    false
+)]
+#[case::empty_body("", false)]
+fn a_body_names_dynamic_only_at_the_mappings_root(#[case] body: &str, #[case] names: bool) {
+    assert_eq!(super::names_dynamic(body.as_bytes()), names);
+}

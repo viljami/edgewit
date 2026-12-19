@@ -346,3 +346,80 @@ fn path_repo_is_a_list_from_the_environment_or_the_opensearch_variable() {
             .is_empty()
     );
 }
+
+#[rstest]
+#[case::disable_plugin(&[("DISABLE_SECURITY_PLUGIN", "true")], false)]
+#[case::setting_true(&[("plugins.security.disabled", "true")], false)]
+#[case::setting_false(&[("plugins.security.disabled", "false")], true)]
+#[case::edgewit_wins(
+    &[("plugins.security.disabled", "true"), ("EDGEWIT_SECURITY__ENABLED", "true")],
+    true
+)]
+fn opensearch_security_switches_set_security_enabled(
+    #[case] vars: &[(&str, &str)],
+    #[case] enabled: bool,
+) {
+    let mut all = vec![("EDGEWIT_DATA_DIR", "/d")];
+    all.extend_from_slice(vars);
+    let config = load_env(&all).unwrap();
+    assert_eq!(config.security.enabled, enabled);
+    assert!(config.security_chosen);
+    assert_eq!(config.upgrade_warnings(), Vec::<String>::new());
+}
+
+#[test]
+fn disable_security_plugin_other_than_true_changes_nothing() {
+    let config = load_env(&[
+        ("EDGEWIT_DATA_DIR", "/d"),
+        ("DISABLE_SECURITY_PLUGIN", "false"),
+    ])
+    .unwrap();
+    assert!(!config.security.enabled);
+    assert!(!config.security_chosen);
+}
+
+#[test]
+fn security_disabled_setting_must_be_a_boolean() {
+    let err = load_env(&[
+        ("EDGEWIT_DATA_DIR", "/d"),
+        ("plugins.security.disabled", "nope"),
+    ])
+    .unwrap_err();
+    assert_mentions(
+        &err.to_string(),
+        &[
+            "security.enabled",
+            "(from plugins.security.disabled)",
+            "nope",
+        ],
+    );
+}
+
+#[test]
+fn the_security_default_warns_that_3_0_turns_it_on() {
+    let config = load_env(&[("EDGEWIT_DATA_DIR", "/d")]).unwrap();
+    assert_eq!(
+        config.upgrade_warnings(),
+        [
+            "security is off by default until Edgewit 3.0, which turns it on as OpenSearch does: set \
+          OPENSEARCH_INITIAL_ADMIN_PASSWORD to start with the user admin, or DISABLE_SECURITY_PLUGIN=true \
+          (security.enabled = false) to keep it off"
+        ]
+    );
+}
+
+#[test]
+fn the_token_warns_that_3_0_removes_it() {
+    let config = load_env(&[
+        ("EDGEWIT_DATA_DIR", "/d"),
+        ("EDGEWIT_AUTH__ENABLED", "true"),
+    ])
+    .unwrap();
+    assert_eq!(
+        config.upgrade_warnings(),
+        [
+            "auth.* (the API token) is removed in Edgewit 3.0: move to security.enabled = true with internal \
+          users; OPENSEARCH_INITIAL_ADMIN_PASSWORD creates the user admin on the first start"
+        ]
+    );
+}

@@ -5,6 +5,11 @@ description: Require a token with Bearer or HTTP Basic auth, the way OpenSearch 
 
 import { Aside } from '@astrojs/starlight/components';
 
+<Aside type="caution">
+The token is removed in Edgewit 3.0, which turns OpenSearch's users and roles on by default instead. Move to
+[Users and roles](../users-and-roles/) before upgrading; see [Upgrading to 3.0](../../project/upgrading-to-3/).
+</Aside>
+
 Auth is off by default. With it on, every request needs the token, except `GET /` and `GET /_cluster/health`, which
 clients and load balancers probe before they authenticate.
 
