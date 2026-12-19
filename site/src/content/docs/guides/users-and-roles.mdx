@@ -194,6 +194,10 @@ sign-ins are logged with the user name and client address, never the password.
 | `security.restapi_roles_enabled` | `EDGEWIT_SECURITY__RESTAPI_ROLES_ENABLED` | `all_access,security_rest_api_access` | The roles that may manage users and roles |
 | | `EDGEWIT_INITIAL_ADMIN_PASSWORD` or OpenSearch's `OPENSEARCH_INITIAL_ADMIN_PASSWORD` | none | The `admin` user's password on the first start. Never in the config file |
 
+A scroll belongs to the user who opened it, as in OpenSearch: another user, even one allowed to scroll, gets a `403`
+`Wrong user in reader context` for its next page and cannot free it. A search on a point in time needs
+`indices:data/read/search` on every index, because it runs on `/_search`.
+
 ## Not supported yet
 
 These are refused rather than silently ignored: document- and field-level security and masked fields (`dls`, `fls`,

@@ -57,6 +57,16 @@ pub fn initial_admin_password(var: impl Fn(&str) -> Option<String>) -> Option<St
         .find(|password| !password.is_empty())
 }
 
+/// The signed-in user, put in the request's extensions for handlers that tie state to a user (a scroll's owner).
+#[derive(Clone)]
+pub struct Caller(pub Arc<Subject>);
+
+/// The name of the signed-in user, when security is on.
+#[must_use]
+pub fn user_name(caller: Option<&Caller>) -> Option<String> {
+    caller.map(|caller| caller.0.user.name.clone())
+}
+
 /// The challenge OpenSearch's security plugin sends with a 401.
 const CHALLENGE: &str = r#"Basic realm="OpenSearch Security""#;
 
@@ -160,10 +170,10 @@ pub fn protect(router: Router, layer: Arc<Layer>) -> Router {
     router.layer(middleware::from_fn_with_state(layer, require))
 }
 
-async fn require(State(layer): State<Arc<Layer>>, request: Request, next: Next) -> Response {
+async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Next) -> Response {
     let access = classify(request.method().as_str(), request.uri().path());
     if let Access::SecurityApi(rest) = &access
-        && rest.first().map(String::as_str) == Some("health")
+        && matches!(rest.as_slice(), [only] if only == "health")
     {
         return api::health(request.method());
     }
@@ -196,6 +206,9 @@ async fn require(State(layer): State<Arc<Layer>>, request: Request, next: Next) 
         }
         return unauthorized();
     };
+    request
+        .extensions_mut()
+        .insert(Caller(Arc::clone(&subject)));
     match access {
         Access::SecurityApi(rest) => api::handle(&layer, &subject, peer, &rest, request).await,
         Access::Check(required) => {

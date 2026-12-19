@@ -132,10 +132,9 @@ async fn the_removed_token_stops_at_startup() {
 
     assert_eq!(code.trim(), "1");
     let logs = container.logs().await;
-    assert!(
-        logs.contains("EDGEWIT_AUTH_TOKEN is no longer supported"),
-        "{logs}"
-    );
-    assert!(logs.contains("Upgrading to 3.0"), "{logs}");
+    let removed = "EDGEWIT_AUTH_TOKEN is no longer supported: Edgewit 3.0 removed the token (auth.*); use \
+                   security.enabled with internal users, as in OpenSearch (OPENSEARCH_INITIAL_ADMIN_PASSWORD creates \
+                   the user admin), or DISABLE_SECURITY_PLUGIN=true. See Upgrading to 3.0";
+    assert!(logs.contains(removed), "{logs}");
     assert!(!logs.contains("test-token"), "{logs}");
 }

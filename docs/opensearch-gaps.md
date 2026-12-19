@@ -82,6 +82,7 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 | `api/securityconfig`, `api/allowlist`, `api/nodesdn`, `api/ssl/*`, `api/cache`, `api/tenants`, `api/migrate`, `api/validate` | 404 like any unknown path |
 | The REST API changing a cluster's configuration | A cluster needs `security.source = "files"`; changes through the API would need the cluster state to carry the configuration |
 | `do_not_fail_on_forbidden` | A wildcard that reaches a forbidden index refuses the whole request, as OpenSearch does by default |
+| Searching a point in time with permissions on its own indices only | A `pit` search runs on `/_search` and needs `indices:data/read/search` on every index; OpenSearch checks the point in time's indices (ADR 0039) |
 | `-index` exclusions in an index expression | Checked as a name, so they can refuse a request OpenSearch would allow, never the reverse |
 
 ## 7. Proposed order
@@ -89,7 +90,7 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 Done: scroll and point in time (§1, ADR 0034); the index operations, `_cat` endpoints and `_cluster/state` (§3); `ip`
 and `geo_point` fields with `composite` and `date_range` (§4, ADR 0035). The next milestones, each usable alone:
 
-1. A security audit of 3.0 and a test-strictness pass.
+1. Done in 3.0.1: a security audit of 3.0 and a test-strictness pass (ADR 0039).
 2. Document- and field-level security (§6); tenants wait for demand.
 3. The tasks API and `wait_for_completion=false`, so long `_reindex` and `_delete_by_query` runs can be followed (§3).
 4. Ingest pipelines without scripts (§2).

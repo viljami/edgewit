@@ -15,6 +15,8 @@ use edgewit_core::{
 };
 use serde_json::Value;
 
+use crate::error::OpenSearchError;
+
 /// OpenSearch's `search.max_keep_alive` and `point_in_time.max_keep_alive`.
 pub const MAX_KEEP_ALIVE: Duration = Duration::from_secs(86_400);
 
@@ -50,6 +52,9 @@ pub struct Context {
     expires: Instant,
     /// `None` for a point in time.
     pub scroll: Option<Scroll>,
+    /// The user who opened it, with security on. Only that user may continue or free a scroll, as OpenSearch's
+    /// security plugin checks ("Wrong user in reader context").
+    pub owner: Option<String>,
 }
 
 impl Context {
@@ -75,6 +80,7 @@ impl Context {
             created,
             expires: Instant::now() + keep_alive,
             scroll,
+            owner: None,
         }
     }
 }
@@ -152,6 +158,16 @@ impl Contexts {
         Some(context.clone())
     }
 
+    /// Whether `user` may use context `id`: it has no owner, `user` opened it, or it is not open (the caller then
+    /// answers that it is missing).
+    #[must_use]
+    pub fn belongs_to(&self, id: u64, user: Option<&str>) -> bool {
+        self.lock()
+            .by_id
+            .get(&id)
+            .is_none_or(|context| context.owner.is_none() || context.owner.as_deref() == user)
+    }
+
     /// Records where scroll `id` stopped.
     pub fn advance(&self, id: u64, after: Option<Vec<Value>>) {
         if let Some(scroll) = self
@@ -214,6 +230,12 @@ fn decode(prefix: &str, id: &str) -> Option<u64> {
         .strip_prefix(prefix)?
         .parse()
         .ok()
+}
+
+/// OpenSearch's 403 for a scroll another user opened.
+#[must_use]
+pub fn wrong_user() -> OpenSearchError {
+    OpenSearchError::security("Wrong user in reader context")
 }
 
 /// The context number in a scroll id.

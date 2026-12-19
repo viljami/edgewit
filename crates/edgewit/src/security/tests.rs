@@ -48,7 +48,7 @@ index_reader:
     - index_patterns: ['logs-*']
       allowed_actions: [read]
 logs_writer:
-  cluster_permissions: [cluster_composite_ops]
+  cluster_permissions: [cluster_composite_ops, 'indices:data/read/scroll/clear']
   index_permissions:
     - index_patterns: ['logs-*']
       allowed_actions: [crud, create_index]
@@ -180,8 +180,9 @@ async fn only_the_security_health_check_needs_no_credentials() {
 #[rstest]
 #[case::root("/")]
 #[case::cluster_health("/_cluster/health")]
+#[case::below_the_security_health("/_plugins/_security/health/x")]
 #[tokio::test]
-async fn root_and_cluster_health_need_credentials(#[case] path: &str) {
+async fn other_probes_need_credentials(#[case] path: &str) {
     let fixture = fixture();
 
     let response = fixture.server.get(path).await;
@@ -493,3 +494,5 @@ fn the_initial_admin_password_comes_from_either_variable(
     });
     assert_eq!(found.as_deref(), expected);
 }
+
+mod scrolls;

@@ -122,7 +122,10 @@ async fn opensearch_variables_reach_the_server_through_the_entrypoint() {
     let logs = container.logs().await;
     assert!(
         logs.lines().any(|line| line.contains("WARN")
-            && line.contains("security is off and 0.0.0.0:9200 is not a loopback address")),
+            && line.ends_with(
+                "security is off and 0.0.0.0:9200 is not a loopback address: anyone who can reach it can read \
+                 and change every index"
+            )),
         "{logs}"
     );
 }
