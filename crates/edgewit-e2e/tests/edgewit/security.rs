@@ -12,10 +12,18 @@ const ENABLED_ENV: &str = "EDGEWIT_SECURITY__ENABLED=true";
 const ADMIN_PASSWORD: &str = "changeme-Correct-Horse-7";
 const USER_PASSWORD: &str = "changeme-Battery-Staple-9";
 
-/// A container with security on and the initial admin, and its base URL once `GET /` answers.
+/// A container with security on and the initial admin, set by OpenSearch's own variables, and its base URL once
+/// `GET /` answers.
 async fn start() -> (Container, String) {
-    let admin_env = format!("EDGEWIT_INITIAL_ADMIN_PASSWORD={ADMIN_PASSWORD}");
-    let args = ["-e", ENABLED_ENV, "-e", &admin_env, "-p", "127.0.0.1::9200"];
+    let admin_env = format!("OPENSEARCH_INITIAL_ADMIN_PASSWORD={ADMIN_PASSWORD}");
+    let args = [
+        "-e",
+        "plugins.security.disabled=false",
+        "-e",
+        &admin_env,
+        "-p",
+        "127.0.0.1::9200",
+    ];
     let container = Container::start(&args, &[]).await;
     assert_eq!(container.wait_for_root(9200).await, 200);
     let base = format!("http://127.0.0.1:{}", container.host_port(9200).await);
@@ -114,5 +122,8 @@ async fn security_without_any_user_stops_at_startup() {
 
     assert_eq!(code.trim(), "1");
     let logs = container.logs().await;
-    assert!(logs.contains("EDGEWIT_INITIAL_ADMIN_PASSWORD"), "{logs}");
+    assert!(
+        logs.contains("there is no internal user: add internal_users.yml to security.config_dir, or set OPENSEARCH_INITIAL_ADMIN_PASSWORD for the first start"),
+        "{logs}"
+    );
 }

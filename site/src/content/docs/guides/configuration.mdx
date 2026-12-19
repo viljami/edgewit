@@ -107,7 +107,9 @@ The `cluster.*`, `node.*` and `discovery.*` keys are also read from the variable
 (`cluster.name`, `node.name`, `node.roles`, `node.attr.<name>`, `discovery.type`, `discovery.seed_hosts`,
 `cluster.initial_cluster_manager_nodes` and its old name `cluster.initial_master_nodes`, `transport.port`,
 `transport.host`, `transport.publish_host`), so an OpenSearch
-`environment:` block works unchanged. An `EDGEWIT_*` variable for the same key wins.
+`environment:` block works unchanged. So are its security switches: `DISABLE_SECURITY_PLUGIN=true` turns
+`security.enabled` off, `plugins.security.disabled` sets its opposite, and `OPENSEARCH_INITIAL_ADMIN_PASSWORD` sets
+the first admin's password like `EDGEWIT_INITIAL_ADMIN_PASSWORD`. An `EDGEWIT_*` variable for the same key wins.
 
 ## Fail fast
 

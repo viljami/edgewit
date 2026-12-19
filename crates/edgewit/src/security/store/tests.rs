@@ -76,8 +76,14 @@ fn the_files_source_reads_the_files_and_stores_nothing() {
 }
 
 #[rstest]
-#[case::no_user(None, "there is no internal user")]
-#[case::weak_admin_password(Some("admin"), "EDGEWIT_INITIAL_ADMIN_PASSWORD is refused")]
+#[case::no_user(
+    None,
+    "there is no internal user: add internal_users.yml to security.config_dir, or set OPENSEARCH_INITIAL_ADMIN_PASSWORD for the first start"
+)]
+#[case::weak_admin_password(
+    Some("admin"),
+    "EDGEWIT_INITIAL_ADMIN_PASSWORD (or OPENSEARCH_INITIAL_ADMIN_PASSWORD) is refused"
+)]
 fn a_configuration_nobody_can_use_is_refused(#[case] initial: Option<&str>, #[case] message: &str) {
     let data_dir = tempfile::tempdir().expect("data dir");
 

@@ -461,3 +461,21 @@ fn every_documented_endpoint_has_a_permission() {
     assert!(document.paths.paths.len() > 50, "the routes were not read");
     assert_eq!(unclassified, Vec::<String>::new());
 }
+
+#[rstest::rstest]
+#[case::edgewit_only(&[("EDGEWIT_INITIAL_ADMIN_PASSWORD", "ours")], Some("ours"))]
+#[case::opensearch_only(&[("OPENSEARCH_INITIAL_ADMIN_PASSWORD", "theirs")], Some("theirs"))]
+#[case::edgewit_wins(&[("EDGEWIT_INITIAL_ADMIN_PASSWORD", "ours"), ("OPENSEARCH_INITIAL_ADMIN_PASSWORD", "theirs")], Some("ours"))]
+#[case::empty_is_unset(&[("EDGEWIT_INITIAL_ADMIN_PASSWORD", ""), ("OPENSEARCH_INITIAL_ADMIN_PASSWORD", "theirs")], Some("theirs"))]
+#[case::neither(&[], None)]
+fn the_initial_admin_password_comes_from_either_variable(
+    #[case] vars: &[(&str, &str)],
+    #[case] expected: Option<&str>,
+) {
+    let found = super::initial_admin_password(|name| {
+        vars.iter()
+            .find(|(var, _)| *var == name)
+            .map(|(_, value)| (*value).to_owned())
+    });
+    assert_eq!(found.as_deref(), expected);
+}

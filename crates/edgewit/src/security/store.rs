@@ -24,7 +24,10 @@ use edgewit_security::{
     password, statics, validate,
 };
 
-use super::INITIAL_ADMIN_ENV as INITIAL_ADMIN_PASSWORD;
+use super::{
+    INITIAL_ADMIN_ENV as INITIAL_ADMIN_PASSWORD,
+    OPENSEARCH_INITIAL_ADMIN_ENV as OPENSEARCH_INITIAL_ADMIN_PASSWORD,
+};
 use crate::config::security::{Security, Source};
 
 /// The directory in `data_dir`. Index names cannot start with `_`, so no index can take it.
@@ -136,13 +139,15 @@ fn add_admin(
     security
         .policy()
         .check(ADMIN, initial)
-        .map_err(|refusal| format!("{INITIAL_ADMIN_PASSWORD} is refused: {refusal}"))?;
+        .map_err(|refusal| {
+            format!("{INITIAL_ADMIN_PASSWORD} (or {OPENSEARCH_INITIAL_ADMIN_PASSWORD}) is refused: {refusal}")
+        })?;
     config.internal_users.insert(
         ADMIN.to_owned(),
         InternalUser {
             hash: password::hash(initial)?,
             backend_roles: vec![ADMIN.to_owned()],
-            description: Some("Admin user, created from EDGEWIT_INITIAL_ADMIN_PASSWORD".to_owned()),
+            description: Some("Admin user, created from the initial admin password".to_owned()),
             ..InternalUser::default()
         },
     );
@@ -163,7 +168,7 @@ fn add_admin(
 fn usable(config: SecurityConfig) -> Result<SecurityConfig, String> {
     if config.internal_users.is_empty() {
         return Err(format!(
-            "security.enabled is true but there is no internal user: add internal_users.yml to security.config_dir, or set {INITIAL_ADMIN_PASSWORD} for the first start"
+            "security.enabled is true but there is no internal user: add internal_users.yml to security.config_dir, or set {OPENSEARCH_INITIAL_ADMIN_PASSWORD} for the first start"
         ));
     }
     Ok(config)

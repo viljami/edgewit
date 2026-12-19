@@ -1,4 +1,6 @@
-#!/bin/sh
+#!/bin/bash
+# bash, not sh: dash drops environment variables whose names are not shell identifiers, such as the OpenSearch
+# image's `cluster.name` or `plugins.security.disabled` (ADR 0019), and bash passes them on.
 set -e
 
 # `docker run IMAGE --flag` is shorthand for `docker run IMAGE edgewit --flag`.

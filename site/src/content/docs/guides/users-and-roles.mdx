@@ -24,10 +24,15 @@ Security is off by default. It replaces the token, so `auth.enabled` and `securi
 
    ```sh
    docker run -d --name edgewit -p 9200:9200 -v edgewit-data:/data \
-     -e EDGEWIT_SECURITY__ENABLED=true \
-     -e EDGEWIT_INITIAL_ADMIN_PASSWORD='changeme-Correct-Horse-7' \
+     -e plugins.security.disabled=false \
+     -e OPENSEARCH_INITIAL_ADMIN_PASSWORD='changeme-Correct-Horse-7' \
      ghcr.io/viljami/edgewit:latest
    ```
+
+   These are the OpenSearch image's own variables; Edgewit's `EDGEWIT_SECURITY__ENABLED=true` and
+   `EDGEWIT_INITIAL_ADMIN_PASSWORD` do the same, and win when both are set. From Edgewit 3.0 security is on by
+   default, as in OpenSearch, and `plugins.security.disabled=false` is no longer needed (see
+   [Upgrading to 3.0](../../project/upgrading-to-3/)).
 
    Pick your own long password and keep it out of version control. It must be strong (see
    [password rules](#password-rules)), or Edgewit will not start. Without any user at all, Edgewit refuses to start
@@ -182,13 +187,13 @@ sign-ins are logged with the user name and client address, never the password.
 
 | Setting | Environment variable | Default | What it does |
 |---|---|---|---|
-| `security.enabled` | `EDGEWIT_SECURITY__ENABLED` | `false` | Turns users and roles on |
+| `security.enabled` | `EDGEWIT_SECURITY__ENABLED`, or OpenSearch's `plugins.security.disabled` (the opposite) and `DISABLE_SECURITY_PLUGIN=true` (off) | `false`; `true` from 3.0 | Turns users and roles on |
 | `security.source` | `EDGEWIT_SECURITY__SOURCE` | `api` | `api`: kept in the data directory and changed through the REST API. `files`: read from `config_dir` at every start |
 | `security.config_dir` | `EDGEWIT_SECURITY__CONFIG_DIR` | none | The directory of the four YAML files |
 | `security.password_strength` | `EDGEWIT_SECURITY__PASSWORD_STRENGTH` | `strong` | The minimum strength of a new password |
 | `security.password_min_length` | `EDGEWIT_SECURITY__PASSWORD_MIN_LENGTH` | none | The minimum length of a new password |
 | `security.restapi_roles_enabled` | `EDGEWIT_SECURITY__RESTAPI_ROLES_ENABLED` | `all_access,security_rest_api_access` | The roles that may manage users and roles |
-| | `EDGEWIT_INITIAL_ADMIN_PASSWORD` | none | The `admin` user's password on the first start. Never in the config file |
+| | `EDGEWIT_INITIAL_ADMIN_PASSWORD` or OpenSearch's `OPENSEARCH_INITIAL_ADMIN_PASSWORD` | none | The `admin` user's password on the first start. Never in the config file |
 
 ## Not supported yet
 
