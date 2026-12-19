@@ -292,7 +292,7 @@ fn whole(number: f64) -> i64 {
 }
 
 /// The names a condition reads.
-fn fields_of(condition: &Condition, names: &mut Vec<String>) {
+pub(crate) fn fields_of(condition: &Condition, names: &mut Vec<String>) {
     match condition {
         Condition::And(left, right) | Condition::Or(left, right) => {
             fields_of(left, names);
@@ -308,7 +308,7 @@ fn fields_of(condition: &Condition, names: &mut Vec<String>) {
 }
 
 /// Whether a grouped row, by column name, meets `condition`. A comparison with `null` is not met.
-fn holds(condition: &Condition, row: &Map<String, Value>) -> bool {
+pub(crate) fn holds(condition: &Condition, row: &Map<String, Value>) -> bool {
     let value = |field: &str| row.get(field).cloned().unwrap_or(Value::Null);
     match condition {
         Condition::And(left, right) => holds(left, row) && holds(right, row),
@@ -373,7 +373,7 @@ fn compare(left: &Value, right: &Value) -> Option<Ordering> {
 }
 
 /// The order of two grouped rows by `order`: `null` first or last as each order asks.
-fn compare_rows(
+pub(crate) fn compare_rows(
     order: &[Order],
     left: &Map<String, Value>,
     right: &Map<String, Value>,

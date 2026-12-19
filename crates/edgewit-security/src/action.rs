@@ -47,6 +47,8 @@ pub enum Body {
     Aliases,
     /// `_plugins/_sql`: `indices:data/read/search` on the index the statement reads.
     Sql,
+    /// `_plugins/_ppl`: `indices:data/read/search` on the index the query reads.
+    Ppl,
 }
 
 fn cluster(actions: &[&'static str]) -> Access {
@@ -242,6 +244,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_aliases"] if reading => index("indices:admin/aliases/get", "*"),
         ["_aliases"] => body(&[], Body::Aliases),
         ["_plugins", "_sql"] => body(&["cluster:admin/opensearch/ql/sql/query"], Body::Sql),
+        ["_plugins", "_ppl"] => body(&["cluster:admin/opensearch/ppl"], Body::Ppl),
         ["_alias", ..] => index("indices:admin/aliases/get", "*"),
         ["_resolve", "index", name] => index("indices:admin/resolve/index", name),
         ["_snapshot", rest @ ..] => snapshots(method, rest),

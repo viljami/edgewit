@@ -11,7 +11,11 @@ use super::{Fixture, NEW_PASSWORD, as_login, as_user, fixture, reason};
 /// The role: kirk's documents of `people`, without `ssn`.
 fn own_documents() -> Value {
     json!({
-        "cluster_permissions": ["cluster_composite_ops", "cluster:admin/opensearch/ql/sql/query"],
+        "cluster_permissions": [
+            "cluster_composite_ops",
+            "cluster:admin/opensearch/ql/sql/query",
+            "cluster:admin/opensearch/ppl"
+        ],
         "index_permissions": [{
             "index_patterns": ["people"],
             "dls": r#"{"term": {"owner": "${user.name}"}}"#,
@@ -190,6 +194,32 @@ async fn sql_groups_only_own_documents_and_needs_mappings_to_describe(
         .post("/_plugins/_sql")
         .add_header(name, value)
         .json(&json!({"query": statement}))
+        .await;
+
+    assert_eq!(response.status_code(), status, "{}", response.text());
+    if status == StatusCode::OK {
+        assert_eq!(response.json::<Value>()["datarows"], rows);
+    }
+}
+
+#[rstest]
+#[case::rows("source=people | fields owner | sort owner", StatusCode::OK, json!([["kirk"], ["kirk"]]))]
+#[case::grouped("source=people | stats count() by owner", StatusCode::OK, json!([[2, "kirk"]]))]
+#[case::hidden_field("source=people | fields ssn", StatusCode::BAD_REQUEST, Value::Null)]
+#[case::other_index("source=secrets", StatusCode::FORBIDDEN, Value::Null)]
+#[tokio::test]
+async fn ppl_reads_only_own_documents_without_hidden_fields(
+    #[case] query: &str,
+    #[case] status: StatusCode,
+    #[case] rows: Value,
+) {
+    let (fixture, (name, value)) = people().await;
+
+    let response = fixture
+        .server
+        .post("/_plugins/_ppl")
+        .add_header(name, value)
+        .json(&json!({"query": query}))
         .await;
 
     assert_eq!(response.status_code(), status, "{}", response.text());

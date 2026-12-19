@@ -1,5 +1,6 @@
 //! The tokens of an SQL statement (ADR 0046): names, `` `quoted` `` names, `'strings'` and `"strings"` (OpenSearch's
-//! SQL reads double quotes as strings), numbers and symbols. Keywords are names, compared without case.
+//! SQL reads double quotes as strings), numbers and symbols. Keywords are names, compared without case. PPL (ADR
+//! 0048) reads the same tokens, with its `|`, `==`, `+` and `-`.
 
 /// One token, with the character position it starts at.
 #[derive(Debug, Clone, PartialEq)]
@@ -14,7 +15,7 @@ pub enum Token {
 }
 
 const SYMBOLS: &[&str] = &[
-    "<>", "!=", "<=", ">=", "=", "<", ">", "(", ")", ",", "*", ";",
+    "<>", "!=", "<=", ">=", "==", "=", "<", ">", "(", ")", ",", "*", ";", "|", "+", "-",
 ];
 
 /// The tokens of `sql`, each with its position.

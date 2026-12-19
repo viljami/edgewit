@@ -123,7 +123,7 @@ pub fn fields(
             let kind = flat
                 .iter()
                 .find(|(flat_name, _)| *flat_name == name)
-                .map_or("unknown", |(_, kind)| *kind);
+                .map_or("unknown", |(_, kind)| kind.name());
             rows.push(vec![
                 json!(cluster),
                 Value::Null,
@@ -156,13 +156,13 @@ pub fn fields(
 }
 
 /// Every field's dotted name and type name: objects and the fields in them, without multi-fields.
-fn flatten(properties: &Properties, prefix: &str, out: &mut Vec<(String, &'static str)>) {
+pub(crate) fn flatten(properties: &Properties, prefix: &str, out: &mut Vec<(String, FieldType)>) {
     for (name, kind) in properties {
         let path = format!("{prefix}{name}");
         if let FieldType::Object(inner) = kind {
             flatten(inner, &format!("{path}."), out);
         }
-        out.push((path, kind.name()));
+        out.push((path, kind.clone()));
     }
 }
 

@@ -153,6 +153,7 @@ fn changing_an_alias_needs_the_permission_on_index_and_alias() {
 #[case::reindex("POST", "/_reindex", &["indices:data/write/reindex"], Body::Reindex)]
 #[case::aliases("POST", "/_aliases", &[], Body::Aliases)]
 #[case::sql("POST", "/_plugins/_sql", &["cluster:admin/opensearch/ql/sql/query"], Body::Sql)]
+#[case::ppl("POST", "/_plugins/_ppl", &["cluster:admin/opensearch/ppl"], Body::Ppl)]
 fn requests_that_name_indices_in_their_body_are_checked_item_by_item(
     #[case] method: &str,
     #[case] path: &str,

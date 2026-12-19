@@ -66,6 +66,7 @@ mod open_close;
 mod params;
 mod phrase;
 mod point_in_time;
+mod ppl;
 mod query_string;
 mod refresh;
 mod reindex;

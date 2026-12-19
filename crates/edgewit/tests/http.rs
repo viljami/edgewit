@@ -80,6 +80,7 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/{index}/_validate/query",
             "/{index}/_explain/{id}",
             "/_plugins/_sql",
+            "/_plugins/_ppl",
             "/{index}/_doc",
             "/{index}/_doc/{id}",
             "/{index}/_create/{id}",
@@ -211,6 +212,7 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
         ("/{index}/_validate/query", &["get", "post"][..]),
         ("/{index}/_explain/{id}", &["get", "post"][..]),
         ("/_plugins/_sql", &["get", "post"][..]),
+        ("/_plugins/_ppl", &["post"][..]),
         ("/{index}/_doc", &["post"][..]),
         (
             "/{index}/_doc/{id}",
