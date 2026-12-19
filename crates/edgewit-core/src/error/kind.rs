@@ -71,6 +71,8 @@ pub enum ErrorKind {
     RejectedExecutionException,
     /// A read or write of a closed index (400).
     IndexClosedException,
+    /// An ingest pipeline's `fail` processor (500).
+    FailProcessorException,
 }
 
 impl ErrorKind {
@@ -118,6 +120,7 @@ impl ErrorKind {
             Self::SearchException => "search_exception",
             Self::RejectedExecutionException => "rejected_execution_exception",
             Self::IndexClosedException => "index_closed_exception",
+            Self::FailProcessorException => "fail_processor_exception",
         }
     }
 }

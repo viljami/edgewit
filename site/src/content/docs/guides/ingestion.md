@@ -95,3 +95,31 @@ crates/edgewit-sidecar/target/release/edgewit-sidecar --help
 
 Its [README](https://github.com/viljami/edgewit/tree/main/crates/edgewit-sidecar) and
 [ADR 0030](https://github.com/viljami/edgewit/blob/main/docs/adr/0030-sidecar-ingestion.md) have the details.
+
+## Ingest pipelines
+
+A pipeline changes each document on its way in, as in OpenSearch. Store one, then name it on a write, in a `_bulk`
+action, or in the index setting `index.default_pipeline`:
+
+```sh
+curl -u admin:changeme -X PUT localhost:9200/_ingest/pipeline/logs -H 'content-type: application/json' -d '{
+  "description": "Clean up log lines",
+  "processors": [
+    { "date": { "field": "ts", "formats": ["ISO8601"] } },
+    { "lowercase": { "field": "level" } },
+    { "remove": { "field": "ts" } }
+  ]
+}'
+curl -u admin:changeme -X POST 'localhost:9200/logs/_doc?pipeline=logs' -H 'content-type: application/json' \
+  -d '{"ts": "2026-12-19T08:00:00Z", "level": "WARN", "message": "disk 91% full"}'
+```
+
+Try a pipeline on sample documents first with `POST /_ingest/pipeline/logs/_simulate` (add `?verbose=true` to see
+each processor's output). `index.final_pipeline` runs after the others and may not move a document to another index.
+
+Edgewit runs `set`, `append`, `remove`, `remove_by_pattern`, `rename`, `copy`, `dot_expander`, `lowercase`,
+`uppercase`, `trim`, `urldecode`, `convert`, `bytes`, `split`, `join`, `sort`, `gsub`, `json`, `date`, `drop`, `fail`,
+`pipeline` and `foreach`, with `ignore_missing`, `ignore_failure`, `on_failure` and Mustache templates. It has no
+Painless, so a `script` processor or an `if` condition is refused when the pipeline is stored, and so is any other
+processor; `grok`, `dissect`, `kv` and `csv` come next. In a cluster a pipeline may not change `_index` or `_id`. See
+[ADR 0042](https://github.com/viljami/edgewit/blob/main/docs/adr/0042-ingest-pipelines.md).

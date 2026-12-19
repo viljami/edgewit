@@ -54,6 +54,8 @@ pub struct Detail {
     /// The error this one wraps, shown in full as the root cause: a search's shard failure, or the parse error under
     /// an `x_content_parse_exception`.
     pub cause: Option<IndexError>,
+    /// Extra fields OpenSearch adds to the error, such as an ingest processor's `processor_type`.
+    pub metadata: Vec<(&'static str, String)>,
 }
 
 impl IndexError {
@@ -265,7 +267,7 @@ impl IndexError {
         Self {
             detail: Some(Box::new(Detail {
                 position: Some(pos),
-                cause: None,
+                ..Detail::default()
             })),
             ..Self::of_kind(ErrorKind::ParsingException, reason)
         }
@@ -278,8 +280,8 @@ impl IndexError {
         Self {
             detail: cause.map(|cause| {
                 Box::new(Detail {
-                    position: None,
                     cause: Some(cause),
+                    ..Detail::default()
                 })
             }),
             ..Self::of_kind(
@@ -307,8 +309,8 @@ impl IndexError {
     pub fn on_no_shard(self) -> Self {
         Self {
             detail: Some(Box::new(Detail {
-                position: None,
                 cause: Some(self),
+                ..Detail::default()
             })),
             ..Self::of_kind(
                 ErrorKind::SearchPhaseExecutionException,
@@ -324,14 +326,29 @@ impl IndexError {
         Self {
             index: Some(index.to_owned()),
             detail: Some(Box::new(Detail {
-                position: None,
                 cause: Some(self),
+                ..Detail::default()
             })),
             ..Self::of_kind(
                 ErrorKind::SearchPhaseExecutionException,
                 "all shards failed",
             )
         }
+    }
+
+    /// The error with the extra field `key`, as OpenSearch adds `processor_type` to an ingest error.
+    #[must_use]
+    pub fn with_metadata(mut self, key: &'static str, value: impl Into<String>) -> Self {
+        let detail = self.detail.get_or_insert_with(Box::default);
+        detail.metadata.retain(|(existing, _)| *existing != key);
+        detail.metadata.push((key, value.into()));
+        self
+    }
+
+    /// The extra fields OpenSearch adds to this error.
+    #[must_use]
+    pub fn metadata(&self) -> &[(&'static str, String)] {
+        self.detail.as_ref().map_or(&[], |detail| &detail.metadata)
     }
 
     /// Where in the request body this error is, if it says.

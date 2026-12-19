@@ -18,6 +18,7 @@ pub mod filter_path;
 pub mod health;
 pub mod indices;
 pub mod info;
+pub mod ingest;
 pub mod ism;
 pub mod limits;
 pub mod logging;
@@ -164,6 +165,19 @@ fn maintenance_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState
         .routes(documented(
             &[Method::GET],
             routes!(component_templates::get_all),
+        ))
+        .routes(documented(
+            &[Method::PUT, Method::GET, Method::DELETE],
+            routes!(ingest::put, ingest::get, ingest::delete),
+        ))
+        .routes(documented(&[Method::GET], routes!(ingest::get_all)))
+        .routes(documented(
+            &[Method::POST, Method::GET],
+            routes!(ingest::simulate::stored),
+        ))
+        .routes(documented(
+            &[Method::POST, Method::GET],
+            routes!(ingest::simulate::inline),
         ))
 }
 

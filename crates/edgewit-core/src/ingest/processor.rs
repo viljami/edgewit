@@ -1,0 +1,349 @@
+//! Processors: one step of a pipeline, with the options every processor has (`tag`, `description`,
+//! `ignore_failure`, `on_failure`), run the way OpenSearch's `CompoundProcessor` runs them. `if` takes a Painless
+//! script, which Edgewit does not run, so it is refused.
+//! <https://docs.opensearch.org/3.10/ingest-pipelines/processors/index-processors/>
+
+mod case;
+mod convert;
+mod date;
+mod fields;
+mod flow;
+mod foreach;
+mod json;
+mod list;
+mod set;
+mod text;
+
+use std::{fmt::Debug, sync::Arc};
+
+use serde_json::{Map, Value};
+
+use super::{Pipeline, config::Config, document::Document, java};
+use crate::error::IndexError;
+
+/// What a document does after a processor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Flow {
+    /// Goes on to the next processor.
+    Continue,
+    /// Is dropped: it is not indexed.
+    Drop,
+}
+
+/// What a processor does to a document.
+pub trait Step: Debug + Send + Sync {
+    /// Runs on `doc`.
+    ///
+    /// # Errors
+    ///
+    /// The processor's failure, which `ignore_failure` or `on_failure` may handle.
+    fn run(&self, doc: &mut Document, env: &mut Env<'_>) -> Result<Flow, IndexError>;
+}
+
+/// One configured processor.
+#[derive(Debug)]
+pub struct Processor {
+    kind: String,
+    tag: Option<String>,
+    description: Option<String>,
+    ignore_failure: bool,
+    on_failure: Vec<Processor>,
+    step: Box<dyn Step>,
+}
+
+/// How a processor ended, as a verbose `_simulate` shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Status {
+    Success,
+    Error(IndexError),
+    ErrorIgnored(IndexError),
+    Dropped,
+}
+
+/// One entry of a verbose `_simulate`.
+#[derive(Debug, Clone)]
+pub struct Trace {
+    pub kind: String,
+    pub tag: Option<String>,
+    pub description: Option<String>,
+    pub status: Status,
+    /// The document after the processor; `None` for a processor that wrote no document.
+    pub doc: Option<Document>,
+}
+
+/// What processors run with: the stored pipelines, the pipelines running, and the verbose trace.
+pub struct Env<'a> {
+    /// The stored pipeline with an id.
+    pub pipelines: &'a dyn Fn(&str) -> Option<Arc<Pipeline>>,
+    /// The ids of the pipelines running, outermost first, to find a cycle.
+    pub running: Vec<String>,
+    /// Each processor's result, when a verbose `_simulate` asks for it.
+    pub trace: Option<Vec<Trace>>,
+}
+
+impl Env<'_> {
+    fn record(&mut self, processor: &Processor, status: Status, doc: Option<&Document>) {
+        if let Some(trace) = &mut self.trace {
+            trace.push(Trace {
+                kind: processor.kind.clone(),
+                tag: processor.tag.clone(),
+                description: processor.description.clone(),
+                status,
+                doc: doc.cloned(),
+            });
+        }
+    }
+}
+
+/// The `_ingest` fields set while `on_failure` processors run.
+const FAILURE_FIELDS: [&str; 3] = [
+    "on_failure_message",
+    "on_failure_processor_type",
+    "on_failure_processor_tag",
+];
+
+/// A failure no processor handled, with the type and tag of the processor that failed, which a pipeline's own
+/// `on_failure` processors see.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failure {
+    pub error: IndexError,
+    pub kind: String,
+    pub tag: Option<String>,
+}
+
+/// Runs `processors` on `doc` in order.
+///
+/// # Errors
+///
+/// The first failure that neither `ignore_failure` nor `on_failure` handles.
+pub fn run_all(
+    processors: &[Processor],
+    doc: &mut Document,
+    env: &mut Env<'_>,
+) -> Result<Flow, Box<Failure>> {
+    for processor in processors {
+        // A `pipeline` processor shows before the processors of the pipeline it runs, without a document.
+        if processor.kind == "pipeline" {
+            env.record(processor, Status::Success, None);
+        }
+        let error = match processor.step.run(doc, env) {
+            Ok(Flow::Continue) => {
+                if processor.kind != "pipeline" {
+                    env.record(processor, Status::Success, Some(doc));
+                }
+                continue;
+            }
+            Ok(Flow::Drop) => {
+                env.record(processor, Status::Dropped, None);
+                return Ok(Flow::Drop);
+            }
+            Err(error) => error,
+        };
+        if processor.ignore_failure {
+            env.record(processor, Status::ErrorIgnored(error), Some(doc));
+            continue;
+        }
+        env.record(processor, Status::Error(error.clone()), None);
+        let failure = Box::new(Failure {
+            error,
+            kind: processor.kind.clone(),
+            tag: processor.tag.clone(),
+        });
+        if processor.on_failure.is_empty() {
+            return Err(failure);
+        }
+        if handle(&processor.on_failure, &failure, doc, env)? == Flow::Drop {
+            return Ok(Flow::Drop);
+        }
+    }
+    Ok(Flow::Continue)
+}
+
+/// Runs the `on_failure` processors `handlers` for `failure`, with the failure's `_ingest` fields set while they
+/// run.
+///
+/// # Errors
+///
+/// The handlers' own failure.
+pub fn handle(
+    handlers: &[Processor],
+    failure: &Failure,
+    doc: &mut Document,
+    env: &mut Env<'_>,
+) -> Result<Flow, Box<Failure>> {
+    let saved: Vec<Option<Value>> = FAILURE_FIELDS
+        .iter()
+        .map(|field| doc.ingest().get(*field).cloned())
+        .collect();
+    let ingest = doc.ingest_mut();
+    ingest.insert(
+        FAILURE_FIELDS[0].into(),
+        failure.error.reason.clone().into(),
+    );
+    ingest.insert(FAILURE_FIELDS[1].into(), failure.kind.clone().into());
+    ingest.insert(
+        FAILURE_FIELDS[2].into(),
+        failure.tag.clone().map_or(Value::Null, Value::from),
+    );
+    let flow = run_all(handlers, doc, env)?;
+    let ingest = doc.ingest_mut();
+    for (field, value) in FAILURE_FIELDS.iter().zip(saved) {
+        match value {
+            Some(value) => ingest.insert((*field).to_owned(), value),
+            None => ingest.remove(*field),
+        };
+    }
+    Ok(flow)
+}
+
+/// Parses a list of processors, `[{"<type>": {options}}, ...]`, from the option `name`.
+///
+/// # Errors
+///
+/// OpenSearch's `parse_exception` for anything that is not a list of processors.
+pub fn parse_list(value: &Value, name: &str) -> Result<Vec<Processor>, IndexError> {
+    let Value::Array(items) = value else {
+        return Err(IndexError::parse(format!(
+            "[{name}] property isn't a list, but of type [{}]",
+            java::type_name(value)
+        ))
+        .with_metadata("property_name", name));
+    };
+    let mut processors = Vec::new();
+    for item in items {
+        let Value::Object(map) = item else {
+            return Err(IndexError::parse(format!(
+                "[{name}] property isn't a list of maps, but of type [{}]",
+                java::type_name(item)
+            ))
+            .with_metadata("property_name", name));
+        };
+        for (kind, options) in map {
+            processors.push(parse(kind, options)?);
+        }
+    }
+    Ok(processors)
+}
+
+/// Parses the processor `kind` with `options`.
+///
+/// # Errors
+///
+/// OpenSearch's `parse_exception` for an unknown type or wrong options, and a 400 for what Edgewit does not support.
+pub fn parse(kind: &str, options: &Value) -> Result<Processor, IndexError> {
+    let map: Map<String, Value> = match options {
+        Value::Object(map) => map.clone(),
+        // `{"drop": null}` and the like have no options.
+        Value::Null => Map::new(),
+        other => {
+            return Err(IndexError::parse(format!(
+                "processor [{kind}] options isn't a map, but of type [{}]",
+                java::type_name(other)
+            ))
+            .with_metadata("processor_type", kind));
+        }
+    };
+    let tag = map.get("tag").and_then(Value::as_str).map(str::to_owned);
+    let mut config = Config::new(kind, tag, map);
+    let tag = config.opt_string("tag")?;
+    let description = config.opt_string("description")?;
+    if config.take("if").is_some() {
+        return Err(config.error(
+            Some("if"),
+            "[if] conditions are Painless scripts, which are not supported by Edgewit",
+        ));
+    }
+    let ignore_failure = config.boolean("ignore_failure", false)?;
+    let on_failure = match config.take("on_failure") {
+        None => Vec::new(),
+        Some(value) => {
+            let handlers = parse_list(&value, "on_failure")?;
+            if handlers.is_empty() {
+                return Err(config.error(
+                    Some("on_failure"),
+                    "[on_failure] processors list cannot be empty",
+                ));
+            }
+            handlers
+        }
+    };
+    let step = step(&mut config)?;
+    config.finish()?;
+    Ok(Processor {
+        kind: kind.to_owned(),
+        tag,
+        description,
+        ignore_failure,
+        on_failure,
+        step,
+    })
+}
+
+/// The step of the processor type `config.kind()`, from its own options.
+fn step(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
+    Ok(match config.kind() {
+        "set" => set::set(config)?,
+        "append" => set::append(config)?,
+        "remove" => fields::remove(config)?,
+        "remove_by_pattern" => fields::remove_by_pattern(config)?,
+        "rename" => fields::rename(config)?,
+        "copy" => fields::copy(config)?,
+        "dot_expander" => fields::dot_expander(config)?,
+        "lowercase" | "uppercase" | "trim" | "urldecode" => case::parse(config)?,
+        "convert" => convert::convert(config)?,
+        "bytes" => convert::bytes(config)?,
+        "split" => list::split(config)?,
+        "join" => list::join(config)?,
+        "sort" => list::sort(config)?,
+        "gsub" => text::gsub(config)?,
+        "json" => json::parse(config)?,
+        "date" => date::parse(config)?,
+        "drop" => flow::drop(config),
+        "fail" => flow::fail(config)?,
+        "pipeline" => flow::pipeline(config)?,
+        "foreach" => foreach::parse(config)?,
+        "script" => {
+            return Err(config.error(
+                None,
+                "the [script] processor runs Painless scripts, which are not supported by Edgewit",
+            ));
+        }
+        kind if SUPPORTED_ELSEWHERE.contains(&kind) => {
+            return Err(config.error(
+                None,
+                format!("the [{kind}] processor is not supported by Edgewit"),
+            ));
+        }
+        kind => {
+            return Err(config.error(None, format!("No processor type exists with name [{kind}]")));
+        }
+    })
+}
+
+/// Processor types OpenSearch 3.10 has that Edgewit does not run.
+const SUPPORTED_ELSEWHERE: &[&str] = &[
+    "acl_routing",
+    "community_id",
+    "csv",
+    "date_index_name",
+    "dissect",
+    "fingerprint",
+    "geoip",
+    "geojson-feature",
+    "grok",
+    "hierarchical_routing",
+    "html_strip",
+    "ip2geo",
+    "kv",
+    "ml_inference",
+    "sparse_encoding",
+    "split_to_fields",
+    "temporal_routing",
+    "text_chunking",
+    "text_embedding",
+    "text_image_embedding",
+    "user_agent",
+];
+
+#[cfg(test)]
+pub(super) mod tests;

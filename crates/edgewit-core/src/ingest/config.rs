@@ -1,0 +1,211 @@
+//! A processor's options, read the way OpenSearch's `ConfigurationUtils` reads them: each option is taken out of the
+//! map, and what is left at the end is refused. Errors are `parse_exception`s that name the processor type, its tag
+//! and the option.
+
+use serde_json::{Map, Value};
+
+use super::{
+    java,
+    mustache::{Template, ValueSource},
+};
+use crate::error::IndexError;
+
+/// The options of one processor.
+#[derive(Debug)]
+pub struct Config {
+    kind: String,
+    tag: Option<String>,
+    map: Map<String, Value>,
+}
+
+impl Config {
+    /// The options `map` of a processor of type `kind` tagged `tag`.
+    #[must_use]
+    pub fn new(kind: &str, tag: Option<String>, map: Map<String, Value>) -> Self {
+        Self {
+            kind: kind.to_owned(),
+            tag,
+            map,
+        }
+    }
+
+    /// The processor's type.
+    #[must_use]
+    pub fn kind(&self) -> &str {
+        &self.kind
+    }
+
+    /// A `parse_exception` about the option `property`, or the processor as a whole.
+    #[must_use]
+    pub fn error(&self, property: Option<&str>, reason: impl Into<String>) -> IndexError {
+        let mut error = IndexError::parse(reason).with_metadata("processor_type", &self.kind);
+        if let Some(tag) = &self.tag {
+            error = error.with_metadata("processor_tag", tag);
+        }
+        if let Some(property) = property {
+            error = error.with_metadata("property_name", property);
+        }
+        error
+    }
+
+    fn missing(&self, name: &str) -> IndexError {
+        self.error(Some(name), format!("[{name}] required property is missing"))
+    }
+
+    fn wrong(&self, name: &str, what: &str, value: &Value) -> IndexError {
+        self.error(
+            Some(name),
+            format!(
+                "[{name}] property isn't {what}, but of type [{}]",
+                java::type_name(value)
+            ),
+        )
+    }
+
+    /// Takes the option `name` out, `None` when it is missing or `null`.
+    pub fn take(&mut self, name: &str) -> Option<Value> {
+        self.map.remove(name).filter(|value| !value.is_null())
+    }
+
+    /// The required string option `name`.
+    ///
+    /// # Errors
+    ///
+    /// A missing option, or one that is not a string.
+    pub fn string(&mut self, name: &str) -> Result<String, IndexError> {
+        self.opt_string(name)?.ok_or_else(|| self.missing(name))
+    }
+
+    /// The string option `name`.
+    ///
+    /// # Errors
+    ///
+    /// An option that is not a string.
+    pub fn opt_string(&mut self, name: &str) -> Result<Option<String>, IndexError> {
+        match self.take(name) {
+            None => Ok(None),
+            Some(Value::String(text)) => Ok(Some(text)),
+            Some(other) => Err(self.wrong(name, "a string", &other)),
+        }
+    }
+
+    /// The boolean option `name`, `default` when missing.
+    ///
+    /// # Errors
+    ///
+    /// An option that is not a boolean.
+    pub fn boolean(&mut self, name: &str, default: bool) -> Result<bool, IndexError> {
+        match self.take(name) {
+            None => Ok(default),
+            Some(Value::Bool(flag)) => Ok(flag),
+            Some(other) => Err(self.wrong(name, "a boolean", &other)),
+        }
+    }
+
+    /// The required option `name`, of any type.
+    ///
+    /// # Errors
+    ///
+    /// A missing option.
+    pub fn value(&mut self, name: &str) -> Result<Value, IndexError> {
+        self.take(name).ok_or_else(|| self.missing(name))
+    }
+
+    /// The required option `name` as a template.
+    ///
+    /// # Errors
+    ///
+    /// A missing option, one that is not a string, or a template Edgewit cannot read.
+    pub fn template(&mut self, name: &str) -> Result<Template, IndexError> {
+        let text = self.string(name)?;
+        self.compile(name, &text)
+    }
+
+    /// The option `name` as a template, if given.
+    ///
+    /// # Errors
+    ///
+    /// An option that is not a string, or a template Edgewit cannot read.
+    pub fn opt_template(&mut self, name: &str) -> Result<Option<Template>, IndexError> {
+        self.opt_string(name)?
+            .map(|text| self.compile(name, &text))
+            .transpose()
+    }
+
+    /// The required option `name` as a value whose strings are templates.
+    ///
+    /// # Errors
+    ///
+    /// A missing option, or a template Edgewit cannot read.
+    pub fn value_source(&mut self, name: &str) -> Result<ValueSource, IndexError> {
+        let value = self.value(name)?;
+        ValueSource::parse(&value).map_err(|error| self.error(Some(name), error.reason))
+    }
+
+    /// The option `name` as a string or a list of strings.
+    ///
+    /// # Errors
+    ///
+    /// A missing option, or one of another type.
+    pub fn strings(&mut self, name: &str) -> Result<Vec<String>, IndexError> {
+        match self.value(name)? {
+            Value::String(text) => Ok(vec![text]),
+            Value::Array(items) => items
+                .into_iter()
+                .map(|item| match item {
+                    Value::String(text) => Ok(text),
+                    other => Err(self.wrong(name, "a string", &other)),
+                })
+                .collect(),
+            other => Err(self.wrong(name, "a list", &other)),
+        }
+    }
+
+    /// The option `name` as a list of strings, if given.
+    ///
+    /// # Errors
+    ///
+    /// An option of another type.
+    pub fn opt_list(&mut self, name: &str) -> Result<Option<Vec<String>>, IndexError> {
+        match self.take(name) {
+            None => Ok(None),
+            Some(Value::Array(items)) => items
+                .into_iter()
+                .map(|item| match item {
+                    Value::String(text) => Ok(text),
+                    other => Err(self.wrong(name, "a string", &other)),
+                })
+                .collect::<Result<_, _>>()
+                .map(Some),
+            Some(other) => Err(self.wrong(name, "a list", &other)),
+        }
+    }
+
+    fn compile(&self, name: &str, text: &str) -> Result<Template, IndexError> {
+        Template::parse(text).map_err(|error| self.error(Some(name), error.reason))
+    }
+
+    /// Refuses the options nobody took.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `processor [x] doesn't support one or more provided configuration parameters [a, b]`.
+    pub fn finish(self) -> Result<(), IndexError> {
+        if self.map.is_empty() {
+            return Ok(());
+        }
+        let mut names: Vec<&str> = self.map.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        Err(self.error(
+            None,
+            format!(
+                "processor [{}] doesn't support one or more provided configuration parameters [{}]",
+                self.kind,
+                names.join(", ")
+            ),
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests;

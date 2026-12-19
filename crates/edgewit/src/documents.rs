@@ -25,11 +25,19 @@ use crate::{
     active_shards::ActiveShards,
     error::OpenSearchError,
     indices::{blocking, reject_path},
+    ingest::{
+        Ingest,
+        apply::{Prepared, Write},
+    },
     params, render,
 };
 
 /// The parameters of every write besides the global ones.
 pub(crate) const WRITE_PARAMS: &[&str] = &["refresh", "timeout", "wait_for_active_shards"];
+
+/// The parameters of a write that indexes documents: those of every write, and the ingest `pipeline` (ADR 0042).
+pub(crate) const INDEX_PARAMS: &[&str] =
+    &["refresh", "timeout", "wait_for_active_shards", "pipeline"];
 
 /// What a write asks for after it is acknowledged (spec §3 D6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,13 +95,14 @@ enum Mode {
 )]
 pub async fn put(
     State(engine): State<Arc<Engine>>,
+    State(ingest): State<Ingest>,
     Path((index, id)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     index_document(
-        engine,
+        (engine, ingest),
         IndexRequest {
             method: Method::PUT,
             index,
@@ -120,13 +129,14 @@ pub async fn put(
 )]
 pub async fn post(
     State(engine): State<Arc<Engine>>,
+    State(ingest): State<Ingest>,
     Path((index, id)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     index_document(
-        engine,
+        (engine, ingest),
         IndexRequest {
             method: Method::POST,
             index,
@@ -153,13 +163,14 @@ pub async fn post(
 )]
 pub async fn post_auto_id(
     State(engine): State<Arc<Engine>>,
+    State(ingest): State<Ingest>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     index_document(
-        engine,
+        (engine, ingest),
         IndexRequest {
             method: Method::POST,
             index,
@@ -186,13 +197,14 @@ pub async fn post_auto_id(
 )]
 pub async fn create_put(
     State(engine): State<Arc<Engine>>,
+    State(ingest): State<Ingest>,
     Path((index, id)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     index_document(
-        engine,
+        (engine, ingest),
         IndexRequest {
             method: Method::PUT,
             index,
@@ -219,13 +231,14 @@ pub async fn create_put(
 )]
 pub async fn create_post(
     State(engine): State<Arc<Engine>>,
+    State(ingest): State<Ingest>,
     Path((index, id)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     index_document(
-        engine,
+        (engine, ingest),
         IndexRequest {
             method: Method::POST,
             index,
@@ -287,9 +300,9 @@ struct IndexRequest {
     body: Bytes,
 }
 
-/// Indexes the body as document `id` (generated when `None`).
+/// Indexes the body as document `id` (generated when `None`), after its ingest pipelines.
 async fn index_document(
-    engine: Arc<Engine>,
+    (engine, ingest): (Arc<Engine>, Ingest),
     request: IndexRequest,
     mode: Mode,
 ) -> Result<Response, Response> {
@@ -302,11 +315,27 @@ async fn index_document(
         body,
     } = request;
     reject_path(&method, uri.path(), &index)?;
-    params::check(&uri, &query, WRITE_PARAMS)?;
+    params::check(&uri, &query, INDEX_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let refresh = Refresh::parse(&query)?;
     let active = ActiveShards::parse(&query)?;
-    let (meta, (id, written)) = blocking(move || {
+    let pipeline = params::last(&query, "pipeline").map(str::to_owned);
+    let indexed = blocking(move || {
+        if let Some(id) = &id {
+            id::check(id)?;
+        }
+        let write = Write {
+            index: &index,
+            id: id.as_deref(),
+            source: &String::from_utf8_lossy(&body),
+            pipeline: pipeline.as_deref(),
+        };
+        let (index, id, source) = match ingest.prepare(&engine, write)?.0 {
+            Prepared::Write { index, id, source } => (index, id, source),
+            Prepared::Dropped { index, id } => {
+                return Ok(Indexed::Dropped(index, id.unwrap_or_default()));
+            }
+        };
         let id = match id {
             Some(id) => {
                 id::check(&id)?;
@@ -315,13 +344,12 @@ async fn index_document(
             None => id::generate()?,
         };
         let (mut meta, mut shard) = engine.index_for(&index, &id)?;
-        let fields = document::parse(&body)?;
+        let fields = document::parse(source.as_bytes())?;
         if engine.map_dynamic(&meta, &fields)?.is_some() {
             (meta, shard) = engine.index_for(&index, &id)?;
         }
         document::check(&meta.mappings, &id, &fields)?;
         active.wait(&meta, &shard)?;
-        let source = String::from_utf8_lossy(&body).into_owned();
         let written = shard.write(&id, |current| match (mode, current) {
             (Mode::Create, Some(current)) => Err(IndexError::document_exists(
                 &id,
@@ -332,10 +360,33 @@ async fn index_document(
             _ => Ok(Change::Index(source)),
         })?;
         refresh.apply(&shard)?;
-        Ok((meta, (id, written)))
+        Ok(Indexed::Written(Box::new(meta), id, written))
     })
     .await?;
-    Ok(written_response(&meta, &id, written, refresh, pretty, None))
+    Ok(match indexed {
+        Indexed::Written(meta, id, written) => {
+            written_response(&meta, &id, written, refresh, pretty, None)
+        }
+        Indexed::Dropped(index, id) => render::json(&dropped(&index, &id), pretty),
+    })
+}
+
+/// What became of an indexed document.
+enum Indexed {
+    Written(Box<IndexMeta>, String, Written),
+    /// An ingest pipeline dropped it: the index and id it had.
+    Dropped(String, String),
+}
+
+/// OpenSearch's answer for a document an ingest pipeline dropped: a `noop` of version -3 that wrote no copy.
+pub(crate) fn dropped(index: &str, id: &str) -> Value {
+    json!({
+        "_index": index,
+        "_id": id,
+        "_version": -3,
+        "result": "noop",
+        "_shards": {"total": 0, "successful": 0, "failed": 0},
+    })
 }
 
 /// OpenSearch's answer to a write: 201 with `Location` when created, 404 for a delete that found nothing, else 200;

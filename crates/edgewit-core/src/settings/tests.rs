@@ -140,6 +140,8 @@ fn update_changes_only_what_it_names_and_null_resets() {
         rollup_index: false,
         rollover_alias: None,
         auto_expand_replicas: None,
+        default_pipeline: None,
+        final_pipeline: None,
     };
     let lowered = updated(&start, r#"{"index.data.retention":"7"}"#).unwrap();
     assert_eq!(
@@ -256,4 +258,18 @@ fn auto_expand_replicas_refuses_what_is_not_a_range() {
         err.reason,
         "failed to parse [index.auto_expand_replicas] from value: [two] at index -1"
     );
+}
+
+#[test]
+fn pipelines_are_settings_that_change_and_reset() {
+    let start =
+        IndexSettings::parse(&serde_json::json!({"index.default_pipeline": "logs"})).unwrap();
+    assert_eq!(start.default_pipeline.as_deref(), Some("logs"));
+    let changed = updated(
+        &start,
+        r#"{"index.final_pipeline":"last","index.default_pipeline":null}"#,
+    )
+    .unwrap();
+    assert_eq!(changed.default_pipeline, None);
+    assert_eq!(changed.final_pipeline.as_deref(), Some("last"));
 }

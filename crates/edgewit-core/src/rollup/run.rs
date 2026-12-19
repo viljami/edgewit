@@ -360,6 +360,7 @@ fn write(
             index: job.target_index.clone(),
             id: Some(id),
             payload: Payload::Source(source.to_string()),
+            pipeline: None,
         })
         .collect();
     let items =

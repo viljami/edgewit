@@ -32,6 +32,8 @@ pub struct Node {
     pub max_content_length: u64,
     /// The cluster settings `PUT /_cluster/settings` keeps.
     pub settings: Arc<crate::cluster_settings::Store>,
+    /// The ingest pipelines `PUT /_ingest/pipeline` keeps (ADR 0042).
+    pub pipelines: Arc<edgewit_core::ingest::store::Pipelines>,
     /// `data_dir`, whose file system `_nodes/stats` reports as `fs`.
     pub data_dir: PathBuf,
     /// When this process started, in epoch milliseconds: an index created since then came from an empty store, as
@@ -61,6 +63,7 @@ impl Default for Node {
             bind: SocketAddr::from(([127, 0, 0, 1], 9200)),
             max_content_length: 104_857_600,
             settings: Arc::default(),
+            pipelines: Arc::default(),
             data_dir: PathBuf::from("."),
             started: now_millis(),
         }
@@ -86,6 +89,9 @@ impl Node {
             bind: config.bind,
             max_content_length: config.limits.max_body_bytes,
             settings: Arc::new(crate::cluster_settings::Store::load(&config.data_dir)?),
+            pipelines: Arc::new(edgewit_core::ingest::store::Pipelines::new(
+                &config.data_dir,
+            )),
             data_dir: config.data_dir.clone(),
             started: now_millis(),
         })

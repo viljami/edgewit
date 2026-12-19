@@ -122,6 +122,7 @@ pub fn run(
                         index: request.dest.clone(),
                         id: Some(id.clone()),
                         payload: Payload::Source(doc.source),
+                        pipeline: None,
                     });
                 }
             }

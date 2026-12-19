@@ -266,6 +266,7 @@ fn write(
                 index: index.to_owned(),
                 id: Some(record.id),
                 payload: Payload::Source(record.source?),
+                pipeline: None,
             })
         })
         .collect();

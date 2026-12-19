@@ -26,6 +26,7 @@ fn engine(dir: &Path) -> Engine {
             index: "src".into(),
             id: Some(n.to_string()),
             payload: Payload::Source(format!(r#"{{"n":{n}}}"#)),
+            pipeline: None,
         })
         .collect();
     let items = bulk::execute(&engine, operations, true, &|_, _| Ok(())).unwrap();

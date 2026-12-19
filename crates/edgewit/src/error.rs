@@ -27,7 +27,7 @@ pub struct OpenSearchError {
     resource_type: Option<ResourceType>,
     /// Rendered as `"shard": "0"` when set.
     shard: bool,
-    /// Where a parse error happened and what it wraps, boxed to keep the error small.
+    /// Where a parse error happened, what it wraps and its extra fields, boxed to keep the error small.
     detail: Option<Box<Detail>>,
 }
 
@@ -147,6 +147,9 @@ impl OpenSearchError {
             cause.insert("line".into(), line.into());
             cause.insert("col".into(), col.into());
         }
+        for (key, value) in self.detail.iter().flat_map(|detail| &detail.metadata) {
+            cause.insert((*key).into(), value.as_str().into());
+        }
         if self.kind == "search_phase_execution_exception"
             && let Some(inner) = self.inner()
         {
@@ -205,6 +208,8 @@ struct Detail {
     position: Option<(usize, usize)>,
     /// The wrapped error: shown in full as the root cause, and for a search phase failure as the shard's reason.
     cause: Option<OpenSearchError>,
+    /// Extra fields, such as an ingest processor's `processor_type`.
+    metadata: Vec<(&'static str, String)>,
 }
 
 /// Statuses follow OpenSearch (ADR 0005): `i_o_exception` is 500, as OpenSearch answers any exception it does not
@@ -227,7 +232,8 @@ impl From<IndexError> for OpenSearchError {
             | ErrorKind::AggregationInitializationException
             | ErrorKind::RepositoryException
             | ErrorKind::SnapshotRestoreException
-            | ErrorKind::SearchException => StatusCode::INTERNAL_SERVER_ERROR,
+            | ErrorKind::SearchException
+            | ErrorKind::FailProcessorException => StatusCode::INTERNAL_SERVER_ERROR,
             ErrorKind::InvalidIndexNameException
             | ErrorKind::ResourceAlreadyExistsException
             | ErrorKind::IndexClosedException
@@ -258,6 +264,7 @@ impl From<IndexError> for OpenSearchError {
             | ErrorKind::TooManyBucketsException => StatusCode::SERVICE_UNAVAILABLE,
         };
         let position = error.position().map(|pos| (pos.line, pos.col));
+        let metadata = error.metadata().to_vec();
         let cause = error.detail.and_then(|detail| detail.cause).map(Self::from);
         Self {
             status,
@@ -267,15 +274,18 @@ impl From<IndexError> for OpenSearchError {
             index_uuid: error.index_uuid,
             resource_type: error.resource_type,
             shard: error.shard,
-            detail: (position.is_some() || cause.is_some() || error.root_cause.is_some()).then(
-                || {
-                    Box::new(Detail {
-                        root_cause: error.root_cause,
-                        position,
-                        cause,
-                    })
-                },
-            ),
+            detail: (position.is_some()
+                || cause.is_some()
+                || error.root_cause.is_some()
+                || !metadata.is_empty())
+            .then(|| {
+                Box::new(Detail {
+                    root_cause: error.root_cause,
+                    position,
+                    cause,
+                    metadata,
+                })
+            }),
         }
     }
 }
