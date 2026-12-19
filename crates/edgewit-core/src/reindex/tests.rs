@@ -43,6 +43,7 @@ fn request(create: bool, max_docs: Option<u64>) -> Request {
         proceed: false,
         dest: "dst".into(),
         create,
+        pipeline: None,
     }
 }
 

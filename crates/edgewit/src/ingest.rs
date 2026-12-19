@@ -1,4 +1,5 @@
-//! Ingest pipelines (ADR 0042): `PUT|GET|DELETE /_ingest/pipeline/{id}`, `GET /_ingest/pipeline`, and `_simulate`.
+//! Ingest pipelines (ADR 0042): `PUT|GET|DELETE /_ingest/pipeline/{id}`, `GET /_ingest/pipeline`, `_simulate`, and
+//! `GET /_ingest/processor/grok` (ADR 0043).
 //! Writes run them through [`apply`].
 //! <https://docs.opensearch.org/3.10/api-reference/ingest-apis/index/>
 
@@ -145,6 +146,25 @@ pub async fn delete(
     let pretty = render::is_pretty(&query)?;
     blocking(move || ingest.pipelines.delete(&id)).await?;
     Ok(render::json(&json!({"acknowledged": true}), pretty))
+}
+
+/// Handles `GET /_ingest/processor/grok`: the built-in grok patterns by name. `s` sorts them in OpenSearch; Edgewit
+/// always answers them sorted.
+///
+/// # Errors
+///
+/// 400 for an unrecognized parameter or an `s` that is not a boolean.
+#[utoipa::path(
+    get,
+    path = "/_ingest/processor/grok",
+    responses((status = 200, description = "The built-in grok patterns by name."))
+)]
+pub async fn grok_patterns(uri: Uri, Query(query): Params) -> Result<Response, Response> {
+    params::check(&uri, &query, &["s"])?;
+    let pretty = render::is_pretty(&query)?;
+    params::boolean(&query, "s").map_err(axum::response::IntoResponse::into_response)?;
+    let patterns = edgewit_core::ingest::grok::builtin();
+    Ok(render::json(&json!({"patterns": *patterns}), pretty))
 }
 
 /// A JSON request body, with OpenSearch's error for an empty one.

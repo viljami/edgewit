@@ -48,6 +48,8 @@ pub struct Pattern(Vec<Token>);
 pub enum Parsed {
     /// Epoch milliseconds.
     Instant(i64),
+    /// Epoch milliseconds, and the offset in milliseconds the text named.
+    Offset(i64, i64),
     /// Local epoch milliseconds: the time as if it were UTC.
     Local(i64),
 }
@@ -240,7 +242,7 @@ impl Pattern {
         let local =
             days * MILLIS_PER_DAY + ((hour * 60 + minute) * 60 + second) * 1000 + nanos / 1_000_000;
         Some(match offset {
-            Some(offset) => Parsed::Instant(local - offset),
+            Some(offset) => Parsed::Offset(local - offset, offset),
             None => Parsed::Local(local),
         })
     }

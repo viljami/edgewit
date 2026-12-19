@@ -23,7 +23,7 @@ const DEFAULT_OUTPUT: &str = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX";
 
 /// One input format.
 #[derive(Debug)]
-enum Format {
+pub enum Format {
     Iso8601,
     Unix,
     UnixMs,
@@ -65,24 +65,7 @@ pub fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
             ));
         }
     };
-    let mut formats = Vec::new();
-    for name in names {
-        let name = java::to_string(&name);
-        formats.push(match name.as_str() {
-            "ISO8601" => Format::Iso8601,
-            "UNIX" => Format::Unix,
-            "UNIX_MS" => Format::UnixMs,
-            "TAI64N" => Format::Tai64n,
-            "strict_date_optional_time"
-            | "date_optional_time"
-            | "strict_date_time"
-            | "epoch_millis"
-            | "epoch_second" => Format::Named(name),
-            pattern => Format::Pattern(
-                Pattern::new(pattern).ok_or_else(|| unsupported(config, "formats", pattern))?,
-            ),
-        });
-    }
+    let formats = formats(config, "formats", &names)?;
     let timezone = config.opt_template("timezone")?;
     // Names of months and days are read in English, whatever the `locale`.
     config.opt_string("locale")?;
@@ -98,6 +81,51 @@ pub fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
         timezone,
         output,
     }))
+}
+
+/// The input formats `names` of the option `option`.
+///
+/// # Errors
+///
+/// A 400 for a pattern Edgewit does not read.
+pub fn formats(config: &Config, option: &str, names: &[Value]) -> Result<Vec<Format>, IndexError> {
+    let mut formats = Vec::new();
+    for name in names {
+        let name = java::to_string(name);
+        formats.push(match name.as_str() {
+            "ISO8601" => Format::Iso8601,
+            "UNIX" => Format::Unix,
+            "UNIX_MS" => Format::UnixMs,
+            "TAI64N" => Format::Tai64n,
+            "strict_date_optional_time"
+            | "date_optional_time"
+            | "strict_date_time"
+            | "epoch_millis"
+            | "epoch_second" => Format::Named(name),
+            pattern => Format::Pattern(
+                Pattern::new(pattern).ok_or_else(|| unsupported(config, option, pattern))?,
+            ),
+        });
+    }
+    Ok(formats)
+}
+
+/// `text` in epoch milliseconds, read with the first of `formats` that reads it; a time without an offset is in
+/// `zone`.
+#[must_use]
+pub fn millis(formats: &[Format], text: &str, zone: &Zone) -> Option<i64> {
+    zoned(formats, text, zone).map(|(millis, _)| millis)
+}
+
+/// `text` as [`millis`] reads it, and the offset its date is in: the one a pattern read, else `zone`'s.
+#[must_use]
+pub fn zoned(formats: &[Format], text: &str, zone: &Zone) -> Option<(i64, i64)> {
+    let millis = match formats.iter().find_map(|format| read(format, text))? {
+        Parsed::Offset(millis, offset) => return Some((millis, offset)),
+        Parsed::Instant(millis) => millis,
+        Parsed::Local(local) => zone.to_utc(local),
+    };
+    Some((millis, zone.offset_at(millis)))
 }
 
 fn unsupported(config: &Config, name: &str, pattern: &str) -> IndexError {
@@ -120,17 +148,9 @@ impl Step for Date {
             }
             None => Zone::UTC,
         };
-        let millis = self
-            .formats
-            .iter()
-            .find_map(|format| read(format, &text))
-            .map(|parsed| match parsed {
-                Parsed::Instant(millis) => millis,
-                Parsed::Local(local) => zone.to_utc(local),
-            })
-            .ok_or_else(|| {
-                IndexError::illegal_argument(format!("unable to parse date [{text}]"))
-            })?;
+        let millis = millis(&self.formats, &text, &zone).ok_or_else(|| {
+            IndexError::illegal_argument(format!("unable to parse date [{text}]"))
+        })?;
         let written = self.output.format(millis, zone.offset_at(millis));
         doc.set(&self.target, Value::String(written))?;
         Ok(Flow::Continue)

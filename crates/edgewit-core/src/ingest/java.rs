@@ -3,6 +3,8 @@
 
 use serde_json::{Number, Value};
 
+use crate::error::{ErrorKind, IndexError};
+
 /// The Java class of `value` as OpenSearch's ingest messages name it.
 #[must_use]
 pub fn type_name(value: &Value) -> &'static str {
@@ -92,6 +94,45 @@ pub fn double_string(double: f64) -> String {
             format!("{mantissa}.0E{exponent}")
         }
     }
+}
+
+/// `text` as Java's `Double.parseDouble` reads a decimal: around it whitespace, after it an optional `f` or `d`.
+///
+/// # Errors
+///
+/// Java's `NumberFormatException`: `empty String`, or `For input string: "text"`.
+pub fn parse_double(text: &str) -> Result<f64, IndexError> {
+    parse_decimal(text)
+}
+
+/// `text` as Java's `Float.parseFloat` reads it, like [`parse_double`].
+///
+/// # Errors
+///
+/// Those of [`parse_double`].
+pub fn parse_float(text: &str) -> Result<f32, IndexError> {
+    parse_decimal(text)
+}
+
+fn parse_decimal<T: std::str::FromStr>(text: &str) -> Result<T, IndexError> {
+    let trimmed = text.trim_matches(|ch: char| ch <= ' ');
+    if trimmed.is_empty() {
+        return Err(IndexError::of(
+            ErrorKind::NumberFormatException,
+            "empty String",
+        ));
+    }
+    let number = trimmed
+        .strip_suffix(['f', 'F', 'd', 'D'])
+        .unwrap_or(trimmed);
+    let decimal = number
+        .bytes()
+        .all(|byte| byte.is_ascii_digit() || matches!(byte, b'.' | b'-' | b'+' | b'e' | b'E'))
+        && number.bytes().any(|byte| byte.is_ascii_digit());
+    decimal
+        .then(|| number.parse().ok())
+        .flatten()
+        .ok_or_else(|| IndexError::number_format(text))
 }
 
 #[cfg(test)]

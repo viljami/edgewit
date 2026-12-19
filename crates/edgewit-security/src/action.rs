@@ -202,6 +202,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
             cluster(&["cluster:admin/ingest/pipeline/delete"])
         }
         ["_ingest", "pipeline", ..] => cluster(&["cluster:admin/ingest/pipeline/put"]),
+        ["_ingest", "processor", "grok"] => cluster(&["cluster:admin/ingest/processor/grok/get"]),
         ["_tasks"] => cluster(&["cluster:monitor/tasks/lists"]),
         ["_tasks", "_cancel"] | ["_tasks", _, "_cancel"] => {
             cluster(&["cluster:admin/tasks/cancel"])

@@ -37,7 +37,7 @@ fn dates_are_written_as_java_writes_them(
 #[case(
     "dd/MMM/yyyy:HH:mm:ss Z",
     "10/Oct/2000:13:55:36 -0700",
-    Some(Parsed::Instant(971_211_336_000))
+    Some(Parsed::Offset(971_211_336_000, -25_200_000))
 )]
 #[case(
     "yyyy-MM-dd HH:mm:ss",
@@ -47,7 +47,7 @@ fn dates_are_written_as_java_writes_them(
 #[case(
     "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
     "2026-07-01T12:00:00.250Z",
-    Some(Parsed::Instant(1_782_907_200_250))
+    Some(Parsed::Offset(1_782_907_200_250, 0))
 )]
 #[case(
     "d.M.yyyy h:mm a",

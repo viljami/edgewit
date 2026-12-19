@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use axum::{
     body::Bytes,
-    extract::{Query, State},
+    extract::{FromRef, Query, State},
     http::{StatusCode, Uri},
     response::Response,
 };
@@ -26,6 +26,10 @@ use crate::{
     documents::Refresh,
     error::OpenSearchError,
     indices::create_index,
+    ingest::{
+        Ingest,
+        apply::{Batch, Done},
+    },
     params, render,
     state::AppState,
     tasks,
@@ -72,6 +76,7 @@ pub async fn post(
     let started = Instant::now();
     let request = parse(&query, &body)?;
     let description = format!("reindex from [{}] to [{}]", request.source, request.dest);
+    let ingest = Ingest::from_ref(&state);
     let engine = state.engine;
     let work: tasks::api::Work = Box::new(move |progress| {
         let peers = engine.peers();
@@ -81,7 +86,13 @@ pub async fn post(
             create_index(&engine, &dest, &create)?;
         }
         let done = reindex::run(&engine, &request, progress, &mut |operations| {
-            write(&engine, peers.as_deref(), operations, refresh)
+            write(
+                &engine,
+                peers.as_deref(),
+                operations,
+                refresh,
+                Some(&ingest),
+            )
         })?;
         Ok(respond(&done, started))
     });
@@ -89,12 +100,15 @@ pub async fn post(
     tasks::api::run(&state.tasks, wait, task, pretty, work).await
 }
 
-/// Writes `operations` through the cluster's `_bulk` when `peers` is set, else through this node's.
+/// Writes `operations` through the cluster's `_bulk` when `peers` is set, else through this node's, running their
+/// ingest pipelines when `ingest` is set, as a `_bulk` does. A document a pipeline drops counts as updated, as in
+/// OpenSearch, whose `_bulk` answers it as a `noop` of an `index` action.
 pub(crate) fn write(
     engine: &Engine,
     peers: Option<&dyn Peers>,
     operations: Vec<Operation>,
     refresh: bool,
+    ingest: Option<&Ingest>,
 ) -> Result<Vec<Applied>, IndexError> {
     if let Some(peers) = peers {
         let answer = peers
@@ -102,11 +116,29 @@ pub(crate) fn write(
             .map_err(|reason| IndexError::of(ErrorKind::IoException, reason))?;
         return Ok(applied(answer["items"].as_array().into_iter().flatten()));
     }
-    let items: Vec<Value> = bulk::execute(engine, operations, refresh, &|_, _| Ok(()))?
+    let batch = match ingest {
+        Some(ingest) => ingest.operations(engine, operations, None),
+        None => Batch {
+            write: operations.into_iter().enumerate().collect(),
+            ..Batch::default()
+        },
+    };
+    let (positions, operations): (Vec<usize>, Vec<Operation>) = batch.write.into_iter().unzip();
+    let written = bulk::execute(engine, operations, refresh, &|_, _| Ok(()))?;
+    let mut items: Vec<(usize, Value)> = positions
         .into_iter()
-        .map(|item| crate::bulk::render_item(item, Refresh::No))
+        .zip(written)
+        .map(|(position, item)| (position, crate::bulk::render_item(item, Refresh::No)))
         .collect();
-    Ok(applied(items.iter()))
+    items.extend(batch.done.into_iter().map(|(position, done)| {
+        let item = match done {
+            Done::Failed(item) => crate::bulk::render_item(item, Refresh::No),
+            Done::Dropped { action, .. } => json!({action.as_str(): {"result": "noop"}}),
+        };
+        (position, item)
+    }));
+    items.sort_by_key(|(position, _)| *position);
+    Ok(applied(items.iter().map(|(_, item)| item)))
 }
 
 /// The `dest` index a reindex body names and the body to create it with, when it is missing: the mappings of the
@@ -181,21 +213,7 @@ fn parse(query: &[(String, String)], body: &[u8]) -> Result<Request, OpenSearchE
         return Err(validation(&errors));
     }
     let (search_body, size) = source_parts(&source)?;
-    let create = match dest.get("op_type").and_then(Value::as_str) {
-        None | Some("index") => false,
-        Some("create") => true,
-        Some(other) => {
-            return Err(OpenSearchError::illegal_argument(format!(
-                "op_type must be [index] or [create] but was [{other}]"
-            )));
-        }
-    };
-    if let Some(other) = dest
-        .keys()
-        .find(|key| !matches!(key.as_str(), "index" | "op_type"))
-    {
-        return Err(unknown(&format!("dest.{other}")));
-    }
+    let (create, pipeline) = dest_parts(&dest)?;
     let node = search::request::body(Value::Object(search_body).to_string().as_bytes())
         .map_err(OpenSearchError::from)?;
     let parsed = search::request::search(node.as_ref(), None, None)?;
@@ -213,7 +231,47 @@ fn parse(query: &[(String, String)], body: &[u8]) -> Result<Request, OpenSearchE
         proceed,
         dest: dest_index,
         create,
+        pipeline,
     })
+}
+
+/// `dest.op_type` (whether it is `create`) and `dest.pipeline`.
+fn dest_parts(dest: &Map<String, Value>) -> Result<(bool, Option<String>), OpenSearchError> {
+    let create = match dest.get("op_type").and_then(Value::as_str) {
+        None | Some("index") => false,
+        Some("create") => true,
+        Some(other) => {
+            return Err(OpenSearchError::illegal_argument(format!(
+                "op_type must be [index] or [create] but was [{other}]"
+            )));
+        }
+    };
+    let pipeline = match dest.get("pipeline") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(pipeline)) => Some(pipeline.clone()),
+        Some(other) => {
+            let cause = IndexError::of(
+                ErrorKind::XContentParseException,
+                format!(
+                    "[dest] pipeline doesn't support values of type: {}",
+                    bulk::token(other)
+                ),
+            );
+            return Err(IndexError::of(
+                ErrorKind::XContentParseException,
+                "[reindex] failed to parse field [dest]",
+            )
+            .with_caused_by(cause)
+            .into());
+        }
+    };
+    if let Some(other) = dest
+        .keys()
+        .find(|key| !matches!(key.as_str(), "index" | "op_type" | "pipeline"))
+    {
+        return Err(unknown(&format!("dest.{other}")));
+    }
+    Ok((create, pipeline))
 }
 
 /// The search body (`query`) and the batch size of `source`.
@@ -299,8 +357,11 @@ fn validation(errors: &[String]) -> OpenSearchError {
 fn ndjson(operations: &[Operation]) -> String {
     let mut lines = String::new();
     for operation in operations {
-        let action =
-            json!({operation.action.as_str(): {"_index": operation.index, "_id": operation.id}});
+        let mut meta = json!({"_index": operation.index, "_id": operation.id});
+        if let Some(pipeline) = &operation.pipeline {
+            meta["pipeline"] = pipeline.as_str().into();
+        }
+        let action = json!({operation.action.as_str(): meta});
         lines.push_str(&action.to_string());
         lines.push('\n');
         if let Payload::Source(source) = &operation.payload {
@@ -329,9 +390,10 @@ fn applied<'a>(items: impl Iterator<Item = &'a Value>) -> Vec<Applied> {
                         .unwrap_or(500),
                 });
             }
+            // An `index` or `create` answers `noop` only for a document a pipeline dropped, which OpenSearch's
+            // reindex counts as updated.
             match item["result"].as_str() {
                 Some("created") => Applied::Created,
-                Some("noop") => Applied::Noop,
                 _ => Applied::Updated,
             }
         })
@@ -360,3 +422,6 @@ fn respond(done: &Reindexed, started: Instant) -> (StatusCode, Value) {
     }
     (status, body)
 }
+
+#[cfg(test)]
+mod tests;

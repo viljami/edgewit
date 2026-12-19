@@ -73,6 +73,14 @@ pub enum ErrorKind {
     IndexClosedException,
     /// An ingest pipeline's `fail` processor (500).
     FailProcessorException,
+    /// A Java exception OpenSearch wraps without a type of its own, such as a `dissect` pattern it cannot parse (500).
+    Exception,
+    /// A `dissect` pattern that does not parse, under an [`ErrorKind::Exception`].
+    PatternParse,
+    /// A `dissect` key that does not parse, under an [`ErrorKind::Exception`].
+    KeyParse,
+    /// A `dissect` pattern that does not match its field (500).
+    FindMatch,
 }
 
 impl ErrorKind {
@@ -121,6 +129,10 @@ impl ErrorKind {
             Self::RejectedExecutionException => "rejected_execution_exception",
             Self::IndexClosedException => "index_closed_exception",
             Self::FailProcessorException => "fail_processor_exception",
+            Self::Exception => "exception",
+            Self::PatternParse => "pattern_parse",
+            Self::KeyParse => "key_parse",
+            Self::FindMatch => "find_match",
         }
     }
 }

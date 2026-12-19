@@ -56,6 +56,8 @@ pub struct Detail {
     pub cause: Option<IndexError>,
     /// Extra fields OpenSearch adds to the error, such as an ingest processor's `processor_type`.
     pub metadata: Vec<(&'static str, String)>,
+    /// The error this one was caused by, which OpenSearch shows as `caused_by`.
+    pub caused_by: Option<IndexError>,
 }
 
 impl IndexError {
@@ -342,6 +344,13 @@ impl IndexError {
         let detail = self.detail.get_or_insert_with(Box::default);
         detail.metadata.retain(|(existing, _)| *existing != key);
         detail.metadata.push((key, value.into()));
+        self
+    }
+
+    /// This error, caused by `cause`, which OpenSearch shows as `caused_by`.
+    #[must_use]
+    pub fn with_caused_by(mut self, cause: Self) -> Self {
+        self.detail.get_or_insert_with(Box::default).caused_by = Some(cause);
         self
     }
 

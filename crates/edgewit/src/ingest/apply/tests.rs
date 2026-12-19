@@ -227,3 +227,81 @@ async fn bulk_items_keep_their_order_through_pipelines() {
         json!({"a": 1, "tagged": true})
     );
 }
+
+#[tokio::test]
+async fn date_index_name_writes_to_the_resolved_index() {
+    let (server, _dir) = server();
+    pipeline(
+        &server,
+        "monthly",
+        json!([{"date_index_name": {"field": "at", "index_name_prefix": "logs-", "date_rounding": "M"}}]),
+    )
+    .await;
+    create(&server, &["logs-2026-12-01"]).await;
+    server
+        .put("/logs/_doc/1?pipeline=monthly")
+        .json(&json!({"at": "2026-12-19T10:30:00.000Z"}))
+        .await
+        .assert_status(StatusCode::CREATED);
+    assert_eq!(
+        source(&server, "logs-2026-12-01", "1").await,
+        json!({"at": "2026-12-19T10:30:00.000Z"})
+    );
+}
+
+#[tokio::test]
+async fn reindex_runs_the_dest_pipeline_and_counts_a_dropped_copy_as_updated() {
+    let (server, _dir) = server();
+    pipeline(
+        &server,
+        "mark",
+        json!([{"set": {"field": "seen", "value": true}}]),
+    )
+    .await;
+    pipeline(&server, "drop", json!([{"drop": {}}])).await;
+    create(&server, &["src", "marked", "dropped"]).await;
+    for n in 1..=2 {
+        server
+            .put(&format!("/src/_doc/{n}?refresh=true"))
+            .json(&json!({"n": n}))
+            .await
+            .assert_status(StatusCode::CREATED);
+    }
+    let reindex = |dest: &str, pipeline: &str| json!({"source": {"index": "src"}, "dest": {"index": dest, "pipeline": pipeline}});
+    let counters = |answer: &Value| {
+        let pick = |name: &str| answer[name].clone();
+        json!([pick("created"), pick("updated"), pick("failures")])
+    };
+
+    let marked = server
+        .post("/_reindex?refresh=true")
+        .json(&reindex("marked", "mark"))
+        .await;
+    marked.assert_status_ok();
+    assert_eq!(counters(&marked.json()), json!([2, 0, []]));
+    assert_eq!(
+        source(&server, "marked", "2").await,
+        json!({"n": 2, "seen": true})
+    );
+
+    let dropped = server
+        .post("/_reindex?refresh=true")
+        .json(&reindex("dropped", "drop"))
+        .await;
+    dropped.assert_status_ok();
+    assert_eq!(counters(&dropped.json()), json!([0, 2, []]));
+    server
+        .get("/dropped/_doc/1")
+        .await
+        .assert_status(StatusCode::NOT_FOUND);
+
+    let refused = server
+        .post("/_reindex")
+        .json(&json!({"source": {"index": "src"}, "dest": {"index": "marked", "pipeline": 5}}))
+        .await;
+    refused.assert_status(StatusCode::BAD_REQUEST);
+    assert_eq!(
+        refused.json::<Value>()["error"]["caused_by"]["reason"],
+        "[dest] pipeline doesn't support values of type: VALUE_NUMBER"
+    );
+}

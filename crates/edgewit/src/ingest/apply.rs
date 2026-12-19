@@ -1,6 +1,7 @@
 //! Running pipelines on writes (ADR 0042): an `index` or `create` runs the pipeline it names (the `pipeline`
 //! parameter, or the bulk action's), else the index's `index.default_pipeline`, and then its
-//! `index.final_pipeline`, as OpenSearch's `IngestService` resolves them. `_none` names no pipeline.
+//! `index.final_pipeline`, as OpenSearch's `IngestService` resolves them. `_none` names no pipeline. Date math in an
+//! `_index` the first pipeline sets is resolved before the final pipeline is looked up (ADR 0043).
 
 use std::{sync::Arc, time::Instant};
 
@@ -92,6 +93,7 @@ impl Ingest {
             if run(&lookup, id, &mut doc, &mut env)? == Flow::Drop {
                 return Ok((dropped(&mut doc, write), true));
             }
+            resolve_date_math(&mut doc)?;
             // A pipeline that moved the document to another index runs that index's final pipeline instead.
             let index = current_index(&doc);
             if index != write.index {
@@ -250,6 +252,20 @@ fn current_index(doc: &Document) -> String {
         .get("_index")
         .map(edgewit_core::ingest::java::to_string)
         .unwrap_or_default()
+}
+
+/// Resolves an `_index` like `<logs-{now/d}>` that a pipeline set (the `date_index_name` processor's), as OpenSearch
+/// resolves date math in index names.
+fn resolve_date_math(doc: &mut Document) -> Result<(), IndexError> {
+    let index = current_index(doc);
+    if !index.starts_with('<') {
+        return Ok(());
+    }
+    let now = i64::try_from(crate::nodes_stats::system::now_millis()).unwrap_or(i64::MAX);
+    let resolved = edgewit_core::ingest::index_name::resolve(&index, now)?;
+    doc.ctx_mut()
+        .insert("_index".to_owned(), Value::String(resolved));
+    Ok(())
 }
 
 fn final_pipeline(settings: Option<&IndexSettings>) -> Option<String> {

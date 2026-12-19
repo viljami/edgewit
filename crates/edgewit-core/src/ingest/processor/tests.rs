@@ -151,8 +151,8 @@ fn unknown_unsupported_and_scripted_processors_are_refused() {
         "No processor type exists with name [nope]"
     );
     assert_eq!(
-        refusal(&json!({"grok": {}})),
-        "the [grok] processor is not supported by Edgewit"
+        refusal(&json!({"geoip": {}})),
+        "the [geoip] processor is not supported by Edgewit"
     );
     assert!(refusal(&json!({"script": {"source": "ctx.a = 1"}})).contains("Painless"));
     assert!(

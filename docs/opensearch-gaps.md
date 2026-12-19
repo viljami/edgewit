@@ -21,8 +21,10 @@ Scroll and point in time are done (ADR 0034) on a single node. Still missing:
 
 Done in 3.3.0, milestone 1 (ADR 0042): the pipeline API, `_simulate`, `?pipeline=` on writes and `_bulk`,
 `index.default_pipeline` and `index.final_pipeline`, and 23 processors that need no scripting. `script` and `if` are
-refused. Milestone 2: `grok` and `_ingest/processor/grok`, `dissect`, `kv`, `csv`, `html_strip`, `date_index_name`,
-`fingerprint`, `community_id`, `dest.pipeline` in `_reindex`, and pipelines that move a document in a cluster.
+refused. Done in 3.4.0, milestone 2 (ADR 0043): `grok` and `_ingest/processor/grok`, `dissect`, `kv`, `csv`,
+`html_strip`, `date_index_name`, `fingerprint`, `community_id` and `dest.pipeline` in `_reindex`. Left: pipelines that
+move a document in a cluster (so `date_index_name` there), and the processors that need shipped data (`geoip`,
+`user_agent`).
 
 ## 3. Index operations
 
@@ -95,6 +97,6 @@ and `geo_point` fields with `composite` and `date_range` (§4, ADR 0035). The ne
 1. Done in 3.0.1: a security audit of 3.0 and a test-strictness pass (ADR 0039).
 2. Done in 3.1.0: document- and field-level security on a single node (§6, ADR 0040); tenants wait for demand.
 3. Done in 3.2.0: the tasks API and `wait_for_completion=false`, so long `_reindex` and by-query runs can be followed and cancelled (§3, ADR 0041).
-4. Done in 3.3.0 (milestone 1): ingest pipelines without scripts (§2, ADR 0042). Milestone 2 adds the parsing processors.
+4. Done in 3.3.0 and 3.4.0: ingest pipelines without scripts (§2, ADR 0042), then the parsing processors (ADR 0043).
 5. `_analyze`, `_validate/query` and `_explain` (§3), for analyzer and query debugging.
 6. SQL and PPL (§5), after a look at what Dashboards' Discover needs from PPL.
