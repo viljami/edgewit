@@ -2,7 +2,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::body;
-use crate::{mapping::Mappings, sql::parser::parse};
+use crate::{mapping::Mappings, sql::parser::select_of};
 
 fn mappings() -> Mappings {
     Mappings::parse(&json!({"properties": {
@@ -15,8 +15,7 @@ fn mappings() -> Mappings {
 }
 
 fn query(condition: &str) -> Value {
-    let select = parse(&format!("SELECT * FROM a WHERE {condition}"))
-        .unwrap_or_else(|error| panic!("{error:?}"));
+    let select = select_of(&format!("SELECT * FROM a WHERE {condition}"));
     body(&select, &mappings()).unwrap_or_else(|error| panic!("{error:?}"))["query"].clone()
 }
 
@@ -36,8 +35,7 @@ fn conditions_become_queries(#[case] condition: &str, #[case] expected: Value) {
 
 #[test]
 fn order_limit_and_offset_become_sort_size_and_from() {
-    let select = parse("SELECT k FROM a ORDER BY n DESC, s LIMIT 5 OFFSET 2")
-        .unwrap_or_else(|error| panic!("{error:?}"));
+    let select = select_of("SELECT k FROM a ORDER BY n DESC, s LIMIT 5 OFFSET 2");
 
     assert_eq!(
         body(&select, &mappings()),
@@ -54,7 +52,7 @@ fn order_limit_and_offset_become_sort_size_and_from() {
 #[case::unknown("SELECT k FROM a WHERE zz = 1")]
 #[case::text_order("SELECT k FROM a ORDER BY t")]
 fn fields_that_do_not_fit_are_refused(#[case] sql: &str) {
-    let select = parse(sql).unwrap_or_else(|error| panic!("{error:?}"));
+    let select = select_of(sql);
 
     assert!(body(&select, &mappings()).is_err());
 }

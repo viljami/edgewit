@@ -58,9 +58,10 @@ pub fn tokens(sql: &str) -> Result<Vec<(Token, usize)>, usize> {
             out.push((Token::Number(chars[start..at].iter().collect()), start));
             continue;
         }
-        if c.is_alphabetic() || c == '_' || c == '@' {
+        if c.is_alphabetic() || matches!(c, '_' | '@' | '%' | '.') {
             while at < chars.len()
-                && (chars[at].is_alphanumeric() || matches!(chars[at], '_' | '.' | '-' | '*' | '@'))
+                && (chars[at].is_alphanumeric()
+                    || matches!(chars[at], '_' | '.' | '-' | '*' | '@' | '%'))
             {
                 at += 1;
             }

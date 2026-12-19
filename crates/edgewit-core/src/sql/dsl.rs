@@ -21,10 +21,7 @@ pub const MAX_ROWS: u64 = 10_000;
 ///
 /// A field the index does not have, or an order by a `text` field without a `keyword` multi-field.
 pub fn body(select: &Select, mappings: &Mappings) -> Result<Value, SqlError> {
-    let query = match &select.filter {
-        Some(condition) => self::condition(condition, mappings)?,
-        None => json!({"match_all": {}}),
-    };
+    let query = query(select, mappings)?;
     let sort = select
         .order
         .iter()
@@ -37,6 +34,18 @@ pub fn body(select: &Select, mappings: &Mappings) -> Result<Value, SqlError> {
         body["sort"] = Value::Array(sort);
     }
     Ok(body)
+}
+
+/// The query of `select`'s `WHERE`, or `match_all` without one.
+///
+/// # Errors
+///
+/// A field the index does not have.
+pub fn query(select: &Select, mappings: &Mappings) -> Result<Value, SqlError> {
+    match &select.filter {
+        Some(condition) => self::condition(condition, mappings),
+        None => Ok(json!({"match_all": {}})),
+    }
 }
 
 fn condition(condition: &Condition, mappings: &Mappings) -> Result<Value, SqlError> {
@@ -158,7 +167,7 @@ fn known<'a>(field: &str, mappings: &'a Mappings) -> Result<&'a FieldType, SqlEr
 
 /// The field an exact comparison reads: a `text` field's `keyword` multi-field when it has one, as the SQL plugin
 /// compares text, else the field itself.
-fn exact(field: &str, mappings: &Mappings) -> Result<String, SqlError> {
+pub(super) fn exact(field: &str, mappings: &Mappings) -> Result<String, SqlError> {
     match known(field, mappings)? {
         FieldType::Text(text) => Ok(text
             .fields
