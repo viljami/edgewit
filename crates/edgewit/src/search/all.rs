@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use axum::{
+    Extension,
     body::Bytes,
     extract::{Query, State},
     http::{Method, Uri},
@@ -12,9 +13,19 @@ use axum::{
 use edgewit_core::engine::Engine;
 
 use super::Request;
-use crate::{cluster::Cluster, contexts::Contexts};
+use crate::{
+    cluster::Cluster,
+    contexts::Contexts,
+    security::{Caller, user_name},
+};
 
-fn request(method: Method, uri: Uri, query: Vec<(String, String)>, body: Bytes) -> Request {
+fn request(
+    method: Method,
+    uri: Uri,
+    query: Vec<(String, String)>,
+    body: Bytes,
+    user: Option<String>,
+) -> Request {
     Request {
         method,
         index: "_all".to_owned(),
@@ -22,6 +33,7 @@ fn request(method: Method, uri: Uri, query: Vec<(String, String)>, body: Bytes) 
         uri,
         query,
         body,
+        user,
     }
 }
 
@@ -39,6 +51,7 @@ pub async fn post(
     State(engine): State<Arc<Engine>>,
     State(contexts): State<Arc<Contexts>>,
     State(cluster): State<Option<Arc<Cluster>>>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
@@ -47,7 +60,7 @@ pub async fn post(
         engine,
         contexts,
         cluster,
-        request(Method::POST, uri, query, body),
+        request(Method::POST, uri, query, body, user_name(caller.as_deref())),
     )
     .await
 }
@@ -66,6 +79,7 @@ pub async fn get(
     State(engine): State<Arc<Engine>>,
     State(contexts): State<Arc<Contexts>>,
     State(cluster): State<Option<Arc<Cluster>>>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
@@ -74,7 +88,7 @@ pub async fn get(
         engine,
         contexts,
         cluster,
-        request(Method::GET, uri, query, body),
+        request(Method::GET, uri, query, body, user_name(caller.as_deref())),
     )
     .await
 }
@@ -96,7 +110,12 @@ pub async fn count_post(
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    super::run_count(engine, cluster, request(Method::POST, uri, query, body)).await
+    super::run_count(
+        engine,
+        cluster,
+        request(Method::POST, uri, query, body, None),
+    )
+    .await
 }
 
 /// Handles `GET /_count`, the same as `POST`.
@@ -116,5 +135,10 @@ pub async fn count_get(
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    super::run_count(engine, cluster, request(Method::GET, uri, query, body)).await
+    super::run_count(
+        engine,
+        cluster,
+        request(Method::GET, uri, query, body, None),
+    )
+    .await
 }

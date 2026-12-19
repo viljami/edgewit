@@ -6,6 +6,7 @@
 use std::{sync::Arc, time::Instant};
 
 use axum::{
+    Extension,
     body::Bytes,
     extract::{Path, Query, State},
     http::Uri,
@@ -24,6 +25,7 @@ use crate::{
     error::OpenSearchError,
     indices::blocking,
     params, render,
+    security::{Caller, user_name},
 };
 
 /// The parameters of `/_search/scroll`.
@@ -53,10 +55,12 @@ pub(super) fn single_node(cluster: Option<&Arc<Cluster>>) -> Result<(), OpenSear
     Ok(())
 }
 
-/// Opens a scroll for `parsed` over `index` and answers its first page with `_scroll_id`.
+/// Opens a scroll for `parsed` over `index`, owned by `owner` when security is on, and answers its first page with
+/// `_scroll_id`.
 pub(super) async fn start(
     engine: Arc<Engine>,
     contexts: Arc<Contexts>,
+    owner: Option<String>,
     index: String,
     mut parsed: SearchRequest,
     keep: &str,
@@ -89,6 +93,7 @@ pub(super) async fn start(
         }
         parsed.sort.push(sort_on("_shard_doc", false));
         let mut context = Context::open(targets, filters, keep_alive, None);
+        context.owner = owner;
         let result = pinned::with(&context.pins, || search::search(&context.targets, &parsed))?;
         let (mut body, after) = page(result, parsed.size, sorted);
         parsed.aggs = None;
@@ -172,11 +177,13 @@ fn scroll_request(
 )]
 pub async fn next(
     State(contexts): State<Arc<Contexts>>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    continue_scroll(contexts, None, uri, query, body).await
+    let user = user_name(caller.as_deref());
+    continue_scroll(contexts, user, None, uri, query, body).await
 }
 
 /// Handles `GET|POST /_search/scroll/{scroll_id}`, as `/_search/scroll`.
@@ -192,16 +199,19 @@ pub async fn next(
 )]
 pub async fn next_by_id(
     State(contexts): State<Arc<Contexts>>,
+    caller: Option<Extension<Caller>>,
     Path(id): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    continue_scroll(contexts, Some(id), uri, query, body).await
+    let user = user_name(caller.as_deref());
+    continue_scroll(contexts, user, Some(id), uri, query, body).await
 }
 
 async fn continue_scroll(
     contexts: Arc<Contexts>,
+    user: Option<String>,
     path: Option<String>,
     uri: Uri,
     query: Vec<(String, String)>,
@@ -216,6 +226,9 @@ async fn continue_scroll(
         return Err(OpenSearchError::from(IndexError::validation("scrollId is missing")).into());
     };
     let number = contexts::scroll_id(&id).map_err(OpenSearchError::from)?;
+    if !contexts.belongs_to(number, user.as_deref()) {
+        return Err(contexts::wrong_user().into());
+    }
     // OpenSearch echoes the scroll id only when the request renews the keep-alive.
     let echo = keep.is_some().then(|| id.clone());
     let keep_alive = keep
@@ -267,6 +280,7 @@ async fn continue_scroll(
 )]
 pub async fn clear(
     State(contexts): State<Arc<Contexts>>,
+    caller: Option<Extension<Caller>>,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
@@ -288,7 +302,12 @@ pub async fn clear(
             .collect(),
         _ => Vec::new(),
     };
-    free(&contexts, &query, &ids)
+    free(
+        &contexts,
+        user_name(caller.as_deref()).as_deref(),
+        &query,
+        &ids,
+    )
 }
 
 /// Handles `DELETE /_search/scroll/{scroll_id}`: `_all`, or ids separated by commas.
@@ -304,15 +323,23 @@ pub async fn clear(
 )]
 pub async fn clear_by_id(
     State(contexts): State<Arc<Contexts>>,
+    caller: Option<Extension<Caller>>,
     Path(ids): Path<String>,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     let ids: Vec<String> = ids.split(',').map(str::to_owned).collect();
-    free(&contexts, &query, &ids)
+    free(
+        &contexts,
+        user_name(caller.as_deref()).as_deref(),
+        &query,
+        &ids,
+    )
 }
 
+/// Frees the scrolls `ids` names; one that another user opened is left open and not counted.
 fn free(
     contexts: &Contexts,
+    user: Option<&str>,
     query: &[(String, String)],
     ids: &[String],
 ) -> Result<Response, Response> {
@@ -324,7 +351,7 @@ fn free(
     }
     let freed: usize = if ids.iter().any(|id| id == "_all") {
         contexts
-            .remove_all(true)
+            .remove_all(true, user)
             .iter()
             .map(|(_, context)| context.targets.len())
             .sum()
@@ -336,6 +363,7 @@ fn free(
             .map_err(OpenSearchError::from)?;
         numbers
             .into_iter()
+            .filter(|number| contexts.belongs_to(*number, user))
             .filter_map(|number| contexts.remove(number))
             .map(|context| context.targets.len())
             .sum()

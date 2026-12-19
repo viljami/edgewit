@@ -97,7 +97,7 @@ fn remove_all_takes_only_the_kind_asked_for() {
         .insert(context(false, Duration::from_secs(60)))
         .unwrap();
 
-    assert_eq!(contexts.remove_all(true).len(), 1);
+    assert_eq!(contexts.remove_all(true, None).len(), 1);
     assert_eq!(
         contexts
             .pits()
@@ -173,4 +173,27 @@ fn a_keep_alive_is_at_most_a_day(#[case] keep_alive: Duration, #[case] accepted:
             );
         }
     }
+}
+
+/// With security on a scroll has an owner, and only the owner may use it; without security there is none.
+#[rstest]
+#[case::no_owner(None, Some("reader"), true)]
+#[case::the_owner(Some("admin"), Some("admin"), true)]
+#[case::another_user(Some("admin"), Some("reader"), false)]
+#[case::no_user(Some("admin"), None, false)]
+fn only_the_owner_may_use_an_owned_context(
+    #[case] owner: Option<&str>,
+    #[case] user: Option<&str>,
+    #[case] allowed: bool,
+) {
+    let contexts = Contexts::default();
+    let mut owned = context(true, Duration::from_secs(60));
+    owned.owner = owner.map(str::to_owned);
+    let id = scroll_id(&contexts.insert(owned).unwrap()).unwrap();
+
+    assert_eq!(contexts.belongs_to(id, user), allowed);
+    assert!(
+        contexts.belongs_to(id + 1, user),
+        "a missing context is reported as missing, not as another user's"
+    );
 }

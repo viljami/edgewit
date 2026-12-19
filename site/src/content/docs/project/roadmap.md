@@ -60,12 +60,13 @@ order of the later items.
 - **Edgewit 3.0: OpenSearch's defaults.** Security is on by default and `GET /` and `_cluster/health` need
   credentials, as in OpenSearch; the 2.x token is removed; new indices default to `dynamic: true`. See
   [Edgewit 3.0](../../blog/edgewit-3/) and [Upgrading to 3.0](../upgrading-to-3/).
+- **A security audit of 3.0 (3.0.1):** a scroll now belongs to the user who opened it, as in OpenSearch, so another
+  user cannot page through it by guessing its id; only the exact security health path answers without credentials.
 
 ## Next
 
 In this order, one release each:
 
-- **A security audit of 3.0** and a pass that tightens any test that could pass on a wrong answer.
 - **Document- and field-level security** (`dls`, `fls` and `masked_fields` in roles), which 3.0 still refuses.
 - **The tasks API** (`_tasks`), so long `_reindex`, `_update_by_query` and `_delete_by_query` runs can go to the
   background and be followed or cancelled.

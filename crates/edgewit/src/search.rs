@@ -6,6 +6,7 @@
 use std::{sync::Arc, time::Instant};
 
 use axum::{
+    Extension,
     body::Bytes,
     extract::{Path, Query, State},
     http::{Method, Uri},
@@ -26,6 +27,8 @@ use crate::{
     params,
     preference::Preference,
     render,
+    security::{Caller, user_name},
+    state::AppState,
 };
 
 /// The URL parameters `_search` takes besides the global ones.
@@ -73,6 +76,8 @@ struct Request {
     uri: Uri,
     query: Vec<(String, String)>,
     body: Bytes,
+    /// The signed-in user, who owns a scroll this search opens.
+    user: Option<String>,
 }
 
 /// Handles `POST /{index}/_search`.
@@ -88,18 +93,17 @@ struct Request {
     responses((status = 200, description = "The hits, `hits.total` and `max_score`."))
 )]
 pub async fn post(
-    State(engine): State<Arc<Engine>>,
-    State(contexts): State<Arc<Contexts>>,
-    State(cluster): State<Option<Arc<Cluster>>>,
+    State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     run_search(
-        engine,
-        contexts,
-        cluster,
+        state.engine,
+        state.contexts,
+        state.cluster,
         Request {
             method: Method::POST,
             index,
@@ -107,6 +111,7 @@ pub async fn post(
             uri,
             query,
             body,
+            user: user_name(caller.as_deref()),
         },
     )
     .await
@@ -124,18 +129,17 @@ pub async fn post(
     responses((status = 200, description = "The hits, `hits.total` and `max_score`."))
 )]
 pub async fn get(
-    State(engine): State<Arc<Engine>>,
-    State(contexts): State<Arc<Contexts>>,
-    State(cluster): State<Option<Arc<Cluster>>>,
+    State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     run_search(
-        engine,
-        contexts,
-        cluster,
+        state.engine,
+        state.contexts,
+        state.cluster,
         Request {
             method: Method::GET,
             index,
@@ -143,6 +147,7 @@ pub async fn get(
             uri,
             query,
             body,
+            user: user_name(caller.as_deref()),
         },
     )
     .await
@@ -177,6 +182,7 @@ pub async fn count_post(
             uri,
             query,
             body,
+            user: None,
         },
     )
     .await
@@ -211,6 +217,7 @@ pub async fn count_get(
             uri,
             query,
             body,
+            user: None,
         },
     )
     .await
@@ -274,7 +281,7 @@ async fn run_search(
             Some((_, id, keep)) => pit::search_in(contexts, id, keep, parsed).await?,
             None => {
                 let keep = scroll.unwrap_or_default();
-                scroll::start(engine, contexts, request.index, parsed, &keep).await?
+                scroll::start(engine, contexts, request.user, request.index, parsed, &keep).await?
             }
         };
         body["took"] = json!(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
