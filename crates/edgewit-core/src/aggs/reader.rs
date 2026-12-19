@@ -321,7 +321,7 @@ fn single<T: PartialOrd + Copy + std::fmt::Debug + Send + Sync + 'static>(
 /// that keeps the slots few.
 fn slotting(agg: &Agg, typed: &Typed, columns: &Columns) -> Slotting {
     let rule = match (&agg.kind, typed) {
-        (AggKind::Terms { .. }, Typed::Keyword) => {
+        (AggKind::Terms { .. }, Typed::Keyword | Typed::Ip) => {
             return match columns.only_text().map(|column| column.num_terms()) {
                 Some(count) if count <= MAX_SLOTS => Slotting::Ordinals { count },
                 _ => Slotting::None,

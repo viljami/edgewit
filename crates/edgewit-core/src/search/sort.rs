@@ -40,8 +40,13 @@ pub struct SortField {
 pub enum SortKind {
     Score,
     Doc,
+    /// `_shard_doc`: the document's place in the search, its shard's place among the targets and its doc id there,
+    /// unique across every shard searched (a point in time's tie-breaker).
+    ShardDoc,
     Index,
     Keyword,
+    /// An `ip` field: its indexed texts sort as the addresses do, and show as addresses ([`crate::ip`]).
+    Ip,
     /// `long` and `date`: a missing value sorts as `i64::MAX` (last ascending) or `i64::MIN`.
     Long,
     /// `integer`, `short`, `byte` and `boolean`: missing values as `i32::MAX` or `i32::MIN`.
@@ -69,9 +74,17 @@ impl SortField {
                 let kind = match spec.field.as_str() {
                     "_score" => SortKind::Score,
                     "_doc" => SortKind::Doc,
+                    "_shard_doc" => SortKind::ShardDoc,
                     "_index" => SortKind::Index,
                     path => match fields::lookup(mappings, path) {
                         Some(FieldType::Keyword) => SortKind::Keyword,
+                        Some(FieldType::Ip) => SortKind::Ip,
+                        Some(FieldType::GeoPoint) => {
+                            return Err(IndexError::illegal_argument(
+                                "can't sort on geo_point field without using specific sorting feature, like \
+                                 geo_distance",
+                            ));
+                        }
                         Some(FieldType::Long | FieldType::Date(_)) => SortKind::Long,
                         Some(
                             FieldType::Integer
@@ -172,6 +185,12 @@ impl SortField {
             _ => None,
         };
         Ok(match self.kind {
+            SortKind::Ip => match value {
+                Value::Null => Key::Text(None),
+                other => Key::Text(Some(
+                    other.as_str().and_then(crate::ip::encode).ok_or_else(bad)?,
+                )),
+            },
             SortKind::Keyword => match value {
                 Value::Null => Key::Text(None),
                 Value::String(text) => Key::Text(Some(text.clone())),
@@ -181,7 +200,9 @@ impl SortField {
             SortKind::Long | SortKind::Int => {
                 Key::Long(number().and_then(|n| n.as_i64()).ok_or_else(bad)?)
             }
-            SortKind::Doc => Key::Doc(number().and_then(|n| n.as_u64()).ok_or_else(bad)?),
+            SortKind::Doc | SortKind::ShardDoc => {
+                Key::Doc(number().and_then(|n| n.as_u64()).ok_or_else(bad)?)
+            }
             SortKind::Double | SortKind::Float => match value.as_str() {
                 Some("Infinity") => Key::Double(f64::INFINITY),
                 Some("-Infinity") => Key::Double(f64::NEG_INFINITY),
@@ -209,6 +230,9 @@ impl SortField {
                 score_value(single)
             }
             Key::Double(n) => serde_json::Number::from_f64(*n).map_or(Value::Null, Value::Number),
+            Key::Text(Some(text)) if self.kind == SortKind::Ip => {
+                crate::ip::decode(text).map_or(Value::Null, Value::String)
+            }
             Key::Text(text) => text.clone().map_or(Value::Null, Value::String),
             Key::Score(score) => score_value(*score),
             Key::Doc(n) => Value::from(*n),
@@ -252,6 +276,9 @@ fn java_text(value: f32) -> String {
 /// The columns one segment needs for the field entries of a sort.
 pub struct SegmentKeys {
     columns: Vec<Option<Columns>>,
+    /// What `_shard_doc` adds to a document's doc id in its shard: the shard's place among the targets, in the high
+    /// 32 bits.
+    shard_base: u64,
 }
 
 impl SegmentKeys {
@@ -262,11 +289,21 @@ impl SegmentKeys {
         let columns = fields
             .iter()
             .map(|field| match field.kind {
-                SortKind::Score | SortKind::Doc | SortKind::Index => Ok(None),
+                SortKind::Score | SortKind::Doc | SortKind::ShardDoc | SortKind::Index => Ok(None),
                 _ => Columns::open(reader, &field.spec.field).map(Some),
             })
             .collect::<tantivy::Result<_>>()?;
-        Ok(Self { columns })
+        Ok(Self {
+            columns,
+            shard_base: 0,
+        })
+    }
+
+    /// These keys for a shard that is target `target` of the search, for `_shard_doc`.
+    #[must_use]
+    pub fn for_target(mut self, target: usize) -> Self {
+        self.shard_base = u64::try_from(target).unwrap_or(u64::MAX) << 32;
+        self
     }
 
     /// The keys of `doc`: `global` is its doc id across the shard, `index` the shard's index name.
@@ -282,7 +319,16 @@ impl SegmentKeys {
         fields
             .iter()
             .zip(&self.columns)
-            .map(|(field, columns)| key(field, columns.as_ref(), doc, global, score, index))
+            .map(|(field, columns)| {
+                key(
+                    field,
+                    columns.as_ref(),
+                    doc,
+                    self.shard_base | global,
+                    score,
+                    index,
+                )
+            })
             .collect()
     }
 
@@ -304,11 +350,19 @@ impl SegmentKeys {
     ) -> Option<Key> {
         let field = fields.first()?;
         let columns = self.columns.first().and_then(Option::as_ref);
-        Some(key(field, columns, doc, global, score, index))
+        Some(key(
+            field,
+            columns,
+            doc,
+            self.shard_base | global,
+            score,
+            index,
+        ))
     }
 }
 
-/// The key of `doc` for `field`, read from its `columns`.
+/// The key of `doc` for `field`, read from its `columns`. `global` is the doc id across the shard, with the shard's
+/// place among the targets in the high bits; `_doc` keeps only the low 32.
 fn key(
     field: &SortField,
     columns: Option<&Columns>,
@@ -319,9 +373,10 @@ fn key(
 ) -> Key {
     match (field.kind, columns) {
         (SortKind::Score, _) => Key::Score(score),
-        (SortKind::Doc, _) => Key::Doc(global),
+        (SortKind::Doc, _) => Key::Doc(global & u64::from(u32::MAX)),
+        (SortKind::ShardDoc, _) => Key::Doc(global),
         (SortKind::Index, _) => Key::Index(index.to_owned()),
-        (SortKind::Keyword, Some(columns)) => {
+        (SortKind::Keyword | SortKind::Ip, Some(columns)) => {
             let texts = columns.texts(doc);
             let pick = if field.spec.descending {
                 texts.into_iter().max()

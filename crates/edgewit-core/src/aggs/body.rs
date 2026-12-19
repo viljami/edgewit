@@ -40,7 +40,8 @@ pub fn body(name: &str, node: &Node) -> Result<(AggKind, Source), IndexError> {
         "terms" => terms(&rest)?,
         "histogram" => histogram(&rest)?,
         "date_histogram" => date_histogram(&rest)?,
-        "range" => range(&rest)?,
+        "range" => range("range", &rest)?,
+        "date_range" => range("date_range", &rest)?,
         "extended_stats" => {
             for field in &rest {
                 match field.name.as_str() {
@@ -388,35 +389,45 @@ fn fixed(span: &str) -> Option<i64> {
         .checked_mul(unit)
 }
 
-fn range(fields: &[&Field]) -> Result<AggKind, IndexError> {
+/// `range`, or `date_range` (`name`), which also takes a `time_zone`.
+fn range(name: &str, fields: &[&Field]) -> Result<AggKind, IndexError> {
     let mut ranges = Vec::new();
     let mut keyed = false;
+    let mut dates = (name == "date_range").then(super::zone::Zone::default);
     for field in fields {
         match field.name.as_str() {
             "ranges" => {
                 let Kind::Array(items) = &field.value.kind else {
-                    return Err(invalid("range", field));
+                    return Err(invalid(name, field));
                 };
                 for item in items {
                     let mut spec = RangeSpec::default();
-                    for part in item.fields().ok_or_else(|| invalid("range", field))? {
+                    for part in item.fields().ok_or_else(|| invalid(name, field))? {
                         match part.name.as_str() {
-                            "key" => spec.key = Some(text("range", part)?),
+                            "key" => spec.key = Some(text(name, part)?),
                             "from" => {
                                 spec.from = Some(part.value.to_value()).filter(|v| !v.is_null());
                             }
                             "to" => spec.to = Some(part.value.to_value()).filter(|v| !v.is_null()),
-                            _ => return Err(unknown("range", part)),
+                            _ => return Err(unknown(name, part)),
                         }
                     }
                     ranges.push(spec);
                 }
             }
-            "keyed" => keyed = flag("range", field)?,
-            _ => return Err(unknown("range", field)),
+            "keyed" => keyed = flag(name, field)?,
+            "time_zone" if dates.is_some() => {
+                let id = text(name, field)?;
+                dates = Some(super::zone::Zone::parse(&id).ok_or_else(|| invalid(name, field))?);
+            }
+            _ => return Err(unknown(name, field)),
         }
     }
-    Ok(AggKind::Range { ranges, keyed })
+    Ok(AggKind::Range {
+        ranges,
+        keyed,
+        dates,
+    })
 }
 
 #[cfg(test)]

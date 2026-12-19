@@ -35,6 +35,9 @@ pub fn index(meta: &IndexMeta) -> Value {
     if let Some(alias) = &meta.settings.rollover_alias {
         settings["plugins"]["index_state_management"] = json!({ "rollover_alias": alias });
     }
+    if meta.closed {
+        settings["verified_before_close"] = json!("true");
+    }
     if let Some(field) = &meta.settings.timestamp_field {
         settings["timestamp_field"] = field.as_str().into();
     }

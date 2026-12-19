@@ -37,6 +37,7 @@ pub struct Engine {
     recovered: AtomicBool,
     rollups: Jobs,
     templates: crate::template::Templates,
+    components: crate::template::Templates,
     repositories: crate::snapshot::Repositories,
     ism: crate::ism::store::Store,
     /// In a cluster, the primaries allocated to this node (ADR 0022); `None` on a single node, which holds them all.
@@ -61,6 +62,7 @@ impl Engine {
             recovered: AtomicBool::new(false),
             rollups: Jobs::new(data_dir),
             templates: crate::template::Templates::new(data_dir),
+            components: crate::template::Templates::components(data_dir),
             repositories: crate::snapshot::Repositories::new(data_dir),
             ism: crate::ism::store::Store::new(data_dir),
             local: RwLock::new(None),
@@ -235,6 +237,13 @@ impl Engine {
         names.sort();
         let mut targets = Vec::with_capacity(names.len());
         for meta in names.iter().filter_map(|name| self.catalog.get(name)) {
+            // A closed index named outright is refused; one a pattern reaches is left out, as OpenSearch does.
+            if meta.closed {
+                if expr.split(',').any(|part| part == meta.name) {
+                    return Err(IndexError::closed(&meta.name, &meta.uuid));
+                }
+                continue;
+            }
             for number in (0..meta.settings.number_of_shards).filter(|n| keep(&meta.uuid, *n)) {
                 match self.open_copy(&meta, number) {
                     Ok(shard) => targets.push((meta.clone(), shard)),
@@ -331,7 +340,7 @@ impl Engine {
             return expired;
         }
         for meta in self.catalog.list() {
-            let Some(days) = meta.settings.retention_days else {
+            let Some(days) = meta.settings.retention_days.filter(|_| !meta.closed) else {
                 continue;
             };
             let cutoff = now_ms.saturating_sub(i64::from(days) * DAY_MS);
@@ -364,7 +373,7 @@ impl Engine {
     /// The create body's errors, or `i_o_exception`.
     pub fn new_index(&self, name: &str, body: &[u8]) -> Result<IndexMeta, IndexError> {
         let merged = match self.templates.matching(name)? {
-            Some(template) => crate::template::merge(&template, body),
+            Some(template) => crate::template::merge(&self.components.compose(template)?, body),
             None => body.to_vec(),
         };
         let crate::create_body::CreateBody {
@@ -435,6 +444,12 @@ impl Engine {
         &self.templates
     }
 
+    /// The component templates.
+    #[must_use]
+    pub fn component_templates(&self) -> &crate::template::Templates {
+        &self.components
+    }
+
     /// The snapshot repositories (ADR 0025).
     #[must_use]
     pub fn repositories(&self) -> &crate::snapshot::Repositories {
@@ -469,5 +484,6 @@ mod shards;
 pub(crate) use cluster::dir_size;
 mod dynamic;
 mod jobs;
+mod maintenance;
 #[cfg(test)]
 mod tests;

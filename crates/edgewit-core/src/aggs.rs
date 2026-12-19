@@ -8,6 +8,7 @@ pub mod block;
 pub mod body;
 pub mod calendar;
 pub mod collect;
+pub mod composite;
 pub mod distinct;
 pub mod extended;
 pub mod filters;

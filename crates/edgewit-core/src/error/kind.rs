@@ -1,0 +1,123 @@
+//! The OpenSearch error types core errors stand for.
+
+/// The OpenSearch error type an [`IndexError`] stands for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ErrorKind {
+    IllegalArgumentException,
+    IndexNotFoundException,
+    InvalidIndexNameException,
+    MapperParsingException,
+    ParseException,
+    ResourceAlreadyExistsException,
+    SettingsException,
+    StrictDynamicMappingException,
+    VersionConflictEngineException,
+    DocumentMissingException,
+    ActionRequestValidationException,
+    XContentParseException,
+    JsonParseException,
+    /// Document APIs before recovery ends (spec §3 D3).
+    ClusterBlockException,
+    /// A query that does not parse, with its position.
+    ParsingException,
+    /// A query that parses but does not fit the mapping.
+    QueryShardException,
+    /// A search whose shards failed; its `cause` is the shard failure (ADR 0008).
+    SearchPhaseExecutionException,
+    /// An aggregation that cannot run on a shard, such as an order on a missing aggregation (500, ADR 0009).
+    AggregationExecutionException,
+    /// An aggregation that cannot be built, such as a metric with nested aggregations (500, ADR 0009).
+    AggregationInitializationException,
+    /// A number parameter given as a string that is not one: Java's `NumberFormatException`.
+    NumberFormatException,
+    /// A missing rollup job, as the index-management plugin reports it (404, ADR 0013).
+    StatusException,
+    /// The catalog could not be committed to disk; OpenSearch reports `java.io.IOException` as `i_o_exception`.
+    IoException,
+    /// An alias name OpenSearch refuses (400).
+    InvalidAliasNameException,
+    /// An alias that a remove or a delete names does not exist (404).
+    AliasesNotFoundException,
+    /// A request that would leave the cluster in a state OpenSearch forbids, such as two write indices for one
+    /// alias (500, as OpenSearch answers it).
+    IllegalStateException,
+    /// A missing index template on `GET` (404).
+    ResourceNotFoundException,
+    /// A missing index template on `DELETE` (404).
+    IndexTemplateMissingException,
+    /// A template body OpenSearch refuses as invalid (400).
+    InvalidIndexTemplateException,
+    /// An ISM policy the index-management plugin refuses beyond parsing, such as a clashing `ism_template` (400).
+    IndexManagementException,
+    /// A shard whose node is not live, in a cluster (503, ADR 0022).
+    UnavailableShardsException,
+    /// A snapshot repository that cannot be registered or used (500).
+    RepositoryException,
+    /// A snapshot repository that is not registered (404).
+    RepositoryMissingException,
+    /// A snapshot that does not exist (404).
+    SnapshotMissingException,
+    /// A snapshot name OpenSearch refuses, such as one already taken (400).
+    InvalidSnapshotNameException,
+    /// A restore that would overwrite an open index (500).
+    SnapshotRestoreException,
+    /// An aggregation would create more than `search.max_buckets` buckets (OpenSearch's 65535).
+    TooManyBucketsException,
+    /// A scroll or point in time that expired or was never opened (404).
+    SearchContextMissingException,
+    /// A search a context refuses, such as `search_after` in a scroll (500).
+    SearchException,
+    /// Too many open scrolls or points in time (429).
+    RejectedExecutionException,
+    /// A read or write of a closed index (400).
+    IndexClosedException,
+}
+
+impl ErrorKind {
+    /// The error type as OpenSearch spells it in `error.type`.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::IllegalArgumentException => "illegal_argument_exception",
+            Self::IndexNotFoundException => "index_not_found_exception",
+            Self::InvalidIndexNameException => "invalid_index_name_exception",
+            Self::MapperParsingException => "mapper_parsing_exception",
+            Self::ParseException => "parse_exception",
+            Self::ResourceAlreadyExistsException => "resource_already_exists_exception",
+            Self::SettingsException => "settings_exception",
+            Self::StrictDynamicMappingException => "strict_dynamic_mapping_exception",
+            Self::VersionConflictEngineException => "version_conflict_engine_exception",
+            Self::DocumentMissingException => "document_missing_exception",
+            Self::ActionRequestValidationException => "action_request_validation_exception",
+            Self::XContentParseException => "x_content_parse_exception",
+            Self::JsonParseException => "json_parse_exception",
+            Self::ClusterBlockException => "cluster_block_exception",
+            Self::IoException => "i_o_exception",
+            Self::StatusException => "status_exception",
+            Self::NumberFormatException => "number_format_exception",
+            Self::ParsingException => "parsing_exception",
+            Self::QueryShardException => "query_shard_exception",
+            Self::SearchPhaseExecutionException => "search_phase_execution_exception",
+            Self::AggregationExecutionException => "aggregation_execution_exception",
+            Self::AggregationInitializationException => "aggregation_initialization_exception",
+            Self::InvalidAliasNameException => "invalid_alias_name_exception",
+            Self::AliasesNotFoundException => "aliases_not_found_exception",
+            Self::IllegalStateException => "illegal_state_exception",
+            Self::ResourceNotFoundException => "resource_not_found_exception",
+            Self::IndexTemplateMissingException => "index_template_missing_exception",
+            Self::InvalidIndexTemplateException => "invalid_index_template_exception",
+            Self::IndexManagementException => "index_management_exception",
+            Self::UnavailableShardsException => "unavailable_shards_exception",
+            Self::RepositoryException => "repository_exception",
+            Self::RepositoryMissingException => "repository_missing_exception",
+            Self::SnapshotMissingException => "snapshot_missing_exception",
+            Self::InvalidSnapshotNameException => "invalid_snapshot_name_exception",
+            Self::SnapshotRestoreException => "snapshot_restore_exception",
+            Self::TooManyBucketsException => "too_many_buckets_exception",
+            Self::SearchContextMissingException => "search_context_missing_exception",
+            Self::SearchException => "search_exception",
+            Self::RejectedExecutionException => "rejected_execution_exception",
+            Self::IndexClosedException => "index_closed_exception",
+        }
+    }
+}

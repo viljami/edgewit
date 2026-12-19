@@ -57,12 +57,39 @@ fn index(action: &'static str, expression: &str, creates: bool) -> Access {
 #[case::get_mapping("GET", "/_mapping", index("indices:admin/mappings/get", "*", false))]
 #[case::cat_indices("GET", "/_cat/indices", index("indices:monitor/stats", "*", false))]
 #[case::cat_health("GET", "/_cat/health", cluster(&["cluster:monitor/health"]))]
+#[case::cat_segments(
+    "GET",
+    "/_cat/segments/logs",
+    index("indices:monitor/segments", "logs", false)
+)]
+#[case::cat_recovery("GET", "/_cat/recovery", index("indices:monitor/recovery", "*", false))]
+#[case::cluster_state("GET", "/_cluster/state/metadata/logs", cluster(&["cluster:monitor/state"]))]
+#[case::cat_snapshots("GET", "/_cat/snapshots/r1", cluster(&["cluster:admin/snapshot/get"]))]
 #[case::cluster_settings("PUT", "/_cluster/settings", cluster(&["cluster:admin/settings/update"]))]
 #[case::nodes_stats("GET", "/_nodes/n1/stats/jvm", cluster(&["cluster:monitor/nodes/stats"]))]
 #[case::template("PUT", "/_index_template/t", cluster(&["indices:admin/index_template/put"]))]
 #[case::snapshot("PUT", "/_snapshot/repo/snap", cluster(&["cluster:admin/snapshot/create"]))]
 #[case::ism_policy("PUT", "/_plugins/_ism/policies/p", cluster(&["cluster:admin/opendistro/ism/policy/write"]))]
 #[case::rollup_start("POST", "/_plugins/_rollup/jobs/r/_start", cluster(&["cluster:admin/opendistro/rollup/start"]))]
+#[case::scroll("POST", "/_search/scroll", cluster(&["indices:data/read/scroll"]))]
+#[case::clear_scroll("DELETE", "/_search/scroll/_all", cluster(&["indices:data/read/scroll/clear"]))]
+#[case::create_pit(
+    "POST",
+    "/logs/_search/point_in_time",
+    index("indices:data/read/point_in_time/create", "logs", false)
+)]
+#[case::list_pits("GET", "/_search/point_in_time/_all", cluster(&["indices:data/read/point_in_time/readall"]))]
+#[case::delete_pit("DELETE", "/_search/point_in_time", cluster(&["indices:data/read/point_in_time/delete"]))]
+#[case::close("POST", "/logs/_close", index("indices:admin/close", "logs", false))]
+#[case::open("POST", "/logs/_open", index("indices:admin/open", "logs", false))]
+#[case::component_template("PUT", "/_component_template/c", cluster(&["cluster:admin/component_template/put"]))]
+#[case::flush("POST", "/logs/_flush", index("indices:admin/flush", "logs", false))]
+#[case::forcemerge("POST", "/_forcemerge", index("indices:admin/forcemerge", "*", false))]
+#[case::cache_clear(
+    "POST",
+    "/logs/_cache/clear",
+    index("indices:admin/cache/clear", "logs", false)
+)]
 #[case::edgewit_docs("GET", "/_edgewit/docs", cluster(&["cluster:monitor/main"]))]
 #[case::decoded_name(
     "GET",
@@ -128,7 +155,7 @@ fn security_endpoints_go_to_the_security_layer(#[case] path: &str, #[case] rest:
 #[case::unknown_system("GET", "/_tasks")]
 #[case::unknown_endpoint("GET", "/logs/_termvectors")]
 #[case::trailing_slash("GET", "/logs/_search/")]
-#[case::unknown_cat("GET", "/_cat/recovery")]
+#[case::unknown_cat("GET", "/_cat/fielddata")]
 fn an_endpoint_missing_from_the_table_is_closed(#[case] method: &str, #[case] path: &str) {
     assert_eq!(classify(method, path), cluster(&[UNCLASSIFIED]));
 }

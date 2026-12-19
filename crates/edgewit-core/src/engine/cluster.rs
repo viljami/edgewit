@@ -44,6 +44,7 @@ impl Engine {
     pub fn reload_metadata(&self) -> io::Result<()> {
         self.catalog.reload()?;
         self.templates.reload();
+        self.components.reload();
         self.ism.reload();
         self.rollups.reload()?;
         Ok(())

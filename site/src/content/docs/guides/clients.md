@@ -18,8 +18,8 @@ Anything that talks to OpenSearch over its REST API can talk to Edgewit, as long
 - **Explicit mappings.** Map every field a shipper sends, create the index (or its template) with `"dynamic": true`
   to map new fields as OpenSearch does, or with `"dynamic": false` to keep unmapped fields in `_source` without
   indexing them.
-- **Composable templates and ISM only.** Edgewit has composable index templates (`_index_template`) and Index State
-  Management (`_plugins/_ism`), but no legacy `_template`, component templates, ILM or ingest pipelines. Turn off a
+- **Composable templates and ISM only.** Edgewit has composable index templates (`_index_template`), Index State
+  Management (`_plugins/_ism`) and component templates (`_component_template`), but no legacy `_template`, ILM or ingest pipelines. Turn off a
   shipper's options that manage those; transform documents in the shipper instead.
 
 ## Tested with

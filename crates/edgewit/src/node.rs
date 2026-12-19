@@ -34,6 +34,9 @@ pub struct Node {
     pub settings: Arc<crate::cluster_settings::Store>,
     /// `data_dir`, whose file system `_nodes/stats` reports as `fs`.
     pub data_dir: PathBuf,
+    /// When this process started, in epoch milliseconds: an index created since then came from an empty store, as
+    /// `_cat/recovery` reports.
+    pub started: u64,
 }
 
 /// The generated part of the identity, kept in `node.json`.
@@ -59,6 +62,7 @@ impl Default for Node {
             max_content_length: 104_857_600,
             settings: Arc::default(),
             data_dir: PathBuf::from("."),
+            started: now_millis(),
         }
     }
 }
@@ -83,6 +87,7 @@ impl Node {
             max_content_length: config.limits.max_body_bytes,
             settings: Arc::new(crate::cluster_settings::Store::load(&config.data_dir)?),
             data_dir: config.data_dir.clone(),
+            started: now_millis(),
         })
     }
 
@@ -166,3 +171,12 @@ pub fn role_letters(roles: &[String]) -> String {
 
 #[cfg(test)]
 mod tests;
+
+/// The time now in epoch milliseconds; zero on a clock before 1970.
+fn now_millis() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
+        })
+}

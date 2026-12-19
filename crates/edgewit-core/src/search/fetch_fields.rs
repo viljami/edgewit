@@ -110,13 +110,16 @@ pub fn render(
                         .partial_cmp(&key(b))
                         .unwrap_or(std::cmp::Ordering::Equal)
                 });
-                if matches!(field, FieldType::Keyword) {
+                if matches!(field, FieldType::Keyword | FieldType::Ip) {
                     found.dedup();
                 }
             }
             let shown = found
                 .iter()
-                .map(|value| show(field, format.as_deref(), value))
+                .map(|value| match (field, value) {
+                    (FieldType::GeoPoint, Indexed::Keyword(text)) => geo(text, docvalues),
+                    _ => show(field, format.as_deref(), value),
+                })
                 .collect();
             out.insert(path, Value::Array(shown));
         }
@@ -169,9 +172,21 @@ fn key(value: &Indexed) -> (f64, String) {
     }
 }
 
+/// A `geo_point` as OpenSearch shows it: `lat, lon` text among doc values, `GeoJSON` among `fields`.
+fn geo(indexed: &str, docvalues: bool) -> Value {
+    match crate::geo::Point::from_indexed(indexed) {
+        Some(point) if docvalues => Value::String(format!("{}, {}", point.lat, point.lon)),
+        Some(point) => point.geojson(),
+        None => Value::Null,
+    }
+}
+
 /// A value as OpenSearch shows it: a `float` with `f32` digits, a date as text in `format` or its own.
 fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
     match value {
+        Indexed::Keyword(text) if matches!(field, FieldType::Ip) => {
+            crate::ip::decode(text).map_or(Value::Null, Value::String)
+        }
         Indexed::Keyword(text) | Indexed::Text(text, _) => Value::String(text.clone()),
         Indexed::Long(number) => Value::from(*number),
         Indexed::Double(number) if matches!(field, FieldType::Float) => {

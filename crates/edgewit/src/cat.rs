@@ -4,7 +4,10 @@
 
 pub mod cluster;
 pub mod count;
+pub mod node_info;
 pub mod plugins;
+pub mod routes;
+pub mod segments;
 pub mod templates;
 
 use std::sync::Arc;
@@ -105,9 +108,7 @@ async fn indices(
         Some(cluster) => cluster_rows(&cluster, engine, &expr).await?,
         None => blocking(move || rows(&engine, &expr)).await?,
     };
-    answer(query, "indices", &COLUMNS, &indices, |row, column| {
-        Some(cell(row, column))
-    })
+    answer(query, "indices", &COLUMNS, &indices, cell)
 }
 
 /// A `_cat` answer: `rows` in the columns `h` selects from `all` (every one without `h`), as a text table or as JSON
@@ -167,15 +168,18 @@ pub(crate) fn epoch_and_time() -> (String, String) {
     let seconds = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs());
+    (seconds.to_string(), time_of_day(seconds))
+}
+
+/// `HH:MM:SS` in UTC of an epoch second.
+#[must_use]
+pub(crate) fn time_of_day(seconds: u64) -> String {
     let of_day = seconds % 86_400;
-    (
-        seconds.to_string(),
-        format!(
-            "{:02}:{:02}:{:02}",
-            of_day / 3600,
-            of_day % 3600 / 60,
-            of_day % 60
-        ),
+    format!(
+        "{:02}:{:02}:{:02}",
+        of_day / 3600,
+        of_day % 3600 / 60,
+        of_day % 60
     )
 }
 
@@ -233,32 +237,29 @@ async fn cluster_rows(
 }
 
 /// The indices `expr` resolves to, with their searchable document counts. While recovery replays the shards, the
-/// catalog alone answers and every count is zero.
+/// catalog alone answers and every count is zero. A closed index has no counts.
 fn rows(engine: &Engine, expr: &str) -> Result<Vec<Row>, edgewit_core::error::IndexError> {
-    if !engine.is_recovered() {
-        let catalog = engine.catalog();
-        return Ok(catalog
-            .resolve(expr)?
-            .iter()
-            .filter_map(|name| catalog.get(name))
-            .map(|meta| Row {
-                meta,
-                docs: 0,
-                health: None,
-            })
-            .collect());
-    }
-    let mut rows: Vec<Row> = Vec::new();
-    for (meta, shard) in engine.targets(expr)? {
-        let docs = shard.searcher().num_docs();
-        match rows.last_mut() {
-            Some(row) if row.meta.uuid == meta.uuid => row.docs += docs,
-            _ => rows.push(Row {
-                meta,
-                docs,
-                health: None,
-            }),
-        }
+    let catalog = engine.catalog();
+    let mut rows = Vec::new();
+    for meta in catalog
+        .resolve(expr)?
+        .iter()
+        .filter_map(|name| catalog.get(name))
+    {
+        let docs = if meta.closed || !engine.is_recovered() {
+            0
+        } else {
+            engine
+                .targets(&meta.name)?
+                .iter()
+                .map(|(_, shard)| shard.searcher().num_docs())
+                .sum()
+        };
+        rows.push(Row {
+            meta,
+            docs,
+            health: None,
+        });
     }
     Ok(rows)
 }
@@ -309,22 +310,25 @@ fn select(
         .collect()
 }
 
-/// One cell. Every index is open with its primaries assigned; it is yellow when it asks for replicas, which one node
-/// cannot assign (ADR 0019). Deleted documents and sizes stay zero.
-fn cell(Row { meta, docs, health }: &Row, column: &str) -> String {
-    match column {
+/// One cell. An index has its primaries assigned; it is yellow when it asks for replicas, which one node cannot
+/// assign (ADR 0019). Deleted documents and sizes stay zero. A closed index shows no counts or sizes.
+fn cell(Row { meta, docs, health }: &Row, column: &str) -> Option<String> {
+    let closed = meta.closed;
+    Some(match column {
         "health" => health
             .unwrap_or_else(|| crate::health::index_status(meta))
             .to_owned(),
+        "status" if closed => "close".to_owned(),
         "status" => "open".to_owned(),
         "index" => meta.name.clone(),
         "uuid" => meta.uuid.clone(),
         "pri" => meta.settings.number_of_shards.to_string(),
         "rep" => meta.settings.number_of_replicas.to_string(),
+        _ if closed => return None,
         "docs.count" => docs.to_string(),
         "store.size" | "pri.store.size" => "0b".to_owned(),
         _ => "0".to_owned(),
-    }
+    })
 }
 
 fn json_rows(columns: &[&str], rows: &[Vec<Option<String>>]) -> Value {

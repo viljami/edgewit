@@ -4,6 +4,7 @@
 //! <https://docs.opensearch.org/3.10/im-plugin/index-templates/>
 
 pub mod body;
+pub mod component;
 
 use std::{
     collections::BTreeMap,
@@ -24,6 +25,9 @@ use crate::{
 
 const FILE: &str = "templates.json";
 
+/// Where component templates are kept, next to `templates.json`.
+pub const COMPONENT_FILE: &str = "component_templates.json";
+
 /// One template as stored: the body's parts, normalized.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct IndexTemplate {
@@ -41,6 +45,9 @@ pub struct IndexTemplate {
     pub version: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub meta: Option<Value>,
+    /// The component templates whose settings, mappings and aliases go under this one's, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub composed_of: Vec<String>,
 }
 
 impl IndexTemplate {
@@ -59,10 +66,13 @@ impl IndexTemplate {
         }
         let mut out = Map::new();
         out.insert("index_patterns".into(), json!(self.index_patterns));
-        // OpenSearch 3.10.1 shows `composed_of` only next to a `template`.
-        if !template.is_empty() {
+        // OpenSearch 3.10.1 shows `composed_of` only next to a `template`, or when it names templates.
+        let has_template = !template.is_empty();
+        if has_template {
             out.insert("template".into(), Value::Object(template));
-            out.insert("composed_of".into(), json!([]));
+        }
+        if has_template || !self.composed_of.is_empty() {
+            out.insert("composed_of".into(), json!(self.composed_of));
         }
         if let Some(priority) = self.priority {
             out.insert("priority".into(), priority.into());
@@ -93,18 +103,35 @@ impl IndexTemplate {
     }
 }
 
-/// The templates, loaded from `templates.json` on first use.
+/// The templates, loaded from `templates.json` (or `component_templates.json`) on first use.
 #[derive(Debug)]
 pub struct Templates {
     dir: PathBuf,
+    file: &'static str,
+    /// `index template` or `component template`, as messages name them.
+    kind: &'static str,
     map: Mutex<Option<BTreeMap<String, IndexTemplate>>>,
 }
 
 impl Templates {
+    /// The index templates in `data_dir`.
     #[must_use]
     pub fn new(data_dir: &Path) -> Self {
         Self {
             dir: data_dir.to_owned(),
+            file: FILE,
+            kind: "index template",
+            map: Mutex::new(None),
+        }
+    }
+
+    /// The component templates in `data_dir`.
+    #[must_use]
+    pub fn components(data_dir: &Path) -> Self {
+        Self {
+            dir: data_dir.to_owned(),
+            file: COMPONENT_FILE,
+            kind: "component template",
             map: Mutex::new(None),
         }
     }
@@ -124,7 +151,8 @@ impl Templates {
         self.change(|map| {
             if create_only && map.contains_key(name) {
                 return Err(IndexError::illegal_argument(format!(
-                    "index template [{name}] already exists"
+                    "{} [{name}] already exists",
+                    self.kind
                 )));
             }
             let priority = template.priority.unwrap_or(0);
@@ -174,7 +202,7 @@ impl Templates {
             if !part.contains('*') && !map.contains_key(part) {
                 return Err(IndexError::of(
                     ErrorKind::ResourceNotFoundException,
-                    format!("index template matching [{part}] not found"),
+                    format!("{} matching [{part}] not found", self.kind),
                 ));
             }
         }
@@ -223,19 +251,19 @@ impl Templates {
         apply(&mut next)?;
         atomic_file::write(
             &self.dir,
-            FILE,
+            self.file,
             &serde_json::to_vec(&next).map_err(io::Error::other)?,
         )?;
         *guard = Some(next);
         Ok(())
     }
 
-    fn loaded<'a>(
+    pub(super) fn loaded<'a>(
         &self,
         guard: &'a mut MutexGuard<'_, Option<BTreeMap<String, IndexTemplate>>>,
     ) -> Result<&'a BTreeMap<String, IndexTemplate>, IndexError> {
         if guard.is_none() {
-            let map = match std::fs::read(self.dir.join(FILE)) {
+            let map = match std::fs::read(self.dir.join(self.file)) {
                 Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other)?,
                 Err(err) if err.kind() == io::ErrorKind::NotFound => BTreeMap::new(),
                 Err(err) => return Err(err.into()),
@@ -252,7 +280,7 @@ impl Templates {
         *self.lock() = None;
     }
 
-    fn lock(&self) -> MutexGuard<'_, Option<BTreeMap<String, IndexTemplate>>> {
+    pub(super) fn lock(&self) -> MutexGuard<'_, Option<BTreeMap<String, IndexTemplate>>> {
         self.map
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)

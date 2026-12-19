@@ -58,6 +58,9 @@ impl Engine {
         number: u32,
         held: impl Fn(&Self) -> bool,
     ) -> Result<Arc<Shard>, IndexError> {
+        if meta.closed {
+            return Err(IndexError::closed(&meta.name, &meta.uuid));
+        }
         if !held(self) {
             return Err(IndexError::shard_unavailable(&meta.name, number));
         }
@@ -277,14 +280,14 @@ impl Engine {
         Ok(())
     }
 
-    /// Every copy this node holds, primaries and replicas, opened.
+    /// Every copy this node holds of an open index, primaries and replicas, opened.
     ///
     /// # Errors
     ///
     /// A copy cannot be opened.
     pub fn local_copies(&self) -> Result<Vec<(IndexMeta, Arc<Shard>)>, IndexError> {
         let mut copies = Vec::new();
-        for meta in self.catalog.list() {
+        for meta in self.catalog.list().into_iter().filter(|meta| !meta.closed) {
             for number in 0..meta.settings.number_of_shards {
                 if self.is_local(&meta.uuid, number) || self.is_replica(&meta.uuid, number) {
                     let shard = self.open_copy(&meta, number)?;

@@ -5,6 +5,7 @@
 //! serialized and each takes the next `_seq_no`. It is acknowledged only after its WAL record is fsynced (D1).
 
 pub mod counters;
+pub mod maintenance;
 pub mod replica;
 
 use std::{
@@ -326,10 +327,17 @@ impl Shard {
         }
     }
 
-    /// A searcher on the last refresh (D6: search sees refreshed writes only).
+    /// A searcher on the last refresh (D6: search sees refreshed writes only), or the one a scroll or point in time
+    /// pinned when the search runs in one ([`crate::search::pinned`]).
     #[must_use]
     pub fn searcher(&self) -> tantivy::Searcher {
-        self.lock().store.searcher()
+        crate::search::pinned::get(&self.dir).unwrap_or_else(|| self.lock().store.searcher())
+    }
+
+    /// This shard's searcher on the last refresh, to pin for a scroll or point in time, by its directory.
+    #[must_use]
+    pub fn pin(&self) -> (std::path::PathBuf, tantivy::Searcher) {
+        (self.dir.clone(), self.lock().store.searcher())
     }
 
     /// Each segment's first global doc id in `searcher`, with the segments in the order they were written (#134).

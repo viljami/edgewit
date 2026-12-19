@@ -20,6 +20,7 @@ use crate::node::Node;
 pub const FILES: &[&str] = &[
     "catalog.json",
     "templates.json",
+    edgewit_core::template::COMPONENT_FILE,
     "cluster_settings.json",
     "ism.json",
     "rollups.json",

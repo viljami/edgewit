@@ -15,7 +15,7 @@ use crate::{
 ///
 /// # Errors
 ///
-/// `invalid_index_template_exception` for a bad name or pattern or a component template, `illegal_argument_exception`
+/// `invalid_index_template_exception` for a bad name or pattern, `illegal_argument_exception`
 /// without `index_patterns`, `x_content_parse_exception` for an unknown key, `action_request_validation_exception`
 /// for a negative priority, and the create body's errors.
 pub fn parse(name: &str, body: &[u8]) -> Result<IndexTemplate, IndexError> {
@@ -45,6 +45,7 @@ pub fn parse(name: &str, body: &[u8]) -> Result<IndexTemplate, IndexError> {
         priority: None,
         version: None,
         meta: None,
+        composed_of: Vec::new(),
     };
     for field in node.fields().unwrap_or_default() {
         let value = field.value.to_value();
@@ -61,18 +62,12 @@ pub fn parse(name: &str, body: &[u8]) -> Result<IndexTemplate, IndexError> {
             }
             "template" => set_template(&mut template, &field.value)?,
             "composed_of" => {
-                let names: Vec<String> = value
+                template.composed_of = value
                     .as_array()
                     .into_iter()
                     .flatten()
                     .filter_map(|item| item.as_str().map(str::to_owned))
                     .collect();
-                if !names.is_empty() {
-                    return Err(invalid(format!(
-                        "index template [{name}] specifies component templates [{}] that do not exist",
-                        names.join(", ")
-                    )));
-                }
             }
             "priority" => {
                 let priority = value.as_i64().ok_or_else(|| unknown(field))?;
@@ -114,7 +109,7 @@ fn unknown(field: &Field) -> IndexError {
 }
 
 /// Reads `template`'s settings, mappings and aliases, and checks them as a create body.
-fn set_template(template: &mut IndexTemplate, node: &Node) -> Result<(), IndexError> {
+pub(super) fn set_template(template: &mut IndexTemplate, node: &Node) -> Result<(), IndexError> {
     let Kind::Object(fields) = &node.kind else {
         return Err(IndexError::parse("[template] must be an object"));
     };
@@ -141,7 +136,7 @@ fn set_template(template: &mut IndexTemplate, node: &Node) -> Result<(), IndexEr
 }
 
 /// Settings as flat `index.`-prefixed keys with string values, as OpenSearch normalizes them.
-fn flatten(settings: &Value) -> BTreeMap<String, Value> {
+pub(super) fn flatten(settings: &Value) -> BTreeMap<String, Value> {
     fn walk(prefix: &str, value: &Value, out: &mut BTreeMap<String, Value>) {
         match value {
             Value::Object(fields) => {
@@ -226,7 +221,7 @@ fn create_body(template: &IndexTemplate, body: &Map<String, Value>) -> Value {
 }
 
 /// `over` merged into `base`: objects key by key, anything else replaced.
-fn deep_merge(base: &mut Value, over: &Value) {
+pub(super) fn deep_merge(base: &mut Value, over: &Value) {
     match (base, over) {
         (Value::Object(base), Value::Object(over)) => {
             for (key, value) in over {

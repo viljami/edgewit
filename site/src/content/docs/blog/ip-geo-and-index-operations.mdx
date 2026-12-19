@@ -1,0 +1,49 @@
+---
+title: 'IP addresses, map points and the index operations tools expect'
+description: Edgewit 2.11 adds the ip and geo_point field types, the composite and date_range aggregations, scroll and point in time, close and open, component templates, _cluster/state and nine more _cat endpoints.
+date: 2026-12-19T12:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: Log data has client addresses and IoT data has coordinates. Both are now field types you can query, sort and aggregate, and the index operations that monitoring tools and OpenSearch Dashboards probe answer as OpenSearch does.
+---
+
+Two kinds of field kept edge data from fitting Edgewit: the client address in every access log, and the coordinates in
+every vehicle or sensor reading. Both have their OpenSearch types now. Around them come the index operations that
+monitoring tools, exporters and OpenSearch Dashboards' index management page call first.
+
+## `ip`
+
+```sh
+curl -XPUT localhost:9200/access -H 'content-type: application/json' \
+  -d '{"mappings":{"properties":{"client":{"type":"ip"}}}}'
+curl -XPOST 'localhost:9200/access/_search' -H 'content-type: application/json' \
+  -d '{"query":{"term":{"client":"10.1.0.0/16"}},"sort":[{"client":"asc"}]}'
+```
+
+IPv4 and IPv6 addresses go in the same field. `term` takes an address or a CIDR block, `range` and sorts follow
+address order, and `terms` and `cardinality` aggregate them. Errors, such as a value that is not an address, are
+OpenSearch's own.
+
+## `geo_point`
+
+Every form OpenSearch takes is accepted: an object with `lat` and `lon`, `[lon, lat]`, `"lat,lon"`, WKT `POINT` and a
+geohash. `geo_bounding_box` (across the antimeridian too) and `geo_distance` find points, and `fields` returns them as
+GeoJSON.
+
+## `composite` and `date_range`
+
+`composite` pages through every combination of `terms`, `histogram` and `date_histogram` sources with `after`, as
+Dashboards and rollup tools do. Counts are exact on any number of shards. `date_range` takes date math, `format` and
+`time_zone`.
+
+## Index operations
+
+- Scroll and point in time, for exports (`elasticdump`, Logstash, `helpers.scan`) on a single node.
+- `_close` and `_open`, `_flush`, `_forcemerge` and `_cache/clear`.
+- Component templates and `composed_of` in index templates.
+- `_cluster/state`, `_cluster/health/{index}` and `level=indices`.
+- `_cat/master`, `cluster_manager`, `pending_tasks`, `thread_pool`, `allocation`, `repositories`, `snapshots`,
+  `segments` and `recovery`.
+
+Each one is tested against OpenSearch 3.10.1 in CI. What is still missing, and the order we plan to take it in, is
+on the [compatibility page](../../reference/compatibility/) and the [roadmap](../../project/roadmap/).

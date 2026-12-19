@@ -124,7 +124,13 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
             Body::Msearch { default_index },
         ),
         ("_search" | "_count", []) => index("indices:data/read/search", target),
+        ("_search", ["point_in_time"]) => index("indices:data/read/point_in_time/create", target),
         ("_refresh", []) => index("indices:admin/refresh", target),
+        ("_flush", []) => index("indices:admin/flush", target),
+        ("_close", []) => index("indices:admin/close", target),
+        ("_open", []) => index("indices:admin/open", target),
+        ("_forcemerge", []) => index("indices:admin/forcemerge", target),
+        ("_cache", ["clear"]) => index("indices:admin/cache/clear", target),
         ("_stats", [] | [_]) => index("indices:monitor/stats", target),
         ("_mapping", []) if method == "GET" => index("indices:admin/mappings/get", target),
         ("_mapping", []) => index("indices:admin/mapping/put", target),
@@ -163,6 +169,8 @@ fn system(method: &str, segments: &[&str]) -> Access {
     let reading = matches!(method, "GET" | "HEAD");
     match segments {
         ["_cluster", "settings"] if reading => cluster(&["cluster:monitor/state"]),
+        ["_cluster", "state", ..] => cluster(&["cluster:monitor/state"]),
+        ["_cluster", "health", _] => cluster(&["cluster:monitor/health"]),
         ["_cluster", "settings"] => cluster(&["cluster:admin/settings/update"]),
         ["_cluster", "voting_config_exclusions"] if method == "DELETE" => {
             cluster(&["cluster:admin/voting_config/clear_exclusions"])
@@ -177,10 +185,22 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_cat", rest @ ..] => cat(rest),
         ["_template", ..] => templates(method, "template"),
         ["_index_template", ..] => templates(method, "index_template"),
+        ["_component_template", ..] => templates(method, "component_template"),
         ["_mapping"] => index("indices:admin/mappings/get", "*"),
         ["_field_caps"] => index("indices:data/read/field_caps", "*"),
         ["_search" | "_count"] => index("indices:data/read/search", "*"),
+        ["_search", "scroll", ..] if method == "DELETE" => {
+            cluster(&["indices:data/read/scroll/clear"])
+        }
+        ["_search", "scroll", ..] => cluster(&["indices:data/read/scroll"]),
+        ["_search", "point_in_time", ..] if method == "DELETE" => {
+            cluster(&["indices:data/read/point_in_time/delete"])
+        }
+        ["_search", "point_in_time", ..] => cluster(&["indices:data/read/point_in_time/readall"]),
         ["_refresh"] => index("indices:admin/refresh", "*"),
+        ["_flush"] => index("indices:admin/flush", "*"),
+        ["_forcemerge"] => index("indices:admin/forcemerge", "*"),
+        ["_cache", "clear"] => index("indices:admin/cache/clear", "*"),
         ["_stats", ..] => index("indices:monitor/stats", "*"),
         ["_bulk"] => body(
             &["indices:data/write/bulk"],
@@ -222,6 +242,17 @@ fn cat(rest: &[&str]) -> Access {
             "cluster:monitor/nodes/stats",
         ]),
         ["plugins"] => cluster(&["cluster:monitor/nodes/info"]),
+        ["master" | "cluster_manager" | "allocation"] => cluster(&["cluster:monitor/state"]),
+        ["pending_tasks"] => cluster(&["cluster:monitor/task"]),
+        ["thread_pool", ..] => {
+            cluster(&["cluster:monitor/nodes/info", "cluster:monitor/nodes/stats"])
+        }
+        ["repositories"] => cluster(&["cluster:admin/repository/get"]),
+        ["snapshots", ..] => cluster(&["cluster:admin/snapshot/get"]),
+        ["segments"] => index("indices:monitor/segments", "*"),
+        ["segments", target] => index("indices:monitor/segments", target),
+        ["recovery"] => index("indices:monitor/recovery", "*"),
+        ["recovery", target] => index("indices:monitor/recovery", target),
         ["templates", ..] => cluster(&[
             "indices:admin/template/get",
             "indices:admin/index_template/get",
@@ -240,6 +271,9 @@ fn templates(method: &str, kind: &str) -> Access {
         ("GET" | "HEAD", "template") => "indices:admin/template/get",
         ("DELETE", "template") => "indices:admin/template/delete",
         (_, "template") => "indices:admin/template/put",
+        ("GET" | "HEAD", "component_template") => "cluster:admin/component_template/get",
+        ("DELETE", "component_template") => "cluster:admin/component_template/delete",
+        (_, "component_template") => "cluster:admin/component_template/put",
         ("GET" | "HEAD", _) => "indices:admin/index_template/get",
         ("DELETE", _) => "indices:admin/index_template/delete",
         _ => "indices:admin/index_template/put",

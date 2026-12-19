@@ -139,10 +139,14 @@ impl OpenSearchError {
             cause.remove("index");
             cause.insert("phase".into(), "query".into());
             cause.insert("grouped".into(), true.into());
-            cause.insert(
-                "failed_shards".into(),
-                json!([{"shard": 0, "index": self.index, "node": NODE_ID, "reason": inner.cause()}]),
-            );
+            // A failure no shard owns, such as a scroll that expired, names shard -1 and no index or node.
+            let shard = match &self.index {
+                Some(index) => {
+                    json!({"shard": 0, "index": index, "node": NODE_ID, "reason": inner.cause()})
+                }
+                None => json!({"shard": -1, "index": null, "reason": inner.cause()}),
+            };
+            cause.insert("failed_shards".into(), json!([shard]));
         }
         cause
     }
@@ -200,17 +204,19 @@ impl From<IndexError> for OpenSearchError {
             | ErrorKind::ResourceNotFoundException
             | ErrorKind::IndexTemplateMissingException
             | ErrorKind::RepositoryMissingException
-            | ErrorKind::SnapshotMissingException => StatusCode::NOT_FOUND,
+            | ErrorKind::SnapshotMissingException
+            | ErrorKind::SearchContextMissingException => StatusCode::NOT_FOUND,
             ErrorKind::IoException
             | ErrorKind::IllegalStateException
             | ErrorKind::AggregationExecutionException
             | ErrorKind::AggregationInitializationException
             | ErrorKind::RepositoryException
-            | ErrorKind::SnapshotRestoreException => StatusCode::INTERNAL_SERVER_ERROR,
-            ErrorKind::InvalidIndexNameException | ErrorKind::ResourceAlreadyExistsException => {
-                StatusCode::BAD_REQUEST
-            }
-            ErrorKind::IllegalArgumentException
+            | ErrorKind::SnapshotRestoreException
+            | ErrorKind::SearchException => StatusCode::INTERNAL_SERVER_ERROR,
+            ErrorKind::InvalidIndexNameException
+            | ErrorKind::ResourceAlreadyExistsException
+            | ErrorKind::IndexClosedException
+            | ErrorKind::IllegalArgumentException
             | ErrorKind::InvalidAliasNameException
             | ErrorKind::InvalidIndexTemplateException
             | ErrorKind::IndexManagementException
@@ -226,6 +232,7 @@ impl From<IndexError> for OpenSearchError {
             | ErrorKind::QueryShardException
             | ErrorKind::InvalidSnapshotNameException => StatusCode::BAD_REQUEST,
             ErrorKind::VersionConflictEngineException => StatusCode::CONFLICT,
+            ErrorKind::RejectedExecutionException => StatusCode::TOO_MANY_REQUESTS,
             ErrorKind::SearchPhaseExecutionException => error
                 .detail
                 .as_ref()

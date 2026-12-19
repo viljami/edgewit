@@ -1,0 +1,214 @@
+//! The `_cat` APIs about the node and its storage: `master`, `cluster_manager`, `pending_tasks`, `thread_pool`,
+//! `allocation`, `repositories`, `snapshots`, `segments` and `recovery`, as JSON.
+//! <https://docs.opensearch.org/3.10/api-reference/cat/index/>
+//!
+//! Other tests' indices may exist on the shared server, so only this test's own indices are asserted.
+
+use reqwest::StatusCode;
+use rstest::rstest;
+use serde_json::{Value, json};
+
+use crate::{
+    call::{ok, refused},
+    index::{delete_index_quietly, put_index, unique_name},
+};
+
+/// The sorted keys of a `_cat` JSON row.
+fn keys(row: &Value) -> Vec<&str> {
+    let mut keys: Vec<&str> = row
+        .as_object()
+        .expect("object")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    keys.sort_unstable();
+    keys
+}
+
+/// A fresh two-shard index with three refreshed documents.
+async fn filled(prefix: &str) -> String {
+    let name = unique_name(prefix);
+    let body = json!({
+        "settings": {"number_of_shards": 2, "number_of_replicas": 0},
+        "mappings": {"properties": {"n": {"type": "long"}}},
+    });
+    assert_eq!(put_index(&name, Some(&body)).await.status(), StatusCode::OK);
+    let bulk = "{\"index\":{\"_id\":\"1\"}}\n{\"n\":1}\n{\"index\":{\"_id\":\"2\"}}\n{\"n\":2}\n\
+                {\"index\":{\"_id\":\"3\"}}\n{\"n\":3}\n";
+    let answer = ok("POST", &format!("/{name}/_bulk?refresh=true"), Some(bulk)).await;
+    assert_eq!(answer["errors"], false, "{answer}");
+    name
+}
+
+#[rstest]
+#[case::master("/_cat/master?format=json", &["host", "id", "ip", "node"])]
+#[case::cluster_manager("/_cat/cluster_manager?format=json", &["host", "id", "ip", "node"])]
+#[case::thread_pool("/_cat/thread_pool?format=json", &["active", "name", "node_name", "queue", "rejected"])]
+#[tokio::test]
+async fn a_node_api_answers_its_columns(#[case] path: &str, #[case] columns: &[&str]) {
+    let rows = ok("GET", path, None).await;
+
+    let rows = rows.as_array().expect("array");
+    assert!(!rows.is_empty(), "{path}");
+    for row in rows {
+        assert_eq!(keys(row), columns, "{row}");
+    }
+}
+
+#[tokio::test]
+async fn cat_pending_tasks_and_repositories_answer_lists() {
+    let pending = ok("GET", "/_cat/pending_tasks?format=json", None).await;
+    let repositories = ok("GET", "/_cat/repositories?format=json", None).await;
+    let header = ok(
+        "GET",
+        "/_cat/pending_tasks?v&h=insertOrder,timeInQueue,priority,source",
+        None,
+    )
+    .await;
+
+    assert!(pending.is_array(), "{pending}");
+    assert!(repositories.is_array(), "{repositories}");
+    // Another test may have a task queued on OpenSearch, so only the header line is asserted.
+    let first = header.as_str().and_then(|text| text.lines().next());
+    assert_eq!(
+        first.map(|line| line.split_whitespace().collect::<Vec<_>>()),
+        Some(vec!["insertOrder", "timeInQueue", "priority", "source"]),
+        "{header}"
+    );
+}
+
+#[tokio::test]
+async fn cat_allocation_counts_the_shards_of_the_node() {
+    let rows = ok("GET", "/_cat/allocation?format=json", None).await;
+
+    let node = rows
+        .as_array()
+        .expect("array")
+        .iter()
+        .find(|row| row["node"] != "UNASSIGNED")
+        .expect("a node row");
+    assert_eq!(
+        keys(node),
+        [
+            "disk.avail",
+            "disk.indices",
+            "disk.percent",
+            "disk.total",
+            "disk.used",
+            "host",
+            "ip",
+            "node",
+            "shards"
+        ],
+        "{node}"
+    );
+    assert!(
+        node["shards"].as_str().unwrap().parse::<u64>().is_ok(),
+        "{node}"
+    );
+}
+
+#[tokio::test]
+async fn cat_segments_lists_the_segments_of_each_shard() {
+    let name = filled("cat-segments").await;
+    ok(
+        "POST",
+        &format!("/{name}/_forcemerge?max_num_segments=1"),
+        None,
+    )
+    .await;
+
+    let rows = ok("GET", &format!("/_cat/segments/{name}?format=json"), None).await;
+
+    delete_index_quietly(&name).await;
+    let rows = rows.as_array().expect("array");
+    let docs: u64 = rows
+        .iter()
+        .map(|row| row["docs.count"].as_str().unwrap().parse::<u64>().unwrap())
+        .sum();
+    assert_eq!(docs, 3, "{rows:?}");
+    for row in rows {
+        assert_eq!(
+            keys(row),
+            [
+                "committed",
+                "compound",
+                "docs.count",
+                "docs.deleted",
+                "generation",
+                "index",
+                "ip",
+                "prirep",
+                "searchable",
+                "segment",
+                "shard",
+                "size",
+                "size.memory",
+                "version"
+            ],
+            "{row}"
+        );
+        assert_eq!(row["index"], name.as_str(), "{row}");
+        assert_eq!(row["prirep"], "p", "{row}");
+        assert_eq!(row["searchable"], "true", "{row}");
+    }
+}
+
+#[tokio::test]
+async fn cat_recovery_shows_a_new_index_started_from_an_empty_store() {
+    let name = filled("cat-recovery").await;
+
+    let rows = ok(
+        "GET",
+        &format!(
+            "/_cat/recovery/{name}?format=json&h=index,shard,type,stage,files_percent,bytes_percent"
+        ),
+        None,
+    )
+    .await;
+
+    delete_index_quietly(&name).await;
+    let mut rows = rows.as_array().expect("array").clone();
+    rows.sort_by_key(|row| row["shard"].as_str().unwrap().to_owned());
+    let expected: Vec<Value> = ["0", "1"]
+        .iter()
+        .map(|shard| {
+            json!({
+                "index": name, "shard": shard, "type": "empty_store", "stage": "done",
+                "files_percent": "0.0%", "bytes_percent": "0.0%",
+            })
+        })
+        .collect();
+    assert_eq!(rows, expected);
+}
+
+#[rstest]
+#[case::missing_repository(
+    "/_cat/snapshots/cat-no-such-repository",
+    404,
+    "repository_missing_exception",
+    "[cat-no-such-repository] missing"
+)]
+#[case::missing_index(
+    "/_cat/segments/cat-no-such-index",
+    404,
+    "index_not_found_exception",
+    "no such index [cat-no-such-index]"
+)]
+#[case::unknown_parameter(
+    "/_cat/recovery?foo=1",
+    400,
+    "illegal_argument_exception",
+    "request [/_cat/recovery] contains unrecognized parameter: [foo]"
+)]
+#[tokio::test]
+async fn a_cat_api_refuses_what_opensearch_refuses(
+    #[case] path: &str,
+    #[case] status: u16,
+    #[case] kind: &str,
+    #[case] reason: &str,
+) {
+    let answer = refused("GET", path, None).await;
+
+    assert_eq!(answer, (status, kind.to_owned(), reason.to_owned()));
+}

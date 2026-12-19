@@ -7,7 +7,10 @@ pub mod bulk;
 pub mod cat;
 pub mod cluster;
 pub mod cluster_settings;
+pub mod cluster_state;
+pub mod component_templates;
 pub mod config;
+pub mod contexts;
 pub mod delete_by_query;
 pub mod documents;
 pub mod error;
@@ -19,12 +22,14 @@ pub mod info;
 pub mod ism;
 pub mod limits;
 pub mod logging;
+pub mod maintenance;
 pub mod mappings;
 pub mod mget;
 pub mod msearch;
 pub mod node;
 pub mod nodes;
 pub mod nodes_stats;
+pub mod open_close;
 pub mod openapi;
 pub mod params;
 pub mod preference;
@@ -101,6 +106,7 @@ pub fn app_in_cluster(
             engine,
             node,
             cluster,
+            contexts: Arc::default(),
         });
     // In a cluster, the coordinating node's public router filters ([`cluster::route::router`]).
     if standalone {
@@ -110,16 +116,94 @@ pub fn app_in_cluster(
     }
 }
 
+/// `_flush`, `_forcemerge`, `_cache/clear`, `_close`, `_open` and component templates.
+fn maintenance_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    router
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(maintenance::flush_all),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(maintenance::flush),
+        ))
+        .routes(documented(
+            &[Method::POST],
+            routes!(maintenance::force_merge_all),
+        ))
+        .routes(documented(
+            &[Method::POST],
+            routes!(maintenance::force_merge),
+        ))
+        .routes(documented(
+            &[Method::POST],
+            routes!(maintenance::clear_cache_all),
+        ))
+        .routes(documented(
+            &[Method::POST],
+            routes!(maintenance::clear_cache),
+        ))
+        .routes(documented(&[Method::POST], routes!(open_close::close)))
+        .routes(documented(&[Method::POST], routes!(open_close::open)))
+        .routes(documented(
+            &[
+                Method::PUT,
+                Method::POST,
+                Method::GET,
+                Method::HEAD,
+                Method::DELETE,
+            ],
+            routes!(
+                component_templates::put,
+                component_templates::get,
+                component_templates::head,
+                component_templates::delete
+            ),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(component_templates::get_all),
+        ))
+}
+
+/// `/_search` and `/_count` without an index, scroll and point in time (ADR 0034).
+fn search_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    router
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(search::all::get, search::all::post),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(search::all::count_get, search::all::count_post),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST, Method::DELETE],
+            routes!(search::scroll::next, search::scroll::clear),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST, Method::DELETE],
+            routes!(search::scroll::next_by_id, search::scroll::clear_by_id),
+        ))
+        .routes(documented(&[Method::POST], routes!(search::pit::create)))
+        .routes(documented(
+            &[Method::GET, Method::DELETE],
+            routes!(search::pit::list, search::pit::delete_all),
+        ))
+        .routes(documented(&[Method::DELETE], routes!(search::pit::delete)))
+}
+
 /// The routes listed in the `OpenAPI` document (ADR 0004). Each `allowed` list matches its handler's `#[utoipa::path]`.
 fn documented_routes() -> OpenApiRouter<AppState> {
-    copy_routes(cluster_routes(alias_and_plugin_routes(
-        OpenApiRouter::with_openapi(openapi::ApiDoc::openapi()),
-    )))
+    copy_routes(cluster_routes(alias_and_plugin_routes(search_routes(
+        maintenance_routes(OpenApiRouter::with_openapi(openapi::ApiDoc::openapi())),
+    ))))
     .routes(documented(
         &[Method::GET, Method::HEAD],
         routes!(info::root),
     ))
     .routes(documented(&[Method::GET], routes!(health::health)))
+    .routes(documented(&[Method::GET], routes!(health::health_of)))
     .routes(documented(
         &[Method::GET, Method::HEAD, Method::PUT, Method::DELETE],
         routes!(
@@ -208,8 +292,6 @@ fn documented_routes() -> OpenApiRouter<AppState> {
         &[Method::GET, Method::POST],
         routes!(msearch::get, msearch::post),
     ))
-    .routes(documented(&[Method::GET], routes!(cat::all)))
-    .routes(documented(&[Method::GET], routes!(cat::some)))
     .routes(documented(&[Method::GET], routes!(openapi::document)))
     .routes(documented(&[Method::GET], routes!(openapi::docs)))
 }
@@ -242,12 +324,18 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(documented(&[Method::POST], routes!(restore::post)))
 }
 
-/// The cluster and node APIs (ADR 0019), the `_cat` APIs besides `indices`, and multi-get.
+/// The cluster and node APIs (ADR 0019), the `_cat` APIs, and multi-get.
 fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    router
+    cat::routes::routes(router)
         .routes(documented(
             &[Method::GET, Method::PUT],
             routes!(cluster_settings::get, cluster_settings::put),
+        ))
+        .routes(documented(&[Method::GET], routes!(cluster_state::all)))
+        .routes(documented(&[Method::GET], routes!(cluster_state::metric)))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cluster_state::metric_index),
         ))
         .routes(documented(
             &[Method::POST, Method::DELETE],
@@ -271,26 +359,6 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
             &[Method::GET],
             routes!(nodes_stats::node_index_metric),
         ))
-        .routes(documented(&[Method::GET], routes!(cat::cluster::health)))
-        .routes(documented(&[Method::GET], routes!(cat::cluster::nodes)))
-        .routes(documented(
-            &[Method::GET],
-            routes!(cat::cluster::shards_all),
-        ))
-        .routes(documented(
-            &[Method::GET],
-            routes!(cat::cluster::shards_some),
-        ))
-        .routes(documented(&[Method::GET], routes!(cat::count::count_all)))
-        .routes(documented(&[Method::GET], routes!(cat::count::count_some)))
-        .routes(documented(&[Method::GET], routes!(cat::count::aliases_all)))
-        .routes(documented(
-            &[Method::GET],
-            routes!(cat::count::aliases_some),
-        ))
-        .routes(documented(&[Method::GET], routes!(cat::templates::all)))
-        .routes(documented(&[Method::GET], routes!(cat::plugins::plugins)))
-        .routes(documented(&[Method::GET], routes!(cat::templates::some)))
         .routes(documented(
             &[Method::GET, Method::POST],
             routes!(mget::get_all, mget::post_all),
@@ -371,7 +439,7 @@ fn alias_and_plugin_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<App
 }
 
 /// A documented route that answers any method but `allowed` with the structured 405.
-fn documented(
+pub(crate) fn documented(
     allowed: &'static [Method],
     (schemas, paths, router): UtoipaMethodRouter<AppState>,
 ) -> UtoipaMethodRouter<AppState> {

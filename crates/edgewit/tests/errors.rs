@@ -76,6 +76,16 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::InvalidSnapshotNameException
         | ErrorKind::SnapshotRestoreException => IndexError::of(kind, "[repo:snap] problem"),
         ErrorKind::TooManyBucketsException => IndexError::too_many_buckets(65_535, 65_536),
+        ErrorKind::SearchContextMissingException => {
+            IndexError::of(kind, "No search context found for id [1]")
+        }
+        ErrorKind::IndexClosedException => IndexError::closed("logs", "uuid"),
+        ErrorKind::RejectedExecutionException => {
+            IndexError::of(kind, "Trying to create too many scroll contexts.")
+        }
+        ErrorKind::SearchException => {
+            IndexError::of(kind, "`search_after` cannot be used in a scroll context.")
+        }
     }
 }
 
@@ -124,6 +134,10 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::invalid_snapshot_name(ErrorKind::InvalidSnapshotNameException, StatusCode::BAD_REQUEST)]
 #[case::snapshot_restore(ErrorKind::SnapshotRestoreException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::too_many_buckets(ErrorKind::TooManyBucketsException, StatusCode::SERVICE_UNAVAILABLE)]
+#[case::context_missing(ErrorKind::SearchContextMissingException, StatusCode::NOT_FOUND)]
+#[case::search(ErrorKind::SearchException, StatusCode::INTERNAL_SERVER_ERROR)]
+#[case::closed(ErrorKind::IndexClosedException, StatusCode::BAD_REQUEST)]
+#[case::rejected(ErrorKind::RejectedExecutionException, StatusCode::TOO_MANY_REQUESTS)]
 #[case::aggregation_execution(
     ErrorKind::AggregationExecutionException,
     StatusCode::INTERNAL_SERVER_ERROR

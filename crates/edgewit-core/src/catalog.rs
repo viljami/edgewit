@@ -40,6 +40,9 @@ pub struct IndexMeta {
     /// The aliases that point to this index (T-147). Catalogs written before have none.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub aliases: BTreeMap<String, Alias>,
+    /// Closed with `POST /{index}/_close`: its data stays, but it can be neither read nor written until opened.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub closed: bool,
 }
 
 impl IndexMeta {
@@ -63,6 +66,7 @@ impl IndexMeta {
             settings: IndexSettings::default(),
             mappings: Mappings::default(),
             aliases: BTreeMap::new(),
+            closed: false,
         })
     }
 }

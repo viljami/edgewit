@@ -114,6 +114,11 @@ impl Walk<'_> {
     }
 
     fn leaf(&self, field: &FieldType, full: &str, value: &Value) -> Result<(), IndexError> {
+        if matches!(field, FieldType::GeoPoint) && !value.is_null() && !value.is_array()
+            || crate::fields::is_coordinates(field, value)
+        {
+            return geo_point(full, value);
+        }
         match value {
             Value::Null => Ok(()),
             Value::Array(items) => items
@@ -150,6 +155,26 @@ fn parent(path: &str) -> &str {
     if path.is_empty() { "_doc" } else { path }
 }
 
+/// Checks one `geo_point`, with OpenSearch's error and its cause.
+fn geo_point(full: &str, value: &Value) -> Result<(), IndexError> {
+    let error = IndexError::mapper_parsing(format!(
+        "failed to parse field [{full}] of type [geo_point]"
+    ));
+    match crate::geo::parse(value, full) {
+        Ok(_) => Ok(()),
+        // OpenSearch's root cause is the parse error; a coordinate out of range is a plain Java exception, which
+        // never becomes the root cause, so the mapper error stands alone.
+        Err(crate::geo::Refusal::Malformed(cause)) => Err(IndexError {
+            detail: Some(Box::new(crate::error::Detail {
+                position: None,
+                cause: Some(IndexError::parse(cause)),
+            })),
+            ..error
+        }),
+        Err(crate::geo::Refusal::OutOfRange(_)) => Err(error),
+    }
+}
+
 /// Whether one value (not null, not an array) fits `field`, with OpenSearch's coercions: numbers and booleans in
 /// strings, fractions truncated for integer types.
 fn fits(field: &FieldType, value: &Value) -> bool {
@@ -167,6 +192,8 @@ fn fits(field: &FieldType, value: &Value) -> bool {
         FieldType::Date(format) => {
             date_format::parses(format.as_deref().unwrap_or(DEFAULT_DATE_FORMAT), value)
         }
+        FieldType::Ip => value.as_str().and_then(crate::ip::encode).is_some(),
+        FieldType::GeoPoint => crate::geo::parse(value, "").is_ok(),
         FieldType::Object(_) => false,
     }
 }

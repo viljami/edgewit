@@ -63,6 +63,8 @@ pub enum Test {
     Exists,
     /// A keyword whose ordinal in this segment's column is in the set (built per segment, as by a pattern).
     Ords(Arc<Ords>),
+    /// A `geo_point` within the shape.
+    Geo(crate::geo::Shape),
 }
 
 /// A set of keyword ordinals of one segment's column.
@@ -412,6 +414,9 @@ impl Columns {
             Test::Text(lower, upper) => self.texts(doc).iter().any(|text| {
                 above(text.as_str(), lower.as_ref().map(String::as_str), Ord::cmp)
                     && below(text.as_str(), upper.as_ref().map(String::as_str), Ord::cmp)
+            }),
+            Test::Geo(shape) => self.texts(doc).iter().any(|text| {
+                crate::geo::Point::from_indexed(text).is_some_and(|point| shape.contains(&point))
             }),
             Test::Ords(ords) => self
                 .text

@@ -83,7 +83,7 @@ impl TopHits {
     fn in_doc_order(&self) -> bool {
         self.fields.iter().all(|field| match field.kind {
             SortKind::Score => self.constant,
-            SortKind::Doc => !field.spec.descending,
+            SortKind::Doc | SortKind::ShardDoc => !field.spec.descending,
             _ => false,
         })
     }
@@ -123,7 +123,7 @@ impl Collector for TopHits {
     ) -> tantivy::Result<SegmentHits> {
         let base = self.bases.get(ordinal as usize).copied().unwrap_or(0);
         Ok(SegmentHits {
-            keys: SegmentKeys::open(&self.fields, reader)?,
+            keys: SegmentKeys::open(&self.fields, reader)?.for_target(self.target),
             fields: Arc::clone(&self.fields),
             keep: self.keep,
             after: self.after.clone(),

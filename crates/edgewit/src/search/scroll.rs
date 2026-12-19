@@ -1,0 +1,347 @@
+//! Scroll (ADR 0034): `?scroll=` on `_search` opens a context over the searchers of the moment, `/_search/scroll`
+//! fetches the next page from it, and `DELETE /_search/scroll` frees it. Each page is a `search_after` from the last
+//! hit sent, on the client's sort with the shard and document as a tie-breaker, so a page costs one query.
+//! <https://docs.opensearch.org/3.10/api-reference/search-apis/scroll/>
+
+use std::{sync::Arc, time::Instant};
+
+use axum::{
+    body::Bytes,
+    extract::{Path, Query, State},
+    http::Uri,
+    response::Response,
+};
+use edgewit_core::{
+    engine::Engine,
+    error::{ErrorKind, IndexError},
+    search::{self, pinned, request::SearchRequest, request::SortSpec},
+};
+use serde_json::{Value, json};
+
+use crate::{
+    cluster::Cluster,
+    contexts::{self, Context, Contexts, Scroll},
+    error::OpenSearchError,
+    indices::blocking,
+    params, render,
+};
+
+/// The parameters of `/_search/scroll`.
+const PARAMS: &[&str] = &["scroll", "scroll_id", "rest_total_hits_as_int"];
+
+/// A keep-alive as a duration: a 400 for a value that is not a time value, and `wrap` around OpenSearch's error for
+/// one over [`contexts::MAX_KEEP_ALIVE`].
+pub(super) fn keep_alive(
+    value: &str,
+    name: &str,
+    setting: &str,
+    wrap: impl FnOnce(IndexError) -> IndexError,
+) -> Result<std::time::Duration, OpenSearchError> {
+    params::time_value(&[(name.to_owned(), value.to_owned())], name)?;
+    let duration = params::duration(value).unwrap_or(contexts::MAX_KEEP_ALIVE);
+    contexts::check_keep_alive(duration, value, setting).map_err(wrap)?;
+    Ok(duration)
+}
+
+/// Refuses scroll and point in time in a cluster: their searchers live on one node.
+pub(super) fn single_node(cluster: Option<&Arc<Cluster>>) -> Result<(), OpenSearchError> {
+    if cluster.is_some() {
+        return Err(OpenSearchError::illegal_argument(
+            "scroll and point in time are not available in a cluster yet",
+        ));
+    }
+    Ok(())
+}
+
+/// Opens a scroll for `parsed` over `index` and answers its first page with `_scroll_id`.
+pub(super) async fn start(
+    engine: Arc<Engine>,
+    contexts: Arc<Contexts>,
+    index: String,
+    mut parsed: SearchRequest,
+    keep: &str,
+) -> Result<Value, OpenSearchError> {
+    if parsed.from > 0 {
+        return Err(
+            IndexError::validation("using [from] is not allowed in a scroll context").into(),
+        );
+    }
+    if parsed.size == 0 {
+        return Err(IndexError::validation("[size] cannot be [0] in a scroll context").into());
+    }
+    if parsed.search_after.is_some() {
+        return Err(IndexError::of(
+            ErrorKind::SearchException,
+            "`search_after` cannot be used in a scroll context.",
+        )
+        .on_shard(&index)
+        .into());
+    }
+    let keep_alive = keep_alive(keep, "scroll", "search.max_keep_alive", |error| {
+        error.on_shard(&index)
+    })?;
+    blocking(move || {
+        let (targets, filters) = engine.search_targets(&index)?;
+        parsed.filters.clone_from(&filters);
+        let sorted = !parsed.sort.is_empty();
+        if !sorted {
+            parsed.sort.push(sort_on("_score", true));
+        }
+        parsed.sort.push(sort_on("_shard_doc", false));
+        let mut context = Context::open(targets, filters, keep_alive, None);
+        let result = pinned::with(&context.pins, || search::search(&context.targets, &parsed))?;
+        let (mut body, after) = page(result, parsed.size, sorted);
+        parsed.aggs = None;
+        context.scroll = Some(Scroll {
+            request: parsed,
+            after,
+            sorted,
+        });
+        body["_scroll_id"] = Value::String(contexts.insert(context)?);
+        Ok(body)
+    })
+    .await
+}
+
+fn sort_on(field: &str, descending: bool) -> SortSpec {
+    SortSpec {
+        field: field.to_owned(),
+        descending,
+        missing_first: false,
+    }
+}
+
+/// A scroll page as `_search` answers it, and the sort values to continue after. The tie-breaker leaves the hits'
+/// `sort`, and `sort` leaves them entirely when the client gave none.
+fn page(result: search::SearchResult, size: u64, sorted: bool) -> (Value, Option<Vec<Value>>) {
+    let mut body = super::render_result(result, size);
+    let mut after = None;
+    if let Some(hits) = body["hits"]["hits"].as_array_mut() {
+        for hit in hits {
+            let Some(hit) = hit.as_object_mut() else {
+                continue;
+            };
+            let values = hit.remove("sort").and_then(|sort| match sort {
+                Value::Array(values) => Some(values),
+                _ => None,
+            });
+            if let Some(values) = values {
+                if sorted {
+                    let shown = values[..values.len().saturating_sub(1)].to_vec();
+                    hit.insert("sort".into(), Value::Array(shown));
+                }
+                after = Some(values);
+            }
+        }
+    }
+    (body, after)
+}
+
+/// The scroll id and keep-alive of a `/_search/scroll` request, from the body, else from the URL.
+fn scroll_request(
+    path: Option<String>,
+    query: &[(String, String)],
+    body: &[u8],
+) -> Result<(Option<String>, Option<String>), OpenSearchError> {
+    let parsed: Value = if body.iter().all(u8::is_ascii_whitespace) {
+        Value::Null
+    } else {
+        serde_json::from_slice(body).map_err(|error| {
+            OpenSearchError::from(IndexError::parse(format!(
+                "Failed to parse request body: {error}"
+            )))
+        })?
+    };
+    let text = |key: &str| parsed.get(key).and_then(Value::as_str).map(str::to_owned);
+    let id = text("scroll_id")
+        .or(path)
+        .or_else(|| params::last(query, "scroll_id").map(str::to_owned));
+    let keep = text("scroll").or_else(|| params::last(query, "scroll").map(str::to_owned));
+    Ok((id, keep))
+}
+
+/// Handles `GET|POST /_search/scroll`: the next page of a scroll.
+///
+/// # Errors
+///
+/// 400 for a missing or malformed scroll id, 404 for a scroll that expired or was freed.
+#[utoipa::path(
+    method(get, post),
+    path = "/_search/scroll",
+    responses((status = 200, description = "The next page of hits, with `_scroll_id`."))
+)]
+pub async fn next(
+    State(contexts): State<Arc<Contexts>>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    continue_scroll(contexts, None, uri, query, body).await
+}
+
+/// Handles `GET|POST /_search/scroll/{scroll_id}`, as `/_search/scroll`.
+///
+/// # Errors
+///
+/// As `/_search/scroll`.
+#[utoipa::path(
+    method(get, post),
+    path = "/_search/scroll/{scroll_id}",
+    params(("scroll_id" = String, Path, description = "The scroll id the last page answered.")),
+    responses((status = 200, description = "The next page of hits, with `_scroll_id`."))
+)]
+pub async fn next_by_id(
+    State(contexts): State<Arc<Contexts>>,
+    Path(id): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    continue_scroll(contexts, Some(id), uri, query, body).await
+}
+
+async fn continue_scroll(
+    contexts: Arc<Contexts>,
+    path: Option<String>,
+    uri: Uri,
+    query: Vec<(String, String)>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    params::check(&uri, &query, PARAMS)?;
+    let pretty = render::is_pretty(&query)?;
+    let as_int = super::options::total_as_int(&query)?;
+    let started = Instant::now();
+    let (id, keep) = scroll_request(path, &query, &body)?;
+    let Some(id) = id else {
+        return Err(OpenSearchError::from(IndexError::validation("scrollId is missing")).into());
+    };
+    let number = contexts::scroll_id(&id).map_err(OpenSearchError::from)?;
+    // OpenSearch echoes the scroll id only when the request renews the keep-alive.
+    let echo = keep.is_some().then(|| id.clone());
+    let keep_alive = keep
+        .map(|value| {
+            keep_alive(
+                &value,
+                "scroll",
+                "search.max_keep_alive",
+                IndexError::on_no_shard,
+            )
+        })
+        .transpose()?;
+    let Some(context) = contexts.touch(number, keep_alive) else {
+        return Err(OpenSearchError::from(contexts::missing(number)).into());
+    };
+    let mut body = blocking(move || {
+        let Some(scroll) = &context.scroll else {
+            return Err(contexts::missing(number));
+        };
+        let mut request = scroll.request.clone();
+        request.search_after.clone_from(&scroll.after);
+        let result = pinned::with(&context.pins, || search::search(&context.targets, &request))?;
+        let (mut body, after) = page(result, request.size, scroll.sorted);
+        if after.is_some() {
+            contexts.advance(number, after);
+        }
+        if let Some(id) = echo {
+            body["_scroll_id"] = Value::String(id);
+        }
+        Ok(body)
+    })
+    .await?;
+    body["took"] = json!(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
+    if as_int {
+        super::options::plain_total(&mut body);
+    }
+    Ok(render::json(&body, pretty))
+}
+
+/// Handles `DELETE /_search/scroll`: frees the scrolls the body names.
+///
+/// # Errors
+///
+/// 400 when no scroll id is given or one does not parse.
+#[utoipa::path(
+    delete,
+    path = "/_search/scroll",
+    responses((status = 200, description = "`succeeded` and `num_freed`, the shard contexts freed."))
+)]
+pub async fn clear(
+    State(contexts): State<Arc<Contexts>>,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    let parsed: Value = if body.iter().all(u8::is_ascii_whitespace) {
+        Value::Null
+    } else {
+        serde_json::from_slice(&body).map_err(|error| {
+            OpenSearchError::from(IndexError::parse(format!(
+                "Failed to parse request body: {error}"
+            )))
+        })?
+    };
+    let ids: Vec<String> = match parsed.get("scroll_id") {
+        Some(Value::String(id)) => vec![id.clone()],
+        Some(Value::Array(ids)) => ids
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect(),
+        _ => Vec::new(),
+    };
+    free(&contexts, &query, &ids)
+}
+
+/// Handles `DELETE /_search/scroll/{scroll_id}`: `_all`, or ids separated by commas.
+///
+/// # Errors
+///
+/// 400 when a scroll id does not parse.
+#[utoipa::path(
+    delete,
+    path = "/_search/scroll/{scroll_id}",
+    params(("scroll_id" = String, Path, description = "`_all`, or scroll ids separated by commas.")),
+    responses((status = 200, description = "`succeeded` and `num_freed`, the shard contexts freed."))
+)]
+pub async fn clear_by_id(
+    State(contexts): State<Arc<Contexts>>,
+    Path(ids): Path<String>,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    let ids: Vec<String> = ids.split(',').map(str::to_owned).collect();
+    free(&contexts, &query, &ids)
+}
+
+fn free(
+    contexts: &Contexts,
+    query: &[(String, String)],
+    ids: &[String],
+) -> Result<Response, Response> {
+    let pretty = render::is_pretty(query)?;
+    if ids.is_empty() {
+        return Err(
+            OpenSearchError::from(IndexError::validation("no scroll ids specified")).into(),
+        );
+    }
+    let freed: usize = if ids.iter().any(|id| id == "_all") {
+        contexts
+            .remove_all(true)
+            .iter()
+            .map(|(_, context)| context.targets.len())
+            .sum()
+    } else {
+        let numbers = ids
+            .iter()
+            .map(|id| contexts::scroll_id(id))
+            .collect::<Result<Vec<u64>, IndexError>>()
+            .map_err(OpenSearchError::from)?;
+        numbers
+            .into_iter()
+            .filter_map(|number| contexts.remove(number))
+            .map(|context| context.targets.len())
+            .sum()
+    };
+    Ok(render::json(
+        &json!({"succeeded": true, "num_freed": freed}),
+        pretty,
+    ))
+}
