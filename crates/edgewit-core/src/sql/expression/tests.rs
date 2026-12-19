@@ -191,3 +191,22 @@ fn fields_lists_every_field_read() {
 
     assert_eq!(names, ["b", "k", "t"]);
 }
+
+#[rstest]
+#[case::abs_of_nothing(
+    "abs()",
+    "ABS function expects {[BYTE],[SHORT],[INTEGER],[LONG],[FLOAT],[DOUBLE]}, but got []"
+)]
+#[case::mod_of_one(
+    "mod(n)",
+    "MOD function expects {[BYTE,BYTE],[SHORT,SHORT],[INTEGER,INTEGER],[LONG,LONG],[FLOAT,FLOAT],[DOUBLE,DOUBLE]}, but got [LONG]"
+)]
+#[case::round_of_three(
+    "round(d, 1, 2)",
+    "ROUND function expects {[BYTE],[SHORT],[INTEGER],[LONG],[FLOAT],[DOUBLE]}, but got [DOUBLE,INTEGER,INTEGER]"
+)]
+fn ppl_refuses_a_wrong_number_of_arguments(#[case] text: &str, #[case] details: &str) {
+    let found = run(text, Dialect::Ppl).map_err(|error| error.details);
+
+    assert_eq!(found, Err(details.to_owned()));
+}
