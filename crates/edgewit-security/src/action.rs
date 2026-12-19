@@ -134,6 +134,7 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
         ("_settings", [] | [_]) if method == "GET" => index("indices:monitor/settings/get", target),
         ("_settings", []) => index("indices:admin/settings/update", target),
         ("_field_caps", []) => index("indices:data/read/field_caps", target),
+        ("_analyze", []) => index("indices:admin/analyze", target),
         ("_delete_by_query", []) => index("indices:data/write/delete/byquery", target),
         ("_update_by_query", []) => index("indices:data/write/update/byquery", target),
         ("_alias" | "_aliases", [] | [_]) => aliases_of(method, target, rest.first().copied()),
@@ -185,6 +186,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_component_template", ..] => templates(method, "component_template"),
         ["_mapping"] => index("indices:admin/mappings/get", "*"),
         ["_field_caps"] => index("indices:data/read/field_caps", "*"),
+        ["_analyze"] => index("indices:admin/analyze", "*"),
         ["_search" | "_count"] => index("indices:data/read/search", "*"),
         ["_search", "scroll", ..] if method == "DELETE" => {
             cluster(&["indices:data/read/scroll/clear"])

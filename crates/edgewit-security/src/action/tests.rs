@@ -84,6 +84,8 @@ fn index(action: &'static str, expression: &str, creates: bool) -> Access {
 #[case::cancel_task("POST", "/_tasks/node:1/_cancel", cluster(&["cluster:admin/tasks/cancel"]))]
 #[case::cancel_tasks("POST", "/_tasks/_cancel", cluster(&["cluster:admin/tasks/cancel"]))]
 #[case::get_pipelines("GET", "/_ingest/pipeline", cluster(&["cluster:admin/ingest/pipeline/get"]))]
+#[case::analyze("POST", "/_analyze", index("indices:admin/analyze", "*", false))]
+#[case::analyze_index("GET", "/logs/_analyze", index("indices:admin/analyze", "logs", false))]
 #[case::grok_patterns("GET", "/_ingest/processor/grok", cluster(&["cluster:admin/ingest/processor/grok/get"]))]
 #[case::put_pipeline("PUT", "/_ingest/pipeline/logs", cluster(&["cluster:admin/ingest/pipeline/put"]))]
 #[case::delete_pipeline("DELETE", "/_ingest/pipeline/logs", cluster(&["cluster:admin/ingest/pipeline/delete"]))]

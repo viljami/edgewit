@@ -30,6 +30,7 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `POST [/{index}]/_flush`, `/_forcemerge`, `/_cache/clear` | Flush (a commit), force merge to `max_num_segments`, clear cache (Edgewit keeps none) |
 | `PUT`, `GET /{index}/_mapping` | Add fields; get mappings |
 | `PUT`, `GET /{index}/_settings`, `GET /{index}/_settings/{name}` | Get and change index settings, with `flat_settings` |
+| `GET`, `POST [/{index}]/_analyze` | The tokens of a text: the built-in analyzers, a field's analyzer, or a `tokenizer` with `filter`s, with offsets, types, positions and `explain` |
 | `GET`, `POST [/{index}]/_field_caps` | Field capabilities: type, `searchable` and `aggregatable` per field, with `fields` patterns, `include_unmapped` and `ignore_unavailable` |
 | `GET /_stats`, `GET /{index}/_stats[/{metric}]` | Index statistics |
 | `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases, filtered aliases and write indices |
@@ -160,7 +161,7 @@ Refused with a 400: regular expressions and fuzzy terms in `query_string`, `fuzz
 `phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix` and `wildcard`, suggesters, `slice`, scroll and point
 in time in a cluster, `level=shards` in health, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
 `_update_by_query` too), PPL, remote reindex, the ingest processors not listed above (such as `geoip` and `user_agent`), data streams, snapshot repositories other than `fs`, the snapshot `_status`, `_clone`, `_verify` and
-`_cleanup` APIs, `wait_for_completion=false` in a cluster, `_analyze`, and the `geo_shape` type and other geo queries and aggregations. See the [roadmap](../../project/roadmap/).
+`_cleanup` APIs, `wait_for_completion=false` in a cluster, char filters, normalizers and the tokenizers and filters `_analyze` does not list above, `_validate/query`, `_explain`, and the `geo_shape` type and other geo queries and aggregations. See the [roadmap](../../project/roadmap/).
 
 OpenSearch's security plugin is implemented for internal users, roles, role mappings and action groups (see
 [Users and roles](../../guides/users-and-roles/)), document- and field-level security included on a single node;
