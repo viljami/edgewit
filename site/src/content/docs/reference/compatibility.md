@@ -30,7 +30,8 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `POST [/{index}]/_flush`, `/_forcemerge`, `/_cache/clear` | Flush (a commit), force merge to `max_num_segments`, clear cache (Edgewit keeps none) |
 | `PUT`, `GET /{index}/_mapping` | Add fields; get mappings |
 | `PUT`, `GET /{index}/_settings`, `GET /{index}/_settings/{name}` | Get and change index settings, with `flat_settings` |
-| `GET`, `POST /_plugins/_sql` | SQL `SELECT` of fields, `*` or aggregates (`count`, `sum`, `avg`, `min`, `max`) with `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET`; `SHOW TABLES` and `DESCRIBE`; answered in `jdbc`, `csv` or `raw` |
+| `GET`, `POST /_plugins/_sql` | SQL `SELECT` of fields, `*` or aggregates (`count`, `sum`, `avg`, `min`, `max`) with `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET`; `SHOW TABLES` and `DESCRIBE`; answered in `jdbc`, `csv` or `raw`, and paged with `fetch_size` and a cursor |
+| `POST /_plugins/_sql/close` | Frees a cursor that `fetch_size` opened |
 | `POST /_plugins/_ppl` | PPL `source=` with `where`, `fields`, `sort`, `head`, `rename` and `stats ... by`, answered in `jdbc`, `csv` or `raw` |
 | `GET`, `POST [/{index}]/_validate/query` | Whether a query is valid; with `explain`, each index's query as Lucene shows it |
 | `GET`, `POST /{index}/_explain/{id}` | Whether a document matches, and the explanation of its score (BM25 for text queries) |
@@ -164,7 +165,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 Refused with a 400: regular expressions and fuzzy terms in `query_string`, `fuzziness`, custom and language analyzers, `multi_match` types `cross_fields`,
 `phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix` and `wildcard`, suggesters, `slice`, scroll and point
 in time in a cluster, `level=shards` in health, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
-`_update_by_query` too), SQL and PPL functions and cursors, PPL's commands other than those listed above, remote reindex, the ingest processors not listed above (such as `geoip` and `user_agent`), data streams, snapshot repositories other than `fs`, the snapshot `_status`, `_clone`, `_verify` and
+`_update_by_query` too), SQL and PPL functions, PPL's commands other than those listed above, remote reindex, the ingest processors not listed above (such as `geoip` and `user_agent`), data streams, snapshot repositories other than `fs`, the snapshot `_status`, `_clone`, `_verify` and
 `_cleanup` APIs, `wait_for_completion=false` in a cluster, char filters, normalizers and the tokenizers and filters `_analyze` does not list above, `_validate/query` and `_explain` in a cluster, and the `geo_shape` type and other geo queries and aggregations. See the [roadmap](../../project/roadmap/).
 
 OpenSearch's security plugin is implemented for internal users, roles, role mappings and action groups (see

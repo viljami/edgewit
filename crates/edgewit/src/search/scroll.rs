@@ -66,7 +66,7 @@ pub(super) async fn start(
     contexts: Arc<Contexts>,
     (owner, reader): (Option<String>, Reader),
     index: String,
-    mut parsed: SearchRequest,
+    parsed: SearchRequest,
     keep: &str,
 ) -> Result<Value, OpenSearchError> {
     if parsed.from > 0 {
@@ -89,27 +89,77 @@ pub(super) async fn start(
         error.on_shard(&index)
     })?;
     blocking(move || {
-        let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
-        parsed.filters.clone_from(&filters);
-        let sorted = !parsed.sort.is_empty();
-        if !sorted {
-            parsed.sort.push(sort_on("_score", true));
-        }
-        parsed.sort.push(sort_on("_shard_doc", false));
-        let mut context = Context::open(targets, filters, keep_alive, None);
-        context.owner = owner;
-        let result = pinned::with(&context.pins, || search::search(&context.targets, &parsed))?;
-        let (mut body, after) = page(result, parsed.size, sorted);
-        parsed.aggs = None;
-        context.scroll = Some(Scroll {
-            request: parsed,
-            after,
-            sorted,
-        });
-        body["_scroll_id"] = Value::String(contexts.insert(context)?);
-        Ok(body)
+        open(
+            &engine,
+            &contexts,
+            (owner, &reader),
+            &index,
+            parsed,
+            keep_alive,
+        )
     })
     .await
+}
+
+/// Opens a scroll for `parsed` over `index` as `reader` may read it, owned by `owner`, and answers its first page
+/// with `_scroll_id`: what `?scroll=` and SQL's cursors (ADR 0049) share.
+///
+/// # Errors
+///
+/// The search's errors, and OpenSearch's 429 when too many scrolls are open.
+pub(crate) fn open(
+    engine: &Engine,
+    contexts: &Contexts,
+    (owner, reader): (Option<String>, &Reader),
+    index: &str,
+    mut parsed: SearchRequest,
+    keep_alive: std::time::Duration,
+) -> Result<Value, IndexError> {
+    let (targets, filters) = restrictions::targets(engine, reader, index)?;
+    parsed.filters.clone_from(&filters);
+    let sorted = !parsed.sort.is_empty();
+    if !sorted {
+        parsed.sort.push(sort_on("_score", true));
+    }
+    parsed.sort.push(sort_on("_shard_doc", false));
+    let mut context = Context::open(targets, filters, keep_alive, None);
+    context.owner = owner;
+    let result = pinned::with(&context.pins, || search::search(&context.targets, &parsed))?;
+    let (mut body, after) = page(result, parsed.size, sorted);
+    parsed.aggs = None;
+    context.scroll = Some(Scroll {
+        request: parsed,
+        after,
+        sorted,
+    });
+    body["_scroll_id"] = Value::String(contexts.insert(context)?);
+    Ok(body)
+}
+
+/// The next page of the scroll `number`.
+///
+/// # Errors
+///
+/// `SearchContextMissingException` for a scroll that expired or was freed, and the search's errors.
+pub(crate) fn fetch(
+    contexts: &Contexts,
+    number: u64,
+    keep_alive: Option<std::time::Duration>,
+) -> Result<Value, IndexError> {
+    let Some(context) = contexts.touch(number, keep_alive) else {
+        return Err(contexts::missing(number));
+    };
+    let Some(scroll) = &context.scroll else {
+        return Err(contexts::missing(number));
+    };
+    let mut request = scroll.request.clone();
+    request.search_after.clone_from(&scroll.after);
+    let result = pinned::with(&context.pins, || search::search(&context.targets, &request))?;
+    let (body, after) = page(result, request.size, scroll.sorted);
+    if after.is_some() {
+        contexts.advance(number, after);
+    }
+    Ok(body)
 }
 
 fn sort_on(field: &str, descending: bool) -> SortSpec {
@@ -245,20 +295,8 @@ async fn continue_scroll(
             )
         })
         .transpose()?;
-    let Some(context) = contexts.touch(number, keep_alive) else {
-        return Err(OpenSearchError::from(contexts::missing(number)).into());
-    };
     let mut body = blocking(move || {
-        let Some(scroll) = &context.scroll else {
-            return Err(contexts::missing(number));
-        };
-        let mut request = scroll.request.clone();
-        request.search_after.clone_from(&scroll.after);
-        let result = pinned::with(&context.pins, || search::search(&context.targets, &request))?;
-        let (mut body, after) = page(result, request.size, scroll.sorted);
-        if after.is_some() {
-            contexts.advance(number, after);
-        }
+        let mut body = fetch(&contexts, number, keep_alive)?;
         if let Some(id) = echo {
             body["_scroll_id"] = Value::String(id);
         }

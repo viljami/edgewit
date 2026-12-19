@@ -71,6 +71,7 @@ fn index(action: &'static str, expression: &str, creates: bool) -> Access {
 #[case::snapshot("PUT", "/_snapshot/repo/snap", cluster(&["cluster:admin/snapshot/create"]))]
 #[case::ism_policy("PUT", "/_plugins/_ism/policies/p", cluster(&["cluster:admin/opendistro/ism/policy/write"]))]
 #[case::rollup_start("POST", "/_plugins/_rollup/jobs/r/_start", cluster(&["cluster:admin/opendistro/rollup/start"]))]
+#[case::sql_close("POST", "/_plugins/_sql/close", cluster(&["cluster:admin/opensearch/ql/sql/query"]))]
 #[case::scroll("POST", "/_search/scroll", cluster(&["indices:data/read/scroll"]))]
 #[case::clear_scroll("DELETE", "/_search/scroll/_all", cluster(&["indices:data/read/scroll/clear"]))]
 #[case::create_pit(

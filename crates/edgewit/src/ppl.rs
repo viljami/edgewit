@@ -60,15 +60,19 @@ pub async fn post(
     // The PPL endpoint answers these two as OpenSearch errors, not in the plugin's own shape.
     let format = Format::named(params::last(&query, "format"))
         .map_err(|error| OpenSearchError::illegal_argument(error.details).into_response())?;
-    let text_query = statement(&body).ok_or_else(payload)?;
+    let (text_query, fetch) = statement(&body).ok_or_else(payload)?;
     if state.cluster.is_some() {
         return Err(refused(&ppl::unsupported("PPL in a cluster")));
     }
     let parsed = parser::parse(&text_query).map_err(|error| refused(&error))?;
     let engine = state.engine;
-    let (columns, rows) = blocking(move || Ok(execute(&engine, &reader, &parsed)))
+    let (columns, mut rows) = blocking(move || Ok(execute(&engine, &reader, &parsed)))
         .await?
         .map_err(|error| refused(&error))?;
+    // PPL reads `fetch_size` as the most rows to answer, without a cursor.
+    if let Some(fetch) = fetch.filter(|fetch| *fetch > 0) {
+        rows.truncate(usize::try_from(fetch).unwrap_or(usize::MAX));
+    }
     Ok(match format {
         Format::Jdbc => {
             let answer = ppl::jdbc(&columns, &rows);
@@ -83,13 +87,11 @@ pub async fn post(
     })
 }
 
-/// The query of the body: `{"query": "..."}`.
-fn statement(body: &[u8]) -> Option<String> {
+/// The query of the body and its `fetch_size`: `{"query": "...", "fetch_size": n}`.
+fn statement(body: &[u8]) -> Option<(String, Option<u64>)> {
     let parsed: Value = serde_json::from_slice(body).ok()?;
-    parsed
-        .get("query")
-        .and_then(Value::as_str)
-        .map(str::to_owned)
+    let query = parsed.get("query").and_then(Value::as_str)?.to_owned();
+    Some((query, parsed.get("fetch_size").and_then(Value::as_u64)))
 }
 
 /// The answer to a body without a query, as the plugin's JSON library fails on it.

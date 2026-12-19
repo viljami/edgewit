@@ -1,5 +1,6 @@
 //! `GET|POST /_plugins/_sql` (ADR 0046, ADR 0047): a `SELECT`, run as searches, or `SHOW TABLES` and `DESCRIBE`,
-//! answered as OpenSearch's SQL plugin answers them, in `jdbc` (the default), `csv` or `raw`.
+//! answered as OpenSearch's SQL plugin answers them, in `jdbc` (the default), `csv` or `raw`; with `fetch_size`, in
+//! pages behind a cursor (ADR 0049).
 //! <https://docs.opensearch.org/3.10/search-plugins/sql/sql-ppl-api/>
 
 use axum::{
@@ -24,9 +25,11 @@ use crate::{
     indices::blocking,
     params,
     ql::{self, Runner},
-    security::{Caller, restrictions::Reader},
+    security::{Caller, restrictions::Reader, user_name},
     state::AppState,
 };
+
+mod cursor;
 
 const PARAMS: &[&str] = &["format", "sanitize"];
 
@@ -51,7 +54,8 @@ pub async fn post(
     body: Bytes,
 ) -> Result<Response, Response> {
     let reader = Reader::new(caller.as_deref());
-    run(state, reader, &uri, &query, &body).await
+    let owner = user_name(caller.as_deref());
+    run(state, (reader, owner), &uri, &query, &body).await
 }
 
 /// Handles `GET /_plugins/_sql`, as `POST`.
@@ -72,12 +76,13 @@ pub async fn get(
     body: Bytes,
 ) -> Result<Response, Response> {
     let reader = Reader::new(caller.as_deref());
-    run(state, reader, &uri, &query, &body).await
+    let owner = user_name(caller.as_deref());
+    run(state, (reader, owner), &uri, &query, &body).await
 }
 
 async fn run(
     state: AppState,
-    reader: Reader,
+    (reader, owner): (Reader, Option<String>),
     uri: &Uri,
     query: &[(String, String)],
     body: &[u8],
@@ -85,46 +90,123 @@ async fn run(
     params::check(uri, query, PARAMS)?;
     let sanitize = params::boolean(query, "sanitize")?.unwrap_or(true);
     let format = Format::named(params::last(query, "format")).map_err(|error| refused(&error))?;
-    let statement = statement(body).map_err(|error| refused(&error))?;
+    let request = request(body).map_err(|error| refused(&error))?;
     if state.cluster.is_some() {
         return Err(refused(&SqlError::unsupported("SQL in a cluster")));
     }
-    let statement = parser::parse(&statement).map_err(|error| refused(&error))?;
-    let engine = state.engine;
+    let (engine, contexts) = (state.engine, state.contexts);
     let cluster = state.node.cluster_name.clone();
-    let (columns, rows) = blocking(move || Ok(execute(&engine, &reader, &statement, &cluster)))
-        .await?
-        .map_err(|error| refused(&error))?;
-    Ok(match format {
-        Format::Jdbc => {
-            let answer = format::jdbc(&columns, rows);
-            (
-                [(CONTENT_TYPE, "application/json; charset=UTF-8")],
-                format!("{answer:#}"),
-            )
-                .into_response()
+    let answered = blocking(move || {
+        let on = (engine.as_ref(), contexts.as_ref(), &reader);
+        Ok(match request {
+            Request::Cursor(text) => cursor::next(on, owner.as_deref(), &text).map(Answer::Page),
+            Request::Query { text, fetch } => match parser::parse(&text) {
+                Err(error) => Err(error),
+                // Pages need a scroll, which reads from the first hit: with an `OFFSET`, all rows come at once.
+                Ok(Statement::Select(select))
+                    if fetch > 0
+                        && format == Format::Jdbc
+                        && !select.is_grouped()
+                        && select.offset == 0 =>
+                {
+                    cursor::first(on, owner, &select, &text, fetch).map(Answer::Page)
+                }
+                Ok(mut statement) => {
+                    // `csv` and `raw` answer only the first page.
+                    if let Statement::Select(select) = &mut statement
+                        && fetch > 0
+                        && !select.is_grouped()
+                    {
+                        select.limit = Some(select.limit.map_or(fetch, |limit| limit.min(fetch)));
+                    }
+                    execute(&engine, &reader, &statement, &cluster)
+                        .map(|(columns, rows)| Answer::Table(columns, rows))
+                }
+            },
+        })
+    })
+    .await?
+    .map_err(|error| refused(&error))?;
+    Ok(match (answered, format) {
+        (Answer::Page(answer), _) => json_response(&answer),
+        (Answer::Table(columns, rows), Format::Jdbc) => {
+            json_response(&format::jdbc(&columns, rows))
         }
-        Format::Csv => text(format::csv(&columns, &rows, sanitize)),
-        Format::Raw => text(format::raw(&columns, &rows)),
+        (Answer::Table(columns, rows), Format::Csv) => text(format::csv(&columns, &rows, sanitize)),
+        (Answer::Table(columns, rows), Format::Raw) => text(format::raw(&columns, &rows)),
     })
 }
 
-/// The statement of the body: `{"query": "..."}`.
-fn statement(body: &[u8]) -> Result<String, SqlError> {
+/// A statement's columns and rows, or a page of a cursor, answered as it is.
+enum Answer {
+    Table(Vec<Column>, Vec<Vec<Value>>),
+    Page(Value),
+}
+
+/// Handles `POST /_plugins/_sql/close`: frees a cursor's scroll.
+///
+/// # Errors
+///
+/// 400 for a body without a cursor, 500 for a cursor that does not read.
+#[utoipa::path(
+    post,
+    path = "/_plugins/_sql/close",
+    responses((status = 200, description = "`succeeded`."))
+)]
+pub async fn close(
+    State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
+    uri: Uri,
+    Query(query): Params,
+    body: Bytes,
+) -> Result<Response, Response> {
+    params::check(&uri, &query, &[])?;
+    let Ok(Request::Cursor(text)) = request(&body) else {
+        return Err(refused(&SqlError::illegal_argument(
+            "Failed to parse request payload",
+        )));
+    };
+    let owner = user_name(caller.as_deref());
+    let answer =
+        cursor::close(&state.contexts, owner.as_deref(), &text).map_err(|error| refused(&error))?;
+    Ok(json_response(&answer))
+}
+
+fn json_response(answer: &Value) -> Response {
+    (
+        [(CONTENT_TYPE, "application/json; charset=UTF-8")],
+        format!("{answer:#}"),
+    )
+        .into_response()
+}
+
+/// What the body asks: a statement and its page size, or the next page of a cursor.
+enum Request {
+    Query { text: String, fetch: u64 },
+    Cursor(String),
+}
+
+/// The request of the body: `{"query": "...", "fetch_size": n}` or `{"cursor": "..."}`.
+fn request(body: &[u8]) -> Result<Request, SqlError> {
     let payload = || SqlError::illegal_argument("Failed to parse request payload");
     let parsed: Value = serde_json::from_slice(body).map_err(|_| payload())?;
-    let statement = parsed
-        .get("query")
-        .and_then(Value::as_str)
-        .ok_or_else(payload)?;
-    if parsed
-        .get("fetch_size")
-        .and_then(Value::as_u64)
-        .is_some_and(|size| size > 0)
-    {
-        return Err(SqlError::unsupported("Paging with [fetch_size]"));
+    if let Some(text) = parsed.get("query").and_then(Value::as_str) {
+        let fetch = match parsed.get("fetch_size") {
+            None | Some(Value::Null) => 0,
+            Some(size) => size.as_u64().ok_or_else(|| {
+                SqlError::illegal_argument("Fetch_size must be greater or equal to 0")
+            })?,
+        };
+        return Ok(Request::Query {
+            text: text.to_owned(),
+            fetch,
+        });
     }
-    Ok(statement.to_owned())
+    parsed
+        .get("cursor")
+        .and_then(Value::as_str)
+        .map(|text| Request::Cursor(text.to_owned()))
+        .ok_or_else(payload)
 }
 
 /// Runs `statement` as `reader` may: a `SELECT` as searches on its index, `SHOW` and `DESCRIBE` from the catalog

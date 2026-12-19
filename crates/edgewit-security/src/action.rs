@@ -245,6 +245,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_aliases"] => body(&[], Body::Aliases),
         ["_plugins", "_sql"] => body(&["cluster:admin/opensearch/ql/sql/query"], Body::Sql),
         ["_plugins", "_ppl"] => body(&["cluster:admin/opensearch/ppl"], Body::Ppl),
+        ["_plugins", "_sql", "close"] => cluster(&["cluster:admin/opensearch/ql/sql/query"]),
         ["_alias", ..] => index("indices:admin/aliases/get", "*"),
         ["_resolve", "index", name] => index("indices:admin/resolve/index", name),
         ["_snapshot", rest @ ..] => snapshots(method, rest),

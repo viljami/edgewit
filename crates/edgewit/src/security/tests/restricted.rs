@@ -202,6 +202,45 @@ async fn sql_groups_only_own_documents_and_needs_mappings_to_describe(
     }
 }
 
+#[tokio::test]
+async fn sql_cursor_pages_only_own_documents_for_their_owner() {
+    let (fixture, (name, value)) = people().await;
+    let server = &fixture.server;
+    let query = json!({"query": "SELECT owner, note FROM people", "fetch_size": 1});
+
+    let first: Value = server
+        .post("/_plugins/_sql")
+        .add_header(name.clone(), value.clone())
+        .json(&query)
+        .await
+        .json();
+    let cursor = json!({"cursor": first["cursor"]});
+    let (admin, password) = as_user("admin");
+    let stolen = server
+        .post("/_plugins/_sql")
+        .add_header(admin, password)
+        .json(&cursor)
+        .await;
+    let second: Value = server
+        .post("/_plugins/_sql")
+        .add_header(name, value)
+        .json(&cursor)
+        .await
+        .json();
+
+    assert_eq!(
+        stolen.status_code(),
+        StatusCode::NOT_FOUND,
+        "{}",
+        stolen.text()
+    );
+    let owners: Vec<&Value> = [&first, &second]
+        .iter()
+        .map(|page| &page["datarows"][0][0])
+        .collect();
+    assert_eq!(owners, [&json!("kirk"), &json!("kirk")], "{first} {second}");
+}
+
 #[rstest]
 #[case::rows("source=people | fields owner | sort owner", StatusCode::OK, json!([["kirk"], ["kirk"]]))]
 #[case::grouped("source=people | stats count() by owner", StatusCode::OK, json!([[2, "kirk"]]))]

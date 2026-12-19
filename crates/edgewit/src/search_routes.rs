@@ -56,5 +56,6 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             &[Method::GET, Method::POST],
             routes!(sql::get, sql::post),
         ))
+        .routes(documented(&[Method::POST], routes!(sql::close)))
         .routes(documented(&[Method::POST], routes!(ppl::post)))
 }
