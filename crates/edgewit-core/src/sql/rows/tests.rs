@@ -2,7 +2,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::{columns, hash_order, row, timestamp};
-use crate::{mapping::Mappings, sql::parser::parse};
+use crate::{mapping::Mappings, sql::parser::select_of};
 
 #[rstest]
 #[case::small(&["b", "d", "f", "i", "k", "n", "o", "t", "ts"], &["b", "d", "t", "f", "i", "k", "n", "o", "ts"])]
@@ -30,8 +30,7 @@ fn rows_show_each_value_in_its_column_type() {
         "o": {"properties": {"x": {"type": "keyword"}}}, "g": {"type": "geo_point"},
     }}))
     .unwrap_or_default();
-    let select =
-        parse("SELECT ts, d, k, n, o.x, g, o FROM a").unwrap_or_else(|error| panic!("{error:?}"));
+    let select = select_of("SELECT ts, d, k, n, o.x, g, o FROM a");
     let columns = columns(&select, &mappings).unwrap_or_default();
     let source =
         json!({"ts": "2024-02-02", "d": 2, "k": 5, "n": ["7", 8], "o": {"x": "p"}, "g": "1,2"});

@@ -79,11 +79,12 @@ order of the later items.
   `_explain` shows how a document's score is computed, with OpenSearch's BM25 explanation.
 - **SQL queries (3.7.0):** `_plugins/_sql` runs `SELECT ... FROM ... WHERE ... ORDER BY ... LIMIT`, answered as
   OpenSearch's SQL plugin answers it, in `jdbc`, `csv` or `raw`.
+- **SQL aggregates (3.8.0):** `GROUP BY` with `count`, `sum`, `avg`, `min` and `max`, `HAVING`, and `SHOW TABLES`
+  and `DESCRIBE` to list indices and their fields.
 
 ## Next
 
-- **SQL and PPL**, in three more milestones: SQL aggregates (`GROUP BY`, `HAVING`), `SHOW TABLES` and
-  `DESCRIBE`; PPL through `_plugins/_ppl`; then functions and cursors.
+- **SQL and PPL**, in two more milestones: PPL through `_plugins/_ppl`; then SQL functions and cursors.
 
 Alongside it:
 

@@ -302,3 +302,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0044](adr/0044-analyze-api.md) The analyze API
 - [0045](adr/0045-validate-and-explain.md) Validate query and explain
 - [0046](adr/0046-sql-queries.md) SQL queries
+- [0047](adr/0047-sql-aggregates.md) SQL aggregates and the catalog

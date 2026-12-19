@@ -1,0 +1,102 @@
+use rstest::rstest;
+use serde_json::{Value, json};
+
+use super::{field_columns, fields, like, table_columns, tables};
+use crate::mapping::Mappings;
+
+fn mappings(properties: &Value) -> Mappings {
+    Mappings::parse(&json!({ "properties": properties })).unwrap_or_default()
+}
+
+#[test]
+fn tables_are_listed_in_name_order() {
+    let rows = tables("test-cluster", vec!["b".to_owned(), ".a".to_owned()]);
+
+    assert_eq!(table_columns().len(), 10);
+    assert_eq!(
+        rows.iter().map(|row| row[..4].to_vec()).collect::<Vec<_>>(),
+        vec![
+            vec![
+                json!("test-cluster"),
+                Value::Null,
+                json!(".a"),
+                json!("BASE TABLE")
+            ],
+            vec![
+                json!("test-cluster"),
+                Value::Null,
+                json!("b"),
+                json!("BASE TABLE")
+            ],
+        ]
+    );
+}
+
+#[test]
+fn fields_are_numbered_per_index_in_hash_order_with_objects_and_without_multi_fields() {
+    let indices = vec![
+        ("z".to_owned(), mappings(&json!({"n": {"type": "long"}}))),
+        (
+            "a".to_owned(),
+            mappings(&json!({
+                "t": {"type": "text", "fields": {"raw": {"type": "keyword"}}},
+                "o": {"properties": {"x": {"type": "keyword"}}},
+                "ts": {"type": "date"},
+            })),
+        ),
+    ];
+
+    let rows = fields("test-cluster", &indices, None);
+
+    assert_eq!(field_columns().len(), 24);
+    assert_eq!(
+        rows.iter()
+            .map(|row| (
+                row[2].clone(),
+                row[3].clone(),
+                row[5].clone(),
+                row[16].clone()
+            ))
+            .collect::<Vec<_>>(),
+        vec![
+            (json!("a"), json!("t"), json!("text"), json!(1)),
+            (json!("a"), json!("o.x"), json!("keyword"), json!(2)),
+            (json!("a"), json!("o"), json!("object"), json!(3)),
+            (json!("a"), json!("ts"), json!("date"), json!(4)),
+            (json!("z"), json!("n"), json!("long"), json!(1)),
+        ]
+    );
+}
+
+#[test]
+fn a_columns_pattern_renumbers_the_fields_it_keeps() {
+    let indices = vec![(
+        "a".to_owned(),
+        mappings(
+            &json!({"k": {"type": "keyword"}, "o": {"properties": {"x": {"type": "keyword"}}}}),
+        ),
+    )];
+
+    let rows = fields("test-cluster", &indices, Some("o%"));
+
+    assert_eq!(
+        rows.iter()
+            .map(|row| (row[3].clone(), row[16].clone()))
+            .collect::<Vec<_>>(),
+        vec![(json!("o.x"), json!(1)), (json!("o"), json!(2))]
+    );
+}
+
+#[rstest]
+#[case::any("logs-2024", "logs%", true)]
+#[case::star("logs-2024", "logs-*", true)]
+#[case::one("ab", "a_", true)]
+#[case::one_too_few("a", "a_", false)]
+#[case::exact("ab", "abc", false)]
+fn like_reads_percent_underscore_and_star(
+    #[case] text: &str,
+    #[case] pattern: &str,
+    #[case] matched: bool,
+) {
+    assert_eq!(like(text, pattern), matched);
+}

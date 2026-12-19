@@ -1,5 +1,6 @@
-//! A `SELECT` statement of OpenSearch's SQL (ADR 0046): fields or `*` from one index expression, a `WHERE`
-//! condition, `ORDER BY`, `LIMIT` and `OFFSET`.
+//! The statements of OpenSearch's SQL (ADR 0046, ADR 0047): `SELECT` of fields, aggregates or `*` from one index
+//! expression, with `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET`; `SHOW TABLES LIKE` and
+//! `DESCRIBE TABLES LIKE ... [COLUMNS LIKE ...]`.
 //! <https://docs.opensearch.org/3.10/search-plugins/sql/sql/basic/>
 
 use serde_json::{Number, Value};
@@ -9,14 +10,58 @@ use super::{
     lexer::{Token, tokens},
 };
 
+mod catalog;
+mod condition;
+
+/// A statement.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Statement {
+    Select(Box<Select>),
+    /// `SHOW TABLES LIKE <pattern>`, `%` and `_` as in `LIKE`.
+    ShowTables(String),
+    /// `DESCRIBE TABLES LIKE <pattern> [COLUMNS LIKE <pattern>]`.
+    Describe {
+        tables: String,
+        columns: Option<String>,
+    },
+}
+
+impl Statement {
+    /// The index expression the statement reads, with `*` for `%` and `?` for `_` in a pattern.
+    #[must_use]
+    pub fn index(&self) -> String {
+        match self {
+            Self::Select(select) => select.index.clone(),
+            Self::ShowTables(pattern)
+            | Self::Describe {
+                tables: pattern, ..
+            } => pattern.replace('%', "*").replace('_', "?"),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Select {
     pub columns: Columns,
     pub index: String,
     pub filter: Option<Condition>,
+    /// `GROUP BY` fields.
+    pub group: Vec<String>,
+    /// `HAVING`: a condition on the columns of the grouped rows, by name or alias.
+    pub having: Option<Condition>,
     pub order: Vec<Order>,
     pub limit: Option<u64>,
     pub offset: u64,
+}
+
+impl Select {
+    /// Whether the statement answers grouped rows: it has `GROUP BY` or an aggregate.
+    #[must_use]
+    pub fn is_grouped(&self) -> bool {
+        !self.group.is_empty()
+            || matches!(&self.columns, Columns::Named(columns)
+                if columns.iter().any(|column| matches!(column.item, Item::Aggregate(_))))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,12 +73,63 @@ pub enum Columns {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Column {
-    pub field: String,
+    pub item: Item,
     pub alias: Option<String>,
+}
+
+/// What a column shows: a field, or an aggregate of the rows of a group.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Item {
+    Field(String),
+    Aggregate(Aggregate),
+}
+
+impl Item {
+    /// The column's name: the field, or the aggregate as written (`count(*)`).
+    #[must_use]
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Field(field) => field,
+            Self::Aggregate(aggregate) => &aggregate.name,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Aggregate {
+    pub function: Function,
+    /// The field, or `None` for `count(*)`.
+    pub field: Option<String>,
+    pub distinct: bool,
+    /// As written: `count(*)`, `avg(n)`, `count(DISTINCT k)`.
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Function {
+    Count,
+    Sum,
+    Avg,
+    Min,
+    Max,
+}
+
+impl Function {
+    fn named(name: &str) -> Option<Self> {
+        Some(match name.to_ascii_lowercase().as_str() {
+            "count" => Self::Count,
+            "sum" => Self::Sum,
+            "avg" => Self::Avg,
+            "min" => Self::Min,
+            "max" => Self::Max,
+            _ => return None,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Order {
+    /// A field, an aggregate as written, or an alias.
     pub field: String,
     pub ascending: bool,
     /// Whether rows without the field come first: by default first ascending and last descending.
@@ -82,12 +178,12 @@ pub enum Op {
     Ge,
 }
 
-/// Parses one `SELECT` statement.
+/// Parses one statement.
 ///
 /// # Errors
 ///
 /// OpenSearch's errors: a statement that is no query, a token out of place, or an early end.
-pub fn parse(sql: &str) -> Result<Select, SqlError> {
+pub fn parse(sql: &str) -> Result<Statement, SqlError> {
     let read = tokens(sql).map_err(|at| {
         SqlError::parser(&sql.chars().skip(at).take(1).collect::<String>(), at + 1)
     })?;
@@ -95,18 +191,35 @@ pub fn parse(sql: &str) -> Result<Select, SqlError> {
         tokens: read,
         at: 0,
     };
-    if !parser.is_keyword("SELECT") {
+    let statement = if parser.take_keyword("SELECT") {
+        Statement::Select(Box::new(parser.select()?))
+    } else if parser.take_keyword("SHOW") {
+        return parser.catalog(false).map_err(|_| {
+            SqlError::illegal_argument(
+                "Expected syntax example: 'SHOW TABLES LIKE <table pattern>'",
+            )
+        });
+    } else if parser.take_keyword("DESCRIBE") {
+        return parser.catalog(true).map_err(|_| {
+            SqlError::illegal_argument(
+                "Expected syntax example: 'DESCRIBE TABLES LIKE <table pattern> [COLUMNS LIKE <column pattern>]'",
+            )
+        });
+    } else {
         return Err(SqlError::not_a_query(sql));
-    }
-    parser.at += 1;
-    let select = parser.select()?;
-    if parser.peek_symbol(";") {
-        parser.at += 1;
-    }
-    match parser.tokens.get(parser.at) {
-        None => Ok(select),
-        Some(_) => Err(parser.unexpected()),
-    }
+    };
+    parser.end(statement)
+}
+
+/// The aggregate call `text` writes, such as `count(*)`, or `None` when it is no such call.
+#[must_use]
+pub fn aggregate_named(text: &str) -> Option<Aggregate> {
+    let mut parser = Parser {
+        tokens: tokens(text).ok()?,
+        at: 0,
+    };
+    let aggregate = parser.aggregate().ok()??;
+    (parser.at == parser.tokens.len()).then_some(aggregate)
 }
 
 struct Parser {
@@ -115,6 +228,17 @@ struct Parser {
 }
 
 impl Parser {
+    /// `statement`, when only a `;` follows it.
+    fn end(&mut self, statement: Statement) -> Result<Statement, SqlError> {
+        if self.peek_symbol(";") {
+            self.at += 1;
+        }
+        match self.tokens.get(self.at) {
+            None => Ok(statement),
+            Some(_) => Err(self.unexpected()),
+        }
+    }
+
     fn select(&mut self) -> Result<Select, SqlError> {
         let columns = self.columns()?;
         self.keyword("FROM")?;
@@ -124,22 +248,42 @@ impl Parser {
         } else {
             None
         };
-        let mut order = Vec::new();
-        if self.take_keyword("ORDER") {
+        let mut group = Vec::new();
+        if self.take_keyword("GROUP") {
             self.keyword("BY")?;
-            loop {
-                order.push(self.order()?);
-                if !self.take_symbol(",") {
-                    break;
-                }
-            }
+            group = self.list(Self::name)?;
         }
+        let having = if self.take_keyword("HAVING") {
+            Some(self.or()?)
+        } else {
+            None
+        };
+        let order = if self.take_keyword("ORDER") {
+            self.keyword("BY")?;
+            self.list(Self::order)?
+        } else {
+            Vec::new()
+        };
+        let (limit, offset) = self.limits()?;
+        Ok(Select {
+            columns,
+            index,
+            filter,
+            group,
+            having,
+            order,
+            limit,
+            offset,
+        })
+    }
+
+    /// `LIMIT count`, `LIMIT offset, count` (the `MySQL` form) and `OFFSET offset`.
+    fn limits(&mut self) -> Result<(Option<u64>, u64), SqlError> {
         let mut limit = None;
         let mut offset = 0;
         if self.take_keyword("LIMIT") {
             let first = self.count()?;
             if self.take_symbol(",") {
-                // MySQL's `LIMIT offset, count`.
                 offset = first;
                 limit = Some(self.count()?);
             } else {
@@ -149,37 +293,40 @@ impl Parser {
         if self.take_keyword("OFFSET") {
             offset = self.count()?;
         }
-        Ok(Select {
-            columns,
-            index,
-            filter,
-            order,
-            limit,
-            offset,
-        })
+        Ok((limit, offset))
+    }
+
+    /// One or more of what `item` reads, separated by commas.
+    fn list<T>(&mut self, item: fn(&mut Self) -> Result<T, SqlError>) -> Result<Vec<T>, SqlError> {
+        let mut items = vec![item(self)?];
+        while self.take_symbol(",") {
+            items.push(item(self)?);
+        }
+        Ok(items)
     }
 
     fn columns(&mut self) -> Result<Columns, SqlError> {
         if self.take_symbol("*") {
             return Ok(Columns::All);
         }
-        let mut columns = Vec::new();
-        loop {
-            let field = self.name()?;
-            // `AS` is optional before an alias.
-            let named = self.take_keyword("AS")
-                || matches!(self.tokens.get(self.at), Some((Token::Name(word), _)) if !is_reserved(word))
-                || matches!(self.tokens.get(self.at), Some((Token::Quoted(_), _)));
-            let alias = if named { Some(self.name()?) } else { None };
-            columns.push(Column { field, alias });
-            if !self.take_symbol(",") {
-                return Ok(Columns::Named(columns));
-            }
-        }
+        self.list(Self::column).map(Columns::Named)
+    }
+
+    fn column(&mut self) -> Result<Column, SqlError> {
+        let item = match self.aggregate()? {
+            Some(aggregate) => Item::Aggregate(aggregate),
+            None => Item::Field(self.name()?),
+        };
+        // `AS` is optional before an alias.
+        let named = self.take_keyword("AS")
+            || matches!(self.tokens.get(self.at), Some((Token::Name(word), _)) if !is_reserved(word))
+            || matches!(self.tokens.get(self.at), Some((Token::Quoted(_), _)));
+        let alias = if named { Some(self.name()?) } else { None };
+        Ok(Column { item, alias })
     }
 
     fn order(&mut self) -> Result<Order, SqlError> {
-        let field = self.name()?;
+        let field = self.operand()?;
         let ascending = if self.take_keyword("DESC") {
             false
         } else {
@@ -202,105 +349,14 @@ impl Parser {
         })
     }
 
-    fn or(&mut self) -> Result<Condition, SqlError> {
-        let mut left = self.and()?;
-        while self.take_keyword("OR") {
-            left = Condition::Or(Box::new(left), Box::new(self.and()?));
+    /// A `SHOW` or `DESCRIBE` pattern: a name with `%` and `_`, or a string.
+    fn pattern(&mut self) -> Result<String, SqlError> {
+        if let Some((Token::Text(text), _)) = self.tokens.get(self.at) {
+            let text = text.clone();
+            self.at += 1;
+            return Ok(text);
         }
-        Ok(left)
-    }
-
-    fn and(&mut self) -> Result<Condition, SqlError> {
-        let mut left = self.not()?;
-        while self.take_keyword("AND") {
-            left = Condition::And(Box::new(left), Box::new(self.not()?));
-        }
-        Ok(left)
-    }
-
-    fn not(&mut self) -> Result<Condition, SqlError> {
-        if self.take_keyword("NOT") {
-            return Ok(Condition::Not(Box::new(self.not()?)));
-        }
-        if self.take_symbol("(") {
-            let inner = self.or()?;
-            self.symbol(")")?;
-            return Ok(inner);
-        }
-        self.predicate()
-    }
-
-    fn predicate(&mut self) -> Result<Condition, SqlError> {
-        let field = self.name()?;
-        if self.take_keyword("IS") {
-            let negated = self.take_keyword("NOT");
-            self.keyword("NULL")?;
-            return Ok(Condition::Null { field, negated });
-        }
-        let negated = self.take_keyword("NOT");
-        if self.take_keyword("IN") {
-            self.symbol("(")?;
-            let mut values = vec![self.literal()?];
-            while self.take_symbol(",") {
-                values.push(self.literal()?);
-            }
-            self.symbol(")")?;
-            return Ok(Condition::In {
-                field,
-                values,
-                negated,
-            });
-        }
-        if self.take_keyword("BETWEEN") {
-            let low = self.literal()?;
-            self.keyword("AND")?;
-            let high = self.literal()?;
-            return Ok(Condition::Between {
-                field,
-                low,
-                high,
-                negated,
-            });
-        }
-        if self.take_keyword("LIKE") {
-            let Value::String(pattern) = self.literal()? else {
-                return Err(self.unexpected_before());
-            };
-            return Ok(Condition::Like {
-                field,
-                pattern,
-                negated,
-            });
-        }
-        if negated {
-            return Err(self.unexpected());
-        }
-        let op = match self.tokens.get(self.at) {
-            Some((Token::Symbol("="), _)) => Op::Eq,
-            Some((Token::Symbol("!=" | "<>"), _)) => Op::Ne,
-            Some((Token::Symbol("<"), _)) => Op::Lt,
-            Some((Token::Symbol("<="), _)) => Op::Le,
-            Some((Token::Symbol(">"), _)) => Op::Gt,
-            Some((Token::Symbol(">="), _)) => Op::Ge,
-            _ => return Err(self.unexpected()),
-        };
-        self.at += 1;
-        let value = self.literal()?;
-        Ok(Condition::Compare { field, op, value })
-    }
-
-    fn literal(&mut self) -> Result<Value, SqlError> {
-        let value = match self.tokens.get(self.at) {
-            Some((Token::Text(text), _)) => Value::String(text.clone()),
-            Some((Token::Number(text), _)) => number(text).ok_or_else(|| self.unexpected())?,
-            Some((Token::Name(word), _)) if word.eq_ignore_ascii_case("TRUE") => Value::Bool(true),
-            Some((Token::Name(word), _)) if word.eq_ignore_ascii_case("FALSE") => {
-                Value::Bool(false)
-            }
-            _ => return Err(self.unexpected()),
-        };
-        self.at += 1;
-        Ok(value)
+        self.name()
     }
 
     fn count(&mut self) -> Result<u64, SqlError> {
@@ -425,3 +481,12 @@ fn number(text: &str) -> Option<Value> {
 
 #[cfg(test)]
 mod tests;
+
+/// The `SELECT` `sql` is, for tests.
+#[cfg(test)]
+pub(crate) fn select_of(sql: &str) -> Select {
+    match parse(sql) {
+        Ok(Statement::Select(select)) => *select,
+        other => panic!("not a SELECT: {other:?}"),
+    }
+}

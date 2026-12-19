@@ -5,7 +5,7 @@ use serde_json::{Map, Value, json};
 
 use super::{
     SqlError,
-    parser::{Columns, Select},
+    parser::{Columns, Function, Item, Select},
 };
 use crate::{
     date_format, date_render, fields, geo,
@@ -56,15 +56,34 @@ pub fn columns(select: &Select, mappings: &Mappings) -> Result<Vec<Column>, SqlE
         Columns::Named(named) => named
             .iter()
             .map(|column| {
-                let kind = fields::lookup(mappings, &column.field)
-                    .ok_or_else(|| SqlError::unknown_field(&column.field))?;
                 Ok(Column {
-                    name: column.field.clone(),
+                    name: column.item.name().to_owned(),
                     alias: column.alias.clone(),
-                    kind: kind.clone(),
+                    kind: kind_of(&column.item, mappings)?,
                 })
             })
             .collect(),
+    }
+}
+
+/// The type of a column's values: the field's, or the aggregate's (`count` a `long`, `avg` a `double`, the others
+/// the field's).
+fn kind_of(item: &Item, mappings: &Mappings) -> Result<FieldType, SqlError> {
+    let field = |name: &str| {
+        fields::lookup(mappings, name)
+            .cloned()
+            .ok_or_else(|| SqlError::unknown_field(name))
+    };
+    match item {
+        Item::Field(name) => field(name),
+        Item::Aggregate(aggregate) => {
+            let kind = aggregate.field.as_deref().map(field).transpose()?;
+            Ok(match aggregate.function {
+                Function::Count => FieldType::Long,
+                Function::Avg => FieldType::Double,
+                Function::Sum | Function::Min | Function::Max => kind.unwrap_or(FieldType::Long),
+            })
+        }
     }
 }
 
@@ -118,7 +137,7 @@ fn value_at<'a>(source: &'a Value, path: &str) -> Option<&'a Value> {
 }
 
 /// A source value as its column shows it.
-fn cell(kind: &FieldType, value: &Value) -> Value {
+pub fn cell(kind: &FieldType, value: &Value) -> Value {
     if let Value::Array(items) = value
         && !matches!(kind, FieldType::GeoPoint)
     {

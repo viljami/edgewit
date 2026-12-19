@@ -11,7 +11,7 @@ use crate::{
 };
 
 /// An index of four documents: three keyed `a`, `b`, `c`, and one with a key to quote.
-async fn people(prefix: &str) -> String {
+pub(crate) async fn people(prefix: &str) -> String {
     let index = unique_name(prefix);
     let body = json!({"mappings": {"properties": {
         "t": {"type": "text"}, "k": {"type": "keyword"}, "n": {"type": "long"}, "i": {"type": "integer"},
@@ -38,12 +38,12 @@ async fn people(prefix: &str) -> String {
     index
 }
 
-async fn sql(params: &str, statement: &str) -> (StatusCode, Value) {
+pub(crate) async fn sql(params: &str, statement: &str) -> (StatusCode, Value) {
     let body = json!({"query": statement}).to_string();
     call("POST", &format!("/_plugins/_sql{params}"), Some(&body)).await
 }
 
-fn rows(answer: &(StatusCode, Value)) -> Value {
+pub(crate) fn rows(answer: &(StatusCode, Value)) -> Value {
     assert_eq!(answer.0, StatusCode::OK, "{}", answer.1);
     answer.1["datarows"].clone()
 }

@@ -6,6 +6,7 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
+use edgewit_core::sql::parser::Statement;
 use edgewit_security::Subject;
 use serde_json::Value;
 
@@ -46,7 +47,8 @@ pub async fn reindex(
     }
 }
 
-/// `_plugins/_sql`: `indices:data/read/search` on the index the statement reads. A body without a statement that
+/// `_plugins/_sql`: `indices:data/read/search` on the index a `SELECT` reads, `indices:admin/mappings/get` on the
+/// indices `SHOW TABLES` and `DESCRIBE` list. A body without a statement that
 /// parses is passed on: the handler refuses it before reading any index.
 pub async fn sql(
     layer: &Layer,
@@ -56,19 +58,17 @@ pub async fn sql(
     next: Next,
 ) -> Response {
     let body: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
-    let Some(select) = body["query"]
+    let Some(statement) = body["query"]
         .as_str()
         .and_then(|statement| edgewit_core::sql::parser::parse(statement).ok())
     else {
         return run(parts, bytes, next).await;
     };
-    let lacking = missing(
-        layer,
-        subject,
-        "indices:data/read/search",
-        &select.index,
-        false,
-    );
+    let action = match statement {
+        Statement::Select(_) => "indices:data/read/search",
+        Statement::ShowTables(_) | Statement::Describe { .. } => "indices:admin/mappings/get",
+    };
+    let lacking = missing(layer, subject, action, &statement.index(), false);
     if lacking.is_empty() {
         run(parts, bytes, next).await
     } else {

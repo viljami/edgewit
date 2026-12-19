@@ -173,6 +173,31 @@ async fn sql_reads_only_own_documents_without_hidden_fields(
     }
 }
 
+#[rstest]
+#[case::grouped("SELECT owner, count(*) FROM people GROUP BY owner", StatusCode::OK, json!([["kirk", 2]]))]
+#[case::counted("SELECT count(*) FROM people", StatusCode::OK, json!([[2]]))]
+#[case::describe("DESCRIBE TABLES LIKE people", StatusCode::FORBIDDEN, Value::Null)]
+#[tokio::test]
+async fn sql_groups_only_own_documents_and_needs_mappings_to_describe(
+    #[case] statement: &str,
+    #[case] status: StatusCode,
+    #[case] rows: Value,
+) {
+    let (fixture, (name, value)) = people().await;
+
+    let response = fixture
+        .server
+        .post("/_plugins/_sql")
+        .add_header(name, value)
+        .json(&json!({"query": statement}))
+        .await;
+
+    assert_eq!(response.status_code(), status, "{}", response.text());
+    if status == StatusCode::OK {
+        assert_eq!(response.json::<Value>()["datarows"], rows);
+    }
+}
+
 #[tokio::test]
 async fn a_get_finds_only_own_documents_without_hidden_fields() {
     let (fixture, (name, value)) = people().await;
