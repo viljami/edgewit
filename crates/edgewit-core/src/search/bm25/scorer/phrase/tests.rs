@@ -54,6 +54,7 @@ fn both_ways(keep: usize) -> (Hits, Hits, usize) {
             terms,
             boost: 1.0,
             idf: 2.0,
+            doc_freqs: Vec::new(),
             slop: 0,
         };
         ClauseDocs::new(postings, clause, 2.0)

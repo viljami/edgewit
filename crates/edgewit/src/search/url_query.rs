@@ -14,6 +14,11 @@ const OPTIONS: &[(&str, &str)] = &[
     ("lenient", "lenient"),
 ];
 
+/// Whether `param` is `q` or one of the parameters that shape its query.
+pub(super) fn is_query_param(param: &str) -> bool {
+    param == "q" || OPTIONS.iter().any(|(name, _)| *name == param)
+}
+
 /// Returns the body with its query replaced by the `q` parameter's `query_string`, or the body unchanged without `q`.
 pub(super) fn apply(query: &[(String, String)], body: Bytes) -> Result<Bytes, OpenSearchError> {
     let Some(text) = params::last(query, "q") else {

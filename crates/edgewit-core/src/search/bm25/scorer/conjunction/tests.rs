@@ -46,6 +46,7 @@ fn docs(reader: &SegmentReader, field: Field) -> Vec<ClauseDocs> {
                 terms: vec![(term, 0)],
                 boost: 1.0,
                 idf: weight,
+                doc_freqs: Vec::new(),
                 slop: 0,
             };
             ClauseDocs::new(vec![postings], clause, weight)

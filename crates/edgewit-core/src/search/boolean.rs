@@ -394,7 +394,44 @@ impl Weight for SumBoolWeight {
                 "document {doc} does not match"
             )));
         }
-        Ok(Explanation::new("bool", scorer.score()))
+        Ok(self.explanation(reader, doc, scorer.score()))
+    }
+}
+
+impl SumBoolWeight {
+    /// Lucene's `BooleanWeight.explain` for a document that matches with `score`: the scoring clauses that match,
+    /// summed, or with none the required clauses' match; a single clause is its own explanation, as Lucene
+    /// rewrites a `bool` of one clause to it.
+    fn explanation(&self, reader: &SegmentReader, doc: DocId, score: Score) -> Explanation {
+        let explain = |weights: &[Box<dyn Weight>]| -> Vec<Explanation> {
+            weights
+                .iter()
+                .filter_map(|weight| weight.explain(reader, doc).ok())
+                .collect()
+        };
+        let mut scoring = explain(&self.must);
+        scoring.extend(explain(&self.should));
+        let clauses = self.must.len() + self.should.len() + self.filter.len() + self.must_not.len();
+        if clauses == 1 && scoring.len() == 1 && self.boost.to_bits() == 1.0_f32.to_bits() {
+            return scoring.remove(0);
+        }
+        if scoring.is_empty() && clauses == 1 {
+            // A lone `filter`: Lucene shows the clause scoring 0, which [`super::explain`] describes.
+            return Explanation::new("filter", 0.0);
+        }
+        if scoring.is_empty() {
+            let mut matched = Explanation::new("match on required clause, product of:", score);
+            matched.add_const("# clause", 0.0);
+            for clause in explain(&self.filter) {
+                matched.add_detail(clause);
+            }
+            return matched;
+        }
+        let mut sum = Explanation::new("sum of:", score);
+        for clause in scoring {
+            sum.add_detail(clause);
+        }
+        sum
     }
 }
 

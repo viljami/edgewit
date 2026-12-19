@@ -9,7 +9,9 @@ pub mod collect;
 pub mod column;
 pub mod compile;
 pub mod constant_score;
+pub mod describe;
 pub mod dis_max;
+pub mod explain;
 pub mod fetch_fields;
 pub mod full_text;
 pub mod geo_query;
@@ -29,6 +31,7 @@ pub mod sort;
 pub mod source;
 pub mod term_pattern;
 pub mod text;
+pub mod validate;
 
 use std::{
     borrow::Cow,

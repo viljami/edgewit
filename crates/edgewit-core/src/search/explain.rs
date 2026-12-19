@@ -1,0 +1,154 @@
+//! `_explain` (ADR 0045): whether one document matches a query, and how its score is computed, as Lucene's
+//! explanation tree.
+//! <https://docs.opensearch.org/3.10/api-reference/search-apis/explain/>
+
+use num_traits::AsPrimitive;
+use serde_json::{Map, Value, json};
+use tantivy::{
+    DocAddress, DocSet, TERMINATED, Term,
+    query::{EnableScoring, Explanation},
+    schema::IndexRecordOption,
+};
+
+use super::{
+    Filters, compile,
+    describe::{describe, expanded},
+    filtered, now,
+    query::Query,
+    sort::score_value,
+};
+use crate::{catalog::IndexMeta, error::IndexError, mapping::Mappings, shard::Shard};
+
+/// Document `id` of `shard` against `query` (through `meta`'s alias filter): `None` when the document is not
+/// there, else whether it matches and the explanation.
+///
+/// # Errors
+///
+/// When the query does not build on the index, or the shard cannot be read.
+pub fn explain(
+    meta: &IndexMeta,
+    shard: &Shard,
+    query: &Query,
+    filters: &Filters,
+    id: &str,
+) -> Result<Option<(bool, Value)>, IndexError> {
+    let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
+    let query = &*filtered(query, filters, &meta.name);
+    let searcher = shard.searcher();
+    let schema = shard.schema_fields();
+    let ctx = compile::Context {
+        mappings: &meta.mappings,
+        searcher: &searcher,
+        schema,
+        now: now(),
+        index: &meta.name,
+        uuid: &meta.uuid,
+        peers: &[],
+    };
+    let compiled = compile::compile(query, &ctx)?;
+    let Some(address) = find(&searcher, &Term::from_field_text(schema.id, id)).map_err(io)? else {
+        return Ok(None);
+    };
+    let weight = compiled
+        .weight(EnableScoring::enabled_from_searcher(&searcher))
+        .map_err(io)?;
+    let query = &*expanded(query, &ctx);
+    let reader = searcher.segment_reader(address.segment_ord);
+    let doc = address.doc_id;
+    Ok(Some(match weight.explain(reader, doc) {
+        Ok(explanation) => (true, shown(query, &meta.mappings, tree(&explanation))),
+        Err(_) => (
+            false,
+            json!({
+                "value": 0.0,
+                "description": format!("{} doesn't match id {doc}", describe(query, &meta.mappings)),
+                "details": [],
+            }),
+        ),
+    }))
+}
+
+/// A leaf's description as Lucene's query shows it, where Edgewit's own scorer has no details to give: a `bool` of
+/// one `filter` clause is that clause, scoring 0.
+fn shown(query: &Query, mappings: &Mappings, mut tree: Value) -> Value {
+    if tree["details"]
+        .as_array()
+        .is_some_and(|details| !details.is_empty())
+    {
+        return tree;
+    }
+    tree["description"] = match query {
+        Query::Bool(inner)
+            if inner.must.is_empty() && inner.should.is_empty() && inner.must_not.is_empty() =>
+        {
+            match inner.filter.as_slice() {
+                [only] => format!("{}^0.0", describe(only, mappings)).into(),
+                _ => describe(query, mappings).into(),
+            }
+        }
+        _ => describe(query, mappings).into(),
+    };
+    tree
+}
+
+/// The live document holding `term`.
+fn find(searcher: &tantivy::Searcher, term: &Term) -> tantivy::Result<Option<DocAddress>> {
+    for (ord, reader) in searcher.segment_readers().iter().enumerate() {
+        let index = reader.inverted_index(term.field())?;
+        let Some(mut postings) = index.read_postings(term, IndexRecordOption::Basic)? else {
+            continue;
+        };
+        let mut doc = postings.doc();
+        while doc != TERMINATED {
+            if reader
+                .alive_bitset()
+                .is_none_or(|alive| alive.is_alive(doc))
+            {
+                let ord = u32::try_from(ord).unwrap_or(u32::MAX);
+                return Ok(Some(DocAddress::new(ord, doc)));
+            }
+            doc = postings.advance();
+        }
+    }
+    Ok(None)
+}
+
+/// An explanation as `_explain` shows it: `value`, `description` and `details`, document counts as whole numbers.
+#[must_use]
+pub fn tree(explanation: &Explanation) -> Value {
+    let Ok(Value::Object(fields)) = serde_json::to_value(explanation) else {
+        return Value::Null;
+    };
+    node(fields)
+}
+
+fn node(mut fields: Map<String, Value>) -> Value {
+    let description = fields.remove("description").unwrap_or_default();
+    let mut value = fields.remove("value").unwrap_or_default();
+    let counted = description
+        .as_str()
+        .is_some_and(|text| text.starts_with("n, ") || text.starts_with("N, "));
+    if let Some(number) = value.as_f64() {
+        let number: f32 = number.as_();
+        value = if counted {
+            let count: u64 = number.round().as_();
+            json!(count)
+        } else {
+            score_value(number)
+        };
+    }
+    let details: Vec<Value> = match fields.remove("details") {
+        Some(Value::Array(details)) => details
+            .into_iter()
+            .map(|detail| match detail {
+                Value::Object(fields) => node(fields),
+                other => other,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    json!({"value": value, "description": description, "details": details})
+}
+
+#[cfg(test)]
+mod tests;

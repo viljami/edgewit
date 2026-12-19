@@ -75,15 +75,14 @@ order of the later items.
   `community_id`, and `dest.pipeline` in `_reindex`.
 - **The analyze API (3.5.0):** `_analyze` shows the tokens of a text, with the built-in analyzers, a field's analyzer,
   or a tokenizer and filters, as OpenSearch answers it.
+- **Validate query and explain (3.6.0):** `_validate/query` shows whether a query is valid and how Lucene sees it, and
+  `_explain` shows how a document's score is computed, with OpenSearch's BM25 explanation.
 
 ## Next
 
-In this order, one release each:
-
-- **`_validate/query` and `_explain`.**
 - **SQL and PPL** through `_plugins/_sql` and `_plugins/_ppl`.
 
-Alongside them:
+Alongside it:
 
 - **Tail latency under load.** Edgewit's throughput is ahead, but its p99 with many clients is higher than
   OpenSearch's: the slowest searches hold up the rest.
