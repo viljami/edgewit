@@ -20,13 +20,53 @@
 //!   it starts empty.
 //! - A node past the high watermark has its copies moved off, one at a time, to nodes below the low watermark, before
 //!   any move that only evens out counts (ADR 0055).
+//! - A copy goes only to a node that passes the cluster's and its index's allocation filters, and moves off a node
+//!   that no longer does, as a copy on a full disk does (ADR 0057).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{ClusterState, Copies, Move, disk::Level};
 
 /// The disk level of each live data node that has one, by node id.
 type Levels = BTreeMap<String, Level>;
+
+/// The live data nodes each index with filters may have copies on, by index uuid; an index without filters, or
+/// before every member applies them, may have them anywhere.
+type Fits = BTreeMap<String, BTreeSet<String>>;
+
+/// The version that applies allocation filters (ADR 0057).
+const FILTERS_SINCE: (u64, u64) = (3, 18);
+
+/// Whether index `uuid` may have a copy on `node`.
+fn fits(allowed: &Fits, uuid: &String, node: &String) -> bool {
+    allowed.get(uuid).is_none_or(|nodes| nodes.contains(node))
+}
+
+/// The nodes in `load` each index with filters may use.
+fn allowed(state: &ClusterState, load: &BTreeMap<String, usize>) -> Fits {
+    if !state.all_run(FILTERS_SINCE) {
+        return Fits::new();
+    }
+    let cluster = &state.metadata.filters;
+    state
+        .metadata
+        .indices
+        .iter()
+        .filter(|(_, index)| !cluster.is_empty() || !index.filters.is_empty())
+        .map(|(uuid, index)| {
+            let nodes = load
+                .keys()
+                .filter(|node| {
+                    state.members.get(*node).is_some_and(|member| {
+                        cluster.allows(member) && index.filters.allows(member)
+                    })
+                })
+                .cloned()
+                .collect();
+            (uuid.clone(), nodes)
+        })
+        .collect()
+}
 
 /// Brings the allocation in line with the members, the live set and the metadata.
 pub fn allocate(state: &mut ClusterState) {
@@ -81,6 +121,7 @@ pub fn allocate(state: &mut ClusterState) {
         .into_iter()
         .map(|(node, level)| (node.clone(), level))
         .collect();
+    let fit = allowed(state, &load);
     let below = |most: Level| {
         let levels = &levels;
         move |node: &String| levels.get(node).is_none_or(|level| *level < most)
@@ -90,9 +131,13 @@ pub fn allocate(state: &mut ClusterState) {
         let Some(shards) = state.allocation.get_mut(uuid) else {
             continue;
         };
+        let takes = |most: Level| {
+            let (below, fit) = (below(most), &fit);
+            move |node: &String| below(node) && fits(fit, uuid, node)
+        };
         for copies in shards.iter_mut() {
             if copies.primary.is_none()
-                && let Some(node) = least_loaded(&mut load, copies, below(Level::High))
+                && let Some(node) = least_loaded(&mut load, copies, takes(Level::High))
             {
                 copies.primary = Some(node);
                 copies.term += 1;
@@ -112,15 +157,15 @@ pub fn allocate(state: &mut ClusterState) {
                 copies.in_sync.remove(&node);
             }
             while copies.replicas.len() < wanted {
-                let Some(node) = least_loaded(&mut load, copies, below(Level::Low)) else {
+                let Some(node) = least_loaded(&mut load, copies, takes(Level::Low)) else {
                     break;
                 };
                 copies.replicas.push(node);
             }
         }
     }
-    if !evacuate::evacuate(state, &load, &levels) {
-        rebalance(state, &load, &below(Level::Low));
+    if !evacuate::evacuate(state, &load, &levels, &fit) {
+        rebalance(state, &load, &below(Level::Low), &fit);
     }
 }
 
@@ -157,6 +202,7 @@ fn rebalance(
     state: &mut ClusterState,
     load: &BTreeMap<String, usize>,
     takes: &impl Fn(&String) -> bool,
+    allowed: &Fits,
 ) {
     let indices = &state.metadata.indices;
     let settled = state.allocation.iter().all(|(uuid, shards)| {
@@ -203,15 +249,18 @@ fn rebalance(
         .filter(|(_, count)| **count == most)
         .map(|(node, _)| *node)
         .collect();
-    let free =
-        |copies: &Copies| copies.primary.as_ref() != Some(to) && !copies.replicas.contains(to);
+    let free = |uuid: &String, copies: &Copies| {
+        copies.primary.as_ref() != Some(to)
+            && !copies.replicas.contains(to)
+            && fits(allowed, uuid, to)
+    };
     let find = |on: &dyn Fn(&Copies, &String) -> bool| {
         heavy.iter().find_map(|from| {
             let position = state
                 .allocation
-                .values()
-                .flatten()
-                .position(|copies| free(copies) && on(copies, from))?;
+                .iter()
+                .flat_map(|(uuid, shards)| shards.iter().map(move |copies| (uuid, copies)))
+                .position(|(uuid, copies)| free(uuid, copies) && on(copies, from))?;
             Some((position, *from))
         })
     };

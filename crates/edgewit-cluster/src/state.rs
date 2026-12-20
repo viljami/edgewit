@@ -55,6 +55,9 @@ pub struct IndexShards {
     /// that left before it is copied to another node (ADR 0051).
     #[serde(default = "default_delayed_ms")]
     pub delayed_ms: u64,
+    /// The index's allocation filters, `index.routing.allocation.{require,include,exclude}.*` (ADR 0057).
+    #[serde(default, skip_serializing_if = "filter::Filters::is_empty")]
+    pub filters: filter::Filters,
 }
 
 /// OpenSearch's default `delayed_timeout`, one minute.
@@ -71,6 +74,9 @@ pub struct Metadata {
     /// The disk watermarks the cluster settings set (ADR 0054).
     #[serde(default)]
     pub disk: disk::Thresholds,
+    /// The cluster's allocation filters, `cluster.routing.allocation.{require,include,exclude}.*` (ADR 0057).
+    #[serde(default, skip_serializing_if = "filter::Filters::is_empty")]
+    pub filters: filter::Filters,
 }
 
 /// What changes the state. Only the elected cluster manager proposes them.
@@ -396,5 +402,6 @@ impl ClusterState {
 
 pub mod allocation;
 pub mod disk;
+pub mod filter;
 #[cfg(test)]
 mod tests;

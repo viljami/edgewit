@@ -24,6 +24,8 @@ const DEFAULT_DELAYED_TIMEOUT: Duration = Duration::from_secs(60);
 /// The block the disk monitor sets on an index with a copy on a disk past the flood stage watermark (ADR 0056):
 /// documents may be deleted, not written.
 pub const READ_ONLY_ALLOW_DELETE: &str = "index.blocks.read_only_allow_delete";
+/// The prefix of the index's allocation filters (ADR 0057): `<prefix>{require,include,exclude}.<attribute>`.
+pub const ROUTING_ALLOCATION: &str = "index.routing.allocation.";
 /// Amazon OpenSearch Serverless's retention and timestamp settings (ADR 0012).
 const RETENTION: &str = "index.data.retention";
 const TIMESTAMP_FIELD: &str = "index.timestamp_field";
@@ -74,6 +76,10 @@ pub struct IndexSettings {
     /// `index.blocks.read_only_allow_delete`: writes are refused, deletes allowed (ADR 0056).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub read_only_allow_delete: bool,
+    /// `index.routing.allocation.{require,include,exclude}.<attribute>`, by the part after `index.routing.allocation.`
+    /// (ADR 0057).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub routing_allocation: std::collections::BTreeMap<String, String>,
 }
 
 /// OpenSearch's default: one replica, no `refresh_interval` shown.
@@ -92,6 +98,7 @@ impl Default for IndexSettings {
             final_pipeline: None,
             delayed_timeout: None,
             read_only_allow_delete: false,
+            routing_allocation: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -260,6 +267,13 @@ impl IndexSettings {
                 }
                 self.auto_expand_replicas = value.map(str::to_owned);
             }
+            (key, value) if allocation_filter(key).is_some() => {
+                let filter = allocation_filter(key).unwrap_or_default().to_owned();
+                match value {
+                    Some(value) => self.routing_allocation.insert(filter, value.to_owned()),
+                    None => self.routing_allocation.remove(&filter),
+                };
+            }
             _ => return Err(unknown(key)),
         }
         Ok(())
@@ -338,6 +352,13 @@ impl Update {
         }
         Ok(Self(changes))
     }
+}
+
+/// The part of `key` after `index.routing.allocation.` when it names an allocation filter: `<group>.<attribute>`.
+fn allocation_filter(key: &str) -> Option<&str> {
+    let rest = key.strip_prefix(ROUTING_ALLOCATION)?;
+    let (group, attribute) = rest.split_once('.')?;
+    (["require", "include", "exclude"].contains(&group) && !attribute.is_empty()).then_some(rest)
 }
 
 fn unknown(key: &str) -> IndexError {
