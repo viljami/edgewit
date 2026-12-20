@@ -98,12 +98,12 @@ pub fn write_shard(
     records: &[Record],
 ) -> io::Result<()> {
     let path = shard_file(location, snapshot, index, number, blobs::LIST)?;
-    let ids = blobs::write(location, records)?;
+    let list = blobs::write(location, records)?;
     let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "no shard file"));
     };
     std::fs::create_dir_all(dir)?;
-    let bytes = serde_json::to_vec(&ids).map_err(io::Error::other)?;
+    let bytes = serde_json::to_vec(&list).map_err(io::Error::other)?;
     crate::atomic_file::write(dir, &name.to_string_lossy(), &bytes)
 }
 
@@ -129,8 +129,8 @@ pub fn read_shard(
     let list = shard_file(location, snapshot, index, number, blobs::LIST)?;
     match std::fs::read(&list) {
         Ok(bytes) => {
-            let ids: Vec<String> = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
-            return blobs::read(location, &ids);
+            let list: blobs::List = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
+            return blobs::read(location, list.blobs());
         }
         Err(err) if err.kind() == io::ErrorKind::NotFound => {}
         Err(err) => return Err(err),
@@ -140,6 +140,78 @@ pub fn read_shard(
         .lines()
         .map(|line| serde_json::from_str(&line?).map_err(io::Error::other))
         .collect()
+}
+
+/// What a shard of a snapshot holds, as `_snapshot/_status` reports it: what its snapshot added to the repository,
+/// what it holds in all, and how long it took. `None` when the shard was not written.
+///
+/// # Errors
+///
+/// A file cannot be read.
+pub fn shard_stats(
+    location: &Path,
+    snapshot: &str,
+    index: &str,
+    number: u32,
+) -> io::Result<Option<(blobs::Files, blobs::Files, u64)>> {
+    let list = shard_file(location, snapshot, index, number, blobs::LIST)?;
+    match std::fs::read(&list) {
+        Ok(bytes) => {
+            let list: blobs::List = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
+            return Ok(Some(match list {
+                blobs::List::Described {
+                    incremental,
+                    total,
+                    time_in_millis,
+                    ..
+                } => (incremental, total, time_in_millis),
+                blobs::List::Plain(ids) => {
+                    let total = blobs::total(location, &ids)?;
+                    (total, total, 0)
+                }
+            }));
+        }
+        Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+        Err(err) => return Err(err),
+    }
+    match std::fs::metadata(shard_file(location, snapshot, index, number, "json")?) {
+        Ok(metadata) => {
+            let files = blobs::Files {
+                file_count: 1,
+                size_in_bytes: metadata.len(),
+            };
+            Ok(Some((files, files, 0)))
+        }
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(err),
+    }
+}
+
+/// Copies a shard of snapshot `from` into snapshot `to` of the same repository: its list of chunks, which both then
+/// share, or an older snapshot's documents. Nothing when the shard was not written.
+///
+/// # Errors
+///
+/// A file cannot be copied.
+pub fn copy_shard(
+    location: &Path,
+    from: &str,
+    to: &str,
+    index: &str,
+    number: u32,
+) -> io::Result<()> {
+    for extension in [blobs::LIST, "json"] {
+        let source = shard_file(location, from, index, number, extension)?;
+        if source.is_file() {
+            let target = shard_file(location, to, index, number, extension)?;
+            if let Some(dir) = target.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            std::fs::copy(source, target)?;
+            return Ok(());
+        }
+    }
+    Ok(())
 }
 
 /// Whether `snapshot` exists in `location`.

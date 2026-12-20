@@ -256,6 +256,7 @@ impl From<IndexError> for OpenSearchError {
             | ErrorKind::AggregationExecutionException
             | ErrorKind::AggregationInitializationException
             | ErrorKind::RepositoryException
+            | ErrorKind::RepositoryVerificationException
             | ErrorKind::SnapshotRestoreException
             | ErrorKind::SearchException
             | ErrorKind::FailProcessorException

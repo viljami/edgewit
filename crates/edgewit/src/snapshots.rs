@@ -328,22 +328,7 @@ pub async fn get_snapshots(
     let ignore_unavailable = params::boolean(&query, "ignore_unavailable")?.unwrap_or(false);
     let infos = blocking(move || {
         let (_, location) = engine.repositories().get(&repository)?;
-        let all = layout::list(&location, &repository)?;
-        let mut found: Vec<layout::Info> = Vec::new();
-        for pattern in names.split(',') {
-            let pattern = if pattern == "_all" { "*" } else { pattern };
-            let matching: Vec<_> = all
-                .iter()
-                .filter(|info| edgewit_core::catalog::glob_matches(pattern, &info.snapshot))
-                .filter(|info| !found.contains(info))
-                .cloned()
-                .collect();
-            if matching.is_empty() && !pattern.contains('*') && !ignore_unavailable {
-                return Err(layout::missing(&repository, pattern));
-            }
-            found.extend(matching);
-        }
-        Ok(found)
+        find(&location, &repository, &names, ignore_unavailable)
     })
     .await?;
     let snapshots: Vec<Value> = infos.iter().map(describe).collect();
@@ -383,6 +368,36 @@ pub async fn delete_snapshot(
     Ok(render::json(&json!({"acknowledged": true}), pretty))
 }
 
+/// The snapshots of `repository` at `location` that a comma list of names, `*` patterns or `_all` names.
+///
+/// # Errors
+///
+/// `snapshot_missing_exception` for a name that matches none, unless `ignore_unavailable`; the repository cannot be
+/// read.
+pub(crate) fn find(
+    location: &std::path::Path,
+    repository: &str,
+    names: &str,
+    ignore_unavailable: bool,
+) -> Result<Vec<layout::Info>, IndexError> {
+    let all = layout::list(location, repository)?;
+    let mut found: Vec<layout::Info> = Vec::new();
+    for pattern in names.split(',') {
+        let pattern = if pattern == "_all" { "*" } else { pattern };
+        let matching: Vec<_> = all
+            .iter()
+            .filter(|info| edgewit_core::catalog::glob_matches(pattern, &info.snapshot))
+            .filter(|info| !found.contains(info))
+            .cloned()
+            .collect();
+        if matching.is_empty() && !pattern.contains('*') && !ignore_unavailable {
+            return Err(layout::missing(repository, pattern));
+        }
+        found.extend(matching);
+    }
+    Ok(found)
+}
+
 /// The indices a snapshot body's `indices` names (every one when it names none).
 fn selected(engine: &Engine, body: &Value) -> Result<Vec<IndexMeta>, IndexError> {
     let expr = match &body["indices"] {
@@ -410,7 +425,7 @@ fn selected(engine: &Engine, body: &Value) -> Result<Vec<IndexMeta>, IndexError>
 }
 
 /// OpenSearch's rules for a snapshot name.
-fn validate_name(repository: &str, name: &str) -> Result<(), IndexError> {
+pub(crate) fn validate_name(repository: &str, name: &str) -> Result<(), IndexError> {
     let why = if name.is_empty() {
         Some("cannot be empty")
     } else if name.contains(['#', ' ', ',', '\\', '/', '*', '?', '"', '<', '>', '|']) {
@@ -461,7 +476,7 @@ fn describe(info: &layout::Info) -> Value {
     })
 }
 
-fn now() -> u64 {
+pub(crate) fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| {

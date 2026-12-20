@@ -53,6 +53,8 @@ pub enum ErrorKind {
     UnavailableShardsException,
     /// A snapshot repository that cannot be registered or used (500).
     RepositoryException,
+    /// A snapshot repository that a node cannot write to and read back (500).
+    RepositoryVerificationException,
     /// A snapshot repository that is not registered (404).
     RepositoryMissingException,
     /// A snapshot that does not exist (404).
@@ -119,6 +121,7 @@ impl ErrorKind {
             Self::IndexManagementException => "index_management_exception",
             Self::UnavailableShardsException => "unavailable_shards_exception",
             Self::RepositoryException => "repository_exception",
+            Self::RepositoryVerificationException => "repository_verification_exception",
             Self::RepositoryMissingException => "repository_missing_exception",
             Self::SnapshotMissingException => "snapshot_missing_exception",
             Self::InvalidSnapshotNameException => "invalid_snapshot_name_exception",

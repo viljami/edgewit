@@ -44,6 +44,7 @@ pub mod refresh;
 pub mod reindex;
 pub mod render;
 pub mod repository_cleanup;
+pub mod repository_verify;
 pub mod reroute;
 pub mod resolve;
 pub mod restore;
@@ -56,6 +57,8 @@ pub mod security;
 mod serve;
 pub mod settings;
 pub mod shutdown;
+pub mod snapshot_clone;
+pub mod snapshot_status;
 pub mod snapshots;
 pub mod sql;
 pub mod state;
@@ -335,6 +338,20 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(documented(
             &[Method::POST],
             routes!(repository_cleanup::cleanup),
+        ))
+        .routes(documented(
+            &[Method::POST],
+            routes!(repository_verify::verify),
+        ))
+        .routes(documented(&[Method::PUT], routes!(snapshot_clone::clone)))
+        .routes(documented(&[Method::GET], routes!(snapshot_status::status)))
+        .routes(documented(
+            &[Method::GET],
+            routes!(snapshot_status::running_in),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(snapshot_status::running),
         ))
 }
 

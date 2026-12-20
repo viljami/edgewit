@@ -311,10 +311,15 @@ fn templates(method: &str, kind: &str) -> Access {
 
 fn snapshots(method: &str, rest: &[&str]) -> Access {
     let action = match (rest, method) {
+        (["_status"] | [_, "_status"] | [_, _, "_status"], "GET") => {
+            "cluster:admin/snapshot/status"
+        }
         ([] | [_], "GET" | "HEAD") => "cluster:admin/repository/get",
         ([_], "DELETE") => "cluster:admin/repository/delete",
         ([_], _) => "cluster:admin/repository/put",
         ([_, "_cleanup"], "POST") => "cluster:admin/repository/_cleanup",
+        ([_, "_verify"], "POST") => "cluster:admin/repository/verify",
+        ([_, _, "_clone", _], "PUT") => "cluster:admin/snapshot/clone",
         ([_, _], "GET" | "HEAD") => "cluster:admin/snapshot/get",
         ([_, _], "DELETE") => "cluster:admin/snapshot/delete",
         ([_, _], _) => "cluster:admin/snapshot/create",
