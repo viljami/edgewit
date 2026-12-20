@@ -131,6 +131,11 @@ pub async fn checkpoint(
     if let Err(response) = check(&context.cluster, &message).await {
         return response;
     }
+    let local = &context.cluster.local.id;
+    context
+        .cluster
+        .recoveries
+        .start(&message.uuid, message.shard, &message.primary, local, true);
     match context.engine.checkpoint(&message.uuid, message.shard) {
         Ok((term, next_seq_no)) => Json(Checkpoint { term, next_seq_no }).into_response(),
         Err(err) => (StatusCode::NOT_FOUND, err.reason).into_response(),
@@ -145,6 +150,8 @@ pub async fn catch_up(
     if let Err(response) = check(&context.cluster, &message).await {
         return response;
     }
+    let (uuid, shard) = (message.uuid.clone(), message.shard);
+    let (ops, bytes) = super::received(&message.records);
     let engine = Arc::clone(&context.engine);
     let applied = tokio::task::spawn_blocking(move || {
         engine.catch_up_replica(
@@ -156,7 +163,10 @@ pub async fn catch_up(
     })
     .await;
     match applied {
-        Ok(Ok(())) => Json(()).into_response(),
+        Ok(Ok(())) => {
+            context.cluster.recoveries.add(&uuid, shard, ops, bytes);
+            Json(()).into_response()
+        }
         Ok(Err(err)) => (StatusCode::SERVICE_UNAVAILABLE, err.reason).into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }

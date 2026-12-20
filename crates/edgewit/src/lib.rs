@@ -37,6 +37,7 @@ pub mod plugins;
 pub mod ppl;
 pub mod preference;
 mod ql;
+pub mod recovery;
 pub mod refresh;
 pub mod reindex;
 pub mod render;
@@ -198,6 +199,8 @@ fn documented_routes() -> OpenApiRouter<AppState> {
         ))
         .routes(documented(&[Method::GET], routes!(health::health)))
         .routes(documented(&[Method::GET], routes!(health::health_of)))
+        .routes(documented(&[Method::GET], routes!(recovery::all)))
+        .routes(documented(&[Method::GET], routes!(recovery::some)))
         .routes(documented(
             &[Method::GET, Method::HEAD, Method::PUT, Method::DELETE],
             routes!(

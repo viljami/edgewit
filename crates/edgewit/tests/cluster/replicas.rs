@@ -222,10 +222,32 @@ async fn replicas_wait_for_a_node_that_left_and_it_gets_them_back() {
             .await["count"],
         10
     );
-    // Until `_recovery` reports how a copy was recovered, the primaries' logs tell a catch-up from a whole copy. The
-    // replicas the node held are caught up; a primary it held handed over, so its copy is of an older term and is
+    // The replicas the node held are caught up; a primary it held handed over, so its copy is of an older term and is
     // copied whole.
     assert_eq!(catch_ups(&cluster) - caught_up_before, held_replicas);
+    assert_eq!(
+        recovered_from_peers(&cluster, coordinator, &lost_name).await,
+        held
+    );
+}
+
+/// How many copies of `logs` on node `name` `_recovery` reports recovered, from a peer on another node.
+async fn recovered_from_peers(cluster: &Cluster, at: usize, name: &str) -> usize {
+    let recovery = cluster.get(at, "/logs/_recovery").await;
+    let shards = recovery["logs"]["shards"].as_array().unwrap();
+    let on_node: Vec<_> = shards
+        .iter()
+        .filter(|copy| copy["target"]["name"] == name)
+        .collect();
+    for copy in &on_node {
+        assert_eq!(copy["type"], "PEER", "{recovery}");
+        assert_eq!(copy["stage"], "DONE", "{recovery}");
+        assert_eq!(copy["primary"], false, "{recovery}");
+        assert_ne!(copy["source"]["name"], name, "{recovery}");
+    }
+    let active = cluster.get(at, "/logs/_recovery?active_only=true").await;
+    assert_eq!(active, json!({}), "nothing is recovering any more");
+    on_node.len()
 }
 
 /// The copies of `logs` the cluster state shows unassigned and delayed because their node left.

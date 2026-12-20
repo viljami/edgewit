@@ -33,7 +33,7 @@ const RECOVER_TIMEOUT: Duration = Duration::from_secs(600);
 pub const PART_BYTES: usize = 8 * 1024 * 1024;
 
 /// What one record adds to a part: its document, id and a margin for the JSON around them.
-fn record_bytes(record: &Record) -> usize {
+pub(super) fn record_bytes(record: &Record) -> usize {
     record.source.as_ref().map_or(0, String::len) + record.id.len() + 64
 }
 
@@ -56,6 +56,7 @@ pub fn parts(records: &[Record], limit: usize) -> Vec<&[Record]> {
 }
 
 pub mod catch_up;
+pub mod log;
 
 /// Brings the replica on `node` of this node's primary of shard `shard` of `uuid` up to date and reports it in sync,
 /// while no write reaches the shard: with the operations it missed when this primary still holds them all, else with
@@ -171,6 +172,13 @@ async fn take_part(context: &Context, message: Records, first: bool) -> Response
     if let Err(response) = check(&context.cluster, &message).await {
         return response;
     }
+    let recoveries = &context.cluster.recoveries;
+    if first {
+        let local = &context.cluster.local.id;
+        recoveries.start(&message.uuid, message.shard, &message.primary, local, false);
+    }
+    let (uuid, shard) = (message.uuid.clone(), message.shard);
+    let received = received(&message.records);
     let engine = Arc::clone(&context.engine);
     let next = message.next_seq_no.unwrap_or_default();
     let restored = tokio::task::spawn_blocking(move || {
@@ -194,10 +202,19 @@ async fn take_part(context: &Context, message: Records, first: bool) -> Response
     })
     .await;
     match restored {
-        Ok(Ok(())) => Json(next).into_response(),
+        Ok(Ok(())) => {
+            recoveries.add(&uuid, shard, received.0, received.1);
+            Json(next).into_response()
+        }
         Ok(Err(err)) => (StatusCode::SERVICE_UNAVAILABLE, err.reason).into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
+}
+
+/// How many operations `records` hold, and their bytes.
+pub(super) fn received(records: &[Record]) -> (u64, u64) {
+    let bytes: usize = records.iter().map(record_bytes).sum();
+    (records.len() as u64, bytes as u64)
 }
 
 #[cfg(test)]

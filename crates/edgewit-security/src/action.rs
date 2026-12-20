@@ -133,6 +133,7 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
         ("_forcemerge", []) => index("indices:admin/forcemerge", target),
         ("_cache", ["clear"]) => index("indices:admin/cache/clear", target),
         ("_stats", [] | [_]) => index("indices:monitor/stats", target),
+        ("_recovery", []) => index("indices:monitor/recovery", target),
         ("_mapping", []) if method == "GET" => index("indices:admin/mappings/get", target),
         ("_mapping", []) => index("indices:admin/mapping/put", target),
         ("_settings", [] | [_]) if method == "GET" => index("indices:monitor/settings/get", target),
@@ -222,6 +223,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_forcemerge"] => index("indices:admin/forcemerge", "*"),
         ["_cache", "clear"] => index("indices:admin/cache/clear", "*"),
         ["_stats", ..] => index("indices:monitor/stats", "*"),
+        ["_recovery"] => index("indices:monitor/recovery", "*"),
         ["_bulk"] => body(
             &["indices:data/write/bulk"],
             Body::Bulk {
