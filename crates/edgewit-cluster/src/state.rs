@@ -110,6 +110,8 @@ pub enum Command {
     Remove(String),
     /// The nodes kept out of the voting configuration, by node id (OpenSearch's voting configuration exclusions).
     Exclude(BTreeSet<String>),
+    /// `_cluster/reroute` commands (ADR 0060), run in order; one that may no longer run is skipped.
+    Reroute(Vec<reroute::Reroute>),
 }
 
 /// One copy of a shard, as [`Command::InSync`] and [`Command::Stale`] name it.
@@ -141,6 +143,7 @@ impl std::fmt::Display for Command {
             Self::Disk(disks) => write!(f, "disk usage of {} nodes", disks.len()),
             Self::Remove(node) => write!(f, "remove {node}"),
             Self::Exclude(nodes) => write!(f, "exclude {} from voting", nodes.len()),
+            Self::Reroute(commands) => write!(f, "reroute, {} commands", commands.len()),
         }
     }
 }
@@ -244,6 +247,11 @@ impl ClusterState {
             }
             Command::Exclude(nodes) => self.voting_exclusions.clone_from(nodes),
             Command::Disk(disks) => self.disk.clone_from(disks),
+            Command::Reroute(commands) => {
+                if let Ok((allocation, _)) = reroute::run(self, commands, true) {
+                    self.allocation = allocation;
+                }
+            }
         }
         self.version = version;
         allocation::allocate(self);
@@ -408,5 +416,6 @@ pub mod awareness;
 pub mod disk;
 pub mod explain;
 pub mod filter;
+pub mod reroute;
 #[cfg(test)]
 mod tests;

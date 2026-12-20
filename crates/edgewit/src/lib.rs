@@ -42,6 +42,7 @@ pub mod recovery;
 pub mod refresh;
 pub mod reindex;
 pub mod render;
+pub mod reroute;
 pub mod resolve;
 pub mod restore;
 pub mod rollover;
@@ -338,6 +339,7 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
             &[Method::GET, Method::POST],
             routes!(explain::explain, explain::explain_post),
         ))
+        .routes(documented(&[Method::POST], routes!(reroute::reroute)))
         .routes(documented(
             &[Method::GET, Method::PUT],
             routes!(cluster_settings::get, cluster_settings::put),

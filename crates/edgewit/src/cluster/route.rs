@@ -73,6 +73,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
     let write = matches!(*method, Method::PUT | Method::POST | Method::DELETE);
     match segments.as_slice() {
         ["_cluster", "settings"] if method == Method::PUT => Kind::Metadata,
+        ["_cluster", "reroute"] if method == Method::POST => Kind::Metadata,
         ["_cluster", "voting_config_exclusions"] | ["_snapshot", _] if write => Kind::Metadata,
         ["_ingest", "pipeline", _] if matches!(*method, Method::PUT | Method::DELETE) => {
             Kind::Metadata

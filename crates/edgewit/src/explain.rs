@@ -206,7 +206,7 @@ fn parse(body: &[u8]) -> Result<Request, IndexError> {
 }
 
 /// The state of a node outside a cluster: it alone, holding every primary of its open indices.
-async fn alone(engine: &Arc<Engine>, node: &Node) -> Result<ClusterState, Response> {
+pub(crate) async fn alone(engine: &Arc<Engine>, node: &Node) -> Result<ClusterState, Response> {
     let engine = Arc::clone(engine);
     let indices = blocking(move || {
         Ok(engine
