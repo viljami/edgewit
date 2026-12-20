@@ -55,6 +55,7 @@ fn values_are_kept_as_text_and_null_removes() {
 #[case::not_a_number(json!({"persistent": {"search.max_buckets": "many"}}), "persistent", "Failed to parse value [many] for setting [search.max_buckets]")]
 #[case::not_an_option(json!({"persistent": {"cluster.routing.allocation.enable": "some"}}), "persistent", "Illegal allocation.enable value [SOME]")]
 #[case::not_a_rebalance_option(json!({"persistent": {"cluster.routing.rebalance.enable": "x"}}), "persistent", "Illegal rebalance.enable value [X]")]
+#[case::not_a_watermark(json!({"persistent": {"cluster.routing.allocation.disk.watermark.low": "lots"}}), "persistent", "failed to parse setting [cluster.routing.allocation.disk.watermark.low] with value [lots] as a size in bytes: unit is missing or unrecognized")]
 #[case::not_a_time(json!({"persistent": {"search.default_search_timeout": "zz"}}), "persistent", "failed to parse setting [search.default_search_timeout] with value [zz] as a time value: unit is missing or unrecognized")]
 fn refused(#[case] body: Value, #[case] section: &str, #[case] reason: &str) {
     let err = changes(&body, section).unwrap_err().body();
@@ -74,4 +75,21 @@ fn persistent_settings_survive_a_reload() {
         Value::Object(reloaded.values().persistent),
         json!({"search.max_buckets": "7"})
     );
+}
+
+#[rstest]
+#[case::defaults(json!({}), None)]
+#[case::low_over_the_default_high(json!({"cluster.routing.allocation.disk.watermark.low": "92%"}), Some("low disk watermark [92%] more than high disk watermark [90%]"))]
+#[case::bytes_beside_default_shares(json!({"cluster.routing.allocation.disk.watermark.low": "10gb"}), Some("unable to consistently parse [cluster.routing.allocation.disk.watermark.low=10gb], [cluster.routing.allocation.disk.watermark.high=90%], and [cluster.routing.allocation.disk.watermark.flood_stage=95%] as percentage or bytes"))]
+#[case::all_bytes(json!({"cluster.routing.allocation.disk.watermark.low": "10gb", "cluster.routing.allocation.disk.watermark.high": "5gb", "cluster.routing.allocation.disk.watermark.flood_stage": "1gb"}), None)]
+fn watermarks_are_checked_together(#[case] persistent: Value, #[case] reason: Option<&str>) {
+    let values = Values {
+        persistent: flat(&persistent),
+        transient: Map::new(),
+    };
+    let refused = values.check_watermarks().err().map(OpenSearchError::body);
+    let text = refused
+        .as_ref()
+        .map(|body| body["error"]["reason"].as_str().unwrap());
+    assert_eq!(text, reason);
 }

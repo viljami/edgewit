@@ -28,6 +28,7 @@ fn cluster(data: &[&str], shards: u32, replicas: u32) -> ClusterState {
     apply(Command::Join(member("coordinator", &[])));
     apply(Command::Metadata(Metadata {
         files: BTreeMap::new(),
+        disk: edgewit_cluster::state::disk::Thresholds::default(),
         indices: BTreeMap::from([(
             "uuid".to_owned(),
             IndexShards {
