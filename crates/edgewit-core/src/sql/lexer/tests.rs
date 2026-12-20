@@ -1,6 +1,6 @@
 use rstest::rstest;
 
-use super::{Token, tokens};
+use super::{MAX_NESTING, Token, tokens, too_deep};
 
 fn name(text: &str) -> Token {
     Token::Name(text.to_owned())
@@ -30,4 +30,23 @@ fn tokens_are_read(#[case] sql: &str, #[case] expected: Vec<Token>) {
 #[case::unknown("SELECT #", 7)]
 fn bad_characters_are_placed(#[case] sql: &str, #[case] at: usize) {
     assert_eq!(tokens(sql), Err(at));
+}
+
+/// `count` copies of `part`, joined by `join`.
+fn repeated(part: &str, join: &str, count: usize) -> String {
+    vec![part; count].join(join)
+}
+
+#[rstest]
+#[case::parentheses(format!("{}1{}", "(".repeat(MAX_NESTING), ")".repeat(MAX_NESTING)), false)]
+#[case::one_parenthesis_more(format!("{}1{}", "(".repeat(MAX_NESTING + 1), ")".repeat(MAX_NESTING + 1)), true)]
+#[case::ors(format!("a = 1 OR {}", repeated("a = 1", " or ", MAX_NESTING / 2)), true)]
+#[case::ands_and_nots(repeated("NOT b", " AnD ", MAX_NESTING / 2 + 1), true)]
+#[case::xors(format!("a{}", " xor a".repeat(MAX_NESTING + 1)), true)]
+#[case::plus(format!("1{}", " + 1".repeat(MAX_NESTING + 1)), true)]
+#[case::commas_and_closes(format!("f({})", repeated("1", ",", MAX_NESTING + 1)) + &")".repeat(MAX_NESTING), false)]
+#[case::other_names(repeated("ORDER", " ", MAX_NESTING + 1), false)]
+fn nesting_counts_operators_and_open_parentheses(#[case] sql: String, #[case] deep: bool) {
+    let read = tokens(&sql).expect("the statement lexes");
+    assert_eq!(too_deep(&read), deep);
 }
