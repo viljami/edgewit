@@ -1,0 +1,128 @@
+---
+source: crates/edgewit-e2e/tests/compat/aggregations.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "card": {
+          "value": 3
+        },
+        "ip": {
+          "value": 2
+        },
+        "n": {
+          "value": 4
+        },
+        "tags": {
+          "value": 3
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 3
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"card\":{\"cardinality\":{\"field\":\"tags\"}},\"ip\":{\"value_count\":{\"field\":\"ip\"}},\"n\":{\"value_count\":{\"field\":\"n\"}},\"tags\":{\"value_count\":{\"field\":\"tags\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 2,
+              "key": "c"
+            },
+            {
+              "doc_count": 1,
+              "key": "a"
+            },
+            {
+              "doc_count": 1,
+              "key": "b"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 3
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"tags\",\"missing\":\"c\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": "10.0.0.1"
+            },
+            {
+              "doc_count": 1,
+              "key": "10.0.0.2"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 3
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"ip\"}}},\"size\":0}",
+    "status": 200
+  }
+]
