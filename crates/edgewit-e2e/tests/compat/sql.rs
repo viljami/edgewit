@@ -218,3 +218,26 @@ async fn bad_statements_are_refused_as_opensearch_refuses_them() {
                          "type": "IllegalArgumentException"}, "status": 400})
     );
 }
+
+/// A `WHERE` of a hundred `OR`s, or of `AND`s, still runs: a long chain of conditions is no deeper a query.
+#[tokio::test]
+async fn long_chains_of_conditions_pick_the_rows() {
+    let index = people("sql-chains").await;
+    let ors = (0..100)
+        .map(|n| format!("n = {n}"))
+        .collect::<Vec<_>>()
+        .join(" OR ");
+    let ands = vec!["n > -10"; 100].join(" AND ");
+    let picked_by_or =
+        rows(&sql("", &format!("SELECT k FROM {index} WHERE {ors} ORDER BY k")).await);
+    let picked_by_and = rows(
+        &sql(
+            "",
+            &format!("SELECT k FROM {index} WHERE {ands} ORDER BY k"),
+        )
+        .await,
+    );
+    delete_index_quietly(&index).await;
+    assert_eq!(picked_by_or, json!([["a"], ["b"]]));
+    assert_eq!(picked_by_and, json!([["a"], ["b"], ["x,y \"q\""]]));
+}
