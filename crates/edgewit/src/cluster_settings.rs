@@ -326,7 +326,7 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
                 .iter()
                 .find(|(known, ..)| *known == name)
                 .map(|(_, kind, _)| *kind)
-                .or_else(|| is_filter(&name).then_some(Kind::Text));
+                .or_else(|| is_allocation(&name).then_some(Kind::Text));
             let Some(kind) = kind else {
                 return Err(OpenSearchError::from(IndexError::of(
                     ErrorKind::SettingsException,
@@ -349,13 +349,16 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
 /// The prefix of the cluster's allocation filters (ADR 0057): `<prefix>{require,include,exclude}.<attribute>`.
 pub const FILTERS: &str = "cluster.routing.allocation.";
 
-/// Whether `name` is a cluster allocation filter, such as `cluster.routing.allocation.exclude._name`.
-fn is_filter(name: &str) -> bool {
-    name.strip_prefix(FILTERS)
-        .and_then(|rest| rest.split_once('.'))
-        .is_some_and(|(group, attribute)| {
-            edgewit_cluster::state::filter::GROUPS.contains(&group) && !attribute.is_empty()
-        })
+/// Whether `name` is a cluster allocation filter, such as `cluster.routing.allocation.exclude._name`, or an
+/// awareness setting (ADR 0058).
+fn is_allocation(name: &str) -> bool {
+    edgewit_cluster::state::awareness::is_setting(name)
+        || name
+            .strip_prefix(FILTERS)
+            .and_then(|rest| rest.split_once('.'))
+            .is_some_and(|(group, attribute)| {
+                edgewit_cluster::state::filter::GROUPS.contains(&group) && !attribute.is_empty()
+            })
 }
 
 /// The default of a known setting.

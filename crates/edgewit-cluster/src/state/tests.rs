@@ -31,6 +31,7 @@ fn metadata(indices: &[(&str, u32)]) -> Command {
         files: BTreeMap::new(),
         disk: crate::state::disk::Thresholds::default(),
         filters: crate::state::filter::Filters::default(),
+        awareness: crate::state::awareness::Awareness::default(),
         indices: indices
             .iter()
             .map(|(uuid, shards)| ((*uuid).to_owned(), index(uuid, *shards)))

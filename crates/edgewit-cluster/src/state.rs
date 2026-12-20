@@ -77,6 +77,9 @@ pub struct Metadata {
     /// The cluster's allocation filters, `cluster.routing.allocation.{require,include,exclude}.*` (ADR 0057).
     #[serde(default, skip_serializing_if = "filter::Filters::is_empty")]
     pub filters: filter::Filters,
+    /// The cluster's allocation awareness, `cluster.routing.allocation.awareness.*` (ADR 0058).
+    #[serde(default, skip_serializing_if = "awareness::Awareness::is_empty")]
+    pub awareness: awareness::Awareness,
 }
 
 /// What changes the state. Only the elected cluster manager proposes them.
@@ -401,6 +404,7 @@ impl ClusterState {
 }
 
 pub mod allocation;
+pub mod awareness;
 pub mod disk;
 pub mod filter;
 #[cfg(test)]
