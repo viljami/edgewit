@@ -66,6 +66,8 @@ pub enum Kind {
     Snapshot,
     /// Runs on every node it selects.
     NodesStats,
+    /// `_snapshot/{repository}/_verify`: every live node checks the shared repository.
+    Verify,
 }
 
 /// What `method path` is.
@@ -101,8 +103,9 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         ]
         | [_, "_stats" | "_cache", _] => Kind::Broadcast,
         ["_reindex"] if method == Method::POST => Kind::Reindex,
-        // The repository's directory is the same on every node: any node cleans it up.
-        ["_snapshot", _, "_cleanup"] => Kind::Local,
+        // The repository's directory is the same on every node: any node cleans it up or clones a snapshot.
+        ["_snapshot", _, "_cleanup"] | ["_snapshot", _, _, "_clone", _] => Kind::Local,
+        ["_snapshot", _, "_verify"] if method == Method::POST => Kind::Verify,
         ["_snapshot", _, _] if matches!(*method, Method::PUT | Method::POST) => Kind::Snapshot,
         ["_nodes", "stats", ..] | ["_nodes", _, "stats", ..] => Kind::NodesStats,
         ["_mget"] | [_, "_mget"] => Kind::Mget,
@@ -159,6 +162,7 @@ async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
         Kind::Reindex => super::copy::reindex(context, request).await,
         Kind::Snapshot => super::copy::snapshot(context, request).await,
         Kind::NodesStats => super::stats::nodes(context, request).await,
+        Kind::Verify => super::verify::run(context, request).await,
     }
 }
 

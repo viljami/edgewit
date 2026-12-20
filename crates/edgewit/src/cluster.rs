@@ -22,6 +22,7 @@ pub mod stats;
 pub mod sync;
 pub mod tasks;
 pub mod transport;
+pub mod verify;
 
 use std::{
     io,

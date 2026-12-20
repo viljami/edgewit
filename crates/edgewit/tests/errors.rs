@@ -71,6 +71,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
             IndexError::parsing("unknown query [nope]", AT).on_shard("logs")
         }
         ErrorKind::RepositoryException
+        | ErrorKind::RepositoryVerificationException
         | ErrorKind::RepositoryMissingException
         | ErrorKind::SnapshotMissingException
         | ErrorKind::InvalidSnapshotNameException
@@ -134,6 +135,10 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::index_management(ErrorKind::IndexManagementException, StatusCode::BAD_REQUEST)]
 #[case::illegal_state(ErrorKind::IllegalStateException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::repository(ErrorKind::RepositoryException, StatusCode::INTERNAL_SERVER_ERROR)]
+#[case::repository_verification(
+    ErrorKind::RepositoryVerificationException,
+    StatusCode::INTERNAL_SERVER_ERROR
+)]
 #[case::missing_repository(ErrorKind::RepositoryMissingException, StatusCode::NOT_FOUND)]
 #[case::missing_snapshot(ErrorKind::SnapshotMissingException, StatusCode::NOT_FOUND)]
 #[case::invalid_snapshot_name(ErrorKind::InvalidSnapshotNameException, StatusCode::BAD_REQUEST)]

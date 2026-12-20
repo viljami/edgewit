@@ -44,6 +44,32 @@ async fn a_snapshot_of_every_primary_restores_on_any_node() {
     .await;
     assert_eq!(taken["snapshot"]["state"], "SUCCESS", "{taken}");
     assert_eq!(taken["snapshot"]["shards"]["successful"], 3, "{taken}");
+    // Every node checks the shared repository; the status counts the shards each data node wrote.
+    let verified = ok(
+        &cluster,
+        2,
+        Method::POST,
+        "/_snapshot/backups/_verify",
+        None,
+    )
+    .await;
+    assert_eq!(
+        verified["nodes"].as_object().map(serde_json::Map::len),
+        Some(4),
+        "{verified}"
+    );
+    let status = ok(
+        &cluster,
+        1,
+        Method::GET,
+        "/_snapshot/backups/first/_status",
+        None,
+    )
+    .await;
+    assert_eq!(
+        status["snapshots"][0]["shards_stats"]["done"], 3,
+        "{status}"
+    );
     let listed = ok(&cluster, 2, Method::GET, "/_snapshot/backups/first", None).await;
     assert_eq!(
         listed["snapshots"][0]["indices"],

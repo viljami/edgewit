@@ -1,6 +1,6 @@
 use std::{path::Path, time::Duration};
 
-use super::{DIR, Freed, collect_garbage, read, write};
+use super::{DIR, Files, Freed, List, collect_garbage, read, write};
 use crate::{
     snapshot::layout,
     wal::{Op, Record},
@@ -30,22 +30,37 @@ fn blob_count(location: &Path) -> usize {
 fn chunks_read_back_as_the_records_written() {
     let location = tempfile::tempdir().unwrap();
     let written = records(0..5000);
-    let ids = write(location.path(), &written).unwrap();
+    let list = write(location.path(), &written).unwrap();
+    let ids = list.blobs();
     assert!(ids.len() > 1, "five thousand documents span several chunks");
-    assert_eq!(read(location.path(), &ids).unwrap(), written);
+    assert_eq!(read(location.path(), ids).unwrap(), written);
+    let List::Described {
+        incremental, total, ..
+    } = list
+    else {
+        panic!("{list:?}");
+    };
+    assert_eq!(incremental, total, "every chunk is new");
+    assert_eq!(total, super::total(location.path(), ids).unwrap());
 }
 
 #[test]
 fn a_second_snapshot_after_a_small_change_writes_only_the_changed_chunks() {
     let location = tempfile::tempdir().unwrap();
     let first = write(location.path(), &records(0..20_000)).unwrap();
+    let first = first.blobs();
     let before = blob_count(location.path());
     // One document deleted in the middle, one added at the end.
     let mut changed = records(0..20_000);
     changed.remove(10_000);
     changed.push(record(20_000));
     let second = write(location.path(), &changed).unwrap();
+    let List::Described { incremental, .. } = &second else {
+        panic!("{second:?}");
+    };
     let new = blob_count(location.path()) - before;
+    assert_eq!(incremental.file_count, u64::try_from(new).unwrap());
+    let second = second.blobs();
     assert!(new <= 3, "{new} new chunks of {}", second.len());
     let shared = second.iter().filter(|id| first.contains(id)).count();
     assert!(
@@ -53,7 +68,7 @@ fn a_second_snapshot_after_a_small_change_writes_only_the_changed_chunks() {
         "{shared} of {} shared",
         second.len()
     );
-    assert_eq!(read(location.path(), &second).unwrap(), changed);
+    assert_eq!(read(location.path(), second).unwrap(), changed);
 }
 
 #[test]
@@ -96,6 +111,13 @@ fn an_older_snapshot_s_shard_file_is_still_read() {
         layout::read_shard(location.path(), "old", "logs", 0).unwrap(),
         records(0..3)
     );
+}
+
+#[test]
+fn a_plain_list_of_3_24_0_still_parses() {
+    let list: List = serde_json::from_str(r#"["ab", "cd"]"#).unwrap();
+    assert_eq!(list.blobs(), ["ab", "cd"]);
+    assert_eq!(Files::default().file_count, 0);
 }
 
 #[test]

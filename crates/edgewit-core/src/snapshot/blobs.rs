@@ -14,6 +14,7 @@ use std::{
 
 use std::fmt::Write as _;
 
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::wal::Record;
@@ -34,6 +35,44 @@ const MAX_CHUNK: usize = 8 << 20;
 /// may list it once its shard is done.
 pub const GRACE: Duration = Duration::from_secs(3600);
 
+/// A number of files and their size, as `_snapshot/_status` counts them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Files {
+    pub file_count: u64,
+    pub size_in_bytes: u64,
+}
+
+impl Files {
+    fn add(&mut self, bytes: usize) {
+        self.file_count += 1;
+        self.size_in_bytes += u64::try_from(bytes).unwrap_or(u64::MAX);
+    }
+}
+
+/// A shard's chunks, as its `<shard>.blobs.json` holds them: in order, with what the snapshot that wrote them added
+/// to the repository (`incremental`) and what they hold in all (`total`). Snapshots of 3.24.0 hold only the list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum List {
+    Described {
+        blobs: Vec<String>,
+        incremental: Files,
+        total: Files,
+        time_in_millis: u64,
+    },
+    Plain(Vec<String>),
+}
+
+impl List {
+    /// The chunk ids, in order.
+    #[must_use]
+    pub fn blobs(&self) -> &[String] {
+        match self {
+            Self::Described { blobs, .. } | Self::Plain(blobs) => blobs,
+        }
+    }
+}
+
 /// What a cleanup removed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Freed {
@@ -41,30 +80,58 @@ pub struct Freed {
     pub bytes: u64,
 }
 
-/// Writes `records` as chunks into `location`, only those the repository does not hold yet. Returns their ids, in
-/// order.
+/// Writes `records` as chunks into `location`, only those the repository does not hold yet. Returns the shard's list.
 ///
 /// # Errors
 ///
 /// A chunk cannot be written.
-pub fn write(location: &Path, records: &[Record]) -> io::Result<Vec<String>> {
+pub fn write(location: &Path, records: &[Record]) -> io::Result<List> {
+    let started = std::time::Instant::now();
     let dir = location.join(DIR);
     std::fs::create_dir_all(&dir)?;
-    let mut ids = Vec::new();
+    let (mut blobs, mut incremental, mut total) = (Vec::new(), Files::default(), Files::default());
     let mut chunk = Vec::new();
+    let mut flush = |chunk: &mut Vec<u8>| -> io::Result<()> {
+        let (id, new) = store(&dir, chunk)?;
+        total.add(chunk.len());
+        if new {
+            incremental.add(chunk.len());
+        }
+        blobs.push(id);
+        chunk.clear();
+        Ok(())
+    };
     for record in records {
         let start = chunk.len();
         serde_json::to_writer(&mut chunk, record)?;
         chunk.push(b'\n');
         if fnv(&chunk[start..]) & BOUNDARY == 0 || chunk.len() >= MAX_CHUNK {
-            ids.push(store(&dir, &chunk)?);
-            chunk.clear();
+            flush(&mut chunk)?;
         }
     }
     if !chunk.is_empty() {
-        ids.push(store(&dir, &chunk)?);
+        flush(&mut chunk)?;
     }
-    Ok(ids)
+    Ok(List::Described {
+        blobs,
+        incremental,
+        total,
+        time_in_millis: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+    })
+}
+
+/// What chunks `ids` hold in all, by the size of their files.
+///
+/// # Errors
+///
+/// A chunk is missing.
+pub fn total(location: &Path, ids: &[String]) -> io::Result<Files> {
+    let mut files = Files::default();
+    for id in ids {
+        files.file_count += 1;
+        files.size_in_bytes += std::fs::metadata(path(location, id)?)?.len();
+    }
+    Ok(files)
 }
 
 /// The records of the chunks `ids`, in order.
@@ -129,9 +196,9 @@ fn listed(location: &Path) -> io::Result<HashSet<String>> {
             for entry in std::fs::read_dir(index)? {
                 let path = entry?.path();
                 if path.to_string_lossy().ends_with(LIST) {
-                    let list: Vec<String> =
+                    let list: List =
                         serde_json::from_slice(&std::fs::read(path)?).map_err(io::Error::other)?;
-                    ids.extend(list);
+                    ids.extend(list.blobs().iter().cloned());
                 }
             }
         }
@@ -157,8 +224,8 @@ fn dirs(dir: &Path) -> io::Result<Vec<PathBuf>> {
 }
 
 /// Stores `chunk` under its hash, unless it is there already; then it is marked as just used, so a cleanup running
-/// meanwhile keeps it. Returns its id.
-fn store(dir: &Path, chunk: &[u8]) -> io::Result<String> {
+/// meanwhile keeps it. Returns its id, and whether it was new.
+fn store(dir: &Path, chunk: &[u8]) -> io::Result<(String, bool)> {
     let id = Sha256::digest(chunk)
         .iter()
         .fold(String::with_capacity(64), |mut id, byte| {
@@ -166,14 +233,18 @@ fn store(dir: &Path, chunk: &[u8]) -> io::Result<String> {
             id
         });
     let name = format!("{id}.json");
-    match File::options().write(true).open(dir.join(&name)) {
-        Ok(file) => file.set_modified(SystemTime::now())?,
+    let new = match File::options().write(true).open(dir.join(&name)) {
+        Ok(file) => {
+            file.set_modified(SystemTime::now())?;
+            false
+        }
         Err(err) if err.kind() == io::ErrorKind::NotFound => {
             crate::atomic_file::write(dir, &name, chunk)?;
+            true
         }
         Err(err) => return Err(err),
-    }
-    Ok(id)
+    };
+    Ok((id, new))
 }
 
 /// The file of chunk `id`, which must be a hash.
