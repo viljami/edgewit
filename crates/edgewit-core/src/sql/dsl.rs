@@ -50,14 +50,11 @@ pub fn query(select: &Select, mappings: &Mappings) -> Result<Value, SqlError> {
 
 fn condition(condition: &Condition, mappings: &Mappings) -> Result<Value, SqlError> {
     Ok(match condition {
-        Condition::And(left, right) => json!({"bool": {"filter": [
-            self::condition(left, mappings)?,
-            self::condition(right, mappings)?,
-        ]}}),
-        Condition::Or(left, right) => json!({"bool": {"should": [
-            self::condition(left, mappings)?,
-            self::condition(right, mappings)?,
-        ], "minimum_should_match": 1}}),
+        Condition::And(..) => json!({"bool": {"filter": chain(condition, true, mappings)?}}),
+        Condition::Or(..) => json!({"bool": {
+            "should": chain(condition, false, mappings)?,
+            "minimum_should_match": 1,
+        }}),
         Condition::Not(inner) => not(self::condition(inner, mappings)?),
         Condition::Compare { field, op, value } => {
             let field = exact(field, mappings)?;
@@ -106,6 +103,25 @@ fn condition(condition: &Condition, mappings: &Mappings) -> Result<Value, SqlErr
             if *negated { exists } else { not(exists) }
         }
     })
+}
+
+/// The queries of a chain of `AND`s (`and`) or of `OR`s, in order, as the clauses of one `bool`. A chain parses as a
+/// nested pair per operator; one `bool` each would nest the query past the JSON depth a search body may have.
+fn chain(condition: &Condition, and: bool, mappings: &Mappings) -> Result<Vec<Value>, SqlError> {
+    let mut operands = Vec::new();
+    let mut rest = condition;
+    while let (Condition::And(left, right), true) | (Condition::Or(left, right), false) =
+        (rest, and)
+    {
+        operands.push(right.as_ref());
+        rest = left;
+    }
+    operands.push(rest);
+    operands
+        .into_iter()
+        .rev()
+        .map(|operand| self::condition(operand, mappings))
+        .collect()
 }
 
 fn range(field: &str, bound: &str, value: &Value) -> Value {
