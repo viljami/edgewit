@@ -1,5 +1,5 @@
 //! Allocation awareness in a cluster (ADR 0058): with a forced zone that has no nodes, a replica is not crowded into
-//! the zone its primary is in; it waits unassigned until the forced zone is lifted.
+//! the zone its primary is in; it waits unassigned until the forced zone is lifted, and allocation explain says why.
 
 use http::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -40,6 +40,26 @@ async fn a_forced_zone_without_nodes_keeps_replicas_unassigned() {
     assert_eq!(health["status"], "yellow", "{health}");
     assert_eq!(health["active_shards"], 3, "{health}");
     assert_eq!(health["unassigned_shards"], 3, "{health}");
+
+    // Allocation explain (ADR 0059) says why: each other node's zone already holds its share.
+    let explained = cluster
+        .get(coordinator, "/_cluster/allocation/explain")
+        .await;
+    assert_eq!(explained["can_allocate"], "no", "{explained}");
+    let nodes = explained["node_allocation_decisions"].as_array().unwrap();
+    assert_eq!(nodes.len(), 3, "{explained}");
+    let refused_by = |decider: &str| {
+        nodes
+            .iter()
+            .filter(|node| {
+                node["deciders"]
+                    .as_array()
+                    .is_some_and(|deciders| deciders.iter().any(|one| one["decider"] == decider))
+            })
+            .count()
+    };
+    assert_eq!(refused_by("same_shard"), 1, "{explained}");
+    assert_eq!(refused_by("awareness"), 3, "{explained}");
 
     set(
         &cluster,

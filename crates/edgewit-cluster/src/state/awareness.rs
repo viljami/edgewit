@@ -87,11 +87,23 @@ fn list(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Which copy of a shard the awareness check is about.
+#[derive(Debug, Clone, Copy)]
+pub enum Placing<'a> {
+    /// A new copy, on a node that does not hold one.
+    New,
+    /// The copy already on the node, staying.
+    Stays,
+    /// The copy on this node, moving to the node.
+    From(&'a String),
+}
+
 /// What allocation needs to apply awareness: for each attribute, the value of each node that may hold copies, and
 /// how many values copies spread over; and how many copies each index's shards have.
 #[derive(Debug, Default)]
 pub struct Spread {
-    attributes: Vec<(BTreeMap<String, String>, usize)>,
+    names: Vec<String>,
+    attributes: Vec<(String, BTreeMap<String, String>, usize)>,
     copies: BTreeMap<String, usize>,
 }
 
@@ -123,7 +135,7 @@ impl Spread {
                 let mut distinct: BTreeSet<&String> = values.values().collect();
                 distinct.extend(awareness.force.get(attribute).into_iter().flatten());
                 let count = distinct.len();
-                (values, count)
+                (attribute.clone(), values, count)
             })
             .collect();
         let copies = state
@@ -135,36 +147,73 @@ impl Spread {
                 (uuid.clone(), replicas.saturating_add(1))
             })
             .collect();
-        Self { attributes, copies }
+        Self {
+            names: awareness.attributes.clone(),
+            attributes,
+            copies,
+        }
     }
 
-    /// Whether a copy of index `uuid`'s shard `copies` may be on `node`, the copy on `leaving` (if any) moving
-    /// there: `node` has every attribute, and with this copy, no value holds more than its share. Copies on nodes
-    /// that are not live, and the one a move leaves, do not count, as OpenSearch counts started and initializing
-    /// copies.
+    /// Whether a copy of index `uuid`'s shard `copies` may be on `node`: [`Spread::refusal`] finds no reason
+    /// against it.
     #[must_use]
     pub fn allows(
         &self,
         uuid: &String,
         copies: &Copies,
         node: &String,
-        leaving: Option<&String>,
+        placing: Placing<'_>,
     ) -> bool {
+        self.refusal(uuid, copies, node, placing).is_none()
+    }
+
+    /// Why a copy of index `uuid`'s shard `copies` may not be on `node`, as OpenSearch's awareness decider says it:
+    /// `node` lacks an attribute, or its value holds more than its share, counting a copy `placing` adds. Copies on
+    /// nodes that are not live, and the one a move leaves, do not count, as OpenSearch counts started and
+    /// initializing copies.
+    #[must_use]
+    pub fn refusal(
+        &self,
+        uuid: &String,
+        copies: &Copies,
+        node: &String,
+        placing: Placing<'_>,
+    ) -> Option<String> {
+        let (adding, leaving) = match placing {
+            Placing::New => (true, None),
+            Placing::Stays => (false, None),
+            Placing::From(from) => (true, Some(from)),
+        };
         let total = self.copies.get(uuid).copied().unwrap_or(1);
         let moving = copies.moving.as_ref().map(|moving| &moving.from);
-        self.attributes.iter().all(|(values, count)| {
-            let Some(value) = values.get(node) else {
-                return false;
-            };
-            let here = copies
-                .primary
-                .iter()
-                .chain(&copies.replicas)
-                .filter(|other| *other != node && Some(*other) != leaving && Some(*other) != moving)
-                .filter(|other| values.get(*other) == Some(value))
-                .count();
-            here < total.div_ceil(*count)
-        })
+        self.attributes
+            .iter()
+            .find_map(|(attribute, values, count)| {
+                let Some(value) = values.get(node) else {
+                    return Some(format!(
+                        "node does not contain the awareness attribute [{attribute}]; required attributes cluster \
+                         setting [{PREFIX}attributes={}]",
+                        self.names.join(",")
+                    ));
+                };
+                let here = copies
+                    .primary
+                    .iter()
+                    .chain(&copies.replicas)
+                    .filter(|other| Some(*other) != leaving && Some(*other) != moving)
+                    .filter(|other| values.get(*other) == Some(value))
+                    .count()
+                    + usize::from(adding);
+                let most = total.div_ceil(*count);
+                (here > most).then(|| {
+                    format!(
+                        "there are too many copies of the shard allocated to nodes with attribute [{attribute}], there \
+                         are [{total}] total configured shard copies for this shard id and [{count}] total attribute \
+                         values, expected the allocated shard count per attribute [{here}] to be less than or equal \
+                         to the upper bound of the required number of shards per attribute [{most}]"
+                    )
+                })
+            })
     }
 }
 

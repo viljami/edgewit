@@ -73,6 +73,51 @@ impl Filters {
             && (self.include.is_empty() || matches(&self.include, member, false))
             && (self.exclude.is_empty() || !matches(&self.exclude, member, false))
     }
+
+    /// Why `member` fails these filters of `level` (`index` or `cluster`), as OpenSearch's filter decider says it:
+    /// the first of `require`, `include` and `exclude` it fails; none when it passes.
+    #[must_use]
+    pub fn refusal(&self, level: &str, member: &Member) -> Option<String> {
+        let (prefix, exclude) = if level == "index" {
+            ("index.routing.allocation.", "exclude.")
+        } else {
+            ("cluster.routing.allocation.", "exclude")
+        };
+        if !self.require.is_empty() && !matches(&self.require, member, true) {
+            let shown = show(&self.require, "AND");
+            return Some(format!(
+                "node does not match {level} setting [{prefix}require] filters [{shown}]"
+            ));
+        }
+        if !self.include.is_empty() && !matches(&self.include, member, false) {
+            // OpenSearch's cluster message lacks the word "match".
+            let verb = if level == "index" {
+                "does not match"
+            } else {
+                "does not"
+            };
+            let shown = show(&self.include, "OR");
+            return Some(format!(
+                "node {verb} {level} setting [{prefix}include] filters [{shown}]"
+            ));
+        }
+        if !self.exclude.is_empty() && matches(&self.exclude, member, false) {
+            let shown = show(&self.exclude, "OR");
+            return Some(format!(
+                "node matches {level} setting [{prefix}{exclude}] filters [{shown}]"
+            ));
+        }
+        None
+    }
+}
+
+/// Filters as OpenSearch's `DiscoveryNodeFilters.toString` prints them: `attribute:"v1 OR v2"`, comma-separated.
+fn show(filters: &BTreeMap<String, Vec<String>>, op: &str) -> String {
+    filters
+        .iter()
+        .map(|(attribute, values)| format!("{attribute}:\"{}\"", values.join(&format!(" {op} "))))
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 /// OpenSearch's `DiscoveryNodeFilters.match`: with `all`, every filter must match (and for a name or attribute,
