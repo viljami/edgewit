@@ -108,7 +108,10 @@ fn collect(query: &Query, out: &mut Vec<Matcher>) {
             out.push(matcher(Some(vec![pattern.field.clone()]), word));
         }
         Query::QueryString(query) => {
-            if let Ok(clauses) = syntax::parse(&query.query, query.default_operator) {
+            let max_depth = super::super::query_string::max_depth(query);
+            if let Ok(clauses) =
+                syntax::parse_nested(&query.query, query.default_operator, max_depth)
+            {
                 let fields = names(&query.fields);
                 for (occur, node) in &clauses {
                     syntax_node(*occur, node, fields.as_ref(), out);
