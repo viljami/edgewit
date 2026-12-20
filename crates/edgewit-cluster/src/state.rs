@@ -100,6 +100,8 @@ pub enum Command {
     Tick(u64),
     /// New metadata.
     Metadata(Metadata),
+    /// What changed in the metadata (ADR 0062).
+    MetadataDiff(diff::MetadataDiff),
     /// A replica on `node` holds every write of the shard's primary in `term`: it may take over.
     InSync(CopyOf),
     /// A replica on `node` missed a write of the shard's primary in `term`: it must be copied again.
@@ -132,6 +134,12 @@ impl std::fmt::Display for Command {
             Self::Live(live) | Self::LiveAt { live, .. } => write!(f, "live {}", live.len()),
             Self::Tick(at) => write!(f, "tick {at}"),
             Self::Metadata(metadata) => write!(f, "metadata, {} indices", metadata.indices.len()),
+            Self::MetadataDiff(diff) => write!(
+                f,
+                "metadata diff, {} files and {} indices",
+                diff.files.len(),
+                diff.indices.len()
+            ),
             Self::InSync(copy) => write!(
                 f,
                 "in sync [{}][{}] on {}",
@@ -226,6 +234,7 @@ impl ClusterState {
             Command::LiveAt { live, at } => self.set_live(live, *at),
             Command::Tick(at) => self.clock = self.clock.max(*at),
             Command::Metadata(metadata) => self.metadata = metadata.clone(),
+            Command::MetadataDiff(diff) => diff.apply(&mut self.metadata),
             Command::InSync(copy) => {
                 if let Some(copies) = self.copies_mut(copy)
                     && copies.replicas.contains(&copy.node)
@@ -413,6 +422,7 @@ impl ClusterState {
 
 pub mod allocation;
 pub mod awareness;
+pub mod diff;
 pub mod disk;
 pub mod explain;
 pub mod filter;

@@ -12,7 +12,13 @@ use std::{
 
 use edgewit_cluster::{
     ClusterState, Command, Metadata,
-    state::{IndexShards, awareness::Awareness, disk::Thresholds, filter::Filters},
+    state::{
+        IndexShards,
+        awareness::Awareness,
+        diff::{self, MetadataDiff},
+        disk::Thresholds,
+        filter::Filters,
+    },
 };
 use edgewit_core::engine::Engine;
 
@@ -108,10 +114,17 @@ pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
 pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<u64, String> {
     let metadata = collect(engine, node).map_err(|err| err.to_string())?;
     let state = cluster.state();
-    if state.metadata == metadata {
+    let diff = MetadataDiff::between(&state.metadata, &metadata);
+    if diff.is_empty() {
         return Ok(state.version);
     }
-    match cluster.propose(Command::Metadata(metadata)).await {
+    // Only what changed, once every node can apply it (ADR 0062).
+    let command = if state.all_run(diff::SINCE) {
+        Command::MetadataDiff(diff)
+    } else {
+        Command::Metadata(metadata)
+    };
+    match cluster.propose(command).await {
         Ok(version) => {
             apply(cluster, engine, node, &cluster.state());
             Ok(version)
@@ -177,18 +190,30 @@ pub fn apply(cluster: &Cluster, engine: &Engine, node: &Node, state: &ClusterSta
     cluster.mark_synced(state.version);
 }
 
-/// Writes the files of `metadata` that differ from the ones on disk; whether any did.
+/// Writes the files of `metadata` whose content differs from the ones on disk; whether any did. A metadata diff
+/// rewrites JSON files compactly (ADR 0062), so the same JSON written another way is not a change.
 fn write_files(data_dir: &Path, metadata: &Metadata) -> io::Result<bool> {
     let mut changed = false;
     for (name, text) in &metadata.files {
-        if FILES.contains(&name.as_str())
-            && std::fs::read_to_string(data_dir.join(name)).ok().as_ref() != Some(text)
-        {
+        let on_disk = std::fs::read_to_string(data_dir.join(name)).ok();
+        if FILES.contains(&name.as_str()) && !on_disk.is_some_and(|disk| same(&disk, text)) {
             edgewit_core::atomic_file::write(data_dir, name, text.as_bytes())?;
             changed = true;
         }
     }
     Ok(changed)
+}
+
+/// Whether two metadata files say the same: equal text, or equal JSON.
+fn same(one: &str, other: &str) -> bool {
+    one == other
+        || matches!(
+            (
+                serde_json::from_str::<serde_json::Value>(one),
+                serde_json::from_str::<serde_json::Value>(other),
+            ),
+            (Ok(one), Ok(other)) if one == other
+        )
 }
 
 fn reload(engine: &Engine, node: &Node) {
