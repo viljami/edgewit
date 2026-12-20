@@ -33,6 +33,7 @@ pub const FILES: &[&str] = &[
     "cluster_settings.json",
     "ism.json",
     "rollups.json",
+    edgewit_core::sm::store::FILE,
     edgewit_core::snapshot::FILE,
     edgewit_core::ingest::store::FILE,
 ];

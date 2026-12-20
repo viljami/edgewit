@@ -36,6 +36,7 @@ pub struct Engine {
     shards: RwLock<HashMap<(String, u32), Arc<Shard>>>,
     recovered: AtomicBool,
     rollups: Jobs,
+    sm: crate::sm::store::Policies,
     templates: crate::template::Templates,
     components: crate::template::Templates,
     repositories: crate::snapshot::Repositories,
@@ -61,6 +62,7 @@ impl Engine {
             shards: RwLock::new(HashMap::new()),
             recovered: AtomicBool::new(false),
             rollups: Jobs::new(data_dir),
+            sm: crate::sm::store::Policies::new(data_dir),
             templates: crate::template::Templates::new(data_dir),
             components: crate::template::Templates::components(data_dir),
             repositories: crate::snapshot::Repositories::new(data_dir),
@@ -120,6 +122,7 @@ impl Engine {
             }
         }
         self.rollups.load()?;
+        self.sm.load()?;
         self.recovered.store(true, Ordering::Release);
         Ok(())
     }
@@ -454,6 +457,12 @@ impl Engine {
     #[must_use]
     pub fn repositories(&self) -> &crate::snapshot::Repositories {
         &self.repositories
+    }
+
+    /// The snapshot management policies (ADR 0072).
+    #[must_use]
+    pub fn sm(&self) -> &crate::sm::store::Policies {
+        &self.sm
     }
 
     /// The rollup jobs (ADR 0013).

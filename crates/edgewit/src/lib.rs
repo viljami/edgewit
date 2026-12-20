@@ -36,6 +36,7 @@ pub mod open_close;
 pub mod openapi;
 pub mod params;
 pub mod pending_tasks;
+mod plugin_routes;
 pub mod plugins;
 pub mod ppl;
 pub mod preference;
@@ -58,6 +59,7 @@ pub mod security;
 mod serve;
 pub mod settings;
 pub mod shutdown;
+pub mod sm;
 pub mod snapshot_clone;
 pub mod snapshot_create;
 pub mod snapshot_status;
@@ -304,7 +306,7 @@ fn documented_routes() -> OpenApiRouter<AppState> {
 
 /// The maintenance and search routes.
 fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    search_routes::routes(maintenance_routes(router))
+    plugin_routes::routes(search_routes::routes(maintenance_routes(router)))
 }
 
 /// The APIs that copy or rewrite documents in bulk: by query, `_reindex`, snapshots and their repositories, restore.
@@ -461,23 +463,6 @@ fn alias_and_plugin_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<App
             routes!(aliases::get_named, aliases::head_named),
         ))
         .routes(documented(&[Method::GET], routes!(aliases::get_of_index)))
-        .routes(documented(&[Method::GET], routes!(rollups::list)))
-        .routes(documented(
-            &[Method::GET, Method::PUT, Method::DELETE],
-            routes!(rollups::get, rollups::put, rollups::delete),
-        ))
-        .routes(documented(&[Method::POST], routes!(rollups::start)))
-        .routes(documented(&[Method::POST], routes!(rollups::stop)))
-        .routes(documented(&[Method::GET], routes!(rollups::explain)))
-        .routes(documented(&[Method::GET], routes!(ism::list_policies)))
-        .routes(documented(
-            &[Method::GET, Method::PUT, Method::DELETE],
-            routes!(ism::get_policy, ism::put_policy, ism::delete_policy),
-        ))
-        .routes(documented(&[Method::POST], routes!(ism::add)))
-        .routes(documented(&[Method::POST], routes!(ism::remove)))
-        .routes(documented(&[Method::GET], routes!(ism::explain_all)))
-        .routes(documented(&[Method::GET], routes!(ism::explain)))
 }
 
 /// A documented route that answers any method but `allowed` with the structured 405.

@@ -64,6 +64,9 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::rollup_job(Method::PUT, "/_plugins/_rollup/jobs/j", Kind::Metadata)]
 #[case::rollup_start(Method::POST, "/_plugins/_rollup/jobs/j/_start", Kind::Metadata)]
 #[case::rollup_explain(Method::GET, "/_plugins/_rollup/jobs/j/_explain", Kind::Local)]
+#[case::sm_create(Method::POST, "/_plugins/_sm/policies/p", Kind::Metadata)]
+#[case::sm_stop(Method::POST, "/_plugins/_sm/policies/p/_stop", Kind::Metadata)]
+#[case::sm_explain(Method::GET, "/_plugins/_sm/policies/p/_explain", Kind::Local)]
 #[case::exclude(Method::POST, "/_cluster/voting_config_exclusions", Kind::Metadata)]
 #[case::clear_exclusions(Method::DELETE, "/_cluster/voting_config_exclusions", Kind::Metadata)]
 fn requests_are_routed_by_what_they_touch(

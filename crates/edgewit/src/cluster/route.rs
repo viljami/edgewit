@@ -85,7 +85,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         }
         ["_index_template" | "_component_template", ..]
         | ["_aliases"]
-        | ["_plugins", "_ism" | "_rollup", ..]
+        | ["_plugins", "_ism" | "_rollup" | "_sm", ..]
             if write =>
         {
             Kind::Metadata
