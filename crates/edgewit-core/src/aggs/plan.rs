@@ -121,12 +121,19 @@ fn plan(agg: &Agg, mappings: &Mappings) -> Result<Plan, IndexError> {
     {
         bounds = Some((number(min), number(max)));
     }
+    let missing = match &agg.source.missing {
+        Some(value) => match typed.read(value) {
+            Some(missing) => Some(missing),
+            None => match typed.unreadable(value) {
+                Some(err) => return Err(err),
+                None => None,
+            },
+        },
+        None => None,
+    };
+    let typed = typed.widened(missing.as_ref());
     Ok(Plan {
-        missing: agg
-            .source
-            .missing
-            .as_ref()
-            .and_then(|value| typed.read(value)),
+        missing,
         path,
         typed,
         ranges,
