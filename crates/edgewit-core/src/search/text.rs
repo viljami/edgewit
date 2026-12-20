@@ -152,7 +152,10 @@ pub fn match_query(ctx: &Context<'_>, query: &Match) -> Result<Compiled, crate::
         (None, Operator::Or) => Some(1),
     };
     // Lucene's `BooleanQuery.rewrite` merges repeated clauses into one with their boosts summed, unless a
-    // `minimum_should_match` counts them.
+    // `minimum_should_match` counts them. One that asks for every clause makes them all required first, and
+    // required clauses merge too.
+    let every = minimum == Some(tokens.len());
+    let minimum = if every { None } else { minimum };
     let clauses: Vec<Clause> = if minimum.is_none_or(|minimum| minimum == 1) {
         repeated(&tokens)
             .into_iter()
