@@ -187,6 +187,40 @@ fn bool_query(random: &mut Random, depth: usize) -> Value {
     json!({"bool": clauses})
 }
 
+/// A `bool` whose `match` clauses on `t` share a few words, so that Lucene's rewrite finds the same clause twice: in
+/// `filter` and `should`, twice in `should` or `must`, all `should` clauses required, or a conjunction to inline.
+fn overlapping_bool_query(random: &mut Random) -> Value {
+    const SHARED: [&str; 6] = ["the", "quick", "fox", "dog", "sky", "river"];
+    let clause = |random: &mut Random| {
+        let words = |random: &mut Random, n: usize| {
+            (0..n)
+                .map(|_| random.pick(&SHARED))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        match random.below(20) {
+            0..=9 => json!({"match": {"t": words(random, 1)}}),
+            10..=13 => json!({"match": {"t": words(random, 2)}}),
+            14..=16 => json!({"match": {"t": {"query": words(random, 2), "operator": "and"}}}),
+            _ => json!({"match": {"t": {"query": words(random, 2), "minimum_should_match": 2}}}),
+        }
+    };
+    let mut clauses = serde_json::Map::new();
+    for (occur, percent) in [("must", 50), ("filter", 50), ("should", 85)] {
+        if random.chance(percent) {
+            let items: Vec<Value> = (0..random.between(1, 3)).map(|_| clause(random)).collect();
+            clauses.insert(occur.into(), items.into());
+        }
+    }
+    if clauses.contains_key("should") && random.chance(25) {
+        clauses.insert(
+            "minimum_should_match".into(),
+            random.pick(&[json!(1), json!(2)]),
+        );
+    }
+    json!({"bool": clauses})
+}
+
 /// Loads the seeded corpus into a fresh index, runs 40 queries from `generate`, each in a body with the fields of
 /// `window` (`size`, `track_total_hits`), and returns one line per query.
 async fn run(
@@ -264,6 +298,21 @@ async fn generated_bool_queries_score_like_opensearch() {
             "gen-bool",
             0x5eed_0004,
             |random| bool_query(random, 1),
+            &all()
+        )
+        .await
+    );
+}
+
+/// Lucene's `BooleanQuery.rewrite` moves and merges clauses before it scores, which changes which sums are rounded to
+/// `f32`: scores differ by an ulp where Edgewit does not do the same.
+#[tokio::test]
+async fn generated_overlapping_bool_queries_score_like_opensearch() {
+    assert_json_snapshot!(
+        run(
+            "gen-bool-overlap",
+            0x5eed_0007,
+            overlapping_bool_query,
             &all()
         )
         .await

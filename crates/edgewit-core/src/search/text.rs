@@ -152,7 +152,10 @@ pub fn match_query(ctx: &Context<'_>, query: &Match) -> Result<Compiled, crate::
         (None, Operator::Or) => Some(1),
     };
     // Lucene's `BooleanQuery.rewrite` merges repeated clauses into one with their boosts summed, unless a
-    // `minimum_should_match` counts them.
+    // `minimum_should_match` counts them. One that asks for every clause makes them all required first, and
+    // required clauses merge too.
+    let every = minimum == Some(tokens.len());
+    let minimum = if every { None } else { minimum };
     let clauses: Vec<Clause> = if minimum.is_none_or(|minimum| minimum == 1) {
         repeated(&tokens)
             .into_iter()
@@ -256,10 +259,14 @@ fn analyzer(
 /// Each distinct token text, in first-seen order, with how often it occurs.
 fn repeated(tokens: &[Token]) -> Vec<(&str, u16)> {
     let mut counts: Vec<(&str, u16)> = Vec::new();
+    // Where each word is in `counts`, so a long query is not read once per word.
+    let mut places: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
     for token in tokens {
-        match counts.iter_mut().find(|(text, _)| *text == token.text) {
-            Some((_, count)) => *count = count.saturating_add(1),
-            None => counts.push((&token.text, 1)),
+        if let Some(&place) = places.get(token.text.as_str()) {
+            counts[place].1 = counts[place].1.saturating_add(1);
+        } else {
+            places.insert(&token.text, counts.len());
+            counts.push((&token.text, 1));
         }
     }
     counts
