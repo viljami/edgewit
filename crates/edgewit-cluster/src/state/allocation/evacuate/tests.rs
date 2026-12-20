@@ -59,6 +59,7 @@ fn settled() -> (ClusterState, u64) {
         indices: BTreeMap::from([("u1".to_owned(), index)]),
         disk: Thresholds::default(),
         filters: crate::state::filter::Filters::default(),
+        awareness: crate::state::awareness::Awareness::default(),
     };
     state.apply(&Command::Metadata(metadata), 4);
     let mut version = 5;
@@ -213,6 +214,7 @@ fn a_required_attribute_keeps_new_copies_on_the_nodes_that_have_it() {
         indices: BTreeMap::from([("u1".to_owned(), index)]),
         disk: Thresholds::default(),
         filters: crate::state::filter::Filters::default(),
+        awareness: crate::state::awareness::Awareness::default(),
     };
     state.apply(&Command::Metadata(metadata), 4);
     assert_eq!(held_by(&state, "a"), 0);
@@ -232,6 +234,79 @@ fn filters_wait_for_every_member_to_apply_them() {
         &mut state,
         &[("cluster.routing.allocation.exclude._name", "a")],
         &mut version,
+    );
+    assert!(moves(&state).is_empty());
+}
+
+/// Joins `a`, `b` and `c` again, running 3.19, in the given zones.
+fn zones(state: &mut ClusterState, zones: [&str; 3], version: &mut u64) {
+    for (id, zone) in ["a", "b", "c"].into_iter().zip(zones) {
+        let mut member = Member {
+            version: "3.19.0".to_owned(),
+            ..member(id)
+        };
+        member.attributes.insert("zone".to_owned(), zone.to_owned());
+        state.apply(&Command::Join(member), *version);
+        *version += 1;
+    }
+}
+
+/// Publishes the metadata of `state` again with the awareness `settings` set.
+fn awareness(state: &mut ClusterState, settings: &[(&str, &str)], version: &mut u64) {
+    let mut metadata = state.metadata.clone();
+    metadata.awareness = crate::state::awareness::Awareness::from_settings(
+        settings.iter().map(|(key, value)| (*key, *value)),
+    );
+    state.apply(&Command::Metadata(metadata), *version);
+    *version += 1;
+}
+
+#[test]
+fn awareness_moves_copies_until_each_zone_holds_one_of_each_shard() {
+    let (mut state, mut version) = settled();
+    zones(&mut state, ["z1", "z1", "z2"], &mut version);
+    awareness(
+        &mut state,
+        &[("cluster.routing.allocation.awareness.attributes", "zone")],
+        &mut version,
+    );
+    settle_moves(&mut state, &mut version, 6);
+    assert!(moves(&state).is_empty());
+    for copies in &state.allocation["u1"] {
+        let on_c = copies.primary.iter().chain(&copies.replicas);
+        assert_eq!(on_c.filter(|node| *node == "c").count(), 1, "{copies:?}");
+        assert_eq!(copies.replicas.len(), 1);
+    }
+}
+
+#[test]
+fn a_forced_zone_without_nodes_leaves_new_replicas_unassigned() {
+    let (mut state, mut version) = settled();
+    zones(&mut state, ["z1", "z1", "z1"], &mut version);
+    awareness(
+        &mut state,
+        &[
+            ("cluster.routing.allocation.awareness.attributes", "zone"),
+            (
+                "cluster.routing.allocation.awareness.force.zone.values",
+                "z1,z2",
+            ),
+        ],
+        &mut version,
+    );
+    let mut metadata = state.metadata.clone();
+    let mut index = metadata.indices["u1"].clone();
+    index.name = "metrics".to_owned();
+    metadata.indices.insert("u2".to_owned(), index);
+    state.apply(&Command::Metadata(metadata), version);
+    let shards = &state.allocation["u2"];
+    assert!(shards.iter().all(|copies| copies.primary.is_some()));
+    assert!(shards.iter().all(|copies| copies.replicas.is_empty()));
+    // The copies already there stay: they have nowhere better to go.
+    assert!(
+        state.allocation["u1"]
+            .iter()
+            .all(|copies| copies.replicas.len() == 1)
     );
     assert!(moves(&state).is_empty());
 }

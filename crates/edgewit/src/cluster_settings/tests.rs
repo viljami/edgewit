@@ -105,6 +105,16 @@ fn allocation_filters_are_cluster_settings(#[case] name: &str, #[case] known: bo
     assert_eq!(changes(&body, "persistent").is_ok(), known);
 }
 
+#[rstest]
+#[case::attributes("cluster.routing.allocation.awareness.attributes", json!("zone,rack"), true)]
+#[case::attributes_as_array("cluster.routing.allocation.awareness.attributes", json!(["zone"]), true)]
+#[case::forced_values("cluster.routing.allocation.awareness.force.zone.values", json!("a,b"), true)]
+#[case::forced_without_values("cluster.routing.allocation.awareness.force.zone", json!("a"), false)]
+fn awareness_is_a_cluster_setting(#[case] name: &str, #[case] value: Value, #[case] known: bool) {
+    let body = json!({ "persistent": { name: value } });
+    assert_eq!(changes(&body, "persistent").is_ok(), known);
+}
+
 #[test]
 fn settings_are_listed_by_prefix_transient_over_persistent() {
     let store = Store::default();

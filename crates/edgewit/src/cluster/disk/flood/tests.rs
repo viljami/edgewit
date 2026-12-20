@@ -50,6 +50,7 @@ fn state(percents: &[(&str, u64)]) -> ClusterState {
         ]),
         disk: Thresholds::default(),
         filters: edgewit_cluster::state::filter::Filters::default(),
+        awareness: edgewit_cluster::state::awareness::Awareness::default(),
     };
     let copies = |primary: &str, replicas: &[&str]| Copies {
         primary: Some(primary.to_owned()),
