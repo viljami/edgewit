@@ -64,9 +64,15 @@ impl Typed {
         out.clear();
         match self {
             Self::Unmapped => {}
-            Self::Keyword | Self::Ip | Self::GeoPoint => {
-                out.extend(columns.texts(doc).into_iter().map(Val::Text));
+            // OpenSearch reads keywords and ips from sorted-set doc values: each value of a document once, in
+            // byte order.
+            Self::Keyword | Self::Ip => {
+                let mut texts = columns.texts(doc);
+                texts.sort_unstable();
+                texts.dedup();
+                out.extend(texts.into_iter().map(Val::Text));
             }
+            Self::GeoPoint => out.extend(columns.texts(doc).into_iter().map(Val::Text)),
             Self::Bool => out.extend(columns.bools(doc).map(|b| Val::Int(i64::from(b)))),
             Self::Integer | Self::Date(_) => out.extend(columns.numbers(doc).map(|n| match n {
                 Num::Int(n) => Val::Int(n),
