@@ -142,6 +142,7 @@ fn update_changes_only_what_it_names_and_null_resets() {
         auto_expand_replicas: None,
         default_pipeline: None,
         final_pipeline: None,
+        delayed_timeout: None,
     };
     let lowered = updated(&start, r#"{"index.data.retention":"7"}"#).unwrap();
     assert_eq!(
@@ -272,4 +273,51 @@ fn pipelines_are_settings_that_change_and_reset() {
     .unwrap();
     assert_eq!(changed.default_pipeline, None);
     assert_eq!(changed.final_pipeline.as_deref(), Some("last"));
+}
+
+#[rstest]
+#[case::unset(serde_json::json!({}), Duration::from_mins(1))]
+#[case::nested(serde_json::json!({"unassigned": {"node_left": {"delayed_timeout": "5m"}}}), Duration::from_mins(5))]
+#[case::prefixed(serde_json::json!({"index.unassigned.node_left.delayed_timeout": "30s"}), Duration::from_secs(30))]
+#[case::zero(serde_json::json!({"index.unassigned.node_left.delayed_timeout": "0"}), Duration::ZERO)]
+fn delayed_timeout_is_a_time_value_one_minute_by_default(
+    #[case] body: serde_json::Value,
+    #[case] expected: Duration,
+) {
+    assert_eq!(parse(&body).unwrap().delayed_timeout(), expected);
+}
+
+#[rstest]
+#[case::no_unit(
+    "5",
+    "failed to parse setting [index.unassigned.node_left.delayed_timeout] with value [5] as a time value: unit is \
+     missing or unrecognized"
+)]
+#[case::word(
+    "soon",
+    "failed to parse setting [index.unassigned.node_left.delayed_timeout] with value [soon] as a time value: unit \
+     is missing or unrecognized"
+)]
+#[case::minus_one(
+    "-1",
+    "failed to parse value [-1] for setting [index.unassigned.node_left.delayed_timeout], must be >= [0ms]"
+)]
+fn a_delayed_timeout_that_is_no_time_value_is_refused(#[case] value: &str, #[case] reason: &str) {
+    let refused = parse(&serde_json::json!({"index.unassigned.node_left.delayed_timeout": value}))
+        .unwrap_err();
+    assert_eq!(
+        refused.kind,
+        crate::error::ErrorKind::IllegalArgumentException
+    );
+    assert_eq!(refused.reason, reason);
+}
+
+#[test]
+fn delayed_timeout_may_change_on_an_open_index() {
+    let changed = updated(
+        &IndexSettings::default(),
+        r#"{"index":{"unassigned":{"node_left":{"delayed_timeout":"10m"}}}}"#,
+    )
+    .unwrap();
+    assert_eq!(changed.delayed_timeout(), Duration::from_mins(10));
 }

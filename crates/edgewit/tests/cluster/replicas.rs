@@ -4,7 +4,7 @@
 use http::{Method, StatusCode};
 use serde_json::json;
 
-use super::{Cluster, REPLICATED};
+use super::{Cluster, REPLICATED, WAITING};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn replicas_take_over_a_lost_node_and_catch_it_up_when_it_returns() {
@@ -128,4 +128,92 @@ async fn a_replica_larger_than_one_recovery_part_gets_every_document() {
         (&json!(130), &json!(0)),
         "{counted}"
     );
+}
+
+/// The node names holding a copy of `logs`, one entry per copy, sorted.
+async fn copies_by_node(cluster: &Cluster, at: usize) -> Vec<String> {
+    let rows = cluster.get(at, "/_cat/shards/logs?format=json").await;
+    let mut nodes: Vec<String> = rows
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|row| {
+            Some(format!(
+                "{}{}",
+                row["shard"].as_str()?,
+                row["node"].as_str()?
+            ))
+        })
+        .collect();
+    nodes.sort();
+    nodes
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn replicas_wait_for_a_node_that_left_and_it_gets_them_back() {
+    let mut cluster = Cluster::start().await;
+    let coordinator = cluster.logs(WAITING).await;
+    let before = copies_by_node(&cluster, coordinator).await;
+    let lost = cluster.follower().await;
+    let lost_name = cluster.nodes[lost].name.clone();
+    let held = before
+        .iter()
+        .filter(|copy| copy.ends_with(&lost_name))
+        .count();
+    assert!(held > 0, "{before:?}");
+
+    cluster.stop(lost).await;
+    let health = cluster
+        .wait(coordinator, "/_cluster/health", |health| {
+            health["number_of_nodes"] == 3 && health["active_primary_shards"] == 3
+        })
+        .await;
+    assert_eq!(health["status"], "yellow", "{health}");
+    assert_eq!(health["delayed_unassigned_shards"], held, "{health}");
+    assert_eq!(health["unassigned_shards"], held, "{health}");
+    let away: Vec<String> = copies_by_node(&cluster, coordinator).await;
+    assert_eq!(
+        away.len(),
+        6 - held,
+        "no copy moved to another node: {away:?}"
+    );
+    let state = cluster
+        .get(coordinator, "/_cluster/state/routing_table/logs")
+        .await;
+    let delayed = state["routing_table"]["indices"]["logs"]["shards"]
+        .as_object()
+        .unwrap()
+        .values()
+        .flat_map(|copies| copies.as_array().unwrap())
+        .filter(|copy| copy["unassigned_info"]["delayed"] == true)
+        .filter(|copy| copy["unassigned_info"]["reason"] == "NODE_LEFT")
+        .count();
+    assert_eq!(delayed, held, "{state}");
+    let (status, written) = cluster
+        .call(
+            coordinator,
+            Method::PUT,
+            "/logs/_doc/20?refresh=true",
+            Some(&json!({"n": 20, "tag": "away"}).to_string()),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{written}");
+
+    cluster.restart(lost);
+    cluster.wait_for_nodes(coordinator, 4).await;
+    cluster
+        .wait(coordinator, "/_cluster/health", |health| {
+            health["status"] == "green"
+        })
+        .await;
+    let after = copies_by_node(&cluster, coordinator).await;
+    assert_eq!(
+        after
+            .iter()
+            .filter(|copy| copy.ends_with(&lost_name))
+            .count(),
+        held,
+        "{after:?}"
+    );
+    assert_eq!(cluster.get(coordinator, "/logs/_count").await["count"], 11);
 }
