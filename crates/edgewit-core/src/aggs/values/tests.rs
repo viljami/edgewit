@@ -49,4 +49,18 @@ fn numeric_missing_values_read_as_java_doubles() {
     assert_eq!(read(Typed::Double, " 2.5d"), Some(Val::Float(2.5)));
     assert_eq!(read(Typed::Double, "inf"), None);
     assert_eq!(read(Typed::Integer, "none"), None);
+    assert_eq!(read(Typed::Double, ".5"), Some(Val::Float(0.5)));
+    assert_eq!(
+        read(Typed::Double, "-Infinity"),
+        Some(Val::Float(f64::NEG_INFINITY))
+    );
+    // 2^63 is no long: it reads as a double.
+    assert_eq!(
+        read(Typed::Integer, "9223372036854775808.0"),
+        Some(Val::Float(9_223_372_036_854_775_808.0))
+    );
+    assert_eq!(
+        read(Typed::Integer, "-9.223372036854775808e18"),
+        Some(Val::Int(i64::MIN))
+    );
 }
