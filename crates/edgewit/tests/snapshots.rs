@@ -207,3 +207,136 @@ async fn cleaning_up_a_missing_repository_is_a_404() {
         "{body}"
     );
 }
+
+/// `backups` at `nightly`, with the snapshot `first` of `logs`.
+async fn with_first_snapshot(server: &TestServer) {
+    server
+        .put("/_snapshot/backups")
+        .json(&json!({"type": "fs", "settings": {"location": "nightly"}}))
+        .await
+        .assert_status_ok();
+    server
+        .put("/_snapshot/backups/first?wait_for_completion=true")
+        .await
+        .assert_status_ok();
+}
+
+#[tokio::test]
+async fn the_status_counts_each_shard_and_what_it_added() {
+    let (server, _data, _repo) = node().await;
+    with_first_snapshot(&server).await;
+    server
+        .put("/_snapshot/backups/second?wait_for_completion=true")
+        .await
+        .assert_status_ok();
+    let body: Value = server
+        .get("/_snapshot/backups/first,second/_status")
+        .await
+        .json();
+    let [first, second] = [&body["snapshots"][0], &body["snapshots"][1]];
+    assert_eq!(first["snapshot"], "first", "{body}");
+    assert_eq!(first["repository"], "backups");
+    assert_eq!(first["state"], "SUCCESS");
+    assert_eq!(
+        first["shards_stats"],
+        json!({"initializing": 0, "started": 0, "finalizing": 0, "done": 2, "failed": 0, "total": 2})
+    );
+    let total = &first["stats"]["total"];
+    assert!(total["file_count"].as_u64() >= Some(1), "{first}");
+    assert_eq!(
+        first["stats"]["incremental"], *total,
+        "the first snapshot adds every chunk"
+    );
+    assert_eq!(first["indices"]["logs"]["shards"]["0"]["stage"], "DONE");
+    assert_eq!(second["stats"]["total"], *total, "{second}");
+    assert_eq!(
+        second["stats"]["incremental"],
+        json!({"file_count": 0, "size_in_bytes": 0}),
+        "nothing changed in between"
+    );
+
+    for path in ["/_snapshot/_status", "/_snapshot/backups/_status"] {
+        let running: Value = server.get(path).await.json();
+        assert_eq!(running, json!({"snapshots": []}), "{path}");
+    }
+    server
+        .get("/_snapshot/backups/missing/_status")
+        .expect_failure()
+        .await
+        .assert_status_not_found();
+}
+
+#[tokio::test]
+async fn a_clone_shares_the_snapshot_s_chunks_and_restores() {
+    let (server, _data, repo) = node().await;
+    with_first_snapshot(&server).await;
+    let before = chunks(&repo.path().join("nightly"));
+    let cloned: Value = server
+        .put("/_snapshot/backups/first/_clone/copy")
+        .json(&json!({"indices": "lo*"}))
+        .await
+        .json();
+    assert_eq!(cloned, json!({"acknowledged": true}));
+    assert_eq!(chunks(&repo.path().join("nightly")), before);
+    let listed: Value = server.get("/_snapshot/backups/copy").await.json();
+    assert_eq!(
+        listed["snapshots"][0]["indices"],
+        json!(["logs"]),
+        "{listed}"
+    );
+    assert_eq!(listed["snapshots"][0]["shards"]["successful"], 2);
+
+    server
+        .delete("/_snapshot/backups/first")
+        .await
+        .assert_status_ok();
+    server.delete("/logs").await.assert_status_ok();
+    server
+        .post("/_snapshot/backups/copy/_restore?wait_for_completion=true")
+        .await
+        .assert_status_ok();
+    let count: Value = server.get("/logs/_count").await.json();
+    assert_eq!(count["count"], 3);
+
+    let taken = server
+        .put("/_snapshot/backups/copy/_clone/copy")
+        .json(&json!({"indices": "*"}))
+        .expect_failure()
+        .await;
+    taken.assert_status_bad_request();
+    let body: Value = taken.json();
+    assert_eq!(
+        body["error"]["type"], "invalid_snapshot_name_exception",
+        "{body}"
+    );
+    server
+        .put("/_snapshot/backups/copy/_clone/other")
+        .json(&json!({}))
+        .expect_failure()
+        .await
+        .assert_status_bad_request();
+}
+
+#[tokio::test]
+async fn verifying_a_repository_names_the_node() {
+    let (server, _data, repo) = node().await;
+    with_first_snapshot(&server).await;
+    let body: Value = server.post("/_snapshot/backups/_verify").await.json();
+    let nodes = body["nodes"].as_object().unwrap();
+    assert_eq!(nodes.len(), 1, "{body}");
+    assert!(
+        nodes.values().all(|node| node["name"].is_string()),
+        "{body}"
+    );
+    let leftovers: Vec<_> = std::fs::read_dir(repo.path().join("nightly"))
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_name().to_string_lossy().starts_with("tests-"))
+        .collect();
+    assert!(leftovers.is_empty(), "the check removes its file");
+    server
+        .post("/_snapshot/missing/_verify")
+        .expect_failure()
+        .await
+        .assert_status_not_found();
+}
