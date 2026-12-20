@@ -28,12 +28,15 @@ fn the_settings_name_the_container_path_and_endpoint() {
     assert_eq!(azure.origin, "https://acct.blob.core.windows.net");
     assert_eq!(azure.root, "");
     assert_eq!(azure.location(), "azure://opensearch-snapshots/snaps");
-    assert_eq!(azure.blob("s1/snapshot.json"), "snaps/s1/snapshot.json");
     assert_eq!(
-        azure.key("snaps/s1/snapshot.json"),
+        azure.base.name("s1/snapshot.json"),
+        "snaps/s1/snapshot.json"
+    );
+    assert_eq!(
+        azure.base.key("snaps/s1/snapshot.json"),
         Some("s1/snapshot.json")
     );
-    assert_eq!(azure.under(""), "snaps/");
+    assert_eq!(azure.base.under(""), "snaps/");
 
     let azurite = AzureStore::open(
         "r",
@@ -47,7 +50,7 @@ fn the_settings_name_the_container_path_and_endpoint() {
         (azurite.origin.as_str(), azurite.root.as_str()),
         ("http://127.0.0.1:10000", "/devstoreaccount1")
     );
-    assert_eq!(azurite.under(""), "");
+    assert_eq!(azurite.base.under(""), "");
 }
 
 #[test]

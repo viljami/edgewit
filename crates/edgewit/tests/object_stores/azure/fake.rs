@@ -49,7 +49,7 @@ pub async fn start() -> FakeAzure {
 async fn handle(State(blobs): State<Blobs>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let body = axum::body::to_bytes(body, usize::MAX).await.unwrap();
-    let query = pairs(parts.uri.query().unwrap_or_default());
+    let query = crate::url::pairs(parts.uri.query().unwrap_or_default());
     let mut headers: Vec<(String, String)> = parts
         .headers
         .iter()
@@ -76,7 +76,7 @@ async fn handle(State(blobs): State<Blobs>, request: Request) -> Response {
     {
         return (StatusCode::FORBIDDEN, "AuthenticationFailed").into_response();
     }
-    let path = decode(parts.uri.path());
+    let path = crate::url::decode(parts.uri.path());
     let Some(path) = path.strip_prefix(&format!("/{ACCOUNT}/")) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
@@ -167,31 +167,4 @@ fn list(
     }
     xml.push_str("</EnumerationResults>");
     xml.into_response()
-}
-
-fn pairs(query: &str) -> Vec<(String, String)> {
-    query
-        .split('&')
-        .filter(|pair| !pair.is_empty())
-        .map(|pair| {
-            let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
-            (decode(name), decode(value))
-        })
-        .collect()
-}
-
-fn decode(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut at = 0;
-    while at < bytes.len() {
-        if bytes[at] == b'%' && at + 2 < bytes.len() {
-            out.push(u8::from_str_radix(&text[at + 1..at + 3], 16).unwrap());
-            at += 3;
-        } else {
-            out.push(bytes[at]);
-            at += 1;
-        }
-    }
-    String::from_utf8(out).unwrap()
 }

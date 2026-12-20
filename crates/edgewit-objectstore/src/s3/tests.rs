@@ -33,15 +33,15 @@ fn the_settings_name_the_bucket_path_and_endpoint() {
     );
     assert!(store.path_style);
     assert_eq!(
-        store.object("s1/snapshot.json"),
+        store.base.name("s1/snapshot.json"),
         "snapshots/s1/snapshot.json"
     );
     assert_eq!(
-        store.key("snapshots/s1/snapshot.json"),
+        store.base.key("snapshots/s1/snapshot.json"),
         Some("s1/snapshot.json")
     );
-    assert_eq!(store.key("other/s1"), None);
-    assert_eq!(store.under(""), "snapshots/");
+    assert_eq!(store.base.key("other/s1"), None);
+    assert_eq!(store.base.under(""), "snapshots/");
 
     let aws = S3Store::open(
         "r",
@@ -50,8 +50,8 @@ fn the_settings_name_the_bucket_path_and_endpoint() {
     )
     .unwrap();
     assert_eq!(aws.host, "s3.eu-north-1.amazonaws.com");
-    assert_eq!(aws.under(""), "");
-    assert_eq!(aws.under("s1"), "s1/");
+    assert_eq!(aws.base.under(""), "");
+    assert_eq!(aws.base.under("s1"), "s1/");
 }
 
 #[test]
