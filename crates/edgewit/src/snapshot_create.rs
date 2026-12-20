@@ -23,6 +23,7 @@ use serde_json::{Value, json};
 use crate::{
     error::OpenSearchError,
     indices::blocking,
+    node::Node,
     params, render,
     snapshots::{describe, now, validate_name},
 };
@@ -56,6 +57,7 @@ const PARAMS: &[&str] = &[
 )]
 pub async fn create(
     State(engine): State<Arc<Engine>>,
+    State(node): State<Arc<Node>>,
     Path((repository, name)): Path<(String, String)>,
     uri: Uri,
     headers: HeaderMap,
@@ -79,11 +81,11 @@ pub async fn create(
     let info = blocking(move || {
         let (_, location) = engine.repositories().get(&repository)?;
         match part.as_deref() {
-            Some("start") => start(&engine, &location, &repository, &name, &body).map(Some),
+            Some("start") => start(&engine, &node, &location, &repository, &name, &body).map(Some),
             Some("shards") => shards(&engine, &location, &repository, &name).map(|()| None),
             Some("info") => finish(&location, &repository, &name),
             _ => {
-                let info = start(&engine, &location, &repository, &name, &body)?;
+                let info = start(&engine, &node, &location, &repository, &name, &body)?;
                 if wait {
                     return complete(&engine, &location, &repository, &name);
                 }
@@ -120,18 +122,21 @@ pub async fn create(
 )]
 pub async fn create_post(
     state: State<Arc<Engine>>,
+    node: State<Arc<Node>>,
     path: Path<(String, String)>,
     uri: Uri,
     headers: HeaderMap,
     query: Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    create(state, path, uri, headers, query, body).await
+    create(state, node, path, uri, headers, query, body).await
 }
 
-/// Writes the description of a new snapshot of the indices `body` names, marked in progress.
+/// Writes the description of a new snapshot of the indices `body` names, marked in progress, and the global state
+/// unless `include_global_state` is false.
 fn start(
     engine: &Engine,
+    node: &Node,
     location: &FsPath,
     repository: &str,
     name: &str,
@@ -147,6 +152,10 @@ fn start(
         ));
     }
     let indices = selected(engine, body)?;
+    let include_global_state = body["include_global_state"].as_bool().unwrap_or(true);
+    if include_global_state {
+        crate::global_state::save(&node.data_dir, location, name)?;
+    }
     let started = now();
     let info = layout::Info {
         snapshot: name.to_owned(),
@@ -161,7 +170,7 @@ fn start(
                 (meta.name.clone(), index)
             })
             .collect(),
-        include_global_state: body["include_global_state"].as_bool().unwrap_or(true),
+        include_global_state,
         start_time_in_millis: started,
         end_time_in_millis: started,
         shards_total: indices

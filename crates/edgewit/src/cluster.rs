@@ -9,6 +9,7 @@ pub mod bulk;
 pub mod copy;
 pub mod discovery;
 pub mod disk;
+pub mod global;
 pub mod import;
 pub mod jobs;
 pub mod launch;

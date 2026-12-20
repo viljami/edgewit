@@ -1,6 +1,8 @@
 //! `POST /_snapshot/{repository}/{snapshot}/_restore` (ADR 0025): creates each selected index of a snapshot again,
 //! under its own name or a renamed one, and writes its documents back through `_bulk`. In a cluster the coordinating
-//! node does it all: it creates the indices through the manager and writes through the cluster's `_bulk`.
+//! node does it all: it creates the indices through the manager and writes through the cluster's `_bulk`. With
+//! `include_global_state` it first puts the snapshot's global state back (ADR 0067); in a cluster the restore runs on
+//! the manager, which publishes it.
 //! <https://docs.opensearch.org/3.10/api-reference/snapshots/restore-snapshot/>
 
 use std::sync::Arc;
@@ -21,7 +23,7 @@ use edgewit_core::{
 use regex::Regex;
 use serde_json::{Value, json};
 
-use crate::{error::OpenSearchError, indices::blocking, params, render};
+use crate::{error::OpenSearchError, indices::blocking, node::Node, params, render};
 
 /// Documents per `_bulk` request.
 const BATCH: usize = 1000;
@@ -43,6 +45,7 @@ const BATCH: usize = 1000;
 )]
 pub async fn post(
     State(engine): State<Arc<Engine>>,
+    State(node): State<Arc<Node>>,
     Path((repository, name)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -88,6 +91,18 @@ pub async fn post(
                         info.uuid
                     ),
                 ));
+            }
+        }
+        if body["include_global_state"].as_bool().unwrap_or(false) {
+            let files = crate::global_state::load(&location, &name)?;
+            match engine.peers() {
+                Some(peers) => peers.put_files(&files).map_err(|reason| {
+                    IndexError::of(
+                        ErrorKind::SnapshotRestoreException,
+                        format!("[{repository}:{name}] cannot restore the global state: {reason}"),
+                    )
+                })?,
+                None => crate::global_state::apply(&engine, &node, &files)?,
             }
         }
         let include_aliases = body["include_aliases"].as_bool().unwrap_or(true);

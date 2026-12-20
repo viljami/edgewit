@@ -54,6 +54,14 @@ pub trait Peers: Send + Sync + Debug {
     /// The update's failure reason.
     fn put_mapping(&self, name: &str, body: Vec<u8>) -> Result<(), String>;
 
+    /// Has the cluster manager write the metadata files `files` (name and content) and publish them, and waits until
+    /// every node has them: a restore's global state (ADR 0067).
+    ///
+    /// # Errors
+    ///
+    /// There is no manager, a file cannot be written, or the cluster did not accept them.
+    fn put_files(&self, files: &[(String, String)]) -> Result<(), String>;
+
     /// Publishes this node's metadata to the cluster, after a job changed it.
     ///
     /// # Errors

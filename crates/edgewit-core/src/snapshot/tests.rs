@@ -189,3 +189,24 @@ fn a_symbolic_link_inside_path_repo_cannot_lead_out_of_it() {
         )
         .unwrap();
 }
+
+#[test]
+fn a_snapshot_keeps_its_global_state_files_by_plain_name() {
+    let location = tempfile::tempdir().unwrap();
+    layout::write_global(location.path(), "s1", "templates.json", b"{}").unwrap();
+    assert_eq!(
+        layout::read_global(location.path(), "s1", "templates.json").unwrap(),
+        Some(b"{}".to_vec())
+    );
+    assert_eq!(
+        layout::read_global(location.path(), "s1", "other.json").unwrap(),
+        None
+    );
+    for name in ["../escape.json", "a/b.json", ".."] {
+        assert!(
+            layout::write_global(location.path(), "s1", name, b"{}").is_err(),
+            "{name}"
+        );
+    }
+    assert!(layout::write_global(location.path(), "..", "templates.json", b"{}").is_err());
+}

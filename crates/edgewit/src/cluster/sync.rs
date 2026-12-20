@@ -216,7 +216,8 @@ fn same(one: &str, other: &str) -> bool {
         )
 }
 
-fn reload(engine: &Engine, node: &Node) {
+/// Reloads what the metadata files under `data_dir` hold.
+pub(crate) fn reload(engine: &Engine, node: &Node) {
     if let Err(err) = engine.reload_metadata() {
         tracing::error!("cannot reload the catalog: {err}");
     }
