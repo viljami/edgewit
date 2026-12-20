@@ -1,14 +1,12 @@
 //! Incremental snapshots (ADR 0064): a shard's documents are stored as chunks shared by every snapshot of the
-//! repository, in `<location>/_blobs/<sha256>.json`, and each snapshot lists the chunks of each shard. A chunk ends
+//! repository, as `_blobs/<sha256>.json` in its store, and each snapshot lists the chunks of each shard. A chunk ends
 //! after a document whose line hashes to a boundary, so a change to a few documents changes only the chunks that hold
 //! them, and a snapshot after it writes only those. A chunk no snapshot lists any more is removed when a snapshot is
 //! deleted, or by `_cleanup`.
 
 use std::{
     collections::HashSet,
-    fs::File,
-    io::{self, BufRead, BufReader},
-    path::{Path, PathBuf},
+    io::{self, BufRead},
     time::{Duration, SystemTime},
 };
 
@@ -17,6 +15,7 @@ use std::fmt::Write as _;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use super::store::Store;
 use crate::wal::Record;
 
 /// The directory of the chunks, in the repository's location. Snapshot names may not start with `_`.
@@ -85,14 +84,12 @@ pub struct Freed {
 /// # Errors
 ///
 /// A chunk cannot be written.
-pub fn write(location: &Path, records: &[Record]) -> io::Result<List> {
+pub fn write(location: &dyn Store, records: &[Record]) -> io::Result<List> {
     let started = std::time::Instant::now();
-    let dir = location.join(DIR);
-    std::fs::create_dir_all(&dir)?;
     let (mut blobs, mut incremental, mut total) = (Vec::new(), Files::default(), Files::default());
     let mut chunk = Vec::new();
     let mut flush = |chunk: &mut Vec<u8>| -> io::Result<()> {
-        let (id, new) = store(&dir, chunk)?;
+        let (id, new) = store(location, chunk)?;
         total.add(chunk.len());
         if new {
             incremental.add(chunk.len());
@@ -125,11 +122,11 @@ pub fn write(location: &Path, records: &[Record]) -> io::Result<List> {
 /// # Errors
 ///
 /// A chunk is missing.
-pub fn total(location: &Path, ids: &[String]) -> io::Result<Files> {
+pub fn total(location: &dyn Store, ids: &[String]) -> io::Result<Files> {
     let mut files = Files::default();
     for id in ids {
         files.file_count += 1;
-        files.size_in_bytes += std::fs::metadata(path(location, id)?)?.len();
+        files.size_in_bytes += location.size(&key(id)?)?.ok_or_else(|| missing(id))?;
     }
     Ok(files)
 }
@@ -139,11 +136,11 @@ pub fn total(location: &Path, ids: &[String]) -> io::Result<Files> {
 /// # Errors
 ///
 /// A chunk is missing, cannot be read or holds a line that is not a record.
-pub fn read(location: &Path, ids: &[String]) -> io::Result<Vec<Record>> {
+pub fn read(location: &dyn Store, ids: &[String]) -> io::Result<Vec<Record>> {
     let mut records = Vec::new();
     for id in ids {
-        let file = File::open(path(location, id)?)?;
-        for line in BufReader::new(file).lines() {
+        let bytes = location.read(&key(id)?)?.ok_or_else(|| missing(id))?;
+        for line in bytes.lines() {
             records.push(serde_json::from_str(&line?).map_err(io::Error::other)?);
         }
     }
@@ -156,48 +153,43 @@ pub fn read(location: &Path, ids: &[String]) -> io::Result<Vec<Record>> {
 /// # Errors
 ///
 /// The repository cannot be read, or a chunk cannot be removed.
-pub fn collect_garbage(location: &Path, grace: Duration) -> io::Result<Freed> {
+pub fn collect_garbage(location: &dyn Store, grace: Duration) -> io::Result<Freed> {
     let listed = listed(location)?;
     let mut freed = Freed::default();
-    let entries = match std::fs::read_dir(location.join(DIR)) {
-        Ok(entries) => entries,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(freed),
-        Err(err) => return Err(err),
-    };
     let now = SystemTime::now();
-    for entry in entries {
-        let entry = entry?;
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let Some(id) = name.strip_suffix(".json") else {
+    for object in location.list(DIR)? {
+        let Some(id) = object
+            .key
+            .strip_prefix(DIR)
+            .and_then(|rest| rest.strip_prefix('/'))
+            .and_then(|name| name.strip_suffix(".json"))
+        else {
             continue;
         };
-        let metadata = entry.metadata()?;
-        let age = now.duration_since(metadata.modified()?).unwrap_or_default();
+        let age = now.duration_since(object.modified).unwrap_or_default();
         if !listed.contains(id) && age >= grace {
-            std::fs::remove_file(entry.path())?;
+            location.remove(&object.key)?;
             freed.blobs += 1;
-            freed.bytes += metadata.len();
+            freed.bytes += object.size;
         }
     }
     Ok(freed)
 }
 
 /// Every chunk id a shard of a snapshot in `location` lists.
-fn listed(location: &Path) -> io::Result<HashSet<String>> {
+fn listed(location: &dyn Store) -> io::Result<HashSet<String>> {
     let mut ids = HashSet::new();
-    for snapshot in dirs(location)? {
-        if snapshot
-            .file_name()
-            .is_some_and(|name| name.to_string_lossy().starts_with('_'))
-        {
+    for snapshot in location.children("")? {
+        if snapshot.starts_with('_') {
             continue;
         }
-        for index in dirs(&snapshot.join("indices"))? {
-            for entry in std::fs::read_dir(index)? {
-                let path = entry?.path();
-                if path.to_string_lossy().ends_with(LIST) {
-                    let list: List =
-                        serde_json::from_slice(&std::fs::read(path)?).map_err(io::Error::other)?;
+        let indices = format!("{snapshot}/indices");
+        for index in location.children(&indices)? {
+            for object in location.list(&format!("{indices}/{index}"))? {
+                if object.key.ends_with(LIST)
+                    && let Some(bytes) = location.read(&object.key)?
+                {
+                    let list: List = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
                     ids.extend(list.blobs().iter().cloned());
                 }
             }
@@ -206,57 +198,38 @@ fn listed(location: &Path) -> io::Result<HashSet<String>> {
     Ok(ids)
 }
 
-/// The directories in `dir`; none when it does not exist.
-fn dirs(dir: &Path) -> io::Result<Vec<PathBuf>> {
-    let entries = match std::fs::read_dir(dir) {
-        Ok(entries) => entries,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(err) => return Err(err),
-    };
-    let mut found = Vec::new();
-    for entry in entries {
-        let entry = entry?;
-        if entry.file_type()?.is_dir() {
-            found.push(entry.path());
-        }
-    }
-    Ok(found)
-}
-
 /// Stores `chunk` under its hash, unless it is there already; then it is marked as just used, so a cleanup running
 /// meanwhile keeps it. Returns its id, and whether it was new.
-fn store(dir: &Path, chunk: &[u8]) -> io::Result<(String, bool)> {
+fn store(location: &dyn Store, chunk: &[u8]) -> io::Result<(String, bool)> {
     let id = Sha256::digest(chunk)
         .iter()
         .fold(String::with_capacity(64), |mut id, byte| {
             let _ = write!(id, "{byte:02x}");
             id
         });
-    let name = format!("{id}.json");
-    let new = match File::options().write(true).open(dir.join(&name)) {
-        Ok(file) => {
-            file.set_modified(SystemTime::now())?;
-            false
-        }
-        Err(err) if err.kind() == io::ErrorKind::NotFound => {
-            crate::atomic_file::write(dir, &name, chunk)?;
-            true
-        }
-        Err(err) => return Err(err),
-    };
+    let key = key(&id)?;
+    let new = !location.touch(&key)?;
+    if new {
+        location.write(&key, chunk)?;
+    }
     Ok((id, new))
 }
 
-/// The file of chunk `id`, which must be a hash.
-fn path(location: &Path, id: &str) -> io::Result<PathBuf> {
+/// The key of chunk `id`, which must be a hash.
+fn key(id: &str) -> io::Result<String> {
     if id.len() == 64 && id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        Ok(location.join(DIR).join(format!("{id}.json")))
+        Ok(format!("{DIR}/{id}.json"))
     } else {
         Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!("not a chunk id: {id}"),
         ))
     }
+}
+
+/// A chunk a list names that the repository does not hold.
+fn missing(id: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::NotFound, format!("chunk {id} is missing"))
 }
 
 /// The 64-bit FNV-1a hash of `bytes`: cheap, and the same on every platform.

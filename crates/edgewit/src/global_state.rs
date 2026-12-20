@@ -5,6 +5,7 @@
 
 use std::{io, path::Path};
 
+use edgewit_core::snapshot::store::Store;
 use edgewit_core::{engine::Engine, snapshot::layout};
 
 use crate::node::Node;
@@ -22,7 +23,7 @@ pub const FILES: &[&str] = &[
 /// # Errors
 ///
 /// A file cannot be read or written.
-pub fn save(data_dir: &Path, location: &Path, snapshot: &str) -> io::Result<()> {
+pub fn save(data_dir: &Path, location: &dyn Store, snapshot: &str) -> io::Result<()> {
     for name in FILES {
         match std::fs::read(data_dir.join(name)) {
             Ok(bytes) => layout::write_global(location, snapshot, name, &bytes)?,
@@ -38,7 +39,7 @@ pub fn save(data_dir: &Path, location: &Path, snapshot: &str) -> io::Result<()> 
 /// # Errors
 ///
 /// A file cannot be read, or is not text.
-pub fn load(location: &Path, snapshot: &str) -> io::Result<Vec<(String, String)>> {
+pub fn load(location: &dyn Store, snapshot: &str) -> io::Result<Vec<(String, String)>> {
     let mut files = Vec::new();
     for name in FILES {
         if let Some(bytes) = layout::read_global(location, snapshot, name)? {

@@ -4,7 +4,7 @@
 //! the other two steps run in the background.
 //! <https://docs.opensearch.org/3.10/api-reference/snapshots/create-snapshot/>
 
-use std::{path::Path as FsPath, sync::Arc};
+use std::sync::Arc;
 
 use axum::{
     body::Bytes,
@@ -12,6 +12,7 @@ use axum::{
     http::{HeaderMap, Uri},
     response::Response,
 };
+use edgewit_core::snapshot::store::Store;
 use edgewit_core::{
     catalog::IndexMeta,
     engine::Engine,
@@ -137,7 +138,7 @@ pub async fn create_post(
 fn start(
     engine: &Engine,
     node: &Node,
-    location: &FsPath,
+    location: &dyn Store,
     repository: &str,
     name: &str,
     body: &Value,
@@ -188,7 +189,7 @@ fn start(
 /// deleted meanwhile.
 fn shards(
     engine: &Engine,
-    location: &FsPath,
+    location: &dyn Store,
     repository: &str,
     name: &str,
 ) -> Result<(), IndexError> {
@@ -208,7 +209,7 @@ fn shards(
 /// Counts the shards of the running snapshot `name` written, and clears its mark. A snapshot deleted meanwhile
 /// leaves nothing behind.
 fn finish(
-    location: &FsPath,
+    location: &dyn Store,
     repository: &str,
     name: &str,
 ) -> Result<Option<layout::Info>, IndexError> {
@@ -233,7 +234,7 @@ fn finish(
 /// The two steps after `start`, as one node does them.
 fn complete(
     engine: &Engine,
-    location: &FsPath,
+    location: &dyn Store,
     repository: &str,
     name: &str,
 ) -> Result<Option<layout::Info>, IndexError> {

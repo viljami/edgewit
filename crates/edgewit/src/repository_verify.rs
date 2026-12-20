@@ -3,13 +3,14 @@
 //! checks the shared directory ([`crate::cluster::verify`]).
 //! <https://docs.opensearch.org/3.10/api-reference/snapshots/verify-snapshot-repository/>
 
-use std::{path::Path as FsPath, sync::Arc};
+use std::sync::Arc;
 
 use axum::{
     extract::{Path, Query, State},
     http::Uri,
     response::Response,
 };
+use edgewit_core::snapshot::store::Store;
 use edgewit_core::{
     engine::Engine,
     error::{ErrorKind, IndexError},
@@ -52,7 +53,7 @@ pub async fn verify(
         check(&location, &id).map_err(|err| {
             IndexError::of(
                 ErrorKind::RepositoryVerificationException,
-                format!("[{repository}] store location [{}] is not accessible on the node [{id}]: {err}", location.display()),
+                format!("[{repository}] store location [{}] is not accessible on the node [{id}]: {err}", location.location()),
             )
         })
     })
@@ -64,20 +65,20 @@ pub async fn verify(
 }
 
 /// Writes a file into `location`, reads it back and removes it.
-fn check(location: &FsPath, node: &str) -> std::io::Result<()> {
-    let dir = location.join(format!("tests-{}", edgewit_core::id::generate()?));
-    std::fs::create_dir_all(&dir)?;
-    let name = format!("data-{node}.dat");
+fn check(location: &dyn Store, node: &str) -> std::io::Result<()> {
+    let dir = format!("tests-{}", edgewit_core::id::generate()?);
+    let key = format!("{dir}/data-{node}.dat");
     let written = edgewit_core::id::generate()?;
-    let checked = edgewit_core::atomic_file::write(&dir, &name, written.as_bytes())
-        .and_then(|()| std::fs::read_to_string(dir.join(&name)))
+    let checked = location
+        .write(&key, written.as_bytes())
+        .and_then(|()| location.read(&key))
         .and_then(|read| {
-            if read == written {
+            if read.as_deref() == Some(written.as_bytes()) {
                 Ok(())
             } else {
                 Err(std::io::Error::other("the file read back differs"))
             }
         });
-    std::fs::remove_dir_all(&dir)?;
+    location.remove_all(&dir)?;
     checked
 }

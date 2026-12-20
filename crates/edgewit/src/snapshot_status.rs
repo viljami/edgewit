@@ -3,13 +3,14 @@
 //! `_snapshot/{repository}/_status` list the snapshots running now (ADR 0066), whose unwritten shards are `STARTED`.
 //! <https://docs.opensearch.org/3.10/api-reference/snapshots/get-snapshot-status/>
 
-use std::{collections::BTreeMap, path::Path as FsPath, sync::Arc};
+use std::{collections::BTreeMap, sync::Arc};
 
 use axum::{
     extract::{Path, Query, State},
     http::Uri,
     response::Response,
 };
+use edgewit_core::snapshot::store::Store;
 use edgewit_core::{
     engine::Engine,
     error::IndexError,
@@ -170,7 +171,7 @@ pub async fn running(
 }
 
 /// The status of each running snapshot in `location`.
-fn in_progress(location: &FsPath, repository: &str) -> Result<Vec<Value>, IndexError> {
+fn in_progress(location: &dyn Store, repository: &str) -> Result<Vec<Value>, IndexError> {
     layout::list(location, repository)?
         .iter()
         .filter(|info| info.in_progress)
@@ -179,7 +180,7 @@ fn in_progress(location: &FsPath, repository: &str) -> Result<Vec<Value>, IndexE
 }
 
 /// One snapshot's status.
-fn describe(location: &FsPath, repository: &str, info: &Info) -> Result<Value, IndexError> {
+fn describe(location: &dyn Store, repository: &str, info: &Info) -> Result<Value, IndexError> {
     let mut all = Sum::default();
     let mut indices = Map::new();
     for (name, index) in &info.indices {

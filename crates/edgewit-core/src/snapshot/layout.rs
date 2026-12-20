@@ -1,20 +1,18 @@
-//! A snapshot on disk: `<location>/<snapshot>/snapshot.json` describes it, and
-//! `<location>/<snapshot>/indices/<index>/<shard>.blobs.json` lists the chunks holding each shard's documents, one JSON
+//! A snapshot in a repository's store ([`super::store`], ADR 0068): `<snapshot>/snapshot.json` describes it, and
+//! `<snapshot>/indices/<index>/<shard>.blobs.json` lists the chunks holding each shard's documents, one JSON
 //! line each, shared with the repository's other snapshots ([`super::blobs`], ADR 0064). Snapshots taken before
 //! 3.24.0 hold each shard's documents in `<shard>.json` instead, and are read as they are. Plain files, so a snapshot
 //! can be copied, inspected and restored by any node that sees the directory.
 
 use std::{
     collections::BTreeMap,
-    fs::File,
-    io::{self, BufRead, BufReader},
-    path::{Path, PathBuf},
+    io::{self, BufRead},
 };
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::blobs;
+use super::{blobs, store::Store};
 use crate::{
     error::{ErrorKind, IndexError},
     name::is_plain_dir,
@@ -64,26 +62,15 @@ impl Info {
     }
 }
 
-/// `<location>/<snapshot>`, or `None` for a name that would leave `location`.
-fn snapshot_dir(location: &Path, snapshot: &str) -> Option<PathBuf> {
-    is_plain_dir(snapshot).then(|| location.join(snapshot))
+/// The key of `name` in `snapshot`, or `None` when the snapshot's name is not a plain name.
+fn snapshot_key(snapshot: &str, name: &str) -> Option<String> {
+    is_plain_dir(snapshot).then(|| format!("{snapshot}/{name}"))
 }
 
-/// A shard's file with `extension`: `json` for the documents of an older snapshot, [`blobs::LIST`] for its chunks.
-fn shard_file(
-    location: &Path,
-    snapshot: &str,
-    index: &str,
-    number: u32,
-    extension: &str,
-) -> io::Result<PathBuf> {
-    snapshot_dir(location, snapshot)
+/// A shard's key with `extension`: `json` for the documents of an older snapshot, [`blobs::LIST`] for its chunks.
+fn shard_key(snapshot: &str, index: &str, number: u32, extension: &str) -> io::Result<String> {
+    snapshot_key(snapshot, &format!("{INDICES}/{index}/{number}.{extension}"))
         .filter(|_| is_plain_dir(index))
-        .map(|dir| {
-            dir.join(INDICES)
-                .join(index)
-                .join(format!("{number}.{extension}"))
-        })
         .ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -98,28 +85,39 @@ fn shard_file(
 ///
 /// A file cannot be written.
 pub fn write_shard(
-    location: &Path,
+    location: &dyn Store,
     snapshot: &str,
     index: &str,
     number: u32,
     records: &[Record],
 ) -> io::Result<()> {
-    let path = shard_file(location, snapshot, index, number, blobs::LIST)?;
+    let key = shard_key(snapshot, index, number, blobs::LIST)?;
     let list = blobs::write(location, records)?;
-    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "no shard file"));
-    };
-    std::fs::create_dir_all(dir)?;
     let bytes = serde_json::to_vec(&list).map_err(io::Error::other)?;
-    crate::atomic_file::write(dir, &name.to_string_lossy(), &bytes)
+    location.write(&key, &bytes)
 }
 
 /// Whether a shard's documents were written.
 #[must_use]
-pub fn has_shard(location: &Path, snapshot: &str, index: &str, number: u32) -> bool {
+pub fn has_shard(location: &dyn Store, snapshot: &str, index: &str, number: u32) -> bool {
     [blobs::LIST, "json"].iter().any(|extension| {
-        shard_file(location, snapshot, index, number, extension).is_ok_and(|path| path.is_file())
+        shard_key(snapshot, index, number, extension)
+            .and_then(|key| location.size(&key))
+            .is_ok_and(|size| size.is_some())
     })
+}
+
+/// A shard's list of chunks, if it has one.
+fn shard_list(
+    location: &dyn Store,
+    snapshot: &str,
+    index: &str,
+    number: u32,
+) -> io::Result<Option<blobs::List>> {
+    location
+        .read(&shard_key(snapshot, index, number, blobs::LIST)?)?
+        .map(|bytes| serde_json::from_slice(&bytes).map_err(io::Error::other))
+        .transpose()
 }
 
 /// One shard's documents.
@@ -128,22 +126,19 @@ pub fn has_shard(location: &Path, snapshot: &str, index: &str, number: u32) -> b
 ///
 /// A file cannot be read or holds a line that is not a record.
 pub fn read_shard(
-    location: &Path,
+    location: &dyn Store,
     snapshot: &str,
     index: &str,
     number: u32,
 ) -> io::Result<Vec<Record>> {
-    let list = shard_file(location, snapshot, index, number, blobs::LIST)?;
-    match std::fs::read(&list) {
-        Ok(bytes) => {
-            let list: blobs::List = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
-            return blobs::read(location, list.blobs());
-        }
-        Err(err) if err.kind() == io::ErrorKind::NotFound => {}
-        Err(err) => return Err(err),
+    if let Some(list) = shard_list(location, snapshot, index, number)? {
+        return blobs::read(location, list.blobs());
     }
-    let file = File::open(shard_file(location, snapshot, index, number, "json")?)?;
-    BufReader::new(file)
+    let key = shard_key(snapshot, index, number, "json")?;
+    let bytes = location
+        .read(&key)?
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("{key} is missing")))?;
+    bytes
         .lines()
         .map(|line| serde_json::from_str(&line?).map_err(io::Error::other))
         .collect()
@@ -156,42 +151,32 @@ pub fn read_shard(
 ///
 /// A file cannot be read.
 pub fn shard_stats(
-    location: &Path,
+    location: &dyn Store,
     snapshot: &str,
     index: &str,
     number: u32,
 ) -> io::Result<Option<(blobs::Files, blobs::Files, u64)>> {
-    let list = shard_file(location, snapshot, index, number, blobs::LIST)?;
-    match std::fs::read(&list) {
-        Ok(bytes) => {
-            let list: blobs::List = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
-            return Ok(Some(match list {
-                blobs::List::Described {
-                    incremental,
-                    total,
-                    time_in_millis,
-                    ..
-                } => (incremental, total, time_in_millis),
-                blobs::List::Plain(ids) => {
-                    let total = blobs::total(location, &ids)?;
-                    (total, total, 0)
-                }
-            }));
+    match shard_list(location, snapshot, index, number)? {
+        Some(blobs::List::Described {
+            incremental,
+            total,
+            time_in_millis,
+            ..
+        }) => return Ok(Some((incremental, total, time_in_millis))),
+        Some(blobs::List::Plain(ids)) => {
+            let total = blobs::total(location, &ids)?;
+            return Ok(Some((total, total, 0)));
         }
-        Err(err) if err.kind() == io::ErrorKind::NotFound => {}
-        Err(err) => return Err(err),
+        None => {}
     }
-    match std::fs::metadata(shard_file(location, snapshot, index, number, "json")?) {
-        Ok(metadata) => {
-            let files = blobs::Files {
-                file_count: 1,
-                size_in_bytes: metadata.len(),
-            };
-            Ok(Some((files, files, 0)))
-        }
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(err) => Err(err),
-    }
+    let size = location.size(&shard_key(snapshot, index, number, "json")?)?;
+    Ok(size.map(|size_in_bytes| {
+        let files = blobs::Files {
+            file_count: 1,
+            size_in_bytes,
+        };
+        (files, files, 0)
+    }))
 }
 
 /// Copies a shard of snapshot `from` into snapshot `to` of the same repository: its list of chunks, which both then
@@ -201,21 +186,15 @@ pub fn shard_stats(
 ///
 /// A file cannot be copied.
 pub fn copy_shard(
-    location: &Path,
+    location: &dyn Store,
     from: &str,
     to: &str,
     index: &str,
     number: u32,
 ) -> io::Result<()> {
     for extension in [blobs::LIST, "json"] {
-        let source = shard_file(location, from, index, number, extension)?;
-        if source.is_file() {
-            let target = shard_file(location, to, index, number, extension)?;
-            if let Some(dir) = target.parent() {
-                std::fs::create_dir_all(dir)?;
-            }
-            std::fs::copy(source, target)?;
-            return Ok(());
+        if let Some(bytes) = location.read(&shard_key(from, index, number, extension)?)? {
+            return location.write(&shard_key(to, index, number, extension)?, &bytes);
         }
     }
     Ok(())
@@ -223,8 +202,9 @@ pub fn copy_shard(
 
 /// Whether `snapshot` exists in `location`.
 #[must_use]
-pub fn exists(location: &Path, snapshot: &str) -> bool {
-    snapshot_dir(location, snapshot).is_some_and(|dir| dir.join(INFO).is_file())
+pub fn exists(location: &dyn Store, snapshot: &str) -> bool {
+    snapshot_key(snapshot, INFO)
+        .is_some_and(|key| location.size(&key).is_ok_and(|size| size.is_some()))
 }
 
 /// Writes `info`, which completes the snapshot.
@@ -232,12 +212,11 @@ pub fn exists(location: &Path, snapshot: &str) -> bool {
 /// # Errors
 ///
 /// The file cannot be written.
-pub fn write_info(location: &Path, info: &Info) -> io::Result<()> {
-    let dir = snapshot_dir(location, &info.snapshot)
+pub fn write_info(location: &dyn Store, info: &Info) -> io::Result<()> {
+    let key = snapshot_key(&info.snapshot, INFO)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "not a plain snapshot name"))?;
-    std::fs::create_dir_all(&dir)?;
     let bytes = serde_json::to_vec_pretty(info).map_err(io::Error::other)?;
-    crate::atomic_file::write(&dir, INFO, &bytes)
+    location.write(&key, &bytes)
 }
 
 /// The snapshot `snapshot` of repository `repository`.
@@ -245,31 +224,28 @@ pub fn write_info(location: &Path, info: &Info) -> io::Result<()> {
 /// # Errors
 ///
 /// `snapshot_missing_exception` when it does not exist, or its description cannot be read.
-pub fn read_info(location: &Path, repository: &str, snapshot: &str) -> Result<Info, IndexError> {
-    let Some(dir) = snapshot_dir(location, snapshot) else {
+pub fn read_info(
+    location: &dyn Store,
+    repository: &str,
+    snapshot: &str,
+) -> Result<Info, IndexError> {
+    let Some(key) = snapshot_key(snapshot, INFO) else {
         return Err(missing(repository, snapshot));
     };
-    match std::fs::read(dir.join(INFO)) {
-        Ok(bytes) => Ok(serde_json::from_slice(&bytes).map_err(io::Error::other)?),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Err(missing(repository, snapshot)),
-        Err(err) => Err(err.into()),
+    match location.read(&key)? {
+        Some(bytes) => Ok(serde_json::from_slice(&bytes).map_err(io::Error::other)?),
+        None => Err(missing(repository, snapshot)),
     }
 }
 
-/// Every complete snapshot in `location`, by name.
+/// Every snapshot in `location`, by start time.
 ///
 /// # Errors
 ///
-/// The directory or a description cannot be read.
-pub fn list(location: &Path, repository: &str) -> Result<Vec<Info>, IndexError> {
+/// The repository or a description cannot be read.
+pub fn list(location: &dyn Store, repository: &str) -> Result<Vec<Info>, IndexError> {
     let mut infos = Vec::new();
-    let entries = match std::fs::read_dir(location) {
-        Ok(entries) => entries,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(infos),
-        Err(err) => return Err(err.into()),
-    };
-    for entry in entries {
-        let name = entry?.file_name().to_string_lossy().into_owned();
+    for name in location.children("")? {
         if exists(location, &name) {
             infos.push(read_info(location, repository, &name)?);
         }
@@ -287,12 +263,11 @@ pub fn list(location: &Path, repository: &str) -> Result<Vec<Info>, IndexError> 
 /// # Errors
 ///
 /// `snapshot_missing_exception` when it does not exist, or the files cannot be removed.
-pub fn delete(location: &Path, repository: &str, snapshot: &str) -> Result<(), IndexError> {
-    let dir = snapshot_dir(location, snapshot).filter(|dir| dir.join(INFO).is_file());
-    let Some(dir) = dir else {
+pub fn delete(location: &dyn Store, repository: &str, snapshot: &str) -> Result<(), IndexError> {
+    if !exists(location, snapshot) {
         return Err(missing(repository, snapshot));
-    };
-    std::fs::remove_dir_all(dir)?;
+    }
+    location.remove_all(snapshot)?;
     blobs::collect_garbage(location, blobs::GRACE)?;
     Ok(())
 }
@@ -302,10 +277,13 @@ pub fn delete(location: &Path, repository: &str, snapshot: &str) -> Result<(), I
 /// # Errors
 ///
 /// `name` or `snapshot` is not a plain name, or the file cannot be written.
-pub fn write_global(location: &Path, snapshot: &str, name: &str, bytes: &[u8]) -> io::Result<()> {
-    let dir = global_dir(location, snapshot, name)?;
-    std::fs::create_dir_all(&dir)?;
-    crate::atomic_file::write(&dir, name, bytes)
+pub fn write_global(
+    location: &dyn Store,
+    snapshot: &str,
+    name: &str,
+    bytes: &[u8],
+) -> io::Result<()> {
+    location.write(&global_key(snapshot, name)?, bytes)
 }
 
 /// The global state file `name` of `snapshot`, if the snapshot holds it.
@@ -313,19 +291,18 @@ pub fn write_global(location: &Path, snapshot: &str, name: &str, bytes: &[u8]) -
 /// # Errors
 ///
 /// `name` or `snapshot` is not a plain name, or the file cannot be read.
-pub fn read_global(location: &Path, snapshot: &str, name: &str) -> io::Result<Option<Vec<u8>>> {
-    match std::fs::read(global_dir(location, snapshot, name)?.join(name)) {
-        Ok(bytes) => Ok(Some(bytes)),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(err) => Err(err),
-    }
+pub fn read_global(
+    location: &dyn Store,
+    snapshot: &str,
+    name: &str,
+) -> io::Result<Option<Vec<u8>>> {
+    location.read(&global_key(snapshot, name)?)
 }
 
-/// The directory of `snapshot`'s global state, when `snapshot` and the file `name` are plain names.
-fn global_dir(location: &Path, snapshot: &str, name: &str) -> io::Result<PathBuf> {
-    snapshot_dir(location, snapshot)
+/// The key of `snapshot`'s global state file `name`, when both are plain names.
+fn global_key(snapshot: &str, name: &str) -> io::Result<String> {
+    snapshot_key(snapshot, &format!("{GLOBAL}/{name}"))
         .filter(|_| is_plain_dir(name))
-        .map(|dir| dir.join(GLOBAL))
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "not a plain name"))
 }
 
@@ -334,11 +311,11 @@ fn global_dir(location: &Path, snapshot: &str, name: &str) -> io::Result<PathBuf
 /// # Errors
 ///
 /// The files cannot be removed.
-pub fn discard(location: &Path, snapshot: &str) -> io::Result<()> {
-    match snapshot_dir(location, snapshot).filter(|dir| !dir.join(INFO).exists()) {
-        Some(dir) if dir.is_dir() => std::fs::remove_dir_all(dir),
-        _ => Ok(()),
+pub fn discard(location: &dyn Store, snapshot: &str) -> io::Result<()> {
+    if is_plain_dir(snapshot) && !exists(location, snapshot) {
+        location.remove_all(snapshot)?;
     }
+    Ok(())
 }
 
 /// `snapshot_missing_exception` for `repository:snapshot`.

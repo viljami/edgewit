@@ -7,7 +7,7 @@ use std::{
     collections::BTreeMap,
     io,
     path::{Component, Path, PathBuf},
-    sync::RwLock,
+    sync::{Arc, RwLock},
 };
 
 use serde::{Deserialize, Serialize};
@@ -21,6 +21,9 @@ use crate::{
 
 pub mod blobs;
 pub mod layout;
+pub mod store;
+
+use store::{FsStore, Store};
 
 /// The registry's file in the data directory.
 pub const FILE: &str = "repositories.json";
@@ -70,12 +73,12 @@ impl Repositories {
         }
     }
 
-    /// The repository `name` and its directory.
+    /// The repository `name` and its store.
     ///
     /// # Errors
     ///
     /// `repository_missing_exception` when there is none.
-    pub fn get(&self, name: &str) -> Result<(Repository, PathBuf), IndexError> {
+    pub fn get(&self, name: &str) -> Result<(Repository, Arc<dyn Store>), IndexError> {
         let repository = self.all()?.remove(name).ok_or_else(|| {
             IndexError::of(
                 ErrorKind::RepositoryMissingException,
@@ -83,7 +86,7 @@ impl Repositories {
             )
         })?;
         let location = self.location(name, &repository)?;
-        Ok((repository, location))
+        Ok((repository, Arc::new(FsStore::new(&location))))
     }
 
     /// Registers `name` from a `PUT /_snapshot/{repo}` body and creates its directory.
@@ -229,7 +232,7 @@ pub fn create_body(meta: &IndexMeta) -> Value {
 /// A shard cannot be read or written.
 pub fn write_primaries(
     engine: &Engine,
-    location: &Path,
+    location: &dyn Store,
     snapshot: &str,
     indices: &[IndexMeta],
 ) -> Result<u64, IndexError> {
