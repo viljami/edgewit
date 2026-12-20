@@ -15,10 +15,16 @@
 //!   allocator evens out a node that joins later. The new copy is copied like a replica; once in sync it takes the
 //!   old one's place. A moved primary hands over with a new primary term, and its other replicas are copied again
 //!   from the new primary, so none keeps a write the new primary never had.
+//! - A node whose disk is above the low watermark gets no new replica and no copy moved to it; above the high
+//!   watermark, not even a new primary (ADR 0054). A new primary may go above the low one, as in OpenSearch, since
+//!   it starts empty.
 
 use std::collections::BTreeMap;
 
-use super::{ClusterState, Copies, Move};
+use super::{ClusterState, Copies, Move, disk::Level};
+
+/// The disk level of each live data node that has one, by node id.
+type Levels = BTreeMap<String, Level>;
 
 /// Brings the allocation in line with the members, the live set and the metadata.
 pub fn allocate(state: &mut ClusterState) {
@@ -66,6 +72,17 @@ pub fn allocate(state: &mut ClusterState) {
             *count += 1;
         }
     }
+    let levels: Levels = state
+        .metadata
+        .disk
+        .levels(&state.disk, load.len())
+        .into_iter()
+        .map(|(node, level)| (node.clone(), level))
+        .collect();
+    let below = |most: Level| {
+        let levels = &levels;
+        move |node: &String| levels.get(node).is_none_or(|level| *level < most)
+    };
     for (uuid, index) in indices {
         let wanted = usize::try_from(index.replicas).unwrap_or(usize::MAX);
         let Some(shards) = state.allocation.get_mut(uuid) else {
@@ -73,7 +90,7 @@ pub fn allocate(state: &mut ClusterState) {
         };
         for copies in shards.iter_mut() {
             if copies.primary.is_none()
-                && let Some(node) = least_loaded(&mut load, copies)
+                && let Some(node) = least_loaded(&mut load, copies, below(Level::High))
             {
                 copies.primary = Some(node);
                 copies.term += 1;
@@ -93,14 +110,14 @@ pub fn allocate(state: &mut ClusterState) {
                 copies.in_sync.remove(&node);
             }
             while copies.replicas.len() < wanted {
-                let Some(node) = least_loaded(&mut load, copies) else {
+                let Some(node) = least_loaded(&mut load, copies, below(Level::Low)) else {
                     break;
                 };
                 copies.replicas.push(node);
             }
         }
     }
-    rebalance(state, &load);
+    rebalance(state, &load, &below(Level::Low));
 }
 
 /// Ends the move of `copies` once its new copy is in sync, or drops it when either node is gone; the new copy then
@@ -132,7 +149,11 @@ fn settle(copies: &mut Copies) {
 
 /// Starts one move from a node with the most copies to the one with the fewest, when they differ by two or more
 /// and no shard is moving or missing a copy: a replica when such a node holds one, else a primary.
-fn rebalance(state: &mut ClusterState, load: &BTreeMap<String, usize>) {
+fn rebalance(
+    state: &mut ClusterState,
+    load: &BTreeMap<String, usize>,
+    takes: &impl Fn(&String) -> bool,
+) {
     let indices = &state.metadata.indices;
     let settled = state.allocation.iter().all(|(uuid, shards)| {
         let wanted = indices.get(uuid).map_or(0, |index| {
@@ -164,6 +185,7 @@ fn rebalance(state: &mut ClusterState, load: &BTreeMap<String, usize>) {
     };
     let Some((to, fewest)) = load
         .iter()
+        .filter(|(node, _)| takes(node))
         .min_by(|a, b| a.1.cmp(b.1).then_with(|| a.0.cmp(b.0)))
     else {
         return;
@@ -229,12 +251,17 @@ fn fail_over(
     }
 }
 
-/// The live data node with the fewest copies that holds none of `copies`, counted as taking one more.
-fn least_loaded(load: &mut BTreeMap<String, usize>, copies: &Copies) -> Option<String> {
+/// The live data node with the fewest copies that holds none of `copies` and `takes` one, counted as taking one
+/// more.
+fn least_loaded(
+    load: &mut BTreeMap<String, usize>,
+    copies: &Copies,
+    takes: impl Fn(&String) -> bool,
+) -> Option<String> {
     let (node, count) = load
         .iter_mut()
         .filter(|(node, _)| {
-            copies.primary.as_ref() != Some(*node) && !copies.replicas.contains(node)
+            copies.primary.as_ref() != Some(*node) && !copies.replicas.contains(node) && takes(node)
         })
         .min_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(b.0)))?;
     *count += 1;

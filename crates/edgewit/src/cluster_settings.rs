@@ -17,6 +17,7 @@ use axum::{
     http::Uri,
     response::Response,
 };
+use edgewit_cluster::state::disk::{self, Thresholds, Watermark};
 use edgewit_core::error::{ErrorKind, IndexError};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -53,6 +54,8 @@ enum Kind {
     Time,
     /// Any text: a byte size, a percentage or a list of patterns.
     Text,
+    /// A disk watermark: a percentage, a ratio or a byte size (ADR 0054).
+    Watermark,
 }
 
 /// The settings Edgewit accepts, with OpenSearch 3.10.1's defaults.
@@ -61,6 +64,7 @@ const KNOWN: &[(&str, Kind, &str)] = &[
     ("action.destructive_requires_name", Kind::Bool, "false"),
     ("cluster.blocks.read_only", Kind::Bool, "false"),
     ("cluster.blocks.read_only_allow_delete", Kind::Bool, "false"),
+    ("cluster.info.update.interval", Kind::Time, "30s"),
     ("cluster.max_shards_per_node", Kind::Int(1), "1000"),
     (
         "cluster.routing.allocation.disk.threshold_enabled",
@@ -69,17 +73,17 @@ const KNOWN: &[(&str, Kind, &str)] = &[
     ),
     (
         "cluster.routing.allocation.disk.watermark.flood_stage",
-        Kind::Text,
+        Kind::Watermark,
         "95%",
     ),
     (
         "cluster.routing.allocation.disk.watermark.high",
-        Kind::Text,
+        Kind::Watermark,
         "90%",
     ),
     (
         "cluster.routing.allocation.disk.watermark.low",
-        Kind::Text,
+        Kind::Watermark,
         "85%",
     ),
     (
@@ -105,6 +109,26 @@ struct Values {
 }
 
 impl Values {
+    /// Refuses watermarks that do not rise from low to flood stage, as OpenSearch does, counting the defaults of the
+    /// ones not set.
+    fn check_watermarks(&self) -> Result<(), OpenSearchError> {
+        let text = |name: &str| {
+            self.get(name).map_or_else(
+                || default_of(name).to_owned(),
+                |value| match value {
+                    Value::String(text) => text.clone(),
+                    other => other.to_string(),
+                },
+            )
+        };
+        Thresholds::check(
+            &text(disk::LOW),
+            &text(disk::HIGH),
+            &text(disk::FLOOD_STAGE),
+        )
+        .map_err(OpenSearchError::illegal_argument)
+    }
+
     /// A setting's value: the transient one over the persistent one.
     fn get(&self, name: &str) -> Option<&Value> {
         self.transient
@@ -171,6 +195,16 @@ impl Store {
         values.persistent = persistent;
         values.take_effect();
         Ok(())
+    }
+
+    /// A setting's value as text, the transient one over the persistent one; none when it is not set.
+    #[must_use]
+    pub fn get(&self, name: &str) -> Option<String> {
+        let values = self.values.lock().unwrap_or_else(PoisonError::into_inner);
+        values.get(name).map(|value| match value {
+            Value::String(text) => text.clone(),
+            other => other.to_string(),
+        })
     }
 
     fn values(&self) -> Values {
@@ -262,6 +296,7 @@ pub async fn put(
     let mut next = values.clone();
     apply(&mut next.persistent, &persistent);
     apply(&mut next.transient, &transient);
+    next.check_watermarks()?;
     if let Some(dir) = &store.dir {
         let bytes = serde_json::to_vec_pretty(&next.persistent).map_err(io::Error::other);
         bytes
@@ -321,6 +356,14 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
         .collect()
 }
 
+/// The default of a known setting.
+fn default_of(name: &str) -> &'static str {
+    KNOWN
+        .iter()
+        .find(|(known, ..)| *known == name)
+        .map_or("", |(.., default)| default)
+}
+
 /// Refuses a value its setting does not take, with OpenSearch's wording.
 fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearchError> {
     let refused = |reason: String| Err(OpenSearchError::illegal_argument(reason));
@@ -345,6 +388,9 @@ fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearchError> {
                 text.to_ascii_uppercase()
             ))
         }
+        Kind::Watermark if Watermark::parse(text).is_none() => refused(format!(
+            "failed to parse setting [{name}] with value [{text}] as a size in bytes: unit is missing or unrecognized"
+        )),
         Kind::Time if params::duration(text).is_none() && text != "-1" => refused(format!(
             "failed to parse setting [{name}] with value [{text}] as a time value: unit is missing or unrecognized"
         )),

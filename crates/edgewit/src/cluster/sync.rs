@@ -10,7 +10,10 @@ use std::{
     sync::Arc,
 };
 
-use edgewit_cluster::{ClusterState, Command, Metadata, state::IndexShards};
+use edgewit_cluster::{
+    ClusterState, Command, Metadata,
+    state::{IndexShards, disk::Thresholds},
+};
 use edgewit_core::engine::Engine;
 
 use super::Cluster;
@@ -33,10 +36,10 @@ pub const FILES: &[&str] = &[
 /// # Errors
 ///
 /// A file exists but cannot be read.
-pub fn collect(engine: &Engine, data_dir: &Path) -> io::Result<Metadata> {
+pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
     let mut files = BTreeMap::new();
     for name in FILES {
-        match std::fs::read_to_string(data_dir.join(name)) {
+        match std::fs::read_to_string(node.data_dir.join(name)) {
             Ok(text) => {
                 files.insert((*name).to_owned(), text);
             }
@@ -61,7 +64,12 @@ pub fn collect(engine: &Engine, data_dir: &Path) -> io::Result<Metadata> {
             )
         })
         .collect();
-    Ok(Metadata { files, indices })
+    let disk = Thresholds::from_settings(|name| node.settings.get(name));
+    Ok(Metadata {
+        files,
+        indices,
+        disk,
+    })
 }
 
 /// Publishes this node's metadata when it differs from the cluster's; the manager calls it after every metadata
@@ -72,7 +80,7 @@ pub fn collect(engine: &Engine, data_dir: &Path) -> io::Result<Metadata> {
 /// The files cannot be read, or the cluster does not commit them; then the node's own metadata is put back to the
 /// cluster's ([`restore`]).
 pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<u64, String> {
-    let metadata = collect(engine, &node.data_dir).map_err(|err| err.to_string())?;
+    let metadata = collect(engine, node).map_err(|err| err.to_string())?;
     let state = cluster.state();
     if state.metadata == metadata {
         return Ok(state.version);

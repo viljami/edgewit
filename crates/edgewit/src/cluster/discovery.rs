@@ -304,14 +304,7 @@ async fn lead(cluster: &Cluster, settled: bool) -> Result<(), String> {
 /// since 3.12.0 also names an earlier build without them. An older node could not read them, so the manager keeps
 /// proposing [`Command::Live`] until all are upgraded.
 fn clocked(state: &edgewit_cluster::ClusterState) -> bool {
-    state.members.values().all(|member| {
-        let mut parts = member
-            .version
-            .split('.')
-            .map(|part| part.parse::<u64>().unwrap_or(0));
-        let (major, minor) = (parts.next().unwrap_or(0), parts.next().unwrap_or(0));
-        (major, minor) >= (3, 13)
-    })
+    super::disk::runs_since(state, (3, 13))
 }
 
 /// This manager's clock: milliseconds since the Unix epoch.

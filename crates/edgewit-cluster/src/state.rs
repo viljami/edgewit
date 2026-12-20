@@ -68,6 +68,9 @@ const fn default_delayed_ms() -> u64 {
 pub struct Metadata {
     pub files: BTreeMap<String, String>,
     pub indices: BTreeMap<String, IndexShards>,
+    /// The disk watermarks the cluster settings set (ADR 0054).
+    #[serde(default)]
+    pub disk: disk::Thresholds,
 }
 
 /// What changes the state. Only the elected cluster manager proposes them.
@@ -92,6 +95,8 @@ pub enum Command {
     InSync(CopyOf),
     /// A replica on `node` missed a write of the shard's primary in `term`: it must be copied again.
     Stale(CopyOf),
+    /// How full each data node's disk is, by node id, as the manager last measured (ADR 0054).
+    Disk(BTreeMap<String, disk::DiskUsage>),
     /// A node leaves the cluster for good, by node id: it is no longer a member nor a voter.
     Remove(String),
     /// The nodes kept out of the voting configuration, by node id (OpenSearch's voting configuration exclusions).
@@ -124,6 +129,7 @@ impl std::fmt::Display for Command {
             Self::Stale(copy) => {
                 write!(f, "stale [{}][{}] on {}", copy.uuid, copy.shard, copy.node)
             }
+            Self::Disk(disks) => write!(f, "disk usage of {} nodes", disks.len()),
             Self::Remove(node) => write!(f, "remove {node}"),
             Self::Exclude(nodes) => write!(f, "exclude {} from voting", nodes.len()),
         }
@@ -185,6 +191,9 @@ pub struct ClusterState {
     /// The members that are not live, by node id, and the clock when each left (ADR 0051).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub left: BTreeMap<String, u64>,
+    /// How full each data node's disk is, by node id (ADR 0054).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub disk: BTreeMap<String, disk::DiskUsage>,
 }
 
 impl ClusterState {
@@ -222,8 +231,10 @@ impl ClusterState {
                 self.live.remove(node);
                 self.left.remove(node);
                 self.voting_exclusions.remove(node);
+                self.disk.remove(node);
             }
             Command::Exclude(nodes) => self.voting_exclusions.clone_from(nodes),
+            Command::Disk(disks) => self.disk.clone_from(disks),
         }
         self.version = version;
         allocation::allocate(self);
@@ -371,5 +382,6 @@ impl ClusterState {
 }
 
 pub mod allocation;
+pub mod disk;
 #[cfg(test)]
 mod tests;
