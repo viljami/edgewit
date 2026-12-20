@@ -29,6 +29,9 @@ pub fn index(meta: &IndexMeta) -> Value {
     if let Some(pipeline) = &meta.settings.final_pipeline {
         settings["final_pipeline"] = pipeline.as_str().into();
     }
+    if meta.settings.read_only_allow_delete {
+        settings["blocks"] = json!({ "read_only_allow_delete": "true" });
+    }
     if let Some(timeout) = &meta.settings.delayed_timeout {
         settings["unassigned"] = json!({ "node_left": { "delayed_timeout": timeout } });
     }

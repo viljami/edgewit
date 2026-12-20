@@ -272,6 +272,13 @@ pub fn execute(
             }
         };
         if let Ok(meta) = target
+            && operation.action != Action::Delete
+            && let Err(error) = meta.settings.writable(&meta.name)
+        {
+            items.push(item(&operation, id, 0, Err(error)));
+            continue;
+        }
+        if let Ok(meta) = target
             && let Err(error) = map_dynamic(engine, meta, &operation.payload)
         {
             items.push(item(&operation, id, 0, Err(error)));

@@ -80,6 +80,7 @@ pub async fn launch(config: &Config, engine: Arc<Engine>, node: Arc<Node>) -> io
         Arc::clone(&context),
         std::time::Duration::from_secs(config.ism.job_interval_secs),
     ));
+    tokio::spawn(super::disk::run(Arc::clone(&context)));
     let transport_app = transport::router(Arc::clone(&context), config.limits.max_body_bytes);
     tokio::spawn(crate::serve_limited(
         listener,
@@ -89,7 +90,6 @@ pub async fn launch(config: &Config, engine: Arc<Engine>, node: Arc<Node>) -> io
         std::future::pending(),
     ));
     tokio::spawn(discovery::run(Arc::clone(&cluster)));
-    tokio::spawn(super::disk::run(Arc::clone(&cluster), Arc::clone(&node)));
     if importing {
         tokio::spawn(super::import::run(
             Arc::clone(&context),

@@ -21,6 +21,9 @@ const FINAL_PIPELINE: &str = "index.final_pipeline";
 const DELAYED_TIMEOUT: &str = "index.unassigned.node_left.delayed_timeout";
 /// OpenSearch's default for [`DELAYED_TIMEOUT`].
 const DEFAULT_DELAYED_TIMEOUT: Duration = Duration::from_secs(60);
+/// The block the disk monitor sets on an index with a copy on a disk past the flood stage watermark (ADR 0056):
+/// documents may be deleted, not written.
+pub const READ_ONLY_ALLOW_DELETE: &str = "index.blocks.read_only_allow_delete";
 /// Amazon OpenSearch Serverless's retention and timestamp settings (ADR 0012).
 const RETENTION: &str = "index.data.retention";
 const TIMESTAMP_FIELD: &str = "index.timestamp_field";
@@ -68,6 +71,9 @@ pub struct IndexSettings {
     /// left allocated to it (ADR 0051).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delayed_timeout: Option<String>,
+    /// `index.blocks.read_only_allow_delete`: writes are refused, deletes allowed (ADR 0056).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub read_only_allow_delete: bool,
 }
 
 /// OpenSearch's default: one replica, no `refresh_interval` shown.
@@ -85,6 +91,7 @@ impl Default for IndexSettings {
             default_pipeline: None,
             final_pipeline: None,
             delayed_timeout: None,
+            read_only_allow_delete: false,
         }
     }
 }
@@ -130,6 +137,18 @@ impl IndexSettings {
     }
 
     /// How long a cluster waits for a node that left before it gives the node's replicas to other nodes:
+    /// Refuses a write of documents to index `name` while it has the flood stage block (ADR 0056); deletes go on.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `cluster_block_exception` (429).
+    pub fn writable(&self, name: &str) -> Result<(), IndexError> {
+        if self.read_only_allow_delete {
+            return Err(IndexError::flood_stage_blocked(name));
+        }
+        Ok(())
+    }
+
     /// `delayed_timeout`, one minute when unset (ADR 0051).
     #[must_use]
     pub fn delayed_timeout(&self) -> Duration {
@@ -223,6 +242,17 @@ impl IndexSettings {
                     positive_time(DELAYED_TIMEOUT, value)?;
                 }
                 self.delayed_timeout = value.map(str::to_owned);
+            }
+            (READ_ONLY_ALLOW_DELETE, value) => {
+                self.read_only_allow_delete = match value {
+                    None | Some("false") => false,
+                    Some("true") => true,
+                    Some(other) => {
+                        return Err(IndexError::illegal_argument(format!(
+                            "Failed to parse value [{other}] as only [true] or [false] are allowed."
+                        )));
+                    }
+                };
             }
             (AUTO_EXPAND_REPLICAS, value) => {
                 if let Some(value) = value {

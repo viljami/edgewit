@@ -288,6 +288,10 @@ impl From<IndexError> for OpenSearchError {
                 .as_ref()
                 .and_then(|detail| detail.cause.clone())
                 .map_or(StatusCode::BAD_REQUEST, |inner| Self::from(inner).status),
+            // A block's status is the first part of its description, as OpenSearch reports it.
+            ErrorKind::ClusterBlockException if error.reason.contains("[TOO_MANY_REQUESTS/") => {
+                StatusCode::TOO_MANY_REQUESTS
+            }
             ErrorKind::ClusterBlockException
             | ErrorKind::UnavailableShardsException
             | ErrorKind::TooManyBucketsException => StatusCode::SERVICE_UNAVAILABLE,

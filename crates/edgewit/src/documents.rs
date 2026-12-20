@@ -344,6 +344,7 @@ async fn index_document(
             None => id::generate()?,
         };
         let (mut meta, mut shard) = engine.index_for(&index, &id)?;
+        meta.settings.writable(&meta.name)?;
         let fields = document::parse(source.as_bytes())?;
         if engine.map_dynamic(&meta, &fields)?.is_some() {
             (meta, shard) = engine.index_for(&index, &id)?;
