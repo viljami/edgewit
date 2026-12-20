@@ -49,6 +49,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         ));
     };
     parsed.query = lucene(&query);
+    parsed.simple = true;
     Ok(Query::QueryString(parsed))
 }
 

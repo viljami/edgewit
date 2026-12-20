@@ -16,8 +16,26 @@ use tokio::net::TcpListener;
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-#[tokio::main]
-async fn main() -> ExitCode {
+/// The stack of each runtime thread. Parsers and query trees recurse as deep as a request nests (up to OpenSearch's
+/// limits, such as 1000 for SQL), and an overflow aborts the whole server; tokio's default of 2 MiB is not enough
+/// for that in every build. Only the pages a thread touches take memory.
+const THREAD_STACK: usize = 16 * 1024 * 1024;
+
+fn main() -> ExitCode {
+    match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .thread_stack_size(THREAD_STACK)
+        .build()
+    {
+        Ok(runtime) => runtime.block_on(serve()),
+        Err(err) => {
+            eprintln!("edgewit: cannot start the runtime: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn serve() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|arg| arg == "--version" || arg == "-V") {
         println!("edgewit {}", edgewit_core::VERSION);

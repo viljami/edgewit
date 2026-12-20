@@ -33,6 +33,8 @@ pub struct QueryString {
     pub tie_breaker: Option<f32>,
     pub phrase_slop: u32,
     pub boost: f32,
+    /// Written as a `simple_query_string`: its groups may nest 1000 deep, and a deeper one fails with its own reason.
+    pub simple: bool,
 }
 
 impl QueryString {
@@ -52,6 +54,7 @@ impl QueryString {
             tie_breaker: None,
             phrase_slop: 0,
             boost: 1.0,
+            simple: false,
         }
     }
 }
@@ -125,6 +128,19 @@ pub fn operator(name: &str) -> Result<Operator, IndexError> {
     }
 }
 
+/// How deep `simple_query_string` groups may nest, as in OpenSearch.
+const SIMPLE_MAX_DEPTH: usize = 1000;
+
+/// How deep the groups of `query` may nest.
+#[must_use]
+pub fn max_depth(query: &QueryString) -> usize {
+    if query.simple {
+        SIMPLE_MAX_DEPTH
+    } else {
+        syntax::MAX_DEPTH
+    }
+}
+
 /// The query `query` stands for on this shard.
 ///
 /// # Errors
@@ -137,7 +153,20 @@ pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexErro
             format!("Failed to parse query [{}]: {why}", query.query),
         )
     };
-    let clauses = syntax::parse(&query.query, query.default_operator).map_err(failed)?;
+    let max_depth = max_depth(query);
+    let clauses = syntax::parse_nested(&query.query, query.default_operator, max_depth).map_err(|why| {
+        if query.simple && why == syntax::too_deep(max_depth, max_depth + 1) {
+            shard_error(
+                ctx,
+                format!(
+                    "failed to create query: [simple_query_string] query text nests parentheses deeper than the \
+                     limit of [{max_depth}]"
+                ),
+            )
+        } else {
+            failed(why)
+        }
+    })?;
     let expander = Expander { ctx, query };
     let mut top = expander
         .group(&clauses, None, query.boost)

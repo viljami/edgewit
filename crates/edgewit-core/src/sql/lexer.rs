@@ -110,3 +110,28 @@ fn quoted(chars: &[char], at: usize, quote: char) -> Option<(String, usize)> {
 
 #[cfg(test)]
 mod tests;
+
+/// The most operators and open parentheses a SQL or PPL statement may hold. OpenSearch refuses expressions nested
+/// deeper than 1000; Edgewit counts every operator, so that no expression it parses can nest deeper, and its
+/// recursive parsers and the trees they build cannot overflow the stack.
+pub const MAX_NESTING: usize = 1000;
+
+/// OpenSearch's reason for an expression nested too deep.
+pub const TOO_DEEP: &str = "Expression nesting depth exceeds the maximum allowed [1000]; simplify the query or reduce \
+                            the number of chained conditions.";
+
+/// Whether `tokens` hold more than [`MAX_NESTING`] operators and open parentheses.
+#[must_use]
+pub fn too_deep(tokens: &[(Token, usize)]) -> bool {
+    tokens
+        .iter()
+        .filter(|(token, _)| match token {
+            Token::Symbol(symbol) => !matches!(*symbol, "," | ";" | "|" | ")"),
+            Token::Name(name) => ["AND", "OR", "NOT", "XOR"]
+                .iter()
+                .any(|word| name.eq_ignore_ascii_case(word)),
+            _ => false,
+        })
+        .nth(MAX_NESTING)
+        .is_some()
+}

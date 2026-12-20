@@ -99,6 +99,14 @@ pub fn parse(query: &str) -> Result<Query, SqlError> {
         let token: String = query.chars().skip(at).take(1).collect();
         syntax(&token, &query.chars().take(at + 1).collect::<String>())
     })?;
+    if crate::sql::lexer::too_deep(&read) {
+        return Err(SqlError {
+            status: 400,
+            kind: "IllegalArgumentException".to_owned(),
+            reason: "Invalid Query".to_owned(),
+            details: crate::sql::lexer::TOO_DEEP.to_owned(),
+        });
+    }
     let mut parser = Parser {
         text: query.to_owned(),
         tokens: read,
