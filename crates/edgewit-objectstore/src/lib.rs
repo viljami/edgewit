@@ -7,18 +7,21 @@ use edgewit_core::{
     snapshot::{Repository, store::Store},
 };
 
+pub mod azure;
 pub mod http;
 pub mod s3;
+mod xml;
 
-/// Opens `s3` repositories, signing with the credentials it was given.
+/// Opens `s3` and `azure` repositories, signing with the credentials it was given.
 #[derive(Debug, Clone, Default)]
 pub struct Remote {
     s3: Option<s3::Credentials>,
+    azure: Option<azure::Credentials>,
 }
 
 impl Remote {
-    /// Signs with the standard AWS variables: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and, for temporary
-    /// credentials, `AWS_SESSION_TOKEN`.
+    /// Signs with the standard variables: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and, for temporary
+    /// credentials, `AWS_SESSION_TOKEN` for `s3`; `AZURE_STORAGE_ACCOUNT` and `AZURE_STORAGE_KEY` for `azure`.
     #[must_use]
     pub fn from_env() -> Self {
         let var = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
@@ -29,14 +32,27 @@ impl Remote {
                 secret_key,
                 session_token: var("AWS_SESSION_TOKEN"),
             });
-        Self { s3 }
+        let azure = var("AZURE_STORAGE_ACCOUNT")
+            .zip(var("AZURE_STORAGE_KEY"))
+            .map(|(account, key)| azure::Credentials { account, key });
+        Self { s3, azure }
     }
 
     /// Signs `s3` requests with `credentials`.
     #[must_use]
-    pub fn with_s3(credentials: s3::Credentials) -> Self {
+    pub fn with_s3(self, credentials: s3::Credentials) -> Self {
         Self {
             s3: Some(credentials),
+            ..self
+        }
+    }
+
+    /// Signs `azure` requests with `credentials`.
+    #[must_use]
+    pub fn with_azure(self, credentials: azure::Credentials) -> Self {
+        Self {
+            azure: Some(credentials),
+            ..self
         }
     }
 }
@@ -50,6 +66,10 @@ impl edgewit_core::snapshot::Remote for Remote {
         match repository.kind.as_str() {
             "s3" => Some(
                 s3::S3Store::open(name, repository, self.s3.clone())
+                    .map(|store| Arc::new(store) as Arc<dyn Store>),
+            ),
+            "azure" => Some(
+                azure::AzureStore::open(name, repository, self.azure.clone())
                     .map(|store| Arc::new(store) as Arc<dyn Store>),
             ),
             _ => None,

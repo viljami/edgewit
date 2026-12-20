@@ -13,7 +13,7 @@ use edgewit_core::{
 };
 use hyper::{Method, StatusCode};
 
-use crate::http;
+use crate::http::{self, ok};
 
 pub mod list;
 pub mod sign;
@@ -333,19 +333,6 @@ impl Store for S3Store {
         names.sort();
         Ok(names)
     }
-}
-
-/// `reply` when it is a success, else an error with its status and the start of its body.
-fn ok(reply: http::Reply) -> io::Result<http::Reply> {
-    if reply.status.is_success() {
-        return Ok(reply);
-    }
-    let body = String::from_utf8_lossy(&reply.body);
-    let start: String = body.chars().take(300).collect();
-    Err(io::Error::other(format!(
-        "s3 answered {}: {start}",
-        reply.status
-    )))
 }
 
 #[cfg(test)]

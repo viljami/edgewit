@@ -11,6 +11,7 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+base64 = "0.22"
 bytes = "1"
 edgewit-core = { path = "../edgewit-core" }
 edgewit-crypto = { path = "../edgewit-crypto" }

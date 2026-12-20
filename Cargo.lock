@@ -706,7 +706,7 @@ checksum = "117240f60069e65410b3ae1bb213295bd828f707b5bec6596a1afc8793ce0cbc"
 
 [[package]]
 name = "edgewit"
-version = "3.28.0"
+version = "3.29.0"
 dependencies = [
  "axum",
  "axum-test",
@@ -751,7 +751,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-bench"
-version = "3.28.0"
+version = "3.29.0"
 dependencies = [
  "reqwest",
  "serde_json",
@@ -760,7 +760,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-cluster"
-version = "3.28.0"
+version = "3.29.0"
 dependencies = [
  "bytes",
  "edgewit-core",
@@ -782,7 +782,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-core"
-version = "3.28.0"
+version = "3.29.0"
 dependencies = [
  "base64 0.22.1",
  "crc32fast",
@@ -805,7 +805,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-crypto"
-version = "3.28.0"
+version = "3.29.0"
 dependencies = [
  "ring",
  "rustls",
@@ -814,7 +814,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-e2e"
-version = "3.28.0"
+version = "3.29.0"
 dependencies = [
  "chrono",
  "edgewit-testkit-snapshot",
@@ -830,8 +830,9 @@ dependencies = [
 
 [[package]]
 name = "edgewit-objectstore"
-version = "3.28.0"
+version = "3.29.0"
 dependencies = [
+ "base64 0.22.1",
  "bytes",
  "edgewit-core",
  "edgewit-crypto",
@@ -850,7 +851,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-security"
-version = "3.28.0"
+version = "3.29.0"
 dependencies = [
  "bcrypt",
  "regex",
@@ -866,7 +867,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-testkit-snapshot"
-version = "3.28.0"
+version = "3.29.0"
 dependencies = [
  "insta",
 ]
