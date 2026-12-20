@@ -94,6 +94,7 @@ fn a_snapshot_keeps_its_shards_and_description() {
         )]
         .into(),
         include_global_state: true,
+        metadata: None,
         start_time_in_millis: 1,
         end_time_in_millis: 2,
         shards_total: 1,
@@ -177,6 +178,7 @@ fn a_name_that_leaves_the_repository_reaches_nothing() {
         uuid: "u".into(),
         indices: BTreeMap::new(),
         include_global_state: true,
+        metadata: None,
         start_time_in_millis: 1,
         end_time_in_millis: 2,
         shards_total: 0,
