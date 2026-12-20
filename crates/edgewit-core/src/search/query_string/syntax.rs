@@ -25,10 +25,29 @@ enum Modifier {
 ///
 /// Why the text does not parse, as Lucene's parser would say it.
 pub fn parse(text: &str, operator: Operator) -> Result<Vec<(Occur, Node)>, String> {
+    parse_nested(text, operator, MAX_DEPTH)
+}
+
+/// How deep `query_string` groups may nest: OpenSearch's `search.query.max_query_nesting_depth`. A deeper text would
+/// overflow the stack of a recursive parser.
+pub const MAX_DEPTH: usize = 200;
+
+/// As [`parse`], with groups nesting at most `max_depth` deep.
+///
+/// # Errors
+///
+/// As [`parse`], and OpenSearch's error for groups nested deeper than `max_depth`.
+pub fn parse_nested(
+    text: &str,
+    operator: Operator,
+    max_depth: usize,
+) -> Result<Vec<(Occur, Node)>, String> {
     let mut parser = Parser {
         chars: text.chars().collect(),
         at: 0,
         operator,
+        depth: 0,
+        max_depth,
     };
     let clauses = parser.query(false)?;
     parser.skip_spaces();
@@ -45,6 +64,9 @@ struct Parser {
     chars: Vec<char>,
     at: usize,
     operator: Operator,
+    /// How many groups are open.
+    depth: usize,
+    max_depth: usize,
 }
 
 /// Characters that end a bare term.
@@ -187,7 +209,12 @@ impl Parser {
         let node = match self.peek() {
             Some('(') => {
                 self.at += 1;
+                self.depth += 1;
+                if self.depth > self.max_depth {
+                    return Err(too_deep(self.max_depth, self.depth));
+                }
                 let clauses = self.query(true)?;
+                self.depth -= 1;
                 if !self.eat(")") {
                     return Err("Encountered \"<EOF>\": expected \")\"".to_owned());
                 }
@@ -379,4 +406,13 @@ impl Parser {
             }
         })
     }
+}
+
+/// OpenSearch's reason for groups nested `depth` deep where `max_depth` is the most allowed.
+#[must_use]
+pub fn too_deep(max_depth: usize, depth: usize) -> String {
+    format!(
+        "Query string parenthesis nesting depth exceeds max allowed depth {max_depth} \
+         (search.query.max_query_nesting_depth); actual depth: {depth}"
+    )
 }
