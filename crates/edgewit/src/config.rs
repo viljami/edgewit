@@ -2,6 +2,7 @@
 
 pub mod cluster;
 mod env;
+pub mod plugins;
 pub mod security;
 #[cfg(test)]
 mod tests;
@@ -44,6 +45,8 @@ const KEYS: &[&str] = &[
     "security.password_min_length",
     "security.password_strength",
     "security.restapi_roles_enabled",
+    "plugins.sidecars",
+    "plugins.timeout_secs",
 ];
 
 /// tantivy's minimum writer memory budget.
@@ -81,6 +84,8 @@ pub struct Config {
     pub path: Paths,
     #[serde(default)]
     pub security: security::Security,
+    #[serde(default)]
+    pub plugins: plugins::Plugins,
 }
 
 /// `path.*`.
@@ -242,6 +247,7 @@ pub fn load(
             config.retention.check_interval_secs,
         ),
         ("ism.job_interval_secs", config.ism.job_interval_secs),
+        ("plugins.timeout_secs", config.plugins.timeout_secs),
     ] {
         if value == 0 {
             return Err(invalid(&table, &sources, key, "must be at least 1"));
@@ -265,6 +271,15 @@ pub fn load(
             ));
         }
         _ => {}
+    }
+    if let Err(reason) = config.plugins.parsed() {
+        // Never echoed: a sidecar URL could hold credentials put there by mistake.
+        let source = sources
+            .get("plugins.sidecars")
+            .map_or_else(String::new, |var| format!(" (from {var})"));
+        return Err(ConfigError(format!(
+            "invalid config: plugins.sidecars{source}: {reason}"
+        )));
     }
     config.discovery.settle(&config.cluster);
     if config.discovery.is_cluster() && config.index_definitions_dir.is_some() {

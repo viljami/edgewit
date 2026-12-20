@@ -87,6 +87,8 @@ pub struct Layer {
     lockout: Lockout,
     /// Changes through the REST API run one at a time.
     writes: tokio::sync::Mutex<()>,
+    /// The sidecar plugins, whose paths need [`crate::plugins::action`] (ADR 0051).
+    plugins: Vec<String>,
 }
 
 impl Layer {
@@ -105,7 +107,15 @@ impl Layer {
             checks: Semaphore::new(CONCURRENT_CHECKS),
             lockout: Lockout::default(),
             writes: tokio::sync::Mutex::new(()),
+            plugins: Vec::new(),
         }
+    }
+
+    /// This layer, checking the paths of the sidecar plugins `names` with [`crate::plugins::action`].
+    #[must_use]
+    pub fn with_plugins(mut self, names: Vec<String>) -> Self {
+        self.plugins = names;
+        self
     }
 
     /// The user the request's `Authorization` header names, if its password is right.
@@ -210,6 +220,13 @@ async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Ne
     request
         .extensions_mut()
         .insert(Caller(Arc::clone(&subject)));
+    if let Some(name) = crate::plugins::owner(&layer.plugins, request.uri().path()) {
+        let action = crate::plugins::action(request.method(), name);
+        if !subject.privileges.allows_cluster(&action) {
+            return forbidden([action.as_str()], &subject.user).into_response();
+        }
+        return next.run(request).await;
+    }
     match access {
         Access::SecurityApi(rest) => api::handle(&layer, &subject, peer, &rest, request).await,
         Access::Check(required) => {
