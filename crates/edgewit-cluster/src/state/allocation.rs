@@ -27,7 +27,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{ClusterState, Copies, Move, awareness::Spread, disk::Level};
+use super::{
+    ClusterState, Copies, Move,
+    awareness::{Placing, Spread},
+    disk::Level,
+};
 
 /// The disk level of each live data node that has one, by node id.
 type Levels = BTreeMap<String, Level>;
@@ -116,13 +120,7 @@ pub fn allocate(state: &mut ClusterState) {
             *count += 1;
         }
     }
-    let levels: Levels = state
-        .metadata
-        .disk
-        .levels(&state.disk, load.len())
-        .into_iter()
-        .map(|(node, level)| (node.clone(), level))
-        .collect();
+    let levels = levels(state, load.len());
     let fit = allowed(state, &load);
     let spread = Spread::new(state, load.keys());
     let below = |most: Level| {
@@ -137,7 +135,9 @@ pub fn allocate(state: &mut ClusterState) {
         let takes = |most: Level| {
             let (below, fit, spread) = (below(most), &fit, &spread);
             move |copies: &Copies, node: &String| {
-                below(node) && fits(fit, uuid, node) && spread.allows(uuid, copies, node, None)
+                below(node)
+                    && fits(fit, uuid, node)
+                    && spread.allows(uuid, copies, node, Placing::New)
             }
         };
         for copies in shards.iter_mut() {
@@ -172,6 +172,17 @@ pub fn allocate(state: &mut ClusterState) {
     if !evacuate::evacuate(state, &load, &levels, &fit, &spread) {
         rebalance(state, &load, &below(Level::Low), &fit, &spread);
     }
+}
+
+/// The disk level of each live data node, of `data` such nodes, that has one (ADR 0054).
+fn levels(state: &ClusterState, data: usize) -> Levels {
+    state
+        .metadata
+        .disk
+        .levels(&state.disk, data)
+        .into_iter()
+        .map(|(node, level)| (node.clone(), level))
+        .collect()
 }
 
 /// Ends the move of `copies` once its new copy is in sync, or drops it when either node is gone; the new copy then
@@ -269,7 +280,7 @@ fn rebalance(
                 .position(|(uuid, copies)| {
                     free(uuid, copies)
                         && on(copies, from)
-                        && spread.allows(uuid, copies, to, Some(from))
+                        && spread.allows(uuid, copies, to, Placing::From(from))
                 })?;
             Some((position, *from))
         })

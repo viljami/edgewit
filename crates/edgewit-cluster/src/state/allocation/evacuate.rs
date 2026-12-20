@@ -5,7 +5,11 @@
 use std::collections::BTreeMap;
 
 use super::{Fits, Levels, Move, fits};
-use crate::state::{ClusterState, Copies, awareness::Spread, disk::Level};
+use crate::state::{
+    ClusterState, Copies,
+    awareness::{Placing, Spread},
+    disk::Level,
+};
 
 /// The version that moves copies off full disks.
 const SINCE: (u64, u64) = (3, 16);
@@ -44,7 +48,8 @@ pub(super) fn evacuate(
     let leaves = |uuid: &String, copies: &Copies, node: &String| {
         full(node)
             || (nodes.contains_key(node)
-                && (!fits(allowed, uuid, node) || !spread.allows(uuid, copies, node, None)))
+                && (!fits(allowed, uuid, node)
+                    || !spread.allows(uuid, copies, node, Placing::Stays)))
     };
     let mut load: BTreeMap<&String, usize> = nodes.keys().map(|node| (node, 0)).collect();
     for (_, copies) in copies() {
@@ -60,7 +65,7 @@ pub(super) fn evacuate(
             .filter(|(node, _)| {
                 room(node)
                     && fits(allowed, uuid, node)
-                    && spread.allows(uuid, copies, node, Some(from))
+                    && spread.allows(uuid, copies, node, Placing::From(from))
                     && copies.primary.as_ref() != Some(**node)
                     && !copies.replicas.contains(**node)
             })

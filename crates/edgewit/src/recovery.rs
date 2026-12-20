@@ -163,7 +163,7 @@ async fn answer(
 }
 
 /// This node as a member, for a node outside a cluster.
-fn local(node: &Node) -> Member {
+pub(crate) fn local(node: &Node) -> Member {
     let address = node.publish_address().to_string();
     Member {
         id: node.id.clone(),

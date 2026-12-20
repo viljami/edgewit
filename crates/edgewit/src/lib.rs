@@ -14,6 +14,7 @@ pub mod contexts;
 pub mod delete_by_query;
 pub mod documents;
 pub mod error;
+pub mod explain;
 pub mod field_caps;
 pub mod filter_path;
 pub mod health;
@@ -333,6 +334,10 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 /// The cluster and node APIs (ADR 0019), the `_cat` APIs, and multi-get.
 fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     cat::routes::routes(router)
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(explain::explain, explain::explain_post),
+        ))
         .routes(documented(
             &[Method::GET, Method::PUT],
             routes!(cluster_settings::get, cluster_settings::put),

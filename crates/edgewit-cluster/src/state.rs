@@ -406,6 +406,7 @@ impl ClusterState {
 pub mod allocation;
 pub mod awareness;
 pub mod disk;
+pub mod explain;
 pub mod filter;
 #[cfg(test)]
 mod tests;
