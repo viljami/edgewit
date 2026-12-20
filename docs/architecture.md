@@ -238,10 +238,19 @@ each item of the answer into delivered, retry or rejected; `edgewit` sends it wi
 (`backoff`) until every document is delivered or rejected, splitting a batch Edgewit refuses as a whole. Only then
 does the source acknowledge the messages to its broker.
 
+## Sidecar plugins (ADR 0051)
+
+`config::plugins` parses `plugins.sidecars` into `Sidecar`s (name and `http://host:port`). `plugins::Sidecars` holds
+them with a hyper-util client; `plugins::layer` sits inside `security::protect` and forwards a request whose path
+`plugins::owner` gives to a sidecar, dropping credentials and hop-by-hop headers and adding `X-Edgewit-User` and
+`X-Edgewit-Roles` from the `security::Caller`. `security::require` checks `plugins::action` for those paths instead of
+`edgewit_security::action::classify`, through the names `Layer::with_plugins` gives it. `main::protect` wires both.
+
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `limits::limit_body`
-(413 over `limits.max_body_bytes`) → `security::protect` (when `security.enabled`, the default) → `app()` router →
+(413 over `limits.max_body_bytes`) → `security::protect` (when `security.enabled`, the default) → `plugins::layer` (when
+`plugins.sidecars` is set: `/_plugins/<name>` of a listed sidecar is forwarded to it, ADR 0051) → `app()` router →
 handler → `render` (JSON, `?pretty`) or `OpenSearchError`. Unmatched paths and methods go to the router fallbacks in
 `error`, which also return `OpenSearchError`. Nothing returns a plain-text or empty error body, except the 401 and the 413, which match OpenSearch's.
 
@@ -306,3 +315,4 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0048](adr/0048-ppl.md) PPL
 - [0049](adr/0049-sql-cursors.md) SQL cursors
 - [0050](adr/0050-ql-functions.md) SQL and PPL functions
+- [0051](adr/0051-sidecar-plugins.md) Sidecar plugins, and where WebAssembly would fit
