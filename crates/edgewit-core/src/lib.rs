@@ -40,6 +40,7 @@ pub mod routing;
 pub mod search;
 pub mod settings;
 pub mod shard;
+pub mod sm;
 pub mod snapshot;
 pub mod sql;
 pub mod store;

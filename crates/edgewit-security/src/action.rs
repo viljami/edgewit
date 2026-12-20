@@ -256,6 +256,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_snapshot", rest @ ..] => snapshots(method, rest),
         ["_plugins", "_ism", rest @ ..] => ism(method, rest),
         ["_plugins", "_rollup", "jobs", rest @ ..] => rollups(method, rest),
+        ["_plugins", "_sm", "policies", rest @ ..] => snapshot_management(method, rest),
         ["_edgewit", ..] => cluster(&["cluster:monitor/main"]),
         _ => cluster(&[UNCLASSIFIED]),
     }
@@ -362,6 +363,20 @@ fn rollups(method: &str, rest: &[&str]) -> Access {
         ([_, "_start"], _) => "cluster:admin/opendistro/rollup/start",
         ([_, "_stop"], _) => "cluster:admin/opendistro/rollup/stop",
         ([_, "_explain"], _) => "cluster:admin/opendistro/rollup/explain",
+        _ => UNCLASSIFIED,
+    };
+    cluster(&[action])
+}
+
+fn snapshot_management(method: &str, rest: &[&str]) -> Access {
+    let action = match (rest, method) {
+        ([], _) => "cluster:admin/opensearch/snapshot_management/policy/search",
+        ([_], "GET" | "HEAD") => "cluster:admin/opensearch/snapshot_management/policy/get",
+        ([_], "DELETE") => "cluster:admin/opensearch/snapshot_management/policy/delete",
+        ([_], _) => "cluster:admin/opensearch/snapshot_management/policy/write",
+        ([_, "_start"], _) => "cluster:admin/opensearch/snapshot_management/policy/start",
+        ([_, "_stop"], _) => "cluster:admin/opensearch/snapshot_management/policy/stop",
+        ([_, "_explain"], _) => "cluster:admin/opensearch/snapshot_management/policy/explain",
         _ => UNCLASSIFIED,
     };
     cluster(&[action])
