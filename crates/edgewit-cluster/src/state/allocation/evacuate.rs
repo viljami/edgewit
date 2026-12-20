@@ -1,22 +1,25 @@
 //! Moving copies off nodes they may no longer stay on: a disk past the high watermark (ADR 0055), or a node the
-//! allocation filters now rule out for the index (ADR 0057), as OpenSearch's deciders say a shard cannot remain.
+//! allocation filters now rule out for the index (ADR 0057), or a node whose awareness value holds more than its share
+//! of the shard's copies (ADR 0058), as OpenSearch's deciders say a shard cannot remain.
 
 use std::collections::BTreeMap;
 
 use super::{Fits, Levels, Move, fits};
-use crate::state::{ClusterState, Copies, disk::Level};
+use crate::state::{ClusterState, Copies, awareness::Spread, disk::Level};
 
 /// The version that moves copies off full disks.
 const SINCE: (u64, u64) = (3, 16);
 
 /// Starts one move of a copy that may not stay on its node to the live data node with the fewest copies that is
-/// below the low watermark, passes the index's filters and holds no copy of that shard: a replica before a primary.
+/// below the low watermark, passes the index's filters and awareness, and holds no copy of that shard: a replica
+/// before a primary.
 /// Only while no copy is moving or being copied, so one move runs at a time. Whether a move started.
 pub(super) fn evacuate(
     state: &mut ClusterState,
     nodes: &BTreeMap<String, usize>,
     levels: &Levels,
     allowed: &Fits,
+    spread: &Spread,
 ) -> bool {
     let copies = || {
         state
@@ -38,8 +41,10 @@ pub(super) fn evacuate(
     let full = |node: &String| {
         nodes.contains_key(node) && levels.get(node).is_some_and(|level| *level >= Level::High)
     };
-    let leaves = |uuid: &String, node: &String| {
-        full(node) || (nodes.contains_key(node) && !fits(allowed, uuid, node))
+    let leaves = |uuid: &String, copies: &Copies, node: &String| {
+        full(node)
+            || (nodes.contains_key(node)
+                && (!fits(allowed, uuid, node) || !spread.allows(uuid, copies, node, None)))
     };
     let mut load: BTreeMap<&String, usize> = nodes.keys().map(|node| (node, 0)).collect();
     for (_, copies) in copies() {
@@ -50,11 +55,12 @@ pub(super) fn evacuate(
         }
     }
     let room = |node: &String| levels.get(node).is_none_or(|level| *level < Level::Low);
-    let target = |uuid: &String, copies: &Copies| {
+    let target = |uuid: &String, copies: &Copies, from: &String| {
         load.iter()
             .filter(|(node, _)| {
                 room(node)
                     && fits(allowed, uuid, node)
+                    && spread.allows(uuid, copies, node, Some(from))
                     && copies.primary.as_ref() != Some(**node)
                     && !copies.replicas.contains(**node)
             })
@@ -65,8 +71,8 @@ pub(super) fn evacuate(
         copies().enumerate().find_map(|(position, (uuid, copies))| {
             on(copies)
                 .into_iter()
-                .find(|node| leaves(uuid, node))
-                .and_then(|from| Some((position, from.clone(), target(uuid, copies)?)))
+                .find(|node| leaves(uuid, copies, node))
+                .and_then(|from| Some((position, from.clone(), target(uuid, copies, from)?)))
         })
     };
     let Some((position, from, to)) = find(&|copies| copies.replicas.iter().collect())

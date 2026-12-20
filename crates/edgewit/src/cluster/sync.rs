@@ -12,7 +12,7 @@ use std::{
 
 use edgewit_cluster::{
     ClusterState, Command, Metadata,
-    state::{IndexShards, disk::Thresholds, filter::Filters},
+    state::{IndexShards, awareness::Awareness, disk::Thresholds, filter::Filters},
 };
 use edgewit_core::engine::Engine;
 
@@ -81,11 +81,20 @@ pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
             .iter()
             .map(|(key, value)| (key.as_str(), value.as_str())),
     );
+    let awareness = node
+        .settings
+        .starting_with(edgewit_cluster::state::awareness::PREFIX);
+    let awareness = Awareness::from_settings(
+        awareness
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str())),
+    );
     Ok(Metadata {
         files,
         indices,
         disk,
         filters,
+        awareness,
     })
 }
 

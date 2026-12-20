@@ -22,10 +22,12 @@
 //!   any move that only evens out counts (ADR 0055).
 //! - A copy goes only to a node that passes the cluster's and its index's allocation filters, and moves off a node
 //!   that no longer does, as a copy on a full disk does (ADR 0057).
+//! - With awareness attributes set, a copy goes only to a node that has them, and no value of an attribute holds
+//!   more than its share of a shard's copies; a copy past its value's share moves off (ADR 0058).
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{ClusterState, Copies, Move, disk::Level};
+use super::{ClusterState, Copies, Move, awareness::Spread, disk::Level};
 
 /// The disk level of each live data node that has one, by node id.
 type Levels = BTreeMap<String, Level>;
@@ -122,6 +124,7 @@ pub fn allocate(state: &mut ClusterState) {
         .map(|(node, level)| (node.clone(), level))
         .collect();
     let fit = allowed(state, &load);
+    let spread = Spread::new(state, load.keys());
     let below = |most: Level| {
         let levels = &levels;
         move |node: &String| levels.get(node).is_none_or(|level| *level < most)
@@ -132,8 +135,10 @@ pub fn allocate(state: &mut ClusterState) {
             continue;
         };
         let takes = |most: Level| {
-            let (below, fit) = (below(most), &fit);
-            move |node: &String| below(node) && fits(fit, uuid, node)
+            let (below, fit, spread) = (below(most), &fit, &spread);
+            move |copies: &Copies, node: &String| {
+                below(node) && fits(fit, uuid, node) && spread.allows(uuid, copies, node, None)
+            }
         };
         for copies in shards.iter_mut() {
             if copies.primary.is_none()
@@ -164,8 +169,8 @@ pub fn allocate(state: &mut ClusterState) {
             }
         }
     }
-    if !evacuate::evacuate(state, &load, &levels, &fit) {
-        rebalance(state, &load, &below(Level::Low), &fit);
+    if !evacuate::evacuate(state, &load, &levels, &fit, &spread) {
+        rebalance(state, &load, &below(Level::Low), &fit, &spread);
     }
 }
 
@@ -203,6 +208,7 @@ fn rebalance(
     load: &BTreeMap<String, usize>,
     takes: &impl Fn(&String) -> bool,
     allowed: &Fits,
+    spread: &Spread,
 ) {
     let indices = &state.metadata.indices;
     let settled = state.allocation.iter().all(|(uuid, shards)| {
@@ -260,7 +266,11 @@ fn rebalance(
                 .allocation
                 .iter()
                 .flat_map(|(uuid, shards)| shards.iter().map(move |copies| (uuid, copies)))
-                .position(|(uuid, copies)| free(uuid, copies) && on(copies, from))?;
+                .position(|(uuid, copies)| {
+                    free(uuid, copies)
+                        && on(copies, from)
+                        && spread.allows(uuid, copies, to, Some(from))
+                })?;
             Some((position, *from))
         })
     };
@@ -304,17 +314,19 @@ fn fail_over(
     }
 }
 
-/// The live data node with the fewest copies that holds none of `copies` and `takes` one, counted as taking one
-/// more.
+/// The live data node with the fewest copies that holds none of `copies` and `takes` one of them, counted as taking
+/// one more.
 fn least_loaded(
     load: &mut BTreeMap<String, usize>,
     copies: &Copies,
-    takes: impl Fn(&String) -> bool,
+    takes: impl Fn(&Copies, &String) -> bool,
 ) -> Option<String> {
     let (node, count) = load
         .iter_mut()
         .filter(|(node, _)| {
-            copies.primary.as_ref() != Some(*node) && !copies.replicas.contains(node) && takes(node)
+            copies.primary.as_ref() != Some(*node)
+                && !copies.replicas.contains(node)
+                && takes(copies, node)
         })
         .min_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(b.0)))?;
     *count += 1;
