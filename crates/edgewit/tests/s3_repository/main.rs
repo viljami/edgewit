@@ -19,11 +19,9 @@ async fn node() -> (TestServer, TempDir) {
         15 << 20,
     );
     engine.recover().unwrap();
-    engine
-        .repositories()
-        .set_remote(Arc::new(edgewit_objectstore::Remote::with_s3(
-            fake::credentials(),
-        )));
+    engine.repositories().set_remote(Arc::new(
+        edgewit_objectstore::Remote::default().with_s3(fake::credentials()),
+    ));
     let server = TestServer::new(edgewit::app(Arc::new(engine)));
     server
         .put("/logs")
