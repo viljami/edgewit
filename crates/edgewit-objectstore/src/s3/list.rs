@@ -2,6 +2,8 @@
 //! page. Only the elements Edgewit needs are read.
 //! <https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html>
 
+use crate::xml::{element, elements, unescape};
+
 /// One page of a listing.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Page {
@@ -36,36 +38,6 @@ pub fn parse(xml: &str) -> Page {
         page.next = element(xml, "NextContinuationToken").map(unescape);
     }
     page
-}
-
-/// The text of every `<name>` element in `xml`, in order.
-fn elements<'a>(xml: &'a str, name: &str) -> Vec<&'a str> {
-    let (open, close) = (format!("<{name}>"), format!("</{name}>"));
-    let mut found = Vec::new();
-    let mut rest = xml;
-    while let Some(start) = rest.find(&open) {
-        let after = &rest[start + open.len()..];
-        let Some(end) = after.find(&close) else {
-            break;
-        };
-        found.push(&after[..end]);
-        rest = &after[end + close.len()..];
-    }
-    found
-}
-
-/// The text of the first `<name>` element in `xml`.
-fn element<'a>(xml: &'a str, name: &str) -> Option<&'a str> {
-    elements(xml, name).into_iter().next()
-}
-
-/// XML's five escapes undone.
-fn unescape(text: &str) -> String {
-    text.replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-        .replace("&amp;", "&")
 }
 
 #[cfg(test)]

@@ -104,3 +104,20 @@ pub fn send(
         })?
     })
 }
+
+/// `reply` when it is a success, else an error with its status and the start of its body.
+///
+/// # Errors
+///
+/// The status is not a success.
+pub fn ok(reply: Reply) -> io::Result<Reply> {
+    if reply.status.is_success() {
+        return Ok(reply);
+    }
+    let body = String::from_utf8_lossy(&reply.body);
+    let start: String = body.chars().take(300).collect();
+    Err(io::Error::other(format!(
+        "the store answered {}: {start}",
+        reply.status
+    )))
+}
