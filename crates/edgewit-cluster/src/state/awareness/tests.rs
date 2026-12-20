@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use rstest::rstest;
 
-use super::{Awareness, Spread, is_setting};
+use super::{Awareness, Placing, Spread, is_setting};
 use crate::state::{ClusterState, Command, Copies, IndexShards, Member, Metadata};
 
 fn awareness(settings: &[(&str, &str)]) -> Awareness {
@@ -108,7 +108,7 @@ fn a_replica_goes_to_another_zone(#[case] node: &str, #[case] allowed: bool) {
     let spread = Spread::new(&state, state.members.keys());
     let copies = primary_on("a");
     assert_eq!(
-        spread.allows(&"u1".to_owned(), &copies, &node.to_owned(), None),
+        spread.allows(&"u1".to_owned(), &copies, &node.to_owned(), Placing::New),
         allowed
     );
 }
@@ -122,7 +122,7 @@ fn a_forced_zone_that_is_down_keeps_its_share(#[case] forced: &str, #[case] allo
     let spread = Spread::new(&state, state.members.keys());
     let copies = primary_on("a");
     assert_eq!(
-        spread.allows(&"u1".to_owned(), &copies, &"b".to_owned(), None),
+        spread.allows(&"u1".to_owned(), &copies, &"b".to_owned(), Placing::New),
         allowed
     );
 }
@@ -137,10 +137,10 @@ fn a_copy_moving_within_its_zone_keeps_its_share() {
         ..primary_on("a")
     };
     let (uuid, b, c) = ("u1".to_owned(), "b".to_owned(), "c".to_owned());
-    assert!(spread.allows(&uuid, &copies, &c, Some(&b)));
-    assert!(!spread.allows(&uuid, &copies, &c, None));
+    assert!(spread.allows(&uuid, &copies, &c, Placing::From(&b)));
+    assert!(!spread.allows(&uuid, &copies, &c, Placing::New));
     assert!(
-        spread.allows(&uuid, &copies, &b, None),
+        spread.allows(&uuid, &copies, &b, Placing::Stays),
         "the replica may stay"
     );
 }
@@ -150,5 +150,10 @@ fn awareness_waits_for_every_member_to_run_it() {
     let zones = [("a", Some("z1")), ("b", Some("z1"))];
     let state = state(&zones, zone_aware("z1,z2"), "3.18.0");
     let spread = Spread::new(&state, state.members.keys());
-    assert!(spread.allows(&"u1".to_owned(), &primary_on("a"), &"b".to_owned(), None));
+    assert!(spread.allows(
+        &"u1".to_owned(),
+        &primary_on("a"),
+        &"b".to_owned(),
+        Placing::New
+    ));
 }

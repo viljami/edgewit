@@ -66,6 +66,7 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
         listed,
         BTreeSet::from([
             "/",
+            "/_cluster/allocation/explain",
             "/_cluster/health",
             "/_cluster/health/{index}",
             "/{index}",
@@ -202,6 +203,7 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
     );
     for (path, expected) in [
         ("/", &["get", "head"][..]),
+        ("/_cluster/allocation/explain", &["get", "post"][..]),
         ("/_cluster/health", &["get"][..]),
         ("/{index}", &["delete", "get", "head", "put"][..]),
         ("/{index}/_mapping", &["get", "put"][..]),
