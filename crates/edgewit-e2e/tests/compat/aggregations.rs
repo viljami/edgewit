@@ -297,3 +297,46 @@ async fn aggregations_summarize_many_values() {
     .await;
     assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
 }
+
+/// A keyword or ip value repeated inside one document counts once: OpenSearch reads them from sorted-set doc values,
+/// which hold each value of a document once. Numbers keep their repeats.
+#[tokio::test]
+async fn aggregations_count_a_repeated_keyword_once() {
+    let mapping = json!({
+        "settings": {"number_of_shards": 1, "number_of_replicas": 0},
+        "mappings": {"properties": {
+            "tags": {"type": "keyword"}, "ip": {"type": "ip"}, "n": {"type": "long"}
+        }}
+    });
+    let mut t = Transcript::create("aggs-repeats", &mapping).await;
+    let body = concat!(
+        "{\"index\":{\"_id\":\"1\"}}\n",
+        "{\"tags\":[\"b\",\"a\",\"b\",\"a\"],\"ip\":[\"10.0.0.2\",\"10.0.0.1\",\"10.0.0.2\"],\"n\":[3,3]}\n",
+        "{\"index\":{\"_id\":\"2\"}}\n",
+        "{\"tags\":[\"c\",\"c\"],\"n\":1}\n",
+        "{\"index\":{\"_id\":\"3\"}}\n",
+        "{\"n\":2}\n",
+    );
+    t.setup("POST", "/{index}/_bulk?refresh=true", body).await;
+    let counts = json!({"size": 0, "aggs": {
+        "tags": {"value_count": {"field": "tags"}},
+        "ip": {"value_count": {"field": "ip"}},
+        "n": {"value_count": {"field": "n"}},
+        "card": {"cardinality": {"field": "tags"}}
+    }});
+    let counts = t
+        .send("POST", "/{index}/_search", Some(&counts.to_string()))
+        .await;
+    assert_eq!(counts["aggregations"]["tags"]["value"], 3);
+    assert_eq!(counts["aggregations"]["ip"]["value"], 2);
+    assert_eq!(counts["aggregations"]["n"]["value"], 4);
+    aggregate_each(
+        &mut t,
+        &[
+            json!({"t": {"terms": {"field": "tags", "missing": "c"}}}),
+            json!({"t": {"terms": {"field": "ip"}}}),
+        ],
+    )
+    .await;
+    assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
+}
