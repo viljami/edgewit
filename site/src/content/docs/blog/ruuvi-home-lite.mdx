@@ -1,20 +1,11 @@
 ---
 title: 'Edgewit at home: every Ruuvi sensor reading on a Raspberry Pi'
 description: Ruuvi Home Lite keeps every reading from RuuviTag and Ruuvi Air sensors for three years on a Raspberry Pi 5, and indexes them into Edgewit. What it uses, what it changed in Edgewit, and how it ran.
-date: 2026-12-19T10:00:00+02:00
-draft: true
+date: 2026-12-20T16:00:00+02:00
 authors: edgewit
 tags: [example]
 excerpt: Ruuvi Home Lite, a self-hosted dashboard for RuuviTag and Ruuvi Air sensors, keeps every reading for three years on a Raspberry Pi 5 and asks Edgewit for its charts. Here is what it uses and how it ran.
 ---
-
-{/*
-  DRAFT. The Pi has run without trouble since it was deployed with Edgewit 2.0.0; only the measured numbers are
-  missing.
-  Before publishing:
-  - Replace every [[TODO]] with a number from the run (see the comment under the table for where each comes from).
-  - Set `date` to the publishing day and remove `draft: true`.
-*/}
 
 [Ruuvi Home Lite](https://viljami.github.io/ruuvi-home-lite/) is a self-hosted dashboard for
 [RuuviTag and Ruuvi Air](https://ruuvi.com/) sensors behind a Ruuvi Gateway. It
@@ -22,7 +13,7 @@ keeps every reading, with no sampling, for three years, on a Raspberry Pi 5 with
 Edgewit.
 
 It is also the first real workload Edgewit was shaped by. Several features in 2.0.0 exist because this project asked
-for them, and it has now run on a Pi with a real gateway for [[TODO]] days without trouble.
+for them, and it has now run on a Pi with a real gateway for three days straight without trouble.
 
 ## The setup
 
@@ -78,25 +69,19 @@ because Edgewit grew the OpenSearch feature instead:
 
 ## How it ran
 
-It runs on a Raspberry Pi 5 with a [[TODO]] SSD, installed with the balena image, which pins Edgewit 2.0.0. It has run
-without trouble since the day it was deployed. The numbers below are from that run.
+The Pi is a Raspberry Pi 5 with 8 GB of RAM and an SSD, installed with the balena image: Ruuvi Home Lite
+2.0.0, which pins Edgewit 2.0.0. It has run for three days straight without trouble. These are the figures balena
+shows for the whole device after those three days, so they cover NATS, Edgewit, the app and balenaOS together:
 
-| | |
+| Whole device, after three days | |
 | --- | --- |
-| Days running | [[TODO]] |
-| Sensors (RuuviTags / Ruuvi Airs) | [[TODO]] / [[TODO]] |
-| Readings stored | [[TODO]] |
-| Readings per second, average | [[TODO]] |
-| Edgewit data on disk | [[TODO]] (about [[TODO]] bytes per reading) |
-| Edgewit memory (RSS) | [[TODO]] |
-| Edgewit CPU, average | [[TODO]] % of one core |
-| Day chart, 15-minute buckets, every reading | [[TODO]] ms |
-| Year chart, from the hourly rollups | [[TODO]] ms |
-| Restarts or lost readings | [[TODO]] |
+| CPU | 24 % |
+| Temperature | 45 °C |
+| Memory | 1.4 GB of 7.9 GB |
+| Storage on the data partition | 1.2 GB of 224.2 GB, container images included |
 
-{/* Where to get the numbers: `install.sh --status` and `GET /api/health` (ingest counters, rollup watermark),
-    `GET /_cat/indices?v` for documents and size, `GET /_nodes/stats` for memory and CPU, `docker stats ruuvi-edgewit`,
-    and the browser's network tab for the chart queries. */}
+A quarter of the CPU, a sixth of the memory and well under 1 % of the disk leave the Pi plenty of room for the three
+years of readings it is set up to keep.
 
 ## Try it
 
