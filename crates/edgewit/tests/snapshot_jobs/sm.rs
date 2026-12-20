@@ -1,51 +1,15 @@
 //! Snapshot management policies at work (ADR 0072): at each trigger time a policy takes a snapshot through the
 //! node's own API, tagged with the policy, and its deletion keeps only `max_count` of them. The clock is the test's.
 
-use std::sync::Arc;
-
-use axum::Router;
-use axum_test::TestServer;
-use edgewit_core::{catalog::Catalog, engine::Engine};
 use serde_json::{Value, json};
-use tempfile::TempDir;
+
+use crate::{Node, node, settled, snapshots};
 
 const HOUR: i64 = 3_600_000;
 
-struct Node {
-    engine: Arc<Engine>,
-    app: Router,
-    server: TestServer,
-    _dirs: (TempDir, TempDir),
-}
-
-async fn node() -> Node {
-    let (data, repo) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let engine = Arc::new(Engine::new(
-        Arc::new(Catalog::open(data.path()).unwrap()),
-        data.path(),
-        15 << 20,
-    ));
-    engine.recover().unwrap();
-    engine.repositories().allow(vec![repo.path().to_owned()]);
-    let app = edgewit::app(Arc::clone(&engine));
-    let server = TestServer::new(app.clone());
-    server
-        .put("/_snapshot/backups")
-        .json(&json!({"type": "fs", "settings": {"location": "b"}}))
-        .await
-        .assert_status_ok();
-    server.put("/logs").await.assert_status_ok();
-    Node {
-        engine,
-        app,
-        server,
-        _dirs: (data, repo),
-    }
-}
-
 /// One step of every policy at `now`.
 async fn tick(node: &Node, now: i64) {
-    let (engine, app) = (Arc::clone(&node.engine), node.app.clone());
+    let (engine, app) = node.parts();
     tokio::task::spawn_blocking(move || edgewit::sm_jobs::tick(&engine, &app, now))
         .await
         .unwrap();
@@ -58,26 +22,6 @@ async fn explain(node: &Node) -> Value {
         .await
         .json();
     explained["policies"][0].clone()
-}
-
-async fn snapshots(node: &Node) -> Vec<Value> {
-    let listed: Value = node.server.get("/_snapshot/backups/_all").await.json();
-    listed["snapshots"].as_array().cloned().unwrap_or_default()
-}
-
-/// Waits until no snapshot of the repository is running.
-async fn settled(node: &Node) {
-    for _ in 0..200 {
-        if snapshots(node)
-            .await
-            .iter()
-            .all(|snapshot| snapshot["state"] != "IN_PROGRESS")
-        {
-            return;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-    }
-    panic!("a snapshot never finished");
 }
 
 #[tokio::test(flavor = "multi_thread")]

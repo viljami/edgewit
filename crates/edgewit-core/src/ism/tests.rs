@@ -74,10 +74,36 @@ fn rollover_action_conditions_become_rollover_thresholds() {
     );
 }
 
+#[test]
+fn a_snapshot_action_is_parsed_and_rendered() {
+    let policy = parse(
+        &json!({"policy": {"description": "d", "default_state": "hot", "states": [{"name": "hot",
+        "actions": [{"snapshot": {"repository": "backups", "snapshot": "{{ctx.index}}"}}]}]}}),
+    )
+    .unwrap();
+    assert_eq!(policy.states[0].actions[0].name(), "snapshot");
+    assert_eq!(
+        policy.render(31)["states"][0]["actions"][0]["snapshot"],
+        json!({"repository": "backups", "snapshot": "{{ctx.index}}"})
+    );
+}
+
 #[rstest]
 #[case::unsupported_action(
     json!([{"name": "hot", "actions": [{"read_only": {}}]}]),
-    "Edgewit runs the ISM actions [rollover] and [delete]; the [read_only] action is not supported"
+    "Edgewit runs the ISM actions [rollover], [delete] and [snapshot]; the [read_only] action is not supported"
+)]
+#[case::snapshot_without_repository(
+    json!([{"name": "hot", "actions": [{"snapshot": {"snapshot": "s"}}]}]),
+    "SnapshotAction repository must be specified"
+)]
+#[case::snapshot_without_name(
+    json!([{"name": "hot", "actions": [{"snapshot": {"repository": "r"}}]}]),
+    "SnapshotAction snapshot must be specified"
+)]
+#[case::snapshot_unknown_field(
+    json!([{"name": "hot", "actions": [{"snapshot": {"repository": "r", "snapshot": "s", "x": 1}}]}]),
+    "Invalid field: [x] found in SnapshotAction."
 )]
 #[case::cron(
     json!([{"name": "hot", "transitions": [{"state_name": "hot", "conditions": {"cron": {}}}]}]),
