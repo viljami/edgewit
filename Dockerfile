@@ -33,6 +33,8 @@ FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af6
 RUN groupadd -r edgewit && useradd -r -g edgewit -s /usr/sbin/nologin edgewit \
     && mkdir -p /data && chown edgewit:edgewit /data
 COPY --from=builder /edgewit /usr/local/bin/edgewit
+# The authorities HTTPS to an s3 repository trusts (ADR 0069), from the build image's ca-certificates.
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 # The ingestion sidecar (crates/edgewit-sidecar, ADR 0030) is disabled: an example, not built into this image.
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 ENV EDGEWIT_DATA_DIR=/data

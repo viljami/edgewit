@@ -134,10 +134,14 @@ async fn serve() -> ExitCode {
     }
 }
 
-/// Allows `path.repo` and starts recovery and the schedulers. In a cluster the manager runs rollups and ISM
+/// Allows `path.repo`, opens object store repositories with the environment's credentials, and starts recovery and
+/// the schedulers. In a cluster the manager runs rollups and ISM
 /// ([`edgewit::cluster::jobs`]).
 fn spawn_background(engine: &Arc<Engine>, config: &edgewit::config::Config, clustered: bool) {
     engine.repositories().allow(config.path.repo.clone());
+    engine
+        .repositories()
+        .set_remote(Arc::new(edgewit_objectstore::Remote::from_env()));
     tokio::spawn(recover(Arc::clone(engine)));
     tokio::spawn(refresh_scheduler(Arc::clone(engine)));
     if !clustered {

@@ -36,11 +36,26 @@ pub struct Repository {
     pub settings: Map<String, Value>,
 }
 
+/// Opens the repositories that are not `fs`: object stores (ADR 0069).
+pub trait Remote: Send + Sync + std::fmt::Debug {
+    /// The store of repository `name`, or `None` when its type is not one this opens.
+    ///
+    /// # Errors
+    ///
+    /// The settings do not describe a store, as a `repository_exception`.
+    fn open(
+        &self,
+        name: &str,
+        repository: &Repository,
+    ) -> Option<Result<Arc<dyn Store>, IndexError>>;
+}
+
 /// The repositories of one node, and the directories `path.repo` allows them in.
 #[derive(Debug)]
 pub struct Repositories {
     dir: PathBuf,
     allowed: RwLock<Vec<PathBuf>>,
+    remote: RwLock<Option<Arc<dyn Remote>>>,
 }
 
 impl Repositories {
@@ -49,7 +64,16 @@ impl Repositories {
         Self {
             dir: data_dir.to_owned(),
             allowed: RwLock::new(Vec::new()),
+            remote: RwLock::new(None),
         }
+    }
+
+    /// Opens the repository types other than `fs` with `remote`.
+    pub fn set_remote(&self, remote: Arc<dyn Remote>) {
+        *self
+            .remote
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(remote);
     }
 
     /// Sets `path.repo`.
@@ -85,8 +109,8 @@ impl Repositories {
                 format!("[{name}] missing"),
             )
         })?;
-        let location = self.location(name, &repository)?;
-        Ok((repository, Arc::new(FsStore::new(&location))))
+        let store = self.open(name, &repository)?;
+        Ok((repository, store))
     }
 
     /// Registers `name` from a `PUT /_snapshot/{repo}` body and creates its directory.
@@ -99,12 +123,6 @@ impl Repositories {
         let kind = body["type"].as_str().unwrap_or_default();
         if kind.is_empty() {
             return Err(IndexError::validation("type is missing"));
-        }
-        if kind != "fs" {
-            return Err(repository_error(
-                name,
-                &format!("repository type [{kind}] does not exist"),
-            ));
         }
         let settings: Map<String, Value> = body["settings"]
             .as_object()
@@ -122,8 +140,11 @@ impl Repositories {
             kind: kind.to_owned(),
             settings,
         };
-        let location = self.location(name, &repository)?;
-        std::fs::create_dir_all(&location)?;
+        if kind == "fs" {
+            std::fs::create_dir_all(self.location(name, &repository)?)?;
+        } else {
+            self.open(name, &repository)?;
+        }
         let mut all = self.all()?;
         all.insert(name.to_owned(), repository);
         self.save(&all)
@@ -153,6 +174,27 @@ impl Repositories {
             }
         }
         self.save(&all)
+    }
+
+    /// The store of `repository`: its directory for `fs`, else what [`Remote`] opens.
+    fn open(&self, name: &str, repository: &Repository) -> Result<Arc<dyn Store>, IndexError> {
+        if repository.kind == "fs" {
+            let location = self.location(name, repository)?;
+            return Ok(Arc::new(FsStore::new(&location)));
+        }
+        let remote = self
+            .remote
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        remote
+            .and_then(|remote| remote.open(name, repository))
+            .unwrap_or_else(|| {
+                Err(repository_error(
+                    name,
+                    &format!("repository type [{}] does not exist", repository.kind),
+                ))
+            })
     }
 
     fn save(&self, all: &BTreeMap<String, Repository>) -> Result<(), IndexError> {
@@ -253,7 +295,8 @@ pub fn write_primaries(
 }
 
 /// `repository_exception` for `name`.
-fn repository_error(name: &str, why: &str) -> IndexError {
+#[must_use]
+pub fn repository_error(name: &str, why: &str) -> IndexError {
     IndexError::of(ErrorKind::RepositoryException, format!("[{name}] {why}"))
 }
 
