@@ -199,3 +199,34 @@ pub async fn run(context: Arc<Context>, ism_every: Duration) {
         }
     }
 }
+
+/// Runs the snapshot management policies while this node is the cluster manager (ADR 0072), through the coordinating
+/// API `api`, and publishes what changed.
+pub async fn run_sm(context: Arc<Context>, api: axum::Router) {
+    let mut every = tokio::time::interval(crate::sm_jobs::EVERY);
+    every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        every.tick().await;
+        if !context.cluster.is_leader() {
+            continue;
+        }
+        let (engine, router) = (Arc::clone(&context.engine), api.clone());
+        let now_ms = edgewit_core::search::now();
+        let changed = match tokio::task::spawn_blocking(move || {
+            crate::sm_jobs::tick(&engine, &router, now_ms)
+        })
+        .await
+        {
+            Ok(changed) => changed,
+            Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
+        };
+        if changed {
+            let _metadata = context.cluster.lock_metadata().await;
+            if let Err(reason) =
+                sync::publish(&context.cluster, &context.engine, &context.node).await
+            {
+                tracing::warn!("publishing what snapshot management changed failed: {reason}");
+            }
+        }
+    }
+}
