@@ -2,7 +2,7 @@
 //! (`MinIO`, Ceph, Cloudflare R2, ...). Every request is signed with AWS Signature Version 4.
 //! <https://docs.opensearch.org/3.10/tuning-your-cluster/availability-and-recovery/snapshots/snapshot-restore/#amazon-s3>
 
-use std::{io, time::SystemTime};
+use std::io;
 
 use edgewit_core::{
     error::IndexError,
@@ -13,7 +13,10 @@ use edgewit_core::{
 };
 use hyper::{Method, StatusCode};
 
-use crate::http::{self, ok};
+use crate::{
+    base::{BasePath, children, refuse_secrets, setting},
+    http::{self, ok},
+};
 
 pub mod list;
 pub mod sign;
@@ -23,12 +26,15 @@ pub use sign::Credentials;
 /// Repository settings that would put a secret into the cluster state: credentials come from the environment.
 const SECRET_SETTINGS: &[&str] = &["access_key", "secret_key", "session_token"];
 
+/// Where the credentials come from.
+const VARIABLES: &str = "AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY";
+
 /// Where an `s3` repository's objects are, and how it is reached.
 #[derive(Debug, Clone)]
 pub struct S3Store {
     bucket: String,
-    /// The key prefix, without slashes at either end; empty for the bucket's root.
-    base_path: String,
+    /// The key prefix: `base_path`.
+    base: BasePath,
     region: String,
     /// `http` or `https`.
     scheme: String,
@@ -50,26 +56,8 @@ impl S3Store {
         repository: &Repository,
         credentials: Option<Credentials>,
     ) -> Result<Self, IndexError> {
-        let setting = |key: &str| {
-            repository
-                .settings
-                .get(key)
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or_default()
-                .to_owned()
-        };
-        if let Some(secret) = SECRET_SETTINGS
-            .iter()
-            .find(|key| repository.settings.contains_key(**key))
-        {
-            return Err(repository_error(
-                name,
-                &format!(
-                    "setting [{secret}] is insecure: credentials are not repository settings, set \
-                     AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY on every node"
-                ),
-            ));
-        }
+        let setting = |key: &str| setting(repository, key);
+        refuse_secrets(name, repository, SECRET_SETTINGS, VARIABLES)?;
         let bucket = setting("bucket");
         if bucket.is_empty() {
             return Err(repository_error(
@@ -80,7 +68,7 @@ impl S3Store {
         let Some(credentials) = credentials else {
             return Err(repository_error(
                 name,
-                "no credentials for s3: set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY on every node",
+                &format!("no credentials for s3: set {VARIABLES} on every node"),
             ));
         };
         let region = Some(setting("region"))
@@ -107,33 +95,13 @@ impl S3Store {
         }
         Ok(Self {
             bucket,
-            base_path: setting("base_path").trim_matches('/').to_owned(),
+            base: BasePath::new(&setting("base_path")),
             region,
             scheme,
             host,
             path_style: setting("path_style_access") == "true",
             credentials,
         })
-    }
-
-    /// The object key of a store key: under `base_path`.
-    fn object(&self, key: &str) -> String {
-        match (self.base_path.is_empty(), key.is_empty()) {
-            (true, _) => key.to_owned(),
-            (false, true) => self.base_path.clone(),
-            (false, false) => format!("{}/{key}", self.base_path),
-        }
-    }
-
-    /// The store key of an object key; `None` for one outside `base_path`.
-    fn key<'a>(&self, object: &'a str) -> Option<&'a str> {
-        if self.base_path.is_empty() {
-            Some(object)
-        } else {
-            object
-                .strip_prefix(self.base_path.as_str())
-                .and_then(|rest| rest.strip_prefix('/'))
-        }
     }
 
     /// Sends a signed request for the object `object` (the bucket itself when `None`).
@@ -217,25 +185,21 @@ impl S3Store {
             }
         }
     }
-
-    /// The listing prefix of the store key `prefix`: everything under it.
-    fn under(&self, prefix: &str) -> String {
-        let object = self.object(prefix);
-        if object.is_empty() {
-            object
-        } else {
-            format!("{object}/")
-        }
-    }
 }
 
 impl Store for S3Store {
     fn location(&self) -> String {
-        format!("s3://{}/{}", self.bucket, self.base_path)
+        format!("s3://{}/{}", self.bucket, self.base.as_str())
     }
 
     fn read(&self, key: &str) -> io::Result<Option<Vec<u8>>> {
-        let reply = self.send(Method::GET, Some(&self.object(key)), &[], &[], Vec::new())?;
+        let reply = self.send(
+            Method::GET,
+            Some(&self.base.name(key)),
+            &[],
+            &[],
+            Vec::new(),
+        )?;
         if reply.status == StatusCode::NOT_FOUND {
             return Ok(None);
         }
@@ -245,7 +209,7 @@ impl Store for S3Store {
     fn write(&self, key: &str, bytes: &[u8]) -> io::Result<()> {
         ok(self.send(
             Method::PUT,
-            Some(&self.object(key)),
+            Some(&self.base.name(key)),
             &[],
             &[],
             bytes.to_vec(),
@@ -255,7 +219,7 @@ impl Store for S3Store {
 
     fn touch(&self, key: &str) -> io::Result<bool> {
         // A copy onto itself, with its metadata replaced, renews `LastModified`.
-        let object = self.object(key);
+        let object = self.base.name(key);
         let source = format!("/{}/{}", self.bucket, sign::encode(&object, false));
         let headers = [
             ("x-amz-copy-source".to_owned(), source),
@@ -269,7 +233,13 @@ impl Store for S3Store {
     }
 
     fn size(&self, key: &str) -> io::Result<Option<u64>> {
-        let reply = self.send(Method::HEAD, Some(&self.object(key)), &[], &[], Vec::new())?;
+        let reply = self.send(
+            Method::HEAD,
+            Some(&self.base.name(key)),
+            &[],
+            &[],
+            Vec::new(),
+        )?;
         if reply.status == StatusCode::NOT_FOUND {
             return Ok(None);
         }
@@ -284,7 +254,7 @@ impl Store for S3Store {
     fn remove(&self, key: &str) -> io::Result<()> {
         let reply = self.send(
             Method::DELETE,
-            Some(&self.object(key)),
+            Some(&self.base.name(key)),
             &[],
             &[],
             Vec::new(),
@@ -296,42 +266,16 @@ impl Store for S3Store {
     }
 
     fn list(&self, prefix: &str) -> io::Result<Vec<Object>> {
-        let page = self.list_all(&self.under(prefix), false)?;
-        let mut objects: Vec<Object> = page
-            .objects
-            .into_iter()
-            .filter_map(|(object, size, modified)| {
-                let key = self.key(&object)?.to_owned();
-                let modified =
-                    modified
-                        .parse::<jiff::Timestamp>()
-                        .map_or(SystemTime::UNIX_EPOCH, |at| {
-                            let millis = u64::try_from(at.as_millisecond()).unwrap_or(0);
-                            SystemTime::UNIX_EPOCH + std::time::Duration::from_millis(millis)
-                        });
-                Some(Object {
-                    key,
-                    size,
-                    modified,
-                })
-            })
-            .collect();
-        objects.sort_by(|a, b| a.key.cmp(&b.key));
-        Ok(objects)
+        let page = self.list_all(&self.base.under(prefix), false)?;
+        Ok(self
+            .base
+            .objects(page.objects, |modified| modified.parse().ok()))
     }
 
     fn children(&self, prefix: &str) -> io::Result<Vec<String>> {
-        let under = self.under(prefix);
+        let under = self.base.under(prefix);
         let page = self.list_all(&under, true)?;
-        let mut names: Vec<String> = page
-            .prefixes
-            .iter()
-            .filter_map(|common| common.strip_prefix(under.as_str()))
-            .map(|name| name.trim_end_matches('/').to_owned())
-            .filter(|name| !name.is_empty())
-            .collect();
-        names.sort();
-        Ok(names)
+        Ok(children(&under, &page.prefixes))
     }
 }
 
