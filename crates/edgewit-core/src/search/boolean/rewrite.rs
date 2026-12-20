@@ -15,6 +15,8 @@
 //! or two. Clauses are compared as Lucene compares them only where Edgewit can tell: terms of a text field, alone or
 //! as a disjunction.
 
+use std::collections::{HashMap, HashSet};
+
 use tantivy::Term;
 
 use super::{
@@ -67,7 +69,7 @@ impl Clauses {
     }
 
     fn filter_also_must(&mut self) -> bool {
-        let musts: Vec<Key> = self.must.iter().filter_map(key).collect();
+        let musts: HashSet<Key> = self.must.iter().filter_map(key).collect();
         let before = self.filter.len();
         self.filter
             .retain(|query| filter_key(query).is_none_or(|filter| !musts.contains(&filter)));
@@ -75,7 +77,7 @@ impl Clauses {
     }
 
     fn filter_also_should(&mut self) -> bool {
-        let filters: Vec<Key> = self.filter.iter().filter_map(filter_key).collect();
+        let filters: HashSet<Key> = self.filter.iter().filter_map(filter_key).collect();
         let (moved, kept): (Vec<Item>, Vec<Item>) = std::mem::take(&mut self.should)
             .into_iter()
             .partition(|item| key(item).is_some_and(|key| filters.contains(&key)));
@@ -202,35 +204,40 @@ impl Clauses {
 /// Merges the items of `items` that are the same single term into the first of them, its boost the sum of theirs
 /// (summed in `f64`, as Lucene does). True when any merged.
 fn merge_repeats(items: &mut Vec<Item>) -> bool {
-    let mut merged = false;
-    let mut first = 0;
-    while first < items.len() {
-        let Some((path, word, boost)) = single(&items[first]) else {
-            first += 1;
+    // The first item of each term, and its boost so far.
+    let mut firsts: HashMap<(String, Term), (usize, f64)> = HashMap::new();
+    let mut repeats = Vec::new();
+    for (index, item) in items.iter().enumerate() {
+        let Some((path, word, boost)) = single(item) else {
             continue;
         };
-        let mut sum = f64::from(boost);
-        let mut other = first + 1;
-        while other < items.len() {
-            match single(&items[other]) {
-                Some((other_path, other_word, other_boost))
-                    if other_path == path && other_word == word =>
-                {
-                    sum += f64::from(other_boost);
-                    items.remove(other);
-                    merged = true;
-                }
-                _ => other += 1,
+        match firsts.entry((path, word)) {
+            std::collections::hash_map::Entry::Occupied(mut first) => {
+                first.get_mut().1 += f64::from(boost);
+                repeats.push(index);
+            }
+            std::collections::hash_map::Entry::Vacant(slot) => {
+                slot.insert((index, f64::from(boost)));
             }
         }
-        if let Some(text) = items[first].whole.downcast_mut::<TextQuery>()
+    }
+    if repeats.is_empty() {
+        return false;
+    }
+    for (index, sum) in firsts.into_values() {
+        if let Some(text) = items[index].whole.downcast_mut::<TextQuery>()
             && let [clause] = text.clauses.as_mut_slice()
         {
             clause.boost = f32_of(sum);
         }
-        first += 1;
     }
-    merged
+    let mut index = 0;
+    items.retain(|_| {
+        let keep = repeats.binary_search(&index).is_err();
+        index += 1;
+        keep
+    });
+    true
 }
 
 /// The field, term and boost of an item that is a single term of a text field.
