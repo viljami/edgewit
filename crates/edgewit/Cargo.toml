@@ -21,6 +21,7 @@ axum = { version = "0.8.9", default-features = false, features = [
 base64 = "0.22"
 edgewit-cluster = { path = "../edgewit-cluster" }
 edgewit-core = { path = "../edgewit-core" }
+edgewit-objectstore = { path = "../edgewit-objectstore" }
 edgewit-crypto = { path = "../edgewit-crypto" }
 # Users, roles and permissions when `security.enabled` is on (ADR 0030).
 edgewit-security = { path = "../edgewit-security" }

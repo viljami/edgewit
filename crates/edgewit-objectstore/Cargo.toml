@@ -1,0 +1,30 @@
+[package]
+name = "edgewit-objectstore"
+description = "Snapshot repositories in object stores: S3 and S3-compatible stores, with signed requests (library)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bytes = "1"
+edgewit-core = { path = "../edgewit-core" }
+edgewit-crypto = { path = "../edgewit-crypto" }
+http-body-util = "0.1.5"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1.21", features = ["client-legacy", "http1", "tokio"] }
+# HTTPS to the store (ADR 0069): rustls with ring, as the transport; no OpenSSL, no aws-lc.
+hyper-rustls = { version = "0.27.10", default-features = false, features = ["http1", "ring", "tls12"] }
+jiff = { version = "1", default-features = false, features = ["std"] }
+# The system's trusted authorities, for HTTPS to a public store.
+rustls-native-certs = "0.8"
+ring = "0.17.14"
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+serde_json = "1.0.157"
+tokio = { version = "1", features = ["rt", "time"] }
+tracing = "0.1.44"
+
