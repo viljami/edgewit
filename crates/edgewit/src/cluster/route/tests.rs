@@ -46,6 +46,7 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::create_snapshot(Method::PUT, "/_snapshot/backups/s1", Kind::Snapshot)]
 #[case::delete_snapshot(Method::DELETE, "/_snapshot/backups/s1", Kind::Local)]
 #[case::restore(Method::POST, "/_snapshot/backups/s1/_restore", Kind::Local)]
+#[case::cleanup(Method::POST, "/_snapshot/backups/_cleanup", Kind::Local)]
 #[case::stats(Method::GET, "/_stats", Kind::Broadcast)]
 #[case::stats_metric(Method::GET, "/_stats/docs", Kind::Broadcast)]
 #[case::index_stats(Method::GET, "/logs/_stats", Kind::Broadcast)]

@@ -19,6 +19,7 @@ use crate::{
     error::{ErrorKind, IndexError},
 };
 
+pub mod blobs;
 pub mod layout;
 
 /// The registry's file in the data directory.

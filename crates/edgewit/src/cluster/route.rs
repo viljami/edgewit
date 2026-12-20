@@ -101,6 +101,8 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         ]
         | [_, "_stats" | "_cache", _] => Kind::Broadcast,
         ["_reindex"] if method == Method::POST => Kind::Reindex,
+        // The repository's directory is the same on every node: any node cleans it up.
+        ["_snapshot", _, "_cleanup"] => Kind::Local,
         ["_snapshot", _, _] if matches!(*method, Method::PUT | Method::POST) => Kind::Snapshot,
         ["_nodes", "stats", ..] | ["_nodes", _, "stats", ..] => Kind::NodesStats,
         ["_mget"] | [_, "_mget"] => Kind::Mget,

@@ -140,3 +140,70 @@ async fn snapshots_refuse_what_opensearch_refuses() {
     server.delete("/_snapshot/r/s1").await.assert_status_ok();
     server.delete("/_snapshot/r").await.assert_status_ok();
 }
+
+/// The number of document chunks in the repository at `location`.
+fn chunks(location: &std::path::Path) -> usize {
+    std::fs::read_dir(location.join("_blobs")).map_or(0, Iterator::count)
+}
+
+#[tokio::test]
+async fn a_second_snapshot_of_unchanged_shards_writes_no_new_chunks() {
+    let (server, _data, repo) = node().await;
+    server
+        .put("/_snapshot/backups")
+        .json(&json!({"type": "fs", "settings": {"location": "nightly"}}))
+        .await
+        .assert_status_ok();
+    let location = repo.path().join("nightly");
+    server
+        .put("/_snapshot/backups/first?wait_for_completion=true")
+        .await
+        .assert_status_ok();
+    let after_first = chunks(&location);
+    assert!(after_first >= 1, "the documents are in chunks");
+    server
+        .put("/_snapshot/backups/second?wait_for_completion=true")
+        .await
+        .assert_status_ok();
+    assert_eq!(chunks(&location), after_first);
+
+    server
+        .delete("/_snapshot/backups/first")
+        .await
+        .assert_status_ok();
+    let restored: Value = server
+        .post("/_snapshot/backups/second/_restore?wait_for_completion=true")
+        .json(&json!({"rename_pattern": "logs", "rename_replacement": "logs-again"}))
+        .await
+        .json();
+    assert_eq!(
+        restored["snapshot"]["indices"],
+        json!(["logs-again"]),
+        "{restored}"
+    );
+    let count: Value = server.get("/logs-again/_count").await.json();
+    assert_eq!(count["count"], 3);
+
+    // Chunks written within the last hour are kept, since a snapshot being taken may list them.
+    let cleaned: Value = server.post("/_snapshot/backups/_cleanup").await.json();
+    assert_eq!(
+        cleaned,
+        json!({"results": {"deleted_bytes": 0, "deleted_blobs": 0}})
+    );
+    assert_eq!(chunks(&location), after_first);
+}
+
+#[tokio::test]
+async fn cleaning_up_a_missing_repository_is_a_404() {
+    let (server, _data, _repo) = node().await;
+    let answer = server
+        .post("/_snapshot/nowhere/_cleanup")
+        .expect_failure()
+        .await;
+    answer.assert_status_not_found();
+    let body: Value = answer.json();
+    assert_eq!(
+        body["error"]["type"], "repository_missing_exception",
+        "{body}"
+    );
+}

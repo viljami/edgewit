@@ -314,6 +314,7 @@ fn snapshots(method: &str, rest: &[&str]) -> Access {
         ([] | [_], "GET" | "HEAD") => "cluster:admin/repository/get",
         ([_], "DELETE") => "cluster:admin/repository/delete",
         ([_], _) => "cluster:admin/repository/put",
+        ([_, "_cleanup"], "POST") => "cluster:admin/repository/_cleanup",
         ([_, _], "GET" | "HEAD") => "cluster:admin/snapshot/get",
         ([_, _], "DELETE") => "cluster:admin/snapshot/delete",
         ([_, _], _) => "cluster:admin/snapshot/create",
