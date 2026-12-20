@@ -135,10 +135,7 @@ fn the_state_applies_a_diff_command() {
     let new = metadata(&[("catalog.json", r#"{"indices": {}}"#)], &[]);
     let mut state = ClusterState::default();
     state.apply(&Command::Metadata(old.clone()), 1);
-    state.apply(
-        &Command::MetadataDiff(MetadataDiff::between(&old, &new)),
-        2,
-    );
+    state.apply(&Command::MetadataDiff(MetadataDiff::between(&old, &new)), 2);
     assert_eq!(contents(&state.metadata), contents(&new));
     assert!(state.metadata.indices.is_empty());
     assert_eq!(state.version, 2);
