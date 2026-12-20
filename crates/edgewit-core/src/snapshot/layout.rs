@@ -23,6 +23,8 @@ use crate::{
 
 const INFO: &str = "snapshot.json";
 const INDICES: &str = "indices";
+/// The directory of a snapshot's global state (ADR 0067).
+const GLOBAL: &str = "global";
 
 /// What `snapshot.json` holds.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -293,6 +295,38 @@ pub fn delete(location: &Path, repository: &str, snapshot: &str) -> Result<(), I
     std::fs::remove_dir_all(dir)?;
     blobs::collect_garbage(location, blobs::GRACE)?;
     Ok(())
+}
+
+/// Keeps `bytes` as the global state file `name` of `snapshot` (ADR 0067).
+///
+/// # Errors
+///
+/// `name` or `snapshot` is not a plain name, or the file cannot be written.
+pub fn write_global(location: &Path, snapshot: &str, name: &str, bytes: &[u8]) -> io::Result<()> {
+    let dir = global_dir(location, snapshot, name)?;
+    std::fs::create_dir_all(&dir)?;
+    crate::atomic_file::write(&dir, name, bytes)
+}
+
+/// The global state file `name` of `snapshot`, if the snapshot holds it.
+///
+/// # Errors
+///
+/// `name` or `snapshot` is not a plain name, or the file cannot be read.
+pub fn read_global(location: &Path, snapshot: &str, name: &str) -> io::Result<Option<Vec<u8>>> {
+    match std::fs::read(global_dir(location, snapshot, name)?.join(name)) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(err),
+    }
+}
+
+/// The directory of `snapshot`'s global state, when `snapshot` and the file `name` are plain names.
+fn global_dir(location: &Path, snapshot: &str, name: &str) -> io::Result<PathBuf> {
+    snapshot_dir(location, snapshot)
+        .filter(|_| is_plain_dir(name))
+        .map(|dir| dir.join(GLOBAL))
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "not a plain name"))
 }
 
 /// Removes what a snapshot deleted while it was being taken left behind: shards written after its description went.

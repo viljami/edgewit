@@ -113,6 +113,10 @@ impl Peers for Gateway {
         block_on(answer(super::route::metadata(&self.context, request))).map(|_| ())
     }
 
+    fn put_files(&self, files: &[(String, String)]) -> Result<(), String> {
+        block_on(super::global::send(&self.context, files))
+    }
+
     fn publish(&self) -> Result<(), String> {
         let context = &self.context;
         block_on(sync::publish(

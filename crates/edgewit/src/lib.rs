@@ -17,6 +17,7 @@ pub mod error;
 pub mod explain;
 pub mod field_caps;
 pub mod filter_path;
+pub mod global_state;
 pub mod health;
 pub mod indices;
 pub mod info;
