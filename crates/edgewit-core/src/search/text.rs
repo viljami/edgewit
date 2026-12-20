@@ -262,12 +262,11 @@ fn repeated(tokens: &[Token]) -> Vec<(&str, u16)> {
     // Where each word is in `counts`, so a long query is not read once per word.
     let mut places: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
     for token in tokens {
-        match places.get(token.text.as_str()) {
-            Some(&place) => counts[place].1 = counts[place].1.saturating_add(1),
-            None => {
-                places.insert(&token.text, counts.len());
-                counts.push((&token.text, 1));
-            }
+        if let Some(&place) = places.get(token.text.as_str()) {
+            counts[place].1 = counts[place].1.saturating_add(1);
+        } else {
+            places.insert(&token.text, counts.len());
+            counts.push((&token.text, 1));
         }
     }
     counts
