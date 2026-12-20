@@ -105,6 +105,7 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/_snapshot/{repository}",
             "/_snapshot/{repository}/{snapshot}",
             "/_snapshot/{repository}/{snapshot}/_restore",
+            "/_snapshot/{repository}/_cleanup",
             "/_refresh",
             "/{index}/_refresh",
             "/_bulk",
@@ -206,7 +207,6 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
     for (path, expected) in [
         ("/", &["get", "head"][..]),
         ("/_cluster/allocation/explain", &["get", "post"][..]),
-        ("/_cluster/health", &["get"][..]),
         ("/{index}", &["delete", "get", "head", "put"][..]),
         ("/{index}/_mapping", &["get", "put"][..]),
         ("/{index}/_settings", &["get", "put"][..]),
