@@ -68,6 +68,7 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/",
             "/_cluster/allocation/explain",
             "/_cluster/health",
+            "/_cluster/reroute",
             "/_cluster/health/{index}",
             "/{index}",
             "/{index}/_mapping",

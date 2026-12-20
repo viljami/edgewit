@@ -11,6 +11,7 @@ mod filters;
 mod forming;
 mod import;
 mod replicas;
+mod reroute;
 mod snapshots;
 mod tls;
 mod transport;
