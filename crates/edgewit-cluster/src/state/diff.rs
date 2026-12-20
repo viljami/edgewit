@@ -68,7 +68,7 @@ impl MetadataDiff {
         Self {
             files,
             indices,
-            disk: (old.disk != new.disk).then(|| new.disk.clone()),
+            disk: (old.disk != new.disk).then_some(new.disk),
             filters: (old.filters != new.filters).then(|| new.filters.clone()),
             awareness: (old.awareness != new.awareness).then(|| new.awareness.clone()),
         }
@@ -109,7 +109,7 @@ impl MetadataDiff {
             };
         }
         if let Some(disk) = &self.disk {
-            metadata.disk = disk.clone();
+            metadata.disk = *disk;
         }
         if let Some(filters) = &self.filters {
             metadata.filters = filters.clone();
