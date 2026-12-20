@@ -37,6 +37,19 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
             post(super::recovery::recover_more),
         )
         .route(
+            super::recovery::catch_up::CHECKPOINT,
+            post(super::recovery::catch_up::checkpoint),
+        )
+        .route(super::disk::PATH, post(super::disk::endpoint))
+        .route(
+            super::recovery::log::PATH,
+            post(super::recovery::log::endpoint),
+        )
+        .route(
+            super::recovery::catch_up::CATCH_UP,
+            post(super::recovery::catch_up::catch_up),
+        )
+        .route(
             super::replication::REFRESH,
             post(super::replication::refresh),
         )

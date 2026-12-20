@@ -101,3 +101,17 @@ async fn commands_pick_filter_order_group_and_rename_the_rows() {
         (&json!("SyntaxCheckException"), &json!("Invalid Query"))
     );
 }
+
+/// A `where` of a hundred `or`s still runs: a long chain of conditions is no deeper a query.
+#[tokio::test]
+async fn long_chains_of_conditions_pick_the_rows() {
+    let index = people("ppl-chains").await;
+    let ors = (0..100)
+        .map(|n| format!("n = {n}"))
+        .collect::<Vec<_>>()
+        .join(" or ");
+    let answer = ppl(&format!("source={index} | where {ors} | sort k | fields k")).await;
+    delete_index_quietly(&index).await;
+    assert_eq!(answer.0, StatusCode::OK, "{}", answer.1);
+    assert_eq!(answer.1["datarows"], json!([["a"], ["b"]]));
+}

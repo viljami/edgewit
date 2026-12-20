@@ -8,6 +8,7 @@
 pub mod bulk;
 pub mod copy;
 pub mod discovery;
+pub mod disk;
 pub mod import;
 pub mod jobs;
 pub mod launch;
@@ -19,6 +20,7 @@ pub mod search;
 pub mod shards;
 pub mod stats;
 pub mod sync;
+pub mod tasks;
 pub mod transport;
 
 use std::{
@@ -68,6 +70,10 @@ pub struct Cluster {
     synced: watch::Sender<u64>,
     /// Held while the manager changes metadata and publishes it, so publications never overtake each other.
     metadata: Mutex<()>,
+    /// The peer recoveries this node took as a replica (ADR 0053).
+    pub recoveries: recovery::log::Recoveries,
+    /// The tasks waiting for this node to apply them as the manager (ADR 0061).
+    pub tasks: tasks::Tasks,
 }
 
 impl std::fmt::Debug for Cluster {
@@ -135,6 +141,8 @@ impl Cluster {
         .await
         .map_err(io::Error::other)?;
         let (synced, _) = watch::channel(0);
+        let (tasks, batches) = tasks::Tasks::new();
+        tokio::spawn(tasks::run(raft.clone(), batches));
         Ok(Arc::new(Self {
             raft,
             machine,
@@ -145,6 +153,8 @@ impl Cluster {
             initial_managers: config.cluster.initial_cluster_manager_nodes.clone(),
             synced,
             metadata: Mutex::new(()),
+            recoveries: recovery::log::Recoveries::default(),
+            tasks,
         }))
     }
 
@@ -184,18 +194,16 @@ impl Cluster {
         self.state().by_raft_id(id).cloned()
     }
 
-    /// Proposes `command` as the elected manager and waits until it is committed and applied here. Returns the state
-    /// version it produced.
+    /// Proposes `command` as the elected manager, through its task queue ([`tasks`]), and waits until it is
+    /// committed and applied here. Returns the state version it produced.
     ///
     /// # Errors
     ///
     /// This node is not the manager, or the cluster cannot commit (no quorum).
     pub async fn propose(&self, command: Command) -> Result<u64, String> {
-        let answer = tokio::time::timeout(CATCH_UP, self.raft.client_write(command))
+        tokio::time::timeout(CATCH_UP, self.tasks.propose(command))
             .await
             .map_err(|_| "the cluster did not commit the change in time".to_owned())?
-            .map_err(|err| err.to_string())?;
-        Ok(answer.response().version)
     }
 
     /// Proposes `command` here when this node is the cluster manager, else on the manager over the transport.

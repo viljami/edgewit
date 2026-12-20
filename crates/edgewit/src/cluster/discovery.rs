@@ -284,10 +284,36 @@ async fn lead(cluster: &Cluster, settled: bool) -> Result<(), String> {
         return Ok(());
     }
     let live = live(cluster);
-    if live != cluster.state().live {
-        cluster.propose(Command::Live(live)).await?;
+    let state = cluster.state();
+    let clocked = clocked(&state);
+    let now = now_ms();
+    if live != state.live {
+        let command = if clocked {
+            Command::LiveAt { live, at: now }
+        } else {
+            Command::Live(live)
+        };
+        cluster.propose(command).await?;
+    } else if clocked && state.next_expiry().is_some_and(|expiry| expiry <= now) {
+        cluster.propose(Command::Tick(now)).await?;
     }
     Ok(())
+}
+
+/// Whether every member runs a version that applies [`Command::LiveAt`] and [`Command::Tick`] (ADR 0051): 3.13.0,
+/// since 3.12.0 also names an earlier build without them. An older node could not read them, so the manager keeps
+/// proposing [`Command::Live`] until all are upgraded.
+fn clocked(state: &edgewit_cluster::ClusterState) -> bool {
+    super::disk::runs_since(state, (3, 13))
+}
+
+/// This manager's clock: milliseconds since the Unix epoch.
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
+        })
 }
 
 /// The members this manager heard from within [`LIVENESS`], itself included, by node id.

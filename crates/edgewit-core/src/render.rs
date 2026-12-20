@@ -29,6 +29,17 @@ pub fn index(meta: &IndexMeta) -> Value {
     if let Some(pipeline) = &meta.settings.final_pipeline {
         settings["final_pipeline"] = pipeline.as_str().into();
     }
+    for (filter, value) in &meta.settings.routing_allocation {
+        if let Some((group, attribute)) = filter.split_once('.') {
+            settings["routing"]["allocation"][group][attribute] = value.as_str().into();
+        }
+    }
+    if meta.settings.read_only_allow_delete {
+        settings["blocks"] = json!({ "read_only_allow_delete": "true" });
+    }
+    if let Some(timeout) = &meta.settings.delayed_timeout {
+        settings["unassigned"] = json!({ "node_left": { "delayed_timeout": timeout } });
+    }
     if let Some(interval) = &meta.settings.refresh_interval {
         settings["refresh_interval"] = interval.as_str().into();
     }

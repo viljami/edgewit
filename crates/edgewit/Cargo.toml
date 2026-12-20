@@ -29,7 +29,11 @@ futures-util = { version = "0.3", default-features = false, features = ["alloc"]
 # Already in the tree through tantivy: the file system sizes `_nodes/stats` reports, without unsafe code.
 fs4 = { version = "0.13.1", default-features = false }
 http-body-util = "0.1.5"
+# The client that forwards requests to sidecar plugins (ADR 0051). Already in the tree through edgewit-cluster.
+hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1.21", features = [
+    "client-legacy",
+    "http1",
     "server-auto",
     "server-graceful",
     "service",

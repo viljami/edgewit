@@ -5,8 +5,13 @@
 //! serialized and each takes the next `_seq_no`. It is acknowledged only after its WAL record is fsynced (D1).
 
 pub mod counters;
+mod history;
 pub mod maintenance;
+mod outcome;
 pub mod replica;
+
+pub use history::FILE as HISTORY_FILE;
+pub use outcome::Outcome;
 
 use std::{
     collections::HashMap,
@@ -46,29 +51,6 @@ pub enum Change {
     Noop,
 }
 
-/// OpenSearch's `result` of a write.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Outcome {
-    Created,
-    Updated,
-    Deleted,
-    NotFound,
-    Noop,
-}
-
-impl Outcome {
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Created => "created",
-            Self::Updated => "updated",
-            Self::Deleted => "deleted",
-            Self::NotFound => "not_found",
-            Self::Noop => "noop",
-        }
-    }
-}
-
 /// The result of a write: what happened, the document's version and `seq_no` after it, and how many copies hold it
 /// (the primary and the replicas that applied it: `_shards.successful`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,6 +87,8 @@ struct Inner {
     tombstones: HashMap<String, (u64, Instant)>,
     next_seq_no: u64,
     last_refresh: Instant,
+    /// The deletes kept to catch up a replica, and the term of the documents (ADR 0052).
+    history: history::History,
 }
 
 impl Shard {
@@ -125,7 +109,12 @@ impl Shard {
             tombstones: HashMap::new(),
             next_seq_no: committed,
             last_refresh: Instant::now(),
+            history: history::History::load(dir, committed)?,
         };
+        // Deletes the last commit covered are kept too: a crash may have come before the history was saved.
+        for record in &records {
+            inner.history.record(record);
+        }
         let any_records = !records.is_empty();
         let replay: Vec<Record> = records
             .into_iter()
@@ -467,6 +456,7 @@ impl Inner {
             }
             (Op::Delete, _) => {
                 self.store.remove(&record.id)?;
+                self.history.record(record);
                 self.tombstones
                     .insert(record.id.clone(), (record.version, Instant::now()));
                 self.live.insert(record.id.clone(), None);
@@ -488,6 +478,7 @@ impl Inner {
             return Ok(());
         }
         self.store.commit(self.next_seq_no)?;
+        self.history.save()?;
         self.live.clear();
         self.last_refresh = Instant::now();
         self.wal.truncate()

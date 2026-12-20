@@ -66,7 +66,10 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
         listed,
         BTreeSet::from([
             "/",
+            "/_cluster/allocation/explain",
             "/_cluster/health",
+            "/_cluster/reroute",
+            "/_cluster/pending_tasks",
             "/_cluster/health/{index}",
             "/{index}",
             "/{index}/_mapping",
@@ -153,6 +156,8 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/_cat/segments/{index}",
             "/_cat/recovery",
             "/_cat/recovery/{index}",
+            "/_recovery",
+            "/{index}/_recovery",
             "/_mapping",
             "/_template",
             "/_resolve/index/{name}",
@@ -200,11 +205,11 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
     );
     for (path, expected) in [
         ("/", &["get", "head"][..]),
+        ("/_cluster/allocation/explain", &["get", "post"][..]),
         ("/_cluster/health", &["get"][..]),
         ("/{index}", &["delete", "get", "head", "put"][..]),
         ("/{index}/_mapping", &["get", "put"][..]),
         ("/{index}/_settings", &["get", "put"][..]),
-        ("/{index}/_settings/{name}", &["get"][..]),
         ("/_field_caps", &["get", "post"][..]),
         ("/{index}/_field_caps", &["get", "post"][..]),
         ("/_analyze", &["get", "post"][..]),

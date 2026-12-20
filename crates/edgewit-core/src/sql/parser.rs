@@ -198,6 +198,9 @@ pub fn parse(sql: &str) -> Result<Statement, SqlError> {
     let read = tokens(sql).map_err(|at| {
         SqlError::parser(&sql.chars().skip(at).take(1).collect::<String>(), at + 1)
     })?;
+    if super::lexer::too_deep(&read) {
+        return Err(SqlError::illegal_argument(super::lexer::TOO_DEEP));
+    }
     let mut parser = Parser {
         text: sql.to_owned(),
         tokens: read,

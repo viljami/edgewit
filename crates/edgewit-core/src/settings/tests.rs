@@ -142,6 +142,9 @@ fn update_changes_only_what_it_names_and_null_resets() {
         auto_expand_replicas: None,
         default_pipeline: None,
         final_pipeline: None,
+        delayed_timeout: None,
+        read_only_allow_delete: false,
+        routing_allocation: std::collections::BTreeMap::new(),
     };
     let lowered = updated(&start, r#"{"index.data.retention":"7"}"#).unwrap();
     assert_eq!(
@@ -272,4 +275,101 @@ fn pipelines_are_settings_that_change_and_reset() {
     .unwrap();
     assert_eq!(changed.default_pipeline, None);
     assert_eq!(changed.final_pipeline.as_deref(), Some("last"));
+}
+
+#[rstest]
+#[case::unset(serde_json::json!({}), Duration::from_mins(1))]
+#[case::nested(serde_json::json!({"unassigned": {"node_left": {"delayed_timeout": "5m"}}}), Duration::from_mins(5))]
+#[case::prefixed(serde_json::json!({"index.unassigned.node_left.delayed_timeout": "30s"}), Duration::from_secs(30))]
+#[case::zero(serde_json::json!({"index.unassigned.node_left.delayed_timeout": "0"}), Duration::ZERO)]
+fn delayed_timeout_is_a_time_value_one_minute_by_default(
+    #[case] body: serde_json::Value,
+    #[case] expected: Duration,
+) {
+    assert_eq!(parse(&body).unwrap().delayed_timeout(), expected);
+}
+
+#[rstest]
+#[case::no_unit(
+    "5",
+    "failed to parse setting [index.unassigned.node_left.delayed_timeout] with value [5] as a time value: unit is \
+     missing or unrecognized"
+)]
+#[case::word(
+    "soon",
+    "failed to parse setting [index.unassigned.node_left.delayed_timeout] with value [soon] as a time value: unit \
+     is missing or unrecognized"
+)]
+#[case::minus_one(
+    "-1",
+    "failed to parse value [-1] for setting [index.unassigned.node_left.delayed_timeout], must be >= [0ms]"
+)]
+fn a_delayed_timeout_that_is_no_time_value_is_refused(#[case] value: &str, #[case] reason: &str) {
+    let refused = parse(&serde_json::json!({"index.unassigned.node_left.delayed_timeout": value}))
+        .unwrap_err();
+    assert_eq!(
+        refused.kind,
+        crate::error::ErrorKind::IllegalArgumentException
+    );
+    assert_eq!(refused.reason, reason);
+}
+
+#[test]
+fn delayed_timeout_may_change_on_an_open_index() {
+    let changed = updated(
+        &IndexSettings::default(),
+        r#"{"index":{"unassigned":{"node_left":{"delayed_timeout":"10m"}}}}"#,
+    )
+    .unwrap();
+    assert_eq!(changed.delayed_timeout(), Duration::from_mins(10));
+}
+
+#[rstest]
+#[case::prefixed(serde_json::json!({"index.routing.allocation.exclude._name": "n1"}), &[("exclude._name", "n1")])]
+#[case::nested(
+    serde_json::json!({"index": {"routing": {"allocation": {"require": {"zone": "eu-1a"}}}}}),
+    &[("require.zone", "eu-1a")]
+)]
+#[case::plain(serde_json::json!({"routing.allocation.include._host": "h1,h2"}), &[("include._host", "h1,h2")])]
+fn allocation_filters_are_kept_by_group_and_attribute(
+    #[case] value: serde_json::Value,
+    #[case] expected: &[(&str, &str)],
+) {
+    let settings = parse(&value).unwrap();
+    let kept: Vec<(&str, &str)> = settings
+        .routing_allocation
+        .iter()
+        .map(|(key, value)| (key.as_str(), value.as_str()))
+        .collect();
+    assert_eq!(kept, expected);
+}
+
+#[rstest]
+#[case::other_group("index.routing.allocation.prefer._name")]
+#[case::no_attribute("index.routing.allocation.exclude.")]
+fn other_routing_settings_are_unknown(#[case] key: &str) {
+    let err = parse(&serde_json::json!({ key: "x" })).unwrap_err();
+    assert_eq!(
+        err.kind,
+        crate::error::ErrorKind::SettingsException,
+        "{}",
+        err.reason
+    );
+}
+
+#[test]
+fn null_removes_an_allocation_filter() {
+    let start =
+        parse(&serde_json::json!({"index.routing.allocation.exclude._name": "n1"})).unwrap();
+    let update = update(r#"{"index.routing.allocation.exclude._name": null}"#).unwrap();
+    let mut settings = start;
+    settings
+        .update(
+            &update,
+            "logs",
+            "uuid",
+            &crate::mapping::Mappings::default(),
+        )
+        .unwrap();
+    assert!(settings.routing_allocation.is_empty());
 }

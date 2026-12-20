@@ -10,7 +10,16 @@ use std::{
     sync::Arc,
 };
 
-use edgewit_cluster::{ClusterState, Command, Metadata, state::IndexShards};
+use edgewit_cluster::{
+    ClusterState, Command, Metadata,
+    state::{
+        IndexShards,
+        awareness::Awareness,
+        diff::{self, MetadataDiff},
+        disk::Thresholds,
+        filter::Filters,
+    },
+};
 use edgewit_core::engine::Engine;
 
 use super::Cluster;
@@ -33,10 +42,10 @@ pub const FILES: &[&str] = &[
 /// # Errors
 ///
 /// A file exists but cannot be read.
-pub fn collect(engine: &Engine, data_dir: &Path) -> io::Result<Metadata> {
+pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
     let mut files = BTreeMap::new();
     for name in FILES {
-        match std::fs::read_to_string(data_dir.join(name)) {
+        match std::fs::read_to_string(node.data_dir.join(name)) {
             Ok(text) => {
                 files.insert((*name).to_owned(), text);
             }
@@ -55,11 +64,44 @@ pub fn collect(engine: &Engine, data_dir: &Path) -> io::Result<Metadata> {
                     name: meta.name,
                     shards: meta.settings.number_of_shards,
                     replicas: meta.settings.number_of_replicas,
+                    delayed_ms: u64::try_from(meta.settings.delayed_timeout().as_millis())
+                        .unwrap_or(u64::MAX),
+                    filters: Filters::from_settings(
+                        "",
+                        meta.settings
+                            .routing_allocation
+                            .iter()
+                            .map(|(key, value)| (key.as_str(), value.as_str())),
+                    ),
                 },
             )
         })
         .collect();
-    Ok(Metadata { files, indices })
+    let disk = Thresholds::from_settings(|name| node.settings.get(name));
+    let cluster_filters = node
+        .settings
+        .starting_with(crate::cluster_settings::FILTERS);
+    let filters = Filters::from_settings(
+        crate::cluster_settings::FILTERS,
+        cluster_filters
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str())),
+    );
+    let awareness = node
+        .settings
+        .starting_with(edgewit_cluster::state::awareness::PREFIX);
+    let awareness = Awareness::from_settings(
+        awareness
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str())),
+    );
+    Ok(Metadata {
+        files,
+        indices,
+        disk,
+        filters,
+        awareness,
+    })
 }
 
 /// Publishes this node's metadata when it differs from the cluster's; the manager calls it after every metadata
@@ -70,12 +112,19 @@ pub fn collect(engine: &Engine, data_dir: &Path) -> io::Result<Metadata> {
 /// The files cannot be read, or the cluster does not commit them; then the node's own metadata is put back to the
 /// cluster's ([`restore`]).
 pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<u64, String> {
-    let metadata = collect(engine, &node.data_dir).map_err(|err| err.to_string())?;
+    let metadata = collect(engine, node).map_err(|err| err.to_string())?;
     let state = cluster.state();
-    if state.metadata == metadata {
+    let diff = MetadataDiff::between(&state.metadata, &metadata);
+    if diff.is_empty() {
         return Ok(state.version);
     }
-    match cluster.propose(Command::Metadata(metadata)).await {
+    // Only what changed, once every node can apply it (ADR 0062).
+    let command = if state.all_run(diff::SINCE) {
+        Command::MetadataDiff(diff)
+    } else {
+        Command::Metadata(metadata)
+    };
+    match cluster.propose(command).await {
         Ok(version) => {
             apply(cluster, engine, node, &cluster.state());
             Ok(version)
@@ -141,18 +190,30 @@ pub fn apply(cluster: &Cluster, engine: &Engine, node: &Node, state: &ClusterSta
     cluster.mark_synced(state.version);
 }
 
-/// Writes the files of `metadata` that differ from the ones on disk; whether any did.
+/// Writes the files of `metadata` whose content differs from the ones on disk; whether any did. A metadata diff
+/// rewrites JSON files compactly (ADR 0062), so the same JSON written another way is not a change.
 fn write_files(data_dir: &Path, metadata: &Metadata) -> io::Result<bool> {
     let mut changed = false;
     for (name, text) in &metadata.files {
-        if FILES.contains(&name.as_str())
-            && std::fs::read_to_string(data_dir.join(name)).ok().as_ref() != Some(text)
-        {
+        let on_disk = std::fs::read_to_string(data_dir.join(name)).ok();
+        if FILES.contains(&name.as_str()) && !on_disk.is_some_and(|disk| same(&disk, text)) {
             edgewit_core::atomic_file::write(data_dir, name, text.as_bytes())?;
             changed = true;
         }
     }
     Ok(changed)
+}
+
+/// Whether two metadata files say the same: equal text, or equal JSON.
+fn same(one: &str, other: &str) -> bool {
+    one == other
+        || matches!(
+            (
+                serde_json::from_str::<serde_json::Value>(one),
+                serde_json::from_str::<serde_json::Value>(other),
+            ),
+            (Ok(one), Ok(other)) if one == other
+        )
 }
 
 fn reload(engine: &Engine, node: &Node) {

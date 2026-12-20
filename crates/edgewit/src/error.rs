@@ -98,6 +98,22 @@ impl OpenSearchError {
         }
     }
 
+    /// A 502 for a sidecar plugin that did not answer (ADR 0051). OpenSearch has no such answer: its plugins run inside
+    /// the node.
+    #[must_use]
+    pub fn plugin_unavailable(reason: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::BAD_GATEWAY,
+            kind: "plugin_unavailable_exception",
+            reason: reason.into(),
+            index: None,
+            index_uuid: None,
+            resource_type: None,
+            shard: false,
+            detail: None,
+        }
+    }
+
     /// A 405 `method_not_allowed_exception`. The caller adds the `Allow` header.
     #[must_use]
     pub fn method_not_allowed(reason: impl Into<String>) -> Self {
@@ -272,6 +288,10 @@ impl From<IndexError> for OpenSearchError {
                 .as_ref()
                 .and_then(|detail| detail.cause.clone())
                 .map_or(StatusCode::BAD_REQUEST, |inner| Self::from(inner).status),
+            // A block's status is the first part of its description, as OpenSearch reports it.
+            ErrorKind::ClusterBlockException if error.reason.contains("[TOO_MANY_REQUESTS/") => {
+                StatusCode::TOO_MANY_REQUESTS
+            }
             ErrorKind::ClusterBlockException
             | ErrorKind::UnavailableShardsException
             | ErrorKind::TooManyBucketsException => StatusCode::SERVICE_UNAVAILABLE,

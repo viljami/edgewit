@@ -186,9 +186,63 @@ impl Engine {
         uuid: &str,
         number: u32,
         records: &[Record],
+        term: u64,
     ) -> Result<u64, IndexError> {
         let (_, shard) = self.copy_of(uuid, number)?;
-        Ok(shard.apply_replicated(records)?)
+        Ok(shard.apply_replicated(records, term)?)
+    }
+
+    /// The primary term and next `_seq_no` of this node's copy of shard `number` of index `uuid` (ADR 0052).
+    ///
+    /// # Errors
+    ///
+    /// No such copy here.
+    pub fn checkpoint(&self, uuid: &str, number: u32) -> Result<(u64, u64), IndexError> {
+        let (_, shard) = self.copy_of(uuid, number)?;
+        Ok(shard.checkpoint())
+    }
+
+    /// The operations this node's primary of shard `number` of index `uuid` holds from `_seq_no` `since` on, and its
+    /// next `_seq_no`, while no write reaches it; `send` gets them (`None` when they are no longer all kept) and runs
+    /// before writes go on, so it can bring a replica up to date (ADR 0052).
+    ///
+    /// # Errors
+    ///
+    /// No such primary here, reading the shard fails, or `send` fails.
+    pub fn with_changes<T>(
+        &self,
+        uuid: &str,
+        number: u32,
+        since: u64,
+        send: impl FnOnce(Option<(&[Record], u64)>) -> Result<T, IndexError>,
+    ) -> Result<T, IndexError> {
+        let (meta, shard) = self.copy_of(uuid, number)?;
+        self.check_local(&meta, number)?;
+        shard.exclusive(|| {
+            let changes = shard.changes_since(since)?;
+            send(
+                changes
+                    .as_ref()
+                    .map(|(records, next)| (records.as_slice(), *next)),
+            )
+        })
+    }
+
+    /// Applies part of a primary's changes to this node's copy of shard `number` of index `uuid`; `next_seq_no` comes
+    /// with the last part.
+    ///
+    /// # Errors
+    ///
+    /// No such copy here, or the WAL or tantivy fails.
+    pub fn catch_up_replica(
+        &self,
+        uuid: &str,
+        number: u32,
+        records: &[Record],
+        next_seq_no: Option<u64>,
+    ) -> Result<(), IndexError> {
+        let (_, shard) = self.copy_of(uuid, number)?;
+        Ok(shard.catch_up(records, next_seq_no)?)
     }
 
     /// Every document of this node's primary of shard `number` of index `uuid`, and its next `_seq_no`, while no
@@ -222,6 +276,7 @@ impl Engine {
         number: u32,
         records: &[Record],
         next_seq_no: u64,
+        term: u64,
     ) -> Result<(), IndexError> {
         let (meta, _) = self.copy_of(uuid, number)?;
         {
@@ -231,7 +286,7 @@ impl Engine {
             self.remove_files(&meta, number)?;
         }
         let shard = self.open_copy(&meta, number)?;
-        shard.restore(records, next_seq_no)?;
+        shard.restore(records, next_seq_no, term)?;
         Ok(())
     }
 
@@ -247,9 +302,10 @@ impl Engine {
         number: u32,
         records: &[Record],
         next_seq_no: u64,
+        term: u64,
     ) -> Result<(), IndexError> {
         let (_, shard) = self.copy_of(uuid, number)?;
-        shard.restore(records, next_seq_no)?;
+        shard.restore(records, next_seq_no, term)?;
         Ok(())
     }
 
@@ -277,7 +333,10 @@ impl Engine {
                 _ => {}
             }
         }
-        Ok(())
+        match fs::remove_file(dir.join(crate::shard::HISTORY_FILE)) {
+            Err(err) if err.kind() != io::ErrorKind::NotFound => Err(err),
+            _ => Ok(()),
+        }
     }
 
     /// Every copy this node holds of an open index, primaries and replicas, opened.

@@ -55,6 +55,7 @@ fn values_are_kept_as_text_and_null_removes() {
 #[case::not_a_number(json!({"persistent": {"search.max_buckets": "many"}}), "persistent", "Failed to parse value [many] for setting [search.max_buckets]")]
 #[case::not_an_option(json!({"persistent": {"cluster.routing.allocation.enable": "some"}}), "persistent", "Illegal allocation.enable value [SOME]")]
 #[case::not_a_rebalance_option(json!({"persistent": {"cluster.routing.rebalance.enable": "x"}}), "persistent", "Illegal rebalance.enable value [X]")]
+#[case::not_a_watermark(json!({"persistent": {"cluster.routing.allocation.disk.watermark.low": "lots"}}), "persistent", "failed to parse setting [cluster.routing.allocation.disk.watermark.low] with value [lots] as a size in bytes: unit is missing or unrecognized")]
 #[case::not_a_time(json!({"persistent": {"search.default_search_timeout": "zz"}}), "persistent", "failed to parse setting [search.default_search_timeout] with value [zz] as a time value: unit is missing or unrecognized")]
 fn refused(#[case] body: Value, #[case] section: &str, #[case] reason: &str) {
     let err = changes(&body, section).unwrap_err().body();
@@ -73,5 +74,70 @@ fn persistent_settings_survive_a_reload() {
     assert_eq!(
         Value::Object(reloaded.values().persistent),
         json!({"search.max_buckets": "7"})
+    );
+}
+
+#[rstest]
+#[case::defaults(json!({}), None)]
+#[case::low_over_the_default_high(json!({"cluster.routing.allocation.disk.watermark.low": "92%"}), Some("low disk watermark [92%] more than high disk watermark [90%]"))]
+#[case::bytes_beside_default_shares(json!({"cluster.routing.allocation.disk.watermark.low": "10gb"}), Some("unable to consistently parse [cluster.routing.allocation.disk.watermark.low=10gb], [cluster.routing.allocation.disk.watermark.high=90%], and [cluster.routing.allocation.disk.watermark.flood_stage=95%] as percentage or bytes"))]
+#[case::all_bytes(json!({"cluster.routing.allocation.disk.watermark.low": "10gb", "cluster.routing.allocation.disk.watermark.high": "5gb", "cluster.routing.allocation.disk.watermark.flood_stage": "1gb"}), None)]
+fn watermarks_are_checked_together(#[case] persistent: Value, #[case] reason: Option<&str>) {
+    let values = Values {
+        persistent: flat(&persistent),
+        transient: Map::new(),
+    };
+    let refused = values.check_watermarks().err().map(OpenSearchError::body);
+    let text = refused
+        .as_ref()
+        .map(|body| body["error"]["reason"].as_str().unwrap());
+    assert_eq!(text, reason);
+}
+
+#[rstest]
+#[case::exclude_name("cluster.routing.allocation.exclude._name", true)]
+#[case::require_attribute("cluster.routing.allocation.require.zone", true)]
+#[case::include_ip("cluster.routing.allocation.include._ip", true)]
+#[case::other_group("cluster.routing.allocation.prefer._name", false)]
+#[case::no_attribute("cluster.routing.allocation.exclude.", false)]
+fn allocation_filters_are_cluster_settings(#[case] name: &str, #[case] known: bool) {
+    let body = json!({ "persistent": { name: "n1,n2" } });
+    assert_eq!(changes(&body, "persistent").is_ok(), known);
+}
+
+#[rstest]
+#[case::attributes("cluster.routing.allocation.awareness.attributes", json!("zone,rack"), true)]
+#[case::attributes_as_array("cluster.routing.allocation.awareness.attributes", json!(["zone"]), true)]
+#[case::forced_values("cluster.routing.allocation.awareness.force.zone.values", json!("a,b"), true)]
+#[case::forced_without_values("cluster.routing.allocation.awareness.force.zone", json!("a"), false)]
+fn awareness_is_a_cluster_setting(#[case] name: &str, #[case] value: Value, #[case] known: bool) {
+    let body = json!({ "persistent": { name: value } });
+    assert_eq!(changes(&body, "persistent").is_ok(), known);
+}
+
+#[test]
+fn settings_are_listed_by_prefix_transient_over_persistent() {
+    let store = Store::default();
+    {
+        let mut values = store.values.lock().unwrap();
+        values.persistent = flat(&json!({
+            "cluster.routing.allocation.exclude._name": "n1",
+            "cluster.routing.allocation.require.zone": "a",
+            "search.max_buckets": "10",
+        }));
+        values.transient = flat(&json!({"cluster.routing.allocation.exclude._name": "n2"}));
+    }
+    assert_eq!(
+        store.starting_with("cluster.routing.allocation."),
+        [
+            (
+                "cluster.routing.allocation.exclude._name".to_owned(),
+                "n2".to_owned()
+            ),
+            (
+                "cluster.routing.allocation.require.zone".to_owned(),
+                "a".to_owned()
+            ),
+        ]
     );
 }

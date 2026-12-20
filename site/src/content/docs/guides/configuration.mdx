@@ -92,6 +92,8 @@ edgewit --config edgewit.toml
 | `transport.port`, `transport.host`, `transport.publish_host` | the same pattern | `9300`, the host of `bind`, found from the seed hosts | Where other nodes reach this one |
 | `transport.tls.cert_file`, `transport.tls.key_file`, `transport.tls.ca_file` | `EDGEWIT_TRANSPORT__TLS__CERT_FILE`, … | unset | Mutual TLS between nodes; all three or none |
 | `path.repo` | `EDGEWIT_PATH__REPO` (comma list) or `path.repo` | empty | Directories snapshot repositories may live in; none until set |
+| `plugins.sidecars` | `EDGEWIT_PLUGINS__SIDECARS` (comma list) | empty | `<name>=http://<host>:<port>` per [sidecar plugin](../plugins/) |
+| `plugins.timeout_secs` | `EDGEWIT_PLUGINS__TIMEOUT_SECS` | `60` | How long a sidecar plugin has to start its answer; then 504 |
 
 Two more variables are not keys: `EDGEWIT_CONFIG` names the config file, and `EDGEWIT_INITIAL_ADMIN_PASSWORD` (or
 OpenSearch's `OPENSEARCH_INITIAL_ADMIN_PASSWORD`) creates the user `admin` on the first start. See

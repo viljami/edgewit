@@ -1,4 +1,5 @@
-//! Recovery (ADR 0024): a primary copies its whole shard to a replica that is not in sync. The copy goes in parts of
+//! Recovery (ADR 0024): a primary brings a replica that is not in sync up to date: with only the operations it missed
+//! when it can ([`catch_up`], ADR 0052), else by copying its whole shard. The copy goes in parts of
 //! at most [`PART_BYTES`], so neither node holds a whole shard as one request body and the transport can keep its
 //! body limit. The first part replaces the replica ([`RECOVER`]); every later part extends it ([`RECOVER_MORE`]),
 //! on a path of its own, so a node that does not know parts refuses them instead of taking each for a whole copy.
@@ -32,7 +33,7 @@ const RECOVER_TIMEOUT: Duration = Duration::from_secs(600);
 pub const PART_BYTES: usize = 8 * 1024 * 1024;
 
 /// What one record adds to a part: its document, id and a margin for the JSON around them.
-fn record_bytes(record: &Record) -> usize {
+pub(super) fn record_bytes(record: &Record) -> usize {
     record.source.as_ref().map_or(0, String::len) + record.id.len() + 64
 }
 
@@ -54,9 +55,29 @@ pub fn parts(records: &[Record], limit: usize) -> Vec<&[Record]> {
     parts
 }
 
-/// Copies this node's primary of shard `shard` of `uuid` to the replica on `node` and reports it in sync, while no
-/// write reaches the shard.
+pub mod catch_up;
+pub mod log;
+
+/// Brings the replica on `node` of this node's primary of shard `shard` of `uuid` up to date and reports it in sync,
+/// while no write reaches the shard: with the operations it missed when this primary still holds them all, else with
+/// a whole copy.
 pub(super) fn copy_to(
+    cluster: &Arc<Cluster>,
+    engine: &Engine,
+    uuid: &str,
+    shard: u32,
+    node: &str,
+) -> Result<(), IndexError> {
+    match catch_up::send(cluster, engine, uuid, shard, node) {
+        Ok(true) => return Ok(()),
+        Ok(false) => {}
+        Err(err) => tracing::info!("catching up [{uuid}][{shard}] on [{node}]: {}", err.reason),
+    }
+    copy_whole(cluster, engine, uuid, shard, node)
+}
+
+/// Copies this node's primary of shard `shard` of `uuid` whole to the replica on `node` and reports it in sync.
+fn copy_whole(
     cluster: &Arc<Cluster>,
     engine: &Engine,
     uuid: &str,
@@ -100,20 +121,35 @@ pub(super) fn copy_to(
             ))
             .map_err(|err| failed(err.message))?;
         }
-        let command = Command::InSync(CopyOf {
-            uuid: uuid.to_owned(),
-            shard,
-            node: node.to_owned(),
-            term: copies.term,
-        });
-        let version = block_on(cluster.propose_anywhere(command)).map_err(failed)?;
-        // Writes wait until this node holds the state with the replica in sync, so none skips it.
-        if block_on(cluster.wait_synced(version)) {
-            Ok(())
-        } else {
-            Err(failed("the cluster state did not arrive".to_owned()))
-        }
+        claim_in_sync(cluster, uuid, shard, node, copies.term)
     })
+}
+
+/// Reports the replica on `node` in sync in `term` and waits until this node holds that state, so no later write
+/// skips the replica.
+fn claim_in_sync(
+    cluster: &Cluster,
+    uuid: &str,
+    shard: u32,
+    node: &str,
+    term: u64,
+) -> Result<(), IndexError> {
+    let failed = |reason: String| IndexError {
+        reason,
+        ..IndexError::shard_unavailable(uuid, shard)
+    };
+    let command = Command::InSync(CopyOf {
+        uuid: uuid.to_owned(),
+        shard,
+        node: node.to_owned(),
+        term,
+    });
+    let version = block_on(cluster.propose_anywhere(command)).map_err(failed)?;
+    if block_on(cluster.wait_synced(version)) {
+        Ok(())
+    } else {
+        Err(failed("the cluster state did not arrive".to_owned()))
+    }
 }
 
 /// The transport endpoint of the first part of a whole copy: replaces this node's replica with it.
@@ -136,21 +172,49 @@ async fn take_part(context: &Context, message: Records, first: bool) -> Response
     if let Err(response) = check(&context.cluster, &message).await {
         return response;
     }
+    let recoveries = &context.cluster.recoveries;
+    if first {
+        let local = &context.cluster.local.id;
+        recoveries.start(&message.uuid, message.shard, &message.primary, local, false);
+    }
+    let (uuid, shard) = (message.uuid.clone(), message.shard);
+    let received = received(&message.records);
     let engine = Arc::clone(&context.engine);
     let next = message.next_seq_no.unwrap_or_default();
     let restored = tokio::task::spawn_blocking(move || {
         if first {
-            engine.restore_replica(&message.uuid, message.shard, &message.records, next)
+            engine.restore_replica(
+                &message.uuid,
+                message.shard,
+                &message.records,
+                next,
+                message.term,
+            )
         } else {
-            engine.extend_replica(&message.uuid, message.shard, &message.records, next)
+            engine.extend_replica(
+                &message.uuid,
+                message.shard,
+                &message.records,
+                next,
+                message.term,
+            )
         }
     })
     .await;
     match restored {
-        Ok(Ok(())) => Json(next).into_response(),
+        Ok(Ok(())) => {
+            recoveries.add(&uuid, shard, received.0, received.1);
+            Json(next).into_response()
+        }
         Ok(Err(err)) => (StatusCode::SERVICE_UNAVAILABLE, err.reason).into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
+}
+
+/// How many operations `records` hold, and their bytes.
+pub(super) fn received(records: &[Record]) -> (u64, u64) {
+    let bytes: usize = records.iter().map(record_bytes).sum();
+    (records.len() as u64, bytes as u64)
 }
 
 #[cfg(test)]

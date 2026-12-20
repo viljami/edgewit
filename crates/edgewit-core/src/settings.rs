@@ -17,6 +17,15 @@ const REFRESH_INTERVAL: &str = "index.refresh_interval";
 const AUTO_EXPAND_REPLICAS: &str = "index.auto_expand_replicas";
 const DEFAULT_PIPELINE: &str = "index.default_pipeline";
 const FINAL_PIPELINE: &str = "index.final_pipeline";
+/// How long a cluster waits for a node that left before it copies the node's replicas elsewhere (ADR 0051).
+const DELAYED_TIMEOUT: &str = "index.unassigned.node_left.delayed_timeout";
+/// OpenSearch's default for [`DELAYED_TIMEOUT`].
+const DEFAULT_DELAYED_TIMEOUT: Duration = Duration::from_secs(60);
+/// The block the disk monitor sets on an index with a copy on a disk past the flood stage watermark (ADR 0056):
+/// documents may be deleted, not written.
+pub const READ_ONLY_ALLOW_DELETE: &str = "index.blocks.read_only_allow_delete";
+/// The prefix of the index's allocation filters (ADR 0057): `<prefix>{require,include,exclude}.<attribute>`.
+pub const ROUTING_ALLOCATION: &str = "index.routing.allocation.";
 /// Amazon OpenSearch Serverless's retention and timestamp settings (ADR 0012).
 const RETENTION: &str = "index.data.retention";
 const TIMESTAMP_FIELD: &str = "index.timestamp_field";
@@ -60,6 +69,17 @@ pub struct IndexSettings {
     /// `index.final_pipeline`: the ingest pipeline every write runs last (ADR 0042).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub final_pipeline: Option<String>,
+    /// `index.unassigned.node_left.delayed_timeout`, as given: how long a cluster keeps the replicas of a node that
+    /// left allocated to it (ADR 0051).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delayed_timeout: Option<String>,
+    /// `index.blocks.read_only_allow_delete`: writes are refused, deletes allowed (ADR 0056).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub read_only_allow_delete: bool,
+    /// `index.routing.allocation.{require,include,exclude}.<attribute>`, by the part after `index.routing.allocation.`
+    /// (ADR 0057).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub routing_allocation: std::collections::BTreeMap<String, String>,
 }
 
 /// OpenSearch's default: one replica, no `refresh_interval` shown.
@@ -76,6 +96,9 @@ impl Default for IndexSettings {
             auto_expand_replicas: None,
             default_pipeline: None,
             final_pipeline: None,
+            delayed_timeout: None,
+            read_only_allow_delete: false,
+            routing_allocation: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -113,30 +136,33 @@ impl IndexSettings {
     #[must_use]
     pub fn refresh_every(&self) -> Option<Duration> {
         const DEFAULT: Duration = Duration::from_secs(1);
-        let Some(text) = self.refresh_interval.as_deref() else {
-            return Some(DEFAULT);
-        };
-        if text == "-1" {
-            return None;
+        match self.refresh_interval.as_deref() {
+            None => Some(DEFAULT),
+            Some("-1") => None,
+            Some(text) => Some(time_value(text).unwrap_or(DEFAULT)),
         }
-        let split = text
-            .find(|c: char| !c.is_ascii_digit())
-            .unwrap_or(text.len());
-        let (digits, unit) = text.split_at(split);
-        let Ok(n) = digits.parse::<u64>() else {
-            return Some(DEFAULT);
-        };
-        Some(match unit {
-            "nanos" => Duration::from_nanos(n),
-            "micros" => Duration::from_micros(n),
-            "ms" => Duration::from_millis(n),
-            "s" => Duration::from_secs(n),
-            "" if n == 0 => Duration::ZERO,
-            "m" => Duration::from_secs(n.saturating_mul(60)),
-            "h" => Duration::from_secs(n.saturating_mul(3600)),
-            "d" => Duration::from_secs(n.saturating_mul(86_400)),
-            _ => DEFAULT,
-        })
+    }
+
+    /// How long a cluster waits for a node that left before it gives the node's replicas to other nodes:
+    /// Refuses a write of documents to index `name` while it has the flood stage block (ADR 0056); deletes go on.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `cluster_block_exception` (429).
+    pub fn writable(&self, name: &str) -> Result<(), IndexError> {
+        if self.read_only_allow_delete {
+            return Err(IndexError::flood_stage_blocked(name));
+        }
+        Ok(())
+    }
+
+    /// `delayed_timeout`, one minute when unset (ADR 0051).
+    #[must_use]
+    pub fn delayed_timeout(&self) -> Duration {
+        self.delayed_timeout
+            .as_deref()
+            .and_then(time_value)
+            .unwrap_or(DEFAULT_DELAYED_TIMEOUT)
     }
 
     /// Parses the create body's `settings` value, in plain, nested or `index.`-prefixed form. `null` is the default.
@@ -218,11 +244,35 @@ impl IndexSettings {
             (ROLLOVER_ALIAS, value) => self.rollover_alias = value.map(str::to_owned),
             (DEFAULT_PIPELINE, value) => self.default_pipeline = value.map(str::to_owned),
             (FINAL_PIPELINE, value) => self.final_pipeline = value.map(str::to_owned),
+            (DELAYED_TIMEOUT, value) => {
+                if let Some(value) = value {
+                    positive_time(DELAYED_TIMEOUT, value)?;
+                }
+                self.delayed_timeout = value.map(str::to_owned);
+            }
+            (READ_ONLY_ALLOW_DELETE, value) => {
+                self.read_only_allow_delete = match value {
+                    None | Some("false") => false,
+                    Some("true") => true,
+                    Some(other) => {
+                        return Err(IndexError::illegal_argument(format!(
+                            "Failed to parse value [{other}] as only [true] or [false] are allowed."
+                        )));
+                    }
+                };
+            }
             (AUTO_EXPAND_REPLICAS, value) => {
                 if let Some(value) = value {
                     auto_expand_bounds(value)?;
                 }
                 self.auto_expand_replicas = value.map(str::to_owned);
+            }
+            (key, value) if allocation_filter(key).is_some() => {
+                let filter = allocation_filter(key).unwrap_or_default().to_owned();
+                match value {
+                    Some(value) => self.routing_allocation.insert(filter, value.to_owned()),
+                    None => self.routing_allocation.remove(&filter),
+                };
             }
             _ => return Err(unknown(key)),
         }
@@ -304,6 +354,13 @@ impl Update {
     }
 }
 
+/// The part of `key` after `index.routing.allocation.` when it names an allocation filter: `<group>.<attribute>`.
+fn allocation_filter(key: &str) -> Option<&str> {
+    let rest = key.strip_prefix(ROUTING_ALLOCATION)?;
+    let (group, attribute) = rest.split_once('.')?;
+    (["require", "include", "exclude"].contains(&group) && !attribute.is_empty()).then_some(rest)
+}
+
 fn unknown(key: &str) -> IndexError {
     IndexError::settings(format!(
         "unknown setting [{key}] please check that any required plugins are installed, or check the breaking \
@@ -364,6 +421,43 @@ fn retention_days(value: &str) -> Result<u16, IndexError> {
                 "Data retention days must be between 1 and {MAX_RETENTION_DAYS}"
             ))
         })
+}
+
+/// A time value as OpenSearch writes one (`500ms`, `30s`, `5m`; `0` without a unit), or `None` when it cannot be read.
+fn time_value(text: &str) -> Option<Duration> {
+    let split = text
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(text.len());
+    let (digits, unit) = text.split_at(split);
+    let n = digits.parse::<u64>().ok()?;
+    Some(match unit {
+        "nanos" => Duration::from_nanos(n),
+        "micros" => Duration::from_micros(n),
+        "ms" => Duration::from_millis(n),
+        "s" => Duration::from_secs(n),
+        "" if n == 0 => Duration::ZERO,
+        "m" => Duration::from_secs(n.saturating_mul(60)),
+        "h" => Duration::from_secs(n.saturating_mul(3600)),
+        "d" => Duration::from_secs(n.saturating_mul(86_400)),
+        _ => return None,
+    })
+}
+
+/// Checks a time setting that may not be negative, with OpenSearch's messages.
+fn positive_time(key: &str, value: &str) -> Result<Duration, IndexError> {
+    if value
+        .strip_prefix('-')
+        .is_some_and(|rest| rest == "1" || time_value(rest).is_some())
+    {
+        return Err(IndexError::illegal_argument(format!(
+            "failed to parse value [{value}] for setting [{key}], must be >= [0ms]"
+        )));
+    }
+    time_value(value).ok_or_else(|| {
+        IndexError::illegal_argument(format!(
+            "failed to parse setting [{key}] with value [{value}] as a time value: unit is missing or unrecognized"
+        ))
+    })
 }
 
 /// An integer setting with OpenSearch's lower bound and its messages.

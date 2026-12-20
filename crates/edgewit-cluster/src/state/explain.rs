@@ -1,0 +1,292 @@
+//! Why a shard copy may or may not be on a node (ADR 0059): the allocation deciders allocation applies, each with
+//! OpenSearch's decider name and its reason, for `_cluster/allocation/explain`.
+
+use std::collections::BTreeMap;
+
+use super::{
+    ClusterState, Copies,
+    awareness::{Placing, Spread},
+    disk::{Level, Watermark},
+};
+
+/// The version that applies allocation filters (ADR 0057).
+const FILTERS_SINCE: (u64, u64) = (3, 18);
+
+/// One decider's answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Decider {
+    /// OpenSearch's name for it, such as `same_shard`.
+    pub name: &'static str,
+    pub yes: bool,
+    pub explanation: String,
+}
+
+impl Decider {
+    fn new(name: &'static str, refusal: Option<String>, yes: impl Into<String>) -> Self {
+        match refusal {
+            Some(explanation) => Self {
+                name,
+                yes: false,
+                explanation,
+            },
+            None => Self {
+                name,
+                yes: true,
+                explanation: yes.into(),
+            },
+        }
+    }
+}
+
+/// What a node is asked about a copy.
+#[derive(Debug, Clone, Copy)]
+pub enum Ask<'a> {
+    /// May it take the copy, unassigned now: a primary or a replica.
+    Allocate { primary: bool },
+    /// May the copy stay on it.
+    Remain,
+    /// May it take the copy now on `from`.
+    Move { from: &'a String },
+}
+
+/// The deciders over one cluster state.
+pub struct Deciders<'a> {
+    state: &'a ClusterState,
+    levels: BTreeMap<String, Level>,
+    data: usize,
+    spread: Spread,
+}
+
+impl<'a> Deciders<'a> {
+    /// The deciders as allocation applies them to `state`.
+    #[must_use]
+    pub fn new(state: &'a ClusterState) -> Self {
+        let data: Vec<&String> = state
+            .members
+            .values()
+            .filter(|member| member.is_data() && state.live.contains(&member.id))
+            .map(|member| &member.id)
+            .collect();
+        let levels = state
+            .metadata
+            .disk
+            .levels(&state.disk, data.len())
+            .into_iter()
+            .map(|(node, level)| (node.clone(), level))
+            .collect();
+        let spread = Spread::new(state, data.iter().copied());
+        Self {
+            state,
+            levels,
+            data: data.len(),
+            spread,
+        }
+    }
+
+    /// Every decider's answer for a copy of shard `shard` of index `uuid`, held as `copies`, on `node`.
+    #[must_use]
+    pub fn decide(
+        &self,
+        uuid: &String,
+        shard: usize,
+        copies: &Copies,
+        node: &String,
+        ask: Ask<'_>,
+    ) -> Vec<Decider> {
+        let mut deciders = Vec::new();
+        if let Ask::Allocate { primary: false } = ask {
+            let active = copies
+                .primary
+                .as_ref()
+                .is_some_and(|primary| self.state.live.contains(primary));
+            deciders.push(Decider::new(
+                "replica_after_primary_active",
+                (!active).then(|| "primary shard for this replica is not yet active".to_owned()),
+                "primary shard for this replica is already active",
+            ));
+        }
+        if !matches!(ask, Ask::Remain) {
+            deciders.push(self.same_shard(uuid, shard, copies, node));
+        }
+        deciders.push(self.filter(uuid, node));
+        deciders.push(self.disk(node, ask));
+        let placing = match ask {
+            Ask::Allocate { .. } => Placing::New,
+            Ask::Remain => Placing::Stays,
+            Ask::Move { from } => Placing::From(from),
+        };
+        deciders.push(self.awareness(uuid, copies, node, placing));
+        deciders
+    }
+
+    fn same_shard(&self, uuid: &String, shard: usize, copies: &Copies, node: &String) -> Decider {
+        let name = self
+            .state
+            .metadata
+            .indices
+            .get(uuid)
+            .map_or("", |index| index.name.as_str());
+        let held = if copies.primary.as_ref() == Some(node) {
+            Some("P")
+        } else if copies.replicas.contains(node) {
+            Some("R")
+        } else {
+            None
+        };
+        Decider::new(
+            "same_shard",
+            held.map(|kind| {
+                let state = if self.state.live.contains(node)
+                    && (kind == "P" || copies.in_sync.contains(node))
+                {
+                    "STARTED"
+                } else {
+                    "INITIALIZING"
+                };
+                format!(
+                    "a copy of this shard is already allocated to this node [[{name}][{shard}], node[{node}], [{kind}], \
+                     s[{state}]]"
+                )
+            }),
+            "this node does not hold a copy of this shard",
+        )
+    }
+
+    fn filter(&self, uuid: &String, node: &String) -> Decider {
+        let refusal = self
+            .state
+            .members
+            .get(node)
+            .filter(|_| self.state.all_run(FILTERS_SINCE))
+            .and_then(|member| {
+                let index = self
+                    .state
+                    .metadata
+                    .indices
+                    .get(uuid)
+                    .and_then(|index| index.filters.refusal("index", member));
+                self.state
+                    .metadata
+                    .filters
+                    .refusal("cluster", member)
+                    .or(index)
+            });
+        Decider::new(
+            "filter",
+            refusal,
+            "node passes include/exclude/require filters",
+        )
+    }
+
+    fn disk(&self, node: &String, ask: Ask<'_>) -> Decider {
+        let thresholds = &self.state.metadata.disk;
+        let free = self.state.disk.get(node).map_or(0, |disk| disk.free);
+        let Some(level) = self.levels.get(node) else {
+            let why = if !thresholds.enabled {
+                "the disk threshold decider is disabled"
+            } else if self.data <= 1 {
+                "there is only a single data node present"
+            } else {
+                "the node has no disk usage information yet"
+            };
+            return Decider::new("disk_threshold", None, why);
+        };
+        let disk = self.state.disk.get(node).copied().unwrap_or_default();
+        let free_pct = Percent(1_000_000 - disk.used_ppm().min(1_000_000));
+        let beyond = |name: &str, mark: Watermark| {
+            let setting = format!("cluster.routing.allocation.disk.watermark.{name}");
+            match mark {
+                Watermark::UsedPpm(ppm) => format!(
+                    "the node is above the {name} watermark cluster setting [{setting}={}], using more disk space than \
+                     the maximum allowed [{}%], actual free: [{free_pct}%]",
+                    shown(mark),
+                    Percent(ppm)
+                ),
+                Watermark::FreeBytes(bytes) => format!(
+                    "the node is above the {name} watermark cluster setting [{setting}={}], having less than the \
+                     minimum required [{bytes}b] free space, actual free: [{free}b]",
+                    shown(mark)
+                ),
+            }
+        };
+        let refusal = match ask {
+            Ask::Remain => (*level >= Level::High).then(|| {
+                let required = match thresholds.high {
+                    Watermark::UsedPpm(ppm) => format!("{}%", Percent(1_000_000 - ppm)),
+                    Watermark::FreeBytes(bytes) => format!("{bytes}b"),
+                };
+                format!(
+                    "the shard cannot remain on this node because it is above the high watermark cluster setting \
+                     [cluster.routing.allocation.disk.watermark.high={}] and there is less than the required \
+                     [{required}] free space on node, actual free: [{free_pct}%]",
+                    shown(thresholds.high)
+                )
+            }),
+            _ if *level >= Level::High => Some(beyond("high", thresholds.high)),
+            Ask::Allocate { primary: true } => None,
+            _ if *level >= Level::Low => Some(beyond("low", thresholds.low)),
+            _ => None,
+        };
+        let yes = match (ask, level) {
+            (Ask::Remain, _) => {
+                format!(
+                    "there is enough disk on this node for the shard to remain, free: [{free}b]"
+                )
+            }
+            (_, Level::Low) => {
+                "the node is above the low watermark, but less than the high watermark, and this \
+                                primary shard has never been allocated before"
+                    .to_owned()
+            }
+            _ => format!(
+                "enough disk for shard on node, free: [{free}b], shard size: [0b], free after allocating shard: \
+                 [{free}b]"
+            ),
+        };
+        Decider::new("disk_threshold", refusal, yes)
+    }
+
+    fn awareness(
+        &self,
+        uuid: &String,
+        copies: &Copies,
+        node: &String,
+        placing: Placing<'_>,
+    ) -> Decider {
+        let yes = if self.state.metadata.awareness.attributes.is_empty() {
+            "allocation awareness is not enabled, set cluster setting \
+             [cluster.routing.allocation.awareness.attributes] to enable it"
+        } else {
+            "node meets all awareness attribute requirements"
+        };
+        Decider::new(
+            "awareness",
+            self.spread.refusal(uuid, copies, node, placing),
+            yes,
+        )
+    }
+}
+
+/// A share in parts per million, shown as a percentage with up to one decimal.
+struct Percent(u64);
+
+impl std::fmt::Display for Percent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let tenths = (self.0 + 500) / 1000;
+        write!(f, "{}.{}", tenths / 10, tenths % 10)
+    }
+}
+
+/// A watermark as a setting shows it: `85%` or `50000000b`.
+fn shown(mark: Watermark) -> String {
+    match mark {
+        Watermark::UsedPpm(ppm) => {
+            let text = Percent(ppm).to_string();
+            format!("{}%", text.strip_suffix(".0").unwrap_or(&text))
+        }
+        Watermark::FreeBytes(bytes) => format!("{bytes}b"),
+    }
+}
+
+#[cfg(test)]
+mod tests;

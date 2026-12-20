@@ -2,12 +2,17 @@
 //! coordinating-only node, formed from seed hosts and `cluster.initial_cluster_manager_nodes`.
 
 mod apis;
+mod awareness;
 mod balance;
 mod by_query;
+mod disk;
 mod dynamic;
+mod filters;
 mod forming;
 mod import;
+mod pending;
 mod replicas;
+mod reroute;
 mod snapshots;
 mod tls;
 mod transport;
@@ -297,8 +302,14 @@ const LOGS: &str = r#"{"settings":{"number_of_shards":3,"number_of_replicas":0},
 const SEARCH: &str = r#"{"size":3,"sort":[{"n":"desc"}],
     "aggs":{"sum":{"sum":{"field":"n"}},"tags":{"terms":{"field":"tag"}}}}"#;
 
-/// `logs` with a replica of each shard.
-const REPLICATED: &str = r#"{"settings":{"number_of_shards":3,"number_of_replicas":1},
+/// `logs` with a replica of each shard that waits ten minutes for a node that left (ADR 0051).
+const WAITING: &str = r#"{"settings":{"number_of_shards":3,"number_of_replicas":1,
+    "unassigned":{"node_left":{"delayed_timeout":"10m"}}},
+    "mappings":{"properties":{"n":{"type":"long"},"tag":{"type":"keyword"}}}}"#;
+
+/// `logs` with a replica of each shard, copied to another node as soon as its node leaves.
+const REPLICATED: &str = r#"{"settings":{"number_of_shards":3,"number_of_replicas":1,
+    "unassigned":{"node_left":{"delayed_timeout":"0"}}},
     "mappings":{"properties":{"n":{"type":"long"},"tag":{"type":"keyword"}}}}"#;
 
 impl Cluster {

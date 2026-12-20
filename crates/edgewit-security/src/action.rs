@@ -133,6 +133,7 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
         ("_forcemerge", []) => index("indices:admin/forcemerge", target),
         ("_cache", ["clear"]) => index("indices:admin/cache/clear", target),
         ("_stats", [] | [_]) => index("indices:monitor/stats", target),
+        ("_recovery", []) => index("indices:monitor/recovery", target),
         ("_mapping", []) if method == "GET" => index("indices:admin/mappings/get", target),
         ("_mapping", []) => index("indices:admin/mapping/put", target),
         ("_settings", [] | [_]) if method == "GET" => index("indices:monitor/settings/get", target),
@@ -175,6 +176,9 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_cluster", "settings"] if reading => cluster(&["cluster:monitor/state"]),
         ["_cluster", "state", ..] => cluster(&["cluster:monitor/state"]),
         ["_cluster", "health", ..] => cluster(&["cluster:monitor/health"]),
+        ["_cluster", "allocation", "explain"] => cluster(&["cluster:monitor/allocation/explain"]),
+        ["_cluster", "reroute"] => cluster(&["cluster:admin/reroute"]),
+        ["_cluster", "pending_tasks"] => cluster(&["cluster:monitor/task"]),
         ["_cluster", "settings"] => cluster(&["cluster:admin/settings/update"]),
         ["_cluster", "voting_config_exclusions"] if method == "DELETE" => {
             cluster(&["cluster:admin/voting_config/clear_exclusions"])
@@ -222,6 +226,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_forcemerge"] => index("indices:admin/forcemerge", "*"),
         ["_cache", "clear"] => index("indices:admin/cache/clear", "*"),
         ["_stats", ..] => index("indices:monitor/stats", "*"),
+        ["_recovery"] => index("indices:monitor/recovery", "*"),
         ["_bulk"] => body(
             &["indices:data/write/bulk"],
             Body::Bulk {

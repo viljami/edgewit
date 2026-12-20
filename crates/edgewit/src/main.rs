@@ -16,8 +16,26 @@ use tokio::net::TcpListener;
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-#[tokio::main]
-async fn main() -> ExitCode {
+/// The stack of each runtime thread. Parsers and query trees recurse as deep as a request nests (up to OpenSearch's
+/// limits, such as 1000 for SQL), and an overflow aborts the whole server; tokio's default of 2 MiB is not enough
+/// for that in every build. Only the pages a thread touches take memory.
+const THREAD_STACK: usize = 16 * 1024 * 1024;
+
+fn main() -> ExitCode {
+    match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .thread_stack_size(THREAD_STACK)
+        .build()
+    {
+        Ok(runtime) => runtime.block_on(serve()),
+        Err(err) => {
+            eprintln!("edgewit: cannot start the runtime: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn serve() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|arg| arg == "--version" || arg == "-V") {
         println!("edgewit {}", edgewit_core::VERSION);
@@ -176,18 +194,40 @@ fn tls_and_warnings(
     Ok(tls)
 }
 
-/// `api` behind users and roles when `security.enabled` is on, as it is by default.
+/// `api` with the paths of `sidecars` forwarded to them (ADR 0051), and their names.
+fn with_sidecars(
+    api: axum::Router,
+    sidecars: Option<Arc<edgewit::plugins::Sidecars>>,
+) -> (axum::Router, Vec<String>) {
+    let Some(sidecars) = sidecars else {
+        return (api, Vec::new());
+    };
+    for sidecar in sidecars.sidecars() {
+        tracing::info!(
+            "sidecar plugin [{}] serves /_plugins/{} at {}",
+            sidecar.name,
+            sidecar.name,
+            sidecar.url
+        );
+    }
+    let names = sidecars.names();
+    (edgewit::plugins::layer(api, sidecars), names)
+}
+
+/// `api` with the sidecar plugins (ADR 0051), behind users and roles when `security.enabled` is on, as it is by
+/// default. The sidecars' paths need their own permissions there.
 fn protect(
     api: axum::Router,
     config: &edgewit::config::Config,
     engine: &Arc<Engine>,
 ) -> Result<axum::Router, String> {
+    let (api, plugins) = with_sidecars(api, edgewit::plugins::Sidecars::new(&config.plugins)?);
     if !config.security.enabled {
         return Ok(api);
     }
     Ok(edgewit::security::protect(
         api,
-        security_layer(config, engine)?,
+        security_layer(config, engine, plugins)?,
     ))
 }
 
@@ -195,6 +235,7 @@ fn protect(
 fn security_layer(
     config: &edgewit::config::Config,
     engine: &Arc<Engine>,
+    plugins: Vec<String>,
 ) -> Result<Arc<edgewit::security::Layer>, String> {
     let initial_admin = edgewit::security::initial_admin_password(|name| std::env::var(name).ok());
     let (security_config, store) = edgewit::security::store::load(
@@ -209,12 +250,10 @@ fn security_layer(
         config.security.policy(),
     ));
     tracing::info!("security on: {users} internal users");
-    Ok(Arc::new(edgewit::security::Layer::new(
-        security,
-        Arc::clone(engine),
-        store,
-        &config.security,
-    )))
+    Ok(Arc::new(
+        edgewit::security::Layer::new(security, Arc::clone(engine), store, &config.security)
+            .with_plugins(plugins),
+    ))
 }
 
 /// Creates or updates the indices defined by files in `dir`, before the server accepts a request (spec §6).

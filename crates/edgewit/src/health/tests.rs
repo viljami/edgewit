@@ -28,12 +28,17 @@ fn cluster(data: &[&str], shards: u32, replicas: u32) -> ClusterState {
     apply(Command::Join(member("coordinator", &[])));
     apply(Command::Metadata(Metadata {
         files: BTreeMap::new(),
+        disk: edgewit_cluster::state::disk::Thresholds::default(),
+        filters: edgewit_cluster::state::filter::Filters::default(),
+        awareness: edgewit_cluster::state::awareness::Awareness::default(),
         indices: BTreeMap::from([(
             "uuid".to_owned(),
             IndexShards {
                 name: "logs".to_owned(),
                 shards,
                 replicas,
+                delayed_ms: 60_000,
+                ..IndexShards::default()
             },
         )]),
     }));
@@ -74,4 +79,34 @@ fn replicas_are_unassigned_and_the_cluster_yellow(#[case] replicas: u32, #[case]
 
     assert_eq!(health.status, Status::Yellow);
     assert_eq!(health.unassigned, unassigned);
+}
+
+#[test]
+fn a_replica_waiting_for_its_node_is_delayed_and_the_cluster_yellow() {
+    let mut state = cluster(&["a", "b"], 1, 1);
+    let replica = state.allocation["uuid"][0].replicas[0].clone();
+    let term = state.allocation["uuid"][0].term;
+    state.apply(
+        &Command::InSync(edgewit_cluster::state::CopyOf {
+            uuid: "uuid".to_owned(),
+            shard: 0,
+            node: replica.clone(),
+            term,
+        }),
+        100,
+    );
+    let live: BTreeSet<String> = ["a", "b", "coordinator"]
+        .into_iter()
+        .filter(|id| *id != replica)
+        .map(str::to_owned)
+        .collect();
+    state.apply(&Command::LiveAt { live, at: 1000 }, 101);
+
+    let health = Health::of_cluster(&state);
+
+    assert_eq!(health.status, Status::Yellow);
+    assert_eq!(
+        (health.primaries, health.unassigned, health.delayed),
+        (1, 1, 1)
+    );
 }

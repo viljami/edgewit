@@ -49,3 +49,24 @@ Status: accepted (M6). Spec §5 v1 aggregations.
   segment, 4 bytes each), not with the index size.
 - Aggregations read one column per field and document; an edge node's index sizes keep this within a request's
   time.
+
+## Revisited (#124, 3.11)
+
+The question was whether to keep tantivy at all, now that Edgewit computes aggregations itself. The answer: keep
+tantivy as the index, keep the aggregations Edgewit's own.
+
+- **What Edgewit uses tantivy for.** The storage engine only: segments, the inverted index and its postings, the
+  columnar `_fields` the aggregations read, the document store, the writer, merges and memory-mapped files. Scoring
+  (BM25 as Lucene computes it, the `bool` rewrite), query parsing, aggregations and their responses are Edgewit's
+  own. Nothing calls tantivy's aggregation framework or its query parser.
+- **Why not remove it.** Replacing it means writing a storage engine: postings compression, skip data, a columnar
+  format, segment merges and crash-safe commits. tantivy and its sub-crates are about 125,000 lines, maintained, and
+  well tested; Edgewit's own code is about 73,000. The parts where tantivy diverged from OpenSearch were above the
+  storage layer, and Edgewit already owns those.
+- **Why keep the aggregations Edgewit's own.** The reasons above still hold (calendar intervals, t-digest, HLL++,
+  response shapes), and the code has grown to about 5,600 lines across many more aggregation types, pipelines and
+  `composite`, all checked against the OpenSearch oracle. Speed is not a reason to move: on a Raspberry Pi 5,
+  `terms` → `date_histogram` → `avg`/`min`/`max` reads 7 to 8 million documents a second (Ruuvi Home Lite's
+  findings), and ADR 0031 feeds the states as the query matches.
+- **When to revisit.** If a future tantivy stores something Edgewit needs in a format Edgewit cannot read through
+  its public API, or if the storage engine itself becomes the bottleneck on an edge device.

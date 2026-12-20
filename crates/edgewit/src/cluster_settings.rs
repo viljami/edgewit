@@ -17,6 +17,7 @@ use axum::{
     http::Uri,
     response::Response,
 };
+use edgewit_cluster::state::disk::{self, Thresholds, Watermark};
 use edgewit_core::error::{ErrorKind, IndexError};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -53,6 +54,8 @@ enum Kind {
     Time,
     /// Any text: a byte size, a percentage or a list of patterns.
     Text,
+    /// A disk watermark: a percentage, a ratio or a byte size (ADR 0054).
+    Watermark,
 }
 
 /// The settings Edgewit accepts, with OpenSearch 3.10.1's defaults.
@@ -61,6 +64,7 @@ const KNOWN: &[(&str, Kind, &str)] = &[
     ("action.destructive_requires_name", Kind::Bool, "false"),
     ("cluster.blocks.read_only", Kind::Bool, "false"),
     ("cluster.blocks.read_only_allow_delete", Kind::Bool, "false"),
+    ("cluster.info.update.interval", Kind::Time, "30s"),
     ("cluster.max_shards_per_node", Kind::Int(1), "1000"),
     (
         "cluster.routing.allocation.disk.threshold_enabled",
@@ -69,17 +73,17 @@ const KNOWN: &[(&str, Kind, &str)] = &[
     ),
     (
         "cluster.routing.allocation.disk.watermark.flood_stage",
-        Kind::Text,
+        Kind::Watermark,
         "95%",
     ),
     (
         "cluster.routing.allocation.disk.watermark.high",
-        Kind::Text,
+        Kind::Watermark,
         "90%",
     ),
     (
         "cluster.routing.allocation.disk.watermark.low",
-        Kind::Text,
+        Kind::Watermark,
         "85%",
     ),
     (
@@ -105,6 +109,21 @@ struct Values {
 }
 
 impl Values {
+    /// Refuses watermarks that do not rise from low to flood stage, as OpenSearch does, counting the defaults of the
+    /// ones not set.
+    fn check_watermarks(&self) -> Result<(), OpenSearchError> {
+        let text = |name: &str| {
+            self.get(name)
+                .map_or_else(|| default_of(name).to_owned(), lookup::text)
+        };
+        Thresholds::check(
+            &text(disk::LOW),
+            &text(disk::HIGH),
+            &text(disk::FLOOD_STAGE),
+        )
+        .map_err(OpenSearchError::illegal_argument)
+    }
+
     /// A setting's value: the transient one over the persistent one.
     fn get(&self, name: &str) -> Option<&Value> {
         self.transient
@@ -262,6 +281,7 @@ pub async fn put(
     let mut next = values.clone();
     apply(&mut next.persistent, &persistent);
     apply(&mut next.transient, &transient);
+    next.check_watermarks()?;
     if let Some(dir) = &store.dir {
         let bytes = serde_json::to_vec_pretty(&next.persistent).map_err(io::Error::other);
         bytes
@@ -302,7 +322,12 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
     }
     flat.into_iter()
         .map(|(name, value)| {
-            let Some((_, kind, _)) = KNOWN.iter().find(|(known, ..)| *known == name) else {
+            let kind = KNOWN
+                .iter()
+                .find(|(known, ..)| *known == name)
+                .map(|(_, kind, _)| *kind)
+                .or_else(|| is_allocation(&name).then_some(Kind::Text));
+            let Some(kind) = kind else {
                 return Err(OpenSearchError::from(IndexError::of(
                     ErrorKind::SettingsException,
                     format!("{section} setting [{name}], not recognized"),
@@ -315,10 +340,33 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
                 Value::String(text) => text,
                 other => other.to_string(),
             };
-            check(&name, *kind, &text)?;
+            check(&name, kind, &text)?;
             Ok((name, Value::String(text)))
         })
         .collect()
+}
+
+/// The prefix of the cluster's allocation filters (ADR 0057): `<prefix>{require,include,exclude}.<attribute>`.
+pub const FILTERS: &str = "cluster.routing.allocation.";
+
+/// Whether `name` is a cluster allocation filter, such as `cluster.routing.allocation.exclude._name`, or an
+/// awareness setting (ADR 0058).
+fn is_allocation(name: &str) -> bool {
+    edgewit_cluster::state::awareness::is_setting(name)
+        || name
+            .strip_prefix(FILTERS)
+            .and_then(|rest| rest.split_once('.'))
+            .is_some_and(|(group, attribute)| {
+                edgewit_cluster::state::filter::GROUPS.contains(&group) && !attribute.is_empty()
+            })
+}
+
+/// The default of a known setting.
+fn default_of(name: &str) -> &'static str {
+    KNOWN
+        .iter()
+        .find(|(known, ..)| *known == name)
+        .map_or("", |(.., default)| default)
 }
 
 /// Refuses a value its setting does not take, with OpenSearch's wording.
@@ -345,6 +393,9 @@ fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearchError> {
                 text.to_ascii_uppercase()
             ))
         }
+        Kind::Watermark if Watermark::parse(text).is_none() => refused(format!(
+            "failed to parse setting [{name}] with value [{text}] as a size in bytes: unit is missing or unrecognized"
+        )),
         Kind::Time if params::duration(text).is_none() && text != "-1" => refused(format!(
             "failed to parse setting [{name}] with value [{text}] as a time value: unit is missing or unrecognized"
         )),
@@ -408,6 +459,8 @@ pub(crate) fn shape(flat: &Map<String, Value>, keep_flat: bool) -> Value {
     }
     Value::Object(nested)
 }
+
+mod lookup;
 
 #[cfg(test)]
 mod tests;

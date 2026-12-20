@@ -124,3 +124,41 @@ async fn query_string_refuses_malformed_syntax(#[case] text: &str) {
     delete_index_quietly(&index).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
 }
+
+/// Groups nest at most 200 deep in `query_string` (`search.query.max_query_nesting_depth`) and 1000 deep in
+/// `simple_query_string`; a deeper text fails the search instead of overflowing the parser's stack.
+#[rstest]
+#[case::query_string_at_the_limit("query_string", 200, None)]
+#[case::query_string_past_the_limit("query_string", 201, Some("Failed to parse query ["))]
+#[case::simple_at_the_limit("simple_query_string", 1000, None)]
+#[case::simple_past_the_limit(
+    "simple_query_string",
+    1001,
+    Some(
+        "failed to create query: [simple_query_string] query text nests parentheses deeper than the limit of [1000]"
+    )
+)]
+#[tokio::test]
+async fn query_strings_limit_how_deep_groups_nest(
+    #[case] kind: &str,
+    #[case] depth: usize,
+    #[case] refused: Option<&str>,
+) {
+    let name = index_with_text("qs-depth").await;
+    let text = format!("{}fox{}", "(".repeat(depth), ")".repeat(depth));
+    let body = json!({"query": {kind: {"query": text, "fields": ["title"]}}});
+    let (status, answer) = call("POST", &format!("/{name}/_search"), Some(&body.to_string())).await;
+    delete_index_quietly(&name).await;
+    match refused {
+        None => assert_eq!(hit_ids(&answer), ["1"], "{status}"),
+        Some(reason) => {
+            assert_eq!(status, StatusCode::BAD_REQUEST);
+            let cause = &answer["error"]["root_cause"][0];
+            assert_eq!(cause["type"], "query_shard_exception");
+            assert!(
+                cause["reason"].as_str().unwrap().starts_with(reason),
+                "{cause}"
+            );
+        }
+    }
+}

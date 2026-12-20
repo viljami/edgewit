@@ -14,6 +14,7 @@ pub mod contexts;
 pub mod delete_by_query;
 pub mod documents;
 pub mod error;
+pub mod explain;
 pub mod field_caps;
 pub mod filter_path;
 pub mod health;
@@ -33,12 +34,16 @@ pub mod nodes_stats;
 pub mod open_close;
 pub mod openapi;
 pub mod params;
+pub mod pending_tasks;
+pub mod plugins;
 pub mod ppl;
 pub mod preference;
 mod ql;
+pub mod recovery;
 pub mod refresh;
 pub mod reindex;
 pub mod render;
+pub mod reroute;
 pub mod resolve;
 pub mod restore;
 pub mod rollover;
@@ -197,6 +202,8 @@ fn documented_routes() -> OpenApiRouter<AppState> {
         ))
         .routes(documented(&[Method::GET], routes!(health::health)))
         .routes(documented(&[Method::GET], routes!(health::health_of)))
+        .routes(documented(&[Method::GET], routes!(recovery::all)))
+        .routes(documented(&[Method::GET], routes!(recovery::some)))
         .routes(documented(
             &[Method::GET, Method::HEAD, Method::PUT, Method::DELETE],
             routes!(
@@ -329,6 +336,15 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 /// The cluster and node APIs (ADR 0019), the `_cat` APIs, and multi-get.
 fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     cat::routes::routes(router)
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(explain::explain, explain::explain_post),
+        ))
+        .routes(documented(&[Method::POST], routes!(reroute::reroute)))
+        .routes(documented(
+            &[Method::GET],
+            routes!(pending_tasks::pending_tasks),
+        ))
         .routes(documented(
             &[Method::GET, Method::PUT],
             routes!(cluster_settings::get, cluster_settings::put),

@@ -63,6 +63,12 @@ fn index(action: &'static str, expression: &str, creates: bool) -> Access {
     index("indices:monitor/segments", "logs", false)
 )]
 #[case::cat_recovery("GET", "/_cat/recovery", index("indices:monitor/recovery", "*", false))]
+#[case::recovery("GET", "/_recovery", index("indices:monitor/recovery", "*", false))]
+#[case::index_recovery(
+    "GET",
+    "/logs/_recovery",
+    index("indices:monitor/recovery", "logs", false)
+)]
 #[case::cluster_state("GET", "/_cluster/state/metadata/logs", cluster(&["cluster:monitor/state"]))]
 #[case::cat_snapshots("GET", "/_cat/snapshots/r1", cluster(&["cluster:admin/snapshot/get"]))]
 #[case::cluster_settings("PUT", "/_cluster/settings", cluster(&["cluster:admin/settings/update"]))]
