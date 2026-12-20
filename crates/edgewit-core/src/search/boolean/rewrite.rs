@@ -334,3 +334,6 @@ fn conjunction_terms(query: &Compiled, any_boost: bool) -> Option<Vec<Compiled>>
             .collect(),
     )
 }
+
+#[cfg(test)]
+mod tests;

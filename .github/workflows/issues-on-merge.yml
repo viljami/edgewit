@@ -2,13 +2,14 @@
 # closes each issue named by a closing keyword ("Closes #N"), removes its state:* label, and closes its
 # epic when it was the last open subtask. Same logic as the conductor's own merges (`conductor.py merged`).
 #
-# pull_request_target runs the workflow from main, never from the PR's branch: it checks out main and
-# runs no code from the PR, so the write token cannot be used by a PR's changes.
+# It runs on every push to main and finds the merged PR that the pushed commit belongs to. A push runs the
+# workflow and the code from main, never from a PR's branch, so the write token cannot be used by a PR's
+# changes. (It used pull_request_target before; GitHub blocks that event by default in public repositories
+# since December 2026.)
 name: Issues on merge
 
 on:
-  pull_request_target:
-    types: [closed]
+  push:
     branches: [main]
 
 permissions: {}
@@ -19,21 +20,30 @@ concurrency:
 
 jobs:
   done:
-    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: write
       pull-requests: read
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
           fetch-depth: 1
 
-      - name: Mark linked issues done
+      - name: Find the merged PR of the pushed commit
+        id: pr
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.sha }}
+        run: |
+          number=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null and .base.ref == "main")][0].number // empty')
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Mark linked issues done
+        if: steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
           CONDUCTOR_HOME: ${{ runner.temp }}/conductor
         run: python3 .github/scripts/conductor.py merged "$PR_NUMBER"
