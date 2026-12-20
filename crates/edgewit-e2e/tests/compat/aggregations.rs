@@ -340,3 +340,30 @@ async fn aggregations_count_a_repeated_keyword_once() {
     .await;
     assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
 }
+
+/// A `missing` value that the field cannot read fails the search, the way OpenSearch parses it for the field's type.
+/// A long field reads it as a double: `1e3` is the long 1000, and `1.5` turns the buckets' keys into doubles.
+#[tokio::test]
+async fn aggregations_refuse_a_missing_value_the_field_cannot_read() {
+    let mut t = searchable("aggs-missing").await;
+    aggregate_each(
+        &mut t,
+        &[
+            json!({"t": {"terms": {"field": "n", "missing": "none"}}}),
+            json!({"a": {"avg": {"field": "n", "missing": "x"}}}),
+            json!({"a": {"avg": {"field": "price", "missing": "x"}}}),
+            json!({"t": {"terms": {"field": "at", "missing": "x"}}}),
+            json!({"t": {"terms": {"field": "flag", "missing": "x"}}}),
+            json!({"t": {"terms": {"field": "flag", "missing": "TRUE"}}}),
+            json!({"t": {"terms": {"field": "n", "missing": true}}}),
+            json!({"t": {"terms": {"field": "n", "missing": "1.5", "size": 3}}}),
+            json!({"t": {"terms": {"field": "n", "missing": "1e3", "size": 3}}}),
+        ],
+    )
+    .await;
+    let steps = t.finish().await;
+    for step in &steps.as_array().unwrap()[..7] {
+        assert_eq!(step["status"], 400, "{}", step["request"]);
+    }
+    assert_json_snapshot!(steps, { "[].body.took" => "[took]" });
+}
