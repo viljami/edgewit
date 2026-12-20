@@ -1,0 +1,343 @@
+//! `GET /_recovery` and `GET /{index}/_recovery`: how each shard copy came to be where it is (ADR 0053). A primary
+//! recovered from a store: an empty one when its index was created since this node started, its own otherwise. A
+//! replica recovered from its primary, as a whole copy or as a catch-up of the operations it missed (ADR 0052).
+//! <https://docs.opensearch.org/3.10/api-reference/index-apis/recovery/>
+
+use std::sync::Arc;
+
+use axum::{
+    extract::{Path, Query, State},
+    http::Uri,
+    response::Response,
+};
+use edgewit_cluster::Member;
+use edgewit_core::{catalog::IndexMeta, engine::Engine};
+use serde_json::{Map, Value, json};
+
+use crate::{
+    cluster::{Cluster, recovery::log::PeerRecovery},
+    indices::blocking,
+    node::Node,
+    params, render,
+};
+
+/// The parameters these routes accept.
+const ALLOWED: &[&str] = &[
+    "active_only",
+    "detailed",
+    "allow_no_indices",
+    "expand_wildcards",
+    "ignore_unavailable",
+];
+
+/// Where a copy recovered from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Source {
+    /// An index created since this node started: there was nothing to recover.
+    EmptyStore,
+    /// The copy's own files.
+    ExistingStore,
+    /// Another node's copy: the record of that recovery.
+    Peer(PeerRecovery),
+}
+
+/// One shard copy of an index, on `target`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    pub shard: u32,
+    pub primary: bool,
+    pub target: Member,
+    pub source: Source,
+    /// The node a peer recovery copied from, when it is still a member.
+    pub from: Option<Member>,
+    /// When the copy's recovery started and stopped, in milliseconds since the Unix epoch.
+    pub start_ms: u64,
+    pub stop_ms: u64,
+}
+
+impl Entry {
+    /// The recovery is over: always for a store, for a peer once the copy is in sync.
+    #[must_use]
+    pub fn done(&self) -> bool {
+        match &self.source {
+            Source::Peer(peer) => peer.done,
+            Source::EmptyStore | Source::ExistingStore => true,
+        }
+    }
+
+    /// OpenSearch's stage: a whole copy is in INDEX, a catch-up replays operations in TRANSLOG.
+    #[must_use]
+    pub fn stage(&self) -> &'static str {
+        match &self.source {
+            _ if self.done() => "DONE",
+            Source::Peer(peer) if peer.catch_up => "TRANSLOG",
+            _ => "INDEX",
+        }
+    }
+}
+
+/// Handles `GET /_recovery`.
+///
+/// # Errors
+///
+/// A 400 for an unrecognized parameter or an invalid value.
+#[utoipa::path(
+    get,
+    path = "/_recovery",
+    responses((status = 200, description = "How each shard copy recovered.", content_type = "application/json"))
+)]
+pub async fn all(
+    State(engine): State<Arc<Engine>>,
+    State(node): State<Arc<Node>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    answer(engine, &node, cluster, "_all".to_owned(), &uri, &query).await
+}
+
+/// Handles `GET /{index}/_recovery`.
+///
+/// # Errors
+///
+/// A 400 for an unrecognized parameter or an invalid value, a 404 for a missing index.
+#[utoipa::path(
+    get,
+    path = "/{index}/_recovery",
+    params(("index" = String, Path, description = "An index expression.")),
+    responses((status = 200, description = "How each shard copy recovered.", content_type = "application/json"))
+)]
+pub async fn some(
+    State(engine): State<Arc<Engine>>,
+    State(node): State<Arc<Node>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    answer(engine, &node, cluster, index, &uri, &query).await
+}
+
+async fn answer(
+    engine: Arc<Engine>,
+    node: &Node,
+    cluster: Option<Arc<Cluster>>,
+    expr: String,
+    uri: &Uri,
+    query: &[(String, String)],
+) -> Result<Response, Response> {
+    params::check(uri, query, ALLOWED)?;
+    let pretty = render::is_pretty(query)?;
+    let active_only = params::boolean(query, "active_only")?.unwrap_or(false);
+    params::boolean(query, "detailed")?;
+    let indices = blocking(move || {
+        let catalog = engine.catalog();
+        Ok(catalog
+            .resolve(&expr)?
+            .iter()
+            .filter_map(|name| catalog.get(name))
+            .filter(|meta| !meta.closed)
+            .collect::<Vec<_>>())
+    })
+    .await?;
+    let peers = match &cluster {
+        Some(cluster) => crate::cluster::recovery::log::gather(cluster).await,
+        None => Vec::new(),
+    };
+    let mut body = Map::new();
+    for meta in &indices {
+        let entries = match &cluster {
+            Some(cluster) => in_cluster(meta, &cluster.state(), &peers, node.started),
+            None => alone(meta, &local(node), node.started),
+        };
+        let shards: Vec<Value> = entries
+            .iter()
+            .filter(|entry| !active_only || !entry.done())
+            .map(render_entry)
+            .collect();
+        if !shards.is_empty() {
+            body.insert(meta.name.clone(), json!({ "shards": shards }));
+        }
+    }
+    Ok(render::json(&Value::Object(body), pretty))
+}
+
+/// This node as a member, for a node outside a cluster.
+fn local(node: &Node) -> Member {
+    let address = node.publish_address().to_string();
+    Member {
+        id: node.id.clone(),
+        name: node.name.clone(),
+        raft_id: 0,
+        transport: address.clone(),
+        http: address,
+        roles: node.roles.clone(),
+        attributes: node.attributes.clone(),
+        version: env!("CARGO_PKG_VERSION").to_owned(),
+    }
+}
+
+/// The store a primary recovered from, by when its index was created.
+fn store(meta: &IndexMeta, started: u64) -> Source {
+    if meta.creation_date >= started {
+        Source::EmptyStore
+    } else {
+        Source::ExistingStore
+    }
+}
+
+/// The primaries of `meta` on a node outside a cluster, `target`, which holds all of them.
+#[must_use]
+pub fn alone(meta: &IndexMeta, target: &Member, started: u64) -> Vec<Entry> {
+    let at = meta.creation_date.max(started);
+    (0..meta.settings.number_of_shards)
+        .map(|shard| Entry {
+            shard,
+            primary: true,
+            target: target.clone(),
+            source: store(meta, started),
+            from: None,
+            start_ms: at,
+            stop_ms: at,
+        })
+        .collect()
+}
+
+/// Every assigned copy of `meta` in `state`: a copy with a record in `peers` recovered from its peer, a primary
+/// without one from its store, and a replica without one (its node restarted since) from its primary, at once.
+#[must_use]
+pub fn in_cluster(
+    meta: &IndexMeta,
+    state: &edgewit_cluster::ClusterState,
+    peers: &[PeerRecovery],
+    started: u64,
+) -> Vec<Entry> {
+    let mut entries = Vec::new();
+    for shard in 0..meta.settings.number_of_shards {
+        let Some(copies) = state.copies(&meta.uuid, shard) else {
+            continue;
+        };
+        let primary = copies.primary.iter().map(|id| (id, true));
+        for (id, is_primary) in primary.chain(copies.replicas.iter().map(|id| (id, false))) {
+            let Some(target) = state.members.get(id) else {
+                continue;
+            };
+            let peer = peers
+                .iter()
+                .find(|peer| peer.uuid == meta.uuid && peer.shard == shard && &peer.target == id);
+            let at = meta.creation_date.max(started);
+            let (source, start_ms, stop_ms) = match (peer, &copies.primary) {
+                (Some(peer), _) => (Source::Peer(peer.clone()), peer.start_ms, peer.stop_ms),
+                (None, _) if is_primary => (store(meta, started), at, at),
+                (None, Some(from)) => (Source::Peer(at_once(meta, shard, from, id)), at, at),
+                (None, None) => continue,
+            };
+            let from = match &source {
+                Source::Peer(peer) => state.members.get(&peer.source).cloned(),
+                Source::EmptyStore | Source::ExistingStore => None,
+            };
+            entries.push(Entry {
+                shard,
+                primary: is_primary,
+                target: target.clone(),
+                source,
+                from,
+                start_ms,
+                stop_ms,
+            });
+        }
+    }
+    entries
+}
+
+/// A finished recovery of a copy on `target` from `source` that this node has no record of.
+fn at_once(meta: &IndexMeta, shard: u32, source: &str, target: &str) -> PeerRecovery {
+    PeerRecovery {
+        uuid: meta.uuid.clone(),
+        shard,
+        source: source.to_owned(),
+        target: target.to_owned(),
+        catch_up: false,
+        start_ms: 0,
+        stop_ms: 0,
+        ops: 0,
+        bytes: 0,
+        done: true,
+    }
+}
+
+/// A member as OpenSearch describes a recovery's source or target node.
+fn describe(member: &Member) -> Value {
+    let host = member
+        .transport
+        .rsplit_once(':')
+        .map_or(member.transport.as_str(), |(host, _)| host);
+    json!({
+        "id": member.id,
+        "host": host,
+        "transport_address": member.transport,
+        "ip": host,
+        "name": member.name,
+    })
+}
+
+/// A percentage as OpenSearch writes it: `100.0%` when there was nothing to recover.
+fn percent(part: u64, total: u64) -> String {
+    if total == 0 {
+        return "100.0%".to_owned();
+    }
+    let tenths = part.saturating_mul(1000) / total;
+    format!("{}.{}%", tenths / 10, tenths % 10)
+}
+
+/// One copy in OpenSearch's shape. A catch-up replays operations, as OpenSearch's translog phase does; a whole copy
+/// counts its bytes as index bytes, as OpenSearch's file phase does.
+#[must_use]
+pub fn render_entry(entry: &Entry) -> Value {
+    let (kind, ops, bytes) = match &entry.source {
+        Source::EmptyStore => ("EMPTY_STORE", 0, 0),
+        Source::ExistingStore => ("EXISTING_STORE", 0, 0),
+        Source::Peer(peer) if peer.catch_up => ("PEER", peer.ops, 0),
+        Source::Peer(peer) => ("PEER", 0, peer.bytes),
+    };
+    let source = match (&entry.source, &entry.from) {
+        (_, Some(from)) => describe(from),
+        (Source::Peer(peer), None) => json!({ "id": peer.source }),
+        _ => json!({}),
+    };
+    let total_time = entry.stop_ms.saturating_sub(entry.start_ms);
+    json!({
+        "id": entry.shard,
+        "type": kind,
+        "stage": entry.stage(),
+        "primary": entry.primary,
+        "start_time_in_millis": entry.start_ms,
+        "stop_time_in_millis": entry.stop_ms,
+        "total_time_in_millis": total_time,
+        "source": source,
+        "target": describe(&entry.target),
+        "index": {
+            "size": {
+                "total_in_bytes": bytes,
+                "reused_in_bytes": 0,
+                "recovered_in_bytes": bytes,
+                "percent": percent(bytes, bytes),
+            },
+            "files": { "total": 0, "reused": 0, "recovered": 0, "percent": "0.0%" },
+            "total_time_in_millis": total_time,
+            "source_throttle_time_in_millis": 0,
+            "target_throttle_time_in_millis": 0,
+        },
+        "translog": {
+            "recovered": ops,
+            "total": ops,
+            "percent": percent(ops, ops),
+            "total_on_start": ops,
+            "total_time_in_millis": total_time,
+        },
+        "verify_index": { "check_index_time_in_millis": 0, "total_time_in_millis": 0 },
+    })
+}
+
+#[cfg(test)]
+mod tests;

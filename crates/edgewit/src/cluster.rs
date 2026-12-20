@@ -68,6 +68,8 @@ pub struct Cluster {
     synced: watch::Sender<u64>,
     /// Held while the manager changes metadata and publishes it, so publications never overtake each other.
     metadata: Mutex<()>,
+    /// The peer recoveries this node took as a replica (ADR 0053).
+    pub recoveries: recovery::log::Recoveries,
 }
 
 impl std::fmt::Debug for Cluster {
@@ -145,6 +147,7 @@ impl Cluster {
             initial_managers: config.cluster.initial_cluster_manager_nodes.clone(),
             synced,
             metadata: Mutex::new(()),
+            recoveries: recovery::log::Recoveries::default(),
         }))
     }
 
