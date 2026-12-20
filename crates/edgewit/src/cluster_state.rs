@@ -159,7 +159,7 @@ fn index_metadata(meta: &IndexMeta) -> Value {
 
 /// The cluster state as `metrics` select it (every part for `_all` or none), with the metadata and routing of the
 /// indices `expr` names.
-fn state(
+pub(crate) fn state(
     engine: &Engine,
     node: &Node,
     cluster: Option<&Cluster>,
