@@ -398,6 +398,7 @@ async fn a_running_snapshot_is_listed_and_cannot_be_restored_or_cloned() {
         )]
         .into(),
         include_global_state: true,
+        metadata: None,
         start_time_in_millis: 1,
         end_time_in_millis: 1,
         shards_total: 2,
