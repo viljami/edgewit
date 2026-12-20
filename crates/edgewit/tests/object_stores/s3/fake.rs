@@ -49,7 +49,7 @@ pub async fn start() -> FakeS3 {
 async fn handle(State(objects): State<Objects>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let body = axum::body::to_bytes(body, usize::MAX).await.unwrap();
-    let query: Vec<(String, String)> = parts.uri.query().map(url_pairs).unwrap_or_default();
+    let query: Vec<(String, String)> = parts.uri.query().map(crate::url::pairs).unwrap_or_default();
     if let Err(why) = check_signature(
         &parts.method,
         parts.uri.path(),
@@ -59,7 +59,7 @@ async fn handle(State(objects): State<Objects>, request: Request) -> Response {
     ) {
         return (StatusCode::FORBIDDEN, why).into_response();
     }
-    let path = decode(parts.uri.path().trim_start_matches('/'));
+    let path = crate::url::decode(parts.uri.path().trim_start_matches('/'));
     let mut objects = objects.lock().unwrap();
     let (bucket, key) = path.split_once('/').unwrap_or((path.as_str(), ""));
     if key.is_empty() && parts.method == Method::GET {
@@ -79,7 +79,8 @@ async fn handle(State(objects): State<Objects>, request: Request) -> Response {
         Method::PUT => {
             let bytes = match parts.headers.get("x-amz-copy-source") {
                 Some(source) => {
-                    let source = decode(source.to_str().unwrap().trim_start_matches('/'));
+                    let source =
+                        crate::url::decode(source.to_str().unwrap().trim_start_matches('/'));
                     match objects.get(&source) {
                         Some(bytes) => bytes.clone(),
                         None => return StatusCode::NOT_FOUND.into_response(),
@@ -198,33 +199,4 @@ fn check_signature(
     } else {
         Err(format!("SignatureDoesNotMatch: {authorization}"))
     }
-}
-
-/// A query's pairs, decoded.
-fn url_pairs(query: &str) -> Vec<(String, String)> {
-    query
-        .split('&')
-        .filter(|pair| !pair.is_empty())
-        .map(|pair| {
-            let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
-            (decode(name), decode(value))
-        })
-        .collect()
-}
-
-/// Percent-decoding.
-fn decode(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut at = 0;
-    while at < bytes.len() {
-        if bytes[at] == b'%' && at + 2 < bytes.len() {
-            out.push(u8::from_str_radix(&text[at + 1..at + 3], 16).unwrap());
-            at += 3;
-        } else {
-            out.push(bytes[at]);
-            at += 1;
-        }
-    }
-    String::from_utf8(out).unwrap()
 }
