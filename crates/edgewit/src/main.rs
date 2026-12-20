@@ -95,7 +95,11 @@ async fn serve() -> ExitCode {
             }
         }
     } else {
-        single_node_api(&engine, node)
+        single_node_api(
+            &engine,
+            node,
+            Duration::from_secs(config.ism.job_interval_secs),
+        )
     };
     let app = match protect(api, &config, &engine) {
         Ok(app) => app,
@@ -146,10 +150,6 @@ fn spawn_background(engine: &Arc<Engine>, config: &edgewit::config::Config, clus
     tokio::spawn(refresh_scheduler(Arc::clone(engine)));
     if !clustered {
         tokio::spawn(rollup_scheduler(Arc::clone(engine)));
-        tokio::spawn(ism_scheduler(
-            Arc::clone(engine),
-            Duration::from_secs(config.ism.job_interval_secs),
-        ));
     }
     tokio::spawn(retention_scheduler(
         Arc::clone(engine),
@@ -157,10 +157,15 @@ fn spawn_background(engine: &Arc<Engine>, config: &edgewit::config::Config, clus
     ));
 }
 
-/// The API of a single node, which also runs its snapshot management policies (ADR 0072).
-fn single_node_api(engine: &Arc<Engine>, node: Arc<edgewit::node::Node>) -> axum::Router {
+/// The API of a single node, which also runs its ISM and snapshot management policies through it (ADR 0072).
+fn single_node_api(
+    engine: &Arc<Engine>,
+    node: Arc<edgewit::node::Node>,
+    ism_every: Duration,
+) -> axum::Router {
     let api = edgewit::app_with(Arc::clone(engine), node);
     tokio::spawn(edgewit::sm_jobs::scheduler(Arc::clone(engine), api.clone()));
+    tokio::spawn(ism_scheduler(Arc::clone(engine), api.clone(), ism_every));
     api
 }
 
@@ -338,14 +343,14 @@ async fn retention_scheduler(engine: Arc<Engine>, every: Duration) {
 }
 
 /// Steps the indices ISM policies manage every `every` (ADR 0016).
-async fn ism_scheduler(engine: Arc<Engine>, every: Duration) {
+async fn ism_scheduler(engine: Arc<Engine>, api: axum::Router, every: Duration) {
     let mut tick = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tick.tick().await;
-        let engine = Arc::clone(&engine);
+        let (engine, api) = (Arc::clone(&engine), api.clone());
         let now_ms = edgewit_core::search::now();
-        match tokio::task::spawn_blocking(move || edgewit_core::ism::run::run_all(&engine, now_ms))
+        match tokio::task::spawn_blocking(move || edgewit::sm_jobs::ism_tick(&engine, &api, now_ms))
             .await
         {
             Ok(failures) => {

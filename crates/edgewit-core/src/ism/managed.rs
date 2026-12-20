@@ -23,6 +23,8 @@ pub struct Managed {
     pub rolled_over_index_name: Option<String>,
     /// When the index was rolled over, for `min_rollover_age`.
     pub rollover_time: Option<i64>,
+    /// The snapshot the current snapshot action started: its `action_properties`.
+    pub snapshot_name: Option<String>,
     pub failed: bool,
     pub consumed_retries: u64,
     pub policy_completed: bool,
@@ -89,17 +91,18 @@ impl Managed {
                 );
             }
             if let (None, Some(action)) = (&self.transition_to, &self.action) {
-                put(
-                    "action",
-                    json!({
-                        "name": action.name,
-                        "start_time": action.start_time,
-                        "index": action.index,
-                        "failed": action.failed,
-                        "consumed_retries": self.consumed_retries,
-                        "last_retry_time": 0,
-                    }),
-                );
+                let mut shown = json!({
+                    "name": action.name,
+                    "start_time": action.start_time,
+                    "index": action.index,
+                    "failed": action.failed,
+                    "consumed_retries": self.consumed_retries,
+                    "last_retry_time": 0,
+                });
+                if let Some(snapshot) = &self.snapshot_name {
+                    shown["action_properties"] = json!({"snapshot_name": snapshot});
+                }
+                put("action", shown);
             }
             if let (None, Some(step)) = (&self.transition_to, &self.step) {
                 put(

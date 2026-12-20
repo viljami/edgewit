@@ -78,6 +78,7 @@ pub async fn launch(config: &Config, engine: Arc<Engine>, node: Arc<Node>) -> io
     }));
     tokio::spawn(jobs::run(
         Arc::clone(&context),
+        route::router(Arc::clone(&context)),
         std::time::Duration::from_secs(config.ism.job_interval_secs),
     ));
     tokio::spawn(super::disk::run(Arc::clone(&context)));
