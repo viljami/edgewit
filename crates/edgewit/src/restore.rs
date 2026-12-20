@@ -13,6 +13,7 @@ use axum::{
     http::Uri,
     response::Response,
 };
+use edgewit_core::snapshot::store::Store;
 use edgewit_core::{
     bulk::{Action, Operation, Payload},
     engine::Engine,
@@ -132,7 +133,7 @@ pub async fn post(
 /// The index cannot be created, a shard cannot be read, or a document cannot be written.
 pub(crate) fn restore_index(
     engine: &Engine,
-    location: &std::path::Path,
+    location: &dyn Store,
     info: &Info,
     source: &str,
     target: &str,

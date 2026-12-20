@@ -15,7 +15,7 @@ use std::{
 use edgewit_core::{
     engine::Engine,
     error::IndexError,
-    snapshot::{self, layout},
+    snapshot::{self, layout, store::FsStore},
 };
 
 use super::route::Context;
@@ -40,7 +40,8 @@ pub fn prepare(engine: &Engine, data_dir: &Path) -> io::Result<bool> {
     engine.recover()?;
     let indices = engine.catalog().list();
     let failed = |err: IndexError| io::Error::other(err.reason);
-    snapshot::write_primaries(engine, &dir, SNAPSHOT, &indices).map_err(failed)?;
+    let store = FsStore::new(&dir);
+    snapshot::write_primaries(engine, &store, SNAPSHOT, &indices).map_err(failed)?;
     let info = layout::Info {
         snapshot: SNAPSHOT.to_owned(),
         uuid: edgewit_core::id::generate()?,
@@ -61,7 +62,7 @@ pub fn prepare(engine: &Engine, data_dir: &Path) -> io::Result<bool> {
         shards_failed: 0,
         in_progress: false,
     };
-    layout::write_info(&dir, &info)?;
+    layout::write_info(&store, &info)?;
     let names: Vec<&String> = info.indices.keys().collect();
     write_plan(&dir, &names)?;
     engine.delete_indices("_all").map_err(failed)?;
@@ -113,7 +114,8 @@ pub async fn run(context: Arc<Context>, data_dir: PathBuf) {
 /// Restores every planned index, taking each off the plan once its documents are in. Returns the names left out
 /// because the cluster already had an index of that name when the import began.
 fn restore(engine: &Engine, dir: &Path) -> Result<Vec<String>, IndexError> {
-    let info = layout::read_info(dir, DIR, SNAPSHOT)?;
+    let store = FsStore::new(dir);
+    let info = layout::read_info(&store, DIR, SNAPSHOT)?;
     let mut plan = read_plan(dir)?;
     let started = plan.iter().any(|entry| entry.started);
     for entry in &mut plan {
@@ -129,7 +131,7 @@ fn restore(engine: &Engine, dir: &Path) -> Result<Vec<String>, IndexError> {
     while let Some(position) = plan.iter().position(|entry| !entry.kept) {
         let name = plan[position].name.clone();
         let body = &info.indices[&name].body;
-        crate::restore::restore_index(engine, dir, &info, &name, &name, body)?;
+        crate::restore::restore_index(engine, &store, &info, &name, &name, body)?;
         plan.remove(position);
         write_entries(dir, &plan)?;
     }

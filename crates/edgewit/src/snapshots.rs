@@ -13,6 +13,7 @@ use axum::{
     http::Uri,
     response::Response,
 };
+use edgewit_core::snapshot::store::Store;
 use edgewit_core::{
     date_render,
     engine::Engine,
@@ -249,7 +250,7 @@ pub async fn delete_snapshot(
 /// `snapshot_missing_exception` for a name that matches none, unless `ignore_unavailable`; the repository cannot be
 /// read.
 pub(crate) fn find(
-    location: &std::path::Path,
+    location: &dyn Store,
     repository: &str,
     names: &str,
     ignore_unavailable: bool,
