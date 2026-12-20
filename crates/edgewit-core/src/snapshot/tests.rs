@@ -90,6 +90,7 @@ fn a_snapshot_keeps_its_shards_and_description() {
         end_time_in_millis: 2,
         shards_total: 1,
         shards_failed: 0,
+        in_progress: false,
     };
     layout::write_info(location.path(), &info).unwrap();
 
@@ -98,7 +99,10 @@ fn a_snapshot_keeps_its_shards_and_description() {
         records
     );
     assert!(!layout::has_shard(location.path(), "s1", "logs", 1));
-    assert_eq!(layout::list(location.path(), "r").unwrap(), [info]);
+    assert_eq!(
+        layout::list(location.path(), "r").unwrap(),
+        std::slice::from_ref(&info)
+    );
     layout::delete(location.path(), "r", "s1").unwrap();
     assert_eq!(
         layout::read_info(location.path(), "r", "s1")
@@ -106,6 +110,13 @@ fn a_snapshot_keeps_its_shards_and_description() {
             .reason,
         "[r:s1] is missing"
     );
+    // Shards written after a running snapshot was deleted are discarded; a described snapshot stays.
+    layout::write_shard(location.path(), "s1", "logs", 0, &records).unwrap();
+    layout::discard(location.path(), "s1").unwrap();
+    assert!(!location.path().join("s1").exists());
+    layout::write_info(location.path(), &info).unwrap();
+    layout::discard(location.path(), "s1").unwrap();
+    assert!(layout::exists(location.path(), "s1"));
 }
 
 #[test]
@@ -121,6 +132,7 @@ fn a_name_that_leaves_the_repository_reaches_nothing() {
         end_time_in_millis: 2,
         shards_total: 0,
         shards_failed: 0,
+        in_progress: false,
     };
     layout::write_info(&sibling, &info).unwrap();
     std::fs::create_dir_all(&location).unwrap();
