@@ -51,7 +51,8 @@ pub async fn endpoint(State(context): State<Arc<Context>>) -> Response {
 
 /// Measures the disks while this node is the manager, until the process ends. It looks at the interval every
 /// second, so a new `cluster.info.update.interval` takes effect at once.
-pub async fn run(cluster: Arc<Cluster>, node: Arc<Node>) {
+pub async fn run(context: Arc<Context>) {
+    let (cluster, node) = (&context.cluster, &context.node);
     let mut last = tokio::time::Instant::now();
     loop {
         tokio::time::sleep(LOOK).await;
@@ -64,11 +65,14 @@ pub async fn run(cluster: Arc<Cluster>, node: Arc<Node>) {
             continue;
         }
         last = tokio::time::Instant::now();
-        if cluster.is_leader()
-            && runs_since(&cluster.state(), SINCE)
-            && let Err(err) = measure(&cluster, &node).await
-        {
+        if !cluster.is_leader() || !runs_since(&cluster.state(), SINCE) {
+            continue;
+        }
+        if let Err(err) = measure(cluster, node).await {
             tracing::debug!("disk monitor: {err}");
+        }
+        if runs_since(&cluster.state(), flood::SINCE) {
+            flood::enforce(&context).await;
         }
     }
 }
@@ -123,6 +127,8 @@ pub fn changed(state: &ClusterState, disks: &BTreeMap<String, DiskUsage>) -> boo
 pub fn runs_since(state: &ClusterState, version: (u64, u64)) -> bool {
     state.all_run(version)
 }
+
+pub mod flood;
 
 #[cfg(test)]
 mod tests;
