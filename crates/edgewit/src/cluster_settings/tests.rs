@@ -93,3 +93,41 @@ fn watermarks_are_checked_together(#[case] persistent: Value, #[case] reason: Op
         .map(|body| body["error"]["reason"].as_str().unwrap());
     assert_eq!(text, reason);
 }
+
+#[rstest]
+#[case::exclude_name("cluster.routing.allocation.exclude._name", true)]
+#[case::require_attribute("cluster.routing.allocation.require.zone", true)]
+#[case::include_ip("cluster.routing.allocation.include._ip", true)]
+#[case::other_group("cluster.routing.allocation.prefer._name", false)]
+#[case::no_attribute("cluster.routing.allocation.exclude.", false)]
+fn allocation_filters_are_cluster_settings(#[case] name: &str, #[case] known: bool) {
+    let body = json!({ "persistent": { name: "n1,n2" } });
+    assert_eq!(changes(&body, "persistent").is_ok(), known);
+}
+
+#[test]
+fn settings_are_listed_by_prefix_transient_over_persistent() {
+    let store = Store::default();
+    {
+        let mut values = store.values.lock().unwrap();
+        values.persistent = flat(&json!({
+            "cluster.routing.allocation.exclude._name": "n1",
+            "cluster.routing.allocation.require.zone": "a",
+            "search.max_buckets": "10",
+        }));
+        values.transient = flat(&json!({"cluster.routing.allocation.exclude._name": "n2"}));
+    }
+    assert_eq!(
+        store.starting_with("cluster.routing.allocation."),
+        [
+            (
+                "cluster.routing.allocation.exclude._name".to_owned(),
+                "n2".to_owned()
+            ),
+            (
+                "cluster.routing.allocation.require.zone".to_owned(),
+                "a".to_owned()
+            ),
+        ]
+    );
+}

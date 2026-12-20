@@ -40,6 +40,7 @@ fn state(percents: &[(&str, u64)]) -> ClusterState {
         shards: 1,
         replicas: 1,
         delayed_ms: 0,
+        ..IndexShards::default()
     };
     state.metadata = Metadata {
         files: BTreeMap::new(),
@@ -48,6 +49,7 @@ fn state(percents: &[(&str, u64)]) -> ClusterState {
             ("u2".to_owned(), index("metrics")),
         ]),
         disk: Thresholds::default(),
+        filters: edgewit_cluster::state::filter::Filters::default(),
     };
     let copies = |primary: &str, replicas: &[&str]| Copies {
         primary: Some(primary.to_owned()),
