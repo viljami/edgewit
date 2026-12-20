@@ -6,12 +6,14 @@ use serde_json::{Map, Value, json};
 use super::{
     ActionKind, Condition, Policy, Rollover,
     managed::{ActionMeta, Managed, Phase, Step},
+    snapshot,
 };
 use crate::{
     catalog::IndexMeta,
     engine::Engine,
     error::IndexError,
     rollover::{self, Request},
+    sm::run::Snapshots,
     units,
 };
 
@@ -23,9 +25,9 @@ enum Outcome {
     Deleted,
 }
 
-/// Steps every managed index once as of `now_ms`. Entries of deleted indices are dropped. Returns a line for each
-/// index whose step failed.
-pub fn run_all(engine: &Engine, now_ms: i64) -> Vec<String> {
+/// Steps every managed index once as of `now_ms`; snapshot actions use `snapshots`. Entries of deleted indices are
+/// dropped. Returns a line for each index whose step failed.
+pub fn run_all(engine: &Engine, now_ms: i64, snapshots: &dyn Snapshots) -> Vec<String> {
     if !engine.is_recovered() {
         return Vec::new();
     }
@@ -39,7 +41,7 @@ pub fn run_all(engine: &Engine, now_ms: i64) -> Vec<String> {
         let meta = engine.catalog().get(&name).filter(|meta| meta.uuid == uuid);
         let result = match meta {
             None => store.record(&name, &uuid, None),
-            Some(meta) => match step(engine, &meta, entry, now_ms) {
+            Some(meta) => match step(engine, &meta, entry, now_ms, snapshots) {
                 Ok(Outcome::Keep(next)) => store.record(&name, &uuid, Some(*next)),
                 Ok(Outcome::Deleted) => store.record(&name, &uuid, None),
                 Err(err) => Err(err),
@@ -52,7 +54,7 @@ pub fn run_all(engine: &Engine, now_ms: i64) -> Vec<String> {
     failures
 }
 
-fn message(text: &str) -> Map<String, Value> {
+pub(super) fn message(text: &str) -> Map<String, Value> {
     let mut info = Map::new();
     info.insert("message".to_owned(), json!(text));
     info
@@ -63,6 +65,7 @@ fn step(
     meta: &IndexMeta,
     mut managed: Managed,
     now_ms: i64,
+    snapshots: &dyn Snapshots,
 ) -> Result<Outcome, IndexError> {
     let name = &meta.name;
     let Some(policy) = managed.policy.clone() else {
@@ -103,7 +106,7 @@ fn step(
         return Ok(Outcome::Keep(Box::new(managed)));
     };
     let next_action = match (&managed.action, &managed.step) {
-        (Some(action), Some(step)) if step.status == "completed" => action.index + 1,
+        (Some(action), Some(step)) if action_done(step) => action.index + 1,
         (Some(action), _) => action.index,
         (None, _) => 0,
     };
@@ -120,6 +123,7 @@ fn step(
                 failed: false,
             });
             managed.consumed_retries = 0;
+            managed.snapshot_name = None;
         }
         return match &action.kind {
             ActionKind::Delete => {
@@ -137,10 +141,41 @@ fn step(
                 );
                 Ok(Outcome::Keep(Box::new(managed)))
             }
+            ActionKind::Snapshot(action_snapshot) => {
+                snapshot::run(
+                    meta,
+                    &mut managed,
+                    action_snapshot,
+                    action.retry.count,
+                    now_ms,
+                    snapshots,
+                );
+                Ok(Outcome::Keep(Box::new(managed)))
+            }
         };
     }
     transition(engine, meta, &policy, &mut managed, now_ms)?;
     Ok(Outcome::Keep(Box::new(managed)))
+}
+
+/// Whether the step ends its action: the last step of the action completed, or the state's transitions are being
+/// checked, which follow its actions.
+fn action_done(step: &Step) -> bool {
+    step.name == TRANSITION_STEP || (step.status == "completed" && step.name != snapshot::ATTEMPT)
+}
+
+/// The step that checks a state's transitions.
+const TRANSITION_STEP: &str = "attempt_transition_step";
+
+/// Counts a failed attempt; past the action's `retries` the index's policy fails.
+pub(super) fn count_failure(managed: &mut Managed, retries: u64) {
+    managed.consumed_retries += 1;
+    if managed.consumed_retries > retries {
+        managed.failed = true;
+        if let Some(action) = &mut managed.action {
+            action.failed = true;
+        }
+    }
 }
 
 /// Checks the state's transitions in order; the first one met sets the state to enter on the next run.
@@ -199,7 +234,7 @@ fn transition(
     managed.info = message(&text);
     managed.transition_to = chosen.map(|transition| transition.state_name.clone());
     managed.step = Some(Step {
-        name: "attempt_transition_step".to_owned(),
+        name: TRANSITION_STEP.to_owned(),
         start_time: now_ms,
         status: status.to_owned(),
     });
@@ -268,13 +303,7 @@ fn attempt_rollover(
         }
         Err(reason) => {
             step("failed");
-            managed.consumed_retries += 1;
-            if managed.consumed_retries > retries {
-                managed.failed = true;
-                if let Some(action) = &mut managed.action {
-                    action.failed = true;
-                }
-            }
+            count_failure(managed, retries);
             managed.info = message(&reason);
             return;
         }

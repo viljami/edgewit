@@ -8,6 +8,7 @@ pub mod indices;
 pub mod managed;
 mod parse;
 pub mod run;
+mod snapshot;
 pub mod store;
 
 use serde::{Deserialize, Serialize};
@@ -84,6 +85,14 @@ impl Default for Retry {
 pub enum ActionKind {
     Rollover(Rollover),
     Delete,
+    Snapshot(Snapshot),
+}
+
+/// The snapshot action: a snapshot of the index in `repository`, named by the mustache template `snapshot`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Snapshot {
+    pub repository: String,
+    pub snapshot: String,
 }
 
 /// The rollover action's conditions; one met is enough, none given always rolls over.
@@ -285,6 +294,7 @@ impl Action {
         match self.kind {
             ActionKind::Rollover(_) => "rollover",
             ActionKind::Delete => "delete",
+            ActionKind::Snapshot(_) => "snapshot",
         }
     }
 
@@ -299,6 +309,9 @@ impl Action {
         );
         let body = match &self.kind {
             ActionKind::Delete => json!({}),
+            ActionKind::Snapshot(snapshot) => {
+                json!({"repository": snapshot.repository, "snapshot": snapshot.snapshot})
+            }
             ActionKind::Rollover(rollover) => {
                 let mut body = Map::new();
                 let mut put = |key: &str, value: Option<Value>| {

@@ -2,7 +2,9 @@
 
 use serde_json::{Map, Value};
 
-use super::{Action, ActionKind, Condition, IsmTemplate, Retry, Rollover, State, Transition};
+use super::{
+    Action, ActionKind, Condition, IsmTemplate, Retry, Rollover, Snapshot, State, Transition,
+};
 use crate::{error::IndexError, units};
 
 /// The actions OpenSearch knows but Edgewit does not run.
@@ -19,7 +21,6 @@ const UNSUPPORTED_ACTIONS: &[&str] = &[
     "replica_count",
     "rollup",
     "shrink",
-    "snapshot",
     "transform",
     "convert_index_to_remote",
     "stop_replication",
@@ -128,9 +129,10 @@ pub(super) fn parse_action(value: &Value) -> Result<Action, IndexError> {
             "custom_action" | "custom" => return Err(invalid_field(key, "Actions")),
             "delete" => kind = Some(ActionKind::Delete),
             "rollover" => kind = Some(ActionKind::Rollover(parse_rollover(value)?)),
+            "snapshot" => kind = Some(ActionKind::Snapshot(parse_snapshot(value)?)),
             name if UNSUPPORTED_ACTIONS.contains(&name) => {
                 return Err(invalid(format!(
-                    "Edgewit runs the ISM actions [rollover] and [delete]; the [{name}] action is not supported"
+                    "Edgewit runs the ISM actions [rollover], [delete] and [snapshot]; the [{name}] action is not supported"
                 )));
             }
             _ => return Err(invalid_field(key, "Actions")),
@@ -138,6 +140,26 @@ pub(super) fn parse_action(value: &Value) -> Result<Action, IndexError> {
     }
     parsed.kind = kind.ok_or_else(|| invalid("Invalid field: [null] found in Actions."))?;
     Ok(parsed)
+}
+
+pub(super) fn parse_snapshot(value: &Value) -> Result<Snapshot, IndexError> {
+    let (mut repository, mut snapshot) = (None, None);
+    let empty = Map::new();
+    for (key, value) in object(Some(value), &empty) {
+        let text = value
+            .as_str()
+            .map_or_else(|| value.to_string(), str::to_owned);
+        match key.as_str() {
+            "repository" => repository = Some(text),
+            "snapshot" => snapshot = Some(text),
+            _ => return Err(invalid_field(key, "SnapshotAction")),
+        }
+    }
+    Ok(Snapshot {
+        repository: repository
+            .ok_or_else(|| invalid("SnapshotAction repository must be specified"))?,
+        snapshot: snapshot.ok_or_else(|| invalid("SnapshotAction snapshot must be specified"))?,
+    })
 }
 
 pub(super) fn parse_retry(value: &Value) -> Result<Retry, IndexError> {

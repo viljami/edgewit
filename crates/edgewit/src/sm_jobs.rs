@@ -1,5 +1,6 @@
-//! Runs snapshot management policies (ADR 0072) through this node's own API, so a policy takes and deletes
-//! snapshots as a client would: on a single node directly, in a cluster on the manager through the coordinating API.
+//! Runs snapshot management policies (ADR 0072) and ISM's snapshot action (ADR 0073) through this node's own API, so
+//! they take and delete snapshots as a client would: on a single node directly, in a cluster on the manager through
+//! the coordinating API.
 
 use std::{fmt::Write as _, sync::Arc, time::Duration};
 
@@ -132,6 +133,12 @@ pub fn tick(engine: &Engine, api: &Router, now: i64) -> bool {
         }
     }
     changed
+}
+
+/// Steps every index an ISM policy manages once at `now` (ADR 0016), with snapshot actions through `api`. Blocking:
+/// it waits on the API. Answers a line for each index whose step failed.
+pub fn ism_tick(engine: &Engine, api: &Router, now: i64) -> Vec<String> {
+    edgewit_core::ism::run::run_all(engine, now, &Api { router: api })
 }
 
 /// Runs the policies of a single node every [`EVERY`].
