@@ -259,10 +259,15 @@ fn analyzer(
 /// Each distinct token text, in first-seen order, with how often it occurs.
 fn repeated(tokens: &[Token]) -> Vec<(&str, u16)> {
     let mut counts: Vec<(&str, u16)> = Vec::new();
+    // Where each word is in `counts`, so a long query is not read once per word.
+    let mut places: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
     for token in tokens {
-        match counts.iter_mut().find(|(text, _)| *text == token.text) {
-            Some((_, count)) => *count = count.saturating_add(1),
-            None => counts.push((&token.text, 1)),
+        match places.get(token.text.as_str()) {
+            Some(&place) => counts[place].1 = counts[place].1.saturating_add(1),
+            None => {
+                places.insert(&token.text, counts.len());
+                counts.push((&token.text, 1));
+            }
         }
     }
     counts
