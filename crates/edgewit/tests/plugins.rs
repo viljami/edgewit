@@ -59,8 +59,8 @@ async fn sidecar() -> SocketAddr {
     address
 }
 
-/// A port nothing listens on.
-async fn closed_port() -> u16 {
+/// A port nothing listens on now; another process may take it later.
+async fn free_port() -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     listener.local_addr().expect("address").port()
 }
@@ -72,37 +72,71 @@ struct Server {
     _data: TempDir,
 }
 
-/// Starts Edgewit with `_echo` at the stub, `_down` at a closed port, and `extra` environment variables.
+/// Starts Edgewit with `_echo` at the stub, `_down` at port 1 (where nothing listens), and `extra` environment
+/// variables. A free port can be taken by a test running alongside before Edgewit binds it, so a start that fails
+/// tries another port, and the node's name tells it from another test's server.
 async fn server(extra: &[(&str, &str)]) -> Server {
     let echo = sidecar().await;
-    let down = closed_port().await;
-    let port = closed_port().await;
-    let data = tempfile::tempdir().expect("data dir");
-    let address = SocketAddr::from(([127, 0, 0, 1], port));
-    let sidecars = format!("_echo=http://{echo},_down=http://127.0.0.1:{down}");
-    let child = Command::new(env!("CARGO_BIN_EXE_edgewit"))
-        .env_clear()
-        .env("EDGEWIT_DATA_DIR", data.path())
-        .env("EDGEWIT_BIND", address.to_string())
-        .env("EDGEWIT_PLUGINS__SIDECARS", sidecars)
-        .env("EDGEWIT_INITIAL_ADMIN_PASSWORD", ADMIN_PASSWORD)
-        .envs(extra.iter().copied())
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .kill_on_drop(true)
-        .spawn()
-        .expect("spawn edgewit");
+    let sidecars = format!("_echo=http://{echo},_down=http://127.0.0.1:1");
+    for _ in 0..5 {
+        let data = tempfile::tempdir().expect("data dir");
+        let address = SocketAddr::from(([127, 0, 0, 1], free_port().await));
+        let name = format!("plugins-{}", address.port());
+        let mut child = Command::new(env!("CARGO_BIN_EXE_edgewit"))
+            .env_clear()
+            .env("EDGEWIT_DATA_DIR", data.path())
+            .env("EDGEWIT_BIND", address.to_string())
+            .env("EDGEWIT_NODE__NAME", &name)
+            .env("EDGEWIT_PLUGINS__SIDECARS", &sidecars)
+            .env("EDGEWIT_INITIAL_ADMIN_PASSWORD", ADMIN_PASSWORD)
+            .envs(extra.iter().copied())
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()
+            .expect("spawn edgewit");
+        if serves(&mut child, address, &name).await {
+            return Server {
+                _child: child,
+                address,
+                _data: data,
+            };
+        }
+    }
+    panic!("edgewit did not start");
+}
+
+/// Whether `child` answers on `address`, as the node `name`, rather than exiting or leaving the port to another
+/// process.
+async fn serves(child: &mut Child, address: SocketAddr, name: &str) -> bool {
     let start = Instant::now();
-    while TcpStream::connect(address).await.is_err() {
-        assert!(start.elapsed() < DEADLINE, "edgewit did not start");
+    while start.elapsed() < DEADLINE {
+        if child.try_wait().expect("child status").is_some() {
+            return false;
+        }
+        if let Some(raw) = probe(address).await {
+            return raw.contains(&format!("\"name\":\"{name}\""));
+        }
         sleep(Duration::from_millis(50)).await;
     }
-    Server {
-        _child: child,
-        address,
-        _data: data,
-    }
+    false
+}
+
+/// `GET /` as `admin` on `address`, if something answers there.
+async fn probe(address: SocketAddr) -> Option<String> {
+    let mut stream = TcpStream::connect(address).await.ok()?;
+    let request = format!(
+        "GET / HTTP/1.0\r\nauthorization: {}\r\n\r\n",
+        basic("admin", ADMIN_PASSWORD)
+    );
+    stream.write_all(request.as_bytes()).await.ok()?;
+    let mut raw = Vec::new();
+    timeout(DEADLINE, stream.read_to_end(&mut raw))
+        .await
+        .ok()?
+        .ok()?;
+    Some(String::from_utf8_lossy(&raw).into_owned())
 }
 
 /// An answer: status, headers in lower case, body.
