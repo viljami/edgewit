@@ -78,6 +78,7 @@ async fn a_snapshot_of_every_primary_restores_on_any_node() {
     );
 
     snapshot_in_background(&cluster, coordinator).await;
+    global_state_restores_everywhere(&cluster).await;
 
     let (status, refused) = cluster
         .call(
@@ -133,4 +134,34 @@ async fn snapshot_in_background(cluster: &Cluster, coordinator: usize) {
             listed["snapshots"][0]["state"] == "SUCCESS"
         })
         .await;
+}
+
+/// A restore of the global state from any node reaches every node: the manager writes and publishes it.
+async fn global_state_restores_everywhere(cluster: &Cluster) {
+    let pipeline = Some(r#"{"processors":[{"set":{"field":"t","value":"x"}}]}"#);
+    ok(cluster, 0, Method::PUT, "/_ingest/pipeline/tag", pipeline).await;
+    let only_state = Some(r#"{"indices":"nothing*","include_global_state":true}"#);
+    ok(
+        cluster,
+        1,
+        Method::PUT,
+        "/_snapshot/backups/global?wait_for_completion=true",
+        only_state,
+    )
+    .await;
+    ok(cluster, 2, Method::DELETE, "/_ingest/pipeline/tag", None).await;
+    for at in 0..4 {
+        ok(
+            cluster,
+            at,
+            Method::POST,
+            "/_snapshot/backups/global/_restore?wait_for_completion=true",
+            only_state,
+        )
+        .await;
+        for other in 0..4 {
+            ok(cluster, other, Method::GET, "/_ingest/pipeline/tag", None).await;
+        }
+        ok(cluster, at, Method::DELETE, "/_ingest/pipeline/tag", None).await;
+    }
 }
