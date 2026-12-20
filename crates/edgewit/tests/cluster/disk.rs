@@ -1,5 +1,5 @@
 //! Disk-aware allocation in a cluster (ADR 0054): the manager measures each data node's disk, and a replica goes
-//! only to a node below the low watermark.
+//! only to a node below the low watermark; an index with a copy on a disk past the flood stage is blocked (ADR 0056).
 
 use std::time::Duration;
 
@@ -67,4 +67,48 @@ async fn replicas_wait_while_every_disk_is_past_the_low_watermark() {
         })
         .await;
     assert_eq!(health["active_shards"], 6, "{health}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_flooded_disk_blocks_writes_until_it_has_room_again() {
+    let cluster = Cluster::start().await;
+    let coordinator = cluster.logs(LOGS).await;
+    let watermarks = |at: &str| {
+        json!({
+            "cluster.info.update.interval": "1s",
+            "cluster.routing.allocation.disk.watermark.low": at,
+            "cluster.routing.allocation.disk.watermark.high": at,
+            "cluster.routing.allocation.disk.watermark.flood_stage": at,
+        })
+    };
+    // Every disk has something on it, so each is past a flood stage of 0%.
+    set(&cluster, coordinator, &watermarks("0%")).await;
+    let blocked = |settings: &Value| {
+        settings["logs"]["settings"]["index"]["blocks"]["read_only_allow_delete"] == "true"
+    };
+    cluster.wait(coordinator, "/logs/_settings", blocked).await;
+    let body = json!({"n": 100}).to_string();
+    let (status, answer) = cluster
+        .call(coordinator, Method::PUT, "/logs/_doc/100", Some(&body))
+        .await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{answer}");
+    assert_eq!(
+        answer["error"]["type"], "cluster_block_exception",
+        "{answer}"
+    );
+    let (status, answer) = cluster
+        .call(coordinator, Method::DELETE, "/logs/_doc/1", None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "deletes go on: {answer}");
+
+    set(&cluster, coordinator, &watermarks("100%")).await;
+    cluster
+        .wait(coordinator, "/logs/_settings", |settings| {
+            !blocked(settings)
+        })
+        .await;
+    let (status, answer) = cluster
+        .call(coordinator, Method::PUT, "/logs/_doc/100", Some(&body))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{answer}");
 }

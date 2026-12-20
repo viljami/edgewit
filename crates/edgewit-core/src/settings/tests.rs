@@ -143,6 +143,7 @@ fn update_changes_only_what_it_names_and_null_resets() {
         default_pipeline: None,
         final_pipeline: None,
         delayed_timeout: None,
+        read_only_allow_delete: false,
     };
     let lowered = updated(&start, r#"{"index.data.retention":"7"}"#).unwrap();
     assert_eq!(
