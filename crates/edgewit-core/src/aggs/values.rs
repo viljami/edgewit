@@ -10,7 +10,9 @@ use tantivy::DocId;
 
 use crate::{
     date_format::{self, Fill},
-    date_render, fields,
+    date_render,
+    error::IndexError,
+    fields,
     mapping::FieldType,
     search::column::{Columns, Num},
 };
@@ -100,9 +102,47 @@ impl Typed {
                 "false" => Some(Val::Int(0)),
                 _ => None,
             },
-            Self::Integer => text.parse().ok().map(Val::Int),
-            Self::Double | Self::Float => text.parse().ok().map(Val::Float),
+            // OpenSearch reads a numeric `missing` as a double: `1e3` is the long 1000, and `1.5` turns the
+            // aggregation's values into doubles ([`Typed::widened`]).
+            Self::Integer => text.parse().ok().map(Val::Int).or_else(|| {
+                java_double(&text).map(|f| match whole(f) {
+                    Some(n) => Val::Int(n),
+                    None => Val::Float(f),
+                })
+            }),
+            Self::Double | Self::Float => java_double(&text).map(Val::Float),
             Self::Date(format) => date_format::parse(format, &text, Fill::Start).map(Val::Int),
+        }
+    }
+
+    /// OpenSearch's shard error for a `missing` value that this field cannot read, as `read` gave `None` for it.
+    #[must_use]
+    pub fn unreadable(&self, value: &Value) -> Option<IndexError> {
+        let text = match value {
+            Value::String(text) => text.clone(),
+            Value::Number(_) | Value::Bool(_) => value.to_string(),
+            _ => return None,
+        };
+        match self {
+            Self::Unmapped | Self::Keyword | Self::GeoPoint => None,
+            Self::Ip => Some(IndexError::illegal_argument(format!(
+                "'{text}' is not an IP string literal."
+            ))),
+            Self::Bool => Some(IndexError::illegal_argument(format!(
+                "Cannot parse boolean [{text}], expected either [true] or [false]"
+            ))),
+            Self::Integer | Self::Double | Self::Float => Some(IndexError::number_format(&text)),
+            Self::Date(format) => Some(crate::date_math::unparsable(&text, format)),
+        }
+    }
+
+    /// The type an aggregation reads with `missing`: a long field with a fractional `missing` value reads as doubles,
+    /// as in OpenSearch.
+    #[must_use]
+    pub fn widened(self, missing: Option<&Val>) -> Self {
+        match (self, missing) {
+            (Self::Integer, Some(Val::Float(_))) => Self::Double,
+            (typed, _) => typed,
         }
     }
 
@@ -238,3 +278,21 @@ pub fn to_i64(value: f64) -> i64 {
 
 #[cfg(test)]
 mod tests;
+
+/// Java's `Double.parseDouble`: surrounding whitespace and a `d` or `f` suffix allowed, and of the special values only
+/// `NaN` and `Infinity` (signed), where Rust also takes `inf` and `nan` in any case.
+fn java_double(text: &str) -> Option<f64> {
+    let text = text.trim_matches(|c: char| c <= ' ');
+    let digits = text.strip_suffix(['d', 'D', 'f', 'F']).unwrap_or(text);
+    let unsigned = digits.trim_start_matches(['+', '-']);
+    let special = matches!(unsigned, "NaN" | "Infinity");
+    let numeral = unsigned.starts_with(|c: char| c.is_ascii_digit() || c == '.')
+        && !unsigned.contains(|c: char| c.is_ascii_alphabetic() && !matches!(c, 'e' | 'E'));
+    (special || numeral).then(|| digits.parse().ok()).flatten()
+}
+
+/// `f` as a long when it is a whole number a long holds.
+fn whole(f: f64) -> Option<i64> {
+    let fits = f.fract() == 0.0 && f >= to_f64(i64::MIN) && f < to_f64(i64::MAX);
+    fits.then(|| f.as_())
+}

@@ -1,0 +1,311 @@
+---
+source: crates/edgewit-e2e/tests/compat/aggregations.rs
+expression: steps
+---
+[
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "For input string: \"none\"",
+              "type": "number_format_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "For input string: \"none\"",
+            "type": "number_format_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"n\",\"missing\":\"none\"}}},\"size\":0}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "For input string: \"x\"",
+              "type": "number_format_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "For input string: \"x\"",
+            "type": "number_format_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"avg\":{\"field\":\"n\",\"missing\":\"x\"}}},\"size\":0}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "For input string: \"x\"",
+              "type": "number_format_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "For input string: \"x\"",
+            "type": "number_format_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"a\":{\"avg\":{\"field\":\"price\",\"missing\":\"x\"}}},\"size\":0}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]",
+              "type": "parse_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]",
+            "type": "parse_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"at\",\"missing\":\"x\"}}},\"size\":0}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Cannot parse boolean [x], expected either [true] or [false]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Cannot parse boolean [x], expected either [true] or [false]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"flag\",\"missing\":\"x\"}}},\"size\":0}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Cannot parse boolean [TRUE], expected either [true] or [false]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Cannot parse boolean [TRUE], expected either [true] or [false]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"flag\",\"missing\":\"TRUE\"}}},\"size\":0}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "For input string: \"true\"",
+              "type": "number_format_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "For input string: \"true\"",
+            "type": "number_format_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"n\",\"missing\":true}}},\"size\":0}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 2,
+              "key": 1.5
+            },
+            {
+              "doc_count": 2,
+              "key": 7.0
+            },
+            {
+              "doc_count": 1,
+              "key": -4.0
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 5
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"n\",\"missing\":\"1.5\",\"size\":3}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "t": {
+          "buckets": [
+            {
+              "doc_count": 2,
+              "key": 7
+            },
+            {
+              "doc_count": 2,
+              "key": 1000
+            },
+            {
+              "doc_count": 1,
+              "key": -4
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 5
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"aggs\":{\"t\":{\"terms\":{\"field\":\"n\",\"missing\":\"1e3\",\"size\":3}}},\"size\":0}",
+    "status": 200
+  }
+]
