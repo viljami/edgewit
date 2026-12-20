@@ -12,7 +12,7 @@ fn member(id: &str) -> Member {
         id: id.to_owned(),
         name: id.to_owned(),
         roles: vec!["data".to_owned()],
-        version: "3.16.0".to_owned(),
+        version: "3.18.0".to_owned(),
         ..Member::default()
     }
 }
@@ -52,11 +52,13 @@ fn settled() -> (ClusterState, u64) {
         shards: 3,
         replicas: 1,
         delayed_ms: 0,
+        ..IndexShards::default()
     };
     let metadata = Metadata {
         files: BTreeMap::new(),
         indices: BTreeMap::from([("u1".to_owned(), index)]),
         disk: Thresholds::default(),
+        filters: crate::state::filter::Filters::default(),
     };
     state.apply(&Command::Metadata(metadata), 4);
     let mut version = 5;
@@ -142,5 +144,94 @@ fn nothing_moves_while_a_member_runs_a_version_that_would_not() {
     state.apply(&Command::Join(old), version);
     version += 1;
     disks(&mut state, [91, 10, 10], &mut version);
+    assert!(moves(&state).is_empty());
+}
+
+/// Publishes the metadata of `state` again with the cluster filters `settings` set.
+fn cluster_filters(state: &mut ClusterState, settings: &[(&str, &str)], version: &mut u64) {
+    let mut metadata = state.metadata.clone();
+    metadata.filters = crate::state::filter::Filters::from_settings(
+        "cluster.routing.allocation.",
+        settings.iter().map(|(key, value)| (*key, *value)),
+    );
+    state.apply(&Command::Metadata(metadata), *version);
+    *version += 1;
+}
+
+/// Settles moves until none is left, at most `rounds` times.
+fn settle_moves(state: &mut ClusterState, version: &mut u64, rounds: usize) {
+    for _ in 0..rounds {
+        all_in_sync(state, version);
+        state.apply(&Command::Tick(*version), *version);
+        *version += 1;
+    }
+}
+
+#[test]
+fn an_excluded_node_is_emptied_like_a_full_one() {
+    let (mut state, mut version) = settled();
+    cluster_filters(
+        &mut state,
+        &[("cluster.routing.allocation.exclude._name", "a")],
+        &mut version,
+    );
+    assert_eq!(moves(&state).len(), 1, "one move at a time");
+    settle_moves(&mut state, &mut version, 4);
+    assert_eq!(held_by(&state, "a"), 0);
+    assert!(moves(&state).is_empty());
+    // Lifting the exclusion lets counts even out again.
+    cluster_filters(&mut state, &[], &mut version);
+    settle_moves(&mut state, &mut version, 4);
+    assert_eq!(held_by(&state, "a"), 2);
+}
+
+#[test]
+fn a_required_attribute_keeps_new_copies_on_the_nodes_that_have_it() {
+    let mut state = ClusterState::default();
+    for (version, id) in (1..).zip(["a", "b", "c"]) {
+        let mut member = member(id);
+        if id != "a" {
+            member
+                .attributes
+                .insert("temp".to_owned(), "hot".to_owned());
+        }
+        state.apply(&Command::Join(member), version);
+    }
+    let filters = crate::state::filter::Filters::from_settings(
+        "index.routing.allocation.",
+        [("index.routing.allocation.require.temp", "hot")],
+    );
+    let index = IndexShards {
+        name: "logs".to_owned(),
+        shards: 3,
+        replicas: 1,
+        delayed_ms: 0,
+        filters,
+    };
+    let metadata = Metadata {
+        files: BTreeMap::new(),
+        indices: BTreeMap::from([("u1".to_owned(), index)]),
+        disk: Thresholds::default(),
+        filters: crate::state::filter::Filters::default(),
+    };
+    state.apply(&Command::Metadata(metadata), 4);
+    assert_eq!(held_by(&state, "a"), 0);
+    assert_eq!(held_by(&state, "b") + held_by(&state, "c"), 6);
+}
+
+#[test]
+fn filters_wait_for_every_member_to_apply_them() {
+    let (mut state, mut version) = settled();
+    let old = Member {
+        version: "3.17.0".to_owned(),
+        ..member("c")
+    };
+    state.apply(&Command::Join(old), version);
+    version += 1;
+    cluster_filters(
+        &mut state,
+        &[("cluster.routing.allocation.exclude._name", "a")],
+        &mut version,
+    );
     assert!(moves(&state).is_empty());
 }

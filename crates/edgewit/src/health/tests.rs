@@ -29,6 +29,7 @@ fn cluster(data: &[&str], shards: u32, replicas: u32) -> ClusterState {
     apply(Command::Metadata(Metadata {
         files: BTreeMap::new(),
         disk: edgewit_cluster::state::disk::Thresholds::default(),
+        filters: edgewit_cluster::state::filter::Filters::default(),
         indices: BTreeMap::from([(
             "uuid".to_owned(),
             IndexShards {
@@ -36,6 +37,7 @@ fn cluster(data: &[&str], shards: u32, replicas: u32) -> ClusterState {
                 shards,
                 replicas,
                 delayed_ms: 60_000,
+                ..IndexShards::default()
             },
         )]),
     }));

@@ -131,12 +131,14 @@ fn cluster(full: &str, percent: u64, replicas: u32) -> ClusterState {
         shards: 1,
         replicas,
         delayed_ms: 0,
+        ..IndexShards::default()
     };
     state.apply(
         &Command::Metadata(Metadata {
             files: BTreeMap::new(),
             indices: BTreeMap::from([("u1".to_owned(), index)]),
             disk: Thresholds::default(),
+            filters: crate::state::filter::Filters::default(),
         }),
         5,
     );
@@ -198,11 +200,13 @@ fn a_copy_moves_only_to_a_node_below_the_low_watermark(#[case] percent: u64, #[c
         shards: 2,
         replicas: 1,
         delayed_ms: 0,
+        ..IndexShards::default()
     };
     let metadata = Metadata {
         files: BTreeMap::new(),
         indices: BTreeMap::from([("u1".to_owned(), index)]),
         disk: Thresholds::default(),
+        filters: crate::state::filter::Filters::default(),
     };
     state.apply(&Command::Metadata(metadata), 3);
     let mut version = 4;

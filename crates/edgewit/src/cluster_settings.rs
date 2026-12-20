@@ -113,13 +113,8 @@ impl Values {
     /// ones not set.
     fn check_watermarks(&self) -> Result<(), OpenSearchError> {
         let text = |name: &str| {
-            self.get(name).map_or_else(
-                || default_of(name).to_owned(),
-                |value| match value {
-                    Value::String(text) => text.clone(),
-                    other => other.to_string(),
-                },
-            )
+            self.get(name)
+                .map_or_else(|| default_of(name).to_owned(), lookup::text)
         };
         Thresholds::check(
             &text(disk::LOW),
@@ -195,16 +190,6 @@ impl Store {
         values.persistent = persistent;
         values.take_effect();
         Ok(())
-    }
-
-    /// A setting's value as text, the transient one over the persistent one; none when it is not set.
-    #[must_use]
-    pub fn get(&self, name: &str) -> Option<String> {
-        let values = self.values.lock().unwrap_or_else(PoisonError::into_inner);
-        values.get(name).map(|value| match value {
-            Value::String(text) => text.clone(),
-            other => other.to_string(),
-        })
     }
 
     fn values(&self) -> Values {
@@ -337,7 +322,12 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
     }
     flat.into_iter()
         .map(|(name, value)| {
-            let Some((_, kind, _)) = KNOWN.iter().find(|(known, ..)| *known == name) else {
+            let kind = KNOWN
+                .iter()
+                .find(|(known, ..)| *known == name)
+                .map(|(_, kind, _)| *kind)
+                .or_else(|| is_filter(&name).then_some(Kind::Text));
+            let Some(kind) = kind else {
                 return Err(OpenSearchError::from(IndexError::of(
                     ErrorKind::SettingsException,
                     format!("{section} setting [{name}], not recognized"),
@@ -350,10 +340,22 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
                 Value::String(text) => text,
                 other => other.to_string(),
             };
-            check(&name, *kind, &text)?;
+            check(&name, kind, &text)?;
             Ok((name, Value::String(text)))
         })
         .collect()
+}
+
+/// The prefix of the cluster's allocation filters (ADR 0057): `<prefix>{require,include,exclude}.<attribute>`.
+pub const FILTERS: &str = "cluster.routing.allocation.";
+
+/// Whether `name` is a cluster allocation filter, such as `cluster.routing.allocation.exclude._name`.
+fn is_filter(name: &str) -> bool {
+    name.strip_prefix(FILTERS)
+        .and_then(|rest| rest.split_once('.'))
+        .is_some_and(|(group, attribute)| {
+            edgewit_cluster::state::filter::GROUPS.contains(&group) && !attribute.is_empty()
+        })
 }
 
 /// The default of a known setting.
@@ -454,6 +456,8 @@ pub(crate) fn shape(flat: &Map<String, Value>, keep_flat: bool) -> Value {
     }
     Value::Object(nested)
 }
+
+mod lookup;
 
 #[cfg(test)]
 mod tests;

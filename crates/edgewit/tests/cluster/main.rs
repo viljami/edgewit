@@ -6,6 +6,7 @@ mod balance;
 mod by_query;
 mod disk;
 mod dynamic;
+mod filters;
 mod forming;
 mod import;
 mod replicas;

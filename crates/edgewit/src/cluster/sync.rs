@@ -12,7 +12,7 @@ use std::{
 
 use edgewit_cluster::{
     ClusterState, Command, Metadata,
-    state::{IndexShards, disk::Thresholds},
+    state::{IndexShards, disk::Thresholds, filter::Filters},
 };
 use edgewit_core::engine::Engine;
 
@@ -60,15 +60,32 @@ pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
                     replicas: meta.settings.number_of_replicas,
                     delayed_ms: u64::try_from(meta.settings.delayed_timeout().as_millis())
                         .unwrap_or(u64::MAX),
+                    filters: Filters::from_settings(
+                        "",
+                        meta.settings
+                            .routing_allocation
+                            .iter()
+                            .map(|(key, value)| (key.as_str(), value.as_str())),
+                    ),
                 },
             )
         })
         .collect();
     let disk = Thresholds::from_settings(|name| node.settings.get(name));
+    let cluster_filters = node
+        .settings
+        .starting_with(crate::cluster_settings::FILTERS);
+    let filters = Filters::from_settings(
+        crate::cluster_settings::FILTERS,
+        cluster_filters
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str())),
+    );
     Ok(Metadata {
         files,
         indices,
         disk,
+        filters,
     })
 }
 

@@ -144,6 +144,7 @@ fn update_changes_only_what_it_names_and_null_resets() {
         final_pipeline: None,
         delayed_timeout: None,
         read_only_allow_delete: false,
+        routing_allocation: std::collections::BTreeMap::new(),
     };
     let lowered = updated(&start, r#"{"index.data.retention":"7"}"#).unwrap();
     assert_eq!(
@@ -321,4 +322,54 @@ fn delayed_timeout_may_change_on_an_open_index() {
     )
     .unwrap();
     assert_eq!(changed.delayed_timeout(), Duration::from_mins(10));
+}
+
+#[rstest]
+#[case::prefixed(serde_json::json!({"index.routing.allocation.exclude._name": "n1"}), &[("exclude._name", "n1")])]
+#[case::nested(
+    serde_json::json!({"index": {"routing": {"allocation": {"require": {"zone": "eu-1a"}}}}}),
+    &[("require.zone", "eu-1a")]
+)]
+#[case::plain(serde_json::json!({"routing.allocation.include._host": "h1,h2"}), &[("include._host", "h1,h2")])]
+fn allocation_filters_are_kept_by_group_and_attribute(
+    #[case] value: serde_json::Value,
+    #[case] expected: &[(&str, &str)],
+) {
+    let settings = parse(&value).unwrap();
+    let kept: Vec<(&str, &str)> = settings
+        .routing_allocation
+        .iter()
+        .map(|(key, value)| (key.as_str(), value.as_str()))
+        .collect();
+    assert_eq!(kept, expected);
+}
+
+#[rstest]
+#[case::other_group("index.routing.allocation.prefer._name")]
+#[case::no_attribute("index.routing.allocation.exclude.")]
+fn other_routing_settings_are_unknown(#[case] key: &str) {
+    let err = parse(&serde_json::json!({ key: "x" })).unwrap_err();
+    assert_eq!(
+        err.kind,
+        crate::error::ErrorKind::SettingsException,
+        "{}",
+        err.reason
+    );
+}
+
+#[test]
+fn null_removes_an_allocation_filter() {
+    let start =
+        parse(&serde_json::json!({"index.routing.allocation.exclude._name": "n1"})).unwrap();
+    let update = update(r#"{"index.routing.allocation.exclude._name": null}"#).unwrap();
+    let mut settings = start;
+    settings
+        .update(
+            &update,
+            "logs",
+            "uuid",
+            &crate::mapping::Mappings::default(),
+        )
+        .unwrap();
+    assert!(settings.routing_allocation.is_empty());
 }
