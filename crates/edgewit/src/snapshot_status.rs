@@ -1,7 +1,6 @@
 //! `GET /_snapshot/{repository}/{snapshot}/_status` (ADR 0065): each snapshot's shards, with what each added to the
-//! repository (`incremental`) and holds in all (`total`), as OpenSearch reports them. A snapshot is done when its
-//! answer comes, so `_snapshot/_status` and `_snapshot/{repository}/_status`, which list the snapshots running now,
-//! list none.
+//! repository (`incremental`) and holds in all (`total`), as OpenSearch reports them. `_snapshot/_status` and
+//! `_snapshot/{repository}/_status` list the snapshots running now (ADR 0066), whose unwritten shards are `STARTED`.
 //! <https://docs.opensearch.org/3.10/api-reference/snapshots/get-snapshot-status/>
 
 use std::{collections::BTreeMap, path::Path as FsPath, sync::Arc};
@@ -32,6 +31,7 @@ const ALLOWED: &[&str] = &[
 /// Shard counts by stage, and the files the shards hold.
 #[derive(Default)]
 struct Sum {
+    started: u64,
     done: u64,
     failed: u64,
     incremental: Files,
@@ -41,6 +41,7 @@ struct Sum {
 
 impl Sum {
     fn add(&mut self, other: &Self) {
+        self.started += other.started;
         self.done += other.done;
         self.failed += other.failed;
         add_files(&mut self.incremental, other.incremental);
@@ -51,11 +52,11 @@ impl Sum {
     fn shards_stats(&self) -> Value {
         json!({
             "initializing": 0,
-            "started": 0,
+            "started": self.started,
             "finalizing": 0,
             "done": self.done,
             "failed": self.failed,
-            "total": self.done + self.failed,
+            "total": self.started + self.done + self.failed,
         })
     }
 
@@ -112,7 +113,7 @@ pub async fn status(
     Ok(render::json(&json!({ "snapshots": snapshots }), pretty))
 }
 
-/// Handles `GET /_snapshot/{repository}/_status`: the repository's running snapshots, none.
+/// Handles `GET /_snapshot/{repository}/_status`: the repository's running snapshots.
 ///
 /// # Errors
 ///
@@ -121,7 +122,7 @@ pub async fn status(
     get,
     path = "/_snapshot/{repository}/_status",
     params(("repository" = String, Path, description = "The repository.")),
-    responses((status = 200, description = "No running snapshots.", content_type = "application/json"))
+    responses((status = 200, description = "`snapshots`: the running ones.", content_type = "application/json"))
 )]
 pub async fn running_in(
     State(engine): State<Arc<Engine>>,
@@ -131,11 +132,15 @@ pub async fn running_in(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, ALLOWED)?;
     let pretty = render::is_pretty(&query)?;
-    blocking(move || engine.repositories().get(&repository).map(|_| ())).await?;
-    Ok(render::json(&json!({"snapshots": []}), pretty))
+    let snapshots = blocking(move || {
+        let (_, location) = engine.repositories().get(&repository)?;
+        in_progress(&location, &repository)
+    })
+    .await?;
+    Ok(render::json(&json!({ "snapshots": snapshots }), pretty))
 }
 
-/// Handles `GET /_snapshot/_status`: the running snapshots, none.
+/// Handles `GET /_snapshot/_status`: the running snapshots of every repository.
 ///
 /// # Errors
 ///
@@ -143,15 +148,34 @@ pub async fn running_in(
 #[utoipa::path(
     get,
     path = "/_snapshot/_status",
-    responses((status = 200, description = "No running snapshots.", content_type = "application/json"))
+    responses((status = 200, description = "`snapshots`: the running ones.", content_type = "application/json"))
 )]
 pub async fn running(
+    State(engine): State<Arc<Engine>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, ALLOWED)?;
     let pretty = render::is_pretty(&query)?;
-    Ok(render::json(&json!({"snapshots": []}), pretty))
+    let snapshots = blocking(move || {
+        let mut snapshots = Vec::new();
+        for repository in engine.repositories().all()?.into_keys() {
+            let (_, location) = engine.repositories().get(&repository)?;
+            snapshots.extend(in_progress(&location, &repository)?);
+        }
+        Ok(snapshots)
+    })
+    .await?;
+    Ok(render::json(&json!({ "snapshots": snapshots }), pretty))
+}
+
+/// The status of each running snapshot in `location`.
+fn in_progress(location: &FsPath, repository: &str) -> Result<Vec<Value>, IndexError> {
+    layout::list(location, repository)?
+        .iter()
+        .filter(|info| info.in_progress)
+        .map(|info| describe(location, repository, info))
+        .collect()
 }
 
 /// One snapshot's status.
@@ -172,6 +196,13 @@ fn describe(location: &FsPath, repository: &str, info: &Info) -> Result<Value, I
                         ..Sum::default()
                     },
                     "DONE",
+                ),
+                None if info.in_progress => (
+                    Sum {
+                        started: 1,
+                        ..Sum::default()
+                    },
+                    "STARTED",
                 ),
                 None => (
                     Sum {

@@ -140,7 +140,7 @@ pub fn router(context: Arc<Context>) -> Router {
 /// Handles a client's request.
 async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
     // Only a coordinating node says which part of a snapshot a node does.
-    request.headers_mut().remove(crate::snapshots::PART);
+    request.headers_mut().remove(crate::snapshot_create::PART);
     let kind = classify(request.method(), request.uri().path());
     // Reads of this node's own state (health, `_cat`, `GET /`) answer at once; anything routed by the cluster state
     // waits until this node holds the current one.
@@ -398,7 +398,7 @@ pub async fn forward(context: &Context, member: &Member, request: Request) -> Re
         return StatusCode::BAD_REQUEST.into_response();
     };
     let mut headers = HeaderMap::new();
-    let part = header::HeaderName::from_static(crate::snapshots::PART);
+    let part = header::HeaderName::from_static(crate::snapshot_create::PART);
     for name in [header::CONTENT_TYPE, header::ACCEPT, part] {
         if let Some(value) = parts.headers.get(&name) {
             headers.insert(name, value.clone());

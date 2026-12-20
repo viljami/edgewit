@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use axum_test::TestServer;
-use edgewit_core::{catalog::Catalog, engine::Engine};
+use edgewit_core::{catalog::Catalog, engine::Engine, snapshot::layout};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -339,4 +339,117 @@ async fn verifying_a_repository_names_the_node() {
         .expect_failure()
         .await
         .assert_status_not_found();
+}
+
+#[tokio::test]
+async fn a_snapshot_without_waiting_is_taken_in_the_background() {
+    let (server, _data, _repo) = node().await;
+    server
+        .put("/_snapshot/backups")
+        .json(&json!({"type": "fs", "settings": {"location": "nightly"}}))
+        .await
+        .assert_status_ok();
+    let accepted: Value = server.put("/_snapshot/backups/later").await.json();
+    assert_eq!(accepted, json!({"accepted": true}));
+
+    let mut listed = Value::Null;
+    for _ in 0..200 {
+        listed = server.get("/_snapshot/backups/later").await.json();
+        if listed["snapshots"][0]["state"] == "SUCCESS" {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    assert_eq!(listed["snapshots"][0]["state"], "SUCCESS", "{listed}");
+    assert_eq!(
+        listed["snapshots"][0]["shards"],
+        json!({"total": 2, "failed": 0, "successful": 2})
+    );
+
+    let taken = server
+        .put("/_snapshot/backups/later")
+        .expect_failure()
+        .await;
+    assert_eq!(taken.status_code(), 400);
+    assert_eq!(
+        taken.json::<Value>()["error"]["type"],
+        "invalid_snapshot_name_exception"
+    );
+}
+
+#[tokio::test]
+async fn a_running_snapshot_is_listed_and_cannot_be_restored_or_cloned() {
+    let (server, _data, repo) = node().await;
+    server
+        .put("/_snapshot/backups")
+        .json(&json!({"type": "fs", "settings": {"location": "nightly"}}))
+        .await
+        .assert_status_ok();
+    // A snapshot whose description is written but whose shards are not yet.
+    let running = layout::Info {
+        snapshot: "running".to_owned(),
+        uuid: "test-uuid".to_owned(),
+        indices: [(
+            "logs".to_owned(),
+            layout::Index {
+                body: json!({}),
+                shards: 2,
+            },
+        )]
+        .into(),
+        include_global_state: true,
+        start_time_in_millis: 1,
+        end_time_in_millis: 1,
+        shards_total: 2,
+        shards_failed: 0,
+        in_progress: true,
+    };
+    layout::write_info(&repo.path().join("nightly"), &running).unwrap();
+
+    let listed: Value = server.get("/_snapshot/backups/running").await.json();
+    let snapshot = &listed["snapshots"][0];
+    assert_eq!(snapshot["state"], "IN_PROGRESS", "{listed}");
+    assert!(snapshot.get("end_time_in_millis").is_none(), "{listed}");
+    for path in ["/_snapshot/_status", "/_snapshot/backups/_status"] {
+        let status: Value = server.get(path).await.json();
+        let snapshot = &status["snapshots"][0];
+        assert_eq!(snapshot["snapshot"], "running", "{path}: {status}");
+        assert_eq!(
+            snapshot["shards_stats"],
+            json!({"initializing": 0, "started": 2, "finalizing": 0, "done": 0, "failed": 0, "total": 2})
+        );
+        assert_eq!(
+            snapshot["indices"]["logs"]["shards"]["1"]["stage"],
+            "STARTED"
+        );
+    }
+
+    let restore = server
+        .post("/_snapshot/backups/running/_restore")
+        .expect_failure()
+        .await;
+    assert_eq!(restore.status_code(), 500);
+    let error = restore.json::<Value>()["error"].clone();
+    assert_eq!(error["type"], "snapshot_restore_exception");
+    assert_eq!(
+        error["reason"],
+        "[backups:running/test-uuid] unsupported snapshot state [IN_PROGRESS]"
+    );
+    let clone = server
+        .put("/_snapshot/backups/running/_clone/copy")
+        .json(&json!({"indices": "*"}))
+        .expect_failure()
+        .await;
+    assert_eq!(clone.status_code(), 404);
+    assert_eq!(
+        clone.json::<Value>()["error"]["type"],
+        "snapshot_missing_exception"
+    );
+
+    server
+        .delete("/_snapshot/backups/running")
+        .await
+        .assert_status_ok();
+    let status: Value = server.get("/_snapshot/_status").await.json();
+    assert_eq!(status, json!({"snapshots": []}));
 }

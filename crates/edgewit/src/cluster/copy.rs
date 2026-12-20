@@ -32,29 +32,57 @@ pub(super) async fn reindex(context: &Arc<Context>, request: Request) -> Respons
     broadcast(context, Request::from_parts(parts, Body::from(body))).await
 }
 
-/// A new snapshot in a shared `fs` repository: every live data node writes its own primaries into it, then this node
-/// writes the description, which counts a shard whose node did not answer as failed.
+/// A new snapshot in a shared `fs` repository (ADR 0066): this node writes its description marked in progress, every
+/// live data node writes its own primaries into it, then this node finishes it, counting a shard whose node did not
+/// answer as failed. Without `wait_for_completion` the answer comes once the snapshot is started.
 pub(super) async fn snapshot(context: &Arc<Context>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let Ok(body) = to_bytes(body, usize::MAX).await else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let part = |name: &'static str| {
+    // The last `wait_for_completion` counts; the node that starts the snapshot refuses a bad value first.
+    let wait = parts
+        .uri
+        .query()
+        .unwrap_or_default()
+        .split('&')
+        .filter_map(|pair| match pair.split_once('=') {
+            Some(("wait_for_completion", value)) => Some(value),
+            None if pair == "wait_for_completion" => Some(""),
+            _ => None,
+        })
+        .next_back()
+        .is_some_and(|value| matches!(value, "" | "true"));
+    let part = move |name: &'static str| {
         let mut request = Request::new(Body::from(body.clone()));
         *request.method_mut() = parts.method.clone();
         *request.uri_mut() = parts.uri.clone();
         *request.headers_mut() = parts.headers.clone();
         request
             .headers_mut()
-            .insert(crate::snapshots::PART, HeaderValue::from_static(name));
+            .insert(crate::snapshot_create::PART, HeaderValue::from_static(name));
         request
     };
+    let started = run_here(context, part("start")).await;
+    if !started.status().is_success() {
+        return started;
+    }
+    if !wait {
+        let context = Arc::clone(context);
+        tokio::spawn(async move { drop(take(&context, &part).await) });
+        return started;
+    }
+    take(context, &part).await
+}
+
+/// The steps of a started snapshot: the primaries on every live data node, then the finish here.
+async fn take(context: &Arc<Context>, part: &impl Fn(&'static str) -> Request) -> Response {
     let state = context.cluster.state();
     let writers = state
         .live_members()
         .filter(|member| member.is_data())
         .cloned();
-    let answers = futures_util::future::join_all(writers.map(|member| {
+    futures_util::future::join_all(writers.map(|member| {
         let request = part("shards");
         async move {
             if member.id == context.cluster.local.id {
@@ -65,11 +93,5 @@ pub(super) async fn snapshot(context: &Arc<Context>, request: Request) -> Respon
         }
     }))
     .await;
-    if let Some(refused) = answers
-        .into_iter()
-        .find(|answer| answer.status().is_client_error())
-    {
-        return refused;
-    }
     run_here(context, part("info")).await
 }

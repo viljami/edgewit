@@ -70,6 +70,12 @@ pub async fn post(
     let (restored, shards) = blocking(move || {
         let (_, location) = engine.repositories().get(&repository)?;
         let info = layout::read_info(&location, &repository, &name)?;
+        if info.in_progress {
+            return Err(IndexError::of(
+                ErrorKind::SnapshotRestoreException,
+                format!("[{repository}:{name}/{}] unsupported snapshot state [IN_PROGRESS]", info.uuid),
+            ));
+        }
         let plan = plan(&info, &body, rename.as_ref(), &repository)?;
         for (_, target) in &plan {
             if engine.catalog().get(target).is_some() {

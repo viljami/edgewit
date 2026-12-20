@@ -77,6 +77,8 @@ async fn a_snapshot_of_every_primary_restores_on_any_node() {
         "{listed}"
     );
 
+    snapshot_in_background(&cluster, coordinator).await;
+
     let (status, refused) = cluster
         .call(
             coordinator,
@@ -113,4 +115,22 @@ async fn a_snapshot_of_every_primary_restores_on_any_node() {
         let count = ok(&cluster, at, Method::GET, "/logs/_count", None).await;
         assert_eq!(count["count"], 10, "node {at}: {count}");
     }
+}
+
+/// Without waiting the answer comes once the snapshot is started; it finishes in the background, and any node sees it.
+async fn snapshot_in_background(cluster: &Cluster, coordinator: usize) {
+    let accepted = ok(
+        cluster,
+        coordinator,
+        Method::PUT,
+        "/_snapshot/backups/later",
+        None,
+    )
+    .await;
+    assert_eq!(accepted, serde_json::json!({"accepted": true}));
+    cluster
+        .wait(3, "/_snapshot/backups/later", |listed| {
+            listed["snapshots"][0]["state"] == "SUCCESS"
+        })
+        .await;
 }

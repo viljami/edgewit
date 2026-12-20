@@ -58,6 +58,7 @@ mod serve;
 pub mod settings;
 pub mod shutdown;
 pub mod snapshot_clone;
+pub mod snapshot_create;
 pub mod snapshot_status;
 pub mod snapshots;
 pub mod sql;
@@ -329,8 +330,8 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
             &[Method::DELETE, Method::GET, Method::POST, Method::PUT],
             routes!(
                 snapshots::get_snapshots,
-                snapshots::create,
-                snapshots::create_post,
+                snapshot_create::create,
+                snapshot_create::create_post,
                 snapshots::delete_snapshot
             ),
         ))

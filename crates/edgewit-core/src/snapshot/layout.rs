@@ -36,6 +36,9 @@ pub struct Info {
     pub end_time_in_millis: u64,
     pub shards_total: u64,
     pub shards_failed: u64,
+    /// Set while the snapshot is being taken in the background (ADR 0066): its shards are still being written.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub in_progress: bool,
 }
 
 /// One index of a snapshot.
@@ -46,10 +49,12 @@ pub struct Index {
 }
 
 impl Info {
-    /// `SUCCESS`, or `PARTIAL` when a shard is missing.
+    /// `IN_PROGRESS` while it is being taken, then `SUCCESS`, or `PARTIAL` when a shard is missing.
     #[must_use]
     pub fn state(&self) -> &'static str {
-        if self.shards_failed == 0 {
+        if self.in_progress {
+            "IN_PROGRESS"
+        } else if self.shards_failed == 0 {
             "SUCCESS"
         } else {
             "PARTIAL"
@@ -288,6 +293,18 @@ pub fn delete(location: &Path, repository: &str, snapshot: &str) -> Result<(), I
     std::fs::remove_dir_all(dir)?;
     blobs::collect_garbage(location, blobs::GRACE)?;
     Ok(())
+}
+
+/// Removes what a snapshot deleted while it was being taken left behind: shards written after its description went.
+///
+/// # Errors
+///
+/// The files cannot be removed.
+pub fn discard(location: &Path, snapshot: &str) -> io::Result<()> {
+    match snapshot_dir(location, snapshot).filter(|dir| !dir.join(INFO).exists()) {
+        Some(dir) if dir.is_dir() => std::fs::remove_dir_all(dir),
+        _ => Ok(()),
+    }
 }
 
 /// `snapshot_missing_exception` for `repository:snapshot`.
