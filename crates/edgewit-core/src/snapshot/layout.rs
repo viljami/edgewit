@@ -32,6 +32,9 @@ pub struct Info {
     /// Each index's create body (`settings`, `mappings`, `aliases`) and shard count.
     pub indices: BTreeMap<String, Index>,
     pub include_global_state: bool,
+    /// The user's `metadata` object, as the snapshot request gave it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metadata: Option<serde_json::Map<String, Value>>,
     pub start_time_in_millis: u64,
     pub end_time_in_millis: u64,
     pub shards_total: u64,

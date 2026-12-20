@@ -56,6 +56,7 @@ pub fn prepare(engine: &Engine, data_dir: &Path) -> io::Result<bool> {
             })
             .collect(),
         include_global_state: false,
+        metadata: None,
         start_time_in_millis: 0,
         end_time_in_millis: 0,
         shards_total: 0,

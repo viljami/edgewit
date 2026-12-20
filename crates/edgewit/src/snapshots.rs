@@ -323,6 +323,9 @@ pub(crate) fn describe(info: &layout::Info) -> Value {
             "successful": info.shards_total - info.shards_failed,
         },
     });
+    if let (Some(metadata), Some(fields)) = (&info.metadata, described.as_object_mut()) {
+        fields.insert("metadata".to_owned(), Value::Object(metadata.clone()));
+    }
     // A running snapshot has no end yet, and no shard counted, as OpenSearch shows it.
     if info.in_progress
         && let Some(fields) = described.as_object_mut()

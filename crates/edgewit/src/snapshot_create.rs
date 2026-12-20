@@ -153,7 +153,10 @@ fn start(
         ));
     }
     let indices = selected(engine, body)?;
-    let include_global_state = body["include_global_state"].as_bool().unwrap_or(true);
+    let include_global_state = flag(body, "include_global_state", true)?;
+    // Edgewit takes every shard of a snapshot, so a partial snapshot is a whole one; the flag is only checked.
+    flag(body, "partial", false)?;
+    let metadata = user_metadata(body)?;
     if include_global_state {
         crate::global_state::save(&node.data_dir, location, name)?;
     }
@@ -172,6 +175,7 @@ fn start(
             })
             .collect(),
         include_global_state,
+        metadata,
         start_time_in_millis: started,
         end_time_in_millis: started,
         shards_total: indices
@@ -254,7 +258,7 @@ fn selected(engine: &Engine, body: &Value) -> Result<Vec<IndexMeta>, IndexError>
             .join(","),
         _ => "_all".to_owned(),
     };
-    let ignore_unavailable = body["ignore_unavailable"].as_bool().unwrap_or(false);
+    let ignore_unavailable = flag(body, "ignore_unavailable", false)?;
     let catalog = engine.catalog();
     let mut names = Vec::new();
     for part in expr.split(',') {
@@ -267,4 +271,48 @@ fn selected(engine: &Engine, body: &Value) -> Result<Vec<IndexMeta>, IndexError>
     names.sort();
     names.dedup();
     Ok(names.iter().filter_map(|name| catalog.get(name)).collect())
+}
+
+/// The boolean `name` of a snapshot request body, `true` or `false` either as a boolean or as a string, as OpenSearch
+/// reads it; `default` when it is missing or `null`.
+///
+/// # Errors
+///
+/// An `illegal_argument_exception` for any other value.
+pub(crate) fn flag(body: &Value, name: &str, default: bool) -> Result<bool, IndexError> {
+    match &body[name] {
+        Value::Null => Ok(default),
+        Value::Bool(value) => Ok(*value),
+        Value::String(text) if text == "true" => Ok(true),
+        Value::String(text) if text == "false" => Ok(false),
+        _ => Err(IndexError::of(
+            ErrorKind::IllegalArgumentException,
+            format!("Could not convert [{name}] to boolean"),
+        )),
+    }
+}
+
+/// The user `metadata` of a snapshot request: an object of at most 1024 bytes as JSON.
+///
+/// # Errors
+///
+/// An `illegal_argument_exception` for a value that is no object, an `action_request_validation_exception` for one
+/// that is too large.
+fn user_metadata(body: &Value) -> Result<Option<serde_json::Map<String, Value>>, IndexError> {
+    match &body["metadata"] {
+        Value::Null => Ok(None),
+        Value::Object(metadata) => {
+            let size = Value::Object(metadata.clone()).to_string().len();
+            if size > 1024 {
+                return Err(IndexError::validation(&format!(
+                    "metadata must be smaller than 1024 bytes, but was [{size}]"
+                )));
+            }
+            Ok(Some(metadata.clone()))
+        }
+        _ => Err(IndexError::of(
+            ErrorKind::IllegalArgumentException,
+            "malformed metadata, should be an object".to_owned(),
+        )),
+    }
 }
