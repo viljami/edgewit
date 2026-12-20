@@ -51,6 +51,15 @@ pub struct IndexShards {
     pub name: String,
     pub shards: u32,
     pub replicas: u32,
+    /// `index.unassigned.node_left.delayed_timeout` in milliseconds: how long a replica stays allocated to a node
+    /// that left before it is copied to another node (ADR 0051).
+    #[serde(default = "default_delayed_ms")]
+    pub delayed_ms: u64,
+}
+
+/// OpenSearch's default `delayed_timeout`, one minute.
+const fn default_delayed_ms() -> u64 {
+    60_000
 }
 
 /// The metadata the cluster manager publishes: the files that hold it on every node, by file name, and the indices
@@ -68,8 +77,15 @@ pub enum Command {
     Bootstrap { cluster_uuid: String },
     /// A node joins, or joins again with new addresses or roles. It is live from now on.
     Join(Member),
-    /// The nodes the manager hears from, by node id.
+    /// The nodes the manager hears from, by node id. Proposed by managers before ADR 0051; kept so their log entries
+    /// still apply, as [`Command::LiveAt`] at the state's clock.
     Live(BTreeSet<String>),
+    /// The nodes the manager hears from, by node id, and the manager's clock in milliseconds since the Unix epoch
+    /// (ADR 0051): a node that drops out left at `at`.
+    LiveAt { live: BTreeSet<String>, at: u64 },
+    /// The manager's clock in milliseconds since the Unix epoch: a node that left earlier may have been away too long
+    /// for its replicas to wait for it (ADR 0051).
+    Tick(u64),
     /// New metadata.
     Metadata(Metadata),
     /// A replica on `node` holds every write of the shard's primary in `term`: it may take over.
@@ -97,7 +113,8 @@ impl std::fmt::Display for Command {
         match self {
             Self::Bootstrap { cluster_uuid } => write!(f, "bootstrap {cluster_uuid}"),
             Self::Join(member) => write!(f, "join {} ({})", member.name, member.id),
-            Self::Live(live) => write!(f, "live {}", live.len()),
+            Self::Live(live) | Self::LiveAt { live, .. } => write!(f, "live {}", live.len()),
+            Self::Tick(at) => write!(f, "tick {at}"),
             Self::Metadata(metadata) => write!(f, "metadata, {} indices", metadata.indices.len()),
             Self::InSync(copy) => write!(
                 f,
@@ -161,6 +178,13 @@ pub struct ClusterState {
     /// The members kept out of the voting configuration, by node id.
     #[serde(default)]
     pub voting_exclusions: BTreeSet<String>,
+    /// The manager's clock at the last [`Command::LiveAt`] or [`Command::Tick`], in milliseconds since the Unix
+    /// epoch; it never goes back.
+    #[serde(default)]
+    pub clock: u64,
+    /// The members that are not live, by node id, and the clock when each left (ADR 0051).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub left: BTreeMap<String, u64>,
 }
 
 impl ClusterState {
@@ -175,14 +199,11 @@ impl ClusterState {
             Command::Join(member) => {
                 self.members.insert(member.id.clone(), member.clone());
                 self.live.insert(member.id.clone());
+                self.left.remove(&member.id);
             }
-            Command::Live(live) => {
-                self.live = live
-                    .iter()
-                    .filter(|id| self.members.contains_key(*id))
-                    .cloned()
-                    .collect();
-            }
+            Command::Live(live) => self.set_live(live, self.clock),
+            Command::LiveAt { live, at } => self.set_live(live, *at),
+            Command::Tick(at) => self.clock = self.clock.max(*at),
             Command::Metadata(metadata) => self.metadata = metadata.clone(),
             Command::InSync(copy) => {
                 if let Some(copies) = self.copies_mut(copy)
@@ -199,12 +220,60 @@ impl ClusterState {
             Command::Remove(node) => {
                 self.members.remove(node);
                 self.live.remove(node);
+                self.left.remove(node);
                 self.voting_exclusions.remove(node);
             }
             Command::Exclude(nodes) => self.voting_exclusions.clone_from(nodes),
         }
         self.version = version;
         allocation::allocate(self);
+    }
+
+    /// Makes `live` the live members at clock `at`: a member that drops out left then, one that is back has not left.
+    fn set_live(&mut self, live: &BTreeSet<String>, at: u64) {
+        self.clock = self.clock.max(at);
+        let live: BTreeSet<String> = live
+            .iter()
+            .filter(|id| self.members.contains_key(*id))
+            .cloned()
+            .collect();
+        for gone in self.live.difference(&live) {
+            self.left.insert(gone.clone(), self.clock);
+        }
+        self.left.retain(|id, _| !live.contains(id));
+        self.live = live;
+    }
+
+    /// Whether a copy of index `uuid` on member `node`, which is not live, is still waited for: it left less than the
+    /// index's `delayed_timeout` ago (ADR 0051).
+    #[must_use]
+    pub fn waits_for(&self, uuid: &str, node: &str) -> bool {
+        let delay = self
+            .metadata
+            .indices
+            .get(uuid)
+            .map_or_else(default_delayed_ms, |index| index.delayed_ms);
+        self.members.contains_key(node)
+            && self
+                .left
+                .get(node)
+                .is_some_and(|at| self.clock < at.saturating_add(delay))
+    }
+
+    /// The earliest clock at which a copy now waited for stops being waited for; the manager proposes a
+    /// [`Command::Tick`] then.
+    #[must_use]
+    pub fn next_expiry(&self) -> Option<u64> {
+        self.allocation
+            .iter()
+            .flat_map(|(uuid, shards)| shards.iter().map(move |copies| (uuid, copies)))
+            .flat_map(|(uuid, copies)| copies.replicas.iter().map(move |node| (uuid, node)))
+            .filter(|(uuid, node)| self.waits_for(uuid, node))
+            .filter_map(|(uuid, node)| {
+                let delay = self.metadata.indices.get(uuid)?.delayed_ms;
+                Some(self.left.get(node)?.saturating_add(delay))
+            })
+            .min()
     }
 
     /// The copies `copy` names, when its term is the shard's.
@@ -237,7 +306,8 @@ impl ClusterState {
         }
     }
 
-    /// The replicas of shard `shard` of index `uuid` that are allocated, each started or initializing.
+    /// The replicas of shard `shard` of index `uuid` that are allocated: started or initializing, or unassigned while
+    /// their node is away and waited for (ADR 0051).
     #[must_use]
     pub fn replicas(&self, uuid: &str, shard: u32) -> Vec<ShardState<'_>> {
         let Some(copies) = self.copies(uuid, shard) else {
@@ -248,7 +318,9 @@ impl ClusterState {
             .iter()
             .filter_map(|node| self.members.get(node))
             .map(|member| {
-                if copies.in_sync.contains(&member.id) {
+                if !self.live.contains(&member.id) {
+                    ShardState::Unassigned
+                } else if copies.in_sync.contains(&member.id) {
                     ShardState::Started(member)
                 } else {
                     ShardState::Initializing(member)

@@ -83,8 +83,12 @@ impl Replicator for Replicas {
             records: records.to_vec(),
             next_seq_no: None,
         };
+        // A replica whose node is away is waited for (ADR 0051), not written to: it is caught up when it returns.
         let sends = copies.replicas.iter().filter_map(|node| {
-            let member = state.members.get(node)?.clone();
+            let member = state
+                .live_members()
+                .find(|member| member.id == *node)?
+                .clone();
             let message = &message;
             Some(async move {
                 let sent = cluster
@@ -308,7 +312,7 @@ pub async fn run(cluster: Arc<Cluster>, engine: Arc<Engine>) {
             for node in copies
                 .replicas
                 .iter()
-                .filter(|node| !copies.in_sync.contains(*node))
+                .filter(|node| !copies.in_sync.contains(*node) && state.live.contains(*node))
             {
                 let key = (uuid.clone(), shard, node.clone());
                 if !lock(&running).insert(key.clone()) {

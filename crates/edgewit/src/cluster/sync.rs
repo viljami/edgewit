@@ -55,6 +55,8 @@ pub fn collect(engine: &Engine, data_dir: &Path) -> io::Result<Metadata> {
                     name: meta.name,
                     shards: meta.settings.number_of_shards,
                     replicas: meta.settings.number_of_replicas,
+                    delayed_ms: u64::try_from(meta.settings.delayed_timeout().as_millis())
+                        .unwrap_or(u64::MAX),
                 },
             )
         })

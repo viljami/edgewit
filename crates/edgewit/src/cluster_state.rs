@@ -42,6 +42,8 @@ struct Copy {
     /// The id of the node holding it; none while unassigned.
     node: Option<String>,
     initializing: bool,
+    /// Unassigned while the node that left with it is waited for (ADR 0051).
+    delayed: bool,
 }
 
 impl Copy {
@@ -66,8 +68,8 @@ impl Copy {
         }
         out["recovery_source"] = json!({ "type": "PEER" });
         out["unassigned_info"] = json!({
-            "reason": "INDEX_CREATED",
-            "delayed": false,
+            "reason": if self.delayed { "NODE_LEFT" } else { "INDEX_CREATED" },
+            "delayed": self.delayed,
             "allocation_status": "no_attempt",
         });
         out
@@ -90,24 +92,27 @@ fn local_copies(meta: &IndexMeta, node: &str) -> Vec<Copy> {
 fn cluster_copies(meta: &IndexMeta, state: &ClusterState) -> Vec<Copy> {
     let mut copies = Vec::new();
     for shard in 0..meta.settings.number_of_shards {
-        let mut add = |primary: bool, placed: ShardState<'_>| {
+        let mut add = |primary: bool, placed: ShardState<'_>, allocated: bool| {
             let (node, initializing) = match placed {
                 ShardState::Started(member) => (Some(member.id.clone()), false),
                 ShardState::Initializing(member) => (Some(member.id.clone()), true),
                 ShardState::Unassigned => (None, false),
             };
-            copies.push(copy(meta, shard, primary, node, initializing));
+            let mut placed_copy = copy(meta, shard, primary, node, initializing);
+            // An allocated replica is unassigned only while its node is away and waited for (ADR 0051).
+            placed_copy.delayed = allocated && !primary && matches!(placed, ShardState::Unassigned);
+            copies.push(placed_copy);
         };
-        add(true, state.shard(&meta.uuid, shard));
+        add(true, state.shard(&meta.uuid, shard), true);
         let replicas = state.replicas(&meta.uuid, shard);
         let missing = usize::try_from(meta.settings.number_of_replicas)
             .unwrap_or(0)
             .saturating_sub(replicas.len());
         for replica in replicas {
-            add(false, replica);
+            add(false, replica, true);
         }
         for _ in 0..missing {
-            add(false, ShardState::Unassigned);
+            add(false, ShardState::Unassigned, false);
         }
     }
     copies
@@ -127,6 +132,7 @@ fn copy(
         primary,
         node,
         initializing,
+        delayed: false,
     }
 }
 

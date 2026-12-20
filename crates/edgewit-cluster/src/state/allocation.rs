@@ -3,7 +3,10 @@
 //!
 //! - A primary stays on its node. When that node is gone (not live, or removed), the in-sync replica on the live node
 //!   with the lowest id takes over and the primary term grows by one; without one the shard waits for its node (red).
-//! - A replica on a node that is gone is dropped; its node gets a new copy when it is back.
+//! - A replica on a node that left stays allocated to it, unassigned, while the index's `delayed_timeout` runs
+//!   (ADR 0051); a primary there hands over to an in-sync replica and waits as a replica too. When the node is back
+//!   in time its copy is caught up; once the timeout passes, or when the node is removed, the copy is dropped and
+//!   allocated to another node.
 //! - Each missing copy goes to the live data node holding the fewest copies (the lowest id among equals) that holds no
 //!   copy of that shard yet, as OpenSearch's balanced allocator spreads a new index. A new replica is not in sync
 //!   until its primary has copied every document to it.
@@ -24,6 +27,7 @@ pub fn allocate(state: &mut ClusterState) {
         .allocation
         .retain(|uuid, _| indices.contains_key(uuid));
     let live = |node: &String| state.live.contains(node) && state.members.contains_key(node);
+    let (left, clock, members) = (&state.left, state.clock, &state.members);
     let mut load: BTreeMap<String, usize> = state
         .members
         .values()
@@ -31,6 +35,12 @@ pub fn allocate(state: &mut ClusterState) {
         .map(|member| (member.id.clone(), 0))
         .collect();
     for (uuid, index) in indices {
+        let waits = |node: &String| {
+            members.contains_key(node)
+                && left
+                    .get(node)
+                    .is_some_and(|at| clock < at.saturating_add(index.delayed_ms))
+        };
         let shards = state.allocation.entry(uuid.clone()).or_default();
         shards.resize(
             usize::try_from(index.shards).unwrap_or(usize::MAX),
@@ -40,9 +50,8 @@ pub fn allocate(state: &mut ClusterState) {
             fail_over(
                 copies,
                 &live,
-                state
-                    .members
-                    .contains_key(copies.primary.as_deref().unwrap_or("")),
+                &waits,
+                members.contains_key(copies.primary.as_deref().unwrap_or("")),
             );
             settle(copies);
         }
@@ -192,17 +201,28 @@ fn rebalance(state: &mut ClusterState, load: &BTreeMap<String, usize>) {
     }
 }
 
-/// Promotes an in-sync replica when the primary's node is gone, and drops the replicas whose node is gone.
-fn fail_over(copies: &mut Copies, live: &impl Fn(&String) -> bool, primary_member: bool) {
+/// Promotes an in-sync replica when the primary's node is gone, and drops the replicas whose node is gone and no
+/// longer `waits` for. A copy on a node that is not live is never in sync: it misses the writes made while away.
+fn fail_over(
+    copies: &mut Copies,
+    live: &impl Fn(&String) -> bool,
+    waits: &impl Fn(&String) -> bool,
+    primary_member: bool,
+) {
     let primary_gone = copies.primary.as_ref().is_some_and(|node| !live(node));
-    copies.replicas.retain(|node| live(node));
+    copies.replicas.retain(|node| live(node) || waits(node));
     let replicas = &copies.replicas;
-    copies.in_sync.retain(|node| replicas.contains(node));
+    copies
+        .in_sync
+        .retain(|node| replicas.contains(node) && live(node));
     if primary_gone && let Some(next) = copies.in_sync.iter().next().cloned() {
         copies.replicas.retain(|node| *node != next);
         copies.in_sync.remove(&next);
-        copies.primary = Some(next);
+        let old = copies.primary.replace(next);
         copies.term += 1;
+        if let Some(old) = old.filter(|old| waits(old)) {
+            copies.replicas.push(old);
+        }
     } else if copies.primary.is_some() && !primary_member {
         // A removed node's primary without a replica to take over: the shard starts again empty elsewhere.
         copies.primary = None;
