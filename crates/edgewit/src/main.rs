@@ -95,7 +95,7 @@ async fn serve() -> ExitCode {
             }
         }
     } else {
-        edgewit::app_with(Arc::clone(&engine), node)
+        single_node_api(&engine, node)
     };
     let app = match protect(api, &config, &engine) {
         Ok(app) => app,
@@ -155,6 +155,13 @@ fn spawn_background(engine: &Arc<Engine>, config: &edgewit::config::Config, clus
         Arc::clone(engine),
         Duration::from_secs(config.retention.check_interval_secs),
     ));
+}
+
+/// The API of a single node, which also runs its snapshot management policies (ADR 0072).
+fn single_node_api(engine: &Arc<Engine>, node: Arc<edgewit::node::Node>) -> axum::Router {
+    let api = edgewit::app_with(Arc::clone(engine), node);
+    tokio::spawn(edgewit::sm_jobs::scheduler(Arc::clone(engine), api.clone()));
+    api
 }
 
 /// Joins the cluster (ADR 0022) and returns the API that coordinates over it.

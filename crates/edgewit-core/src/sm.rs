@@ -8,6 +8,7 @@ use serde_json::{Map, Value, json};
 use crate::{error::IndexError, ingest::java_time::Pattern, ism::SCHEMA_VERSION, units};
 
 pub mod cron;
+pub mod run;
 pub mod schedule;
 pub mod store;
 
@@ -347,6 +348,21 @@ pub fn snapshot_name(policy: &Policy, now: i64, random: &str) -> String {
         .map_or(0, |at| i64::from(zone.to_offset(at).seconds()) * 1000);
     let date = Pattern::new(format).map_or_else(String::new, |pattern| pattern.format(now, offset));
     format!("{}-{}-{random}", policy.name, date.to_lowercase())
+}
+
+/// Eight random lowercase letters and digits: the end of a snapshot name.
+///
+/// # Errors
+///
+/// When the system has no randomness.
+pub fn random_suffix() -> std::io::Result<String> {
+    const CHARS: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789";
+    let mut bytes = [0_u8; 8];
+    getrandom::fill(&mut bytes).map_err(std::io::Error::other)?;
+    Ok(bytes
+        .iter()
+        .map(|byte| char::from(CHARS[usize::from(*byte) % CHARS.len()]))
+        .collect())
 }
 
 #[cfg(test)]

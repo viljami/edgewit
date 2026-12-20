@@ -24,8 +24,12 @@ ISM and rollups as the same plugin's other parts, kept in files and run by the c
   trigger time. OpenSearch writes it on the first job run instead.
 - Snapshots get the user `metadata` the plugin tags them with, and accept their flags as strings, as the plugin
   sends them (3.31.0).
-- The policies run in a later step: the manager will drive each workflow's state machine through the node's own
-  snapshot API, so a policy works the same in a single node and a cluster.
+- **Policies run through the node's own snapshot API** (3.33.0): every 10 seconds, on a single node or on the cluster
+  manager, each workflow takes one step of its state machine (`sm::run::step`, pure but for the snapshot calls). A
+  creation starts its snapshot without waiting and follows it to its end on later steps; a deletion lists the
+  repository and deletes the policy's finished snapshots its condition no longer keeps. A failed start is retried a
+  minute later, three times, as the plugin's one-minute job does. The manager publishes `sm.json` after a step changed
+  it; a step's metadata is kept only if the policy was not changed meanwhile.
 
 ## Consequences
 
