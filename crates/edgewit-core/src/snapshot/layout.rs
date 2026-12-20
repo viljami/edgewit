@@ -1,17 +1,20 @@
-//! A snapshot on disk: `<location>/<snapshot>/snapshot.json` describes it, and each shard's documents are one JSON
-//! line each in `<location>/<snapshot>/indices/<index>/<shard>.json`. Plain files, so a snapshot can be copied,
-//! inspected and restored by any node that sees the directory.
+//! A snapshot on disk: `<location>/<snapshot>/snapshot.json` describes it, and
+//! `<location>/<snapshot>/indices/<index>/<shard>.blobs.json` lists the chunks holding each shard's documents, one JSON
+//! line each, shared with the repository's other snapshots ([`super::blobs`], ADR 0064). Snapshots taken before
+//! 3.24.0 hold each shard's documents in `<shard>.json` instead, and are read as they are. Plain files, so a snapshot
+//! can be copied, inspected and restored by any node that sees the directory.
 
 use std::{
     collections::BTreeMap,
     fs::File,
-    io::{self, BufRead, BufReader, BufWriter, Write},
+    io::{self, BufRead, BufReader},
     path::{Path, PathBuf},
 };
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::blobs;
 use crate::{
     error::{ErrorKind, IndexError},
     name::is_plain_dir,
@@ -59,10 +62,21 @@ fn snapshot_dir(location: &Path, snapshot: &str) -> Option<PathBuf> {
     is_plain_dir(snapshot).then(|| location.join(snapshot))
 }
 
-fn shard_file(location: &Path, snapshot: &str, index: &str, number: u32) -> io::Result<PathBuf> {
+/// A shard's file with `extension`: `json` for the documents of an older snapshot, [`blobs::LIST`] for its chunks.
+fn shard_file(
+    location: &Path,
+    snapshot: &str,
+    index: &str,
+    number: u32,
+    extension: &str,
+) -> io::Result<PathBuf> {
     snapshot_dir(location, snapshot)
         .filter(|_| is_plain_dir(index))
-        .map(|dir| dir.join(INDICES).join(index).join(format!("{number}.json")))
+        .map(|dir| {
+            dir.join(INDICES)
+                .join(index)
+                .join(format!("{number}.{extension}"))
+        })
         .ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -71,11 +85,11 @@ fn shard_file(location: &Path, snapshot: &str, index: &str, number: u32) -> io::
         })
 }
 
-/// Writes one shard's documents.
+/// Writes one shard's documents: the chunks the repository does not hold yet, then the shard's list of them.
 ///
 /// # Errors
 ///
-/// The file cannot be written.
+/// A file cannot be written.
 pub fn write_shard(
     location: &Path,
     snapshot: &str,
@@ -83,40 +97,45 @@ pub fn write_shard(
     number: u32,
     records: &[Record],
 ) -> io::Result<()> {
-    let path = shard_file(location, snapshot, index, number)?;
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let tmp = path.with_extension("tmp");
-    let mut out = BufWriter::new(File::create(&tmp)?);
-    for record in records {
-        serde_json::to_writer(&mut out, record)?;
-        out.write_all(b"\n")?;
-    }
-    out.into_inner()
-        .map_err(io::IntoInnerError::into_error)?
-        .sync_all()?;
-    std::fs::rename(tmp, path)
+    let path = shard_file(location, snapshot, index, number, blobs::LIST)?;
+    let ids = blobs::write(location, records)?;
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "no shard file"));
+    };
+    std::fs::create_dir_all(dir)?;
+    let bytes = serde_json::to_vec(&ids).map_err(io::Error::other)?;
+    crate::atomic_file::write(dir, &name.to_string_lossy(), &bytes)
 }
 
 /// Whether a shard's documents were written.
 #[must_use]
 pub fn has_shard(location: &Path, snapshot: &str, index: &str, number: u32) -> bool {
-    shard_file(location, snapshot, index, number).is_ok_and(|path| path.is_file())
+    [blobs::LIST, "json"].iter().any(|extension| {
+        shard_file(location, snapshot, index, number, extension).is_ok_and(|path| path.is_file())
+    })
 }
 
 /// One shard's documents.
 ///
 /// # Errors
 ///
-/// The file cannot be read or holds a line that is not a record.
+/// A file cannot be read or holds a line that is not a record.
 pub fn read_shard(
     location: &Path,
     snapshot: &str,
     index: &str,
     number: u32,
 ) -> io::Result<Vec<Record>> {
-    let file = File::open(shard_file(location, snapshot, index, number)?)?;
+    let list = shard_file(location, snapshot, index, number, blobs::LIST)?;
+    match std::fs::read(&list) {
+        Ok(bytes) => {
+            let ids: Vec<String> = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
+            return blobs::read(location, &ids);
+        }
+        Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+        Err(err) => return Err(err),
+    }
+    let file = File::open(shard_file(location, snapshot, index, number, "json")?)?;
     BufReader::new(file)
         .lines()
         .map(|line| serde_json::from_str(&line?).map_err(io::Error::other))
@@ -184,7 +203,7 @@ pub fn list(location: &Path, repository: &str) -> Result<Vec<Info>, IndexError> 
     Ok(infos)
 }
 
-/// Removes `snapshot` and its documents.
+/// Removes `snapshot`, then the chunks no other snapshot lists.
 ///
 /// # Errors
 ///
@@ -195,6 +214,7 @@ pub fn delete(location: &Path, repository: &str, snapshot: &str) -> Result<(), I
         return Err(missing(repository, snapshot));
     };
     std::fs::remove_dir_all(dir)?;
+    blobs::collect_garbage(location, blobs::GRACE)?;
     Ok(())
 }
 

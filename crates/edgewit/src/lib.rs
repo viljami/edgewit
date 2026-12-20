@@ -43,6 +43,7 @@ pub mod recovery;
 pub mod refresh;
 pub mod reindex;
 pub mod render;
+pub mod repository_cleanup;
 pub mod reroute;
 pub mod resolve;
 pub mod restore;
@@ -331,6 +332,10 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
             ),
         ))
         .routes(documented(&[Method::POST], routes!(restore::post)))
+        .routes(documented(
+            &[Method::POST],
+            routes!(repository_cleanup::cleanup),
+        ))
 }
 
 /// The cluster and node APIs (ADR 0019), the `_cat` APIs, and multi-get.
