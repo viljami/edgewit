@@ -161,6 +161,15 @@ async fn replicas_wait_for_a_node_that_left_and_it_gets_them_back() {
         .filter(|copy| copy.ends_with(&lost_name))
         .count();
     assert!(held > 0, "{before:?}");
+    let shards = cluster
+        .get(coordinator, "/_cat/shards/logs?format=json")
+        .await;
+    let held_replicas = shards
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| row["prirep"] == "r" && row["node"] == lost_name.as_str())
+        .count();
 
     cluster.stop(lost).await;
     let health = cluster
@@ -177,28 +186,10 @@ async fn replicas_wait_for_a_node_that_left_and_it_gets_them_back() {
         6 - held,
         "no copy moved to another node: {away:?}"
     );
-    let state = cluster
-        .get(coordinator, "/_cluster/state/routing_table/logs")
-        .await;
-    let delayed = state["routing_table"]["indices"]["logs"]["shards"]
-        .as_object()
-        .unwrap()
-        .values()
-        .flat_map(|copies| copies.as_array().unwrap())
-        .filter(|copy| copy["unassigned_info"]["delayed"] == true)
-        .filter(|copy| copy["unassigned_info"]["reason"] == "NODE_LEFT")
-        .count();
-    assert_eq!(delayed, held, "{state}");
-    let (status, written) = cluster
-        .call(
-            coordinator,
-            Method::PUT,
-            "/logs/_doc/20?refresh=true",
-            Some(&json!({"n": 20, "tag": "away"}).to_string()),
-        )
-        .await;
-    assert_eq!(status, StatusCode::CREATED, "{written}");
+    assert_eq!(delayed_in_state(&cluster, coordinator).await, held);
+    write_while_away(&cluster, coordinator).await;
 
+    let caught_up_before = catch_ups(&cluster);
     cluster.restart(lost);
     cluster.wait_for_nodes(coordinator, 4).await;
     cluster
@@ -215,5 +206,73 @@ async fn replicas_wait_for_a_node_that_left_and_it_gets_them_back() {
         held,
         "{after:?}"
     );
-    assert_eq!(cluster.get(coordinator, "/logs/_count").await["count"], 11);
+    // The returning copies were caught up with the write, the delete and the update they missed.
+    assert_eq!(cluster.get(coordinator, "/logs/_count").await["count"], 10);
+    let on_replicas = cluster
+        .wait(
+            coordinator,
+            "/logs/_search?preference=_replica&q=tag:changed%20OR%20tag:away&size=0",
+            |found| found["hits"]["total"]["value"] == 2,
+        )
+        .await;
+    assert_eq!(on_replicas["_shards"]["failed"], 0, "{on_replicas}");
+    assert_eq!(
+        cluster
+            .get(coordinator, "/logs/_count?preference=_replica")
+            .await["count"],
+        10
+    );
+    // Until `_recovery` reports how a copy was recovered, the primaries' logs tell a catch-up from a whole copy. The
+    // replicas the node held are caught up; a primary it held handed over, so its copy is of an older term and is
+    // copied whole.
+    assert_eq!(catch_ups(&cluster) - caught_up_before, held_replicas);
+}
+
+/// The copies of `logs` the cluster state shows unassigned and delayed because their node left.
+async fn delayed_in_state(cluster: &Cluster, at: usize) -> usize {
+    let state = cluster.get(at, "/_cluster/state/routing_table/logs").await;
+    state["routing_table"]["indices"]["logs"]["shards"]
+        .as_object()
+        .unwrap()
+        .values()
+        .flat_map(|copies| copies.as_array().unwrap())
+        .filter(|copy| copy["unassigned_info"]["delayed"] == true)
+        .filter(|copy| copy["unassigned_info"]["reason"] == "NODE_LEFT")
+        .count()
+}
+
+/// Adds document 20, deletes document 1 and changes document 2 of `logs` through node `at`.
+async fn write_while_away(cluster: &Cluster, at: usize) {
+    let (status, written) = cluster
+        .call(
+            at,
+            Method::PUT,
+            "/logs/_doc/20?refresh=true",
+            Some(&json!({"n": 20, "tag": "away"}).to_string()),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{written}");
+    let (status, deleted) = cluster
+        .call(at, Method::DELETE, "/logs/_doc/1?refresh=true", None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{deleted}");
+    let (status, updated) = cluster
+        .call(
+            at,
+            Method::PUT,
+            "/logs/_doc/2?refresh=true",
+            Some(&json!({"n": 2, "tag": "changed"}).to_string()),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{updated}");
+}
+
+/// How many times a primary caught a replica up, by the nodes' logs.
+fn catch_ups(cluster: &Cluster) -> usize {
+    cluster
+        .nodes
+        .iter()
+        .filter_map(|node| std::fs::read_to_string(node.data_dir.with_extension("log")).ok())
+        .map(|log| log.matches("caught up [").count())
+        .sum()
 }

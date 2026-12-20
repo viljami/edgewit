@@ -246,7 +246,7 @@ pub async fn replicate(
     }
     let engine = Arc::clone(&context.engine);
     let applied = tokio::task::spawn_blocking(move || {
-        engine.apply_replicated(&message.uuid, message.shard, &message.records)
+        engine.apply_replicated(&message.uuid, message.shard, &message.records, message.term)
     })
     .await;
     match applied {

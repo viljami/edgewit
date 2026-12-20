@@ -300,8 +300,9 @@ async fn lead(cluster: &Cluster, settled: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether every member runs a version that applies [`Command::LiveAt`] and [`Command::Tick`] (3.12.0, ADR 0051):
-/// an older node could not read them, so the manager keeps proposing [`Command::Live`] until all are upgraded.
+/// Whether every member runs a version that applies [`Command::LiveAt`] and [`Command::Tick`] (ADR 0051): 3.13.0,
+/// since 3.12.0 also names an earlier build without them. An older node could not read them, so the manager keeps
+/// proposing [`Command::Live`] until all are upgraded.
 fn clocked(state: &edgewit_cluster::ClusterState) -> bool {
     state.members.values().all(|member| {
         let mut parts = member
@@ -309,7 +310,7 @@ fn clocked(state: &edgewit_cluster::ClusterState) -> bool {
             .split('.')
             .map(|part| part.parse::<u64>().unwrap_or(0));
         let (major, minor) = (parts.next().unwrap_or(0), parts.next().unwrap_or(0));
-        (major, minor) >= (3, 12)
+        (major, minor) >= (3, 13)
     })
 }
 
