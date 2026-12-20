@@ -242,7 +242,9 @@ pub fn of_command(command: &Command) -> (Priority, String) {
             Priority::High,
             "assign delayed unassigned shards".to_owned(),
         ),
-        Command::Metadata(_) => (Priority::Urgent, "update-metadata".to_owned()),
+        Command::Metadata(_) | Command::MetadataDiff(_) => {
+            (Priority::Urgent, "update-metadata".to_owned())
+        }
         Command::InSync(copy) => (
             Priority::Urgent,
             format!("shard-started [{}][{}]", copy.uuid, copy.shard),
