@@ -59,6 +59,7 @@ pub fn prepare(engine: &Engine, data_dir: &Path) -> io::Result<bool> {
         end_time_in_millis: 0,
         shards_total: 0,
         shards_failed: 0,
+        in_progress: false,
     };
     layout::write_info(&dir, &info)?;
     let names: Vec<&String> = info.indices.keys().collect();

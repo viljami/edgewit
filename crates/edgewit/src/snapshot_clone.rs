@@ -67,6 +67,10 @@ pub async fn clone(
         let (_, location) = engine.repositories().get(&repository)?;
         crate::snapshots::validate_name(&repository, &target)?;
         let info = layout::read_info(&location, &repository, &source)?;
+        // A running snapshot is not in the repository yet, so OpenSearch does not find it.
+        if info.in_progress {
+            return Err(layout::missing(&repository, &source));
+        }
         if layout::exists(&location, &target) {
             return Err(IndexError::of(
                 ErrorKind::InvalidSnapshotNameException,
