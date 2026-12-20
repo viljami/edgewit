@@ -24,6 +24,7 @@ fn cluster(ids: &[&str], shards: u32, replicas: u32) -> ClusterState {
         name: "logs".to_owned(),
         shards,
         replicas,
+        delayed_ms: 0,
     };
     state.apply(
         &Command::Metadata(Metadata {
@@ -162,6 +163,7 @@ fn fewer_replicas_drop_the_newest_ones() {
         name: "logs".to_owned(),
         shards: 1,
         replicas: 1,
+        delayed_ms: 0,
     };
     state.apply(
         &Command::Metadata(Metadata {
@@ -330,4 +332,134 @@ fn nodes_within_one_copy_of_each_other_stay_as_they_are() {
         [1, 1, 1]
     );
     assert!(state.allocation["u1"].iter().all(|c| c.moving.is_none()));
+}
+
+/// [`cluster`] whose index waits `delay_ms` for a node that left, every copy in sync, the clock at 1000.
+fn waiting_cluster(ids: &[&str], replicas: u32, delay_ms: u64) -> ClusterState {
+    let mut state = cluster(ids, 1, replicas);
+    let mut index = state.metadata.indices["u1"].clone();
+    index.delayed_ms = delay_ms;
+    state.apply(
+        &Command::Metadata(Metadata {
+            files: BTreeMap::new(),
+            indices: BTreeMap::from([("u1".to_owned(), index)]),
+        }),
+        11,
+    );
+    let version = all_in_sync(&mut state, 12);
+    state.apply(&Command::Tick(1000), version);
+    state
+}
+
+fn live_at(state: &mut ClusterState, ids: &[&str], at: u64, version: u64) {
+    state.apply(
+        &Command::LiveAt {
+            live: ids.iter().map(|id| (*id).to_owned()).collect(),
+            at,
+        },
+        version,
+    );
+}
+
+#[test]
+fn a_replica_waits_unassigned_for_its_node_within_the_delay() {
+    let mut state = waiting_cluster(&["a", "b", "c"], 1, 60_000);
+    let replica = state.allocation["u1"][0].replicas[0].clone();
+    let others: Vec<&str> = ["a", "b", "c"]
+        .into_iter()
+        .filter(|id| *id != replica)
+        .collect();
+    live_at(&mut state, &others, 2000, 50);
+
+    let copies = &state.allocation["u1"][0];
+    assert_eq!(copies.replicas, vec![replica.clone()], "{copies:?}");
+    assert!(copies.in_sync.is_empty(), "{copies:?}");
+    assert_eq!(state.replicas("u1", 0), vec![ShardState::Unassigned]);
+    assert!(state.waits_for("u1", &replica));
+    assert_eq!(state.next_expiry(), Some(62_000));
+}
+
+#[test]
+fn a_returning_node_gets_its_waiting_replica_back_to_catch_up() {
+    let mut state = waiting_cluster(&["a", "b", "c"], 1, 60_000);
+    let replica = state.allocation["u1"][0].replicas[0].clone();
+    let others: Vec<&str> = ["a", "b", "c"]
+        .into_iter()
+        .filter(|id| *id != replica)
+        .collect();
+    live_at(&mut state, &others, 2000, 50);
+    live_at(&mut state, &["a", "b", "c"], 30_000, 51);
+
+    let copies = &state.allocation["u1"][0];
+    assert_eq!(copies.replicas, vec![replica.clone()], "{copies:?}");
+    assert!(state.left.is_empty());
+    assert!(matches!(
+        state.replicas("u1", 0)[..],
+        [ShardState::Initializing(member)] if member.id == replica
+    ));
+}
+
+#[test]
+fn a_replica_goes_to_another_node_once_the_delay_passes() {
+    let mut state = waiting_cluster(&["a", "b", "c"], 1, 60_000);
+    let replica = state.allocation["u1"][0].replicas[0].clone();
+    let others: Vec<&str> = ["a", "b", "c"]
+        .into_iter()
+        .filter(|id| *id != replica)
+        .collect();
+    live_at(&mut state, &others, 2000, 50);
+    state.apply(&Command::Tick(61_999), 51);
+    assert_eq!(state.allocation["u1"][0].replicas, vec![replica.clone()]);
+
+    state.apply(&Command::Tick(62_000), 52);
+    let copies = &state.allocation["u1"][0];
+    assert_eq!(copies.replicas.len(), 1, "{copies:?}");
+    assert_ne!(copies.replicas[0], replica, "{copies:?}");
+    assert_eq!(state.next_expiry(), None);
+}
+
+#[test]
+fn a_primary_that_leaves_hands_over_and_waits_as_a_replica() {
+    let mut state = waiting_cluster(&["a", "b", "c"], 1, 60_000);
+    let copies = state.allocation["u1"][0].clone();
+    let (primary, replica) = (copies.primary.clone().unwrap(), copies.replicas[0].clone());
+    let others: Vec<&str> = ["a", "b", "c"]
+        .into_iter()
+        .filter(|id| *id != primary)
+        .collect();
+    live_at(&mut state, &others, 2000, 50);
+
+    let copies = &state.allocation["u1"][0];
+    assert_eq!(copies.primary.as_ref(), Some(&replica), "{copies:?}");
+    assert_eq!(copies.term, 2);
+    assert_eq!(copies.replicas, vec![primary], "{copies:?}");
+}
+
+#[test]
+fn a_removed_node_is_not_waited_for() {
+    let mut state = waiting_cluster(&["a", "b", "c"], 1, 60_000);
+    let replica = state.allocation["u1"][0].replicas[0].clone();
+    let others: Vec<&str> = ["a", "b", "c"]
+        .into_iter()
+        .filter(|id| *id != replica)
+        .collect();
+    live_at(&mut state, &others, 2000, 50);
+    state.apply(&Command::Remove(replica.clone()), 51);
+
+    let copies = &state.allocation["u1"][0];
+    assert_eq!(copies.replicas.len(), 1, "{copies:?}");
+    assert_ne!(copies.replicas[0], replica, "{copies:?}");
+}
+
+#[test]
+fn live_without_a_clock_leaves_at_the_last_clock() {
+    let mut state = waiting_cluster(&["a", "b", "c"], 1, 60_000);
+    let replica = state.allocation["u1"][0].replicas[0].clone();
+    let others: Vec<&str> = ["a", "b", "c"]
+        .into_iter()
+        .filter(|id| *id != replica)
+        .collect();
+    live(&mut state, &others, 50);
+    assert_eq!(state.left.get(&replica), Some(&1000));
+    assert_eq!(state.allocation["u1"][0].replicas, vec![replica]);
 }

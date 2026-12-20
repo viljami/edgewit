@@ -61,6 +61,8 @@ pub struct Health {
     /// Copies moving to another node to balance the nodes (ADR 0024).
     pub relocating: u64,
     pub unassigned: u64,
+    /// Unassigned replicas waiting for the node that left with them (ADR 0051).
+    pub delayed: u64,
 }
 
 /// A health status, ordered from worst to best.
@@ -124,6 +126,7 @@ impl Health {
             initializing: if recovered { 0 } else { primaries },
             relocating: 0,
             unassigned,
+            delayed: 0,
         }
     }
 
@@ -139,7 +142,7 @@ impl Health {
     pub fn of_cluster_indices(state: &ClusterState, keep: impl Fn(&str) -> bool) -> Self {
         let (mut primaries, mut missing, mut active, mut initializing, mut unassigned) =
             (0, 0, 0, 0, 0);
-        let mut relocating = 0;
+        let (mut relocating, mut delayed) = (0, 0);
         for (uuid, index) in state.metadata.indices.iter().filter(|(uuid, _)| keep(uuid)) {
             for number in 0..index.shards {
                 if matches!(state.shard(uuid, number), ShardState::Started(_)) {
@@ -161,7 +164,11 @@ impl Health {
                     match replica {
                         ShardState::Started(_) => active += 1,
                         ShardState::Initializing(_) => initializing += 1,
-                        ShardState::Unassigned => unassigned += 1,
+                        // An allocated replica is unassigned only while its node is away and waited for.
+                        ShardState::Unassigned => {
+                            unassigned += 1;
+                            delayed += 1;
+                        }
                     }
                 }
                 unassigned += u64::from(index.replicas).saturating_sub(replicas.len() as u64);
@@ -184,6 +191,7 @@ impl Health {
             initializing,
             relocating,
             unassigned: missing + unassigned,
+            delayed,
         }
     }
 
@@ -382,7 +390,7 @@ fn body(node: &Node, health: &Health, timed_out: bool) -> Value {
         "relocating_shards": health.relocating,
         "initializing_shards": health.initializing,
         "unassigned_shards": health.unassigned,
-        "delayed_unassigned_shards": 0,
+        "delayed_unassigned_shards": health.delayed,
         "number_of_pending_tasks": 0,
         "number_of_in_flight_fetch": 0,
         "task_max_waiting_in_queue_millis": 0,

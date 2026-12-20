@@ -21,6 +21,7 @@ fn index(name: &str, shards: u32) -> IndexShards {
         name: name.to_owned(),
         shards,
         replicas: 0,
+        delayed_ms: 0,
     }
 }
 
