@@ -43,6 +43,8 @@ pub enum Kind {
     Local,
     /// Changes metadata: runs on the cluster manager.
     Metadata,
+    /// Read from the cluster manager's own memory: its pending tasks.
+    Manager,
     /// One document of `index` by `id` (still percent-encoded).
     Document {
         index: String,
@@ -74,6 +76,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
     match segments.as_slice() {
         ["_cluster", "settings"] if method == Method::PUT => Kind::Metadata,
         ["_cluster", "reroute"] if method == Method::POST => Kind::Metadata,
+        ["_cluster" | "_cat", "pending_tasks"] if method == Method::GET => Kind::Manager,
         ["_cluster", "voting_config_exclusions"] | ["_snapshot", _] if write => Kind::Metadata,
         ["_ingest", "pipeline", _] if matches!(*method, Method::PUT | Method::DELETE) => {
             Kind::Metadata
@@ -143,6 +146,7 @@ async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
         // A search fans out from its own handler, which sees the cluster ([`super::search`]).
         Kind::Local | Kind::Search => run_here(context, request).await,
         Kind::Metadata => metadata(context, request).await,
+        Kind::Manager => manager_read(context, request).await,
         Kind::Document { index, id } => {
             document(context, request, &index, &percent_decode(&id)).await
         }
@@ -201,9 +205,30 @@ pub(super) async fn metadata(context: &Arc<Context>, request: Request) -> Respon
     response
 }
 
-/// Makes a metadata change as the manager: on its own catalog first, then published to the cluster.
+/// A read the manager answers: here when this node is the manager, else on the manager.
+async fn manager_read(context: &Arc<Context>, request: Request) -> Response {
+    if context.cluster.is_leader() {
+        return run_here(context, request).await;
+    }
+    match context.cluster.manager() {
+        Some(manager) => forward(context, &manager, request).await,
+        None => no_manager(),
+    }
+}
+
+/// Makes a metadata change as the manager, as one task of its queue: on its own catalog first, then published to the
+/// cluster.
 async fn as_manager(context: &Context, request: Request) -> Response {
+    let (priority, source) =
+        super::tasks::of_request(request.method().as_str(), request.uri().path());
+    let ticket = context.cluster.tasks.track(priority, source);
     let _guard = context.cluster.lock_metadata().await;
+    ticket.start();
+    super::tasks::as_task(change(context, request)).await
+}
+
+/// Runs a metadata change here and publishes it.
+async fn change(context: &Context, request: Request) -> Response {
     let mut response = run_here(context, request).await;
     if !response.status().is_success() {
         return response;

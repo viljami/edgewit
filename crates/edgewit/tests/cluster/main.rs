@@ -10,6 +10,7 @@ mod dynamic;
 mod filters;
 mod forming;
 mod import;
+mod pending;
 mod replicas;
 mod reroute;
 mod snapshots;
