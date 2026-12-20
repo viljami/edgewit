@@ -18,6 +18,8 @@
 //! - A node whose disk is above the low watermark gets no new replica and no copy moved to it; above the high
 //!   watermark, not even a new primary (ADR 0054). A new primary may go above the low one, as in OpenSearch, since
 //!   it starts empty.
+//! - A node past the high watermark has its copies moved off, one at a time, to nodes below the low watermark, before
+//!   any move that only evens out counts (ADR 0055).
 
 use std::collections::BTreeMap;
 
@@ -117,7 +119,9 @@ pub fn allocate(state: &mut ClusterState) {
             }
         }
     }
-    rebalance(state, &load, &below(Level::Low));
+    if !evacuate::evacuate(state, &load, &levels) {
+        rebalance(state, &load, &below(Level::Low));
+    }
 }
 
 /// Ends the move of `copies` once its new copy is in sync, or drops it when either node is gone; the new copy then
@@ -267,6 +271,8 @@ fn least_loaded(
     *count += 1;
     Some(node.clone())
 }
+
+mod evacuate;
 
 #[cfg(test)]
 mod tests;

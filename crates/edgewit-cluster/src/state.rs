@@ -240,6 +240,19 @@ impl ClusterState {
         allocation::allocate(self);
     }
 
+    /// Whether every member runs `version` (major, minor) or later. Allocation that changes between versions waits
+    /// for it, so every node, whatever it runs, applies the same command the same way.
+    #[must_use]
+    pub fn all_run(&self, version: (u64, u64)) -> bool {
+        self.members.values().all(|member| {
+            let mut parts = member
+                .version
+                .split('.')
+                .map(|part| part.parse::<u64>().unwrap_or(0));
+            (parts.next().unwrap_or(0), parts.next().unwrap_or(0)) >= version
+        })
+    }
+
     /// Makes `live` the live members at clock `at`: a member that drops out left then, one that is back has not left.
     fn set_live(&mut self, live: &BTreeSet<String>, at: u64) {
         self.clock = self.clock.max(at);

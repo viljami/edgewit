@@ -121,13 +121,7 @@ pub fn changed(state: &ClusterState, disks: &BTreeMap<String, DiskUsage>) -> boo
 /// Whether every member runs `version` or later.
 #[must_use]
 pub fn runs_since(state: &ClusterState, version: (u64, u64)) -> bool {
-    state.members.values().all(|member| {
-        let mut parts = member
-            .version
-            .split('.')
-            .map(|part| part.parse::<u64>().unwrap_or(0));
-        (parts.next().unwrap_or(0), parts.next().unwrap_or(0)) >= version
-    })
+    state.all_run(version)
 }
 
 #[cfg(test)]
