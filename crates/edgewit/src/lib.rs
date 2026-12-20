@@ -34,6 +34,7 @@ pub mod nodes_stats;
 pub mod open_close;
 pub mod openapi;
 pub mod params;
+pub mod pending_tasks;
 pub mod plugins;
 pub mod ppl;
 pub mod preference;
@@ -340,6 +341,10 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
             routes!(explain::explain, explain::explain_post),
         ))
         .routes(documented(&[Method::POST], routes!(reroute::reroute)))
+        .routes(documented(
+            &[Method::GET],
+            routes!(pending_tasks::pending_tasks),
+        ))
         .routes(documented(
             &[Method::GET, Method::PUT],
             routes!(cluster_settings::get, cluster_settings::put),

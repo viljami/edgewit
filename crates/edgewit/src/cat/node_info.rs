@@ -128,24 +128,33 @@ pub async fn master(
     manager(&node, cluster.as_ref(), &uri, &query)
 }
 
-/// Handles `GET /_cat/pending_tasks`: none, since Edgewit applies each metadata change as it comes.
+/// Handles `GET /_cat/pending_tasks`: the cluster manager's task queue ([`crate::pending_tasks`]).
 ///
 /// # Errors
 ///
 /// A 400 for an unrecognized parameter or column.
-#[utoipa::path(get, path = "/_cat/pending_tasks", responses((status = 200, description = "No rows.")))]
-pub async fn pending_tasks(uri: Uri, Query(query): Params) -> Result<Response, Response> {
+#[utoipa::path(get, path = "/_cat/pending_tasks", responses((status = 200, description = "The pending tasks.")))]
+pub async fn pending_tasks(
+    State(cluster): State<Option<Arc<Cluster>>>,
+    uri: Uri,
+    Query(query): Params,
+) -> Result<Response, Response> {
     params::check(
         &uri,
         &query,
-        &[
-            PARAMS,
-            &["local", "cluster_manager_timeout", "master_timeout", "time"],
-        ]
-        .concat(),
+        &[PARAMS, crate::pending_tasks::ALLOWED, &["time"]].concat(),
     )?;
-    answer(&query, "pending_tasks", &PENDING, &[] as &[()], |(), _| {
-        None
+    let tasks = crate::pending_tasks::pending(cluster.as_ref());
+    answer(&query, "pending_tasks", &PENDING, &tasks, |task, column| {
+        Some(match column {
+            "insertOrder" => task.insert_order.to_string(),
+            "timeInQueue" => {
+                duration_text(u64::try_from(task.time_in_queue.as_millis()).unwrap_or(u64::MAX))
+            }
+            "priority" => task.priority.as_str().to_owned(),
+            "source" => task.source.clone(),
+            _ => return None,
+        })
     })
 }
 

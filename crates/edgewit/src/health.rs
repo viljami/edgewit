@@ -306,6 +306,7 @@ async fn answer(
             if let Some(Some(indices)) = indices {
                 body["indices"] = indices;
             }
+            queue(&mut body, &crate::pending_tasks::pending(cluster.as_ref()));
             let mut response = render::json(&body, pretty);
             if !reached {
                 *response.status_mut() = StatusCode::REQUEST_TIMEOUT;
@@ -373,6 +374,17 @@ fn index_body(meta: &IndexMeta, health: &Health) -> Value {
         "initializing_shards": health.initializing,
         "unassigned_shards": health.unassigned,
     })
+}
+
+/// The queue's part of the health body: how many tasks wait on the cluster manager, and for how long the oldest has.
+fn queue(body: &mut Value, tasks: &[crate::cluster::tasks::Pending]) {
+    let longest = tasks
+        .iter()
+        .map(|task| task.time_in_queue.as_millis())
+        .max()
+        .unwrap_or(0);
+    body["number_of_pending_tasks"] = tasks.len().into();
+    body["task_max_waiting_in_queue_millis"] = u64::try_from(longest).unwrap_or(u64::MAX).into();
 }
 
 /// The health body.
