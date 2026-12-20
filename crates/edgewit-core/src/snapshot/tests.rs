@@ -22,8 +22,9 @@ fn a_repository_lives_inside_path_repo() {
         )
         .unwrap();
     let (repository, location) = repositories.get("backups").unwrap();
-    assert_eq!(location, repo.path().join("nightly"));
-    assert!(location.is_dir());
+    let nightly = repo.path().join("nightly");
+    assert_eq!(location.location(), nightly.display().to_string());
+    assert!(nightly.is_dir());
     assert_eq!(repository.settings["compress"], "true");
 
     let outside = repositories.put(
@@ -73,7 +74,14 @@ fn a_snapshot_keeps_its_shards_and_description() {
         version: 1,
         source: Some(r#"{"a":1}"#.into()),
     }];
-    layout::write_shard(location.path(), "s1", "logs", 0, &records).unwrap();
+    layout::write_shard(
+        &crate::snapshot::store::FsStore::new(location.path()),
+        "s1",
+        "logs",
+        0,
+        &records,
+    )
+    .unwrap();
     let info = layout::Info {
         snapshot: "s1".into(),
         uuid: "u".into(),
@@ -92,37 +100,78 @@ fn a_snapshot_keeps_its_shards_and_description() {
         shards_failed: 0,
         in_progress: false,
     };
-    layout::write_info(location.path(), &info).unwrap();
+    layout::write_info(
+        &crate::snapshot::store::FsStore::new(location.path()),
+        &info,
+    )
+    .unwrap();
 
     assert_eq!(
-        layout::read_shard(location.path(), "s1", "logs", 0).unwrap(),
+        layout::read_shard(
+            &crate::snapshot::store::FsStore::new(location.path()),
+            "s1",
+            "logs",
+            0
+        )
+        .unwrap(),
         records
     );
-    assert!(!layout::has_shard(location.path(), "s1", "logs", 1));
+    assert!(!layout::has_shard(
+        &crate::snapshot::store::FsStore::new(location.path()),
+        "s1",
+        "logs",
+        1
+    ));
     assert_eq!(
-        layout::list(location.path(), "r").unwrap(),
+        layout::list(&crate::snapshot::store::FsStore::new(location.path()), "r").unwrap(),
         std::slice::from_ref(&info)
     );
-    layout::delete(location.path(), "r", "s1").unwrap();
+    layout::delete(
+        &crate::snapshot::store::FsStore::new(location.path()),
+        "r",
+        "s1",
+    )
+    .unwrap();
     assert_eq!(
-        layout::read_info(location.path(), "r", "s1")
-            .unwrap_err()
-            .reason,
+        layout::read_info(
+            &crate::snapshot::store::FsStore::new(location.path()),
+            "r",
+            "s1"
+        )
+        .unwrap_err()
+        .reason,
         "[r:s1] is missing"
     );
     // Shards written after a running snapshot was deleted are discarded; a described snapshot stays.
-    layout::write_shard(location.path(), "s1", "logs", 0, &records).unwrap();
-    layout::discard(location.path(), "s1").unwrap();
+    layout::write_shard(
+        &crate::snapshot::store::FsStore::new(location.path()),
+        "s1",
+        "logs",
+        0,
+        &records,
+    )
+    .unwrap();
+    layout::discard(&crate::snapshot::store::FsStore::new(location.path()), "s1").unwrap();
     assert!(!location.path().join("s1").exists());
-    layout::write_info(location.path(), &info).unwrap();
-    layout::discard(location.path(), "s1").unwrap();
-    assert!(layout::exists(location.path(), "s1"));
+    layout::write_info(
+        &crate::snapshot::store::FsStore::new(location.path()),
+        &info,
+    )
+    .unwrap();
+    layout::discard(&crate::snapshot::store::FsStore::new(location.path()), "s1").unwrap();
+    assert!(layout::exists(
+        &crate::snapshot::store::FsStore::new(location.path()),
+        "s1"
+    ));
 }
 
 #[test]
 fn a_name_that_leaves_the_repository_reaches_nothing() {
     let root = tempfile::tempdir().unwrap();
-    let (location, sibling) = (root.path().join("repo"), root.path().join("other"));
+    let (location, sibling) = (
+        crate::snapshot::store::FsStore::new(&root.path().join("repo")),
+        crate::snapshot::store::FsStore::new(&root.path().join("other")),
+    );
     let info = layout::Info {
         snapshot: "s1".into(),
         uuid: "u".into(),
@@ -135,7 +184,7 @@ fn a_name_that_leaves_the_repository_reaches_nothing() {
         in_progress: false,
     };
     layout::write_info(&sibling, &info).unwrap();
-    std::fs::create_dir_all(&location).unwrap();
+    std::fs::create_dir_all(root.path().join("repo")).unwrap();
 
     for name in ["../other/s1", "..", ".", "a/b", "a\\b", ""] {
         assert!(!layout::exists(&location, name), "{name}");
@@ -193,20 +242,50 @@ fn a_symbolic_link_inside_path_repo_cannot_lead_out_of_it() {
 #[test]
 fn a_snapshot_keeps_its_global_state_files_by_plain_name() {
     let location = tempfile::tempdir().unwrap();
-    layout::write_global(location.path(), "s1", "templates.json", b"{}").unwrap();
+    layout::write_global(
+        &crate::snapshot::store::FsStore::new(location.path()),
+        "s1",
+        "templates.json",
+        b"{}",
+    )
+    .unwrap();
     assert_eq!(
-        layout::read_global(location.path(), "s1", "templates.json").unwrap(),
+        layout::read_global(
+            &crate::snapshot::store::FsStore::new(location.path()),
+            "s1",
+            "templates.json"
+        )
+        .unwrap(),
         Some(b"{}".to_vec())
     );
     assert_eq!(
-        layout::read_global(location.path(), "s1", "other.json").unwrap(),
+        layout::read_global(
+            &crate::snapshot::store::FsStore::new(location.path()),
+            "s1",
+            "other.json"
+        )
+        .unwrap(),
         None
     );
     for name in ["../escape.json", "a/b.json", ".."] {
         assert!(
-            layout::write_global(location.path(), "s1", name, b"{}").is_err(),
+            layout::write_global(
+                &crate::snapshot::store::FsStore::new(location.path()),
+                "s1",
+                name,
+                b"{}"
+            )
+            .is_err(),
             "{name}"
         );
     }
-    assert!(layout::write_global(location.path(), "..", "templates.json", b"{}").is_err());
+    assert!(
+        layout::write_global(
+            &crate::snapshot::store::FsStore::new(location.path()),
+            "..",
+            "templates.json",
+            b"{}"
+        )
+        .is_err()
+    );
 }

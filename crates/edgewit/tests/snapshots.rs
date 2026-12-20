@@ -404,7 +404,11 @@ async fn a_running_snapshot_is_listed_and_cannot_be_restored_or_cloned() {
         shards_failed: 0,
         in_progress: true,
     };
-    layout::write_info(&repo.path().join("nightly"), &running).unwrap();
+    layout::write_info(
+        &edgewit_core::snapshot::store::FsStore::new(&repo.path().join("nightly")),
+        &running,
+    )
+    .unwrap();
 
     let listed: Value = server.get("/_snapshot/backups/running").await.json();
     let snapshot = &listed["snapshots"][0];
