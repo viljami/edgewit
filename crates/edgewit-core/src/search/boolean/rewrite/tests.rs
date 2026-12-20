@@ -7,7 +7,7 @@ use super::{
         bm25::{Clause, Stats, TextQuery},
         compile::Compiled,
     },
-    Clauses, Item,
+    Clauses, Item, SumBool,
 };
 
 const PATH: &str = "body";
@@ -263,4 +263,69 @@ fn rewrites_repeat_until_none_applies() {
         0,
     ));
     assert_eq!(shown(&done.should), ["a^2", "b^1"]);
+}
+
+/// A `bool` of only `must` and `filter` clauses.
+fn conjunction(must: Vec<Compiled>, filter: Vec<Compiled>, boost: f32) -> Compiled {
+    Box::new(SumBool {
+        must,
+        filter,
+        must_not: vec![word("x")],
+        should: Vec::new(),
+        minimum: 0,
+        boost,
+    })
+}
+
+#[test]
+fn nested_bools_of_required_words_are_inlined_unless_boosted() {
+    let done = rewritten(clauses(
+        items(vec![
+            conjunction(vec![word("a"), word("b")], vec![word("c")], 1.0),
+            conjunction(vec![word("d")], Vec::new(), 2.0),
+        ]),
+        Vec::new(),
+        items(vec![word("e")]),
+        0,
+    ));
+    assert_eq!(done.must.len(), 3);
+    assert_eq!(shown(&done.must[..2]), ["a^1", "b^1"]);
+    assert_eq!(showns(&done.filter), ["c^1"]);
+    assert_eq!(showns(&done.must_not), ["x^1"]);
+}
+
+#[test]
+fn nested_bools_in_filter_are_inlined_as_filters() {
+    let done = rewritten(clauses(
+        items(vec![word("z")]),
+        vec![conjunction(vec![word("a")], vec![word("b")], 2.0)],
+        Vec::new(),
+        0,
+    ));
+    assert_eq!(showns(&done.filter), ["a^1", "b^1"]);
+    assert_eq!(showns(&done.must_not), ["x^1"]);
+}
+
+#[test]
+fn a_should_disjunction_that_is_also_a_filter_becomes_a_must() {
+    let done = rewritten(clauses(
+        Vec::new(),
+        vec![text(&[("b", 1.0), ("a", 1.0)], 1)],
+        vec![disjunction(&["a", "b"]), Item::single(word("c"))],
+        0,
+    ));
+    assert_eq!(shown(&done.must), ["a^1|b^1"]);
+    assert_eq!(shown(&done.should), ["c^1"]);
+}
+
+#[test]
+fn a_conjunction_is_no_filter_of_its_words() {
+    let done = rewritten(clauses(
+        Vec::new(),
+        vec![text(&[("a", 1.0), ("b", 1.0), ("q", 1.0)], 2)],
+        items(vec![text(&[("a", 1.0), ("b", 1.0), ("q", 1.0)], 1)]),
+        0,
+    ));
+    assert_eq!(shown(&done.should), ["a^1|b^1|q^1"]);
+    assert!(done.must.is_empty());
 }
