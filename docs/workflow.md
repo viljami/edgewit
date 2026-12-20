@@ -35,7 +35,7 @@ inbox issue ──► product owner (triage) ──► ready ──────�
 | 3 | Specify | `test-writer` | `test-driven-development`, `rust-testing` | Task only | Failing tests | **roles** (test paths only); **red** (reviewer); **oracle** |
 | 4 | Build | `builder` | `test-driven-development` (GREEN), `verification-before-completion` | Task + branch | Implementation commits | **roles** (no test paths); **lint**, **deny**, **test** (amd64 + arm64), **image** (e2e, size) |
 | 5 | Review | `reviewer` | `requesting-code-review`, `systematic-debugging` | Task, diff, CI | Review comment; verdict | Comment-only; the conductor acts on the verdict |
-| 6 | Merge | conductor | — | Approved, green PR | Rebase-merge into `main` | every check green, `ci-ok` included, + CODEOWNERS (see below) |
+| 6 | Merge | conductor, or GitHub auto-merge | — | Green PR | Merge into `main` | every check green, `ci-ok` included, + CODEOWNERS (see below) |
 
 The reviewer also does what the red team used to: it attacks the PR (durability, OpenSearch divergence, input edges, resource limits, `cargo mutants --in-diff`) and turns confirmed findings into change requests or inbox issues.
 
@@ -68,14 +68,16 @@ Every piece of work is a GitHub issue. Its **state** is its label; its **spec** 
 | `state:needs-human` | Waiting for you. Answer in the issue, then **remove the label**: it goes back to triage | conductor |
 | `state:epic` | Split into subtasks; closed automatically when they are all merged | conductor |
 | `p0` / `p1` / `p2` | Priority: bugs and blockers first, then the current milestone, then improvements | conductor, from the product owner's decision |
-| `high-risk` | Never auto-merged | you or the conductor (reviewer's call) |
+| `high-risk` | Worth your look after it merges; it merges when green like any PR | you or the conductor (reviewer's call) |
 | `po-clarified` | The product owner already tried to clarify it once; next time it goes to you | conductor |
 | `objective` / `quick` | Work you filed with `studio objective` or `studio task` | `studio` |
 | `studio-digest` / `studio-scrum` | The "Studio digest" and "Daily scrum" issues; never triaged | `studio setup` |
 
-**Only the conductor changes labels, closes issues and merges.** The hook blocks agents from doing any of it.
+**A PR merges as soon as CI is green.** Every check green, `ci-ok` included, is enough: no approval and no reviewer verdict is waited for, `high-risk` PRs included. The gates in CI are the guard rails. The conductor merges, or GitHub's auto-merge does when it is turned on for the PR.
 
-**A merged PR marks its issues done**, whoever merged it. After every merge into `main`, the `Issues on merge` workflow (`.github/workflows/issues-on-merge.yml`, running `conductor.py merged <PR>`) takes each issue the PR body closes (`Closes #N`, `Fixes #N`, `Resolves #N`), closes it, removes its `state:*` label, and closes its epic when that was the last open subtask. So a PR you merge by hand, such as a `high-risk` one or one over the size tripwire, ends the same way as one the conductor merged. Write `Closes #N` in your own PRs to get this.
+**Only the conductor changes labels and closes issues.** The hook blocks agents from doing either.
+
+**A merged PR marks its issues done**, whoever merged it. After every merge into `main`, the `Issues on merge` workflow (`.github/workflows/issues-on-merge.yml`, running `conductor.py merged <PR>`) takes each issue the PR body closes (`Closes #N`, `Fixes #N`, `Resolves #N`), closes it, removes its `state:*` label, and closes its epic when that was the last open subtask. So a PR merged by hand or by auto-merge ends the same way as one the conductor merged. Write `Closes #N` in your own PRs to get this.
 
 Issues fit parallel work: each task runs on its own branch (`task/<id>`) in its own worktree, the claim is a label, and new spec files never collide because they are named after their issue number. Today the conductor runs one item at a time; running several conductors in parallel needs only an atomic claim (an assignee check), not a new design.
 
@@ -103,7 +105,7 @@ What it does, in edgewit's terms:
 
 1. **Triage first.** The product owner triages every inbox issue in one headless run and writes the specs on `main` in a small planning PR, which the conductor merges when CI is green. A task too big for one small PR is split by the product owner in the same run: one issue and spec per subtask; the parent becomes `state:epic`.
 2. **Build the next ready task**: highest priority, then lowest issue number, skipping tasks whose `depends_on` are not merged. Steps by `kind`. The conductor pushes, opens the PR (`Closes #N`), waits for every check, and gives red CI back to the last role.
-3. **Review.** `merge`: the conductor rebase-merges unless the PR or its issue is `high-risk`; then it asks you. There is no fixed size limit: a PR too big to review well gets `changes` or `human` from the reviewer. `changes`: a new round, at most two. `human`: it asks you.
+3. **Review.** `merge`: the conductor merges once CI is green, `high-risk` included. There is no fixed size limit: a PR too big to review well gets `changes` or `human` from the reviewer. `changes`: a new round, at most two. `human`: it asks you.
 4. **Stop** when the queue is empty, the budget is spent, or you press Ctrl-C (once: after the current item; twice: now). It posts a summary in the "Studio digest" issue and mentions you.
 
 **Edgewit's role rules.** `studio` uses agent-studio's generic roles and adds, for each role, `.agent-studio/roles/<role>.md` as it is on `main`. Those files hold only what is specific to Edgewit (the OpenSearch oracle, paths, version bump, secrets, the reviewer's red check and attack); the generic process stays in agent-studio. How a run works (branches, who pushes, merges and changes labels, the final block) is agent-studio's conductor protocol (`runtime/protocol.md` there). `.claude/agents/*.md` are the full agents for running a role by hand with `claude --agent`, the role hook included; keep a rule in both places when you change it.
@@ -159,7 +161,7 @@ Any role can stop with `status: blocked` and one of these reasons:
 | CI `lint` | Clippy pedantic, fmt, 500-line limit, lint suppressions (flags passed explicitly, so `Cargo.toml` cannot weaken them) | `.github/scripts/lint.sh` |
 | CI `image` size gate | More than 10 % growth without a maintainer's `size-increase-approved` label. The script checks that the label was applied by an admin or maintainer | `.github/scripts/size-gate.sh` |
 | CODEOWNERS + branch protection | Merging without a human, for every PR that touches a human-owned path | `.github/CODEOWNERS`, GitHub settings (below) |
-| Conductor merge rules | Auto-merging `high-risk` PRs, or PRs without a reviewer `merge` verdict and every check green | agent-studio's `studio` |
+| Merge rule | Merging a PR before every check is green, `ci-ok` included | `ci-ok` (required check), agent-studio's `studio` |
 
 
 ### Known gaps (to close as the factory matures)
