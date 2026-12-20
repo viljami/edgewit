@@ -24,6 +24,7 @@ const LIST_KEYS: &[&str] = &[
     "cluster.initial_cluster_manager_nodes",
     "path.repo",
     "security.restapi_roles_enabled",
+    "plugins.sidecars",
 ];
 
 /// The OpenSearch Docker image's variables Edgewit reads, by the key each sets. `cluster.initial_master_nodes` is the
@@ -68,6 +69,7 @@ const TOML_TYPED_KEYS: &[&str] = &[
     "retention.check_interval_secs",
     "ism.job_interval_secs",
     "transport.port",
+    "plugins.timeout_secs",
 ];
 
 /// The config file path from `EDGEWIT_CONFIG`.

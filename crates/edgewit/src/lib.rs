@@ -33,6 +33,7 @@ pub mod nodes_stats;
 pub mod open_close;
 pub mod openapi;
 pub mod params;
+pub mod plugins;
 pub mod ppl;
 pub mod preference;
 mod ql;
