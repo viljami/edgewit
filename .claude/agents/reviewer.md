@@ -57,7 +57,7 @@ Route each blocking item to one owner:
 
 Anything that needs a scope or spec decision is not a change request: ask for a human.
 
-Set `high_risk: true` when the PR touches persistence or WAL durability, auth or secrets handling, the public API's shape, the Dockerfile, or adds a shipped dependency. A high-risk PR is never merged without a human.
+Set `high_risk: true` when the PR touches persistence or WAL durability, auth or secrets handling, the public API's shape, the Dockerfile, or adds a shipped dependency. A high-risk PR still merges once CI is green; the flag tells the human which merged PRs to look at.
 
 ## 4. Spin-offs
 

@@ -24,12 +24,18 @@ use crate::error::IndexError;
 ///
 /// Those of its clauses.
 pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> {
-    let required = !query.must.is_empty() || !query.filter.is_empty();
-    let mut must = query
-        .must
-        .iter()
-        .map(|clause| compile(clause, ctx))
-        .collect::<Result<Vec<_>, _>>()?;
+    let asked_required = !query.must.is_empty() || !query.filter.is_empty();
+    let items = |clauses: &[Query]| -> Result<Vec<rewrite::Item>, IndexError> {
+        clauses
+            .iter()
+            .map(|clause| {
+                Ok(rewrite::Item {
+                    whole: compile(clause, ctx)?,
+                    parts: pure_disjunction(clause, ctx)?,
+                })
+            })
+            .collect()
+    };
     let filter = query
         .filter
         .iter()
@@ -41,19 +47,34 @@ pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> 
         .map(|clause| compile(clause, ctx))
         .collect::<Result<Vec<_>, _>>()?;
     let should_count = query.should.len();
-    let minimum = match &query.minimum_should_match {
-        Some(spec) => minimum_should_match(spec, should_count),
-        None if required => 0,
-        None => usize::from(should_count > 0),
+    // Lucene's rewrite works with `minimumNumberShouldMatch`, which is 0 without `minimum_should_match`.
+    let mut clauses = rewrite::Clauses {
+        must: items(&query.must)?,
+        filter,
+        must_not,
+        should: items(&query.should)?,
+        minimum: query
+            .minimum_should_match
+            .as_deref()
+            .map_or(0, |spec| minimum_should_match(spec, should_count)),
     };
-    let mut should = Vec::new();
-    for clause in &query.should {
-        match pure_disjunction(clause, ctx)? {
-            Some(parts) if minimum <= 1 => should.extend(parts),
-            _ => should.push(compile(clause, ctx)?),
-        }
-    }
-    if !required && should_count == 0 {
+    clauses.rewrite();
+    let rewrite::Clauses {
+        must,
+        filter,
+        must_not,
+        should,
+        minimum,
+    } = clauses;
+    let mut must: Vec<Compiled> = must.into_iter().map(|item| item.whole).collect();
+    let should: Vec<Compiled> = should.into_iter().map(|item| item.whole).collect();
+    let required = !must.is_empty() || !filter.is_empty();
+    let minimum = if query.minimum_should_match.is_some() || required {
+        minimum
+    } else {
+        usize::from(!should.is_empty())
+    };
+    if !asked_required && should_count == 0 {
         // Only `must_not`, or nothing: every other document matches, scoring 0 or (for `{}`) 1.
         let score = if query.must_not.is_empty() { 1.0 } else { 0.0 };
         must.push(Box::new(ConstScoreQuery::new(Box::new(AllQuery), score)));
@@ -435,5 +456,6 @@ impl SumBoolWeight {
     }
 }
 
+mod rewrite;
 #[cfg(test)]
 mod tests;
