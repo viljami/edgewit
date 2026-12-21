@@ -5,7 +5,7 @@
 use http::{Method, StatusCode};
 use serde_json::json;
 
-use super::{Cluster, free_ports};
+use super::{Cluster, LOGS, SEARCH, free_ports};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn remote_info_reports_which_remote_clusters_answer() {
@@ -44,5 +44,75 @@ async fn remote_info_reports_which_remote_clusters_answer() {
     assert_eq!(
         settings["persistent"]["cluster.remote.self.seeds"],
         json!([seed])
+    );
+}
+
+/// A search of `logs,self:logs,gone:logs`: the cluster's own `logs` and, through the remote `self`, the same index
+/// again, reduced together; the remote hits are named `self:logs`, and `gone`, which may be skipped, is.
+#[tokio::test(flavor = "multi_thread")]
+async fn search_reaches_remote_clusters_and_skips_unavailable_ones() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(LOGS).await;
+    let seed = format!("127.0.0.1:{}", cluster.nodes[0].transport);
+    let nowhere = format!("127.0.0.1:{}", free_ports(1)[0]);
+    let settings = json!({"persistent": {
+        "cluster.remote.self.seeds": [seed],
+        "cluster.remote.gone.seeds": [nowhere],
+        "cluster.remote.gone.skip_unavailable": true,
+        "cluster.remote.down.seeds": [nowhere],
+    }})
+    .to_string();
+    let (status, body) = cluster
+        .call(at, Method::PUT, "/_cluster/settings", Some(&settings))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+
+    let (status, found) = cluster
+        .call(
+            at,
+            Method::POST,
+            "/logs,self:logs,gone:logs/_search",
+            Some(SEARCH),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{found}");
+    assert_eq!(
+        found["_clusters"],
+        json!({"total": 3, "successful": 2, "skipped": 1})
+    );
+    assert_eq!(found["hits"]["total"]["value"], 20, "{found}");
+    assert_eq!(found["_shards"]["total"], 6, "{found}");
+    assert_eq!(found["aggregations"]["sum"]["value"], 90.0, "{found}");
+    let mut top: Vec<(String, i64)> = found["hits"]["hits"]
+        .as_array()
+        .expect("hits")
+        .iter()
+        .map(|hit| {
+            (
+                hit["_index"].as_str().expect("_index").to_owned(),
+                hit["_source"]["n"].as_i64().expect("n"),
+            )
+        })
+        .collect();
+    top.truncate(2);
+    top.sort();
+    assert_eq!(
+        top,
+        [("logs".to_owned(), 9), ("self:logs".to_owned(), 9)],
+        "{found}"
+    );
+
+    let (status, failed) = cluster
+        .call(
+            at,
+            Method::POST,
+            "/self:logs,down:logs/_search",
+            Some(SEARCH),
+        )
+        .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{failed}");
+    assert_eq!(
+        failed["error"]["type"], "connect_transport_exception",
+        "{failed}"
     );
 }
