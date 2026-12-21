@@ -19,9 +19,9 @@ docker pull ghcr.io/viljami/edgewit:latest
 
 | Tag | What it is |
 |---|---|
-| `latest`, `main` | The newest build of `main` that passed every gate |
-| `3.0.0`, `3.0` | A release, from a `v3.0.0` git tag, and the newest patch of a minor version |
-| `3.0.1` style | The Cargo version of a `main` build |
+| `latest` | The newest release |
+| `3.45.0`, `3.45` | A release, and the newest patch of a minor version. Each is in the [changelog](https://github.com/viljami/edgewit/blob/main/CHANGELOG.md) |
+| `main` | The newest build of `main` that passed every gate, released or not |
 | `sha-<commit>` | One exact commit |
 
 The image runs as an unprivileged `edgewit` user, keeps its data in the `/data` volume and listens on port 9200.

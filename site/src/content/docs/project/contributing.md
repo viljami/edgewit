@@ -22,9 +22,13 @@ Edgewit is MIT-licensed and developed in the open at
   compatibility tests run against a real OpenSearch first.
 - **Small pull requests.** One behavior per PR, with tests. `make lint test` must pass: formatting, clippy pedantic
   with no suppressions, no `unsafe`, and no `.rs` file over 500 lines.
-- **No version bumps in a PR.** CI bumps the version on `main` after each merge, so pull requests never conflict
-  on it. Say how big the change is with a `Semver: major`, `minor` or `patch` commit trailer (patch if you leave it
-  out), and write `vNEXT` where a page names the release your change ships in.
+- **No version bumps in a PR.** A standing release PR, kept up to date by [release-plz](https://release-plz.dev),
+  bumps the version and writes the [changelog](https://github.com/viljami/edgewit/blob/main/CHANGELOG.md), so pull
+  requests never conflict on it. Say how big the change is with a `Semver: major`, `minor` or `patch` commit trailer
+  or a conventional commit title (`feat:` is minor, `fix!:` is major; patch if you give neither), and write `vNEXT`
+  where a page names the release your change ships in: the release PR fills in the number.
+- **Releases are deliberate.** Merging the release PR tags `vX.Y.Z`, creates the GitHub release and publishes the
+  image under that version. Merges in between share the next release.
 - **The spec** in [`docs/spec.md`](https://github.com/viljami/edgewit/blob/main/docs/spec.md) says what Edgewit
   builds; architecture decisions are in [`docs/adr`](https://github.com/viljami/edgewit/tree/main/docs/adr).
 

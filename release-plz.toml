@@ -1,0 +1,92 @@
+# release-plz keeps one "chore: release vX.Y.Z" PR open that bumps the workspace version in Cargo.toml and
+# Cargo.lock and writes CHANGELOG.md. Merging it tags vX.Y.Z and creates the GitHub release; CI then publishes
+# the image under that version (docs/workflow.md, "Versions"). Feature PRs never touch the version.
+#
+# The bump is the highest class among the commits since the last v* tag that touch a crate:
+#   major  a `Semver: major` trailer, or a conventional `type!:` title or `BREAKING CHANGE:` footer
+#   minor  a `Semver: minor` trailer, or a conventional `feat:` title
+#   patch  anything else
+# Crates are not published to crates.io: versions come from git tags (git_only).
+
+[workspace]
+repo_url = "https://github.com/viljami/edgewit"
+git_only = true
+publish = false
+semver_check = false
+# Release only when the release PR merges, never on an ordinary push to main.
+release_always = false
+pr_name = "chore: release v{{ version }}"
+pr_labels = ["release"]
+dependencies_update = false
+# Every crate shares the workspace version, so one tag (vX.Y.Z), one release and one changelog cover them all:
+# the `edgewit` package below creates them, the other packages only join its version group.
+git_tag_name = "v{{ version }}"
+git_tag_enable = false
+git_release_enable = false
+changelog_update = false
+# Agents give the class as a commit trailer; for a non-conventional commit release-plz matches the whole message.
+custom_major_increment_regex = "(?m)^Semver:[ \\t]*major[ \\t]*$"
+custom_minor_increment_regex = "(?m)^Semver:[ \\t]*minor[ \\t]*$"
+
+[changelog]
+commit_parsers = [
+  { message = "^Merge ", skip = true },
+  { message = "^chore: release", skip = true },
+  { message = "^Release \\d", skip = true },
+  { message = "^feat", group = "Added" },
+  { message = "^fix", group = "Fixed" },
+  { message = "^(perf|refactor)", group = "Changed" },
+  { message = ".*", group = "Other" },
+]
+
+[[package]]
+name = "edgewit"
+version_group = "edgewit"
+git_tag_enable = true
+git_release_enable = true
+git_release_name = "v{{ version }}"
+changelog_update = true
+changelog_path = "CHANGELOG.md"
+changelog_include = [
+  "edgewit-cluster",
+  "edgewit-core",
+  "edgewit-crypto",
+  "edgewit-objectstore",
+  "edgewit-security",
+  "edgewit-bench",
+  "edgewit-e2e",
+  "edgewit-testkit-snapshot",
+]
+
+# New crates under crates/ must be added here too, or their changes do not count towards a release.
+[[package]]
+name = "edgewit-cluster"
+version_group = "edgewit"
+
+[[package]]
+name = "edgewit-core"
+version_group = "edgewit"
+
+[[package]]
+name = "edgewit-crypto"
+version_group = "edgewit"
+
+[[package]]
+name = "edgewit-objectstore"
+version_group = "edgewit"
+
+[[package]]
+name = "edgewit-security"
+version_group = "edgewit"
+
+[[package]]
+name = "edgewit-bench"
+version_group = "edgewit"
+
+[[package]]
+name = "edgewit-e2e"
+version_group = "edgewit"
+
+[[package]]
+name = "edgewit-testkit-snapshot"
+version_group = "edgewit"

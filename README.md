@@ -67,6 +67,10 @@ curl -u "admin:$EDGEWIT_PASSWORD" localhost:9200
 Then follow the [quick start](https://viljami.github.io/edgewit/getting-started/quick-start/), or see
 [installation](https://viljami.github.io/edgewit/getting-started/installation/) to build from source.
 
+Releases are listed in [`CHANGELOG.md`](CHANGELOG.md) and on
+[GitHub](https://github.com/viljami/edgewit/releases). `latest` is the newest release, `main` the newest build of
+`main`.
+
 ## Building from source
 
 Needs Rust (the version in `rust-toolchain.toml`) and, for the image and end-to-end tests, Docker.

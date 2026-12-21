@@ -1,0 +1,100 @@
+# Releases with release-plz (release-plz.toml, docs/workflow.md "Versions"). PRs never touch the version.
+#
+#   release-pr  on every push to main: opens or updates one standing "chore: release vX.Y.Z" PR that bumps the
+#               workspace version in Cargo.toml and Cargo.lock, writes CHANGELOG.md and replaces `vNEXT` in the
+#               docs and the site with X.Y.Z. The bump is the highest class among the commits since the last v*
+#               tag: `Semver:` trailers, or conventional `feat:` / `fix!:` titles. Merging it is the release.
+#   release     on every push to main: when that push merged the release PR, tags vX.Y.Z and creates the GitHub
+#               release. Otherwise it does nothing. CI publishes the image under X.Y.Z from the same push.
+#
+# The release PR must run CI like any other PR, and GITHUB_TOKEN's pushes start no workflow. So release-pr opens
+# it with the RELEASE_PLZ_TOKEN secret: a fine-grained personal access token for this repository only, with
+# Contents and Pull requests set to "Read and write". The tag is pushed with GITHUB_TOKEN on purpose: CI already
+# publishes the release from the push to main, so the tag must not start a second build.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-plz-release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+        with:
+          cache: false
+      - uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5.149
+        with:
+          command: release
+          version: "0.5.0"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  release-pr:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-plz-pr
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: RELEASE_PLZ_TOKEN is set
+        env:
+          TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Add the RELEASE_PLZ_TOKEN repository secret (docs/workflow.md, \"Versions\"): without it" \
+              "the release PR would run no CI and could never merge."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_PLZ_TOKEN }}
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+        with:
+          cache: false
+      - id: release-plz
+        uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5.149
+        with:
+          command: release-pr
+          version: "0.5.0"
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
+      # release-plz rewrites the branch on every update, so this runs again each time. The commit is authored by
+      # github-actions[bot]: release-plz keeps force-pushing a PR whose only other commits come from bots.
+      - name: Replace vNEXT with the release version on the release PR
+        env:
+          PR: ${{ steps.release-plz.outputs.pr }}
+        run: |
+          branch=$(jq -r '.head_branch // empty' <<<"${PR:-null}")
+          if [ -z "$branch" ]; then
+            echo "No release PR: nothing to release since the last tag."
+            exit 0
+          fi
+          git fetch --quiet origin "$branch"
+          git switch --quiet --force-create "$branch" "origin/$branch"
+          version=$(grep -m1 '^version = ' Cargo.toml | cut -d '"' -f2)
+          python3 .github/scripts/replace_vnext.py "$version"
+          if git diff --quiet; then
+            echo "No vNEXT left to replace."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qam "docs: vNEXT is $version"
+          git push origin "HEAD:$branch"

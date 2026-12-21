@@ -85,14 +85,14 @@ Write self-documenting code: names, types and small functions say what happens. 
 
 ## Version
 
-Never change the workspace version (`[workspace.package] version` in the root `Cargo.toml`, and `Cargo.lock`). CI's `release` job bumps it once on `main` after the merge and tags the published image with it, so open PRs never conflict on it (`docs/workflow.md`, "Versions"). CI fails a PR that changes it. Your job is the class:
+Never change the workspace version (`[workspace.package] version` in the root `Cargo.toml`, and `Cargo.lock`). release-plz bumps it in its standing release PR, and merging that PR is the release, so open PRs never conflict on it (`docs/workflow.md`, "Versions"). CI fails a PR that changes it. Your job is the class:
 
 1. Classify the PR's shipped change (crates `[dependencies]` and `src/`, not tests or docs), from the user's point of view:
    - **major**: breaks existing behavior: a changed or removed endpoint, response field, config key or on-disk format;
    - **minor**: new behavior that is backwards compatible: a new endpoint, parameter, field or config key;
    - **patch**: a fix or an internal change with no new behavior (refactors are patch).
-2. Put the trailer `Semver: <class>` in your last commit, next to `Agent-Role:`. No trailer means patch. In a later round, add a commit with the trailer only if the class changed: the highest class in the PR wins.
-3. Where docs or the site name the version the change ships in ("done in …"), write `vNEXT`: the release job replaces it.
+2. Put the trailer `Semver: <class>` in your last commit, next to `Agent-Role:`. No trailer means patch. In a later round, add a commit with the trailer only if the class changed: the highest class since the last release wins. A conventional commit title (`feat: …` for minor, `feat!: …` for major) counts too, but the trailer is the rule here.
+3. Where docs or the site name the version the change ships in ("done in …"), write `vNEXT`: the release PR replaces it.
 4. Put one line in your final message: `Semver: <class> (<why>)`.
 
 ## Stay small
