@@ -117,6 +117,10 @@ order of the later items.
 - **A change feed (vNEXT):** `GET /_edgewit/{index}/_changes` gives another system every document change and
   delete since a cursor, so it can keep a copy of an index. A follower that falls too far behind is told so with a
   410 instead of missing a delete. See [Following an index](../../guides/change-feed/).
+- **Smaller on disk, faster `_bulk` (vNEXT):** compact generated `_id`s and a zstd document store, writes with a
+  generated `_id` that skip the version lookup and the delete, and no per-document copies in `_bulk`. The comparison's
+  data now takes 138 MiB against OpenSearch's 186 MiB and loads about 30% faster. See
+  [Smaller on disk, faster `_bulk`](../../blog/smaller-on-disk-faster-bulk/).
 
 ## Next
 
@@ -147,14 +151,6 @@ order of the later items.
   polling (a read that waits for the next change), reads from any node of a cluster, and document- and field-level
   security applied to the feed.
 - **`match` with `AND`.** The one search of the comparison where OpenSearch is still ahead, by about 5%.
-- **Smaller on disk, faster `_bulk`.** OpenSearch loaded the comparison's data faster and into less disk (179 MiB
-  against Edgewit's 252 MiB). In three milestones, each usable on its own:
-  1. Compact generated `_id`s (time, process and counter, like OpenSearch's) and a zstd document store for new
-     indices: the comparison's data takes about 45% less disk (done in vNEXT).
-  2. Documents with a generated `_id` skip the existing-version lookup and the delete, as in OpenSearch (done in
-     vNEXT).
-  3. Less copying per document in `_bulk` (done in vNEXT). `_bulk` now loads the comparison's data about 35% faster
-     than OpenSearch.
 - **Performance and size targets,** after the comparison: hard memory, image size and latency targets, set from the
   benchmark data and enforced in CI.
 

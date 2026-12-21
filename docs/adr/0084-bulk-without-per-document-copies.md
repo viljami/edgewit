@@ -27,7 +27,7 @@ container:
 | + ADR 0083 (generated ids skip lookup and delete) | 32.2–33.5 | 80,959–84,201 |
 | + this ADR | 28.0 | 96,802 |
 
-OpenSearch 3.10.1 loaded the same data at 70,163 docs/s with the same limits.
+OpenSearch 3.10.1 loaded the same data at 70,163 and 73,881 docs/s in two three-way runs with the same limits.
 
 ## Left for later
 
