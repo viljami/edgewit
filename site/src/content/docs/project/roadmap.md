@@ -151,7 +151,8 @@ order of the later items.
   against Edgewit's 252 MiB). In three milestones, each usable on its own:
   1. Compact generated `_id`s (time, process and counter, like OpenSearch's) and a zstd document store for new
      indices: the comparison's data takes about 45% less disk (done in vNEXT).
-  2. Documents with a generated `_id` skip the existing-version lookup and the delete, as in OpenSearch.
+  2. Documents with a generated `_id` skip the existing-version lookup and the delete, as in OpenSearch (done in
+     vNEXT).
   3. Less copying and parsing per document in `_bulk`.
 - **Performance and size targets,** after the comparison: hard memory, image size and latency targets, set from the
   benchmark data and enforced in CI.

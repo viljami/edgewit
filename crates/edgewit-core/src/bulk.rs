@@ -13,7 +13,7 @@ use crate::{
     engine::Engine,
     error::{ErrorKind, IndexError},
     id,
-    shard::{Change, Decide, Shard, Written},
+    shard::{Change, Decide, Shard, Write, Written},
     update::UpdateRequest,
 };
 
@@ -307,7 +307,14 @@ pub fn execute(
                         ops: Vec::new(),
                     })
                     .ops
-                    .push((items.len(), id.clone(), decide));
+                    .push((
+                        items.len(),
+                        Write {
+                            id: id.clone(),
+                            decide,
+                            generated: operation.id.is_none(),
+                        },
+                    ));
                 // Filled in once the batch has run.
                 items.push(item(&operation, id, copies, Err(IndexError::recovering())));
             }
@@ -317,17 +324,14 @@ pub fn execute(
         }
     }
     for Batch { meta, shard, ops } in batches.into_values() {
-        let (positions, ops): (Vec<usize>, Vec<(String, Decide<'static>)>) = ops
-            .into_iter()
-            .map(|(position, id, decide)| (position, (id, decide)))
-            .unzip();
+        let (positions, ops): (Vec<usize>, Vec<Write<'static>>) = ops.into_iter().unzip();
         if let Err(error) = ready(&meta, &shard) {
             for position in positions {
                 items[position].result = Err(error.clone());
             }
             continue;
         }
-        for (position, result) in positions.into_iter().zip(shard.write_batch(ops)) {
+        for (position, result) in positions.into_iter().zip(shard.write_all(ops)) {
             items[position].result = result;
         }
         if refresh {
@@ -367,7 +371,7 @@ fn map_dynamic(
 struct Batch {
     meta: IndexMeta,
     shard: Arc<Shard>,
-    ops: Vec<(usize, String, Decide<'static>)>,
+    ops: Vec<(usize, Write<'static>)>,
 }
 
 /// The index an operation writes to. A name no index can have is reported as OpenSearch reports it, in place of

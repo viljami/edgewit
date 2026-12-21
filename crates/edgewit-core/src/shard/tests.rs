@@ -234,3 +234,56 @@ fn a_batch_is_one_wal_append_that_survives_a_crash() {
         written(Outcome::Created, 1, 100)
     );
 }
+
+fn generated_op(id: &str, source: &str) -> Write<'static> {
+    let source = source.to_owned();
+    Write {
+        id: id.to_owned(),
+        decide: Box::new(move |current: Option<&StoredDoc>| {
+            assert!(current.is_none(), "a generated id has no document yet");
+            Ok(Change::Index(source))
+        }),
+        generated: true,
+    }
+}
+
+#[test]
+fn generated_ids_create_documents_that_read_search_and_survive_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let shard = open(dir.path());
+    let results = shard.write_all(vec![
+        generated_op("g1", "{\"n\":1}"),
+        generated_op("g2", "{}"),
+    ]);
+    let outcomes: Vec<Written> = results.into_iter().map(Result::unwrap).collect();
+    assert_eq!(
+        outcomes,
+        vec![
+            written(Outcome::Created, 1, 0),
+            written(Outcome::Created, 1, 1)
+        ]
+    );
+    assert_eq!(source(&shard, "g1").as_deref(), Some("{\"n\":1}"));
+    shard.refresh().unwrap();
+    assert_eq!(shard.searcher().num_docs(), 2);
+    // A later write to the same id is the client's: it replaces the document.
+    assert_eq!(index(&shard, "g1", "{}"), written(Outcome::Updated, 2, 2));
+    drop(shard);
+
+    let shard = open(dir.path());
+    assert_eq!(shard.searcher().num_docs(), 2);
+    assert_eq!(source(&shard, "g1").as_deref(), Some("{}"));
+}
+
+#[test]
+fn a_generated_write_replayed_from_the_wal_is_indexed_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let shard = open(dir.path());
+    assert!(shard.write_all(vec![generated_op("g", "{}")])[0].is_ok());
+    // Dropped without a refresh: the next open replays the WAL.
+    drop(shard);
+
+    let shard = open(dir.path());
+    assert_eq!(shard.searcher().num_docs(), 1);
+    assert_eq!(source(&shard, "g").as_deref(), Some("{}"));
+}
