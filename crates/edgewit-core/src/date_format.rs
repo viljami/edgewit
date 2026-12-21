@@ -1,5 +1,5 @@
 //! Dates in a field's `format` (spec §4: built-in formats joined with `||`), read as epoch milliseconds, as
-//! OpenSearch stores them. A format may also be a Java pattern such as `dd/MM/yyyy` (ADR 0008, ADR 0074), read as
+//! OpenSearch stores them. A format may also be a Java pattern such as `dd/MM/yyyy` (ADR 0008, ADR 0075), read as
 //! [`crate::java_time`] reads it, and may start with OpenSearch's legacy `8` prefix.
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/date/>
 
