@@ -134,6 +134,11 @@ fn index(action: &'static str, expression: &str, creates: bool) -> Access {
     index("indices:admin/cache/clear", "logs", false)
 )]
 #[case::edgewit_docs("GET", "/_edgewit/docs", cluster(&["cluster:monitor/main"]))]
+#[case::change_feed(
+    "GET",
+    "/_edgewit/logs/_changes",
+    index("indices:data/read/changes", "logs", false)
+)]
 #[case::decoded_name(
     "GET",
     "/logs%2A/_search",

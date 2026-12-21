@@ -284,6 +284,7 @@ impl From<IndexError> for OpenSearchError {
             | ErrorKind::InvalidSnapshotNameException => StatusCode::BAD_REQUEST,
             ErrorKind::VersionConflictEngineException => StatusCode::CONFLICT,
             ErrorKind::RejectedExecutionException => StatusCode::TOO_MANY_REQUESTS,
+            ErrorKind::ChangesExpiredException => StatusCode::GONE,
             ErrorKind::SearchPhaseExecutionException => error
                 .detail
                 .as_ref()

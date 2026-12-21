@@ -5,6 +5,7 @@ pub mod aliases;
 pub mod analyze;
 pub mod bulk;
 pub mod cat;
+pub mod changes;
 pub mod cluster;
 pub mod cluster_settings;
 pub mod cluster_state;

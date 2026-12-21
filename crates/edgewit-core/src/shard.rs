@@ -5,11 +5,13 @@
 //! serialized and each takes the next `_seq_no`. It is acknowledged only after its WAL record is fsynced (D1).
 
 pub mod counters;
+mod feed;
 mod history;
 pub mod maintenance;
 mod outcome;
 pub mod replica;
 
+pub use feed::Feed;
 pub use history::FILE as HISTORY_FILE;
 pub use outcome::Outcome;
 

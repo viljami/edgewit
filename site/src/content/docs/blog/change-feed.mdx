@@ -1,0 +1,50 @@
+---
+title: 'Follow an index: the change feed'
+description: Edgewit vNEXT adds GET /_edgewit/{index}/_changes, every document change and delete since a cursor, so another system can keep a copy of an index.
+date: 2026-12-21T12:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: A cache, a cloud sync or another device can now follow an Edgewit index from a _seq_no, deletes included, and is told with a 410 when it fell too far behind instead of silently missing a delete.
+---
+
+Edge data rarely stays on the edge. A device keeps its own index and a central system wants a copy; a cache wants to
+drop what was deleted; a sync job wants only what changed since its last run. Polling a search over a timestamp field
+misses deletes and late writes. Edgewit vNEXT has a change feed instead.
+
+```sh
+curl 'localhost:9200/_edgewit/sensors/_changes?since=1200'
+```
+
+```json
+{
+  "_index": "sensors",
+  "changes": [
+    {"_shard": 0, "_seq_no": 1200, "_id": "t-17", "_version": 4, "op": "index", "_source": {"temp": 21.4}},
+    {"_shard": 0, "_seq_no": 1203, "_id": "t-09", "_version": 2, "op": "delete"}
+  ],
+  "next": "1204"
+}
+```
+
+Apply the changes in order, store `next`, and send it back as `since`. That is the whole protocol.
+
+## Built on what every shard already keeps
+
+Every document in Edgewit carries the `_seq_no` of its last write, and every shard keeps its last 10,000 deletes so a
+replica that was away for a moment gets only what it missed. The feed reads the same history. A document written
+three times since your position appears once, at its last write: you get the index's state, which is what a copy
+needs.
+
+## Exact about what it cannot tell you
+
+A shard keeps a bounded number of deletes. A follower that falls further behind than that would miss one, so the feed
+answers **410 `changes_expired_exception`** instead, and the follower reads again from the start. While a first read
+is paged, the cursor carries a horizon (`120~5000`) so the shard can tell exactly which deletes the follower still
+needs: a paged first read keeps working through thousands of deletes between its pages.
+
+## Next
+
+This is the first of five steps. Next come cheap polls (an indexed `_seq_no`, so a read skips documents that did not
+change), long polling, reads from any node of a cluster, and document- and field-level security on the feed. See
+[Following an index](../../guides/change-feed/) for the details and the
+[roadmap](../../project/roadmap/) for the order.

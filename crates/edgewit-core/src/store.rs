@@ -83,6 +83,8 @@ pub struct Store {
     norms: Field,
     /// The `_seq_no` of each segment's first document, read once per segment (#134).
     first_seq_nos: HashMap<tantivy::index::SegmentId, u64>,
+    /// The next `_seq_no` the last commit recorded: the searcher holds every operation below it (ADR 0074).
+    committed: u64,
 }
 
 impl Store {
@@ -201,6 +203,7 @@ impl Store {
             text,
             norms,
             first_seq_nos: HashMap::new(),
+            committed: next_seq_no,
         };
         Ok((store, next_seq_no))
     }
@@ -380,7 +383,14 @@ impl Store {
         prepared.set_payload(&payload);
         prepared.commit().map_err(io::Error::other)?;
         writer.wait_merging_threads().map_err(io::Error::other)?;
+        self.committed = next_seq_no;
         self.reader.reload().map_err(io::Error::other)
+    }
+
+    /// The next `_seq_no` the last commit recorded.
+    #[must_use]
+    pub fn committed(&self) -> u64 {
+        self.committed
     }
 
     /// Commits even without writes since the last commit, so a rebuilt index records `next_seq_no`.
@@ -461,6 +471,7 @@ impl std::fmt::Debug for Store {
 }
 
 mod export;
+mod feed;
 mod merge;
 mod order;
 #[cfg(test)]

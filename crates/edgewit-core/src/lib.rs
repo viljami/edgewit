@@ -9,6 +9,7 @@ pub mod analysis;
 pub mod atomic_file;
 pub mod bulk;
 pub mod catalog;
+pub mod changes;
 pub mod create_body;
 pub mod date_format;
 pub mod date_math;

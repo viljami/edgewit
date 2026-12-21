@@ -1,15 +1,16 @@
-//! The search routes: `/_search` and `/_count` without an index, scroll and point in time, and the debugging and
-//! query APIs.
+//! The search routes: `/_search` and `/_count` without an index, scroll and point in time, the debugging and
+//! query APIs, and the change feed.
 
 use axum::http::Method;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{analyze, documented, ppl, search, sql, state::AppState};
+use crate::{analyze, changes, documented, ppl, search, sql, state::AppState};
 
 /// `/_search` and `/_count` without an index, scroll and point in time (ADR 0034), `_analyze` (ADR 0044) and
-/// `_validate/query` and `_explain` (ADR 0045).
+/// `_validate/query` and `_explain` (ADR 0045), and the change feed (ADR 0074).
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     router
+        .routes(documented(&[Method::GET], routes!(changes::get)))
         .routes(documented(
             &[Method::GET, Method::POST],
             routes!(search::all::get, search::all::post),

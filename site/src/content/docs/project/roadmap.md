@@ -114,6 +114,9 @@ order of the later items.
 - **Audit logs (3.41.0):** failed logins, refused and granted requests and index changes, recorded as OpenSearch's
   security plugin records them, into a daily `security-auditlog-*` index, standard output or the server log, with
   `audit.yml` and the audit API. See [Users and roles](../../guides/users-and-roles/#audit-logs).
+- **A change feed (vNEXT):** `GET /_edgewit/{index}/_changes` gives another system every document change and
+  delete since a cursor, so it can keep a copy of an index. A follower that falls too far behind is told so with a
+  410 instead of missing a delete. See [Following an index](../../guides/change-feed/).
 
 ## Next
 
@@ -140,6 +143,9 @@ order of the later items.
 - **The rest of OpenSearch's security plugin,** one release each: compliance audit (security changes, watched reads
   and writes, settings changes, webhook and remote sinks), field masking, API keys, document- and field-level security
   in a cluster, and Dashboards tenants.
+- **The change feed, continued.** Cheap polls (an indexed `_seq_no`, so a read skips unchanged documents), long
+  polling (a read that waits for the next change), reads from any node of a cluster, and document- and field-level
+  security applied to the feed.
 - **`match` with `AND`.** The one search of the comparison where OpenSearch is still ahead, by about 5%.
 - **Ingest speed.** OpenSearch still loads the comparison's data about a quarter faster.
 - **Performance and size targets,** after the comparison: hard memory, image size and latency targets, set from the
@@ -149,7 +155,6 @@ order of the later items.
 
 These are designed or sketched, and wait for users who need them:
 
-- **A change feed** (`_changes` from a `_seq_no`), so other systems can follow an index.
 - **WebAssembly plugins.** [Sidecar plugins](../../guides/plugins/) cover whole features; an embedded WebAssembly
   runtime would add custom per-document code (ingest processors, analyzers) without rebuilding anything.
 - **More of OpenSearch:** `nested` fields as separate documents (today a `nested` field is stored as an object).
