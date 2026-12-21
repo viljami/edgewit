@@ -20,7 +20,7 @@ use edgewit_core::{
 use serde_json::{Map, Value, json};
 
 use crate::{
-    cluster::Cluster,
+    cluster::{Cluster, ccs},
     contexts::Contexts,
     error::OpenSearchError,
     indices::{blocking, reject_path},
@@ -309,36 +309,35 @@ async fn run_search(
         }
         return Ok(render::json(&body, pretty));
     }
-    let Some(index) = options::available(&engine, &request.query, &request.index)? else {
-        let nothing = search::SearchResult {
-            total: Some((0, true)),
-            max_score: Some(json!(0.0)),
-            hits: Vec::new(),
-            shards: 0,
-            aggregations: None,
-        };
-        let mut body = render_result(nothing, parsed.size);
-        if as_int {
-            options::plain_total(&mut body);
-        }
-        return Ok(render::json(&body, pretty));
-    };
-    let raw = request.body;
-    let mut body = if let Some(cluster) = cluster {
-        crate::cluster::search::answer(&cluster, &engine, &index, parsed, &raw, size, preference)
-            .await?
+    let remote = cluster
+        .as_ref()
+        .filter(|cluster| ccs::names_remote(cluster, &request.index));
+    let mut body = if let Some(cluster) = remote {
+        let ask = ccs::ask(&request.index, &request.body, from, size, dfs);
+        ccs::search(cluster, &engine, ask, parsed, request.reader.user()).await?
     } else {
-        let only = preference.shards;
-        let reader = request.reader;
-        blocking(move || {
-            let searched = Searched {
-                index: &index,
-                reader: &reader,
-                only: only.as_deref(),
-            };
-            answer(&engine, &searched, &mut parsed, &raw, size)
-        })
-        .await?
+        let Some(index) = options::available(&engine, &request.query, &request.index)? else {
+            return Ok(options::no_indices(parsed.size, as_int, pretty));
+        };
+        let raw = request.body;
+        if let Some(cluster) = cluster {
+            crate::cluster::search::answer(
+                &cluster, &engine, &index, parsed, &raw, size, preference,
+            )
+            .await?
+        } else {
+            let only = preference.shards;
+            let reader = request.reader;
+            blocking(move || {
+                let searched = Searched {
+                    index: &index,
+                    reader: &reader,
+                    only: only.as_deref(),
+                };
+                answer(&engine, &searched, &mut parsed, &raw, size)
+            })
+            .await?
+        }
     };
     let took = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     body["took"] = json!(took);

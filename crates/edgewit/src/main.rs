@@ -86,22 +86,18 @@ async fn serve() -> ExitCode {
     let writer_memory = usize::try_from(config.writer_memory_mb << 20).unwrap_or(usize::MAX);
     let engine = Arc::new(Engine::new(catalog, &config.data_dir, writer_memory));
     let clustered = config.discovery.is_cluster();
-    let api = if clustered {
+    let (api, cluster) = if clustered {
         match cluster_api(&config, &engine, &node).await {
-            Ok(api) => api,
+            Ok((api, cluster)) => (api, Some(cluster)),
             Err(err) => {
                 eprintln!("edgewit: {err}");
                 return ExitCode::FAILURE;
             }
         }
     } else {
-        single_node_api(
-            &engine,
-            Arc::clone(&node),
-            Duration::from_secs(config.ism.job_interval_secs),
-        )
+        (single_node_api(&engine, Arc::clone(&node), &config), None)
     };
-    let app = match protect(api, &config, &engine, &node) {
+    let app = match protect(api, &config, &engine, &node, cluster.as_deref()) {
         Ok(app) => app,
         Err(err) => {
             eprintln!("edgewit: {err}");
@@ -161,24 +157,25 @@ fn spawn_background(engine: &Arc<Engine>, config: &edgewit::config::Config, clus
 fn single_node_api(
     engine: &Arc<Engine>,
     node: Arc<edgewit::node::Node>,
-    ism_every: Duration,
+    config: &edgewit::config::Config,
 ) -> axum::Router {
+    let ism_every = Duration::from_secs(config.ism.job_interval_secs);
     let api = edgewit::app_with(Arc::clone(engine), node);
     tokio::spawn(edgewit::sm_jobs::scheduler(Arc::clone(engine), api.clone()));
     tokio::spawn(ism_scheduler(Arc::clone(engine), api.clone(), ism_every));
     api
 }
 
-/// Joins the cluster (ADR 0022) and returns the API that coordinates over it.
+/// Joins the cluster (ADR 0022) and returns the API that coordinates over it, and the cluster.
 async fn cluster_api(
     config: &edgewit::config::Config,
     engine: &Arc<Engine>,
     node: &Arc<edgewit::node::Node>,
-) -> Result<axum::Router, String> {
+) -> Result<(axum::Router, Arc<edgewit::cluster::Cluster>), String> {
     let launched = edgewit::cluster::launch::launch(config, Arc::clone(engine), Arc::clone(node))
         .await
         .map_err(|err| format!("cannot join the cluster: {err}"))?;
-    Ok(launched.api)
+    Ok((launched.api, launched.cluster))
 }
 
 /// The TLS acceptor, if `tls.*` is set, after logging the warnings for an API other machines can reach without
@@ -231,12 +228,14 @@ fn with_sidecars(
 }
 
 /// `api` with the sidecar plugins (ADR 0051), behind users and roles when `security.enabled` is on, as it is by
-/// default. The sidecars' paths need their own permissions there.
+/// default. The sidecars' paths need their own permissions there. A cluster's searches from other clusters
+/// (ADR 0086) are checked with the same roles.
 fn protect(
     api: axum::Router,
     config: &edgewit::config::Config,
     engine: &Arc<Engine>,
     node: &edgewit::node::Node,
+    cluster: Option<&edgewit::cluster::Cluster>,
 ) -> Result<axum::Router, String> {
     let inner = api.clone();
     let (api, plugins) = with_sidecars(api, edgewit::plugins::Sidecars::new(&config.plugins)?);
@@ -246,6 +245,9 @@ fn protect(
     let layer = security_layer(config, engine, plugins, |audit| {
         edgewit::security::audit::start(&config.security.audit, audit, node, &inner)
     })?;
+    if let Some(cluster) = cluster {
+        let _ = cluster.security.set(Arc::clone(&layer));
+    }
     Ok(edgewit::security::protect(api, layer))
 }
 

@@ -5,9 +5,9 @@
 
 use axum::body::Bytes;
 use edgewit_core::{engine::Engine, error::IndexError};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
-use crate::{error::OpenSearchError, params};
+use crate::{error::OpenSearchError, params, render};
 
 /// The parameters this module reads.
 pub(super) const PARAMS: &[&str] = &[
@@ -151,4 +151,20 @@ fn flag(query: &[(String, String)], name: &str) -> Result<Option<bool>, OpenSear
             "Could not convert [{name}] to boolean"
         ))),
     }
+}
+
+/// The answer of a search whose expression names no available index.
+pub fn no_indices(size: u64, as_int: bool, pretty: bool) -> axum::response::Response {
+    let nothing = edgewit_core::search::SearchResult {
+        total: Some((0, true)),
+        max_score: Some(json!(0.0)),
+        hits: Vec::new(),
+        shards: 0,
+        aggregations: None,
+    };
+    let mut body = super::render_result(nothing, size);
+    if as_int {
+        plain_total(&mut body);
+    }
+    render::json(&body, pretty)
 }
