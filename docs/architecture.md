@@ -62,12 +62,12 @@ counts one active primary per shard and one unassigned copy per replica (ADR 001
 | `engine` | `Engine`: the catalog plus one `Shard` per index shard, shard 0 in `<data_dir>/indices/<uuid>/` and shard `n` in `<uuid>/shards/<n>/` (ADR 0019); recovery gate, refresh scheduler tick, commit on shutdown |
 | `routing` | The shard OpenSearch routes an `_id` to (murmur3 of the UTF-16 id, `routing_num_shards`) |
 | `shard` | One shard's documents: writes serialized under one lock, `_version`/`_seq_no`, live map for real-time GET, tombstones, refresh = commit |
-| `store` | The tantivy index: fixed schema (`_id`, `_source`, `_version`, `_seq_no`), commit payload with the next `_seq_no` |
+| `store` | The tantivy index: fixed schema (`_id`, `_source`, `_version`, `_seq_no`), commit payload with the next `_seq_no`; new indices store documents with zstd in 16 KiB blocks (ADR 0082) |
 | `wal` | Write-ahead log segments: CRC-framed JSON records, fsync per append, torn-tail truncation, truncate after commit |
 | `document` | A document body and its fields against the mapping, with OpenSearch's errors |
 | `date_format` | Whether a value is a date in a field's built-in `format` |
 | `update` | `_update` body parsing and the change it makes (merge, upsert, noop) |
-| `id` | Id length check and generated ids |
+| `id` | Id length check, compact document ids from time, process and counter, and random uuids (ADR 0082) |
 
 `crates/edgewit` adds `documents` (`_doc`, `_create`), `update` (`_update`) and `refresh` (`_refresh`). The router state
 is `AppState { engine }`; index handlers extract `Arc<Catalog>` from it, document handlers `Arc<Engine>`.

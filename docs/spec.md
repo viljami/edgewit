@@ -79,7 +79,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 - Indices created before 3.0 keep the `dynamic` they were created with (`strict` when the client omitted it, the 2.x default). Set `"dynamic": "strict"` on an index or template to catch a typo in a field name rather than map it.
 - New fields may be added to the mapping of an existing index (`PUT /{index}/_mapping`). Changing the type of an existing field returns OpenSearch's `illegal_argument_exception`.
 - `_source` is always stored. `_update` needs it.
-- `_id`: given by the client, or generated (OpenSearch-style random id) when the client gives none.
+- `_id`: given by the client, or generated when the client gives none: 20 URL-safe characters from the time, the process and a counter, like OpenSearch's time-based ids (ADR 0082).
 - `_version` and `_seq_no` / `_primary_term` are returned as in OpenSearch: `_version` counts per document, and `_seq_no` is a counter per shard, as in OpenSearch (one counter per index for a one-shard index).
 - Index names follow OpenSearch's rules: lowercase; none of `\ / * ? " < > | , # :` or spaces; must not start with `-`, `_` or `+`; must not be `.` or `..`; at most 255 bytes.
 - **Supported create-index body (everything else is rejected, never ignored).** Edgewit accepts a small subset and answers the rest with OpenSearch's own 400 error, so nothing is silently dropped:

@@ -24,9 +24,10 @@ use tantivy::{
     directory::MmapDirectory,
     query::{BooleanQuery, Occur, Query, TermQuery},
     schema::{
-        Field, IndexRecordOption, JsonObjectOptions, OwnedValue, STORED, STRING, Schema,
-        TextFieldIndexing, Value,
+        Field, IndexRecordOption, JsonObjectOptions, OwnedValue, STORED, Schema, TextFieldIndexing,
+        TextOptions, Value,
     },
+    store::{Compressor, ZstdCompressor},
 };
 
 use crate::{
@@ -135,7 +136,18 @@ impl Store {
     fn open_dir(dir: &Path, memory: usize) -> io::Result<(Self, u64)> {
         fs::create_dir_all(dir)?;
         let mut schema = Schema::builder();
-        let id = schema.add_text_field("_id", STRING | STORED);
+        // No field norms: `_id` is matched, never scored by length (ADR 0082).
+        let id = schema.add_text_field(
+            "_id",
+            TextOptions::default()
+                .set_indexing_options(
+                    TextFieldIndexing::default()
+                        .set_tokenizer("raw")
+                        .set_fieldnorms(false)
+                        .set_index_option(IndexRecordOption::Basic),
+                )
+                .set_stored(),
+        );
         let source = schema.add_bytes_field("_source", STORED);
         let version = schema.add_u64_field("_version", STORED);
         let seq_no = schema.add_u64_field("_seq_no", STORED);
@@ -169,7 +181,7 @@ impl Store {
         let index = if Index::exists(&directory).map_err(io::Error::other)? {
             Index::open(directory)
         } else {
-            Index::create(directory, schema.build(), IndexSettings::default())
+            Index::create(directory, schema.build(), settings())
         }
         .map_err(io::Error::other)?;
         text::register(&index);
@@ -427,6 +439,19 @@ impl Store {
 
     fn term(&self, id: &str) -> Term {
         Term::from_field_text(self.id, id)
+    }
+}
+
+/// New indices' settings: the document store compressed with zstd in 16 KiB blocks, which keeps `_source` about a
+/// third smaller than LZ4 and reads as fast (ADR 0082). An index made before keeps its own settings in its
+/// `meta.json`, and every segment records its own compressor, so old and new segments read side by side.
+fn settings() -> IndexSettings {
+    IndexSettings {
+        docstore_compression: Compressor::Zstd(ZstdCompressor {
+            compression_level: Some(3),
+        }),
+        docstore_blocksize: 16_384,
+        ..IndexSettings::default()
     }
 }
 

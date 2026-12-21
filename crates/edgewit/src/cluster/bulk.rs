@@ -213,7 +213,7 @@ fn split(context: &Context, body: &[u8], default_index: Option<&str>) -> Option<
         let id = match meta.get("_id") {
             Some(Value::String(id)) => Some(id.clone()),
             None if kind != "delete" && kind != "update" => {
-                let id = edgewit_core::id::generate().ok()?;
+                let id = edgewit_core::id::document().ok()?;
                 meta.insert("_id".to_owned(), Value::String(id.clone()));
                 Some(id)
             }

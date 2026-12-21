@@ -282,7 +282,7 @@ async fn document(context: &Arc<Context>, request: Request, index: &str, id: &st
 
 /// `POST /{index}/_doc`: the coordinating node picks the id, so it knows the shard, and sends it as a `PUT`.
 async fn auto_id(context: &Arc<Context>, request: Request, index: &str) -> Response {
-    let id = match edgewit_core::id::generate() {
+    let id = match edgewit_core::id::document() {
         Ok(id) => id,
         Err(err) => return OpenSearchError::from(IndexError::from(err)).into_response(),
     };
