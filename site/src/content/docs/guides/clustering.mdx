@@ -202,7 +202,22 @@ curl -s localhost:9200/_remote/info
 ```
 
 `_remote/info` asks each seed whether it answers and reports the remote as `connected` when a node of a formed
-cluster does. Searching `edge-1:logs-*` from the central cluster comes next.
+cluster does.
+
+A search then names a remote cluster's indices as `alias:index`, and the alias may be a pattern (vNEXT):
+
+```sh
+curl -s -XPOST 'localhost:9200/logs-*,edge-*:logs-*/_search' -H 'content-type: application/json' -d '{
+  "size": 10, "sort": [{"@timestamp": "desc"}], "aggs": {"hosts": {"terms": {"field": "host"}}}
+}'
+```
+
+Every cluster's shards are merged as one cluster's are, so sorts, totals and `terms` counts are exact across sites.
+Remote hits name their index `edge-1:logs-2026.12`, and `_clusters` counts the clusters that answered and the ones
+skipped: a remote with `skip_unavailable` that does not answer is skipped, any other fails the search. With security
+on, each remote checks the user's search permission with its own roles, mapped from the user's name and backend
+roles, so a site decides what the central cluster may read. `_count`, `_msearch`, `collapse`, `top_hits`, scroll and
+point in time do not reach remote clusters yet.
 
 ## Removing a node for good
 
