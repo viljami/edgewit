@@ -1,10 +1,12 @@
 //! The root of a mapping: `dynamic` (spec §4), and how `dynamic: true` types a new string (ADR 0077):
-//! `date_detection`, `dynamic_date_formats` and `numeric_detection`, kept and shown only when given, as in OpenSearch.
+//! `date_detection`, `dynamic_date_formats`, `numeric_detection` and `dynamic_templates` (ADR 0078), kept and shown
+//! only when given, as in OpenSearch.
 //! <https://docs.opensearch.org/3.10/mappings/#dynamic-mapping-settings>
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use super::templates::{self, DynamicTemplate};
 use crate::{
     date_format::{self, FormatError},
     error::IndexError,
@@ -28,6 +30,10 @@ pub enum Dynamic {
     /// Unmapped fields are added to the mappings with an inferred type, then indexed (ADR 0026).
     #[default]
     True,
+    /// Like `strict`, except that a field a dynamic template matches is mapped by it (ADR 0078).
+    StrictAllowTemplates,
+    /// Like `false`, except that a field a dynamic template matches is mapped by it (ADR 0078).
+    FalseAllowTemplates,
 }
 
 impl Dynamic {
@@ -38,28 +44,55 @@ impl Dynamic {
             Self::Strict => "strict",
             Self::False => "false",
             Self::True => "true",
+            Self::StrictAllowTemplates => "strict_allow_templates",
+            Self::FalseAllowTemplates => "false_allow_templates",
         }
+    }
+
+    /// The value `text` names.
+    #[must_use]
+    pub fn named(text: &str) -> Option<Self> {
+        [
+            Self::Strict,
+            Self::False,
+            Self::True,
+            Self::StrictAllowTemplates,
+            Self::FalseAllowTemplates,
+        ]
+        .into_iter()
+        .find(|dynamic| dynamic.as_str() == text)
+    }
+
+    /// Whether a new field may be mapped: by any type (`true`), or by a dynamic template only.
+    #[must_use]
+    pub fn maps_fields(self) -> bool {
+        matches!(
+            self,
+            Self::True | Self::StrictAllowTemplates | Self::FalseAllowTemplates
+        )
     }
 }
 
-/// `dynamic` as a string or a JSON boolean: `strict`, `false` or `true`.
+/// `dynamic` as a string or a JSON boolean: `strict`, `false`, `true`, `strict_allow_templates` or
+/// `false_allow_templates`.
 pub(crate) fn parse_dynamic(value: &Value) -> Result<Dynamic, IndexError> {
     let text = value
         .as_str()
         .map_or_else(|| value.to_string(), str::to_owned);
-    match text.as_str() {
-        "strict" => Ok(Dynamic::Strict),
-        "false" => Ok(Dynamic::False),
-        "true" => Ok(Dynamic::True),
-        _ => Err(IndexError::mapper_parsing(format!(
-            "Edgewit supports [dynamic] [strict], [false] or [true], got [{text}]"
-        ))),
-    }
+    Dynamic::named(&text).ok_or_else(|| {
+        IndexError::mapper_parsing(format!(
+            "Edgewit supports [dynamic] [strict], [false], [true], [strict_allow_templates] or \
+             [false_allow_templates], got [{text}]"
+        ))
+    })
 }
 
-/// How a new string is typed: each setting is `None` until a mapping gives it.
+/// How `dynamic` maps a new field: the detection settings and the dynamic templates (ADR 0078), each `None` until
+/// a mapping gives it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Detection {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dynamic_templates: Option<Vec<DynamicTemplate>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub date_detection: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -75,8 +108,8 @@ impl Detection {
         *self == Self::default()
     }
 
-    /// Reads `key` when it is one of the three settings (`date_formats` is OpenSearch's older name for
-    /// `dynamic_date_formats`); `false` for any other key.
+    /// Reads `key` when it is `dynamic_templates` or one of the three detection settings (`date_formats` is
+    /// OpenSearch's older name for `dynamic_date_formats`); `false` for any other key.
     ///
     /// # Errors
     ///
@@ -89,6 +122,7 @@ impl Detection {
             "dynamic_date_formats" | "date_formats" => {
                 self.dynamic_date_formats = Some(date_formats(value)?);
             }
+            "dynamic_templates" => self.dynamic_templates = Some(templates::parse(value)?),
             _ => return Ok(false),
         }
         Ok(true)
@@ -96,6 +130,10 @@ impl Detection {
 
     /// Adds the settings that were given to a rendered mapping.
     pub(super) fn render(&self, out: &mut Map<String, Value>) {
+        if let Some(templates) = &self.dynamic_templates {
+            let shown = templates.iter().map(DynamicTemplate::render).collect();
+            out.insert("dynamic_templates".to_owned(), Value::Array(shown));
+        }
         if let Some(formats) = &self.dynamic_date_formats {
             out.insert("dynamic_date_formats".to_owned(), formats.clone().into());
         }
@@ -109,6 +147,9 @@ impl Detection {
 
     /// Takes the settings `update` gives.
     pub(super) fn merge(&mut self, update: &Self) {
+        if update.dynamic_templates.is_some() {
+            self.dynamic_templates.clone_from(&update.dynamic_templates);
+        }
         if update.date_detection.is_some() {
             self.date_detection = update.date_detection;
         }
@@ -119,6 +160,15 @@ impl Detection {
         if update.numeric_detection.is_some() {
             self.numeric_detection = update.numeric_detection;
         }
+    }
+
+    /// The first template that maps the new field `name` at `path` whose detected type is `kind`.
+    #[must_use]
+    pub fn template_for(&self, path: &str, name: &str, kind: &str) -> Option<&DynamicTemplate> {
+        self.dynamic_templates
+            .iter()
+            .flatten()
+            .find(|template| template.matches(path, name, kind))
     }
 
     /// Whether a string may become a `date`: `true` unless `date_detection` is `false`.

@@ -21,7 +21,7 @@ impl Engine {
         id: &str,
         document: &Map<String, Value>,
     ) -> Result<Option<IndexMeta>, IndexError> {
-        let Some(update) = meta.mappings.dynamic_fields(document) else {
+        let Some(update) = meta.mappings.dynamic_fields(document)? else {
             return Ok(None);
         };
         let mut mapped = meta.mappings.clone();

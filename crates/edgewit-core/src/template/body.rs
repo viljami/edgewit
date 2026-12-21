@@ -220,12 +220,17 @@ fn create_body(template: &IndexTemplate, body: &Map<String, Value>) -> Value {
     Value::Object(merged)
 }
 
-/// `over` merged into `base`: objects key by key, anything else replaced.
+/// `over` merged into `base`: objects key by key, `dynamic_templates` by name, anything else replaced.
 pub(super) fn deep_merge(base: &mut Value, over: &Value) {
     match (base, over) {
         (Value::Object(base), Value::Object(over)) => {
             for (key, value) in over {
                 match base.get_mut(key) {
+                    Some(Value::Array(existing))
+                        if key == "dynamic_templates" && value.is_array() =>
+                    {
+                        merge_named(existing, value.as_array().map_or(&[], Vec::as_slice));
+                    }
                     Some(existing) => deep_merge(existing, value),
                     None => {
                         base.insert(key.clone(), value.clone());
@@ -234,6 +239,25 @@ pub(super) fn deep_merge(base: &mut Value, over: &Value) {
             }
         }
         (base, over) => *base = over.clone(),
+    }
+}
+
+/// Dynamic templates of a later layer merged into an earlier one's, as OpenSearch composes them: one with a name
+/// already there takes its place, a new one goes last.
+fn merge_named(base: &mut Vec<Value>, over: &[Value]) {
+    let name = |template: &Value| {
+        template
+            .as_object()
+            .and_then(|named| named.keys().next().cloned())
+    };
+    for template in over {
+        match base
+            .iter_mut()
+            .find(|existing| name(existing).is_some() && name(existing) == name(template))
+        {
+            Some(existing) => *existing = template.clone(),
+            None => base.push(template.clone()),
+        }
     }
 }
 

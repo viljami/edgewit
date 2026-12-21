@@ -14,6 +14,7 @@ use crate::{
 pub use options::Options;
 pub(super) use root::parse_dynamic;
 pub use root::{Detection, Dynamic};
+pub use templates::DynamicTemplate;
 pub use text::TextField;
 
 /// OpenSearch 3.10's field types that Edgewit does not support.
@@ -467,6 +468,7 @@ mod dynamic;
 mod merge;
 mod options;
 mod root;
+mod templates;
 #[cfg(test)]
 mod tests;
 mod text;
