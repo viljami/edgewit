@@ -6,20 +6,21 @@
 #   (The red check, that new tests fail before their implementation, runs in the conductor: red_gate.py.)
 #   lint       fmt, clippy pedantic (tests included), 500-line limit, no lint suppressions
 #   deny       shipped code: no jemalloc, licenses, advisories; all code incl. tests: crates.io only
-#   version    a PR leaves the workspace version alone: `release` sets it on main, so PRs never conflict on it
+#   version    a PR leaves the workspace version alone: only the release PR changes it (release.yml), so PRs
+#              never conflict on it
 #
 # Path filtering: the `changes` job decides whether the Rust/image jobs run. Jobs skipped by `if:`
-# report "skipped", which satisfies required status checks. A site or docs PR skips them: a Cargo.toml/Cargo.lock
-# change that is only the workspace version does not count.
+# report "skipped", which satisfies required status checks. A site or docs PR skips them, and so does the release
+# PR: on a PR, a Cargo.toml/Cargo.lock change that is only the workspace version does not count. On main it does:
+# that push is a release, and its image is built and published under the new version.
 # When unsure, it runs everything: ci.yml itself, manual runs and release tags always build.
 #   scripts    unit tests of .github/scripts, when they change
 #   test       unit + integration tests on native amd64 AND arm64
 #   oracle     OpenSearch-compat e2e tests pass against real OpenSearch (proves the tests are right)
 #   image      per-arch native image build, smoke + e2e against the image, size report / gate
-#   release    on main, after every gate passed: bumps the workspace version once and pushes that commit
-#              (docs/workflow.md, "Versions"); push and publish build the release commit
 #   push       per-arch image pushed by digest, in a job of its own with the write token (never on PRs)
-#   publish    multi-arch manifest to ghcr.io, only after every gate passed (never on PRs)
+#   publish    multi-arch manifest to ghcr.io, only after every gate passed (never on PRs); the version, X.Y and
+#              `latest` tags only when the push is a release (the release PR merged, docs/workflow.md "Versions")
 name: CI
 
 on:
@@ -67,8 +68,9 @@ jobs:
           # Pull request: compares with the PR base automatically (this input is ignored).
           base: ${{ github.ref_name }}
           # rust: code, toolchain and build inputs, this workflow, and the scripts the Rust jobs run.
-          # manifests: the root Cargo.toml and Cargo.lock. They count only when more than the workspace version
-          #   changed (the `decide` step below): a push to main can follow a release commit.
+          # manifests: the root Cargo.toml and Cargo.lock. On a PR they count only when more than the workspace
+          #   version changed (the `decide` step below), so the release PR skips the build. On main they always
+          #   count: a version change there is a release, and its image must be built.
           # scripts: CI's Python and shell scripts, tested by the `scripts` job.
           filters: |
             rust:
@@ -93,7 +95,9 @@ jobs:
               - '.github/scripts/**'
       - name: Fetch the base commit of a manifest-only change
         id: base
-        if: steps.filter.outputs.rust != 'true' && steps.filter.outputs.manifests == 'true'
+        if: >-
+          github.event_name == 'pull_request'
+          && steps.filter.outputs.rust != 'true' && steps.filter.outputs.manifests == 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -102,13 +106,15 @@ jobs:
         id: decide
         env:
           RUST: ${{ steps.filter.outputs.rust == 'true' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') }}
+          PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
           MANIFESTS: ${{ steps.filter.outputs.manifests }}
           BASE_SHA: ${{ steps.base.outputs.sha }}
         run: |
           rust=$RUST
           if [ "$rust" != true ] && [ "$MANIFESTS" = true ]; then
-            # A bare version bump does not change what the Rust jobs test. Unsure (no base commit): run them.
-            if [ -n "$BASE_SHA" ] && [ "$(python3 .github/scripts/version_bump_only.py "$BASE_SHA" HEAD)" = true ]; then
+            # On a PR a bare version bump does not change what the Rust jobs test. On main it is a release.
+            # Unsure (no base commit): run them.
+            if [ "$PULL_REQUEST" = true ] && [ -n "$BASE_SHA" ] && [ "$(python3 .github/scripts/version_bump_only.py "$BASE_SHA" HEAD)" = true ]; then
               echo "Cargo.toml and Cargo.lock changed only by the workspace version: Rust jobs skipped."
             else
               rust=true
@@ -140,11 +146,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: "false"
 
-  # PRs never bump the workspace version: the `release` job does it once on main after the merge, so open PRs do
-  # not all conflict on the same line of Cargo.toml and Cargo.lock. The semver class comes from a `Semver:` commit
-  # trailer or a `semver:*` label (docs/workflow.md, "Versions").
+  # PRs never bump the workspace version: only release-plz's release PR does (release.yml), so open PRs do not all
+  # conflict on the same line of Cargo.toml and Cargo.lock. The semver class comes from a `Semver:` commit trailer
+  # or a conventional commit title (docs/workflow.md, "Versions").
   version:
-    if: github.event_name == 'pull_request'
+    if: >-
+      github.event_name == 'pull_request'
+      && !(startsWith(github.head_ref, 'release-plz-') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -157,9 +165,9 @@ jobs:
           base=$(git show "$BASE_SHA:Cargo.toml" | grep -m1 '^version = ' | cut -d '"' -f2)
           head=$(grep -m1 '^version = ' Cargo.toml | cut -d '"' -f2)
           if [ "$base" != "$head" ]; then
-            echo "::error file=Cargo.toml::The workspace version changed ($base -> $head). Do not bump it in a PR: it is" \
-              "bumped on main after the merge. Revert Cargo.toml and Cargo.lock to main's version, and give the class" \
-              "with a 'Semver: minor' (or major, patch) commit trailer or a semver:minor label. Default: patch."
+            echo "::error file=Cargo.toml::The workspace version changed ($base -> $head). Do not bump it in a PR: the" \
+              "release PR does. Revert Cargo.toml and Cargo.lock to main's version, and give the class with a" \
+              "'Semver: minor' (or major, patch) commit trailer or a 'feat:' / 'fix!:' title. Default: patch."
             exit 1
           fi
           echo "Workspace version untouched ($head)."
@@ -375,65 +383,13 @@ jobs:
           base_tag=${{ github.base_ref || github.ref_name }}
           .github/scripts/size-gate.sh ${{ matrix.arch }} edgewit:ci "${REGISTRY}/${IMAGE_NAME}:${base_tag//\//-}"
 
-  # Bumps the workspace version once for everything merged since the last release commit (docs/workflow.md,
-  # "Versions"), after every gate passed on this push to main. The class is the highest `Semver:` trailer or
-  # `semver:*` PR label among those commits, patch by default. If main moved on meanwhile, it releases nothing:
-  # the newer run will, so an untested commit is never published. Its pushes start no workflow (GITHUB_TOKEN).
-  release:
-    needs: [changes, secrets, lint, deny, test, oracle, image]
-    if: >-
-      always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
-    runs-on: ubuntu-latest
-    concurrency:
-      group: release
-      cancel-in-progress: false
-    permissions:
-      contents: write
-      pull-requests: read
-    outputs:
-      version: ${{ steps.release.outputs.version }}
-      sha: ${{ steps.release.outputs.sha }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - name: Bump, commit and push the version
-        id: release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          git fetch origin main
-          if [ "$(git rev-parse origin/main)" != "$GITHUB_SHA" ]; then
-            echo "main moved on past $GITHUB_SHA: the newer run releases."
-            exit 0
-          fi
-          version=$(python3 .github/scripts/release_version.py "$BEFORE")
-          if [ -z "$version" ]; then
-            echo "Nothing to release since the last release commit."
-            echo "sha=$GITHUB_SHA" >>"$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -qam "Release $version" -m "Release-Version: $version"
-          if ! git push origin HEAD:main; then
-            echo "main moved on while releasing: the newer run releases."
-            exit 0
-          fi
-          echo "Released $version."
-          { echo "version=$version"; echo "sha=$(git rev-parse HEAD)"; } >>"$GITHUB_OUTPUT"
-
   # Pushes each architecture's image by digest. Only on main and release tags, never on pull requests, so the
-  # write token is never in a job that runs untrusted code. On main it builds the release commit, so the image
-  # carries the released version; elsewhere the `image` job's build, from the GHA cache.
+  # write token is never in a job that runs untrusted code.
   push:
-    needs: [changes, image, release]
+    needs: [changes, image]
     if: >-
       always() && github.event_name != 'pull_request' && needs.changes.outputs.rust == 'true'
       && needs.image.result == 'success'
-      && (needs.release.result == 'skipped' || needs.release.outputs.sha != '')
     strategy:
       fail-fast: false
       matrix:
@@ -448,8 +404,6 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.release.outputs.sha || github.sha }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -487,7 +441,7 @@ jobs:
           retention-days: 1
 
   publish:
-    needs: [changes, secrets, lint, deny, test, oracle, image, release, push]
+    needs: [changes, secrets, lint, deny, test, oracle, image, push]
     if: >-
       always() && github.event_name != 'pull_request' && needs.changes.outputs.rust == 'true'
       && needs.push.result == 'success'
@@ -499,10 +453,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release.outputs.sha || github.sha }}
+          fetch-depth: 2
+      # A push to main is a release when it changed the workspace version: the release PR merged
+      # (docs/workflow.md, "Versions"). Only then does the image get the version, X.Y and `latest` tags.
       - name: Cargo version
         id: cargo-version
-        run: echo "version=$(grep -m1 '^version = ' Cargo.toml | cut -d '"' -f2)" >>"$GITHUB_OUTPUT"
+        run: |
+          version=$(grep -m1 '^version = ' Cargo.toml | cut -d '"' -f2)
+          before=$(git show HEAD^:Cargo.toml 2>/dev/null | grep -m1 '^version = ' | cut -d '"' -f2 || true)
+          release=false
+          if [ "$GITHUB_REF" = refs/heads/main ] && [ "$version" != "$before" ]; then release=true; fi
+          { echo "version=$version"; echo "major_minor=${version%.*}"; echo "release=$release"; } | tee -a "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: /tmp/digests
@@ -523,8 +484,9 @@ jobs:
             type=sha
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=${{ steps.cargo-version.outputs.version }},enable={{is_default_branch}}
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ steps.cargo-version.outputs.version }},enable=${{ steps.cargo-version.outputs.release }}
+            type=raw,value=${{ steps.cargo-version.outputs.major_minor }},enable=${{ steps.cargo-version.outputs.release }}
+            type=raw,value=latest,enable=${{ steps.cargo-version.outputs.release }}
       - name: Create and push multi-arch manifest
         working-directory: /tmp/digests
         run: |
@@ -536,7 +498,7 @@ jobs:
   # gates skipped by the path filter count as passed. Branch protection requires only this check.
   ci-ok:
     if: always()
-    needs: [changes, secrets, version, roles, scripts, lint, deny, test, oracle, image, release, push, publish]
+    needs: [changes, secrets, version, roles, scripts, lint, deny, test, oracle, image, push, publish]
     runs-on: ubuntu-latest
     steps:
       - name: All gates passed or were skipped as irrelevant

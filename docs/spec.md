@@ -338,7 +338,8 @@ With security on (the default), these endpoints need credentials like every othe
 
 - Images go to `ghcr.io/viljami/edgewit` for `linux/amd64` and `linux/arm64`. Each architecture is built and tested natively, then combined into one multi-arch tag.
 - Tags:
-  - `main`, `latest`, the Cargo version and `sha-…` on `main`; the version is bumped by CI on `main` after each merge, never in a PR (`docs/workflow.md`, "Versions");
+  - `main` and `sha-…` on every push to `main`;
+  - the Cargo version, `X.Y` and `latest` when that push is a release: release-plz's release PR merged, which bumps the version, never an ordinary PR (`docs/workflow.md`, "Versions");
   - semver on `v*` tags.
 - Nothing is published unless every gate passed.
 
