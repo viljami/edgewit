@@ -114,10 +114,10 @@ order of the later items.
 - **Audit logs (3.41.0):** failed logins, refused and granted requests and index changes, recorded as OpenSearch's
   security plugin records them, into a daily `security-auditlog-*` index, standard output or the server log, with
   `audit.yml` and the audit API. See [Users and roles](../../guides/users-and-roles/#audit-logs).
-- **A change feed (vNEXT):** `GET /_edgewit/{index}/_changes` gives another system every document change and
+- **A change feed (3.42.0):** `GET /_edgewit/{index}/_changes` gives another system every document change and
   delete since a cursor, so it can keep a copy of an index. A follower that falls too far behind is told so with a
   410 instead of missing a delete. See [Following an index](../../guides/change-feed/).
-- **Smaller on disk, faster `_bulk` (vNEXT):** compact generated `_id`s and a zstd document store, writes with a
+- **Smaller on disk, faster `_bulk` (3.42.0 and vNEXT):** compact generated `_id`s and a zstd document store, writes with a
   generated `_id` that skip the version lookup and the delete, and no per-document copies in `_bulk`. The comparison's
   data now takes 138 MiB against OpenSearch's 186 MiB and loads about 30% faster. See
   [Smaller on disk, faster `_bulk`](../../blog/smaller-on-disk-faster-bulk/).
