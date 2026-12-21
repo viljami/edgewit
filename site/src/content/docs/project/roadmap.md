@@ -86,12 +86,21 @@ order of the later items.
 - **SQL cursors (3.10.0):** `fetch_size` pages large SQL answers behind a cursor, as JDBC and ODBC drivers read them.
 - **SQL and PPL functions (3.11.0):** computed SQL columns such as `upper(host)` and `bytes / 1024`, and PPL's
   `eval`, `dedup`, `top` and `rare`.
-- **Audit logs (3.35.0):** failed logins, refused and granted requests and index changes, recorded as OpenSearch's
+- **Audit logs (vNEXT):** failed logins, refused and granted requests and index changes, recorded as OpenSearch's
   security plugin records them, into a daily `security-auditlog-*` index, standard output or the server log, with
   `audit.yml` and the audit API. See [Users and roles](../../guides/users-and-roles/#audit-logs).
 
 ## Next
 
+- **Mappings that tune themselves, and more of `query_string`.** In five milestones, each usable on its own:
+  1. Java date patterns in a date field's `format`, such as `yyyy/MM/dd HH:mm:ss Z` (done in 3.35.0).
+  2. `date_detection`, `dynamic_date_formats` and `numeric_detection` (done in 3.36.0). Numeric detection stays off
+     by default, as in OpenSearch; one catch-all index template turns it on.
+  3. Dynamic templates: map new fields by name, path or detected type, with `strict_allow_templates` and
+     `false_allow_templates` (done in 3.37.0).
+  4. Regular expressions (`/regex/` and the `regexp` query, done in 3.38.0) and fuzzy terms (`term~2` and the
+     `fuzzy` query, done in 3.39.0) in `query_string`.
+  5. A Prometheus metrics endpoint, `GET /_prometheus/metrics` (done in 3.40.0).
 - **The rest of OpenSearch's security plugin,** one release each: compliance audit (security changes, watched reads
   and writes, settings changes, webhook and remote sinks), field masking, API keys, document- and field-level security
   in a cluster, and Dashboards tenants.
@@ -110,6 +119,4 @@ These are designed or sketched, and wait for users who need them:
   which you need.
 - **A change feed** (`_changes` from a `_seq_no`), so other systems can follow an index.
 - **WebAssembly transforms** in the sidecar, for custom per-message code without rebuilding anything.
-- **More of OpenSearch:** dynamic templates and `numeric_detection`, regular expressions and fuzzy terms in `query_string`, incremental snapshots and other repository types, a
-  metrics endpoint, and `nested` fields as separate documents (today a `nested`
-  field is stored as an object).
+- **More of OpenSearch:** `nested` fields as separate documents (today a `nested` field is stored as an object).

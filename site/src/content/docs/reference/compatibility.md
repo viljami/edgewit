@@ -21,6 +21,7 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `POST`, `DELETE /_cluster/voting_config_exclusions` | Voting configuration exclusions, in a cluster |
 | `GET /_nodes[/{node_id}][/{metric}]` | Nodes info: `settings`, `http`, `plugins` |
 | `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`; the JVM, thread pool and transport metrics are left out |
+| `GET /_prometheus/metrics` | The Prometheus exporter plugin's metrics, under its names and labels: cluster and index health, node and index statistics, process, OS and file system |
 | `GET /_cluster/health/{index}`, `level=indices` | Health of some indices, and per index |
 | `GET /_cluster/state[/{metric}[/{index}]]` | Cluster state: nodes, metadata, templates, routing table, blocks |
 | `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/recovery` | `_cat` APIs, as text or `?format=json`, with `v` and `h` |
@@ -83,7 +84,8 @@ or the OpenSearch Docker image's environment variables.
 ## Field types
 
 `keyword`, `text`, `long`, `integer`, `short`, `byte`, `double`, `float`, `boolean`, `date` (with the built-in
-formats `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `epoch_millis` and `epoch_second`), `ip`
+formats `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `epoch_millis` and `epoch_second`, and
+Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined with `||`), `ip`
 (IPv4 and IPv6), `geo_point` (every OpenSearch input form), and `object`, flattened to dotted paths. `text` fields may have sub-fields, such as a `keyword` under `request.raw`.
 
 ## Queries
@@ -91,10 +93,10 @@ formats `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `
 - **Structured:** `match_all`, `term`, `terms`, `range` (`gt`, `gte`, `lt`, `lte`, date math such as `now-7d`,
   `format`), `exists`, `ids` and `bool` (`must`, `should`, `must_not`, `filter`). CIDR blocks in `term` on `ip` fields.
 - **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` fields.
-- **Full text:** `match`, `match_phrase`, `multi_match`, `prefix` and `wildcard`, BM25-scored as OpenSearch scores
+- **Full text:** `match`, `match_phrase`, `multi_match`, `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), BM25-scored as OpenSearch scores
   them, with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers.
 - **Query string:** `query_string` and the `q` URL parameter, in Lucene's syntax: `field:value`, `"phrases"~2`,
-  `(groups)`, `AND`/`OR`/`NOT`, `+`/`-`, `[1 TO 5]`, `>=10`, `_exists_:field`, `fox*`, `^boosts`.
+  `(groups)`, `AND`/`OR`/`NOT`, `+`/`-`, `[1 TO 5]`, `>=10`, `_exists_:field`, `fox*`, `/fo[xy]+/`, `quikc~`, `^boosts`.
 - **Paging and sorting:** `from`/`size`, `sort` by field, `_doc` or `_score`, `search_after`, `_source` filtering,
   `fields` and `docvalue_fields` (with a date `format`), `track_total_hits` and `collapse` with `inner_hits`.
 
@@ -134,7 +136,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 
 | Area | OpenSearch | Edgewit |
 |---|---|---|
-| `dynamic: true` | maps new fields; `numeric_detection`, `dynamic_date_formats` and dynamic templates tune it | maps new fields with the same default types, on one node and in a cluster; a string's `keyword` subfield shows `ignore_above: 256` but, like every `ignore_above`, keeps long values; no numeric detection, custom date formats or dynamic templates |
+| `dynamic: true` | maps new fields; `date_detection`, `dynamic_date_formats`, `numeric_detection` and dynamic templates tune it | maps new fields with the same types, on one node and in a cluster, and reads `date_detection`, `dynamic_date_formats`, `numeric_detection` and dynamic templates as OpenSearch does, `strict_allow_templates` and `false_allow_templates` included (see [Mappings](../../guides/mappings/)); a string's `keyword` subfield shows `ignore_above: 256` but, like every `ignore_above`, keeps long values |
 | `nested` fields | each object a hidden document; `nested` queries match within one object | stored as an object; a `nested` query runs on the whole document, so its clauses may match different objects |
 | `index: false`, `doc_values: false`, `ignore_above` | the field is not searchable, has no doc values, or skips long values | kept and shown as given, but the field is indexed and searchable as usual |
 | Highlighting | the `unified` highlighter cuts fragments at sentences | marks the same whole words in `_source` values, cuts fragments at word boundaries; a value shorter than `fragment_size` is one fragment, as in OpenSearch |
@@ -152,7 +154,8 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Errors | include `caused_by` from the JVM parser | leave `caused_by` out; malformed JSON gets Edgewit's own message |
 | Unknown route or method | a plain string error | the structured error shape, with OpenSearch's wording in `reason` |
 | Filtered `_source` | keys in document order | keys sorted |
-| `query_string` | Lucene's classic syntax, regular expressions and fuzzy terms included | the same syntax without `/regex/` and `term~` (400); the same documents match, scores can differ where Lucene rewrites a query differently |
+| `query_string` | Lucene's classic syntax, regular expressions and fuzzy terms included | the same syntax, `/regex/` and `term~` included; the same documents match, scores can differ where Lucene rewrites a query differently |
+| `GET /_prometheus/metrics` | the exporter plugin's every gauge, the whole cluster's index statistics | the gauges Edgewit has figures for (no JVM, thread pool or cache gauges); index statistics of the shards on the scraped node; the plugin's settings are not read |
 | `_cat` text tables | numbers right-aligned | every column left-aligned; JVM gauges in `_cat/nodes` are `-` |
 | Scripts in `moving_fn` and `bucket_script` | Painless | arithmetic only: numbers, `params.name`, `+ - * / %`, parentheses and `MovingFunctions` on `values`, every number a double; anything else is a 400 |
 | `filters` aggregation | one pass over the documents | one search per bucket, so a few filters are cheap and hundreds are slow; in a cluster, all searched shards must be on one node |
@@ -162,8 +165,8 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 
 ## Not supported yet
 
-Refused with a 400: regular expressions and fuzzy terms in `query_string`, `fuzziness`, custom and language analyzers, `multi_match` types `cross_fields`,
-`phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix` and `wildcard`, suggesters, `slice`, scroll and point
+Refused with a 400: `fuzziness` on `match` and `multi_match`, custom and language analyzers, `multi_match` types `cross_fields`,
+`phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix`, `wildcard` and `regexp`, suggesters, `slice`, scroll and point
 in time in a cluster, `level=shards` in health, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
 `_update_by_query` too), SQL and PPL date functions and expressions in `WHERE`, `GROUP BY` and `ORDER BY`, PPL's commands other than those listed above, remote reindex, the ingest processors not listed above (such as `geoip` and `user_agent`), data streams, snapshot repositories other than `fs`, the snapshot `_status`, `_clone`, `_verify` and
 `_cleanup` APIs, `wait_for_completion=false` in a cluster, char filters, normalizers and the tokenizers and filters `_analyze` does not list above, `_validate/query` and `_explain` in a cluster, and the `geo_shape` type and other geo queries and aggregations. See the [roadmap](../../project/roadmap/).

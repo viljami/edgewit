@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 use crate::{
     date_format,
     error::IndexError,
+    java_number,
     mapping::{DEFAULT_DATE_FORMAT, Dynamic, FieldType, Mappings, Properties},
 };
 
@@ -73,9 +74,12 @@ impl Walk<'_> {
         };
         let full = join(path, head);
         let Some(field) = properties.get(head) else {
+            // Under `true` and `*_allow_templates`, a field that could be mapped already was.
             return match self.mappings.dynamic_at(path) {
-                Dynamic::Strict => Err(IndexError::strict_dynamic_mapping(head, parent(path))),
-                Dynamic::False | Dynamic::True => Ok(()),
+                dynamic @ (Dynamic::Strict | Dynamic::StrictAllowTemplates) => Err(
+                    IndexError::strict_dynamic_mapping(dynamic.as_str(), head, parent(path)),
+                ),
+                Dynamic::False | Dynamic::True | Dynamic::FalseAllowTemplates => Ok(()),
             };
         };
         if !self.mappings.enabled(&full) {
@@ -209,7 +213,7 @@ fn integer(value: &Value, min: i128, max: i128) -> bool {
         Value::String(text) => text
             .parse::<i128>()
             .ok()
-            .or_else(|| text.parse::<f64>().ok().and_then(truncate)),
+            .or_else(|| java_number::parse_double(text).and_then(truncate)),
         _ => None,
     };
     whole.is_some_and(|whole| (min..=max).contains(&whole))
@@ -229,7 +233,7 @@ fn truncate(value: f64) -> Option<i128> {
 fn float(value: &Value, max: f64) -> bool {
     let number = match value {
         Value::Number(number) => number.as_f64(),
-        Value::String(text) => text.parse::<f64>().ok(),
+        Value::String(text) => java_number::parse_double(text),
         _ => None,
     };
     number.is_some_and(|number| number.is_finite() && number.abs() <= max)

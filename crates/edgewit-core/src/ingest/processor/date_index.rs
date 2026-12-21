@@ -11,7 +11,8 @@ use super::{
 use crate::{
     aggs::zone::Zone,
     error::{ErrorKind, IndexError},
-    ingest::{config::Config, document::Document, java, java_time::Pattern, mustache::Template},
+    ingest::{config::Config, document::Document, java, mustache::Template},
+    java_time::Pattern,
 };
 
 const DEFAULT_FORMAT: &str = "yyyy-MM-dd'T'HH:mm:ss.SSSXX";

@@ -3,7 +3,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{Dynamic, FieldType, Mappings, Properties};
+use super::{Dynamic, FieldType, MappingUpdate, Mappings, Properties};
 use crate::error::ErrorKind;
 
 fn parsed(value: &Value) -> Mappings {
@@ -81,7 +81,7 @@ fn deep_dotted_name_expands_every_level() {
 #[case::root_not_object(json!([]), "Root mapping definition must be an object")]
 #[case::dynamic_other(
     json!({"dynamic": "maybe"}),
-    "Edgewit supports [dynamic] [strict], [false] or [true], got [maybe]"
+    "Edgewit supports [dynamic] [strict], [false], [true], [strict_allow_templates] or [false_allow_templates], got [maybe]"
 )]
 #[case::unknown_parameter(
     json!({"properties": {"f": {"type": "keyword", "bogus": 1}}}),
@@ -91,13 +91,13 @@ fn deep_dotted_name_expands_every_level() {
     json!({"properties": {"f": {"type": "long", "properties": {}}}}),
     "unknown parameter [properties] on mapper [f] of type [long]"
 )]
-#[case::custom_date_format(
-    json!({"properties": {"d": {"type": "date", "format": "yyyy-MM-dd"}}}),
-    "date format [yyyy-MM-dd] on field [d] is not supported by Edgewit"
+#[case::built_in_date_format_edgewit_lacks(
+    json!({"properties": {"d": {"type": "date", "format": "basic_date"}}}),
+    "date format [basic_date] on field [d] is not supported by Edgewit"
 )]
-#[case::custom_part_of_date_format(
-    json!({"properties": {"d": {"type": "date", "format": "epoch_millis||yyyy"}}}),
-    "date format [epoch_millis||yyyy] on field [d] is not supported by Edgewit"
+#[case::pattern_letter_edgewit_lacks(
+    json!({"properties": {"d": {"type": "date", "format": "epoch_millis||yyyy QQQ"}}}),
+    "date format [epoch_millis||yyyy QQQ] on field [d] is not supported by Edgewit"
 )]
 #[case::format_on_keyword(
     json!({"properties": {"k": {"type": "keyword", "format": "epoch_millis"}}}),
@@ -293,4 +293,96 @@ fn parameters_that_change_no_type_are_kept() {
     );
     let stored = serde_json::to_string(&mappings).unwrap();
     assert_eq!(serde_json::from_str::<Mappings>(&stored).unwrap(), mappings);
+}
+
+#[rstest]
+#[case::pattern("yyyy-MM-dd")]
+#[case::patterns_and_names("yyyy/MM/dd HH:mm:ss Z||dd.MM.yyyy||epoch_millis")]
+#[case::optional_section("yyyy-MM-dd[ HH:mm[:ss]]")]
+#[case::legacy_prefix("8yyyy-MM")]
+fn java_date_patterns_are_kept(#[case] format: &str) {
+    let mappings = parsed(&json!({"properties": {"d": {"type": "date", "format": format}}}));
+    assert_eq!(
+        mappings.properties,
+        fields(&[("d", FieldType::Date(Some(format.to_owned())))])
+    );
+}
+
+#[rstest]
+#[case::unknown_letter(
+    "yyyy-bb",
+    "Error parsing [format] on field [d]: Invalid format: [yyyy-bb]: Unknown pattern letter: b"
+)]
+#[case::too_many_letters(
+    "dd.MM.yyyy||HHH",
+    "Error parsing [format] on field [d]: Invalid format: [HHH]: Too many pattern letters: H"
+)]
+#[case::empty_part(
+    "yyyy||",
+    "Error parsing [format] on field [d]: Cannot have empty element in multi date format pattern: yyyy||"
+)]
+#[case::empty("", "Error parsing [format] on field [d]: No date pattern provided")]
+#[case::open_literal(
+    "yyyy'T",
+    "Error parsing [format] on field [d]: Invalid format: [yyyy'T]: Pattern ends with an incomplete string literal: yyyy'T"
+)]
+fn invalid_date_patterns_are_illegal_arguments(#[case] format: &str, #[case] reason: &str) {
+    let value = json!({"properties": {"d": {"type": "date", "format": format}}});
+    let err = Mappings::parse(&value).expect_err("refused format");
+    assert_eq!(err.kind, ErrorKind::IllegalArgumentException, "{format}");
+    assert_eq!(err.reason, reason);
+}
+
+#[test]
+fn detection_settings_are_shown_only_when_given() {
+    let given = json!({
+        "dynamic_date_formats": ["MM/dd/yyyy"], "date_detection": false, "numeric_detection": true,
+    });
+    assert_eq!(parsed(&given).render(), given);
+    assert_eq!(parsed(&json!({})).render(), json!({}));
+}
+
+#[rstest]
+#[case::strings(json!({"date_detection": "false", "numeric_detection": "true"}), json!({"date_detection": false, "numeric_detection": true}))]
+#[case::older_name(json!({"date_formats": ["MM/dd/yyyy"]}), json!({"dynamic_date_formats": ["MM/dd/yyyy"]}))]
+#[case::one_format(json!({"dynamic_date_formats": "MM/dd/yyyy"}), json!({"dynamic_date_formats": ["MM/dd/yyyy"]}))]
+#[case::none(json!({"dynamic_date_formats": "none"}), json!({"dynamic_date_formats": []}))]
+fn detection_settings_are_read_as_opensearch_reads_them(
+    #[case] given: Value,
+    #[case] shown: Value,
+) {
+    assert_eq!(parsed(&given).render(), shown);
+}
+
+#[rstest]
+#[case::not_boolean(json!({"numeric_detection": "yes"}), ErrorKind::IllegalArgumentException, "Could not convert [numeric_detection] to boolean")]
+#[case::epoch(json!({"dynamic_date_formats": ["epoch_millis"]}), ErrorKind::MapperParsingException, "Epoch [epoch_millis] is not supported as dynamic date format")]
+#[case::invalid(json!({"dynamic_date_formats": ["yyyy-bb"]}), ErrorKind::IllegalArgumentException, "Invalid format: [yyyy-bb]: Unknown pattern letter: b")]
+#[case::unsupported(json!({"dynamic_date_formats": ["basic_date"]}), ErrorKind::MapperParsingException, "dynamic date format [basic_date] is not supported by Edgewit")]
+fn bad_detection_settings_are_refused(
+    #[case] given: Value,
+    #[case] kind: ErrorKind,
+    #[case] reason: &str,
+) {
+    let err = Mappings::parse(&given).expect_err("refused");
+    assert_eq!((err.kind, err.reason.as_str()), (kind, reason));
+}
+
+#[test]
+fn put_mapping_changes_only_the_detection_settings_it_names() {
+    let mut mappings = parsed(&json!({"date_detection": false, "numeric_detection": false}));
+    let update = MappingUpdate::parse(&json!({"numeric_detection": true})).unwrap();
+    mappings.merge(&update).unwrap();
+    assert_eq!(
+        mappings.render(),
+        json!({"date_detection": false, "numeric_detection": true})
+    );
+}
+
+#[test]
+fn a_date_print_format_is_kept_and_shown() {
+    let field =
+        json!({"type": "date", "format": "yyyy/MM/dd||epoch_millis", "print_format": "yyyy/MM/dd"});
+    let mappings = parsed(&json!({"properties": {"d": field}}));
+    assert_eq!(mappings.render()["properties"]["d"], field);
 }

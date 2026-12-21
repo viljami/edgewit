@@ -1,9 +1,10 @@
 //! The query string syntax, as Lucene's classic query parser reads it: terms, `"phrases"~slop`, `field:` scopes,
 //! `(groups)`, `[ranges]` and `{ranges}`, `>`, `>=`, `<`, `<=`, `_exists_:field`, `*` and `?` wildcards, `^boosts`,
-//! `+` and `-`, `AND`, `OR`, `NOT`, `&&`, `||`, `!` and `\` escapes. Regular expressions and fuzzy terms are refused.
+//! `+` and `-`, `AND`, `OR`, `NOT`, `&&`, `||`, `!`, `\` escapes, `/regular expressions/` (ADR 0079) and
+//! `fuzzy~` terms (ADR 0080).
 
 pub use super::ast::{Node, Occur, Operator};
-use super::ast::{term, unescape, with_boost};
+use super::ast::{fuzzy, term, unescape, with_boost};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Conj {
@@ -206,6 +207,7 @@ impl Parser {
                 Ok(Node::Exists { field: name })
             };
         }
+        let mut slopped = false;
         let node = match self.peek() {
             Some('(') => {
                 self.at += 1;
@@ -236,7 +238,14 @@ impl Parser {
             }
             Some('[' | '{') => self.range(field.clone())?,
             Some('>' | '<') => self.comparison(field.clone())?,
-            Some('/') => return Err("regular expressions are not supported by Edgewit".to_owned()),
+            Some('/') => {
+                let node = Node::Regex {
+                    field: field.clone(),
+                    pattern: self.regex()?,
+                    boost: None,
+                };
+                self.fuzzy_slop(node, &mut slopped)
+            }
             _ => {
                 let raw = self.word();
                 if raw.is_empty() {
@@ -246,17 +255,60 @@ impl Parser {
                         self.at
                     ));
                 }
-                if self.peek() == Some('~') {
-                    return Err("fuzzy queries are not supported by Edgewit".to_owned());
-                }
-                term(field.clone(), &raw)
+                self.fuzzy_slop(term(field.clone(), &raw), &mut slopped)
             }
         };
         if self.eat("^") {
             let boost = self.number().ok_or("a boost must be a number")?;
+            let node = if slopped || matches!(node, Node::Phrase { .. }) {
+                node
+            } else {
+                self.fuzzy_slop(node, &mut slopped)
+            };
             return Ok(with_boost(node, boost));
         }
         Ok(node)
+    }
+
+    /// The text of `/regex/`, from its opening `/`: anything up to the next `/` that `\` does not escape.
+    fn regex(&mut self) -> Result<String, String> {
+        let start = self.at;
+        self.at += 1;
+        let mut pattern = String::new();
+        loop {
+            match (self.peek(), self.chars.get(self.at + 1)) {
+                (None, _) => {
+                    let seen: String = self.chars[start..].iter().collect();
+                    return Err(format!(
+                        "Lexical error at line 1, column {}.  Encountered: <EOF> after prefix \"{seen}\"",
+                        self.chars.len() + 1
+                    ));
+                }
+                (Some('/'), _) => {
+                    self.at += 1;
+                    return Ok(pattern);
+                }
+                (Some('\\'), Some('/')) => {
+                    pattern.push_str("\\/");
+                    self.at += 2;
+                }
+                (Some(c), _) => {
+                    pattern.push(c);
+                    self.at += 1;
+                }
+            }
+        }
+    }
+
+    /// `node`, made fuzzy by a `~` and its optional similarity if one follows; `slopped` notes the `~`, which Lucene
+    /// reads at most once, before or after a boost.
+    fn fuzzy_slop(&mut self, node: Node, slopped: &mut bool) -> Node {
+        if !self.eat("~") {
+            return node;
+        }
+        *slopped = true;
+        let similarity = self.number();
+        fuzzy(node, similarity)
     }
 
     /// A bare word: up to a space or a special character, `\` escapes kept.

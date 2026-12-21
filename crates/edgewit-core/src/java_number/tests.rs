@@ -1,0 +1,51 @@
+//! Java's number parsing, case by case as OpenSearch 3.10.1's `numeric_detection` classified each string.
+
+use rstest::rstest;
+
+use super::{parse_double, parse_long};
+
+#[rstest]
+#[case::digits("5", Some(5))]
+#[case::negative("-3", Some(-3))]
+#[case::plus("+5", Some(5))]
+#[case::leading_zeros("00012", Some(12))]
+#[case::largest("9223372036854775807", Some(i64::MAX))]
+#[case::too_large("9223372036854775808", None)]
+#[case::space(" 5", None)]
+#[case::fraction("5.5", None)]
+#[case::suffix("5L", None)]
+#[case::underscore("1_000", None)]
+#[case::empty("", None)]
+#[case::sign_only("-", None)]
+fn longs(#[case] text: &str, #[case] long: Option<i64>) {
+    assert_eq!(parse_long(text), long);
+}
+
+#[rstest]
+#[case::fraction("5.5", Some(5.5))]
+#[case::exponent("1e3", Some(1000.0))]
+#[case::upper_exponent("1E-5", Some(1e-5))]
+#[case::spaces(" 5", Some(5.0))]
+#[case::trailing_space("5 ", Some(5.0))]
+#[case::trailing_dot("5.", Some(5.0))]
+#[case::leading_dot(".5", Some(0.5))]
+#[case::double_suffix("5d", Some(5.0))]
+#[case::float_suffix("5f", Some(5.0))]
+#[case::huge("9999999999999999999999", Some(1e22))]
+#[case::infinity("Infinity", Some(f64::INFINITY))]
+#[case::rust_infinity("inf", None)]
+#[case::hex("0x10", None)]
+#[case::long_suffix("5L", None)]
+#[case::underscore("1_000", None)]
+#[case::comma("1,5", None)]
+#[case::empty("", None)]
+#[case::dot(".", None)]
+#[case::bare_exponent("1e", None)]
+fn doubles(#[case] text: &str, #[case] double: Option<f64>) {
+    assert_eq!(parse_double(text), double);
+}
+
+#[test]
+fn nan_is_a_double() {
+    assert!(parse_double("NaN").is_some_and(f64::is_nan));
+}

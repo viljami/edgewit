@@ -51,9 +51,9 @@ Still missing:
 | Missing | Note |
 |---|---|
 | `geo_shape`, `nested` as hidden documents, `flat_object`, `scaled_float`, `half_float`, `unsigned_long`, `date_nanos`, `binary`, `alias`, `match_only_text`, `wildcard`, `knn_vector` | |
-| Custom date `format` patterns | Only built-in names are accepted |
-| Custom and language analyzers, normalizers, `fuzziness` | Refused with a 400 today |
-| Queries: `fuzzy`, `regexp`, `terms_set`, `function_score`, `script_score`, `more_like_this`, `geo_shape`, `geo_polygon`, `span_*`, `intervals`, `distance_feature`, `rank_feature`, `hybrid`, `neural`, `knn` | |
+| Date `format` names beyond the five built-ins, zone ids and localized offsets in patterns, `locale` | Java patterns are read since 3.35.0 (ADR 0075) |
+| Custom and language analyzers, normalizers, `fuzziness` on `match` and `multi_match` | Refused with a 400 today |
+| Queries: `terms_set`, `function_score`, `script_score`, `more_like_this`, `geo_shape`, `geo_polygon`, `span_*`, `intervals`, `distance_feature`, `rank_feature`, `hybrid`, `neural`, `knn` | |
 | Aggregations: `significant_terms`, `rare_terms`, `auto_date_histogram`, `variable_width_histogram`, `ip_range`, `geo_*`, `nested`, `reverse_nested`, `children`, `sampler`, `diversified_sampler`, `percentile_ranks`, `median_absolute_deviation`, `weighted_avg`, `scripted_metric`, `adjacency_matrix`, `bucket_selector`, `bucket_sort`, `serial_diff`, `stats_bucket` family | `composite` with `missing_bucket` leaves documents without a value out |
 | `routing` | Refused; `_id` always routes |
 | Painless and every `script` | A non-goal; a few `bucket_script` arithmetic forms are taken |
@@ -81,7 +81,7 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 | Dashboards tenants | `tenant_permissions` are kept, grant nothing; no `securitytenant` header |
 | LDAP, Active Directory, OIDC, SAML, JWT, proxy and client-certificate authentication | Basic with internal users only |
 | API keys and on-behalf-of tokens | |
-| Compliance audit logging (`COMPLIANCE_*`, `CLUSTER_SETTINGS_CHANGED`, `INDEX_SETTINGS_CHANGED`) and the `webhook`, `external_opensearch` and data stream sinks | The audit log itself is in 3.35.0 (ADR 0076); these are its milestone 2 |
+| Compliance audit logging (`COMPLIANCE_*`, `CLUSTER_SETTINGS_CHANGED`, `INDEX_SETTINGS_CHANGED`) and the `webhook`, `external_opensearch` and data stream sinks | The audit log itself is in vNEXT (ADR 0076); these are its milestone 2 |
 | `api/securityconfig`, `api/allowlist`, `api/nodesdn`, `api/ssl/*`, `api/cache`, `api/tenants`, `api/migrate`, `api/validate` | 404 like any unknown path |
 | The REST API changing a cluster's configuration | A cluster needs `security.source = "files"`; changes through the API would need the cluster state to carry the configuration |
 | `do_not_fail_on_forbidden` | A wildcard that reaches a forbidden index refuses the whole request, as OpenSearch does by default |
@@ -94,7 +94,7 @@ Done: scroll and point in time (§1, ADR 0034); the index operations, `_cat` end
 and `geo_point` fields with `composite` and `date_range` (§4, ADR 0035). The next milestones, each usable alone:
 
 1. Done in 3.0.1: a security audit of 3.0 and a test-strictness pass (ADR 0039).
-2. Done in 3.1.0: document- and field-level security on a single node (§6, ADR 0040). Audit logs followed in 3.35.0
+2. Done in 3.1.0: document- and field-level security on a single node (§6, ADR 0040). Audit logs followed in vNEXT
    (ADR 0076), which also orders the rest of §6: compliance audit, field masking, API keys, document- and field-level
    security in a cluster, then tenants.
 3. Done in 3.2.0: the tasks API and `wait_for_completion=false`, so long `_reindex` and by-query runs can be followed and cancelled (§3, ADR 0041).

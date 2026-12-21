@@ -93,6 +93,7 @@ pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         },
         Query::MultiMatch(query) => super::multi_match::compile(ctx, query)?,
         Query::TermPattern(query) => super::term_pattern::compile(ctx, query)?,
+        Query::Fuzzy(query) => super::fuzzy::compile(ctx, query)?,
         Query::QueryString(query) => compile(&super::query_string::expand(ctx, query)?, ctx)?,
     })
 }

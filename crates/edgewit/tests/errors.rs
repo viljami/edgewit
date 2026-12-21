@@ -34,7 +34,9 @@ fn index_error(kind: ErrorKind) -> IndexError {
             IndexError::mapper_parsing("No handler for type [nope] declared on field [f]")
         }
         ErrorKind::IoException => IndexError::from(std::io::Error::other("disk full")),
-        ErrorKind::StrictDynamicMappingException => IndexError::strict_dynamic_mapping("x", "_doc"),
+        ErrorKind::StrictDynamicMappingException => {
+            IndexError::strict_dynamic_mapping("strict", "x", "_doc")
+        }
         ErrorKind::VersionConflictEngineException => {
             IndexError::document_exists("1", 1, "logs", "uuid")
         }

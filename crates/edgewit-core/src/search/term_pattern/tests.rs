@@ -12,6 +12,7 @@ fn pattern(kind: Kind, value: &str, case_insensitive: bool) -> Matcher {
         case_insensitive,
         boost: 1.0,
     })
+    .unwrap()
 }
 
 #[rstest]
@@ -28,6 +29,9 @@ fn pattern(kind: Kind, value: &str, case_insensitive: bool) -> Matcher {
 #[case::escaped_is_literal(Kind::Wildcard, "f\\*", false, "fox", false)]
 #[case::whole_value(Kind::Wildcard, "o", false, "dog", false)]
 #[case::unicode(Kind::Wildcard, "caf?", true, "CAFÉ", true)]
+#[case::regexp(Kind::Regexp(lucene_regex::ALL), "f[aeiou]x", false, "fox", true)]
+#[case::regexp_whole_term(Kind::Regexp(lucene_regex::ALL), "f[aeiou]", false, "fox", false)]
+#[case::regexp_any_case(Kind::Regexp(lucene_regex::ALL), "FOX", true, "fox", true)]
 fn patterns_match_terms(
     #[case] kind: Kind,
     #[case] value: &str,
@@ -45,6 +49,7 @@ fn patterns_match_terms(
 #[case::prefix(Kind::Prefix, "qu", false, "qu")]
 #[case::wildcard(Kind::Wildcard, "fo?x*", false, "fo")]
 #[case::any_case(Kind::Wildcard, "fox", true, "")]
+#[case::regexp(Kind::Regexp(lucene_regex::ALL), "fox.*", false, "")]
 fn scans_start_at_the_literal_prefix(
     #[case] kind: Kind,
     #[case] value: &str,
@@ -74,6 +79,17 @@ fn reads_the_value(#[case] kind: Kind, #[case] body: Value, #[case] value: &str)
     assert_eq!((parsed.field.as_str(), parsed.value.as_str()), ("k", value));
 }
 
+#[rstest]
+#[case::default(json!({"k": "f.*"}), lucene_regex::ALL)]
+#[case::named(json!({"k": {"value": "f.*", "flags": "INTERVAL|anystring"}}), lucene_regex::INTERVAL | lucene_regex::ANYSTRING)]
+#[case::value(json!({"k": {"value": "f.*", "flags_value": 1, "max_determinized_states": 100}}), lucene_regex::INTERSECTION)]
+fn reads_regexp_flags(#[case] body: Value, #[case] flags: u32) {
+    assert_eq!(
+        parsed(Kind::Regexp(lucene_regex::ALL), &body).unwrap().kind,
+        Kind::Regexp(flags)
+    );
+}
+
 #[test]
 fn reads_boost_and_case() {
     let parsed = parsed(
@@ -90,6 +106,8 @@ fn reads_boost_and_case() {
 #[case::unknown(Kind::Wildcard, json!({"k": {"value": "x", "bogus": 1}}), ErrorKind::ParsingException, "[wildcard] query does not support [bogus]")]
 #[case::wildcard_key_on_prefix(Kind::Prefix, json!({"k": {"wildcard": "x"}}), ErrorKind::ParsingException, "[prefix] query does not support [wildcard]")]
 #[case::scoring_rewrite(Kind::Prefix, json!({"k": {"value": "x", "rewrite": "top_terms_2"}}), ErrorKind::ParsingException, "[prefix] query rewrite [top_terms_2] is not supported by Edgewit")]
+#[case::unknown_flag(Kind::Regexp(lucene_regex::ALL), json!({"k": {"value": "x", "flags": "BOGUS"}}), ErrorKind::IllegalArgumentException, "Unknown regexp flag [BOGUS]")]
+#[case::flags_on_wildcard(Kind::Wildcard, json!({"k": {"value": "x", "flags": "ALL"}}), ErrorKind::ParsingException, "[wildcard] query does not support [flags]")]
 #[case::two_fields(Kind::Prefix, json!({"k": "x", "l": "y"}), ErrorKind::ParsingException, "[prefix] query doesn't support multiple fields, found [k] and [l]")]
 fn refused(
     #[case] kind: Kind,

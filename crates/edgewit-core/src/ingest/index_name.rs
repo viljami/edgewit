@@ -4,7 +4,7 @@
 //! character.
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/#date-math-support-for-index-names>
 
-use super::java_time::{Parsed, Pattern};
+use crate::java_time::{Parsed, Pattern};
 use crate::{aggs::zone::Zone, date_math, error::IndexError};
 
 const DEFAULT_FORMAT: &str = "uuuu.MM.dd";

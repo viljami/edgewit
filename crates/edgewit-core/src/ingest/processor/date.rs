@@ -10,13 +10,8 @@ use crate::{
     aggs::zone::Zone,
     date_format::{self, Fill},
     error::IndexError,
-    ingest::{
-        config::Config,
-        document::Document,
-        java,
-        java_time::{Parsed, Pattern},
-        mustache::Template,
-    },
+    ingest::{config::Config, document::Document, java, mustache::Template},
+    java_time::{Parsed, Pattern},
 };
 
 const DEFAULT_OUTPUT: &str = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX";
