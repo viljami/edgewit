@@ -73,7 +73,11 @@ async fn a_read_from_the_start_lists_every_document_in_seq_no_order(server: AppS
     );
     assert_eq!(
         ops(&answer),
-        vec![op("index", "a", 0), op("index", "b", 1), op("index", "c", 2)]
+        vec![
+            op("index", "a", 0),
+            op("index", "b", 1),
+            op("index", "c", 2)
+        ]
     );
 }
 
@@ -93,7 +97,10 @@ async fn a_read_from_next_lists_only_what_changed_since_with_deletes(server: App
     let next = first["next"].as_str().expect("next");
     let answer = changes(&server, &format!("/_edgewit/logs/_changes?since={next}")).await;
 
-    assert_eq!(ops(&answer), vec![op("index", "b", 3), op("delete", "a", 4)]);
+    assert_eq!(
+        ops(&answer),
+        vec![op("index", "b", 3), op("delete", "a", 4)]
+    );
     assert_eq!(
         answer["changes"][1],
         json!({"_shard": 0, "_seq_no": 4, "_id": "a", "_version": 2, "op": "delete"})
@@ -259,12 +266,19 @@ async fn a_missing_index_is_a_404(server: AppServer) {
 
 /// Writes `count` documents in one `_bulk`, then deletes them all in another, and refreshes.
 async fn write_and_delete(server: &AppServer, count: usize) {
-    let mut writes = String::new();
-    let mut deletes = String::new();
-    for n in 0..count {
-        writes.push_str(&format!("{{\"index\":{{\"_id\":\"d{n}\"}}}}\n{{\"n\":{n}}}\n"));
-        deletes.push_str(&format!("{{\"delete\":{{\"_id\":\"d{n}\"}}}}\n"));
-    }
+    let lines = |lines: Vec<Value>| -> String {
+        lines.iter().map(|line| line.to_string() + "\n").collect()
+    };
+    let writes = lines(
+        (0..count)
+            .flat_map(|n| [json!({"index": {"_id": format!("d{n}")}}), json!({"n": n})])
+            .collect(),
+    );
+    let deletes = lines(
+        (0..count)
+            .map(|n| json!({"delete": {"_id": format!("d{n}")}}))
+            .collect(),
+    );
     for body in [writes, deletes] {
         let answer: Value = server
             .post("/logs/_bulk")
@@ -297,7 +311,11 @@ async fn a_position_whose_deletes_are_forgotten_is_a_410_and_zero_still_works(se
     let fresh_ops = ops(&fresh);
     assert_eq!(fresh_ops.first(), Some(&op("index", "kept", 0)));
     assert_eq!(fresh_ops.last(), Some(&op("delete", "d9999", 20_001)));
-    assert_eq!(fresh_ops.len(), 10_000, "the document and the first kept deletes");
+    assert_eq!(
+        fresh_ops.len(),
+        10_000,
+        "the document and the first kept deletes"
+    );
     assert_eq!(fresh["next"], "20002~20003", "{}", fresh["next"]);
     let kept = changes(&server, "/_edgewit/logs/_changes?since=10003&size=1").await;
     assert_eq!(ops(&kept), vec![op("delete", "d1", 10_003)]);
