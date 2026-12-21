@@ -43,8 +43,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   by the server itself.
 - **Access control, on by default as in OpenSearch:** OpenSearch's users, roles, role mappings and action groups with
   the security plugin's REST API, so roles written for OpenSearch work unchanged, and its audit log: failed logins,
-  refused and granted requests, index changes, and reads and writes of the indices and fields you watch for
-  compliance, with OpenSearch's field names, in a daily `security-auditlog-*` index or the server log. A client address that fails to log in 10 times within an hour is blocked for 10 minutes,
+  refused and granted requests, index changes, reads and writes of the indices and fields you watch for compliance,
+  and changes to users, roles and settings, with OpenSearch's field names, in a daily `security-auditlog-*` index or the server log. A client address that fails to log in 10 times within an hour is blocked for 10 minutes,
   as OpenSearch's default failure listener does it.
 - **Hardened for the edge:** request body, connection and HTTP/2 stream limits on the API and the cluster transport,
   warnings for an open node and for key files others can read, and a Debian 13 image pinned by digest.

@@ -124,6 +124,10 @@ order of the later items.
 - **Compliance audit of documents (3.44.0):** who read which watched fields and who wrote or deleted which documents,
   with the change as a JSON Patch, as OpenSearch's compliance audit logging records it. See
   [Compliance](../../guides/users-and-roles/#compliance-who-read-and-changed-which-documents).
+- **Compliance audit of security and settings changes (vNEXT):** every change to users, roles, role mappings, action
+  groups and the audit configuration, with password hashes hidden, and every cluster and index settings change with
+  its old and new value. See
+  [Security and settings changes](../../guides/users-and-roles/#security-and-settings-changes).
 
 ## Next
 

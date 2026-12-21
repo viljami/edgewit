@@ -138,6 +138,11 @@ pub async fn put(
     let pretty = render::is_pretty(&query)?;
     let update = Update::from_body(&body).map_err(OpenSearchError::from)?;
     blocking(move || {
+        crate::security::audit::compliance::index_settings_changed(
+            &index,
+            &catalog,
+            update.entries(),
+        );
         catalog.update_resolved(&index, |meta| {
             meta.settings
                 .update(&update, &meta.name, &meta.uuid, &meta.mappings)

@@ -12,7 +12,7 @@ use super::{
 };
 
 /// The `compliance` block of `audit.yml`, indented as its `config` holds it.
-fn compliance(lines: &[&str]) -> String {
+pub(super) fn compliance(lines: &[&str]) -> String {
     let mut text = String::from("  compliance:\n");
     for line in lines {
         text.push_str("    ");
@@ -22,7 +22,7 @@ fn compliance(lines: &[&str]) -> String {
     text
 }
 
-async fn send(
+pub(super) async fn send(
     server: &TestServer,
     user: &str,
     method: &str,
@@ -34,6 +34,7 @@ async fn send(
         "PUT" => server.put(path),
         "POST" => server.post(path),
         "DELETE" => server.delete(path),
+        "PATCH" => server.patch(path),
         _ => server.get(path),
     };
     let request = request.add_header(name, value);
@@ -46,7 +47,7 @@ async fn send(
 }
 
 /// The recorded events of `category`.
-fn of(events: &[Value], category: &str) -> Vec<Value> {
+pub(super) fn of(events: &[Value], category: &str) -> Vec<Value> {
     events
         .iter()
         .filter(|event| event["audit_category"] == category)
@@ -54,7 +55,7 @@ fn of(events: &[Value], category: &str) -> Vec<Value> {
         .collect()
 }
 
-fn field<'a>(events: &'a [Value], key: &str) -> Vec<&'a Value> {
+pub(super) fn field<'a>(events: &'a [Value], key: &str) -> Vec<&'a Value> {
     events.iter().map(|event| &event[key]).collect()
 }
 

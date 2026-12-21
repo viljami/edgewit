@@ -5,13 +5,15 @@
 //! (`write_log_diffs`) or neither (`write_metadata_only`); a read event shows the watched fields' values, or only their
 //! names (`read_metadata_only`).
 
-use super::{Compliance, Event, diff::diff, json::Json};
+use super::{Compliance, Event, diff::diff, internal, json::Json};
 use crate::pattern::Patterns;
 
 /// The compliance settings with their patterns compiled.
 #[derive(Debug, Clone, Default)]
 pub struct Watch {
     enabled: bool,
+    /// `internal_config`: changes to the security configuration are recorded.
+    internal_config: bool,
     read_metadata_only: bool,
     write_detail: WriteDetail,
     write_indices: Patterns,
@@ -62,7 +64,8 @@ pub struct Written<'a> {
     pub before: Option<&'a str>,
     pub after: Option<&'a str>,
     pub operation: Operation,
-    pub version: u64,
+    /// The document's version after the write; the security configuration's documents have none in Edgewit.
+    pub version: Option<u64>,
 }
 
 impl Watch {
@@ -71,6 +74,7 @@ impl Watch {
         let compile = |list: &[String]| Patterns::new(list.iter().map(String::as_str));
         Self {
             enabled: compliance.enabled,
+            internal_config: compliance.internal_config,
             read_metadata_only: compliance.read.read_metadata_only,
             write_detail: match (
                 compliance.write.write_metadata_only,
@@ -96,6 +100,12 @@ impl Watch {
     #[must_use]
     pub fn writes(&self, index: &str, user: &str) -> bool {
         self.enabled && self.write_indices.matches(index) && !self.write_ignored.matches(user)
+    }
+
+    /// Whether a change by `user` to the security configuration is recorded (`internal_config`).
+    #[must_use]
+    pub fn writes_internal(&self, user: &str) -> bool {
+        self.enabled && self.internal_config && !self.write_ignored.matches(user)
     }
 
     /// Whether reads by `user` may be recorded at all: some fields are watched, and `user` is not ignored.
@@ -146,7 +156,9 @@ impl Watch {
     pub fn add_write(&self, event: &mut Event, written: &Written<'_>) {
         add_document(event, written.index, written.id);
         event.set("audit_trace_shard_id", written.shard);
-        event.set("audit_compliance_doc_version", written.version);
+        if let Some(version) = written.version {
+            event.set("audit_compliance_doc_version", version);
+        }
         event.set("audit_compliance_operation", written.operation.name());
         let parse = |source: Option<&str>| source.and_then(|text| Json::parse(text).ok());
         let empty = || Json::Object(Vec::new());
@@ -154,7 +166,7 @@ impl Watch {
         if self.write_detail == WriteDetail::Diff {
             let before = parse(written.before).unwrap_or_else(empty);
             let after = parse(written.after).unwrap_or_else(empty);
-            let patch = diff(&before, &after, deleted);
+            let patch = internal::redact(written.index, written.id, diff(&before, &after, deleted));
             event.set("audit_compliance_diff_is_noop", patch.is_empty());
             if !patch.is_empty() {
                 event.set("audit_compliance_diff_content", patch);
@@ -166,7 +178,8 @@ impl Watch {
                 written.after
             };
             if let Some(source) = parse(shown) {
-                event.set("audit_request_body", source.to_text());
+                let text = internal::redact(written.index, written.id, source.to_text());
+                event.set("audit_request_body", text);
             }
         }
     }

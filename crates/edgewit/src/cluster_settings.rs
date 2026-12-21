@@ -278,6 +278,10 @@ pub async fn put(
     }
     let store = &node.settings;
     let mut values = store.values.lock().unwrap_or_else(PoisonError::into_inner);
+    crate::security::audit::compliance::cluster_settings_changed(
+        (&persistent, &transient),
+        (&values.persistent, &values.transient),
+    );
     let mut next = values.clone();
     apply(&mut next.persistent, &persistent);
     apply(&mut next.transient, &transient);
