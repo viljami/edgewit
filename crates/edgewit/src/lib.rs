@@ -46,6 +46,7 @@ mod ql;
 pub mod recovery;
 pub mod refresh;
 pub mod reindex;
+pub mod remote;
 pub mod render;
 pub mod repository_cleanup;
 pub mod repository_verify;
@@ -375,6 +376,7 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
             &[Method::GET],
             routes!(pending_tasks::pending_tasks),
         ))
+        .routes(documented(&[Method::GET], routes!(remote::info)))
         .routes(documented(
             &[Method::GET, Method::PUT],
             routes!(cluster_settings::get, cluster_settings::put),
