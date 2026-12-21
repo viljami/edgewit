@@ -92,6 +92,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::SearchException => {
             IndexError::of(kind, "`search_after` cannot be used in a scroll context.")
         }
+        ErrorKind::ChangesExpiredException => IndexError::changes_expired("logs", 0, 12),
     }
 }
 
@@ -153,6 +154,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::key_parse(ErrorKind::KeyParse, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::find_match(ErrorKind::FindMatch, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::rejected(ErrorKind::RejectedExecutionException, StatusCode::TOO_MANY_REQUESTS)]
+#[case::changes_expired(ErrorKind::ChangesExpiredException, StatusCode::GONE)]
 #[case::aggregation_execution(
     ErrorKind::AggregationExecutionException,
     StatusCode::INTERNAL_SERVER_ERROR
