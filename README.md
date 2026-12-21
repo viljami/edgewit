@@ -22,6 +22,12 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Index management:** aliases, composable and component index templates, close and open,
   `_flush` and `_forcemerge`, rollover, Index State Management, index rollups, data
   retention, `_stats`, `_cluster/state`, and the cluster, node and `_cat` APIs.
+- **Clustering:** an elected cluster manager (Raft), primaries and replicas with failover, and shard allocation as
+  OpenSearch does it: disk watermarks, allocation filters, awareness zones, delayed allocation, catch-up recovery,
+  `_cluster/allocation/explain` and `_cluster/reroute`.
+- **Backups:** incremental snapshots to `fs`, `s3`, `azure` and `gcs` repositories, with the global state, `_clone`,
+  `_status` and `_verify`, and scheduled snapshots with retention (`_plugins/_sm/policies` and ISM's `snapshot`
+  action).
 - **Exact `terms` counts:** bucket counts are exact on any number of shards, where OpenSearch estimates them: no
   `doc_count_error_upper_bound`, and the same answer on every machine. `cardinality` is exact up to its
   `precision_threshold` (3000 by default, as in OpenSearch) and estimated in fixed memory past it.

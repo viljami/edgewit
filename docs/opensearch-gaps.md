@@ -36,11 +36,11 @@ Done in 2.11 (ADR 0035): close and open, `_flush`, `_forcemerge`, `_cache/clear`
 |---|---|
 | `POST /{index}/_shrink`, `_split`, `_clone` | Rare at the edge |
 | Data streams (`PUT /_data_stream/{name}`, `op_type=create` routing) | Newer log shippers default to data streams |
-| `GET /_cluster/stats`, `_cluster/allocation/explain`, `_cluster/reroute`, `level=shards` in health | Monitoring |
+| `GET /_cluster/stats`, `level=shards` in health | Monitoring (`_cluster/allocation/explain` and `_cluster/reroute` done in 3.20.0 and 3.21.0) |
 | A `.tasks` index, tasks for requests other than by-query and reindex, `wait_for_completion=false` in a cluster | The tasks API keeps the last 1000 results in memory (ADR 0041) |
 | `GET /{index}/_termvectors`, `/_search_shards` | Occasional |
 | `POST /_search/template`, `_render/template`, `_msearch/template` | Mustache templates |
-| ISM actions other than `rollover` and `delete` (`close`, `open`, `force_merge`, `read_only`, `replica_count`, `snapshot`, `shrink`, `notification`) and the change-policy API | Follows the index operations above |
+| ISM actions other than `rollover`, `delete` and `snapshot` (`close`, `open`, `force_merge`, `read_only`, `replica_count`, `shrink`, `notification`) and the change-policy API | Follows the index operations above; `snapshot` done in 3.34.0 (ADR 0073) |
 
 ## 4. Mappings and queries
 
@@ -65,7 +65,7 @@ Still missing:
 | More SQL and PPL functions; PPL's other commands | `_plugins/_sql` beyond `SELECT` with expression columns, `GROUP BY` and the catalog (ADR 0046, ADR 0047, ADR 0050), `_plugins/_ppl` beyond `where`, `fields`, `sort`, `head`, `rename`, `stats`, `eval`, `dedup`, `top` and `rare` (ADR 0048, ADR 0050), `_plugins/_ppl`, `_plugins/_query` | Dashboards' Query Workbench, PPL in Discover |
 | Alerting and notifications | `_plugins/_alerting`, `_plugins/_notifications` | Grafana alerting already works against Edgewit |
 | Anomaly detection, k-NN, neural search, ML Commons, learning to rank | | Heavy for a Pi |
-| Cross-cluster search and replication | | Edge to central forwarding is a later topic |
+| Cross-cluster search and replication | | Next in the clustering plan (milestones C12 and C13) |
 | Observability, reporting, index transforms, async search | `_plugins/_transform`, `_plugins/_asynchronous_search` | Transforms overlap rollups |
 
 ## 6. Security (after M19)
@@ -99,3 +99,6 @@ and `geo_point` fields with `composite` and `date_range` (§4, ADR 0035). The ne
 4. Done in 3.3.0 and 3.4.0: ingest pipelines without scripts (§2, ADR 0042), then the parsing processors (ADR 0043).
 5. Done: `_analyze` in 3.5.0 (milestone 1, ADR 0044), and `_validate/query` and `_explain` in 3.6.0 (milestone 2, ADR 0045).
 6. SQL and PPL (§5), in four milestones: SQL queries (done in 3.7.0, ADR 0046), SQL aggregates and the catalog (done in 3.8.0, ADR 0047), PPL (done in 3.9.0, ADR 0048), cursors (done in 3.10.0, ADR 0049) and functions (done in 3.11.0, ADR 0050).
+7. Done in 3.24.0 to 3.34.0: incremental snapshots, `_status`, `_clone`, `_verify` and `_cleanup`, background
+   snapshots, the global state, `s3`, `azure` and `gcs` repositories (ADR 0064 to 0071), snapshot management
+   policies (ADR 0072) and ISM's `snapshot` action (ADR 0073).
