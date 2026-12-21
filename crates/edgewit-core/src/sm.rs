@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::{error::IndexError, ingest::java_time::Pattern, ism::SCHEMA_VERSION, units};
+use crate::{error::IndexError, ism::SCHEMA_VERSION, java_time::Pattern, units};
 
 pub mod cron;
 pub mod run;
