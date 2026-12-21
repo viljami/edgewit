@@ -4,7 +4,7 @@ use std::{fs, os::unix::fs::PermissionsExt};
 
 use rstest::rstest;
 
-use super::{DIR, load};
+use super::{DIR, load, load_audit};
 use crate::config::security::{Security, Source};
 
 /// Strong enough for the default policy, and obviously fake.
@@ -90,4 +90,72 @@ fn a_configuration_nobody_can_use_is_refused(#[case] initial: Option<&str>, #[ca
     let err = load(&settings(), data_dir.path(), initial).expect_err("refused");
 
     assert!(err.contains(message), "{err}");
+}
+
+const AUDIT_OFF: &str = "_meta:\n  type: audit\n  config_version: 2\nconfig:\n  enabled: false\n";
+
+#[test]
+fn audit_yml_seeds_the_stored_audit_configuration_once() {
+    let data_dir = tempfile::tempdir().expect("data dir");
+    let config_dir = tempfile::tempdir().expect("config dir");
+    fs::write(config_dir.path().join("audit.yml"), AUDIT_OFF).expect("audit.yml");
+    let mut settings = settings();
+    settings.config_dir = Some(config_dir.path().to_owned());
+    let (_, store) = load(&settings, data_dir.path(), Some(ADMIN_PASSWORD)).expect("seed");
+
+    let seeded = load_audit(&settings, &store).expect("audit");
+    fs::remove_file(config_dir.path().join("audit.yml")).expect("remove");
+    let mut changed = seeded.clone();
+    changed.audit.ignore_users = vec!["svc".to_owned()];
+    store.save_audit(&changed).expect("save");
+    let reloaded = load_audit(&settings, &store).expect("reload");
+
+    assert!(!seeded.enabled);
+    assert_eq!(reloaded, changed);
+}
+
+#[rstest]
+#[case::files(false)]
+#[case::api(true)]
+fn without_audit_yml_the_shipped_audit_configuration_is_used(#[case] stored: bool) {
+    let data_dir = tempfile::tempdir().expect("data dir");
+    let config_dir = tempfile::tempdir().expect("config dir");
+    let settings = Security {
+        config_dir: Some(config_dir.path().to_owned()),
+        ..settings()
+    };
+    let store = super::Store {
+        dir: stored.then(|| data_dir.path().join(DIR)),
+    };
+
+    let audit = load_audit(&settings, &store).expect("audit");
+
+    assert_eq!(audit, edgewit_security::audit::AuditConfig::default());
+    assert_eq!(
+        data_dir.path().join(DIR).join("audit.json").exists(),
+        stored
+    );
+}
+
+#[test]
+fn an_invalid_audit_yml_stops_startup() {
+    let config_dir = tempfile::tempdir().expect("config dir");
+    fs::write(
+        config_dir.path().join("audit.yml"),
+        "config:\n  enabled: true\n",
+    )
+    .expect("audit.yml");
+    let settings = Security {
+        source: Source::Files,
+        config_dir: Some(config_dir.path().to_owned()),
+        ..settings()
+    };
+    let store = super::Store { dir: None };
+
+    let err = load_audit(&settings, &store).unwrap_err();
+
+    assert_eq!(
+        err,
+        "audit.yml has no _meta: start it with _meta: {type: \"audit\", config_version: 2}"
+    );
 }

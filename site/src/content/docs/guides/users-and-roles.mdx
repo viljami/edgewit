@@ -192,6 +192,8 @@ sign-ins are logged with the user name and client address, never the password.
 | `security.password_strength` | `EDGEWIT_SECURITY__PASSWORD_STRENGTH` | `strong` | The minimum strength of a new password |
 | `security.password_min_length` | `EDGEWIT_SECURITY__PASSWORD_MIN_LENGTH` | none | The minimum length of a new password |
 | `security.restapi_roles_enabled` | `EDGEWIT_SECURITY__RESTAPI_ROLES_ENABLED` | `all_access,security_rest_api_access` | The roles that may manage users and roles |
+| `security.audit.type` | `EDGEWIT_SECURITY__AUDIT__TYPE` or OpenSearch's `plugins.security.audit.type` | `none` | Where [audit events](#audit-logs) go: `internal_opensearch`, `debug` or `log4j` |
+| `security.audit.index` | `EDGEWIT_SECURITY__AUDIT__INDEX` or OpenSearch's `plugins.security.audit.config.index` | `'security-auditlog-'YYYY.MM.dd` | The audit index, a date pattern in UTC |
 | | `EDGEWIT_INITIAL_ADMIN_PASSWORD` or OpenSearch's `OPENSEARCH_INITIAL_ADMIN_PASSWORD` | none | The `admin` user's password on the first start. Never in the config file |
 
 A scroll belongs to the user who opened it, as in OpenSearch: another user, even one allowed to scroll, gets a `403`
@@ -236,10 +238,93 @@ A user with this role finds only the tickets whose `owner` is their own name, an
 - **Writes stay open**, as in OpenSearch: give a restricted role `read`, not `crud`, unless its users should also write
   documents they cannot read back.
 
+## Audit logs
+
+Edgewit records who tried what, and whether it was allowed, as OpenSearch's security plugin does, with the same event
+categories and field names, so OpenSearch's documentation, queries and dashboards for its audit log work unchanged.
+Audit logging is off until you say where events go, as in OpenSearch:
+
+```bash
+docker run -e plugins.security.audit.type=internal_opensearch ... edgewit
+```
+
+| `security.audit.type` | Where events go |
+|---|---|
+| `internal_opensearch` | A daily index, `security-auditlog-2026.12.21`, that you search like any other |
+| `debug` | One JSON line per event on standard output |
+| `log4j` | One JSON line per event in the server log, target `audit` |
+
+What is recorded:
+
+| Category | When |
+|---|---|
+| `FAILED_LOGIN` | A wrong password, an unknown user, or no credentials (the user is then `<NONE>`) |
+| `MISSING_PRIVILEGES` | A refused request, a refused item of a `_bulk`, `_mget` or `_msearch`, another user's scroll, or a refused call to the security REST API |
+| `INDEX_EVENT` | A granted index operation (`indices:admin/*`): creating or deleting an index, changing a mapping, … |
+| `AUTHENTICATED` | Every signed-in request. Off by default |
+| `GRANTED_PRIVILEGES` | Every allowed request. Off by default |
+
+A refused search looks like this in the audit index:
+
+```json
+{
+  "audit_category": "MISSING_PRIVILEGES",
+  "audit_request_layer": "TRANSPORT",
+  "audit_request_origin": "REST",
+  "audit_request_effective_user": "grafana",
+  "audit_request_user_roles": ["readall"],
+  "audit_request_privilege": "indices:data/read/search",
+  "audit_transport_request_type": "SearchRequest",
+  "audit_trace_indices": ["secret"],
+  "audit_trace_resolved_indices": ["secret"],
+  "audit_request_remote_address": "192.0.2.7",
+  "audit_request_body": "{\"query\":{\"match_all\":{}}}",
+  "@timestamp": "2026-12-21T06:10:12.123+00:00"
+}
+```
+
+Choose what is recorded with `audit.yml` next to the other files in `security.config_dir`, in OpenSearch's format.
+Without the file, Edgewit uses the one OpenSearch ships:
+
+```yaml
+_meta:
+  type: "audit"
+  config_version: 2
+config:
+  enabled: true
+  audit:
+    disabled_categories: [AUTHENTICATED, GRANTED_PRIVILEGES]
+    ignore_users: [kibanaserver, fluent-bit]
+    ignore_requests: ["indices:data/read/*", "/_cluster/health"]
+    log_request_body: true
+    ignore_headers: ["/(?i)cookie/"]
+```
+
+`ignore_requests` takes actions and request types for refused and granted requests, and paths for logins.
+`Authorization` headers are never recorded while `exclude_sensitive_headers` is on (the default), and a body with a
+password sent to the account or user endpoints is recorded as `__SENSITIVE__`.
+
+Change the configuration at runtime with the audit API, as an admin:
+
+```bash
+curl -u 'admin:changeme-Correct-Horse-7' localhost:9200/_plugins/_security/api/audit
+curl -u 'admin:changeme-Correct-Horse-7' -X PATCH localhost:9200/_plugins/_security/api/audit \
+  -H 'Content-Type: application/json' \
+  -d '[{"op": "replace", "path": "/config/audit/disabled_categories", "value": ["AUTHENTICATED"]}]'
+```
+
+With `security.source = "api"` the change is stored and applies at once; with `files`, edit `audit.yml` and restart.
+The audit index needs a role that may read it, as any index does: give `security-auditlog-*` only to the people who
+review it.
+
+Not recorded yet: the compliance categories (changes to users and roles, reads and writes of watched indices),
+changes to cluster and index settings, and the `webhook` and `external_opensearch` destinations. They come next.
+
 ## Not supported yet
 
 Refused rather than silently ignored: field masking (`masked_fields`). Also not available: Dashboards tenants, LDAP,
-OpenID Connect, SAML, JWT, client certificates for users, API keys and audit logging.
+OpenID Connect, SAML, JWT, client certificates for users and API keys. Field masking, API keys and tenants are planned,
+after the compliance audit events; see the [roadmap](../../project/roadmap/).
 
 <Aside type="caution" title="Use TLS for traffic that leaves the host">
 Passwords travel in clear text over plain HTTP. Put a reverse proxy with TLS in front of Edgewit for anything that

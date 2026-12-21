@@ -1,7 +1,7 @@
 - Load the `rust-testing` skill. OpenSearch is the source of truth: check behavior against the docs in the task's `opensearch_refs`.
 - **Dependencies.** Test-writer commits must not move the versions of shipped crates in `Cargo.lock`. Every new builder dependency is justified in the PR.
 - **Structure.** One module per file, 500 lines or fewer, a minimal public API.
-- **Version.** A PR with builder commits bumps the root `Cargo.toml` version exactly once, with the right class (major, minor, patch; only `N` in a pre-release `X.Y.Z-alpha.N`). A missing bump or a wrong class is a blocking item for the builder; a `major` bump on a release version makes the PR `high_risk`.
+- **Version.** A PR never changes the workspace version (CI bumps it on `main`). Its commits give the right class with a `Semver: major|minor|patch` trailer (none means patch). A changed version, or a missing or wrong class, is a blocking item for the builder; a `major` class on a release version makes the PR `high_risk`.
 - **Red.** For a `feature` task, check out the test writer's last commit of round 1 and run the new tests there (`make e2e test`, `--no-fail-fast`). Every new test must fail, except the tests of criteria marked `already_holds = true`, which must pass. A new test that passes there is a blocking item for the test writer. Post the result table in your review.
 - **Attack** the PR, in proportion to its size; confirm each finding with `superpowers:systematic-debugging` before you report it:
   - durability: `kill -9` during writes, torn WAL tails, a restart during recovery, a full disk;

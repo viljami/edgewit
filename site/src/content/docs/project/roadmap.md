@@ -86,20 +86,60 @@ order of the later items.
 - **SQL cursors (3.10.0):** `fetch_size` pages large SQL answers behind a cursor, as JDBC and ODBC drivers read them.
 - **SQL and PPL functions (3.11.0):** computed SQL columns such as `upper(host)` and `bytes / 1024`, and PPL's
   `eval`, `dedup`, `top` and `rare`.
+- **Sidecar plugins (3.12.0):** a separate process, in any language, can own a path under `/_plugins`; Edgewit signs
+  the caller in, checks their permission and forwards the request. See [Plugins](../../guides/plugins/).
+- **Clusters that survive a reboot (3.12.0 to 3.14.0):** a node that leaves keeps its replicas for
+  `index.unassigned.node_left.delayed_timeout` (1 minute by default), a returning replica gets only the writes it
+  missed instead of a whole copy, and `_recovery` shows how each copy recovered.
+- **Disk-aware allocation (3.15.0 to 3.17.0):** OpenSearch's low, high and flood-stage disk watermarks. New copies
+  stay off full disks, copies move off a disk past the high watermark, and an index on a disk past the flood stage
+  gets `read_only_allow_delete` until there is room again.
+- **Drain, explain and steer (3.18.0 to 3.21.0):** allocation filters (`require`, `include` and `exclude` by name,
+  IP or node attribute) to empty a node before taking it out, awareness and forced awareness to spread copies over
+  zones, `_cluster/allocation/explain`, and `_cluster/reroute` with `move`, `cancel` and the `allocate_*` commands.
+- **Cluster state at scale (3.22.0 to 3.23.1):** a real cluster manager task queue behind `_cluster/pending_tasks`,
+  and metadata published as diffs. A test holds a 100-node, 10,000-shard cluster state responsive.
+- **Snapshots v2 (3.24.0 to 3.30.0):** incremental snapshots that write only what the repository lacks, `_cleanup`,
+  `_status`, `_clone` and `_verify`, snapshots in the background with `wait_for_completion=false`, the global state
+  (cluster settings, templates and ingest pipelines), and `s3`, `azure` and `gcs` repositories, signed with
+  credentials from environment variables.
+- **Snapshot policies (3.31.0 to 3.34.0):** snapshot management policies (`_plugins/_sm/policies`) take snapshots on
+  a cron schedule and delete them by age and count, and ISM policies can take a snapshot of an index, for example
+  before deleting it.
+- **Mappings that tune themselves, and more of `query_string` (3.35.0 to 3.40.0):** Java date patterns in a date
+  field's `format`, such as `yyyy/MM/dd HH:mm:ss Z`; `date_detection`, `dynamic_date_formats` and
+  `numeric_detection`; dynamic templates by name, path or detected type, with `strict_allow_templates` and
+  `false_allow_templates`; regular expressions (`/regex/` and the `regexp` query) and fuzzy terms (`term~2` and the
+  `fuzzy` query); and a Prometheus metrics endpoint, `GET /_prometheus/metrics`. See [Mappings](../../guides/mappings/).
+- **Audit logs (vNEXT):** failed logins, refused and granted requests and index changes, recorded as OpenSearch's
+  security plugin records them, into a daily `security-auditlog-*` index, standard output or the server log, with
+  `audit.yml` and the audit API. See [Users and roles](../../guides/users-and-roles/#audit-logs).
 
 ## Next
 
-- **Mappings that tune themselves, and more of `query_string`.** In five milestones, each usable on its own:
-  1. Java date patterns in a date field's `format`, such as `yyyy/MM/dd HH:mm:ss Z` (done in 3.35.0).
-  2. `date_detection`, `dynamic_date_formats` and `numeric_detection` (done in 3.36.0). Numeric detection stays off
-     by default, as in OpenSearch; one catch-all index template turns it on.
-  3. Dynamic templates: map new fields by name, path or detected type, with `strict_allow_templates` and
-     `false_allow_templates` (done in 3.37.0).
-  4. Regular expressions (`/regex/` and the `regexp` query, done in 3.38.0) and fuzzy terms (`term~2` and the
-     `fuzzy` query, done in 3.39.0) in `query_string`.
-  5. A Prometheus metrics endpoint, `GET /_prometheus/metrics` (done in 3.40.0).
-- **Tail latency under load.** Edgewit's throughput is ahead, but its p99 with many clients is higher than
-  OpenSearch's: the slowest searches hold up the rest.
+- **Clustering at OpenSearch's level.** Clustering is being built out to match OpenSearch, in milestones that each
+  ship on their own. Done so far: recovery after a reboot, disk-aware allocation, drain, explain and steer, cluster
+  state at scale, snapshots v2 and snapshot policies (see above). Still to come, in this order:
+  - **Cross-cluster search:** remote clusters, `alias:index` expressions and `_remote/info`, so one Dashboards can
+    search many clusters.
+  - **Cross-cluster replication:** follower indices and auto-follow, so a central cluster keeps live copies of each
+    site's indices.
+  - **Reads without refusals:** scroll, point in time and `slice` in a cluster, `collapse`, `top_hits` and `filters`
+    across nodes, and `_validate` and `_explain` in a cluster.
+  - **Admin without refusals:** background tasks (`wait_for_completion=false`), document- and field-level security
+    and security changes through the REST API in a cluster, and custom `routing`.
+  - **Segment replication:** replicas copy the primary's segments instead of indexing every document again.
+  - **Remote-backed storage:** segments and the write-ahead log kept in object storage, so a lost node's shards come
+    back without a live copy.
+  - **Searchable snapshots and search replicas:** indices searched straight from a snapshot repository, and search-only
+    nodes.
+  - **Traffic control:** adaptive replica selection, weighted routing, zone decommission and backpressure.
+
+  Balancing by shard size, `total_shards_per_node`, `_cluster/stats` and `level=shards` in health also remain from the
+  allocation milestones.
+- **The rest of OpenSearch's security plugin,** one release each: compliance audit (security changes, watched reads
+  and writes, settings changes, webhook and remote sinks), field masking, API keys, document- and field-level security
+  in a cluster, and Dashboards tenants.
 - **`match` with `AND`.** The one search of the comparison where OpenSearch is still ahead, by about 5%.
 - **Smaller on disk, faster `_bulk`.** OpenSearch loaded the comparison's data faster and into less disk (179 MiB
   against Edgewit's 252 MiB). In three milestones, each usable on its own:
@@ -114,9 +154,7 @@ order of the later items.
 
 These are designed or sketched, and wait for users who need them:
 
-- **More clustering.** Balancing by shard size and disk space, and stream-fed replicas (stream-fed nodes behind a search router). Tell us
-  which you need.
 - **A change feed** (`_changes` from a `_seq_no`), so other systems can follow an index.
-- **WebAssembly transforms** in the sidecar, for custom per-message code without rebuilding anything.
+- **WebAssembly plugins.** [Sidecar plugins](../../guides/plugins/) cover whole features; an embedded WebAssembly
+  runtime would add custom per-document code (ingest processors, analyzers) without rebuilding anything.
 - **More of OpenSearch:** `nested` fields as separate documents (today a `nested` field is stored as an object).
-- **Tenants and API keys,** on top of the users and roles Edgewit already has, if anyone needs them.

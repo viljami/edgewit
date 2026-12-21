@@ -32,7 +32,7 @@ Use `superpowers:requesting-code-review` as the checklist. Then check, in order:
 4. **Dependencies.** Test-writer commits must not move the versions of shipped crates in `Cargo.lock`. Every new builder dependency is justified in the PR.
 5. **Structure.** One module per file, clear boundaries, a minimal public API.
 6. **Rounds.** Later rounds only add or tighten tests, never loosen one.
-7. **Version.** A PR with builder commits bumps the root `Cargo.toml` version exactly once, with the right class (see "Version bump" in `builder.md`). A wrong class is a blocking item for the builder; a `major` bump on a release version makes the PR `high_risk`.
+7. **Version.** A PR never changes the workspace version: CI bumps it on `main` after the merge. Its commits give the right class with a `Semver:` trailer (see "Version" in `builder.md`; none means patch). A changed version, or a missing or wrong class, is a blocking item for the builder; a `major` class on a release version makes the PR `high_risk`.
 8. **Red.** For a `feature` task, check out the test writer's last commit of round 1 and run the new tests there (`make e2e test`, `--no-fail-fast`). Every new test must fail, except the tests of criteria marked `already_holds = true`, which must pass. A test that does not compile counts as red only if it fails for the right reason. A new test that passes there is a blocking item for the test writer. Post the result table in your review.
 
 ## 2. Attack

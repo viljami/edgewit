@@ -98,7 +98,7 @@ class FakeGit:
     def __init__(self, tasks: dict[str, dict]) -> None:
         self.specs = tasks
         self.heads: dict[Path, int] = {}
-        self.bumped = True
+        self.bumped = False
         self.cleaned: list[Path] = []
 
     def __call__(self, *args, cwd=None):
@@ -262,25 +262,19 @@ class BuildTests(unittest.TestCase):
         cond.run()
         self.assertIn(c.HUMAN, gh.issues[1]["labels"])
 
-    def test_missing_version_bump_goes_back_to_the_builder(self):
+    def test_version_bump_goes_back_to_the_builder(self):
         cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1}}, {"reviewer": [(MERGE, False)] * 2})
-        cond.git.bumped = False
+        cond.git.bumped = True
         original = agent.__call__
 
-        def bump_on_builder_round_2(role, prompt, cwd):
-            if role == "builder" and "Bump the workspace version" in prompt:
-                cond.git.bumped = True
+        def revert_on_builder_round_2(role, prompt, cwd):
+            if role == "builder" and "Revert the workspace version" in prompt:
+                cond.git.bumped = False
             return original(role, prompt, cwd)
 
-        cond.agent = bump_on_builder_round_2
+        cond.agent = revert_on_builder_round_2
         cond.run()
         self.assertEqual(roles(agent), ["test-writer", "builder", "reviewer", "builder", "reviewer"])
-        self.assertEqual(gh.merged, [100])
-
-    def test_tests_only_task_needs_no_version_bump(self):
-        cond, gh, agent = make({1: {c.READY}}, {"T-1": {"id": "T-1", "issue": 1, "kind": "tests"}}, {"reviewer": [(MERGE, False)]})
-        cond.git.bumped = False
-        cond.run()
         self.assertEqual(gh.merged, [100])
 
     def test_dependencies_and_priority_pick_the_order(self):
