@@ -81,7 +81,7 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 | Dashboards tenants | `tenant_permissions` are kept, grant nothing; no `securitytenant` header |
 | LDAP, Active Directory, OIDC, SAML, JWT, proxy and client-certificate authentication | Basic with internal users only |
 | API keys and on-behalf-of tokens | |
-| Audit logging (`_plugins/_security/api/audit`) | Failed logins are logged at `warn`; nothing else |
+| Compliance audit logging (`COMPLIANCE_*`, `CLUSTER_SETTINGS_CHANGED`, `INDEX_SETTINGS_CHANGED`) and the `webhook`, `external_opensearch` and data stream sinks | The audit log itself is in 3.35.0 (ADR 0074); these are its milestone 2 |
 | `api/securityconfig`, `api/allowlist`, `api/nodesdn`, `api/ssl/*`, `api/cache`, `api/tenants`, `api/migrate`, `api/validate` | 404 like any unknown path |
 | The REST API changing a cluster's configuration | A cluster needs `security.source = "files"`; changes through the API would need the cluster state to carry the configuration |
 | `do_not_fail_on_forbidden` | A wildcard that reaches a forbidden index refuses the whole request, as OpenSearch does by default |
@@ -94,7 +94,9 @@ Done: scroll and point in time (§1, ADR 0034); the index operations, `_cat` end
 and `geo_point` fields with `composite` and `date_range` (§4, ADR 0035). The next milestones, each usable alone:
 
 1. Done in 3.0.1: a security audit of 3.0 and a test-strictness pass (ADR 0039).
-2. Done in 3.1.0: document- and field-level security on a single node (§6, ADR 0040); tenants wait for demand.
+2. Done in 3.1.0: document- and field-level security on a single node (§6, ADR 0040). Audit logs followed in 3.35.0
+   (ADR 0074), which also orders the rest of §6: compliance audit, field masking, API keys, document- and field-level
+   security in a cluster, then tenants.
 3. Done in 3.2.0: the tasks API and `wait_for_completion=false`, so long `_reindex` and by-query runs can be followed and cancelled (§3, ADR 0041).
 4. Done in 3.3.0 and 3.4.0: ingest pipelines without scripts (§2, ADR 0042), then the parsing processors (ADR 0043).
 5. Done: `_analyze` in 3.5.0 (milestone 1, ADR 0044), and `_validate/query` and `_explain` in 3.6.0 (milestone 2, ADR 0045).

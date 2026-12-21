@@ -47,6 +47,11 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
     ("transport.host", "transport.host"),
     ("transport.publish_host", "transport.publish_host"),
     ("path.repo", "path.repo"),
+    ("plugins.security.audit.type", "security.audit.type"),
+    (
+        "plugins.security.audit.config.index",
+        "security.audit.index",
+    ),
 ];
 
 /// The OpenSearch Docker image's switch for its security plugin: `true` turns security off.

@@ -4,6 +4,7 @@ use rstest::{fixture, rstest};
 use tempfile::TempDir;
 
 use super::{Config, ConfigError, Level, line_column, load};
+use crate::config::security::AuditType;
 
 fn env(vars: &[(&str, &str)]) -> Vec<(String, String)> {
     vars.iter()
@@ -357,6 +358,40 @@ fn opensearch_security_switches_set_security_enabled(
     all.extend_from_slice(vars);
     let config = load_env(&all).unwrap();
     assert_eq!(config.security.enabled, enabled);
+}
+
+#[rstest]
+#[case::default(&[], AuditType::None, "'security-auditlog-'YYYY.MM.dd")]
+#[case::edgewit(
+    &[("EDGEWIT_SECURITY__AUDIT__TYPE", "internal_opensearch"), ("EDGEWIT_SECURITY__AUDIT__INDEX", "'audit-'YYYY")],
+    AuditType::InternalOpensearch,
+    "'audit-'YYYY"
+)]
+#[case::opensearch(
+    &[("plugins.security.audit.type", "log4j"), ("plugins.security.audit.config.index", "audit")],
+    AuditType::Log4j,
+    "audit"
+)]
+fn audit_type_and_index_come_from_either_variable(
+    #[case] vars: &[(&str, &str)],
+    #[case] kind: AuditType,
+    #[case] index: &str,
+) {
+    let mut all = vec![("EDGEWIT_DATA_DIR", "/d")];
+    all.extend_from_slice(vars);
+    let config = load_env(&all).unwrap();
+    assert_eq!(config.security.audit.kind, kind);
+    assert_eq!(config.security.audit.index, index);
+}
+
+#[test]
+fn an_audit_type_edgewit_does_not_have_is_refused() {
+    let err = load_env(&[
+        ("EDGEWIT_DATA_DIR", "/d"),
+        ("plugins.security.audit.type", "webhook"),
+    ])
+    .unwrap_err();
+    assert!(err.0.contains("unknown variant `webhook`"), "{err}");
 }
 
 #[test]

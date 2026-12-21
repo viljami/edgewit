@@ -72,7 +72,7 @@ pub fn parse<T: DeserializeOwned + Default>(
         serde_saphyr::from_str::<Option<BTreeMap<String, Value>>>(text)
             .map_err(|err| LoadError(format!("{file} is not valid YAML: {err}")))?
             .unwrap_or_default();
-    check_meta(kind, entries.remove("_meta"))?;
+    check_meta(file, kind.meta_type(), entries.remove("_meta"))?;
     entries
         .into_iter()
         .map(|(name, value)| {
@@ -95,21 +95,22 @@ fn is_blank(text: &str) -> bool {
         .all(|line| line.is_empty() || line.starts_with('#') || line == "---" || line == "...")
 }
 
-/// `_meta` must be `{type: <kind>, config_version: 2}`: the format of OpenSearch 1.0 and later.
-fn check_meta(kind: Kind, meta: Option<Value>) -> Result<(), LoadError> {
-    let file = kind.file_name();
+/// `_meta` of `file` must be `{type: <meta_type>, config_version: 2}`: the format of OpenSearch 1.0 and later.
+pub(crate) fn check_meta(
+    file: &str,
+    meta_type: &str,
+    meta: Option<Value>,
+) -> Result<(), LoadError> {
     let Some(meta) = meta else {
         return Err(LoadError(format!(
-            "{file} has no _meta: start it with _meta: {{type: \"{}\", config_version: 2}}",
-            kind.meta_type()
+            "{file} has no _meta: start it with _meta: {{type: \"{meta_type}\", config_version: 2}}"
         )));
     };
     let found = meta.get("type").and_then(Value::as_str);
-    if found != Some(kind.meta_type()) {
+    if found != Some(meta_type) {
         return Err(LoadError(format!(
-            "{file}: _meta.type is {}, expected \"{}\"",
-            found.map_or_else(|| "missing".to_owned(), |found| format!("\"{found}\"")),
-            kind.meta_type()
+            "{file}: _meta.type is {}, expected \"{meta_type}\"",
+            found.map_or_else(|| "missing".to_owned(), |found| format!("\"{found}\""))
         )));
     }
     match meta.get("config_version").and_then(Value::as_u64) {

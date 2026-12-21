@@ -29,8 +29,10 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Simple to run:** one TOML file or environment variables, index definition files, and an OpenAPI document served
   by the server itself.
 - **Access control, on by default as in OpenSearch:** OpenSearch's users, roles, role mappings and action groups with
-  the security plugin's REST API, so roles written for OpenSearch work unchanged. A client address that fails
-  to log in 10 times within an hour is blocked for 10 minutes, as OpenSearch's default failure listener does it.
+  the security plugin's REST API, so roles written for OpenSearch work unchanged, and its audit log: failed logins,
+  refused and granted requests and index changes, with OpenSearch's field names, in a daily `security-auditlog-*`
+  index or the server log. A client address that fails to log in 10 times within an hour is blocked for 10 minutes,
+  as OpenSearch's default failure listener does it.
 - **Hardened for the edge:** request body, connection and HTTP/2 stream limits on the API and the cluster transport,
   warnings for an open node and for key files others can read, and a Debian 13 image pinned by digest.
 

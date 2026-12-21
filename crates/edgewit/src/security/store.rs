@@ -19,7 +19,9 @@ use std::{
 
 use edgewit_core::atomic_file;
 use edgewit_security::{
-    SecurityConfig, files,
+    SecurityConfig,
+    audit::{AuditConfig, config as audit_config},
+    files,
     model::{InternalUser, RoleMapping},
     password, statics, validate,
 };
@@ -57,6 +59,19 @@ impl Store {
     ///
     /// The store is read-only, or the file cannot be written.
     pub fn save(&self, config: &SecurityConfig) -> io::Result<()> {
+        self.write(FILE, &serde_json::to_vec_pretty(&config.without_static())?)
+    }
+
+    /// Saves the audit configuration (ADR 0074).
+    ///
+    /// # Errors
+    ///
+    /// The store is read-only, or the file cannot be written.
+    pub fn save_audit(&self, config: &AuditConfig) -> io::Result<()> {
+        self.write(AUDIT_FILE, &serde_json::to_vec_pretty(config)?)
+    }
+
+    fn write(&self, file: &str, bytes: &[u8]) -> io::Result<()> {
         let Some(dir) = &self.dir else {
             return Err(io::Error::other(
                 "security.source is \"files\": change the files and restart",
@@ -65,8 +80,52 @@ impl Store {
         fs::create_dir_all(dir)?;
         // The hashes are for this process only: no other local user may read them.
         fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
-        let bytes = serde_json::to_vec_pretty(&config.without_static())?;
-        atomic_file::write(dir, FILE, &bytes)
+        atomic_file::write(dir, file, bytes)
+    }
+}
+
+/// The stored audit configuration (ADR 0074).
+const AUDIT_FILE: &str = "audit.json";
+
+/// The audit configuration to start with: with `source = "files"`, `audit.yml` in `security.config_dir`; with
+/// `source = "api"`, the stored one, seeded on its first start from `audit.yml` as the other files are. Without a file
+/// it is the one OpenSearch ships.
+///
+/// # Errors
+///
+/// A file that cannot be read or is invalid.
+pub fn load_audit(security: &Security, store: &Store) -> Result<AuditConfig, String> {
+    let from_files = || -> Result<AuditConfig, String> {
+        let Some(path) = security
+            .config_dir
+            .as_ref()
+            .map(|dir| dir.join(audit_config::FILE))
+        else {
+            return Ok(AuditConfig::default());
+        };
+        match fs::read_to_string(&path) {
+            Ok(text) => audit_config::parse(&text).map_err(|err| err.to_string()),
+            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(AuditConfig::default()),
+            Err(err) => Err(format!("cannot read {}: {err}", path.display())),
+        }
+    };
+    let Some(dir) = &store.dir else {
+        return from_files();
+    };
+    let stored = dir.join(AUDIT_FILE);
+    match fs::read(&stored) {
+        Ok(bytes) => serde_json::from_slice::<serde_json::Value>(&bytes)
+            .map_err(|err| err.to_string())
+            .and_then(audit_config::from_value)
+            .map_err(|err| format!("cannot parse {}: {err}", stored.display())),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => {
+            let config = from_files()?;
+            store
+                .save_audit(&config)
+                .map_err(|err| format!("cannot write {}: {err}", stored.display()))?;
+            Ok(config)
+        }
+        Err(err) => Err(format!("cannot read {}: {err}", stored.display())),
     }
 }
 

@@ -86,9 +86,15 @@ order of the later items.
 - **SQL cursors (3.10.0):** `fetch_size` pages large SQL answers behind a cursor, as JDBC and ODBC drivers read them.
 - **SQL and PPL functions (3.11.0):** computed SQL columns such as `upper(host)` and `bytes / 1024`, and PPL's
   `eval`, `dedup`, `top` and `rare`.
+- **Audit logs (3.35.0):** failed logins, refused and granted requests and index changes, recorded as OpenSearch's
+  security plugin records them, into a daily `security-auditlog-*` index, standard output or the server log, with
+  `audit.yml` and the audit API. See [Users and roles](../../guides/users-and-roles/#audit-logs).
 
 ## Next
 
+- **The rest of OpenSearch's security plugin,** one release each: compliance audit (security changes, watched reads
+  and writes, settings changes, webhook and remote sinks), field masking, API keys, document- and field-level security
+  in a cluster, and Dashboards tenants.
 - **Tail latency under load.** Edgewit's throughput is ahead, but its p99 with many clients is higher than
   OpenSearch's: the slowest searches hold up the rest.
 - **`match` with `AND`.** The one search of the comparison where OpenSearch is still ahead, by about 5%.
@@ -107,4 +113,3 @@ These are designed or sketched, and wait for users who need them:
 - **More of OpenSearch:** dynamic templates and `numeric_detection`, regular expressions and fuzzy terms in `query_string`, incremental snapshots and other repository types, a
   metrics endpoint, and `nested` fields as separate documents (today a `nested`
   field is stored as an object).
-- **Tenants and API keys,** on top of the users and roles Edgewit already has, if anyone needs them.

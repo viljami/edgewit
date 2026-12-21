@@ -1,0 +1,104 @@
+# 0074. Audit logs as OpenSearch's security plugin has them
+
+Status: accepted. Spec §6 (Security). Builds on ADR 0032 (users and roles) and 0040 (document- and field-level
+security). Milestone 1 of the security plan below.
+
+## Context
+
+With users and roles (ADR 0032) Edgewit decides who may do what, but it kept no record of it: failed logins went to the
+server log at `warn`, and nothing else. A device that several people and services write to needs to answer "who
+tried what, and was it allowed" after the fact, and compliance asks for it. OpenSearch's security plugin answers with
+its audit log: events with fixed categories and field names, written to a daily `security-auditlog-*` index or
+elsewhere, configured in `audit.yml` and through `_plugins/_security/api/audit`. Dashboards and existing queries read
+those field names, so Edgewit follows them.
+
+## The security plan
+
+The rest of the security plugin, in milestones, each usable alone:
+
+1. **Audit log** (this ADR).
+2. **Compliance audit**: changes to the security configuration (`COMPLIANCE_INTERNAL_CONFIG_*`), reads and writes of
+   watched indices and fields (`COMPLIANCE_DOC_*`), `CLUSTER_SETTINGS_CHANGED` and `INDEX_SETTINGS_CHANGED`,
+   `resolve_bulk_requests`, and the `webhook` and `external_opensearch` sinks.
+3. **Field masking**: `masked_fields`, hashed or replaced by regular expression.
+4. **API keys**: `_plugins/_security/api/apitokens` and `Authorization: ApiKey` (OpenSearch 3.7).
+5. **Document- and field-level security in a cluster**: the coordinating node sends the user's restriction with each
+   shard request over the mutual-TLS transport, as OpenSearch carries it in the thread context.
+6. **Tenants**: `tenants.yml`, `api/tenants`, the `securitytenant` header and Dashboards' private and global tenants.
+
+## Decision
+
+**The model is the plugin's, in `edgewit-security::audit`.** `audit.yml` (`_meta: {type: audit, config_version: 2}`,
+then `config:` with `enabled`, `audit` and `compliance`) is read with the plugin's fields and defaults, an unknown
+field or category refused. Without a file Edgewit starts with the `audit.yml` OpenSearch ships (copied unchanged):
+`AUTHENTICATED`, `GRANTED_PRIVILEGES` and the settings categories disabled, `kibanaserver` ignored. The deprecated
+per-layer lists keep the plugin's rules: `disabled_categories` takes its default only when none of the three lists is
+given, and a per-layer list takes the old per-layer default only when only per-layer lists are given. `[NONE]` empties
+a list. `body_logging_exclusions` and `action_groups` are accepted and dropped, as the plugin replaces them with node
+settings. The compliance settings are kept and shown; their events come in milestone 2.
+
+**Where events go is a node setting**, as `plugins.security.audit.type` is: `security.audit.type` (or OpenSearch's
+variable) is `none` (default, as in OpenSearch: nothing is recorded), `internal_opensearch`, `debug` or `log4j`.
+`internal_opensearch` writes to `security.audit.index` (`plugins.security.audit.config.index`, default
+`'security-auditlog-'YYYY.MM.dd`, a Joda date pattern in UTC), created with one shard and `auto_expand_replicas: 0-1`
+as the plugin creates it, through the node's own API (the coordinating API in a cluster) and without the security
+layer, so the sink never audits itself. `debug` prints one JSON line per event; `log4j` writes one to the server log
+under the target `audit`. Other types (`webhook`, `external_opensearch`, `internal_opensearch_data_stream`, `kafka`)
+stop startup. Events wait in a bounded queue of 100,000 (the plugin's `max_queue_len`) and are written in batches off
+the request path; a full queue drops an event with a warning instead of holding up the request. Events that cannot be
+indexed go to the server log, as the plugin's fallback sink takes them.
+
+**Events.** Every event has the plugin's common fields (`audit_format_version: 4`, `audit_category`, `@timestamp` as
+`yyyy-MM-dd'T'HH:mm:ss.SSS+00:00`, `audit_node_*`, `audit_cluster_name`, `audit_request_layer`,
+`audit_request_origin`) and, where they apply, `audit_request_remote_address`, `audit_request_effective_user`,
+`audit_request_user_roles`, `audit_request_auth_method` (`basic`) and `audit_request_body`.
+
+- `FAILED_LOGIN` (REST): a wrong password, an unknown user, a malformed header, or no credentials, whose user is
+  `<NONE>` as in the plugin. `AUTHENTICATED` (REST): every signed-in request. Both carry the REST fields
+  (`audit_rest_request_path`, `_method`, `_params`, `_headers`, `audit_request_user_agent`).
+- Edgewit has no transport layer of its own for client requests, so it records its permission checks as the plugin
+  records them on its transport layer for a request from REST (layer `TRANSPORT`, origin `REST`):
+  `MISSING_PRIVILEGES` and `GRANTED_PRIVILEGES` with `audit_request_privilege` (the action the request runs),
+  `audit_transport_request_type` (`SearchRequest`, …, for the actions a table knows), `audit_trace_indices` and
+  `audit_trace_resolved_indices`; `INDEX_EVENT` for a granted `indices:admin/*` action. A refused item of a `_bulk`
+  (`indices:data/write/bulk[s]`, `BulkShardRequest`), `_mget` or `_msearch`, a refused index of `_reindex`,
+  `_aliases`, SQL or PPL, and another user's scroll are each one `MISSING_PRIVILEGES` event.
+- The security REST API's own access check is recorded on the REST layer, as the plugin does: `MISSING_PRIVILEGES`
+  with the refusal as its privilege, or `GRANTED_PRIVILEGES`.
+- Filters as the plugin's `checkRestFilter` and `checkTransportFilter`: `enabled`, `enable_rest`,
+  `enable_transport`, `ignore_users`, `ignore_requests` (REST paths for REST events; actions and request types for
+  transport events), the disabled categories, and `internal:` actions never. `Authorization` is left out while
+  `exclude_sensitive_headers` is on, and `ignore_headers` and `ignore_url_params` take patterns. A body with
+  `password` on the account and internal users endpoints is `__SENSITIVE__`. Indices are named unless both
+  `resolve_indices` and `log_request_body` are off.
+- While a request runs, its audit scope is a task-local, so the code that refuses a bulk item or a scroll records its
+  event without the request being passed down. A body is read for an event only when one will show it: before the
+  request runs when `AUTHENTICATED` or `GRANTED_PRIVILEGES` is on or the body is checked item by item (it is read
+  whole then anyway), and after a refusal otherwise. With the default configuration an allowed request costs no copy.
+
+**The audit REST API** (`GET /_plugins/_security/api/audit`, `PUT …/audit/config`, `PATCH …/audit`) answers as the
+plugin's `AuditApiAction`: `{"_readonly": [], "config": {…}}`, `'config' updated.`, `Resource updated.`, its
+`invalid_keys` and `Wrong datatype` errors, `Could not parse content of request.` for a body that is not an audit
+configuration or disables a category the layer cannot record, and 501 for `POST` and `DELETE`. It needs REST API
+access (`security.restapi_roles_enabled`) or `restapi:admin/audit`. With `security.source = "api"` the configuration
+is stored in `data_dir/_security/audit.json`, seeded on its first start from `audit.yml`, and a change takes effect at
+once; with `files`, `audit.yml` is read at every start and the API only reads. In a cluster every node reads the same
+`audit.yml`, as with the other files.
+
+## Documented divergences
+
+- `audit_rest_request_params` holds the query parameters only; OpenSearch adds the path's named parameters (`index`).
+- Header names are lowercase, as OpenSearch's are for HTTP/2.
+- Privilege events have no `audit_trace_task_id`, `audit_transport_headers` or `audit_trace_doc_types`.
+- `SSL_EXCEPTION`, `BAD_HEADERS` and `OPENDISTRO_SECURITY_INDEX_ATTEMPT` are never recorded: Edgewit has no internal
+  headers to spoof and no security index, and a failed TLS handshake ends before HTTP.
+- A client blocked after failed logins (ADR 0033) is refused without an event, as the plugin refuses it.
+- `resolve_bulk_requests: true` is kept but records one event per refused item only, as with `false` (milestone 2).
+
+## Consequences
+
+- An operator can turn auditing on with one setting and read the events in Dashboards, Grafana or with a search, with
+  the field names OpenSearch's documentation and dashboards use.
+- No new dependency.
+- With security off there is no audit log, as in OpenSearch's standard mode. Standalone audit logging (security off,
+  settings through `_cluster/settings`) is not planned.

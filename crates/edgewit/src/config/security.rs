@@ -21,6 +21,42 @@ pub struct Security {
     pub password_strength: Strength,
     /// `plugins.security.restapi.roles_enabled`: the roles that may use the security REST API.
     pub restapi_roles_enabled: Vec<String>,
+    /// `security.audit.*`: where audit events go (ADR 0074).
+    pub audit: Audit,
+}
+
+/// `security.audit.*`.
+#[derive(Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Audit {
+    /// `plugins.security.audit.type`.
+    #[serde(rename = "type")]
+    pub kind: AuditType,
+    /// `plugins.security.audit.config.index`: the index of `internal_opensearch`, a Joda date pattern.
+    pub index: String,
+}
+
+impl Default for Audit {
+    fn default() -> Self {
+        Self {
+            kind: AuditType::None,
+            index: "'security-auditlog-'YYYY.MM.dd".to_owned(),
+        }
+    }
+}
+
+/// Where audit events go. Unset, as in OpenSearch, nothing is recorded.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AuditType {
+    #[default]
+    None,
+    /// The daily audit index of this cluster.
+    InternalOpensearch,
+    /// Standard output.
+    Debug,
+    /// The server log, target `audit`.
+    Log4j,
 }
 
 impl Default for Security {
@@ -35,6 +71,7 @@ impl Default for Security {
                 "all_access".to_owned(),
                 "security_rest_api_access".to_owned(),
             ],
+            audit: Audit::default(),
         }
     }
 }

@@ -9,6 +9,8 @@
 //! answered here ([`api`]).
 
 pub mod api;
+pub mod audit;
+pub mod audit_api;
 pub mod bodies;
 pub mod indices;
 pub mod restrictions;
@@ -89,6 +91,8 @@ pub struct Layer {
     writes: tokio::sync::Mutex<()>,
     /// The sidecar plugins, whose paths need [`crate::plugins::action`] (ADR 0051).
     plugins: Vec<String>,
+    /// Audit logging (ADR 0074).
+    pub auditor: Arc<audit::Auditor>,
 }
 
 impl Layer {
@@ -108,7 +112,15 @@ impl Layer {
             lockout: Lockout::default(),
             writes: tokio::sync::Mutex::new(()),
             plugins: Vec::new(),
+            auditor: Arc::new(audit::Auditor::off()),
         }
+    }
+
+    /// This layer, recording audit events with `auditor` (ADR 0074).
+    #[must_use]
+    pub fn with_auditor(mut self, auditor: audit::Auditor) -> Self {
+        self.auditor = Arc::new(auditor);
+        self
     }
 
     /// This layer, checking the paths of the sidecar plugins `names` with [`crate::plugins::action`].
@@ -181,7 +193,7 @@ pub fn protect(router: Router, layer: Arc<Layer>) -> Router {
     router.layer(middleware::from_fn_with_state(layer, require))
 }
 
-async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Next) -> Response {
+async fn require(State(layer): State<Arc<Layer>>, request: Request, next: Next) -> Response {
     let access = classify(request.method().as_str(), request.uri().path());
     if let Access::SecurityApi(rest) = &access
         && matches!(rest.as_slice(), [only] if only == "health")
@@ -197,50 +209,124 @@ async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Ne
     if client.is_some_and(|client| layer.lockout.is_blocked(client, Instant::now())) {
         return unauthorized();
     }
+    let mut scope = layer
+        .auditor
+        .scope(&request, client.map(|client| client.to_string()));
     let Some(subject) = layer.authenticate(request.headers(), client).await else {
-        // A wrong password, an unknown user or a malformed header; never the password itself. The name is the
-        // client's text, so it is logged escaped.
-        let name = request
-            .headers()
-            .get(header::AUTHORIZATION)
-            .map(|value| basic(value).map(|(name, _)| name));
-        if let Some(name) = name {
-            let peer = peer.map_or_else(|| "unknown".to_owned(), |peer| peer.ip().to_string());
-            if let Some(name) = name {
-                tracing::warn!("failed login for user {name:?} from {peer}");
-            } else {
-                tracing::warn!("failed login with a malformed Authorization header from {peer}");
-            }
-            if let Some(client) = client {
-                count_failure(&layer.lockout, client);
-            }
-        }
-        return unauthorized();
+        return failed_login(&layer, scope, peer, request).await;
     };
+    let Some(mut scope) = scope.take() else {
+        return authorize(&layer, subject, peer, access, request, next).await;
+    };
+    scope.signed_in(Arc::clone(&subject), Arc::clone(layer.engine.catalog()));
+    let (action, checks_items) = match &access {
+        Access::Check(required) => (main_action(required).0, required.body.is_some()),
+        Access::SecurityApi(_) => ("", false),
+    };
+    let request = if scope.wants_body_first(action, checks_items) {
+        scope.read_body(request).await
+    } else {
+        request
+    };
+    scope.authenticated();
+    scope
+        .run(authorize(&layer, subject, peer, access, request, next))
+        .await
+}
+
+/// The 401 for a request whose credentials are missing or wrong, logged and counted against its client, and recorded
+/// as `FAILED_LOGIN`.
+async fn failed_login(
+    layer: &Layer,
+    scope: Option<audit::Scope>,
+    peer: Option<SocketAddr>,
+    request: Request,
+) -> Response {
+    // A wrong password, an unknown user or a malformed header; never the password itself. The name is the client's
+    // text, so it is logged escaped.
+    let name = request
+        .headers()
+        .get(header::AUTHORIZATION)
+        .map(|value| basic(value).map(|(name, _)| name));
+    if let Some(name) = &name {
+        let address = peer.map_or_else(|| "unknown".to_owned(), |peer| peer.ip().to_string());
+        if let Some(name) = name {
+            tracing::warn!("failed login for user {name:?} from {address}");
+        } else {
+            tracing::warn!("failed login with a malformed Authorization header from {address}");
+        }
+        if let Some(peer) = peer {
+            count_failure(&layer.lockout, peer.ip());
+        }
+    }
+    if let Some(scope) = scope {
+        scope.read_body(request).await;
+        scope.failed_login(name.flatten().as_deref());
+    }
+    unauthorized()
+}
+
+/// Runs the request of a signed-in `subject` if its permissions allow it, recording the privilege events of its
+/// scope, if any.
+async fn authorize(
+    layer: &Arc<Layer>,
+    subject: Arc<Subject>,
+    peer: Option<SocketAddr>,
+    access: Access,
+    mut request: Request,
+    next: Next,
+) -> Response {
     request
         .extensions_mut()
         .insert(Caller(Arc::clone(&subject)));
     if let Some(name) = crate::plugins::owner(&layer.plugins, request.uri().path()) {
         let action = crate::plugins::action(request.method(), name);
         if !subject.privileges.allows_cluster(&action) {
+            audit::keep_body(request).await;
+            audit::missing_privileges(&action, "");
             return forbidden([action.as_str()], &subject.user).into_response();
         }
+        audit::granted(&action, &[]);
         return next.run(request).await;
     }
     match access {
-        Access::SecurityApi(rest) => api::handle(&layer, &subject, peer, &rest, request).await,
+        Access::SecurityApi(rest) => api::handle(layer, &subject, peer, &rest, request).await,
         Access::Check(required) => {
+            let (action, expressions) = main_action(&required);
             if let Err(err) = layer
                 .check(&subject, &required)
                 .and_then(|()| restrictions::refuse(layer.engine.catalog(), &subject, &required))
             {
+                audit::keep_body(request).await;
+                audit::missing_privileges_in(action, &expressions);
                 return err.into_response();
             }
+            audit::granted(action, &expressions);
             match required.body {
-                Some(body) => bodies::check(&layer, &subject, &body, request, next).await,
+                Some(body) => bodies::check(layer, &subject, &body, request, next).await,
                 None => next.run(request).await,
             }
         }
+    }
+}
+
+/// The action a request runs, as audit events name it, and the index expressions it names: the first index
+/// permission it needs, or else its first cluster permission.
+fn main_action(required: &Required) -> (&'static str, Vec<&str>) {
+    match required.indices.first() {
+        Some((action, _)) => (
+            action,
+            required
+                .indices
+                .iter()
+                .filter(|(other, _)| other == action)
+                .map(|(_, expression)| expression.as_str())
+                .collect(),
+        ),
+        None => (
+            required.cluster.first().copied().unwrap_or_default(),
+            Vec::new(),
+        ),
     }
 }
 

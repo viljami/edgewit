@@ -45,6 +45,8 @@ const KEYS: &[&str] = &[
     "security.password_min_length",
     "security.password_strength",
     "security.restapi_roles_enabled",
+    "security.audit.type",
+    "security.audit.index",
     "plugins.sidecars",
     "plugins.timeout_secs",
 ];

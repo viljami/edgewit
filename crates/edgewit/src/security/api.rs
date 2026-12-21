@@ -16,7 +16,7 @@ use edgewit_security::{
 };
 use serde_json::{Value, json};
 
-use super::Layer;
+use super::{Layer, audit, audit_api};
 use crate::{error, render};
 
 /// `GET|POST /_plugins/_security/health`: open to everyone, as OpenSearch's.
@@ -70,6 +70,9 @@ pub async fn handle(
                 "disabled_endpoints": {},
             }),
         }),
+        (["api", "audit"] | ["api", "audit", "config"], _) => {
+            audit_api::handle(layer, subject, parts.len() == 3, request).await
+        }
         (["api", kind] | ["api", kind, _], _) if Kind::from_segment(kind).is_some() => {
             let kind = Kind::from_segment(kind).unwrap_or(Kind::Roles);
             let name = parts.get(2).map(|name| (*name).to_owned());
@@ -87,13 +90,8 @@ async fn resource(
     name: Option<String>,
     request: Request,
 ) -> Response {
-    if !has_api_access(layer, subject, Some(kind)) {
-        let roles: Vec<&str> = subject.roles().iter().map(String::as_str).collect();
-        return reply(&Reply::forbidden(&format!(
-            "No permission to access REST API: User {} with Security roles [{}] does not have any role privileged for admin access",
-            subject.user.name,
-            roles.join(", ")
-        )));
+    if let Some(refused) = refuse_api(layer, subject, kind.meta_type()) {
+        return refused;
     }
     let caller = rest::Caller {
         admin: subject
@@ -133,18 +131,54 @@ async fn resource(
     }
 }
 
-/// Whether `subject` may use the REST API: a role in `security.restapi_roles_enabled`, or the endpoint's
+/// Whether `subject` may use the REST API: a role in `security.restapi_roles_enabled`, or the `endpoint`'s
 /// `restapi:admin/…` permission.
-fn has_api_access(layer: &Layer, subject: &Subject, kind: Option<Kind>) -> bool {
+fn has_api_access(layer: &Layer, subject: &Subject, endpoint: Option<&str>) -> bool {
     subject
         .roles()
         .iter()
         .any(|role| layer.restapi_roles.contains(role))
-        || kind.is_some_and(|kind| {
+        || endpoint.is_some_and(|endpoint| {
             subject
                 .privileges
-                .allows_cluster(&format!("{REST_ADMIN}{}", kind.meta_type()))
+                .allows_cluster(&format!("{REST_ADMIN}{endpoint}"))
         })
+}
+
+/// The 403 when `subject` may not use the REST API's `endpoint`, recorded with the audit events of the REST layer
+/// (ADR 0074) as the plugin records its access check.
+pub(super) fn refuse_api(layer: &Layer, subject: &Subject, endpoint: &str) -> Option<Response> {
+    if has_api_access(layer, subject, Some(endpoint)) {
+        audit::rest_privilege(None);
+        return None;
+    }
+    let roles: Vec<&str> = subject.roles().iter().map(String::as_str).collect();
+    let message = format!(
+        "No permission to access REST API: User {} with Security roles [{}] does not have any role privileged for admin access",
+        subject.user.name,
+        roles.join(", ")
+    );
+    audit::rest_privilege(Some(&message));
+    Some(reply(&Reply::forbidden(&message)))
+}
+
+/// The JSON body of a change, or the plugin's 400. An empty body is `null` for a DELETE.
+pub(super) async fn json_body(request: Request) -> Result<Value, Response> {
+    let method = request.method().clone();
+    let Ok(body) = to_bytes(request.into_body(), usize::MAX).await else {
+        return Err(reply(&Reply::error("Could not parse content of request.")));
+    };
+    if body.is_empty() {
+        return if method == Method::DELETE {
+            Ok(Value::Null)
+        } else {
+            Err(reply(&Reply::error(
+                "Request body required for this action.",
+            )))
+        };
+    }
+    serde_json::from_slice(&body)
+        .map_err(|_| reply(&Reply::error("Could not parse content of request.")))
 }
 
 /// Runs `operation` on the configuration in force and the request's JSON body, then saves and applies the result.
@@ -153,21 +187,9 @@ async fn change<F>(layer: &Arc<Layer>, request: Request, operation: F) -> Respon
 where
     F: FnOnce(&SecurityConfig, &Value) -> rest::Changed + Send + 'static,
 {
-    let method = request.method().clone();
-    let Ok(body) = to_bytes(request.into_body(), usize::MAX).await else {
-        return reply(&Reply::error("Could not parse content of request."));
-    };
-    let body: Value = if body.is_empty() {
-        if method == Method::DELETE {
-            Value::Null
-        } else {
-            return reply(&Reply::error("Request body required for this action."));
-        }
-    } else {
-        match serde_json::from_slice(&body) {
-            Ok(body) => body,
-            Err(_) => return reply(&Reply::error("Could not parse content of request.")),
-        }
+    let body = match json_body(request).await {
+        Ok(body) => body,
+        Err(refused) => return refused,
     };
     if !layer.store.is_writable() {
         return reply(&Reply::forbidden(
@@ -214,7 +236,7 @@ fn authinfo(subject: &Subject, peer: Option<SocketAddr>) -> Response {
     })
 }
 
-fn reply(reply: &Reply) -> Response {
+pub(super) fn reply(reply: &Reply) -> Response {
     let status = StatusCode::from_u16(reply.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     (status, render::json(&reply.body, false)).into_response()
 }
