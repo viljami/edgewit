@@ -1,0 +1,195 @@
+---
+source: crates/edgewit-e2e/tests/compat/fuzzy.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: Can only use fuzzy queries on keyword and text fields - not on [n] which is of type [long]",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: Can only use fuzzy queries on keyword and text fields - not on [n] which is of type [long]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"fuzzy\":{\"n\":\"1\"}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Invalid fuzziness value: bogus",
+        "root_cause": [
+          {
+            "reason": "Invalid fuzziness value: bogus",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"fuzzy\":{\"body\":{\"fuzziness\":\"bogus\",\"value\":\"fox\"}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: maxExpansions must be positive.",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: maxExpansions must be positive.",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"fuzzy\":{\"body\":{\"max_expansions\":0,\"value\":\"fox\"}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: prefixLength cannot be negative.",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: prefixLength cannot be negative.",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"fuzzy\":{\"body\":{\"prefix_length\":-1,\"value\":\"fox\"}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 52,
+        "line": 1,
+        "reason": "[fuzzy] query does not support [bogus]",
+        "root_cause": [
+          {
+            "col": 52,
+            "line": 1,
+            "reason": "[fuzzy] query does not support [bogus]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"fuzzy\":{\"body\":{\"bogus\":1,\"value\":\"fox\"}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 52,
+        "line": 1,
+        "reason": "[fuzzy] unexpected token [VALUE_NULL] after [value]",
+        "root_cause": [
+          {
+            "col": 52,
+            "line": 1,
+            "reason": "[fuzzy] unexpected token [VALUE_NULL] after [value]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"fuzzy\":{\"body\":{\"value\":null}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 55,
+        "line": 1,
+        "reason": "[fuzzy] query doesn't support multiple fields, found [body] and [title]",
+        "root_cause": [
+          {
+            "col": 55,
+            "line": 1,
+            "reason": "[fuzzy] query doesn't support multiple fields, found [body] and [title]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"fuzzy\":{\"body\":\"x\",\"title\":\"y\"}},\"size\":20}",
+    "status": 400
+  }
+]
