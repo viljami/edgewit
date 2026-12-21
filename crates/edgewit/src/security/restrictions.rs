@@ -18,6 +18,7 @@ use edgewit_core::{
 use edgewit_security::{
     Subject,
     action::{Body, Required},
+    user::User,
 };
 use serde_json::{Map, Value};
 
@@ -51,6 +52,12 @@ impl Reader {
     #[must_use]
     pub fn new(caller: Option<&Caller>) -> Self {
         Self(caller.map(|caller| Arc::clone(&caller.0)))
+    }
+
+    /// The signed-in user, when security is on.
+    #[must_use]
+    pub fn user(&self) -> Option<&User> {
+        self.0.as_ref().map(|subject| &subject.user)
     }
 
     /// Whether the user's roles restrict documents or fields of any index.

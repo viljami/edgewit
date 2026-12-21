@@ -6,6 +6,9 @@
 use edgewit_core::catalog::Catalog;
 use edgewit_security::{action::CREATE_INDEX, privileges::Privileges};
 
+/// The search action, whose `cluster:index` parts a remote cluster checks.
+const SEARCH: &str = "indices:data/read/search";
+
 /// The actions of `action` (and of creating the index, for a write that `creates`) that `privileges` lack on
 /// `expression`.
 #[must_use]
@@ -17,7 +20,10 @@ pub fn missing(
     creates: bool,
 ) -> Vec<&'static str> {
     let mut missing = Vec::new();
-    for part in expression.split(',').filter(|part| !part.is_empty()) {
+    for part in expression
+        .split(',')
+        .filter(|part| !part.is_empty() && !remote(action, part))
+    {
         let (allowed, absent) = check_part(catalog, privileges, action, part);
         if !allowed {
             missing.push(action);
@@ -28,6 +34,12 @@ pub fn missing(
     }
     missing.dedup();
     missing
+}
+
+/// Whether `part` of a search names a remote cluster's indices, `cluster:index`: that cluster checks them with its
+/// own roles (ADR 0086), as OpenSearch leaves them out of the local check. No local index or alias name holds `:`.
+fn remote(action: &str, part: &str) -> bool {
+    action == SEARCH && !part.starts_with('<') && part.contains(':')
 }
 
 /// Whether `action` is allowed on `part`, and whether `part` names no index or alias.
@@ -51,3 +63,6 @@ fn check_part(
         Err(_) => (privileges.allows_index(action, part), true),
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -6,6 +6,7 @@
 //! `transport.port`.
 
 pub mod bulk;
+pub mod ccs;
 pub mod copy;
 pub mod discovery;
 pub mod disk;
@@ -29,7 +30,7 @@ use std::{
     io,
     net::{IpAddr, SocketAddr},
     path::Path,
-    sync::Arc,
+    sync::{Arc, OnceLock},
     time::Duration,
 };
 
@@ -76,6 +77,12 @@ pub struct Cluster {
     pub recoveries: recovery::log::Recoveries,
     /// The tasks waiting for this node to apply them as the manager (ADR 0061).
     pub tasks: tasks::Tasks,
+    /// The node's cluster settings, which name the remote clusters (ADR 0085).
+    pub settings: Arc<crate::cluster_settings::Store>,
+    /// The security layer, once it is built, which checks the users of other clusters' searches (ADR 0086).
+    pub security: OnceLock<Arc<crate::security::Layer>>,
+    /// `security.enabled`: until [`Cluster::security`] is set, other clusters' searches are refused.
+    pub secured: bool,
 }
 
 impl std::fmt::Debug for Cluster {
@@ -157,6 +164,9 @@ impl Cluster {
             metadata: Mutex::new(()),
             recoveries: recovery::log::Recoveries::default(),
             tasks,
+            settings: Arc::clone(&node.settings),
+            security: OnceLock::new(),
+            secured: config.security.enabled,
         }))
     }
 

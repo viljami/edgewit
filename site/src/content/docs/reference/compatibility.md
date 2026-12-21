@@ -25,6 +25,7 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `GET /_cluster/health/{index}`, `level=indices` | Health of some indices, and per index |
 | `GET /_cluster/pending_tasks` | The cluster manager's task queue |
 | `GET /_remote/info` | Remote clusters set in `cluster.remote.<alias>.*` (`seeds`, `mode`, `proxy_address`, `skip_unavailable`) and whether each answers; a remote is another Edgewit cluster, reached at its transport (vNEXT) |
+| `alias:index` in `_search` | Cross-cluster search in a cluster: remote hits named `alias:index`, `_clusters`, `skip_unavailable`, and the remote's own roles checked; reduced as `ccs_minimize_roundtrips=false`. Not for `_count` or `_msearch`, nor with `collapse`, `top_hits`, `filters`, scroll or point in time (vNEXT) |
 | `GET`, `POST /_cluster/allocation/explain` | Why a shard copy is unassigned or stays where it is, with the deciders that say no (`same_shard`, `filter`, `disk_threshold`, `awareness`, ...) |
 | `POST /_cluster/reroute` | `move`, `cancel`, `allocate_replica`, `allocate_stale_primary` and `allocate_empty_primary`, with `dry_run` and `explain` |
 | `GET /_recovery`, `GET /{index}/_recovery` | How each shard copy recovered: from its own files, copied whole, or caught up with the operations it missed |

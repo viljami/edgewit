@@ -68,6 +68,53 @@ pub enum ShardAnswer {
     },
 }
 
+/// The partials a search gathered over this cluster.
+pub struct Gathered {
+    pub partials: Vec<ShardPartial>,
+    /// Each searched index by name, for its mappings.
+    pub metas: BTreeMap<String, IndexMeta>,
+    /// The shards without a copy to read: index name and shard number.
+    pub failed: Vec<(String, u32)>,
+}
+
+/// Runs the query phase of `request` (with no shards named) on a copy of every shard of `request.index` in this
+/// cluster, chosen as `pick` says, and gathers the partials.
+///
+/// # Errors
+///
+/// A node's error, or the index's resolution failure.
+pub async fn gather(
+    cluster: &Arc<Cluster>,
+    engine: &Arc<Engine>,
+    request: &ShardSearch,
+    only: Option<&[u32]>,
+    pick: &Pick,
+) -> Result<Gathered, Response> {
+    let plan = plan(cluster, engine, &request.index, only, pick).map_err(OpenSearchError::from)?;
+    gather_planned(cluster, engine, plan, request).await
+}
+
+async fn gather_planned(
+    cluster: &Arc<Cluster>,
+    engine: &Arc<Engine>,
+    plan: Plan,
+    request: &ShardSearch,
+) -> Result<Gathered, Response> {
+    let mut partials = Vec::new();
+    for answer in fan_out(cluster, engine, &plan, request).await? {
+        match answer {
+            ShardAnswer::Search(mut shards) => partials.append(&mut shards),
+            ShardAnswer::Count(_) => {}
+            ShardAnswer::Failed { status, body } => return Err(failed(status, body)),
+        }
+    }
+    Ok(Gathered {
+        partials,
+        metas: plan.metas,
+        failed: plan.failed,
+    })
+}
+
 /// The shards of a search, by the node of the copy each is read from, and the ones without a copy to read.
 struct Plan {
     by_node: BTreeMap<String, (Member, Vec<(String, u32)>)>,
@@ -207,26 +254,33 @@ pub async fn answer(
         .await
         .map_err(Response::from);
     }
-    let answers = fan_out(cluster, engine, &plan, &request).await?;
-    let mut partials = Vec::new();
-    for answer in answers {
-        match answer {
-            ShardAnswer::Search(mut shards) => partials.append(&mut shards),
-            ShardAnswer::Count(_) => {}
-            ShardAnswer::Failed { status, body } => return Err(failed(status, body)),
-        }
-    }
-    if partials.is_empty() && !plan.failed.is_empty() {
+    reduce(
+        gather_planned(cluster, engine, plan, &request).await?,
+        parsed,
+    )
+    .await
+}
+
+/// The `_search` answer of the partials `gathered`, without `took`.
+///
+/// # Errors
+///
+/// `all shards failed` when no shard was searched, or what only the whole search can find.
+pub async fn reduce(gathered: Gathered, parsed: SearchRequest) -> Result<Value, Response> {
+    let Gathered {
+        partials,
+        metas,
+        failed,
+    } = gathered;
+    if partials.is_empty() && !failed.is_empty() {
         return Err(all_shards_failed().into());
     }
-    let metas = plan.metas;
     let result = blocking(move || {
         partial::reduce(partials, &metas, &parsed).map(|result| (result, parsed.size))
     })
     .await?;
     let mut body = crate::search::render_result(result.0, result.1);
-    body["_shards"] =
-        shards_with_failures(&plan.failed, body["_shards"]["total"].as_u64().unwrap_or(0));
+    body["_shards"] = shards_with_failures(&failed, body["_shards"]["total"].as_u64().unwrap_or(0));
     Ok(body)
 }
 
@@ -375,7 +429,7 @@ pub async fn error_body(response: Response) -> Value {
 }
 
 /// A node's error, as the client gets it.
-fn failed(status: u16, body: String) -> Response {
+pub(super) fn failed(status: u16, body: String) -> Response {
     let status = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     (
         status,

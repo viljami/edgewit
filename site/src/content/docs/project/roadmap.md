@@ -133,9 +133,9 @@ order of the later items.
 
 - **Clustering at OpenSearch's level.** Clustering is being built out to match OpenSearch, in milestones that each
   ship on their own. Done so far: recovery after a reboot, disk-aware allocation, drain, explain and steer, cluster
-  state at scale, snapshots v2 and snapshot policies (see above). Still to come, in this order:
-  - **Cross-cluster search:** remote clusters, `alias:index` expressions and `_remote/info`, so one Dashboards can
-    search many clusters.
+  state at scale, snapshots v2, snapshot policies and cross-cluster search (see above). Still to come, in this order:
+  - **Cross-cluster search, the rest:** `_count` and `_msearch` across clusters (remote clusters, `_remote/info` and
+    `alias:index` in `_search` are done, vNEXT).
   - **Cross-cluster replication:** follower indices and auto-follow, so a central cluster keeps live copies of each
     site's indices.
   - **Reads without refusals:** scroll, point in time and `slice` in a cluster, `collapse`, `top_hits` and `filters`
