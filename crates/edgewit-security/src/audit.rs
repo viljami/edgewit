@@ -1,4 +1,4 @@
-//! Audit logging as OpenSearch's security plugin has it (ADR 0074): the configuration of `audit.yml` and the audit
+//! Audit logging as OpenSearch's security plugin has it (ADR 0076): the configuration of `audit.yml` and the audit
 //! REST API ([`config`]), which events it lets through ([`rules`]), and the events themselves with the plugin's field
 //! names ([`event`]). No I/O: the server decides where events go (`security.audit.type`).
 //! <https://docs.opensearch.org/latest/security/audit-logs/index/>

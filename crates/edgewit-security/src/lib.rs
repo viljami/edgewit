@@ -6,7 +6,7 @@
 //! What is not here, and is refused rather than ignored where a configuration could ask for it: field masking,
 //! Dashboards tenants (kept, without effect), and authentication other than HTTP Basic against internal users (LDAP,
 //! OIDC, SAML, JWT, client certificates, Kerberos). Document- and field-level security are stated here
-//! ([`restriction`]) and applied by the server; so are audit logs ([`audit`], ADR 0074).
+//! ([`restriction`]) and applied by the server; so are audit logs ([`audit`], ADR 0076).
 
 #![forbid(unsafe_code)]
 

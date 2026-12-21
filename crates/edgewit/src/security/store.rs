@@ -62,7 +62,7 @@ impl Store {
         self.write(FILE, &serde_json::to_vec_pretty(&config.without_static())?)
     }
 
-    /// Saves the audit configuration (ADR 0074).
+    /// Saves the audit configuration (ADR 0076).
     ///
     /// # Errors
     ///
@@ -84,7 +84,7 @@ impl Store {
     }
 }
 
-/// The stored audit configuration (ADR 0074).
+/// The stored audit configuration (ADR 0076).
 const AUDIT_FILE: &str = "audit.json";
 
 /// The audit configuration to start with: with `source = "files"`, `audit.yml` in `security.config_dir`; with

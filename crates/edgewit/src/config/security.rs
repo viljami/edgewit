@@ -21,7 +21,7 @@ pub struct Security {
     pub password_strength: Strength,
     /// `plugins.security.restapi.roles_enabled`: the roles that may use the security REST API.
     pub restapi_roles_enabled: Vec<String>,
-    /// `security.audit.*`: where audit events go (ADR 0074).
+    /// `security.audit.*`: where audit events go (ADR 0076).
     pub audit: Audit,
 }
 

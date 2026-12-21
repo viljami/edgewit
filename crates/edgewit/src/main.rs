@@ -269,7 +269,7 @@ fn security_layer(
         config.security.policy(),
     ));
     tracing::info!("security on: {users} internal users");
-    // Audit logging (ADR 0074): audit.yml, or the stored audit configuration, sent where security.audit.type says.
+    // Audit logging (ADR 0076): audit.yml, or the stored audit configuration, sent where security.audit.type says.
     let audit = edgewit::security::store::load_audit(&config.security, &store)
         .map_err(|err| format!("security: {err}"))?;
     Ok(Arc::new(

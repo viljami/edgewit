@@ -91,7 +91,7 @@ pub struct Layer {
     writes: tokio::sync::Mutex<()>,
     /// The sidecar plugins, whose paths need [`crate::plugins::action`] (ADR 0051).
     plugins: Vec<String>,
-    /// Audit logging (ADR 0074).
+    /// Audit logging (ADR 0076).
     pub auditor: Arc<audit::Auditor>,
 }
 
@@ -116,7 +116,7 @@ impl Layer {
         }
     }
 
-    /// This layer, recording audit events with `auditor` (ADR 0074).
+    /// This layer, recording audit events with `auditor` (ADR 0076).
     #[must_use]
     pub fn with_auditor(mut self, auditor: audit::Auditor) -> Self {
         self.auditor = Arc::new(auditor);

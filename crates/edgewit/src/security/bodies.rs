@@ -59,7 +59,7 @@ pub async fn check(
 }
 
 /// The actions `subject` lacks for `action` on `expression` (`creates`: a write that may create the index). A refusal
-/// is recorded as `MISSING_PRIVILEGES` (ADR 0074).
+/// is recorded as `MISSING_PRIVILEGES` (ADR 0076).
 fn missing(
     layer: &Layer,
     subject: &Subject,

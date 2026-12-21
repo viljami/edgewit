@@ -258,7 +258,7 @@ fn categories(names: &[String]) -> Result<BTreeSet<Category>, String> {
 }
 
 /// `config.compliance`: compliance logging. Edgewit keeps these settings; it records their events from milestone 2
-/// of ADR 0074 on.
+/// of ADR 0076 on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "RawCompliance")]
 pub struct Compliance {

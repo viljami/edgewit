@@ -1,4 +1,4 @@
-# 0074. Audit logs as OpenSearch's security plugin has them
+# 0076. Audit logs as OpenSearch's security plugin has them
 
 Status: accepted. Spec §6 (Security). Builds on ADR 0032 (users and roles) and 0040 (document- and field-level
 security). Milestone 1 of the security plan below.

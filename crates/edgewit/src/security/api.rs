@@ -146,7 +146,7 @@ fn has_api_access(layer: &Layer, subject: &Subject, endpoint: Option<&str>) -> b
 }
 
 /// The 403 when `subject` may not use the REST API's `endpoint`, recorded with the audit events of the REST layer
-/// (ADR 0074) as the plugin records its access check.
+/// (ADR 0076) as the plugin records its access check.
 pub(super) fn refuse_api(layer: &Layer, subject: &Subject, endpoint: &str) -> Option<Response> {
     if has_api_access(layer, subject, Some(endpoint)) {
         audit::rest_privilege(None);

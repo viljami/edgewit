@@ -1,4 +1,4 @@
-//! Audit logging (ADR 0074): the events the security layer records, with the security plugin's categories and fields,
+//! Audit logging (ADR 0076): the events the security layer records, with the security plugin's categories and fields,
 //! sent to the sink `security.audit.type` names ([`sink`]).
 //!
 //! The layer records the REST events `FAILED_LOGIN` and `AUTHENTICATED` itself. Permission checks are recorded as the
@@ -382,4 +382,3 @@ fn now_millis() -> i64 {
         .and_then(|elapsed| i64::try_from(elapsed.as_millis()).ok())
         .unwrap_or_default()
 }
-

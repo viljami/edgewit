@@ -235,7 +235,7 @@ fn decode(prefix: &str, id: &str) -> Option<u64> {
 }
 
 /// OpenSearch's 403 for a scroll another user opened, recorded as `MISSING_PRIVILEGES` for the scroll action as the
-/// security plugin records it (ADR 0074).
+/// security plugin records it (ADR 0076).
 #[must_use]
 pub fn wrong_user() -> OpenSearchError {
     crate::security::audit::missing_privileges("indices:data/read/scroll", "");

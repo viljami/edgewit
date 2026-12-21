@@ -1,4 +1,4 @@
-//! `/_plugins/_security/api/audit` (ADR 0074): `GET` shows the audit configuration, `PUT …/audit/config` replaces it
+//! `/_plugins/_security/api/audit` (ADR 0076): `GET` shows the audit configuration, `PUT …/audit/config` replaces it
 //! and `PATCH` changes it, for callers with REST API access or `restapi:admin/audit`. The rules are
 //! `edgewit_security::rest::audit`'s; a change is saved (with `security.source = "api"`) and put in force at once.
 

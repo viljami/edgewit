@@ -1,4 +1,4 @@
-//! Audit logging (ADR 0074): which events the layer records, with the security plugin's categories and fields, and the
+//! Audit logging (ADR 0076): which events the layer records, with the security plugin's categories and fields, and the
 //! audit REST API.
 
 use axum::http::StatusCode;
