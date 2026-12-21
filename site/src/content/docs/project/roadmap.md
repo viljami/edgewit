@@ -111,7 +111,7 @@ order of the later items.
   `numeric_detection`; dynamic templates by name, path or detected type, with `strict_allow_templates` and
   `false_allow_templates`; regular expressions (`/regex/` and the `regexp` query) and fuzzy terms (`term~2` and the
   `fuzzy` query); and a Prometheus metrics endpoint, `GET /_prometheus/metrics`. See [Mappings](../../guides/mappings/).
-- **Audit logs (vNEXT):** failed logins, refused and granted requests and index changes, recorded as OpenSearch's
+- **Audit logs (3.41.0):** failed logins, refused and granted requests and index changes, recorded as OpenSearch's
   security plugin records them, into a daily `security-auditlog-*` index, standard output or the server log, with
   `audit.yml` and the audit API. See [Users and roles](../../guides/users-and-roles/#audit-logs).
 
