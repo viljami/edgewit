@@ -97,7 +97,7 @@ order of the later items.
      `false_allow_templates` (done in 3.37.0).
   4. Regular expressions (`/regex/` and the `regexp` query, done in 3.38.0) and fuzzy terms (`term~2` and the
      `fuzzy` query, done in 3.39.0) in `query_string`.
-  5. A Prometheus metrics endpoint, `GET /_prometheus/metrics`.
+  5. A Prometheus metrics endpoint, `GET /_prometheus/metrics` (done in 3.40.0).
 - **Tail latency under load.** Edgewit's throughput is ahead, but its p99 with many clients is higher than
   OpenSearch's: the slowest searches hold up the rest.
 - **`match` with `AND`.** The one search of the comparison where OpenSearch is still ahead, by about 5%.

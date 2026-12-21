@@ -21,6 +21,7 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `POST`, `DELETE /_cluster/voting_config_exclusions` | Voting configuration exclusions, in a cluster |
 | `GET /_nodes[/{node_id}][/{metric}]` | Nodes info: `settings`, `http`, `plugins` |
 | `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`; the JVM, thread pool and transport metrics are left out |
+| `GET /_prometheus/metrics` | The Prometheus exporter plugin's metrics, under its names and labels: cluster and index health, node and index statistics, process, OS and file system |
 | `GET /_cluster/health/{index}`, `level=indices` | Health of some indices, and per index |
 | `GET /_cluster/state[/{metric}[/{index}]]` | Cluster state: nodes, metadata, templates, routing table, blocks |
 | `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/recovery` | `_cat` APIs, as text or `?format=json`, with `v` and `h` |
@@ -154,6 +155,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Unknown route or method | a plain string error | the structured error shape, with OpenSearch's wording in `reason` |
 | Filtered `_source` | keys in document order | keys sorted |
 | `query_string` | Lucene's classic syntax, regular expressions and fuzzy terms included | the same syntax, `/regex/` and `term~` included; the same documents match, scores can differ where Lucene rewrites a query differently |
+| `GET /_prometheus/metrics` | the exporter plugin's every gauge, the whole cluster's index statistics | the gauges Edgewit has figures for (no JVM, thread pool or cache gauges); index statistics of the shards on the scraped node; the plugin's settings are not read |
 | `_cat` text tables | numbers right-aligned | every column left-aligned; JVM gauges in `_cat/nodes` are `-` |
 | Scripts in `moving_fn` and `bucket_script` | Painless | arithmetic only: numbers, `params.name`, `+ - * / %`, parentheses and `MovingFunctions` on `values`, every number a double; anything else is a 400 |
 | `filters` aggregation | one pass over the documents | one search per bucket, so a few filters are cheap and hundreds are slow; in a cluster, all searched shards must be on one node |
