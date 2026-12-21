@@ -8,7 +8,6 @@ export const repository = 'https://github.com/viljami/edgewit';
 export const sourceUrl = (path: string) => `${repository}/blob/main/${path}`;
 
 export const latest = data.latest;
-export const baseline = data.baseline;
 export const ingest = data.ingest;
 export const memory = data.memory;
 
@@ -79,19 +78,12 @@ export function versus(ratio: number) {
 export const ms = (value: number | null) =>
 	value === null ? 'n/a' : (value >= 100 ? value.toFixed(0) : value >= 10 ? value.toFixed(1) : value.toFixed(2));
 
-function find(run: typeof latest | typeof baseline, name: string) {
-	return run.searches.find((s) => s.search === name);
-}
-
-/** A group's searches with their ratio against OpenSearch now and in the baseline run, each within its own run. */
+/** A group's searches in the latest run, each with its ratio against OpenSearch. */
 export function groupRows(group: (typeof GROUPS)[number]) {
 	return group.searches
-		.map((name) => {
-			const now = find(latest, name);
-			const before = find(baseline, name);
-			return now && { ...now, ratio: speedup(now), baselineRatio: before ? speedup(before) : null };
-		})
-		.filter((row) => row !== undefined);
+		.map((name) => latest.searches.find((s) => s.search === name))
+		.filter((s) => s !== undefined)
+		.map((s) => ({ ...s, ratio: speedup(s) }));
 }
 
 const ratios = latest.searches.map(speedup);
@@ -109,8 +101,6 @@ export const summary = {
 	opensearchFaster: ratios.filter((r) => r <= 1 / 1.1).length,
 	/** Geometric mean of the per-search ratios: the fair average of "times faster". */
 	geomeanVsOpenSearch: geomean(ratios),
-	/** The same for the baseline run, before any optimization. */
-	geomeanBaselineVsOpenSearch: geomean(baseline.searches.map(speedup)),
 	allTotalsAgree: latest.searches.every((s) => s.totals_agree !== false),
 	maxClients,
 	edgewitRps: load(maxClients, 'edgewit')?.requests_per_s ?? null,
