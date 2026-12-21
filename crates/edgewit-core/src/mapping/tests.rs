@@ -81,7 +81,7 @@ fn deep_dotted_name_expands_every_level() {
 #[case::root_not_object(json!([]), "Root mapping definition must be an object")]
 #[case::dynamic_other(
     json!({"dynamic": "maybe"}),
-    "Edgewit supports [dynamic] [strict], [false] or [true], got [maybe]"
+    "Edgewit supports [dynamic] [strict], [false], [true], [strict_allow_templates] or [false_allow_templates], got [maybe]"
 )]
 #[case::unknown_parameter(
     json!({"properties": {"f": {"type": "keyword", "bogus": 1}}}),

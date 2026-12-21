@@ -119,7 +119,7 @@ async fn put_mapping_rejects_unsupported_mapping() {
     let cases = [
         (
             json!({"dynamic": "runtime"}),
-            "Edgewit supports [dynamic] [strict], [false] or [true], got [runtime]",
+            "Edgewit supports [dynamic] [strict], [false], [true], [strict_allow_templates] or [false_allow_templates], got [runtime]",
         ),
         (
             json!({"properties": {"m": {"type": "binary"}}}),

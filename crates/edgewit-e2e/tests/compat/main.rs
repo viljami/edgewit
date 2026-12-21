@@ -37,6 +37,7 @@ mod document_checks;
 mod documents;
 mod dynamic_detection;
 mod dynamic_mapping;
+mod dynamic_templates;
 mod encoded_names;
 mod full_text;
 mod generated;

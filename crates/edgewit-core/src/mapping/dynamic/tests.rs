@@ -14,6 +14,7 @@ fn added(mappings: &Value, document: Value) -> Option<Value> {
     Mappings::parse(mappings)
         .unwrap()
         .dynamic_fields(&object(document))
+        .unwrap()
         .map(|update| update.render())
 }
 
@@ -142,4 +143,87 @@ fn date_detection_off_keeps_dates_as_text() {
 fn dynamic_date_formats_replace_the_defaults(#[case] text: &str, #[case] field: Value) {
     let mappings = json!({"dynamic_date_formats": ["MM/dd/yyyy", "dd-MM-yyyy"]});
     assert_eq!(typed(&mappings, &json!(text)), field);
+}
+
+#[test]
+fn the_first_matching_template_maps_a_new_field() {
+    let mappings = json!({"dynamic_templates": [
+        {"ids": {"match": "*_id", "mapping": {"type": "keyword"}}},
+        {"longs": {"match_mapping_type": "long", "mapping": {"type": "integer"}}},
+        {"strings": {"match_mapping_type": "string", "mapping": {"type": "{dynamic_type}", "fields": {"raw": {"type": "keyword"}}}}},
+    ]});
+
+    assert_eq!(
+        added(
+            &mappings,
+            json!({"user_id": 5, "count": 3, "o": {"x_id": 2, "name": "x"}, "ok": true})
+        ),
+        Some(json!({"properties": {
+            "count": {"type": "integer"},
+            "o": {"properties": {"name": {"type": "text", "fields": {"raw": {"type": "keyword"}}}, "x_id": {"type": "keyword"}}},
+            "ok": {"type": "boolean"},
+            "user_id": {"type": "keyword"},
+        }}))
+    );
+}
+
+#[test]
+fn a_date_template_keeps_the_detected_format() {
+    let mappings = json!({"dynamic_templates": [{"d": {"match_mapping_type": "date", "mapping": {"type": "date"}}}]});
+
+    assert_eq!(
+        added(&mappings, json!({"a": "2025/05/26", "b": "2025-05-26"})),
+        Some(json!({"properties": {
+            "a": {"type": "date", "format": "yyyy/MM/dd HH:mm:ss||yyyy/MM/dd||epoch_millis", "print_format": "yyyy/MM/dd HH:mm:ss"},
+            "b": {"type": "date"},
+        }}))
+    );
+}
+
+#[test]
+fn an_object_template_decides_what_the_object_takes() {
+    let mappings = json!({"dynamic_templates": [
+        {"off": {"match": "off", "mapping": {"type": "object", "enabled": false}}},
+        {"keywords": {"match_mapping_type": "string", "mapping": {"type": "keyword"}}},
+    ]});
+
+    assert_eq!(
+        added(&mappings, json!({"off": {"a": 1}, "on": {"a": "x"}})),
+        Some(json!({"properties": {
+            "off": {"type": "object", "enabled": false},
+            "on": {"properties": {"a": {"type": "keyword"}}},
+        }}))
+    );
+}
+
+#[rstest::rstest]
+#[case::strict_maps_templated_fields(
+    "strict_allow_templates",
+    json!({"ka": "x", "b": "y"}),
+    Some(json!({"properties": {"ka": {"type": "keyword"}}}))
+)]
+#[case::false_maps_templated_fields("false_allow_templates", json!({"ka": "x", "b": "y"}), Some(json!({"properties": {"ka": {"type": "keyword"}}})))]
+#[case::a_new_object_needs_a_template_too("strict_allow_templates", json!({"o": {"ka": "x"}}), None)]
+fn allow_templates_maps_only_what_a_template_matches(
+    #[case] dynamic: &str,
+    #[case] document: Value,
+    #[case] update: Option<Value>,
+) {
+    let mappings = json!({"dynamic": dynamic, "dynamic_templates": [{"k": {"match": "k*", "mapping": {"type": "keyword"}}}]});
+
+    assert_eq!(added(&mappings, document), update);
+}
+
+#[test]
+fn a_template_type_that_does_not_exist_is_refused_as_opensearch_refuses_it() {
+    let mappings = Mappings::parse(
+        &json!({"dynamic_templates": [{"bad": {"match": "x", "mapping": {"type": "nope"}}}]}),
+    )
+    .unwrap();
+
+    let error = mappings
+        .dynamic_fields(&object(json!({"o": {"x": 1}})))
+        .expect_err("refused");
+
+    assert_eq!(error.reason, "failed to find type parsed [nope] for [x]");
 }
