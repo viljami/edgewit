@@ -1,0 +1,184 @@
+//! The root of a mapping: `dynamic` (spec §4), and how `dynamic: true` types a new string (ADR 0077):
+//! `date_detection`, `dynamic_date_formats` and `numeric_detection`, kept and shown only when given, as in OpenSearch.
+//! <https://docs.opensearch.org/3.10/mappings/#dynamic-mapping-settings>
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use crate::{
+    date_format::{self, FormatError},
+    error::IndexError,
+};
+
+/// OpenSearch's `dynamic_date_formats` when a mapping gives none.
+const DEFAULT_DATE_FORMATS: [&str; 2] = [
+    "strict_date_optional_time",
+    "yyyy/MM/dd HH:mm:ss||yyyy/MM/dd||epoch_millis",
+];
+
+/// What happens to a document field the mappings do not name (spec §4). `true` is the default, as in OpenSearch
+/// (ADR 0038).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Dynamic {
+    /// A document with an unmapped field is rejected.
+    Strict,
+    /// Unmapped fields are kept in `_source` but not indexed.
+    False,
+    /// Unmapped fields are added to the mappings with an inferred type, then indexed (ADR 0026).
+    #[default]
+    True,
+}
+
+impl Dynamic {
+    /// The value as OpenSearch shows it: always a string.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Strict => "strict",
+            Self::False => "false",
+            Self::True => "true",
+        }
+    }
+}
+
+/// `dynamic` as a string or a JSON boolean: `strict`, `false` or `true`.
+pub(crate) fn parse_dynamic(value: &Value) -> Result<Dynamic, IndexError> {
+    let text = value
+        .as_str()
+        .map_or_else(|| value.to_string(), str::to_owned);
+    match text.as_str() {
+        "strict" => Ok(Dynamic::Strict),
+        "false" => Ok(Dynamic::False),
+        "true" => Ok(Dynamic::True),
+        _ => Err(IndexError::mapper_parsing(format!(
+            "Edgewit supports [dynamic] [strict], [false] or [true], got [{text}]"
+        ))),
+    }
+}
+
+/// How a new string is typed: each setting is `None` until a mapping gives it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Detection {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date_detection: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dynamic_date_formats: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub numeric_detection: Option<bool>,
+}
+
+impl Detection {
+    /// Whether no setting was given.
+    #[must_use]
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Reads `key` when it is one of the three settings (`date_formats` is OpenSearch's older name for
+    /// `dynamic_date_formats`); `false` for any other key.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `illegal_argument_exception` for a value that is not a boolean or an invalid date format, its
+    /// `mapper_parsing_exception` for an `epoch_` format, and Edgewit's for a format it does not read.
+    pub(super) fn set(&mut self, key: &str, value: &Value) -> Result<bool, IndexError> {
+        match key {
+            "date_detection" => self.date_detection = Some(boolean(key, value)?),
+            "numeric_detection" => self.numeric_detection = Some(boolean(key, value)?),
+            "dynamic_date_formats" | "date_formats" => {
+                self.dynamic_date_formats = Some(date_formats(value)?);
+            }
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    /// Adds the settings that were given to a rendered mapping.
+    pub(super) fn render(&self, out: &mut Map<String, Value>) {
+        if let Some(formats) = &self.dynamic_date_formats {
+            out.insert("dynamic_date_formats".to_owned(), formats.clone().into());
+        }
+        if let Some(dates) = self.date_detection {
+            out.insert("date_detection".to_owned(), dates.into());
+        }
+        if let Some(numbers) = self.numeric_detection {
+            out.insert("numeric_detection".to_owned(), numbers.into());
+        }
+    }
+
+    /// Takes the settings `update` gives.
+    pub(super) fn merge(&mut self, update: &Self) {
+        if update.date_detection.is_some() {
+            self.date_detection = update.date_detection;
+        }
+        if update.dynamic_date_formats.is_some() {
+            self.dynamic_date_formats
+                .clone_from(&update.dynamic_date_formats);
+        }
+        if update.numeric_detection.is_some() {
+            self.numeric_detection = update.numeric_detection;
+        }
+    }
+
+    /// Whether a string may become a `date`: `true` unless `date_detection` is `false`.
+    #[must_use]
+    pub fn dates(&self) -> bool {
+        self.date_detection.unwrap_or(true)
+    }
+
+    /// Whether a string may become a `long` or `float`: `false` unless `numeric_detection` is `true`.
+    #[must_use]
+    pub fn numbers(&self) -> bool {
+        self.numeric_detection.unwrap_or(false)
+    }
+
+    /// The formats a string is tried with, in order.
+    #[must_use]
+    pub fn date_formats(&self) -> Vec<&str> {
+        self.dynamic_date_formats.as_ref().map_or_else(
+            || DEFAULT_DATE_FORMATS.to_vec(),
+            |formats| formats.iter().map(String::as_str).collect(),
+        )
+    }
+}
+
+/// A boolean as OpenSearch's `nodeBooleanValue` reads it: `true`, `false`, or those as strings.
+fn boolean(key: &str, value: &Value) -> Result<bool, IndexError> {
+    match value {
+        Value::Bool(flag) => Ok(*flag),
+        Value::String(text) if text == "true" => Ok(true),
+        Value::String(text) if text == "false" => Ok(false),
+        _ => Err(IndexError::illegal_argument(format!(
+            "Could not convert [{key}] to boolean"
+        ))),
+    }
+}
+
+/// `dynamic_date_formats`: an array of formats, one format, or `none` for no date detection.
+fn date_formats(value: &Value) -> Result<Vec<String>, IndexError> {
+    let text = |value: &Value| {
+        value
+            .as_str()
+            .map_or_else(|| value.to_string(), str::to_owned)
+    };
+    let formats: Vec<String> = match value {
+        Value::Array(items) => items.iter().map(text).collect(),
+        other if text(other) == "none" => Vec::new(),
+        other => vec![text(other)],
+    };
+    for format in &formats {
+        if format.starts_with("epoch_") {
+            return Err(IndexError::mapper_parsing(format!(
+                "Epoch [{format}] is not supported as dynamic date format"
+            )));
+        }
+        date_format::check(format).map_err(|error| match error {
+            FormatError::Invalid(reason) => IndexError::illegal_argument(reason),
+            FormatError::Unsupported => IndexError::mapper_parsing(format!(
+                "dynamic date format [{format}] is not supported by Edgewit"
+            )),
+        })?;
+    }
+    Ok(formats)
+}

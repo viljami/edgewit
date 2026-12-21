@@ -279,7 +279,7 @@ pub fn execute(
             continue;
         }
         if let Ok(meta) = target
-            && let Err(error) = map_dynamic(engine, meta, &operation.payload)
+            && let Err(error) = map_dynamic(engine, meta, &id, &operation.payload)
         {
             items.push(item(&operation, id, 0, Err(error)));
             continue;
@@ -337,8 +337,13 @@ pub fn execute(
     Ok(items)
 }
 
-/// Maps the fields `payload` adds to `meta` under `dynamic: true`, and keeps `meta` as it is then.
-fn map_dynamic(engine: &Engine, meta: &mut IndexMeta, payload: &Payload) -> Result<(), IndexError> {
+/// Maps the fields `payload` of document `id` adds to `meta` under `dynamic: true`, and keeps `meta` as it is then.
+fn map_dynamic(
+    engine: &Engine,
+    meta: &mut IndexMeta,
+    id: &str,
+    payload: &Payload,
+) -> Result<(), IndexError> {
     if !meta.mappings.may_add_fields() {
         return Ok(());
     }
@@ -351,7 +356,7 @@ fn map_dynamic(engine: &Engine, meta: &mut IndexMeta, payload: &Payload) -> Resu
         Payload::None => Vec::new(),
     };
     for document in &documents {
-        if let Some(mapped) = engine.map_dynamic(meta, document)? {
+        if let Some(mapped) = engine.map_dynamic(meta, id, document)? {
             *meta = mapped;
         }
     }

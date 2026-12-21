@@ -74,7 +74,7 @@ pub async fn update(
         meta.settings.writable(&meta.name)?;
         let mut mapped = false;
         for document in request.doc.iter().chain(&request.upsert) {
-            mapped |= engine.map_dynamic(&meta, document)?.is_some();
+            mapped |= engine.map_dynamic(&meta, &id, document)?.is_some();
             if mapped {
                 (meta, shard) = engine.index_for(&index, &id)?;
             }
