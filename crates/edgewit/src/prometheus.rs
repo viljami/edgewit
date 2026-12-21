@@ -5,6 +5,7 @@
 
 pub mod exposition;
 pub mod families;
+mod gauges;
 
 use std::sync::Arc;
 
