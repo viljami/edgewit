@@ -83,3 +83,22 @@ fn a_template_must_be_a_create_body_edgewit_accepts() {
     .unwrap_err();
     assert_eq!(err.kind, ErrorKind::IllegalArgumentException);
 }
+
+#[test]
+fn dynamic_templates_are_merged_by_name() {
+    let named =
+        |name: &str, field: &str| json!({ name: {"match": field, "mapping": {"type": "keyword"}} });
+    let chosen = template(&json!({
+        "index_patterns": ["logs-*"],
+        "template": {"mappings": {"dynamic_templates": [named("a", "a"), named("b", "b")]}},
+    }));
+    let body = json!({"mappings": {"dynamic_templates": [named("c", "c"), named("a", "a2")]}});
+
+    let merged: Value =
+        serde_json::from_slice(&merge(&chosen, body.to_string().as_bytes())).unwrap();
+
+    assert_eq!(
+        merged["mappings"]["dynamic_templates"],
+        json!([named("a", "a2"), named("b", "b"), named("c", "c")])
+    );
+}
