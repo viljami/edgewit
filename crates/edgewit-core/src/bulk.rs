@@ -13,7 +13,7 @@ use crate::{
     engine::Engine,
     error::{ErrorKind, IndexError},
     id,
-    shard::{Change, Decide, Shard, Written},
+    shard::{Change, Decide, Shard, Write, Written},
     update::UpdateRequest,
 };
 
@@ -257,13 +257,14 @@ pub fn execute(
     if !engine.is_recovered() {
         return Err(IndexError::recovering());
     }
-    let mut targets: HashMap<String, Result<IndexMeta, IndexError>> = HashMap::new();
+    // Shared, not copied, by every operation on the index: its mappings can be large.
+    let mut targets: HashMap<String, Result<Arc<IndexMeta>, IndexError>> = HashMap::new();
     let mut items = Vec::with_capacity(operations.len());
     let mut batches: HashMap<(String, u32), Batch> = HashMap::new();
-    for operation in operations {
+    for mut operation in operations {
         let target = targets
             .entry(operation.index.clone())
-            .or_insert_with(|| resolve(engine, &operation.index));
+            .or_insert_with(|| resolve(engine, &operation.index).map(Arc::new));
         let id = match operation.id.clone().map_or_else(id::document, Ok) {
             Ok(id) => id,
             Err(err) => {
@@ -287,18 +288,14 @@ pub fn execute(
         let routed = match target {
             Ok(meta) => engine
                 .shard_for(meta, &id)
-                .map(|shard| (meta.clone(), shard)),
+                .map(|shard| (Arc::clone(meta), shard)),
             Err(error) => Err(error.clone()),
         };
         match routed {
             Ok((meta, shard)) => {
                 let copies = 1 + u64::from(meta.settings.number_of_replicas);
-                let decide = decider(
-                    meta.clone(),
-                    id.clone(),
-                    operation.action,
-                    operation.payload.clone(),
-                );
+                let payload = std::mem::replace(&mut operation.payload, Payload::None);
+                let decide = decider(Arc::clone(&meta), id.clone(), operation.action, payload);
                 batches
                     .entry((operation.index.clone(), shard.number()))
                     .or_insert_with(|| Batch {
@@ -307,7 +304,14 @@ pub fn execute(
                         ops: Vec::new(),
                     })
                     .ops
-                    .push((items.len(), id.clone(), decide));
+                    .push((
+                        items.len(),
+                        Write {
+                            id: id.clone(),
+                            decide,
+                            generated: operation.id.is_none(),
+                        },
+                    ));
                 // Filled in once the batch has run.
                 items.push(item(&operation, id, copies, Err(IndexError::recovering())));
             }
@@ -317,17 +321,14 @@ pub fn execute(
         }
     }
     for Batch { meta, shard, ops } in batches.into_values() {
-        let (positions, ops): (Vec<usize>, Vec<(String, Decide<'static>)>) = ops
-            .into_iter()
-            .map(|(position, id, decide)| (position, (id, decide)))
-            .unzip();
+        let (positions, ops): (Vec<usize>, Vec<Write<'static>>) = ops.into_iter().unzip();
         if let Err(error) = ready(&meta, &shard) {
             for position in positions {
                 items[position].result = Err(error.clone());
             }
             continue;
         }
-        for (position, result) in positions.into_iter().zip(shard.write_batch(ops)) {
+        for (position, result) in positions.into_iter().zip(shard.write_all(ops)) {
             items[position].result = result;
         }
         if refresh {
@@ -340,7 +341,7 @@ pub fn execute(
 /// Maps the fields `payload` of document `id` adds to `meta` under `dynamic: true`, and keeps `meta` as it is then.
 fn map_dynamic(
     engine: &Engine,
-    meta: &mut IndexMeta,
+    meta: &mut Arc<IndexMeta>,
     id: &str,
     payload: &Payload,
 ) -> Result<(), IndexError> {
@@ -357,7 +358,7 @@ fn map_dynamic(
     };
     for document in &documents {
         if let Some(mapped) = engine.map_dynamic(meta, id, document)? {
-            *meta = mapped;
+            *meta = Arc::new(mapped);
         }
     }
     Ok(())
@@ -365,9 +366,9 @@ fn map_dynamic(
 
 /// The operations of one bulk request that go to one shard, with their item positions.
 struct Batch {
-    meta: IndexMeta,
+    meta: Arc<IndexMeta>,
     shard: Arc<Shard>,
-    ops: Vec<(usize, String, Decide<'static>)>,
+    ops: Vec<(usize, Write<'static>)>,
 }
 
 /// The index an operation writes to. A name no index can have is reported as OpenSearch reports it, in place of
@@ -403,7 +404,7 @@ fn item(
 }
 
 /// The change one operation makes, decided from the document's current state.
-fn decider(meta: IndexMeta, id: String, action: Action, payload: Payload) -> Decide<'static> {
+fn decider(meta: Arc<IndexMeta>, id: String, action: Action, payload: Payload) -> Decide<'static> {
     Box::new(move |current| match (action, payload) {
         (Action::Delete, _) => Ok(Change::Delete),
         (Action::Update, Payload::Update(request)) => {

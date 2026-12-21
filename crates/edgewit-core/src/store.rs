@@ -10,12 +10,7 @@
 //! The writer exists only between the first write after a commit and that commit: a tantivy writer holds an
 //! indexing thread and a merge pool, too much to keep for every idle index.
 
-use std::{
-    collections::{BTreeMap, HashMap},
-    fs, io,
-    ops::Bound,
-    path::Path,
-};
+use std::{collections::HashMap, fs, io, ops::Bound, path::Path};
 
 use serde::{Deserialize, Serialize};
 use tantivy::{
@@ -24,7 +19,7 @@ use tantivy::{
     directory::MmapDirectory,
     query::{BooleanQuery, Occur, Query, TermQuery},
     schema::{
-        Field, IndexRecordOption, JsonObjectOptions, OwnedValue, STORED, Schema, TextFieldIndexing,
+        Field, IndexRecordOption, JsonObjectOptions, STORED, Schema, TextFieldIndexing,
         TextOptions, Value,
     },
     store::{Compressor, ZstdCompressor},
@@ -304,22 +299,35 @@ impl Store {
         doc: &StoredDoc,
         values: &[(String, Indexed)],
     ) -> io::Result<()> {
+        let term = self.term(id);
+        self.writer()?.delete_term(term);
+        self.add(id, doc, values)
+    }
+
+    /// Adds document `id` in the next commit, without deleting an older one: for an id no document has (ADR 0083).
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn add(
+        &mut self,
+        id: &str,
+        doc: &StoredDoc,
+        values: &[(String, Indexed)],
+    ) -> io::Result<()> {
         let mut document = TantivyDocument::new();
         document.add_text(self.id, id);
         document.add_bytes(self.source, doc.source.as_bytes());
         document.add_u64(self.version, doc.version);
         document.add_u64(self.seq_no, doc.seq_no);
-        if let Some(object) = json_object(values) {
+        if let Some(object) = fields_value::json_object(values) {
             document.add_field_value(self.fields, &object);
         }
         if let Some((text, norms)) = text::json_objects(values) {
             document.add_field_value(self.text, &text);
             document.add_field_value(self.norms, &norms);
         }
-        let term = self.term(id);
-        let writer = self.writer()?;
-        writer.delete_term(term);
-        writer
+        self.writer()?
             .add_document(document)
             .map(drop)
             .map_err(io::Error::other)
@@ -455,38 +463,6 @@ fn settings() -> IndexSettings {
     }
 }
 
-/// The `_fields` value: one key per dotted path (expanded by tantivy), an array when a path has several values;
-/// `None` without such values. `text` values go to [`text::json_objects`].
-fn json_object(values: &[(String, Indexed)]) -> Option<OwnedValue> {
-    let mut by_path: BTreeMap<&str, Vec<OwnedValue>> = BTreeMap::new();
-    for (path, value) in values {
-        let value = match value {
-            Indexed::Keyword(text) => OwnedValue::Str(text.clone()),
-            Indexed::Long(number) | Indexed::Date(number) => OwnedValue::I64(*number),
-            Indexed::Double(number) => OwnedValue::F64(*number),
-            Indexed::Bool(flag) => OwnedValue::Bool(*flag),
-            Indexed::Text(..) => continue,
-        };
-        by_path.entry(path).or_default().push(value);
-    }
-    if by_path.is_empty() {
-        return None;
-    }
-    Some(OwnedValue::Object(
-        by_path
-            .into_iter()
-            .map(|(path, mut values)| {
-                let value = if values.len() == 1 {
-                    values.remove(0)
-                } else {
-                    OwnedValue::Array(values)
-                };
-                (path.to_owned(), value)
-            })
-            .collect(),
-    ))
-}
-
 impl std::fmt::Debug for Store {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Store")
@@ -497,6 +473,7 @@ impl std::fmt::Debug for Store {
 
 mod export;
 mod feed;
+mod fields_value;
 mod merge;
 mod order;
 #[cfg(test)]

@@ -4,6 +4,7 @@
 //! A write holds the shard lock from reading the current version to applying the change, so writes to one index are
 //! serialized and each takes the next `_seq_no`. It is acknowledged only after its WAL record is fsynced (D1).
 
+mod batch;
 pub mod counters;
 mod feed;
 mod history;
@@ -12,9 +13,10 @@ mod outcome;
 pub mod replica;
 pub mod watch;
 
+pub use batch::{Change, Decide, Write};
 pub use feed::Feed;
 pub use history::FILE as HISTORY_FILE;
-pub use outcome::{Change, Decide, Outcome, Written};
+pub use outcome::{Outcome, Written};
 
 use std::{
     collections::HashMap,
@@ -23,6 +25,8 @@ use std::{
     sync::{Mutex, MutexGuard},
     time::{Duration, Instant},
 };
+
+use batch::Batch;
 
 use crate::{
     error::IndexError,
@@ -185,6 +189,15 @@ impl Shard {
     /// state the earlier ones in the batch left. Returns one result per operation, in order; a refused operation
     /// changes nothing and the others go on.
     pub fn write_batch(&self, ops: Vec<(String, Decide<'_>)>) -> Vec<Result<Written, IndexError>> {
+        self.write_all(
+            ops.into_iter()
+                .map(|(id, decide)| Write::new(id, decide))
+                .collect(),
+        )
+    }
+
+    /// [`Shard::write_batch`] for writes that may carry a generated id (ADR 0083).
+    pub fn write_all(&self, ops: Vec<Write<'_>>) -> Vec<Result<Written, IndexError>> {
         let started = Instant::now();
         let mut seen = Vec::new();
         let results = match &self.replication {
@@ -221,7 +234,7 @@ impl Shard {
     /// watcher wants in `seen`.
     fn write_locked(
         &self,
-        ops: Vec<(String, Decide<'_>)>,
+        ops: Vec<Write<'_>>,
         seen: &mut Vec<watch::Seen>,
     ) -> (Vec<Result<Written, IndexError>>, Vec<Record>) {
         let mut inner = self.lock();
@@ -230,8 +243,8 @@ impl Shard {
             ..Batch::default()
         };
         let mut results = Vec::with_capacity(ops.len());
-        for (id, decide) in ops {
-            results.push(inner.plan(&mut batch, id, decide));
+        for op in ops {
+            results.push(inner.plan(&mut batch, op));
         }
         if batch.records.is_empty() {
             return (results, Vec::new());
@@ -249,8 +262,8 @@ impl Shard {
         }
         inner.next_seq_no += batch.records.len() as u64;
         seen.extend(batch.seen.take().unwrap_or_default());
-        for record in &batch.records {
-            if let Err(err) = inner.apply(record) {
+        for (record, generated) in batch.records.iter().zip(&batch.generated) {
+            if let Err(err) = inner.apply_as(record, *generated) {
                 let failed = IndexError::from(err);
                 for result in &mut results {
                     if matches!(result, Ok(written) if written.seq_no == record.seq_no && written.outcome != Outcome::Noop)
@@ -334,28 +347,18 @@ impl Shard {
     }
 }
 
-/// The operations of one [`Shard::write_batch`] call before they reach the WAL.
-#[derive(Default)]
-struct Batch {
-    records: Vec<Record>,
-    /// The state each written id is left in; `None` for a delete.
-    docs: HashMap<String, Option<StoredDoc>>,
-    /// The version of each id deleted in this batch.
-    deleted: HashMap<String, u64>,
-    /// The writes the watcher wants, when it wants this batch's.
-    seen: Option<Vec<watch::Seen>>,
-}
-
 impl Inner {
     /// Decides one operation of a batch against the state so far and queues its WAL record.
-    fn plan(
-        &mut self,
-        batch: &mut Batch,
-        id: String,
-        decide: Decide<'_>,
-    ) -> Result<Written, IndexError> {
+    /// A generated id is new: no lookup, no tombstone (ADR 0083).
+    fn plan(&mut self, batch: &mut Batch, op: Write<'_>) -> Result<Written, IndexError> {
+        let Write {
+            id,
+            decide,
+            generated,
+        } = op;
         let current = match batch.docs.get(&id) {
             Some(doc) => doc.clone(),
+            None if generated => None,
             None => self.current(&id)?,
         };
         let change = decide(current.as_ref())?;
@@ -376,6 +379,7 @@ impl Inner {
             Some(doc) => Some(doc.version),
             None => match batch.deleted.get(&id) {
                 Some(version) => Some(*version),
+                None if generated => None,
                 None => self.tombstone(&id),
             },
         };
@@ -410,6 +414,7 @@ impl Inner {
             ));
         }
         batch.docs.insert(id.clone(), doc);
+        batch.generated.push(generated);
         batch.records.push(Record {
             seq_no,
             op,
@@ -436,6 +441,11 @@ impl Inner {
 
     /// Applies an operation that is already in the WAL to tantivy and the live map.
     fn apply(&mut self, record: &Record) -> io::Result<()> {
+        self.apply_as(record, false)
+    }
+
+    /// [`Inner::apply`]; a `generated` id adds its document without deleting an older one first (ADR 0083).
+    fn apply_as(&mut self, record: &Record, generated: bool) -> io::Result<()> {
         match (&record.op, &record.source) {
             (Op::Index, Some(source)) => {
                 let doc = StoredDoc {
@@ -444,7 +454,11 @@ impl Inner {
                     seq_no: record.seq_no,
                 };
                 let values = fields::extract(&self.mappings, source);
-                self.store.put(&record.id, &doc, &values)?;
+                if generated {
+                    self.store.add(&record.id, &doc, &values)?;
+                } else {
+                    self.store.put(&record.id, &doc, &values)?;
+                }
                 self.tombstones.remove(&record.id);
                 self.live.insert(record.id.clone(), Some(doc));
             }

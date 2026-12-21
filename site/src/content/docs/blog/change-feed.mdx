@@ -1,6 +1,6 @@
 ---
 title: 'Follow an index: the change feed'
-description: Edgewit vNEXT adds GET /_edgewit/{index}/_changes, every document change and delete since a cursor, so another system can keep a copy of an index.
+description: Edgewit 3.42.0 adds GET /_edgewit/{index}/_changes, every document change and delete since a cursor, so another system can keep a copy of an index.
 date: 2026-12-21T12:00:00+02:00
 authors: edgewit
 tags: [release]
@@ -9,7 +9,7 @@ excerpt: A cache, a cloud sync or another device can now follow an Edgewit index
 
 Edge data rarely stays on the edge. A device keeps its own index and a central system wants a copy; a cache wants to
 drop what was deleted; a sync job wants only what changed since its last run. Polling a search over a timestamp field
-misses deletes and late writes. Edgewit vNEXT has a change feed instead.
+misses deletes and late writes. Edgewit 3.42.0 has a change feed instead.
 
 ```sh
 curl 'localhost:9200/_edgewit/sensors/_changes?since=1200'

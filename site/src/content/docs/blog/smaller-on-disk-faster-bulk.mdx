@@ -1,0 +1,62 @@
+---
+title: 'Smaller on disk, faster _bulk'
+description: 'Edgewit now stores the http_logs benchmark in 138 MiB, where OpenSearch needs 186 MiB, and loads it about 30% faster. Three changes did it: compact generated ids, a zstd document store, and a _bulk path that does less per document.'
+date: 2026-12-21T14:00:00+02:00
+authors: edgewit
+tags: [performance, release]
+excerpt: 'Random bytes in generated ids made a quarter of Edgewit''s disk use. Compact ids, zstd and a leaner _bulk took the http_logs benchmark from 252 to 138 MiB and from 52,573 to 96,706 documents per second.'
+---
+
+Our last comparison left two numbers where OpenSearch was ahead: it stored the 2.7 million `http_logs` documents in
+179 MiB where Edgewit needed 252 MiB, and it loaded them about a quarter faster. Both are fixed in 3.43.0. Here is what
+we found, and what changed.
+
+## Where the disk went
+
+tantivy reports how much space each part of an index takes. For the benchmark's index:
+
+| part | MiB |
+|---|---:|
+| stored documents (`_source` and metadata), LZ4 | 140 |
+| `_id` term dictionary | 53 |
+| `_id` postings and norms | 10 |
+| everything that is searched (`_fields`, `_text`, `_norms`) | 53 |
+
+A quarter of the disk was the `_id`, and the documents had no ids of their own: Edgewit made them up. Each generated
+id held 6 bytes of time and 9 random bytes. Random bytes do not compress, so the term dictionary kept about 20 bytes
+per document. OpenSearch builds its ids from the time, a sequence number and the node, so neighbouring ids share most
+of their bytes and Lucene stores them in a few.
+
+## What changed
+
+1. **Compact generated ids** ([ADR 0082](https://github.com/viljami/edgewit/blob/main/docs/adr/0082-compact-ids-and-zstd-documents.md)).
+   A document indexed without an `_id` now gets 6 bytes of time, 5 bytes drawn once per process and a 4-byte
+   counter, still 20 URL-safe characters. The `_id` term dictionary went from 53 MiB to 5 MiB. Cluster, node and
+   snapshot uuids stay random.
+2. **zstd for stored documents** (same ADR). New indices compress `_source` with zstd in 16 KiB blocks instead of LZ4,
+   which made the stored documents about a third smaller. We kept 16 KiB blocks because 64 KiB blocks made sorted
+   searches about 2 ms slower. Existing indices keep LZ4 and read as before.
+3. **Generated ids skip the lookup and the delete** ([ADR 0083](https://github.com/viljami/edgewit/blob/main/docs/adr/0083-append-only-generated-ids.md)).
+   Every `_bulk` write looked its id up to find the current version, and queued a delete of that id for tantivy to
+   resolve at commit. An id Edgewit has just made cannot exist yet, so both are skipped, as OpenSearch skips them for
+   its own ids.
+4. **No per-document copies in `_bulk`** ([ADR 0084](https://github.com/viljami/edgewit/blob/main/docs/adr/0084-bulk-without-per-document-copies.md)).
+   A profile showed a fifth of `_bulk`'s time in allocating and copying. Each document copied the index's settings and
+   mappings twice and its own source once. They are now shared or moved.
+
+## The numbers
+
+The same three-way comparison as before, from empty volumes, each server in Docker with 2 CPUs and 2 GiB:
+
+| | Edgewit before | Edgewit 3.43.0 | OpenSearch 3.10.1 | Quickwit 0.9.3 |
+|---|---:|---:|---:|---:|
+| data on disk | 252 MiB | **138 MiB** | 186 MiB | 701 MiB |
+| `_bulk` ingest, until searchable | 52,573 docs/s | **96,706 docs/s** | 73,881 docs/s | 6,789 docs/s |
+
+Searches were not slowed down: Edgewit answered all 21 searches faster than OpenSearch in the same run.
+The full tables are on the [benchmarks page](../../reference/benchmarks/).
+
+## What's left
+
+The document source is still parsed twice in `_bulk`: once to check it against the mapping, once to extract the
+values it indexes. That is the next thing to remove.
