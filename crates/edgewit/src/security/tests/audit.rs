@@ -15,7 +15,7 @@ use super::{
 use crate::security::audit::{Auditor, sink::Record};
 
 /// A server recording audit events into a queue, with `audit_yml` as `audit.yml` when given.
-fn audited(audit_yml: Option<&str>) -> (Fixture, mpsc::Receiver<Record>) {
+pub(super) fn audited(audit_yml: Option<&str>) -> (Fixture, mpsc::Receiver<Record>) {
     let (send, receive) = mpsc::channel(1000);
     let extra: Vec<(&str, String)> = audit_yml
         .map(|config| {
@@ -40,7 +40,7 @@ fn audited(audit_yml: Option<&str>) -> (Fixture, mpsc::Receiver<Record>) {
 }
 
 /// The events recorded so far.
-fn events(receive: &mut mpsc::Receiver<Record>) -> Vec<Value> {
+pub(super) fn events(receive: &mut mpsc::Receiver<Record>) -> Vec<Value> {
     let mut events = Vec::new();
     while let Ok(record) = receive.try_recv() {
         events.push(record.event.into_value());
@@ -48,7 +48,7 @@ fn events(receive: &mut mpsc::Receiver<Record>) -> Vec<Value> {
     events
 }
 
-fn categories(events: &[Value]) -> Vec<&str> {
+pub(super) fn categories(events: &[Value]) -> Vec<&str> {
     events
         .iter()
         .map(|event| event["audit_category"].as_str().unwrap_or_default())

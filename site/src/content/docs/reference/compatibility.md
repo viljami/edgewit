@@ -189,6 +189,6 @@ in time in a cluster, `level=shards` in health, `_cluster/stats`, custom `routin
 OpenSearch's security plugin is implemented for internal users, roles, role mappings and action groups (see
 [Users and roles](../../guides/users-and-roles/)), document- and field-level security included on a single node (in a cluster, searches of a restricted index are
 refused), and
-its audit log with the audit API (see [Audit logs](../../guides/users-and-roles/#audit-logs)). Compliance audit
-events, field masking, API keys, document- and field-level security in a cluster, and tenants are not yet; they come
+its audit log with the audit API and the compliance events of watched documents (see
+[Audit logs](../../guides/users-and-roles/#audit-logs)). Compliance events of the security configuration, field masking, API keys, document- and field-level security in a cluster, and tenants are not yet; they come
 in that order.

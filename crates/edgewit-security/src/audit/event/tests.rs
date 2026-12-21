@@ -35,7 +35,7 @@ fn rest_event_has_the_plugins_fields() {
     let mut event = Event::new(
         Category::FailedLogin,
         Origin::Rest,
-        Origin::Rest,
+        Some(Origin::Rest),
         &node(),
         "2026-12-21T06:10:12.123+00:00".into(),
     );
@@ -72,7 +72,7 @@ fn transport_event_names_privilege_indices_and_user() {
     let mut event = Event::new(
         Category::MissingPrivileges,
         Origin::Rest,
-        Origin::Transport,
+        Some(Origin::Transport),
         &node(),
         "t".into(),
     );
@@ -97,7 +97,7 @@ fn body_is_left_out_without_log_request_body() {
     let mut event = Event::new(
         Category::FailedLogin,
         Origin::Rest,
-        Origin::Rest,
+        Some(Origin::Rest),
         &node(),
         "t".into(),
     );

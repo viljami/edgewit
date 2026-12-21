@@ -58,7 +58,8 @@ pub async fn run(
     let started = tasks.start(action, description, true);
     let id = started.id;
     let progress = started.progress.unwrap_or_default();
-    let handle = tokio::task::spawn_blocking(move || work(&progress));
+    let handle =
+        tokio::task::spawn_blocking(crate::security::audit::carried(move || work(&progress)));
     let (send, receive) = oneshot::channel();
     let owner = Arc::clone(tasks);
     tokio::spawn(async move {

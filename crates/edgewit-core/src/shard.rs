@@ -11,11 +11,12 @@ mod history;
 pub mod maintenance;
 mod outcome;
 pub mod replica;
+pub mod watch;
 
 pub use batch::{Change, Decide, Write};
 pub use feed::Feed;
 pub use history::FILE as HISTORY_FILE;
-pub use outcome::Outcome;
+pub use outcome::{Outcome, Written};
 
 use std::{
     collections::HashMap,
@@ -44,16 +45,6 @@ const GC_DELETES: Duration = Duration::from_secs(60);
 /// A WAL this large commits even when `refresh_interval` is `-1`, so replay time and the live map stay bounded.
 const MAX_WAL_BYTES: u64 = 64 << 20;
 
-/// The result of a write: what happened, the document's version and `seq_no` after it, and how many copies hold it
-/// (the primary and the replicas that applied it: `_shards.successful`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Written {
-    pub outcome: Outcome,
-    pub version: u64,
-    pub seq_no: u64,
-    pub copies: u64,
-}
-
 #[derive(Debug)]
 pub struct Shard {
     inner: Mutex<Inner>,
@@ -66,6 +57,8 @@ pub struct Shard {
     replication: Option<replica::Replication>,
     /// Held from a replicated write to its last replica, so the replicas get the writes in `_seq_no` order.
     order: Mutex<()>,
+    /// Who sees this primary's writes (ADR 0076).
+    watch: Option<watch::Watch>,
 }
 
 #[derive(Debug)]
@@ -136,6 +129,7 @@ impl Shard {
             dir: dir.to_path_buf(),
             replication: None,
             order: Mutex::new(()),
+            watch: None,
         })
     }
 
@@ -143,6 +137,15 @@ impl Shard {
     #[must_use]
     pub fn with_number(self, number: u32) -> Self {
         Self { number, ..self }
+    }
+
+    /// This shard, its writes seen as `watch` says.
+    #[must_use]
+    pub fn with_watch(self, watch: watch::Watch) -> Self {
+        Self {
+            watch: Some(watch),
+            ..self
+        }
     }
 
     /// The shard's number in its index, from 0.
@@ -196,9 +199,10 @@ impl Shard {
     /// [`Shard::write_batch`] for writes that may carry a generated id (ADR 0083).
     pub fn write_all(&self, ops: Vec<Write<'_>>) -> Vec<Result<Written, IndexError>> {
         let started = Instant::now();
+        let mut seen = Vec::new();
         let results = match &self.replication {
             Some(replication) => self.exclusive(|| {
-                let (mut results, records) = self.write_locked(ops);
+                let (mut results, records) = self.write_locked(ops, &mut seen);
                 if !records.is_empty() {
                     let replicated =
                         replication
@@ -217,16 +221,27 @@ impl Shard {
                 }
                 results
             }),
-            None => self.write_locked(ops).0,
+            None => self.write_locked(ops, &mut seen).0,
         };
+        if let Some(watch) = &self.watch {
+            watch.report(self.number, &seen, &results);
+        }
         self.counters.writes(&results, started.elapsed());
         results
     }
 
-    /// Writes `ops` under the shard lock; returns the results and the WAL records written.
-    fn write_locked(&self, ops: Vec<Write<'_>>) -> (Vec<Result<Written, IndexError>>, Vec<Record>) {
+    /// Writes `ops` under the shard lock; returns the results and the WAL records written, and puts the writes the
+    /// watcher wants in `seen`.
+    fn write_locked(
+        &self,
+        ops: Vec<Write<'_>>,
+        seen: &mut Vec<watch::Seen>,
+    ) -> (Vec<Result<Written, IndexError>>, Vec<Record>) {
         let mut inner = self.lock();
-        let mut batch = Batch::default();
+        let mut batch = Batch {
+            seen: self.watch.as_ref().and_then(watch::Watch::collector),
+            ..Batch::default()
+        };
         let mut results = Vec::with_capacity(ops.len());
         for op in ops {
             results.push(inner.plan(&mut batch, op));
@@ -246,6 +261,7 @@ impl Shard {
             return (results, Vec::new());
         }
         inner.next_seq_no += batch.records.len() as u64;
+        seen.extend(batch.seen.take().unwrap_or_default());
         for (record, generated) in batch.records.iter().zip(&batch.generated) {
             if let Err(err) = inner.apply_as(record, *generated) {
                 let failed = IndexError::from(err);
@@ -285,25 +301,6 @@ impl Shard {
             inner.commit()?;
         }
         Ok(())
-    }
-
-    /// Deletes every document whose `field` dates are all before `cutoff_ms` (ADR 0012): commits pending writes, so
-    /// they count too, then deletes and commits again when anything expired. Returns how many documents expired.
-    /// Expiry takes no WAL record and no `_seq_no`: a crash before the commit loses nothing the next sweep would not
-    /// delete again.
-    ///
-    /// # Errors
-    ///
-    /// Any tantivy or I/O failure.
-    pub fn expire(&self, field: &str, cutoff_ms: i64) -> io::Result<u64> {
-        let mut inner = self.lock();
-        inner.commit()?;
-        let expired = inner.store.expire(field, cutoff_ms)?;
-        if expired > 0 {
-            let next_seq_no = inner.next_seq_no;
-            inner.store.commit(next_seq_no)?;
-        }
-        Ok(expired)
     }
 
     /// Indexes the next writes with `mappings`, the index's mappings as they are now (`PUT /{index}/_mapping` adds
@@ -402,6 +399,20 @@ impl Inner {
         if doc.is_none() {
             batch.deleted.insert(id.clone(), version);
         }
+        let written = Written {
+            outcome,
+            version,
+            seq_no,
+            copies: 1,
+        };
+        if let Some(seen) = batch.seen.as_mut().filter(|_| outcome != Outcome::NotFound) {
+            seen.push(watch::Seen::new(
+                &id,
+                current.as_ref(),
+                source.as_ref(),
+                &written,
+            ));
+        }
         batch.docs.insert(id.clone(), doc);
         batch.generated.push(generated);
         batch.records.push(Record {
@@ -411,12 +422,7 @@ impl Inner {
             version,
             source,
         });
-        Ok(Written {
-            outcome,
-            version,
-            seq_no,
-            copies: 1,
-        })
+        Ok(written)
     }
 
     fn current(&self, id: &str) -> io::Result<Option<StoredDoc>> {

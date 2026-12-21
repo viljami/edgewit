@@ -121,6 +121,9 @@ order of the later items.
   generated `_id` that skip the version lookup and the delete, and no per-document copies in `_bulk`. The comparison's
   data now takes 138 MiB against OpenSearch's 186 MiB and loads about 30% faster. See
   [Smaller on disk, faster `_bulk`](../../blog/smaller-on-disk-faster-bulk/).
+- **Compliance audit of documents (vNEXT):** who read which watched fields and who wrote or deleted which documents,
+  with the change as a JSON Patch, as OpenSearch's compliance audit logging records it. See
+  [Compliance](../../guides/users-and-roles/#compliance-who-read-and-changed-which-documents).
 
 ## Next
 
@@ -144,8 +147,8 @@ order of the later items.
 
   Balancing by shard size, `total_shards_per_node`, `_cluster/stats` and `level=shards` in health also remain from the
   allocation milestones.
-- **The rest of OpenSearch's security plugin,** one release each: compliance audit (security changes, watched reads
-  and writes, settings changes, webhook and remote sinks), field masking, API keys, document- and field-level security
+- **The rest of OpenSearch's security plugin,** one release each: the rest of the compliance audit (security
+  changes, settings changes, webhook and remote sinks), field masking, API keys, document- and field-level security
   in a cluster, and Dashboards tenants.
 - **The change feed, continued.** Cheap polls (an indexed `_seq_no`, so a read skips unchanged documents), long
   polling (a read that waits for the next change), reads from any node of a cluster, and document- and field-level

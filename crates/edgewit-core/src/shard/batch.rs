@@ -47,4 +47,6 @@ pub(super) struct Batch {
     pub docs: HashMap<String, Option<StoredDoc>>,
     /// The version of each id deleted in this batch.
     pub deleted: HashMap<String, u64>,
+    /// The writes the watcher wants, when it wants this batch's.
+    pub seen: Option<Vec<super::watch::Seen>>,
 }

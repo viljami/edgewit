@@ -48,6 +48,8 @@ pub struct Engine {
     /// In a cluster, where the primaries on this node send their writes.
     replicator: RwLock<Option<Arc<dyn crate::shard::replica::Replicator>>>,
     peers: RwLock<Option<Arc<dyn peers::Peers>>>,
+    /// Who sees the writes of this node's primaries (ADR 0076).
+    watchers: crate::shard::watch::Watchers,
 }
 
 impl Engine {
@@ -71,6 +73,7 @@ impl Engine {
             replicas: RwLock::new(std::collections::HashSet::new()),
             replicator: RwLock::new(None),
             peers: RwLock::new(None),
+            watchers: crate::shard::watch::Watchers::default(),
         }
     }
 
@@ -469,21 +472,6 @@ impl Engine {
     #[must_use]
     pub fn rollups(&self) -> &Jobs {
         &self.rollups
-    }
-
-    /// Commits every open index (spec §3 D7), so the next start replays nothing. Called once serving has stopped.
-    ///
-    /// # Errors
-    ///
-    /// The first index that fails to commit; the others are still committed.
-    pub fn commit_all(&self) -> io::Result<()> {
-        let mut first_error = None;
-        for shard in self.read_shards().values() {
-            if let Err(err) = shard.refresh() {
-                first_error.get_or_insert(err);
-            }
-        }
-        first_error.map_or(Ok(()), Err)
     }
 }
 

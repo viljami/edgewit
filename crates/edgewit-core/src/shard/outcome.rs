@@ -22,3 +22,13 @@ impl Outcome {
         }
     }
 }
+
+/// The result of a write: what happened, the document's version and `seq_no` after it, and how many copies hold it
+/// (the primary and the replicas that applied it: `_shards.successful`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Written {
+    pub outcome: Outcome,
+    pub version: u64,
+    pub seq_no: u64,
+    pub copies: u64,
+}

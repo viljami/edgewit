@@ -2,7 +2,7 @@
 //! `checkRestFilter`, `checkTransportFilter` and `AuditMessage` decide it. Users, requests and headers are matched as
 //! the plugin's `WildcardMatcher` matches them ([`crate::pattern`]).
 
-use super::{AuditConfig, Category};
+use super::{AuditConfig, Category, compliance::Watch};
 use crate::pattern::Patterns;
 
 /// The header the plugin leaves out with `exclude_sensitive_headers`, matched in any case.
@@ -16,6 +16,7 @@ pub struct Rules {
     requests: Patterns,
     headers: Patterns,
     url_params: Patterns,
+    watch: Watch,
 }
 
 impl Rules {
@@ -27,6 +28,7 @@ impl Rules {
             requests: compile(&config.audit.ignore_requests),
             headers: compile(&config.audit.ignore_headers),
             url_params: compile(&config.audit.ignore_url_params),
+            watch: Watch::new(&config.compliance),
             config,
         }
     }
@@ -34,6 +36,12 @@ impl Rules {
     #[must_use]
     pub fn config(&self) -> &AuditConfig {
         &self.config
+    }
+
+    /// The compliance settings, compiled; they apply only while the configuration is enabled.
+    #[must_use]
+    pub fn compliance(&self) -> &Watch {
+        &self.watch
     }
 
     /// Whether a REST-layer event of `category` for `user` on `path` is recorded.

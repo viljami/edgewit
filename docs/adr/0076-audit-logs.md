@@ -17,9 +17,10 @@ those field names, so Edgewit follows them.
 The rest of the security plugin, in milestones, each usable alone:
 
 1. **Audit log** (this ADR).
-2. **Compliance audit**: changes to the security configuration (`COMPLIANCE_INTERNAL_CONFIG_*`), reads and writes of
-   watched indices and fields (`COMPLIANCE_DOC_*`), `CLUSTER_SETTINGS_CHANGED` and `INDEX_SETTINGS_CHANGED`,
-   `resolve_bulk_requests`, and the `webhook` and `external_opensearch` sinks.
+2. **Compliance audit**, in two parts. First, reads and writes of watched indices and fields (`COMPLIANCE_DOC_*`,
+   below, in vNEXT). Then changes to the security configuration (`COMPLIANCE_INTERNAL_CONFIG_*`),
+   `COMPLIANCE_EXTERNAL_CONFIG`, `CLUSTER_SETTINGS_CHANGED` and `INDEX_SETTINGS_CHANGED`, `resolve_bulk_requests`, and
+   the `webhook` and `external_opensearch` sinks.
 3. **Field masking**: `masked_fields`, hashed or replaced by regular expression.
 4. **API keys**: `_plugins/_security/api/apitokens` and `Authorization: ApiKey` (OpenSearch 3.7).
 5. **Document- and field-level security in a cluster**: the coordinating node sends the user's restriction with each
@@ -35,7 +36,7 @@ field or category refused. Without a file Edgewit starts with the `audit.yml` Op
 per-layer lists keep the plugin's rules: `disabled_categories` takes its default only when none of the three lists is
 given, and a per-layer list takes the old per-layer default only when only per-layer lists are given. `[NONE]` empties
 a list. `body_logging_exclusions` and `action_groups` are accepted and dropped, as the plugin replaces them with node
-settings. The compliance settings are kept and shown; their events come in milestone 2.
+settings. The compliance settings are kept and shown; the document events among them are recorded as below.
 
 **Where events go is a node setting**, as `plugins.security.audit.type` is: `security.audit.type` (or OpenSearch's
 variable) is `none` (default, as in OpenSearch: nothing is recorded), `internal_opensearch`, `debug` or `log4j`.
@@ -85,6 +86,32 @@ is stored in `data_dir/_security/audit.json`, seeded on its first start from `au
 once; with `files`, `audit.yml` is read at every start and the API only reads. In a cluster every node reads the same
 `audit.yml`, as with the other files.
 
+## Compliance events of documents (milestone 2, first part)
+
+Recorded as the plugin's `ComplianceConfig`, indexing listener and read callback record them, with
+`compliance.enabled` on and `audit_request_layer` left out, as the plugin leaves it out of compliance events:
+
+- `COMPLIANCE_DOC_WRITE` for each document a request writes or deletes in an index of `write_watched_indices`, unless
+  the user is one of `write_ignore_users` (default `kibanaserver`): `audit_trace_doc_id`, `audit_trace_indices`,
+  `audit_trace_resolved_indices`, `audit_trace_shard_id`, `audit_compliance_doc_version` and
+  `audit_compliance_operation` (`CREATE`, `UPDATE` or `DELETE`). The event shows the new source (the old one for a
+  delete) as `audit_request_body`, or with `write_log_diffs` the change as a JSON Patch in
+  `audit_compliance_diff_content` and `audit_compliance_diff_is_noop`, computed as zjsonpatch computes it (a delete
+  shows the removed values), or neither with `write_metadata_only`. A delete of a missing document, a write that
+  changed nothing and a refused write are not recorded.
+- The primary shard sees each write with its source before and after, under its lock, through a watcher the server
+  sets on the engine (`edgewit-core::shard::watch`); the watcher asks the request's audit scope whether the index is
+  watched, so an unwatched write costs one check. The scope follows the request into the blocking threads that write,
+  and into the task of a `wait_for_completion=false` request. Writes with no request behind them (ISM, a replica
+  applying the primary's records) are not recorded, as the plugin records none without a user.
+- `COMPLIANCE_DOC_READ` for each document a get, `_mget`, search, `_msearch` or scroll returns with fields that
+  `read_watched_fields` watches in its index (index pattern to field patterns, matched against flattened names such as
+  `address.city` and `tags[0]`, as `JsonFlattener` names them), unless the user is one of `read_ignore_users`: the
+  watched fields and their values as text in `audit_request_body`, or only `{"field_names": […]}` with
+  `read_metadata_only`. The response is read for it only when some field is watched and the user is not ignored, so
+  source filtering and field-level security apply as they do before the plugin's read callback.
+- The audit log's index of the day is never watched.
+
 ## Documented divergences
 
 - `audit_rest_request_params` holds the query parameters only; OpenSearch adds the path's named parameters (`index`).
@@ -94,6 +121,13 @@ once; with `files`, `audit.yml` is read at every start and the API only reads. I
   headers to spoof and no security index, and a failed TLS handshake ends before HTTP.
 - A client blocked after failed logins (ADR 0033) is refused without an event, as the plugin refuses it.
 - `resolve_bulk_requests: true` is kept but records one event per refused item only, as with `false` (milestone 2).
+- In a cluster, a write whose primary is on another node is not recorded as `COMPLIANCE_DOC_WRITE` yet: the forwarded
+  write does not carry the user (milestone 5 carries it).
+- A read event is built from the response: documents of `inner_hits` and `top_hits`, and `docvalue_fields`, are not
+  read events, and number values are shown as JSON writes them (`2.5`, where the plugin's `BigDecimal` keeps `2.50`).
+- When an array has several longest common subsequences with its new value, a diff may list other operations than
+  zjsonpatch for the same change.
+- `COMPLIANCE_INTERNAL_CONFIG_*` and `COMPLIANCE_EXTERNAL_CONFIG` are not recorded yet (milestone 2, second part).
 
 ## Consequences
 

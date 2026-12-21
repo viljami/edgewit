@@ -1,4 +1,4 @@
-//! `_forcemerge` on a shard, and its segments as `_cat/segments` lists them.
+//! `_forcemerge` on a shard, expiry by date (ADR 0012), and its segments as `_cat/segments` lists them.
 
 use std::io;
 
@@ -16,6 +16,25 @@ impl Shard {
         let mut inner = self.lock();
         let next_seq_no = inner.next_seq_no;
         inner.store.force_merge(max_segments, next_seq_no)
+    }
+
+    /// Deletes every document whose `field` dates are all before `cutoff_ms` (ADR 0012): commits pending writes, so
+    /// they count too, then deletes and commits again when anything expired. Returns how many documents expired.
+    /// Expiry takes no WAL record and no `_seq_no`: a crash before the commit loses nothing the next sweep would not
+    /// delete again.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy or I/O failure.
+    pub fn expire(&self, field: &str, cutoff_ms: i64) -> io::Result<u64> {
+        let mut inner = self.lock();
+        inner.commit()?;
+        let expired = inner.store.expire(field, cutoff_ms)?;
+        if expired > 0 {
+            let next_seq_no = inner.next_seq_no;
+            inner.store.commit(next_seq_no)?;
+        }
+        Ok(expired)
     }
 }
 

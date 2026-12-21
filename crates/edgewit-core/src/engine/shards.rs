@@ -15,11 +15,27 @@ use crate::{
     shard::{
         Shard,
         replica::{Replication, Replicator},
+        watch::{Watch, Watcher},
     },
     wal::Record,
 };
 
 impl Engine {
+    /// Commits every open index (spec §3 D7), so the next start replays nothing. Called once serving has stopped.
+    ///
+    /// # Errors
+    ///
+    /// The first index that fails to commit; the others are still committed.
+    pub fn commit_all(&self) -> io::Result<()> {
+        let mut first_error = None;
+        for shard in self.read_shards().values() {
+            if let Err(err) = shard.refresh() {
+                first_error.get_or_insert(err);
+            }
+        }
+        first_error.map_or(Ok(()), Err)
+    }
+
     /// Where shard `number` of `meta` keeps its files.
     pub(super) fn shard_dir(&self, meta: &IndexMeta, number: u32) -> PathBuf {
         let index_dir = self.indices_dir.join(&meta.uuid);
@@ -91,10 +107,16 @@ impl Engine {
                 &meta.mappings,
             )?
             .with_number(number)
-            .with_replication(replication),
+            .with_replication(replication)
+            .with_watch(Watch::new(&meta.name, self.watchers.clone())),
         );
         shards.insert(key, Arc::clone(&shard));
         Ok(shard)
+    }
+
+    /// Makes `watcher` see the writes of every primary of this node, opened already or not (ADR 0076).
+    pub fn set_watcher(&self, watcher: Arc<dyn Watcher>) {
+        self.watchers.set(watcher);
     }
 
     /// Makes `replicator` receive the writes of every shard opened from now on.

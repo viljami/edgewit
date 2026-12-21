@@ -38,7 +38,7 @@ async fn internal_opensearch_writes_events_into_the_days_index() {
     let mut event = Event::new(
         Category::FailedLogin,
         Origin::Rest,
-        Origin::Rest,
+        Some(Origin::Rest),
         &Node::default(),
         "t".into(),
     );
