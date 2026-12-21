@@ -71,6 +71,7 @@ Each one is usable on its own.
 
 - A follower needs no timestamp field, sees deletes, and can restart from the last `next` it stored.
 - The first milestone reads every stored document of each shard per call (like the replica catch-up of ADR 0052),
-  so frequent polls of large shards cost CPU until milestone 2.
+  and the shard's writes wait while it does, so frequent polls of large shards cost CPU and write latency until
+  milestone 2.
 - The 10,000 kept deletes per shard bound how far a follower may fall behind; it learns that from a 410, never from
   silently missing a delete.
