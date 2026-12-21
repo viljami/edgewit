@@ -128,7 +128,30 @@ fn a_star_is_everything_or_an_existing_field() {
 #[case::open_phrase("\"a b")]
 #[case::range_without_to("n:[1 5]")]
 #[case::fuzzy("fox~2")]
-#[case::regex("/fo+/")]
+#[case::open_regex("t:/fo+")]
 fn malformed_strings_are_refused(#[case] text: &str) {
     assert!(parse(text, Operator::Or).is_err(), "{text}");
+}
+
+#[test]
+fn regular_expressions_keep_their_text_and_take_a_boost() {
+    let parsed = parse(r"t:/fo[a-z] \/x/^2 /a b/~2 dog", Operator::Or).unwrap();
+    let nodes: Vec<Node> = parsed.into_iter().map(|(_, node)| node).collect();
+
+    assert_eq!(
+        nodes,
+        vec![
+            Node::Regex {
+                field: Some("t".into()),
+                pattern: r"fo[a-z] \/x".into(),
+                boost: Some(2.0),
+            },
+            Node::Regex {
+                field: None,
+                pattern: "a b".into(),
+                boost: None,
+            },
+            term(None, "dog"),
+        ]
+    );
 }

@@ -73,6 +73,7 @@ mod ppl;
 mod ql_functions;
 mod query_string;
 mod refresh;
+mod regexp;
 mod reindex;
 mod rollover;
 mod rollup_api;
