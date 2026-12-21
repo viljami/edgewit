@@ -92,10 +92,10 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
 - **Structured:** `match_all`, `term`, `terms`, `range` (`gt`, `gte`, `lt`, `lte`, date math such as `now-7d`,
   `format`), `exists`, `ids` and `bool` (`must`, `should`, `must_not`, `filter`). CIDR blocks in `term` on `ip` fields.
 - **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` fields.
-- **Full text:** `match`, `match_phrase`, `multi_match`, `prefix` and `wildcard`, BM25-scored as OpenSearch scores
+- **Full text:** `match`, `match_phrase`, `multi_match`, `prefix`, `wildcard` and `regexp` (Lucene's syntax and flags), BM25-scored as OpenSearch scores
   them, with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers.
 - **Query string:** `query_string` and the `q` URL parameter, in Lucene's syntax: `field:value`, `"phrases"~2`,
-  `(groups)`, `AND`/`OR`/`NOT`, `+`/`-`, `[1 TO 5]`, `>=10`, `_exists_:field`, `fox*`, `^boosts`.
+  `(groups)`, `AND`/`OR`/`NOT`, `+`/`-`, `[1 TO 5]`, `>=10`, `_exists_:field`, `fox*`, `/fo[xy]+/`, `^boosts`.
 - **Paging and sorting:** `from`/`size`, `sort` by field, `_doc` or `_score`, `search_after`, `_source` filtering,
   `fields` and `docvalue_fields` (with a date `format`), `track_total_hits` and `collapse` with `inner_hits`.
 
@@ -153,7 +153,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Errors | include `caused_by` from the JVM parser | leave `caused_by` out; malformed JSON gets Edgewit's own message |
 | Unknown route or method | a plain string error | the structured error shape, with OpenSearch's wording in `reason` |
 | Filtered `_source` | keys in document order | keys sorted |
-| `query_string` | Lucene's classic syntax, regular expressions and fuzzy terms included | the same syntax without `/regex/` and `term~` (400); the same documents match, scores can differ where Lucene rewrites a query differently |
+| `query_string` | Lucene's classic syntax, regular expressions and fuzzy terms included | the same syntax, `/regex/` included, without `term~` (400); the same documents match, scores can differ where Lucene rewrites a query differently |
 | `_cat` text tables | numbers right-aligned | every column left-aligned; JVM gauges in `_cat/nodes` are `-` |
 | Scripts in `moving_fn` and `bucket_script` | Painless | arithmetic only: numbers, `params.name`, `+ - * / %`, parentheses and `MovingFunctions` on `values`, every number a double; anything else is a 400 |
 | `filters` aggregation | one pass over the documents | one search per bucket, so a few filters are cheap and hundreds are slow; in a cluster, all searched shards must be on one node |
@@ -163,8 +163,8 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 
 ## Not supported yet
 
-Refused with a 400: regular expressions and fuzzy terms in `query_string`, `fuzziness`, custom and language analyzers, `multi_match` types `cross_fields`,
-`phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix` and `wildcard`, suggesters, `slice`, scroll and point
+Refused with a 400: fuzzy terms in `query_string`, `fuzziness`, custom and language analyzers, `multi_match` types `cross_fields`,
+`phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix`, `wildcard` and `regexp`, suggesters, `slice`, scroll and point
 in time in a cluster, `level=shards` in health, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
 `_update_by_query` too), SQL and PPL date functions and expressions in `WHERE`, `GROUP BY` and `ORDER BY`, PPL's commands other than those listed above, remote reindex, the ingest processors not listed above (such as `geoip` and `user_agent`), data streams, snapshot repositories other than `fs`, the snapshot `_status`, `_clone`, `_verify` and
 `_cleanup` APIs, `wait_for_completion=false` in a cluster, char filters, normalizers and the tokenizers and filters `_analyze` does not list above, `_validate/query` and `_explain` in a cluster, and the `geo_shape` type and other geo queries and aggregations. See the [roadmap](../../project/roadmap/).
