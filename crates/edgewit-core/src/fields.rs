@@ -8,6 +8,7 @@ use crate::{
     analysis::Analyzer,
     date_format,
     error::IndexError,
+    java_number,
     mapping::{DEFAULT_DATE_FORMAT, FieldType, Mappings, Properties},
 };
 
@@ -133,7 +134,7 @@ fn integer(value: &Value, min: i64, max: i64) -> Option<Indexed> {
         Value::String(text) => text
             .parse::<i64>()
             .ok()
-            .or_else(|| text.parse::<f64>().ok().and_then(truncate)),
+            .or_else(|| java_number::parse_double(text).and_then(truncate)),
         _ => None,
     }?;
     (min..=max).contains(&whole).then_some(Indexed::Long(whole))
@@ -151,18 +152,18 @@ fn truncate(value: f64) -> Option<i64> {
 
 /// A `float` field's value: the decimal text read straight to `f32`, as OpenSearch's parser does.
 fn single(value: &Value) -> Option<f32> {
-    let text = match value {
-        Value::Number(number) => number.to_string(),
-        Value::String(text) => text.clone(),
-        _ => return None,
+    let number = match value {
+        Value::Number(number) => number.to_string().parse().ok(),
+        Value::String(text) => java_number::parse_float(text),
+        _ => None,
     };
-    text.parse::<f32>().ok().filter(|number| number.is_finite())
+    number.filter(|number: &f32| number.is_finite())
 }
 
 fn float(value: &Value) -> Option<f64> {
     let number = match value {
         Value::Number(number) => number.as_f64(),
-        Value::String(text) => text.parse::<f64>().ok(),
+        Value::String(text) => java_number::parse_double(text),
         _ => None,
     }?;
     number.is_finite().then_some(number)

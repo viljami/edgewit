@@ -1,15 +1,18 @@
 //! Mapping parameters that change no field type (spec §4), kept by field path: an object's `dynamic` and `enabled`,
-//! `nested` (an object whose array items Edgewit stores as one object's values), and the leaf parameters `index`,
-//! `doc_values`, `store`, `ignore_above` and `norms`. `GET` shows them as they were given; `dynamic` and `enabled`
-//! decide which document fields are checked and indexed. Edgewit indexes a leaf whatever its `index`, `doc_values`
-//! or `store` say: a field OpenSearch could not search, Edgewit can.
+//! `nested` (an object whose array items Edgewit stores as one object's values), the leaf parameters `index`,
+//! `doc_values`, `store`, `ignore_above` and `norms`, and a date's `print_format`. `GET` shows them as they were
+//! given; `dynamic` and `enabled` decide which document fields are checked and indexed. Edgewit indexes a leaf
+//! whatever its `index`, `doc_values` or `store` say: a field OpenSearch could not search, Edgewit can.
 
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
 use super::{Dynamic, Mappings, parse_dynamic};
-use crate::error::IndexError;
+use crate::{
+    date_format::{self, FormatError},
+    error::IndexError,
+};
 
 /// The parameters of each field that has some, by its dotted path.
 pub type Options = BTreeMap<String, Map<String, Value>>;
@@ -33,6 +36,36 @@ pub(super) fn object_param(
         .entry(path.to_owned())
         .or_default()
         .insert(param.to_owned(), stored);
+    Ok(true)
+}
+
+/// Reads a date field's `print_format`, the format its dates are shown in, into `options`.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception` for a format Java refuses; Edgewit's `mapper_parsing_exception` for one
+/// it does not read.
+pub(super) fn print_format(
+    options: &mut Options,
+    path: &str,
+    field: &str,
+    value: &Value,
+) -> Result<bool, IndexError> {
+    let format = value
+        .as_str()
+        .map_or_else(|| value.to_string(), str::to_owned);
+    date_format::check(&format).map_err(|error| match error {
+        FormatError::Invalid(reason) => IndexError::illegal_argument(format!(
+            "Error parsing [format] on field [{field}]: Invalid print format: {reason}"
+        )),
+        FormatError::Unsupported => IndexError::mapper_parsing(format!(
+            "date format [{format}] on field [{field}] is not supported by Edgewit"
+        )),
+    })?;
+    options
+        .entry(path.to_owned())
+        .or_default()
+        .insert("print_format".to_owned(), format.into());
     Ok(true)
 }
 

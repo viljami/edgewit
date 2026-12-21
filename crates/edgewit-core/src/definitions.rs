@@ -140,6 +140,7 @@ fn apply_one(catalog: &Catalog, definition: &Definition) -> Result<Applied, Inde
         properties: mappings.properties.clone(),
         meta: mappings.meta.clone(),
         options: mappings.options.clone(),
+        detection: mappings.detection.clone(),
     };
     let mut merged = existing.mappings.clone();
     merged.merge(&update)?;
