@@ -127,7 +127,6 @@ fn a_star_is_everything_or_an_existing_field() {
 #[case::close_group("a b)")]
 #[case::open_phrase("\"a b")]
 #[case::range_without_to("n:[1 5]")]
-#[case::fuzzy("fox~2")]
 #[case::open_regex("t:/fo+")]
 fn malformed_strings_are_refused(#[case] text: &str) {
     assert!(parse(text, Operator::Or).is_err(), "{text}");
@@ -152,6 +151,32 @@ fn regular_expressions_keep_their_text_and_take_a_boost() {
                 boost: None,
             },
             term(None, "dog"),
+        ]
+    );
+}
+
+#[test]
+fn a_tilde_makes_a_term_fuzzy_before_or_after_its_boost() {
+    let parsed = parse(r"t:fox~ dog~1.5^2 cat^3~2 fo*~ ", Operator::Or).unwrap();
+    let nodes: Vec<Node> = parsed.into_iter().map(|(_, node)| node).collect();
+
+    let fuzzy = |field: Option<&str>, text: &str, similarity, boost| Node::Fuzzy {
+        field: field.map(Into::into),
+        text: text.into(),
+        similarity,
+        boost,
+    };
+    assert_eq!(
+        nodes,
+        vec![
+            fuzzy(Some("t"), "fox", None, None),
+            fuzzy(None, "dog", Some(1.5), Some(2.0)),
+            fuzzy(None, "cat", Some(2.0), Some(3.0)),
+            Node::Pattern {
+                field: None,
+                pattern: "fo*".into(),
+                boost: None,
+            },
         ]
     );
 }

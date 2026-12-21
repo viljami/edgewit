@@ -40,6 +40,7 @@ mod dynamic_mapping;
 mod dynamic_templates;
 mod encoded_names;
 mod full_text;
+mod fuzzy;
 mod generated;
 mod generated_aggs;
 mod generated_patterns;
