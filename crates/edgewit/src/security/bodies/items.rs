@@ -63,7 +63,7 @@ pub async fn bulk(
                 let id = operation
                     .id
                     .clone()
-                    .or_else(|| edgewit_core::id::generate().ok());
+                    .or_else(|| edgewit_core::id::document().ok());
                 let item =
                     json!({"_index": operation.index, "_id": id, "status": 403, "error": error});
                 json!({ operation.action.as_str(): item })

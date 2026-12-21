@@ -341,7 +341,7 @@ async fn index_document(
                 id::check(&id)?;
                 id
             }
-            None => id::generate()?,
+            None => id::document()?,
         };
         let (mut meta, mut shard) = engine.index_for(&index, &id)?;
         meta.settings.writable(&meta.name)?;

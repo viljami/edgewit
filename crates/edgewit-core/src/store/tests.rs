@@ -179,3 +179,46 @@ fn files_a_crashed_commit_left_behind_do_not_block_the_replay() {
     assert_eq!(next_seq_no, 2);
     assert_eq!(replayed.lookup("1").unwrap(), None);
 }
+
+#[test]
+fn a_new_index_compresses_its_documents_with_zstd_in_16_kib_blocks() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, _) = Store::open(&dir.path().join("tantivy"), MEMORY, &mappings()).unwrap();
+
+    let settings = store.index.settings();
+    assert!(
+        matches!(settings.docstore_compression, Compressor::Zstd(_)),
+        "{:?}",
+        settings.docstore_compression
+    );
+    assert_eq!(settings.docstore_blocksize, 16_384);
+}
+
+#[test]
+fn an_index_written_with_lz4_keeps_reading_after_zstd_segments_join_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("tantivy");
+    let (store, _) = Store::open(&path, MEMORY, &mappings()).unwrap();
+    drop(store);
+    // An index made before ADR 0082: the same schema, LZ4 settings in its meta.json.
+    let meta = path.join("meta.json");
+    let text = fs::read_to_string(&meta).unwrap();
+    let mut json: serde_json::Value = serde_json::from_str(&text).unwrap();
+    json["index_settings"]["docstore_compression"] = json!("lz4");
+    fs::write(&meta, json.to_string()).unwrap();
+    let doc = |source: &str| StoredDoc {
+        source: source.to_owned(),
+        version: 1,
+        seq_no: 0,
+    };
+
+    let (mut store, _) = Store::open(&path, MEMORY, &mappings()).unwrap();
+    store.put("old", &doc(r#"{"k":"a"}"#), &[]).unwrap();
+    store.commit(1).unwrap();
+    assert!(matches!(
+        store.index.settings().docstore_compression,
+        Compressor::Lz4
+    ));
+
+    assert_eq!(store.lookup("old").unwrap().unwrap().source, r#"{"k":"a"}"#);
+}

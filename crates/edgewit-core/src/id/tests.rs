@@ -31,3 +31,32 @@ fn ids_up_to_512_bytes_are_accepted() {
         error.reason
     );
 }
+
+#[test]
+fn document_ids_are_20_url_safe_characters_whose_bytes_sort_in_the_order_they_were_made() {
+    let ids: Vec<String> = (0..1000).map(|_| document().unwrap()).collect();
+    for id in &ids {
+        assert_eq!(id.len(), 20, "{id}");
+        assert!(
+            id.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'),
+            "{id}"
+        );
+    }
+    let bytes: Vec<Vec<u8>> = ids
+        .iter()
+        .map(|id| URL_SAFE_NO_PAD.decode(id).unwrap())
+        .collect();
+    assert!(bytes.windows(2).all(|pair| pair[0] < pair[1]));
+}
+
+#[test]
+fn document_ids_from_one_process_differ_only_in_their_time_and_counter() {
+    let decode = |id: String| URL_SAFE_NO_PAD.decode(id).unwrap();
+    let first = decode(document().unwrap());
+    let second = decode(document().unwrap());
+    assert_eq!(first.len(), 15);
+    assert_eq!(first[6..11], second[6..11]);
+    let counter = |bytes: &[u8]| u32::from_be_bytes(bytes[11..].try_into().unwrap());
+    assert!(counter(&second) > counter(&first));
+}

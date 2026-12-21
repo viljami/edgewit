@@ -264,7 +264,7 @@ pub fn execute(
         let target = targets
             .entry(operation.index.clone())
             .or_insert_with(|| resolve(engine, &operation.index));
-        let id = match operation.id.clone().map_or_else(id::generate, Ok) {
+        let id = match operation.id.clone().map_or_else(id::document, Ok) {
             Ok(id) => id,
             Err(err) => {
                 items.push(item(&operation, String::new(), 0, Err(err.into())));
