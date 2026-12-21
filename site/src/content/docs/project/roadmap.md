@@ -121,7 +121,7 @@ order of the later items.
   generated `_id` that skip the version lookup and the delete, and no per-document copies in `_bulk`. The comparison's
   data now takes 138 MiB against OpenSearch's 186 MiB and loads about 30% faster. See
   [Smaller on disk, faster `_bulk`](../../blog/smaller-on-disk-faster-bulk/).
-- **Compliance audit of documents (vNEXT):** who read which watched fields and who wrote or deleted which documents,
+- **Compliance audit of documents (3.44.0):** who read which watched fields and who wrote or deleted which documents,
   with the change as a JSON Patch, as OpenSearch's compliance audit logging records it. See
   [Compliance](../../guides/users-and-roles/#compliance-who-read-and-changed-which-documents).
 

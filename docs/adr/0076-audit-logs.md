@@ -18,7 +18,7 @@ The rest of the security plugin, in milestones, each usable alone:
 
 1. **Audit log** (this ADR).
 2. **Compliance audit**, in two parts. First, reads and writes of watched indices and fields (`COMPLIANCE_DOC_*`,
-   below, in vNEXT). Then changes to the security configuration (`COMPLIANCE_INTERNAL_CONFIG_*`),
+   below, in 3.44.0). Then changes to the security configuration (`COMPLIANCE_INTERNAL_CONFIG_*`),
    `COMPLIANCE_EXTERNAL_CONFIG`, `CLUSTER_SETTINGS_CHANGED` and `INDEX_SETTINGS_CHANGED`, `resolve_bulk_requests`, and
    the `webhook` and `external_opensearch` sinks.
 3. **Field masking**: `masked_fields`, hashed or replaced by regular expression.
