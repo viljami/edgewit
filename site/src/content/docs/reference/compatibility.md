@@ -83,7 +83,8 @@ or the OpenSearch Docker image's environment variables.
 ## Field types
 
 `keyword`, `text`, `long`, `integer`, `short`, `byte`, `double`, `float`, `boolean`, `date` (with the built-in
-formats `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `epoch_millis` and `epoch_second`), `ip`
+formats `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `epoch_millis` and `epoch_second`, and
+Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined with `||`), `ip`
 (IPv4 and IPv6), `geo_point` (every OpenSearch input form), and `object`, flattened to dotted paths. `text` fields may have sub-fields, such as a `keyword` under `request.raw`.
 
 ## Queries
