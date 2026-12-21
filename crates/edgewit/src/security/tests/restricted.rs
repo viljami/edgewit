@@ -363,3 +363,20 @@ async fn a_bulk_update_is_refused_and_other_operations_run() {
     );
     assert_eq!(answer["items"][1]["index"]["status"], 201);
 }
+
+#[tokio::test]
+async fn the_change_feed_is_refused() {
+    let (fixture, (name, value)) = people().await;
+
+    let response = fixture
+        .server
+        .get("/_edgewit/people/_changes")
+        .add_header(name, value)
+        .await;
+
+    response.assert_status(StatusCode::FORBIDDEN);
+    assert_eq!(
+        reason(&response),
+        "indices:data/read/changes is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls) on [people]"
+    );
+}
