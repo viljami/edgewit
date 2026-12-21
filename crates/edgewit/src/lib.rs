@@ -40,6 +40,7 @@ mod plugin_routes;
 pub mod plugins;
 pub mod ppl;
 pub mod preference;
+pub mod prometheus;
 mod ql;
 pub mod recovery;
 pub mod refresh;
@@ -368,6 +369,7 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
             routes!(explain::explain, explain::explain_post),
         ))
         .routes(documented(&[Method::POST], routes!(reroute::reroute)))
+        .routes(documented(&[Method::GET], routes!(prometheus::metrics)))
         .routes(documented(
             &[Method::GET],
             routes!(pending_tasks::pending_tasks),
