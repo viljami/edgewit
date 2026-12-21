@@ -1,0 +1,63 @@
+//! Numbers in strings as Java's `Long.parseLong` and `Double.parseDouble` read them: OpenSearch coerces a string in a
+//! numeric field and detects numbers (`numeric_detection`) with them. A long is an optional sign and ASCII digits; a
+//! double may also have surrounding whitespace, a fraction, an exponent, a `d` or `f` suffix, or be `NaN` or
+//! `Infinity`. Hexadecimal doubles (`0x1p3`) are not read.
+//! <https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Double.html#valueOf(java.lang.String)>
+
+use std::borrow::Cow;
+
+/// `text` as `Long.parseLong` reads it.
+#[must_use]
+pub fn parse_long(text: &str) -> Option<i64> {
+    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    text.parse().ok()
+}
+
+/// `text` as `Double.parseDouble` reads it; `NaN` and the infinities included.
+#[must_use]
+pub fn parse_double(text: &str) -> Option<f64> {
+    decimal(text)?.parse().ok()
+}
+
+/// `text` as `Float.parseFloat` reads it.
+#[must_use]
+pub fn parse_float(text: &str) -> Option<f32> {
+    decimal(text)?.parse().ok()
+}
+
+/// `text` in the form Rust's parser reads, when Java reads it as a double.
+fn decimal(text: &str) -> Option<Cow<'_, str>> {
+    let text = text.trim_matches(|ch: char| ch <= ' ');
+    let (sign, body) = match text.as_bytes().first()? {
+        b'+' | b'-' => text.split_at(1),
+        _ => ("", text),
+    };
+    match body {
+        "NaN" => return Some(Cow::Borrowed("NaN")),
+        "Infinity" => return Some(Cow::Owned(format!("{sign}inf"))),
+        _ => {}
+    }
+    let body = body.strip_suffix(['d', 'D', 'f', 'F']).unwrap_or(body);
+    let (mantissa, exponent) = match body.find(['e', 'E']) {
+        Some(at) => (&body[..at], Some(&body[at + 1..])),
+        None => (body, None),
+    };
+    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+    if whole.len() + fraction.len() == 0 || !digits(whole) || !digits(fraction) {
+        return None;
+    }
+    if let Some(exponent) = exponent {
+        let exponent = exponent.strip_prefix(['+', '-']).unwrap_or(exponent);
+        if exponent.is_empty() || !digits(exponent) {
+            return None;
+        }
+    }
+    Some(Cow::Owned(format!("{sign}{body}")))
+}
+
+#[cfg(test)]
+mod tests;

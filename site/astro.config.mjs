@@ -58,6 +58,7 @@ export default defineConfig({
 						{ label: 'Configuration', slug: 'guides/configuration' },
 						{ label: 'Authentication', slug: 'guides/authentication' },
 						{ label: 'Users and roles', slug: 'guides/users-and-roles' },
+						{ label: 'Mappings', slug: 'guides/mappings' },
 						{ label: 'Index definition files', slug: 'guides/index-definitions' },
 						{ label: 'Streaming data in', slug: 'guides/ingestion' },
 						{ label: 'Following an index', slug: 'guides/change-feed' },

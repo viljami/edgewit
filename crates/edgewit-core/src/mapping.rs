@@ -6,9 +6,15 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::error::IndexError;
+use crate::{
+    date_format::{self, FormatError},
+    error::IndexError,
+};
 
 pub use options::Options;
+pub(super) use root::parse_dynamic;
+pub use root::{Detection, Dynamic};
+pub use templates::DynamicTemplate;
 pub use text::TextField;
 
 /// OpenSearch 3.10's field types that Edgewit does not support.
@@ -52,15 +58,6 @@ const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
 /// OpenSearch's date format when a date field gives none; GET does not show it.
 pub const DEFAULT_DATE_FORMAT: &str = "strict_date_optional_time||epoch_millis";
 
-/// The built-in date formats Edgewit accepts in `format`, joined with `||` (spec §4).
-const DATE_FORMATS: [&str; 5] = [
-    "strict_date_optional_time",
-    "date_optional_time",
-    "strict_date_time",
-    "epoch_millis",
-    "epoch_second",
-];
-
 /// Fields by name. Sorted, as OpenSearch shows them.
 pub type Properties = BTreeMap<String, FieldType>;
 
@@ -79,6 +76,9 @@ pub struct Mappings {
     /// The parameters that change no type, by field path ([`options`]).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub options: Options,
+    /// How `dynamic: true` types a new string ([`Detection`]).
+    #[serde(default, skip_serializing_if = "Detection::is_default")]
+    pub detection: Detection,
 }
 
 impl Default for Mappings {
@@ -90,6 +90,7 @@ impl Default for Mappings {
             properties: Properties::new(),
             meta: None,
             options: Options::new(),
+            detection: Detection::default(),
         }
     }
 }
@@ -106,6 +107,7 @@ pub struct MappingUpdate {
     pub properties: Properties,
     pub meta: Option<Value>,
     pub options: Options,
+    pub detection: Detection,
 }
 
 impl MappingUpdate {
@@ -143,6 +145,7 @@ impl MappingUpdate {
                     update.properties = parse_properties(value, "", &mut update.options)?;
                 }
                 "_meta" if value.is_object() => update.meta = Some(value.clone()),
+                key if update.detection.set(key, value)? => {}
                 _ => unsupported.push(format!("{key} : {value}")),
             }
         }
@@ -165,37 +168,12 @@ impl MappingUpdate {
         if let Some(meta) = &self.meta {
             out.insert("_meta".to_owned(), meta.clone());
         }
+        self.detection.render(&mut out);
         out.insert(
             "properties".to_owned(),
             render_properties(&self.properties, "", &self.options),
         );
         out.into()
-    }
-}
-
-/// What happens to a document field the mappings do not name (spec §4). `true` is the default, as in OpenSearch
-/// (ADR 0038).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Dynamic {
-    /// A document with an unmapped field is rejected.
-    Strict,
-    /// Unmapped fields are kept in `_source` but not indexed.
-    False,
-    /// Unmapped fields are added to the mappings with an inferred type, then indexed (ADR 0026).
-    #[default]
-    True,
-}
-
-impl Dynamic {
-    /// The value as OpenSearch shows it: always a string.
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Strict => "strict",
-            Self::False => "false",
-            Self::True => "true",
-        }
     }
 }
 
@@ -277,6 +255,7 @@ impl Mappings {
             properties: update.properties,
             meta: update.meta,
             options: update.options,
+            detection: update.detection,
         })
     }
 
@@ -291,25 +270,13 @@ impl Mappings {
         if let Some(meta) = &self.meta {
             out["_meta"] = meta.clone();
         }
+        if let Some(root) = out.as_object_mut() {
+            self.detection.render(root);
+        }
         if !self.properties.is_empty() {
             out["properties"] = render_properties(&self.properties, "", &self.options);
         }
         out
-    }
-}
-
-/// `dynamic` as a string or a JSON boolean: `strict`, `false` or `true`.
-pub(super) fn parse_dynamic(value: &Value) -> Result<Dynamic, IndexError> {
-    let text = value
-        .as_str()
-        .map_or_else(|| value.to_string(), str::to_owned);
-    match text.as_str() {
-        "strict" => Ok(Dynamic::Strict),
-        "false" => Ok(Dynamic::False),
-        "true" => Ok(Dynamic::True),
-        _ => Err(IndexError::mapper_parsing(format!(
-            "Edgewit supports [dynamic] [strict], [false] or [true], got [{text}]"
-        ))),
     }
 }
 
@@ -420,6 +387,9 @@ fn parse_field(
                 *format = parse_date_format(name, value)?;
                 true
             }
+            ("print_format", FieldType::Date(_)) => {
+                options::print_format(options, path, name, value)?
+            }
             (_, FieldType::Text(text)) => {
                 text.set(param, value, path, options)?
                     || options::leaf_param(options, path, param, value)?
@@ -436,16 +406,20 @@ fn parse_field(
     Ok(field)
 }
 
-/// A date `format`: built-in names joined with `||`. The default is stored as `None`, so GET leaves it out.
+/// A date `format`: built-in names and Java patterns joined with `||` ([`date_format::check`]). The default is
+/// stored as `None`, so GET leaves it out.
 fn parse_date_format(field: &str, value: &Value) -> Result<Option<String>, IndexError> {
     let format = value
         .as_str()
         .map_or_else(|| value.to_string(), str::to_owned);
-    if !format.split("||").all(|part| DATE_FORMATS.contains(&part)) {
-        return Err(IndexError::mapper_parsing(format!(
+    date_format::check(&format).map_err(|error| match error {
+        FormatError::Invalid(reason) => IndexError::illegal_argument(format!(
+            "Error parsing [format] on field [{field}]: {reason}"
+        )),
+        FormatError::Unsupported => IndexError::mapper_parsing(format!(
             "date format [{format}] on field [{field}] is not supported by Edgewit"
-        )));
-    }
+        )),
+    })?;
     Ok((format != DEFAULT_DATE_FORMAT).then_some(format))
 }
 
@@ -493,6 +467,8 @@ fn render_properties(properties: &Properties, prefix: &str, options: &Options) -
 mod dynamic;
 mod merge;
 mod options;
+mod root;
+mod templates;
 #[cfg(test)]
 mod tests;
 mod text;

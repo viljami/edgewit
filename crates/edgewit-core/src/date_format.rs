@@ -1,10 +1,65 @@
 //! Dates in a field's `format` (spec §4: built-in formats joined with `||`), read as epoch milliseconds, as
-//! OpenSearch stores them. A range query's `format` may also be a pattern such as `dd/MM/yyyy` (ADR 0008).
+//! OpenSearch stores them. A format may also be a Java pattern such as `dd/MM/yyyy` (ADR 0008, ADR 0075), read as
+//! [`crate::java_time`] reads it, and may start with OpenSearch's legacy `8` prefix.
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/date/>
 
 use serde_json::Value;
 
+use crate::java_time::{Names, Pattern, PatternError};
+
 const MILLIS_PER_DAY: i64 = 86_400_000;
+
+/// The built-in date formats Edgewit reads, besides Java patterns (spec §4).
+const SUPPORTED_NAMES: [&str; 5] = [
+    "strict_date_optional_time",
+    "date_optional_time",
+    "strict_date_time",
+    "epoch_millis",
+    "epoch_second",
+];
+
+/// Why a `format` was refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FormatError {
+    /// OpenSearch refuses it, with this message.
+    Invalid(String),
+    /// OpenSearch reads it; Edgewit does not.
+    Unsupported,
+}
+
+/// Checks a `format` as OpenSearch does when a mapping names it: built-in names and Java patterns joined with `||`,
+/// optionally after the legacy `8` prefix.
+///
+/// # Errors
+///
+/// [`FormatError::Invalid`] with OpenSearch's message, or [`FormatError::Unsupported`] for a built-in name or pattern
+/// letter Edgewit does not read.
+pub fn check(format: &str) -> Result<(), FormatError> {
+    if format.is_empty() {
+        return Err(FormatError::Invalid("No date pattern provided".to_owned()));
+    }
+    let format = format.strip_prefix('8').unwrap_or(format);
+    for part in format.split("||") {
+        if part.is_empty() {
+            return Err(FormatError::Invalid(format!(
+                "Cannot have empty element in multi date format pattern: {format}"
+            )));
+        }
+        if SUPPORTED_NAMES.contains(&part) {
+            continue;
+        }
+        if names::is_built_in(part) {
+            return Err(FormatError::Unsupported);
+        }
+        Pattern::compile(part, Names::Root).map_err(|error| match error {
+            PatternError::Invalid(reason) => {
+                FormatError::Invalid(format!("Invalid format: [{part}]: {reason}"))
+            }
+            PatternError::Unsupported => FormatError::Unsupported,
+        })?;
+    }
+    Ok(())
+}
 
 /// Which end of a partial date fills its missing parts: the start (`2026-01` is January 1st, 00:00) or, for the
 /// upper bound of `lte` and `gt`, the last millisecond it covers (January 31st, 23:59:59.999).
@@ -35,6 +90,7 @@ pub fn millis(format: &str, value: &Value) -> Option<i64> {
 /// asks.
 #[must_use]
 pub fn parse(format: &str, text: &str, fill: Fill) -> Option<i64> {
+    let format = format.strip_prefix('8').unwrap_or(format);
     format
         .split("||")
         .find_map(|name| parse_as(name, text, fill))
@@ -108,7 +164,7 @@ fn strict_date_time(text: &str) -> Option<i64> {
 
 /// The smallest part a date gives, which a partial date's [`Fill::End`] completes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Unit {
+pub(crate) enum Unit {
     Year,
     Month,
     Day,
@@ -204,67 +260,10 @@ fn zone_offset(zone: &str) -> Option<i64> {
     Some(sign * i64::from(hours * 60 + minutes) * 60_000)
 }
 
-/// A Java-style pattern of `yyyy`, `MM`, `dd`, `HH`, `mm`, `ss`, `SSS`, quoted text and other literal characters.
+/// `text` read with a Java pattern ([`crate::java_time`]); a local time is UTC.
 fn pattern(pattern: &str, text: &str, fill: Fill) -> Option<i64> {
-    let (mut year, mut month, mut day) = (None, None, None);
-    let mut clock = [None::<u32>; 4];
-    let mut rest = text;
-    let mut chars = pattern.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == '\'' {
-            for literal in chars.by_ref().take_while(|&c| c != '\'') {
-                rest = rest.strip_prefix(literal)?;
-            }
-            continue;
-        }
-        if !c.is_ascii_alphabetic() {
-            rest = rest.strip_prefix(c)?;
-            continue;
-        }
-        let mut width = 1;
-        while chars.peek() == Some(&c) {
-            chars.next();
-            width += 1;
-        }
-        if rest.len() < width || !rest.is_char_boundary(width) {
-            return None;
-        }
-        let value = number(&rest[..width], width)?;
-        rest = &rest[width..];
-        match c {
-            'y' | 'u' => year = Some(value),
-            'M' => month = Some(value),
-            'd' => day = Some(value),
-            'H' => clock[0] = Some(value),
-            'm' => clock[1] = Some(value),
-            's' => clock[2] = Some(value),
-            'S' => clock[3] = Some(value),
-            _ => return None,
-        }
-    }
-    if !rest.is_empty() {
-        return None;
-    }
-    let year = year.unwrap_or(1970);
-    let (month, day) = (month.unwrap_or(1), day.unwrap_or(1));
-    if !valid_day(year, month, day)
-        || clock[0] > Some(23)
-        || clock[1] > Some(59)
-        || clock[2] > Some(59)
-    {
-        return None;
-    }
-    let unit = [Unit::Hour, Unit::Minute, Unit::Second, Unit::Milli]
-        .into_iter()
-        .zip(clock)
-        .filter_map(|(unit, value)| value.map(|_| unit))
-        .next_back()
-        .unwrap_or(Unit::Day);
-    let part = |index: usize| i64::from(clock[index].unwrap_or(0));
-    let start = days_from_civil(i64::from(year), month, day) * MILLIS_PER_DAY
-        + ((part(0) * 60 + part(1)) * 60 + part(2)) * 1000
-        + part(3);
-    Some(filled(start, unit, fill))
+    let (parsed, unit) = Pattern::compile(pattern, Names::Root).ok()?.read(text)?;
+    Some(filled(parsed.utc(), unit, fill))
 }
 
 pub(crate) fn valid_day(year: u32, month: u32, day: u32) -> bool {
@@ -327,6 +326,8 @@ fn number(text: &str, width: usize) -> Option<u32> {
 fn all_digits(text: &str, len: std::ops::RangeInclusive<usize>) -> bool {
     len.contains(&text.len()) && text.bytes().all(|b| b.is_ascii_digit())
 }
+
+mod names;
 
 #[cfg(test)]
 mod tests;

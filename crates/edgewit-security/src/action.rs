@@ -190,6 +190,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
             cluster(&["cluster:monitor/nodes/stats"])
         }
         ["_nodes", ..] => cluster(&["cluster:monitor/nodes/info"]),
+        ["_prometheus", "metrics"] => cluster(&["cluster:monitor/prometheus/metrics"]),
         ["_cat", rest @ ..] => cat(rest),
         ["_template", ..] => templates(method, "template"),
         ["_index_template", ..] => templates(method, "index_template"),

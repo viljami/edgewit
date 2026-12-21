@@ -12,16 +12,17 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   format, response fields, status codes and error types. Existing OpenSearch clients and tools work unchanged for
   that subset. CI runs each compatibility test against a real OpenSearch 3.10.1 and against the Edgewit image, on
   amd64 and arm64.
-- **Indices and documents:** explicit mappings (`ip` and `geo_point` included), `_doc`, `_create`, `_update`, `_mget`, streamed `_bulk` with
+- **Indices and documents:** explicit mappings (`ip` and `geo_point` included, and dates in Java patterns such as `yyyy/MM/dd HH:mm:ss Z`), dynamic mapping with OpenSearch's `date_detection`, `dynamic_date_formats`, `numeric_detection` and dynamic templates, `_doc`, `_create`, `_update`, `_mget`, streamed `_bulk` with
   backpressure, `_delete_by_query`, and indices with several shards, routed as OpenSearch routes them.
-- **Search:** structured and full-text queries (`match`, `match_phrase`, `multi_match`, `prefix`, `wildcard`) scored
+- **Search:** structured and full-text queries (`match`, `match_phrase`, `multi_match`, `prefix`, `wildcard`, `regexp`, `fuzzy`, and `query_string` with `/regular expressions/` and `fuzzy~` terms) scored
   with BM25 as OpenSearch scores them, sorting, `search_after`, scroll, point in time, `collapse`, `_count`,
   `_msearch`, CIDR terms on `ip` fields, and `geo_bounding_box` and `geo_distance`.
 - **Aggregations:** `terms`, `histogram`, `date_histogram`, `range`, `date_range`, `composite`, `multi_terms` and metrics including `percentiles`,
   `cardinality` and `top_hits`, with sub-aggregations.
 - **Index management:** aliases, composable and component index templates, close and open,
   `_flush` and `_forcemerge`, rollover, Index State Management, index rollups, data
-  retention, `_stats`, `_cluster/state`, and the cluster, node and `_cat` APIs.
+  retention, `_stats`, `_cluster/state`, the cluster, node and `_cat` APIs, and Prometheus metrics at
+  `/_prometheus/metrics` under the OpenSearch exporter plugin's names.
 - **Clustering:** an elected cluster manager (Raft), primaries and replicas with failover, and shard allocation as
   OpenSearch does it: disk watermarks, allocation filters, awareness zones, delayed allocation, catch-up recovery,
   `_cluster/allocation/explain` and `_cluster/reroute`.

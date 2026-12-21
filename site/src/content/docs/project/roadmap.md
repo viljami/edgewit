@@ -86,16 +86,24 @@ order of the later items.
 - **SQL cursors (3.10.0):** `fetch_size` pages large SQL answers behind a cursor, as JDBC and ODBC drivers read them.
 - **SQL and PPL functions (3.11.0):** computed SQL columns such as `upper(host)` and `bytes / 1024`, and PPL's
   `eval`, `dedup`, `top` and `rare`.
-- **A change feed (3.35.0):** `GET /_edgewit/{index}/_changes` gives another system every document change and
+- **A change feed (vNEXT):** `GET /_edgewit/{index}/_changes` gives another system every document change and
   delete since a cursor, so it can keep a copy of an index. A follower that falls too far behind is told so with a
   410 instead of missing a delete. See [Following an index](../../guides/change-feed/).
 
 ## Next
 
+- **Mappings that tune themselves, and more of `query_string`.** In five milestones, each usable on its own:
+  1. Java date patterns in a date field's `format`, such as `yyyy/MM/dd HH:mm:ss Z` (done in 3.35.0).
+  2. `date_detection`, `dynamic_date_formats` and `numeric_detection` (done in 3.36.0). Numeric detection stays off
+     by default, as in OpenSearch; one catch-all index template turns it on.
+  3. Dynamic templates: map new fields by name, path or detected type, with `strict_allow_templates` and
+     `false_allow_templates` (done in 3.37.0).
+  4. Regular expressions (`/regex/` and the `regexp` query, done in 3.38.0) and fuzzy terms (`term~2` and the
+     `fuzzy` query, done in 3.39.0) in `query_string`.
+  5. A Prometheus metrics endpoint, `GET /_prometheus/metrics` (done in 3.40.0).
 - **The change feed, continued.** Cheap polls (an indexed `_seq_no`, so a read skips unchanged documents), long
   polling (a read that waits for the next change), reads from any node of a cluster, and document- and field-level
   security applied to the feed.
-
 - **Tail latency under load.** Edgewit's throughput is ahead, but its p99 with many clients is higher than
   OpenSearch's: the slowest searches hold up the rest.
 - **`match` with `AND`.** The one search of the comparison where OpenSearch is still ahead, by about 5%.
@@ -110,7 +118,5 @@ These are designed or sketched, and wait for users who need them:
 - **More clustering.** Balancing by shard size and disk space, and stream-fed replicas (stream-fed nodes behind a search router). Tell us
   which you need.
 - **WebAssembly transforms** in the sidecar, for custom per-message code without rebuilding anything.
-- **More of OpenSearch:** dynamic templates and `numeric_detection`, regular expressions and fuzzy terms in `query_string`, incremental snapshots and other repository types, a
-  metrics endpoint, and `nested` fields as separate documents (today a `nested`
-  field is stored as an object).
+- **More of OpenSearch:** `nested` fields as separate documents (today a `nested` field is stored as an object).
 - **Tenants and API keys,** on top of the users and roles Edgewit already has, if anyone needs them.

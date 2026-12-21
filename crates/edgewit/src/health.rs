@@ -317,6 +317,25 @@ async fn answer(
     }
 }
 
+/// The cluster's health with each index's, as `GET /_cluster/health?level=indices` answers it at once.
+///
+/// # Errors
+///
+/// The indices cannot be read.
+pub(crate) async fn current(
+    engine: &Arc<Engine>,
+    node: &Node,
+    cluster: Option<&Arc<Cluster>>,
+) -> Result<Value, Response> {
+    let (health, indices) = measure(engine, cluster, None, true).await?;
+    let mut body = body(node, &health, false);
+    if let Some(Some(indices)) = indices {
+        body["indices"] = indices;
+    }
+    queue(&mut body, &crate::pending_tasks::pending(cluster));
+    Ok(body)
+}
+
 /// The health of the cluster, or of the indices `expr` names, and with `by_index` each index's own health. The second
 /// part is none while a named index is missing: the health is then red with no shards.
 async fn measure(

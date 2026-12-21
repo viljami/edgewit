@@ -230,12 +230,13 @@ impl IndexError {
         )
     }
 
+    /// OpenSearch's refusal of a new field under `dynamic` `mode` (`strict` or `strict_allow_templates`).
     #[must_use]
-    pub fn strict_dynamic_mapping(field: &str, parent: &str) -> Self {
+    pub fn strict_dynamic_mapping(mode: &str, field: &str, parent: &str) -> Self {
         Self::of_kind(
             ErrorKind::StrictDynamicMappingException,
             format!(
-                "mapping set to strict, dynamic introduction of [{field}] within [{parent}] is not allowed"
+                "mapping set to {mode}, dynamic introduction of [{field}] within [{parent}] is not allowed"
             ),
         )
     }

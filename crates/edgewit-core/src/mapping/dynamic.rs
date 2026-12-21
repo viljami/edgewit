@@ -1,133 +1,229 @@
 //! `dynamic: true` (spec §4, ADR 0026): the fields a document adds to the mappings, with the types OpenSearch's
-//! default dynamic mapping gives them.
-//! <https://docs.opensearch.org/3.10/field-types/#dynamic-mapping>
+//! dynamic mapping gives them, tuned by `date_detection`, `dynamic_date_formats` and `numeric_detection` (ADR 0077)
+//! and by dynamic templates (ADR 0078). The new fields are written as a mapping body and read back with
+//! [`MappingUpdate::parse`], so a template's mapping is checked as a mapping given by hand is.
+//! <https://docs.opensearch.org/3.10/mappings/#dynamic-mapping>
 
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
-use super::{Dynamic, FieldType, MappingUpdate, Mappings, Properties, TextField, options::Options};
-use crate::date_format;
+use super::{
+    Dynamic, FieldType, MappingUpdate, Mappings, Properties, UNSUPPORTED_OPENSEARCH_TYPES,
+    options::NESTED,
+};
+use crate::{date_format, error::IndexError, java_number};
 
-/// The format a string must have to be mapped as a `date` (OpenSearch's first `dynamic_date_formats` entry).
-const DATE_DETECTION: &str = "strict_date_optional_time";
+/// The dynamic date format a detected `date` gets no `format` for: OpenSearch shows it as a plain `date`.
+const PLAIN_DATE: &str = "strict_date_optional_time";
 
-/// The subfield OpenSearch gives a dynamically mapped string.
-const KEYWORD: &str = "keyword";
-
-/// The `ignore_above` OpenSearch gives that subfield.
-const IGNORE_ABOVE: u64 = 256;
+/// A JSON object: one field's mapping, or the fields of an object by name.
+type Object = Map<String, Value>;
 
 impl Mappings {
-    /// The fields `document` would add where `dynamic` is `true` (at the root or on an object), or `None` when it
-    /// adds none. A value of a field that exists is left to [`crate::document::check`].
-    #[must_use]
-    pub fn dynamic_fields(&self, document: &Map<String, Value>) -> Option<MappingUpdate> {
+    /// The fields `document` would add where `dynamic` is `true` or a template maps them (at the root or on an
+    /// object), or `None` when it adds none. A value of a field that exists is left to [`crate::document::check`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`MappingUpdate::parse`], for a dynamic template whose mapping is not a valid field.
+    pub fn dynamic_fields(&self, document: &Object) -> Result<Option<MappingUpdate>, IndexError> {
         if !self.may_add_fields() {
-            return None;
+            return Ok(None);
         }
-        let mut added = Properties::new();
-        object(self, &self.properties, "", &mut added, document);
-        let mut options = Options::new();
-        keyword_limits(&added, "", &mut options);
-        (!added.is_empty()).then_some(MappingUpdate {
-            properties: added,
-            options,
-            ..MappingUpdate::default()
-        })
+        let mut added = Object::new();
+        let mut walk = Walk {
+            mappings: self,
+            error: None,
+        };
+        walk.object(&self.properties, "", self.dynamic, &mut added, document);
+        if let Some(error) = walk.error {
+            return Err(error);
+        }
+        if added.is_empty() {
+            return Ok(None);
+        }
+        MappingUpdate::parse(&json!({ "properties": added })).map(Some)
     }
 }
 
-/// Adds to `added` the new fields of `object` at `path`, whose mapped fields are `existing`.
-fn object(
-    mappings: &Mappings,
-    existing: &Properties,
-    path: &str,
-    added: &mut Properties,
-    object: &Map<String, Value>,
-) {
-    for (key, value) in object {
-        field(mappings, existing, path, added, key, value);
+/// A walk of one document against the mappings.
+struct Walk<'a> {
+    mappings: &'a Mappings,
+    /// A dynamic template's type that does not exist, refused with OpenSearch's message.
+    error: Option<IndexError>,
+}
+
+impl Walk<'_> {
+    /// Adds to `added` the new fields of `object` at `path`, whose mapped fields are `existing` and whose new fields
+    /// `dynamic` rules.
+    fn object(
+        &mut self,
+        existing: &Properties,
+        path: &str,
+        dynamic: Dynamic,
+        added: &mut Object,
+        object: &Object,
+    ) {
+        for (key, value) in object {
+            self.field(existing, path, dynamic, added, key, value);
+        }
+    }
+
+    /// One `key` of the object at `path`; a dotted key is a path of objects, as OpenSearch reads `{"a.b": 1}`.
+    fn field(
+        &mut self,
+        existing: &Properties,
+        path: &str,
+        dynamic: Dynamic,
+        added: &mut Object,
+        key: &str,
+        value: &Value,
+    ) {
+        if let Some((head, rest)) = key.split_once('.') {
+            let wrapped = Value::Object(Object::from_iter([(rest.to_owned(), value.clone())]));
+            return self.field(existing, path, dynamic, added, head, &wrapped);
+        }
+        let full = join(path, key);
+        match existing.get(key) {
+            Some(FieldType::Object(inner)) if self.mappings.enabled(&full) => {
+                let mut inner_added = match added.remove(key) {
+                    Some(Value::Object(mut entry)) => match entry.remove("properties") {
+                        Some(Value::Object(fields)) => fields,
+                        _ => Object::new(),
+                    },
+                    _ => Object::new(),
+                };
+                let inner_dynamic = self.mappings.dynamic_at(&full);
+                for item in objects(value) {
+                    self.object(inner, &full, inner_dynamic, &mut inner_added, item);
+                }
+                if !inner_added.is_empty() {
+                    added.insert(key.to_owned(), json!({ "properties": inner_added }));
+                }
+            }
+            Some(_) => {}
+            None => self.new_field(dynamic, &full, key, added, value),
+        }
+    }
+
+    /// A field `name` at `full` that the mappings do not have. The first non-null value decides its type, as in
+    /// OpenSearch; the objects of later values add their fields to it.
+    fn new_field(
+        &mut self,
+        dynamic: Dynamic,
+        full: &str,
+        name: &str,
+        added: &mut Object,
+        value: &Value,
+    ) {
+        match value {
+            Value::Null => {}
+            Value::Array(items) => {
+                for item in items {
+                    self.new_field(dynamic, full, name, added, item);
+                }
+            }
+            _ => {
+                if !added.contains_key(name) {
+                    let Some(entry) = self.create(dynamic, full, name, value) else {
+                        return;
+                    };
+                    added.insert(name.to_owned(), entry.into());
+                }
+                let (Value::Object(map), Some(Value::Object(entry))) = (value, added.get_mut(name))
+                else {
+                    return;
+                };
+                if !takes_fields(entry) {
+                    return;
+                }
+                let inner_dynamic = entry
+                    .get("dynamic")
+                    .map(|given| {
+                        given
+                            .as_str()
+                            .map_or_else(|| given.to_string(), str::to_owned)
+                    })
+                    .and_then(|given| Dynamic::named(&given))
+                    .unwrap_or(dynamic);
+                if let Value::Object(fields) = entry
+                    .entry("properties")
+                    .or_insert_with(|| Value::Object(Object::new()))
+                {
+                    self.object(&Properties::new(), full, inner_dynamic, fields, map);
+                }
+            }
+        }
+    }
+
+    /// The mapping of a new field: the first dynamic template that matches it, else, under `dynamic: true`, the
+    /// type OpenSearch infers; `None` when neither maps it.
+    fn create(
+        &mut self,
+        dynamic: Dynamic,
+        full: &str,
+        name: &str,
+        value: &Value,
+    ) -> Option<Object> {
+        let detection = &self.mappings.detection;
+        let (kind, inferred) = infer(detection, value);
+        let template = dynamic
+            .maps_fields()
+            .then(|| detection.template_for(full, name, kind))
+            .flatten();
+        let Some(template) = template else {
+            return (dynamic == Dynamic::True).then_some(inferred);
+        };
+        let mut mapping = template.mapping_for(name, dynamic_type(kind));
+        // A date template without a `format` keeps the one detection found, as in OpenSearch.
+        if kind == "date"
+            && mapping.get("type") == Some(&json!("date"))
+            && !mapping.contains_key("format")
+        {
+            for key in ["format", "print_format"] {
+                if let Some(given) = inferred.get(key) {
+                    mapping.insert(key.to_owned(), given.clone());
+                }
+            }
+        }
+        if let Some(kind) = mapping.get("type").and_then(Value::as_str)
+            && !known_type(kind)
+        {
+            self.error.get_or_insert_with(|| {
+                IndexError::mapper_parsing(format!(
+                    "failed to find type parsed [{kind}] for [{name}]"
+                ))
+            });
+        }
+        Some(mapping)
     }
 }
 
-/// One `key` of the object at `path`; a dotted key is a path of objects, as OpenSearch reads `{"a.b": 1}`.
-fn field(
-    mappings: &Mappings,
-    existing: &Properties,
-    path: &str,
-    added: &mut Properties,
-    key: &str,
-    value: &Value,
-) {
-    if let Some((head, rest)) = key.split_once('.') {
-        let mut wrapped = Map::new();
-        wrapped.insert(rest.to_owned(), value.clone());
-        return field(
-            mappings,
-            existing,
-            path,
-            added,
-            head,
-            &Value::Object(wrapped),
-        );
-    }
-    let full = if path.is_empty() {
+/// Whether `kind` is a type OpenSearch has: one Edgewit maps, or one it refuses with its own message.
+fn known_type(kind: &str) -> bool {
+    kind == NESTED
+        || FieldType::named(kind).is_some()
+        || UNSUPPORTED_OPENSEARCH_TYPES.contains(&kind)
+}
+
+/// Whether a new field's mapping is an object that maps the fields of its values.
+fn takes_fields(entry: &Object) -> bool {
+    matches!(
+        entry.get("type").and_then(Value::as_str),
+        None | Some("object" | "nested")
+    ) && entry.get("enabled") != Some(&Value::Bool(false))
+}
+
+/// `path` and `key` joined with a dot.
+fn join(path: &str, key: &str) -> String {
+    if path.is_empty() {
         key.to_owned()
     } else {
         format!("{path}.{key}")
-    };
-    match existing.get(key) {
-        Some(FieldType::Object(inner)) if mappings.enabled(&full) => {
-            let mut inner_added = match added.remove(key) {
-                Some(FieldType::Object(fields)) => fields,
-                _ => Properties::new(),
-            };
-            for item in objects(value) {
-                object(mappings, inner, &full, &mut inner_added, item);
-            }
-            if !inner_added.is_empty() {
-                added.insert(key.to_owned(), FieldType::Object(inner_added));
-            }
-        }
-        Some(_) => {}
-        None if mappings.dynamic_at(path) != Dynamic::True => {}
-        None => {
-            let current = added.remove(key);
-            if let Some(inferred) = infer(current, value) {
-                added.insert(key.to_owned(), inferred);
-            }
-        }
     }
-}
-
-/// Gives the `keyword` subfield of every string field in `added`, the new fields under `prefix`, OpenSearch's
-/// `ignore_above: 256`.
-fn keyword_limits(added: &Properties, prefix: &str, options: &mut Options) {
-    for (name, field) in added {
-        let path = format!("{prefix}{name}");
-        match field {
-            FieldType::Object(inner) => keyword_limits(inner, &format!("{path}."), options),
-            FieldType::Text(text) if text.fields.contains_key(KEYWORD) => {
-                options
-                    .entry(format!("{path}.{KEYWORD}"))
-                    .or_default()
-                    .insert("ignore_above".to_owned(), IGNORE_ABOVE.into());
-            }
-            _ => {}
-        }
-    }
-}
-
-/// Adds the fields of `map`, an object that is new to the mappings and so takes every field, to `fields`.
-fn new_object(fields: &mut Properties, map: &Map<String, Value>) {
-    let open = Mappings {
-        dynamic: Dynamic::True,
-        ..Mappings::default()
-    };
-    object(&open, &Properties::new(), "", fields, map);
 }
 
 /// The objects a value holds: itself, or the objects of an array.
-fn objects(value: &Value) -> Vec<&Map<String, Value>> {
+fn objects(value: &Value) -> Vec<&Object> {
     match value {
         Value::Object(map) => vec![map],
         Value::Array(items) => items.iter().flat_map(objects).collect(),
@@ -135,40 +231,65 @@ fn objects(value: &Value) -> Vec<&Map<String, Value>> {
     }
 }
 
-/// The type of a new field holding `value`, given what earlier values of the same document made of it: the first
-/// non-null value decides, as in OpenSearch.
-fn infer(current: Option<FieldType>, value: &Value) -> Option<FieldType> {
-    match (current, value) {
-        (current, Value::Null) => current,
-        (current, Value::Array(items)) => items.iter().fold(current, infer),
-        (Some(FieldType::Object(mut fields)), Value::Object(map)) => {
-            new_object(&mut fields, map);
-            Some(FieldType::Object(fields))
-        }
-        (Some(current), _) => Some(current),
-        (None, Value::Object(map)) => {
-            let mut fields = Properties::new();
-            new_object(&mut fields, map);
-            Some(FieldType::Object(fields))
-        }
-        (None, Value::Bool(_)) => Some(FieldType::Boolean),
-        (None, Value::Number(number)) if number.is_f64() => Some(FieldType::Float),
-        (None, Value::Number(_)) => Some(FieldType::Long),
-        (None, Value::String(text)) => Some(string(text)),
+/// The type `match_mapping_type` names (`object`, `string`, `long`, `double`, `boolean` or `date`) and the mapping
+/// OpenSearch gives a new field holding `value`, which is neither null nor an array.
+fn infer(detection: &super::Detection, value: &Value) -> (&'static str, Object) {
+    let typed = |kind: &str| Object::from_iter([("type".to_owned(), Value::from(kind))]);
+    match value {
+        Value::Object(_) => ("object", typed("object")),
+        Value::Bool(_) => ("boolean", typed("boolean")),
+        Value::Number(number) if number.is_f64() => ("double", typed("float")),
+        Value::Number(_) => ("long", typed("long")),
+        Value::String(text) => string(detection, text),
+        _ => ("object", Object::new()),
     }
 }
 
-/// A string is a `date` when it looks like one, else `text` with a `keyword` subfield.
-fn string(text: &str) -> FieldType {
-    if text.contains('-') && date_format::parses(DATE_DETECTION, &Value::String(text.to_owned())) {
-        return FieldType::Date(None);
+/// A string's type, as OpenSearch decides it: with `numeric_detection`, a `long` or `float` when Java reads it as
+/// one; else, unless it is a number, a `date` in the first of `dynamic_date_formats` that reads it (with that format
+/// and, as `print_format`, its first part); else `text` with a `keyword` subfield.
+fn string(detection: &super::Detection, text: &str) -> (&'static str, Object) {
+    let long = java_number::parse_long(text).is_some();
+    let double = java_number::parse_double(text).is_some();
+    let typed = |kind: &str| Object::from_iter([("type".to_owned(), Value::from(kind))]);
+    if detection.numbers() && long {
+        return ("long", typed("long"));
     }
-    let mut fields = Properties::new();
-    fields.insert(KEYWORD.to_owned(), FieldType::Keyword);
-    FieldType::Text(TextField {
-        fields,
-        ..TextField::default()
-    })
+    if detection.numbers() && double {
+        return ("double", typed("float"));
+    }
+    if !long && !double && detection.dates() {
+        let value = Value::String(text.to_owned());
+        if let Some(format) = detection
+            .date_formats()
+            .into_iter()
+            .find(|format| date_format::parses(format, &value))
+        {
+            let mut mapping = typed("date");
+            if format != PLAIN_DATE {
+                let first = format.split("||").next().unwrap_or_default();
+                mapping.insert("format".to_owned(), format.into());
+                mapping.insert("print_format".to_owned(), first.into());
+            }
+            return ("date", mapping);
+        }
+    }
+    let Value::Object(mapping) = json!({
+        "type": "text",
+        "fields": { "keyword": { "type": "keyword", "ignore_above": 256 } }
+    }) else {
+        return ("string", Object::new());
+    };
+    ("string", mapping)
+}
+
+/// What `{dynamic_type}` stands for: the type OpenSearch maps a detected type to.
+fn dynamic_type(kind: &str) -> &str {
+    match kind {
+        "string" => "text",
+        "double" => "float",
+        other => other,
+    }
 }
 
 #[cfg(test)]

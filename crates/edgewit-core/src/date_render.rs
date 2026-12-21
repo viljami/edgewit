@@ -4,9 +4,7 @@
 
 use std::fmt::Write;
 
-use crate::date_format::civil_from_days;
-
-const MILLIS_PER_DAY: i64 = 86_400_000;
+use crate::java_time::{Names, Pattern};
 
 /// `millis` in the first format of `format`.
 #[must_use]
@@ -19,8 +17,8 @@ pub fn render(format: &str, millis: i64) -> String {
         | "date_optional_time"
         | "strict_date_optional_time_nanos"
         | "strict_date_time"
-        | "date_time" => pattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", millis),
-        pattern_text => pattern(pattern_text, millis),
+        | "date_time" => pattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", millis, 0),
+        pattern_text => pattern(pattern_text, millis, 0),
     }
 }
 
@@ -36,7 +34,7 @@ pub fn render_at(format: &str, millis: i64, offset: i64) -> String {
         | "strict_date_optional_time_nanos"
         | "strict_date_time"
         | "date_time" => {
-            let mut text = pattern("yyyy-MM-dd'T'HH:mm:ss.SSS", millis + offset);
+            let mut text = pattern("yyyy-MM-dd'T'HH:mm:ss.SSS", millis + offset, 0);
             if offset == 0 {
                 text.push('Z');
             } else {
@@ -46,50 +44,18 @@ pub fn render_at(format: &str, millis: i64, offset: i64) -> String {
             }
             text
         }
-        pattern_text => pattern(pattern_text, millis + offset),
+        pattern_text => pattern(pattern_text, millis, offset),
     }
 }
 
-/// A Java-style pattern of `yyyy`, `MM`, `dd`, `HH`, `mm`, `ss`, `SSS`, quoted text and other literal characters.
-fn pattern(pattern: &str, millis: i64) -> String {
-    let (year, month, day) = civil_from_days(millis.div_euclid(MILLIS_PER_DAY));
-    let of_day = millis.rem_euclid(MILLIS_PER_DAY);
-    let fields = |c: char| -> Option<i64> {
-        Some(match c {
-            'y' | 'u' => year,
-            'M' => i64::from(month),
-            'd' => i64::from(day),
-            'H' => of_day / 3_600_000,
-            'm' => of_day / 60_000 % 60,
-            's' => of_day / 1000 % 60,
-            'S' => of_day % 1000,
-            _ => return None,
-        })
-    };
-    let mut out = String::new();
-    let mut chars = pattern.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == '\'' {
-            out.extend(chars.by_ref().take_while(|&c| c != '\''));
-            continue;
-        }
-        let Some(value) = fields(c).filter(|_| c.is_ascii_alphabetic()) else {
-            out.push(c);
-            continue;
-        };
-        let mut width = 1;
-        while chars.peek() == Some(&c) {
-            chars.next();
-            width += 1;
-        }
-        let value = if (c == 'y' || c == 'u') && width == 2 {
-            value.rem_euclid(100)
-        } else {
-            value
-        };
-        let _ = write!(out, "{value:0width$}");
-    }
-    out
+/// `millis` as local time `offset` milliseconds from UTC in a Java pattern ([`crate::java_time`]); in the ISO
+/// format when the pattern is not one Edgewit reads.
+fn pattern(pattern: &str, millis: i64, offset: i64) -> String {
+    let iso = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
+    Pattern::compile(pattern, Names::Root)
+        .or_else(|_| Pattern::compile(iso, Names::Root))
+        .map(|pattern| pattern.format(millis, offset))
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
