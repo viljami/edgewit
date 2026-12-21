@@ -1,6 +1,6 @@
 ---
 title: Running a cluster
-description: Run several Edgewit nodes as one OpenSearch-style cluster, with replicas, failover, searches on every copy, rebalancing onto new nodes, voting exclusions and mutual TLS between nodes.
+description: Run several Edgewit nodes as one OpenSearch-style cluster, with replicas, failover, quick restarts, disk-aware allocation, filters and zones, snapshots to object storage, voting exclusions and mutual TLS between nodes.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -135,6 +135,51 @@ curl -s 'localhost:9200/_cluster/health?wait_for_no_relocating_shards=true&timeo
 
 answers once the moves are done. A moved copy is copied whole from its primary, and writes keep going while it moves.
 
+## Restarting a node
+
+When a data node leaves, its replicas wait for it for `index.unassigned.node_left.delayed_timeout` (1 minute by
+default, as in OpenSearch), and `_cluster/health` counts them in `delayed_unassigned_shards`. A node that is back in
+time keeps its copies, and each replica gets only the writes it missed (a whole copy only when its primary no longer
+keeps them). Raise the timeout
+before a longer maintenance:
+
+```sh
+curl -s -XPUT 'localhost:9200/_all/_settings' -H 'content-type: application/json' \
+  -d '{"index.unassigned.node_left.delayed_timeout": "10m"}'
+```
+
+`GET /_recovery?active_only=true` shows the copies that are still recovering, and how.
+
+## Disk space
+
+Every 30 seconds (`cluster.info.update.interval`) the cluster manager measures each data node's disk, and allocation
+follows OpenSearch's watermarks, set through `_cluster/settings`:
+
+- past `cluster.routing.allocation.disk.watermark.low` (85%), a node gets no new replica and no moved copy;
+- past `watermark.high` (90%), not even a new primary, and its copies move to nodes below the low watermark;
+- past `watermark.flood_stage` (95%), every index with a copy on it gets `index.blocks.read_only_allow_delete`, which
+  is lifted once the node is below the high watermark again.
+
+The watermarks take shares (`85%`) or free bytes (`50gb`). With one data node they do not apply.
+
+## Steering copies
+
+Allocation filters and awareness work as in OpenSearch. To empty a node before taking it out, exclude it and wait
+for its copies to move:
+
+```sh
+curl -s -XPUT localhost:9200/_cluster/settings -H 'content-type: application/json' \
+  -d '{"persistent": {"cluster.routing.allocation.exclude._name": "edgewit-3"}}'
+```
+
+Filters match `_name`, `_id`, `_host`, `_ip` or any `node.attr.*` attribute, for the whole cluster or one index
+(`index.routing.allocation.require.*`, `include.*`, `exclude.*`). With `node.attr.zone` on each node and
+`cluster.routing.allocation.awareness.attributes: zone`, a shard's copies are spread over the zones, and
+`awareness.force.zone.values` keeps a lost zone's replicas unassigned instead of crowding the zones that are left.
+
+`GET /_cluster/allocation/explain` says why a copy is unassigned or stays where it is, and `POST /_cluster/reroute`
+moves, cancels or allocates copies by hand, with `dry_run` to check first.
+
 ## What runs where
 
 Every node answers every request. Index and mapping changes run on the cluster manager, and the answer comes once
@@ -209,8 +254,8 @@ reported in the log. Moved documents start again at `_version` 1.
 
 ## Backups: snapshots
 
-Snapshots go to an `fs` repository, a directory every node sees at the same path (an NFS or other shared mount),
-listed in `path.repo` on every node:
+Snapshots go to an `s3`, `azure` or `gcs` repository, or to an `fs` repository: a directory every node sees at the
+same path (an NFS or other shared mount), listed in `path.repo` on every node:
 
 ```yaml
     environment:
@@ -229,14 +274,40 @@ curl -X POST 'localhost:9200/_snapshot/nightly/2026-12-17/_restore?wait_for_comp
 
 A `location` must lie inside one of the `path.repo` directories, after following symbolic links, so a link inside
 `path.repo` cannot lead a repository out of it. Each data node writes its own primaries, so a snapshot is as fast as
-the slowest node. A snapshot is a full copy
-each time; delete old ones with `DELETE /_snapshot/nightly/<name>`. A restore refuses to replace an existing index:
-delete it first or restore under another name.
+the slowest node. Snapshots are incremental: each one writes only the data the repository does not hold yet, and
+deleting one removes only what no other snapshot needs. A restore refuses to replace an existing index: delete it
+first or restore under another name.
+
+An `s3` repository works with Amazon S3 or any store that speaks its API, such as MinIO. Its credentials come from
+`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` on every node, never from the repository's settings, so no secret
+enters the cluster state (`azure` reads `AZURE_STORAGE_ACCOUNT` and `AZURE_STORAGE_KEY`, `gcs` the key file
+`GOOGLE_APPLICATION_CREDENTIALS` names):
+
+```sh
+curl -X PUT localhost:9200/_snapshot/offsite -H 'content-type: application/json' \
+  -d '{"type": "s3", "settings": {"bucket": "edgewit-backups", "region": "eu-north-1"}}'
+```
+
+A snapshot management policy takes and prunes snapshots on a schedule, as OpenSearch's does:
+
+```sh
+curl -X POST localhost:9200/_plugins/_sm/policies/nightly -H 'content-type: application/json' -d '{
+  "creation": {"schedule": {"cron": {"expression": "0 3 * * *", "timezone": "UTC"}}},
+  "deletion": {"condition": {"max_age": "30d", "min_count": 7}},
+  "snapshot_config": {"repository": "offsite"}
+}'
+```
+
+ISM policies can take a snapshot too, with the `snapshot` action, for example before an index is deleted.
 
 ## What it does not do yet
 
-- Copies are balanced by count, not by size, disk space or awareness attributes; the `cluster.routing.*` settings
-  are kept but not applied.
+- Copies are balanced by count, not by shard size; disk watermarks, filters and awareness only decide where a copy
+  may go. `total_shards_per_node` and the other `cluster.routing.*` settings are kept but not applied.
+- Scroll, point in time, `_validate/query` and `_explain` are refused in a cluster, and so are searches whose
+  `collapse`, `top_hits` or `filters` need shards on more than one node.
+- Nothing works across clusters yet. Cross-cluster search and replication are on the
+  [roadmap](../../project/roadmap/).
 - Templates, ISM policies and rollup jobs of a single node that joins a cluster are not moved with its indices;
   create them again through the API.
 - Index definition files are refused in a cluster; create indices through the API.
