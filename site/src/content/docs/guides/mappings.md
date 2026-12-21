@@ -73,3 +73,46 @@ PUT /events
 
 `"05/26/2025"` then maps as a `date` with `"format": "MM/dd/yyyy"`, and `"2025-05-26"` stays text, because it
 matches neither format. `"date_detection": false` turns date detection off.
+
+## Dynamic templates
+
+Dynamic templates choose the mapping of a new field by its name, its path or the type detection gave it. They are
+checked in order, and the first that matches wins:
+
+```json
+PUT /sensors
+{
+  "mappings": {
+    "dynamic_templates": [
+      { "ids":     { "match": "*_id", "mapping": { "type": "keyword" } } },
+      { "tags":    { "path_match": "tags.*", "mapping": { "type": "keyword" } } },
+      { "counts":  { "match_mapping_type": "long", "mapping": { "type": "integer" } } },
+      { "strings": { "match_mapping_type": "string", "mapping": { "type": "keyword", "ignore_above": 1024 } } }
+    ]
+  }
+}
+```
+
+`{"device_id": 7, "tags": {"room": "attic"}, "count": 3, "note": "ok"}` then maps `device_id`, `tags.room` and
+`note` as `keyword` and `count` as `integer`.
+
+- `match` and `unmatch` test the field's name, `path_match` and `path_unmatch` its full path (`tags.room`), with `*`
+  wildcards. With `"match_pattern": "regex"` they are regular expressions that must match the whole name.
+- `match_mapping_type` is the detected type: `string`, `long`, `double`, `boolean`, `date`, `object`, or `*` for any.
+  With numeric detection on, `"12"` is a `long`; a string that reads as a date is a `date`.
+- In the `mapping`, `{name}` is the field's name and `{dynamic_type}` the type it would have had. A mapping
+  without `type` gets that type. A date template without `format` keeps the format detection found.
+- An object matches too: `{"match": "raw", "mapping": {"type": "object", "enabled": false}}` keeps `raw` in
+  `_source` without mapping anything in it.
+
+`PUT /{index}/_mapping` with `dynamic_templates` replaces the whole list. Index and component templates merge them
+by name, as OpenSearch does, so a catch-all template can carry shared rules and a more specific one add its own.
+
+### Only what a template maps
+
+Two values of `dynamic` map a new field only when a template matches it:
+
+- `"dynamic": "strict_allow_templates"` refuses a document with any other new field, as `strict` does.
+- `"dynamic": "false_allow_templates"` keeps any other new field in `_source` without mapping it, as `false` does.
+
+Use them to accept only the fields you planned for, with the types you chose, without listing every field.
