@@ -432,8 +432,6 @@ impl Store {
     }
 }
 
-/// The `_fields` value: one key per dotted path (expanded by tantivy), an array when a path has several values;
-/// `None` without such values. `text` values go to [`text::json_objects`].
 /// New indices' settings: the document store compressed with zstd in 16 KiB blocks, which keeps `_source` about a
 /// third smaller than LZ4 and reads as fast (ADR 0082). An index made before keeps its own settings in its
 /// `meta.json`, and every segment records its own compressor, so old and new segments read side by side.
@@ -447,6 +445,8 @@ fn settings() -> IndexSettings {
     }
 }
 
+/// The `_fields` value: one key per dotted path (expanded by tantivy), an array when a path has several values;
+/// `None` without such values. `text` values go to [`text::json_objects`].
 fn json_object(values: &[(String, Indexed)]) -> Option<OwnedValue> {
     let mut by_path: BTreeMap<&str, Vec<OwnedValue>> = BTreeMap::new();
     for (path, value) in values {
