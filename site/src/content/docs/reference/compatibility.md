@@ -23,8 +23,13 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`; the JVM, thread pool and transport metrics are left out |
 | `GET /_prometheus/metrics` | The Prometheus exporter plugin's metrics, under its names and labels: cluster and index health, node and index statistics, process, OS and file system |
 | `GET /_cluster/health/{index}`, `level=indices` | Health of some indices, and per index |
+| `GET /_cluster/pending_tasks` | The cluster manager's task queue |
+| `GET`, `POST /_cluster/allocation/explain` | Why a shard copy is unassigned or stays where it is, with the deciders that say no (`same_shard`, `filter`, `disk_threshold`, `awareness`, ...) |
+| `POST /_cluster/reroute` | `move`, `cancel`, `allocate_replica`, `allocate_stale_primary` and `allocate_empty_primary`, with `dry_run` and `explain` |
+| `GET /_recovery`, `GET /{index}/_recovery` | How each shard copy recovered: from its own files, copied whole, or caught up with the operations it missed |
+| `GET /_resolve/index/{name}` | The indices and aliases a list of names and patterns resolves to |
 | `GET /_cluster/state[/{metric}[/{index}]]` | Cluster state: nodes, metadata, templates, routing table, blocks |
-| `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/recovery` | `_cat` APIs, as text or `?format=json`, with `v` and `h` |
+| `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/recovery`, `/_cat/templates`, `/_cat/plugins` | `_cat` APIs, as text or `?format=json`, with `v` and `h` |
 | `GET /_tasks`, `GET /_tasks/{task_id}`, `POST /_tasks[/{task_id}]/_cancel` | Follow and cancel `_reindex`, `_delete_by_query` and `_update_by_query`, which `wait_for_completion=false` runs in the background; results are kept in memory, not in a `.tasks` index |
 | `PUT`, `GET`, `HEAD`, `DELETE /{index}` | Create, get, check and delete indices |
 | `POST /{index}/_close`, `POST /{index}/_open` | Close and open indices |
@@ -51,9 +56,11 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `POST /{index}/_delete_by_query` | Delete by query |
 | `POST /{index}/_update_by_query` | Update by query, without a script: each match is indexed again with its current source |
 | `POST /_reindex` | Reindex within the cluster, without a script: `source` with `query` and `size`, `dest` with `op_type`, `max_docs`, `conflicts` |
-| `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}`, `GET /_snapshot` | Snapshot repositories of type `fs`, under `path.repo` |
-| `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}/{snapshot}` | Take, list and delete snapshots |
-| `POST /_snapshot/{repository}/{snapshot}/_restore` | Restore, with `indices`, `rename_pattern`, `rename_replacement`, `include_aliases`, `index_settings` and `ignore_index_settings` |
+| `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}`, `GET /_snapshot` | Snapshot repositories of type `fs` (under `path.repo`), `s3` (Amazon S3 or a store that speaks its API, such as MinIO), `azure` and `gcs`; credentials come from environment variables, never from repository settings |
+| `POST /_snapshot/{repository}/_verify`, `POST /_snapshot/{repository}/_cleanup` | Check that every node can use the repository; remove data no snapshot needs |
+| `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}/{snapshot}` | Take (incremental, in the background with `wait_for_completion=false`, with `metadata` and the global state), list and delete snapshots |
+| `GET /_snapshot[/{repository}[/{snapshot}]]/_status`, `PUT /_snapshot/{repository}/{snapshot}/_clone/{target}` | Snapshot status per shard; clone some of a snapshot's indices |
+| `POST /_snapshot/{repository}/{snapshot}/_restore` | Restore, with `indices`, `rename_pattern`, `rename_replacement`, `include_aliases`, `include_global_state`, `index_settings` and `ignore_index_settings` |
 | `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions |
 | `GET`, `POST [/{index}]/_search` | Search, with `q` (a `query_string` that replaces the body's query, with `df` and `default_operator`), `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...) and `search_type=dfs_query_then_fetch` |
 | `GET`, `POST [/{index}]/_count` | Count, with `q` |
@@ -63,7 +70,9 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
 | `PUT`, `GET`, `DELETE /_ingest/pipeline/{id}`, `GET /_ingest/pipeline`, `GET`, `POST /_ingest/pipeline[/{id}]/_simulate`, `GET /_ingest/processor/grok` | Ingest pipelines, with `?pipeline=` on writes and `_bulk`, `dest.pipeline` in `_reindex`, `index.default_pipeline` and `index.final_pipeline`. See [Ingest pipelines](../../guides/ingestion/#ingest-pipelines) |
 | `/_plugins/_rollup/jobs/…` | Index rollups |
-| `/_plugins/_ism/…` | Index State Management: `rollover` and `delete` actions |
+| `/_plugins/_ism/…` | Index State Management: `rollover`, `delete` and `snapshot` actions |
+| `/_plugins/_sm/policies/…` | Snapshot management policies: snapshots on a cron schedule or interval, deleted by `max_age`, `max_count` and `min_count` |
+| `/_plugins/<name>/…` | Forwarded to a [sidecar plugin](../../guides/plugins/) configured under that name |
 | `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `api/account`, `api/permissionsinfo`, and users, roles, role mappings and action groups with `GET`, `PUT`, `PATCH` and `DELETE`. See [Users and roles](../../guides/users-and-roles/) |
 
 Index paths take comma lists, `*` wildcards and `_all`, as in OpenSearch. The full, generated list with parameters
@@ -75,7 +84,9 @@ An index has `number_of_shards` from 1 to 1024. Documents go to the shard OpenSe
 of the `_id`), so `_cat/shards` and `preference=_shards:…` match OpenSearch. On one node, replicas are stored and
 reported unassigned, so an index with replicas is `yellow`, as on a one-node OpenSearch. In a cluster, primaries and
 replicas are spread over the data nodes, an in-sync replica takes over from a lost primary, and every node answers the
-whole API; see [Running a cluster](../../guides/clustering/). A node that starts with a single node's data brings it
+whole API; see [Running a cluster](../../guides/clustering/). A node that leaves keeps its replicas for
+`index.unassigned.node_left.delayed_timeout`, and a replica that falls behind gets only the operations it missed.
+Allocation follows OpenSearch's disk watermarks, allocation filters and awareness attributes. A node that starts with a single node's data brings it
 into the cluster it joins. `cluster.name`,
 `node.name`, `node.roles`, `node.attr.*`, `discovery.*`, `cluster.initial_cluster_manager_nodes`, `transport.*` and
 `path.repo` are read under OpenSearch's names, from the config file
@@ -142,12 +153,12 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Highlighting | the `unified` highlighter cuts fragments at sentences | marks the same whole words in `_source` values, cuts fragments at word boundaries; a value shorter than `fragment_size` is one fragment, as in OpenSearch |
 | `script_fields` | Painless | only an empty `script_fields` is accepted |
 | Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned, written synchronously and searched like primaries (round robin, no adaptive replica selection); `_primary_term` in write answers is 1 |
-| Shard balance | rebalanced when nodes join, by count, size, disk and awareness | rebalanced when nodes join, by copy count only, one move at a time |
+| Shard balance | rebalanced by count, shard size, disk and awareness | rebalanced by copy count, one move at a time; disk watermarks, allocation filters and awareness decide where copies may go, but shard sizes are not weighed; no `total_shards_per_node` |
 | Transport | OpenSearch's binary protocol on 9300 | HTTP on 9300, mutual TLS with `transport.tls.*`; nodes talk only to Edgewit nodes |
 | Reindex destination | created with dynamic mappings | created with its template and the first source index's mappings |
-| Snapshots | incremental segment copies; restored documents keep their versions | a full copy of the documents each time, restored through indexing, so `_version` starts again at 1; no global state; `fs` repositories only |
+| Snapshots | incremental copies of Lucene segment files; restored documents keep their versions | incremental copies of the documents in chunks shared between snapshots, restored through indexing, so `_version` starts again at 1; OpenSearch's snapshots cannot be restored into Edgewit, nor Edgewit's into OpenSearch; ISM policies and rollup jobs are not part of the global state; repository credentials come from environment variables, not from client settings or a keystore; in a cluster an `fs` repository must be a directory every node sees at the same path |
 | Routing | `_id` or a custom `routing` value | `_id` only; `routing` is refused |
-| Cluster settings | change the cluster's behavior | a common subset is validated and kept, but changes nothing |
+| Cluster settings | change the cluster's behavior | a common subset is validated and kept; of the `cluster.routing.*` settings the disk watermarks, allocation filters and awareness apply, the rest change nothing |
 | Failed `_bulk` | refuses all of it | keeps the batches written before the failure (a batch is 1000 operations or 4 MiB), because bodies are streamed |
 | `cardinality` past `precision_threshold` | HyperLogLog++ with bias tables | a sketch of the same size read with Ertl's estimator: the same accuracy, a slightly different number |
 | `terms` across indices or shards | may report a count error bound | exact counts, `doc_count_error_upper_bound` is always 0 |
@@ -161,18 +172,19 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | `filters` aggregation | one pass over the documents | one search per bucket, so a few filters are cheap and hundreds are slow; in a cluster, all searched shards must be on one node |
 | `fields` | shows unmapped fields with `include_unmapped`; `format` on numbers | mapped fields only; a `format` on a field that is not a date is a 400 |
 | `_field_caps` | `index_filter` in the body | no `index_filter` (a body is a 400) |
+| `_cluster/allocation/explain`, `_cluster/reroute` | allocation ids, shard sizes, `retry_failed` | no `store` or `allocation_id` in explain, shard sizes count as 0, `retry_failed` does nothing |
 | Ingest pipelines | every processor, `script` and `if` | 31 processors without scripts, `grok` and `dissect` included; `script`, `if` and the others (such as `geoip` and `user_agent`) are a 400; in a cluster a pipeline may not change `_index` or `_id`, so `date_index_name` does not run there; a `_routing` it sets is ignored; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
 
 ## Not supported yet
 
 Refused with a 400: `fuzziness` on `match` and `multi_match`, custom and language analyzers, `multi_match` types `cross_fields`,
 `phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix`, `wildcard` and `regexp`, suggesters, `slice`, scroll and point
-in time in a cluster, `level=shards` in health, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
-`_update_by_query` too), SQL and PPL date functions and expressions in `WHERE`, `GROUP BY` and `ORDER BY`, PPL's commands other than those listed above, remote reindex, the ingest processors not listed above (such as `geoip` and `user_agent`), data streams, snapshot repositories other than `fs`, the snapshot `_status`, `_clone`, `_verify` and
-`_cleanup` APIs, `wait_for_completion=false` in a cluster, char filters, normalizers and the tokenizers and filters `_analyze` does not list above, `_validate/query` and `_explain` in a cluster, and the `geo_shape` type and other geo queries and aggregations. See the [roadmap](../../project/roadmap/).
+in time in a cluster, `level=shards` in health, `_cluster/stats`, custom `routing`, cross-cluster search and replication, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
+`_update_by_query` too), SQL and PPL date functions and expressions in `WHERE`, `GROUP BY` and `ORDER BY`, SQL and PPL in a cluster, PPL's commands other than those listed above, remote reindex, the ingest processors not listed above (such as `geoip` and `user_agent`), data streams, snapshot repository types other than `fs`, `s3`, `azure` and `gcs`, searchable snapshots, `wait_for_completion=false` for `_reindex`, `_delete_by_query` and `_update_by_query` in a cluster, ISM actions other than `rollover`, `delete` and `snapshot`, char filters, normalizers and the tokenizers and filters `_analyze` does not list above, `_validate/query` and `_explain` in a cluster, and the `geo_shape` type and other geo queries and aggregations. See the [roadmap](../../project/roadmap/).
 
 OpenSearch's security plugin is implemented for internal users, roles, role mappings and action groups (see
-[Users and roles](../../guides/users-and-roles/)), document- and field-level security included on a single node, and
+[Users and roles](../../guides/users-and-roles/)), document- and field-level security included on a single node (in a cluster, searches of a restricted index are
+refused), and
 its audit log with the audit API (see [Audit logs](../../guides/users-and-roles/#audit-logs)). Compliance audit
 events, field masking, API keys, document- and field-level security in a cluster, and tenants are not yet; they come
 in that order.

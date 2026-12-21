@@ -291,3 +291,78 @@ fn a_snapshot_keeps_its_global_state_files_by_plain_name() {
         .is_err()
     );
 }
+
+/// An `fs` store in which a running snapshot's writer adds a file while the snapshot is removed, as it can between
+/// `remove_dir_all` listing a directory and removing it.
+#[derive(Debug)]
+struct WriterStillWriting(crate::snapshot::store::FsStore);
+
+impl crate::snapshot::store::Store for WriterStillWriting {
+    fn location(&self) -> String {
+        self.0.location()
+    }
+
+    fn read(&self, key: &str) -> std::io::Result<Option<Vec<u8>>> {
+        self.0.read(key)
+    }
+
+    fn write(&self, key: &str, bytes: &[u8]) -> std::io::Result<()> {
+        self.0.write(key, bytes)
+    }
+
+    fn touch(&self, key: &str) -> std::io::Result<bool> {
+        self.0.touch(key)
+    }
+
+    fn size(&self, key: &str) -> std::io::Result<Option<u64>> {
+        self.0.size(key)
+    }
+
+    fn remove(&self, key: &str) -> std::io::Result<()> {
+        self.0.remove(key)
+    }
+
+    fn list(&self, prefix: &str) -> std::io::Result<Vec<crate::snapshot::store::Object>> {
+        self.0.list(prefix)
+    }
+
+    fn children(&self, prefix: &str) -> std::io::Result<Vec<String>> {
+        self.0.children(prefix)
+    }
+
+    fn remove_all(&self, prefix: &str) -> std::io::Result<()> {
+        self.0
+            .write(&format!("{prefix}/indices/logs/1.json"), b"[]")?;
+        Err(std::io::ErrorKind::DirectoryNotEmpty.into())
+    }
+}
+
+#[test]
+fn deleting_a_snapshot_being_written_leaves_the_rest_to_its_writer() {
+    let location = tempfile::tempdir().unwrap();
+    let store = WriterStillWriting(crate::snapshot::store::FsStore::new(location.path()));
+    let info = layout::Info {
+        snapshot: "s1".into(),
+        uuid: "u".into(),
+        indices: std::collections::BTreeMap::new(),
+        include_global_state: false,
+        metadata: None,
+        start_time_in_millis: 1,
+        end_time_in_millis: 1,
+        shards_total: 0,
+        shards_failed: 0,
+        in_progress: true,
+    };
+    layout::write_info(&store, &info).unwrap();
+
+    layout::delete(&store, "r", "s1").unwrap();
+
+    assert!(!layout::exists(&store, "s1"));
+    assert_eq!(
+        layout::delete(&store, "r", "s1").unwrap_err().reason,
+        "[r:s1] is missing"
+    );
+    // The writer finds its snapshot gone and discards what it wrote.
+    layout::discard(&store.0, "s1").unwrap();
+    assert!(!location.path().join("s1").exists());
+}

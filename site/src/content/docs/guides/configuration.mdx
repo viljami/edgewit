@@ -85,19 +85,24 @@ edgewit --config edgewit.toml
 | `cluster.name` | `EDGEWIT_CLUSTER__NAME` or `cluster.name` | `edgewit` | Reported by `GET /`, `_cluster/health` and the node APIs. Not empty, no `:` |
 | `node.name` | `EDGEWIT_NODE__NAME` or `node.name` | `edgewit` | The node's name in `GET /` and the node APIs |
 | `node.roles` | `EDGEWIT_NODE__ROLES` or `node.roles` | `cluster_manager`, `data`, `ingest`, `remote_cluster_client` | OpenSearch's roles; one node must hold `data` and `cluster_manager`. Comma-separated in a variable |
-| `node.attr.*` | `node.attr.<name>` | none | Free-form attributes, reported by `_nodes` |
+| `node.attr.*` | `node.attr.<name>` | none | Free-form attributes, reported by `_nodes` and matched by allocation filters and awareness (such as `node.attr.zone`) |
 | `discovery.type` | `EDGEWIT_DISCOVERY__TYPE` or `discovery.type` | `single-node`; `zen` when seed hosts or initial cluster managers are set | `single-node` or `zen` (a cluster). See [Running a cluster](../clustering/) |
 | `discovery.seed_hosts` | the same pattern | empty | `host` or `host:port` (port 9300) of nodes of the cluster |
 | `cluster.initial_cluster_manager_nodes` | the same pattern | empty | The `node.name`s that bootstrap a new cluster |
 | `transport.port`, `transport.host`, `transport.publish_host` | the same pattern | `9300`, the host of `bind`, found from the seed hosts | Where other nodes reach this one |
 | `transport.tls.cert_file`, `transport.tls.key_file`, `transport.tls.ca_file` | `EDGEWIT_TRANSPORT__TLS__CERT_FILE`, … | unset | Mutual TLS between nodes; all three or none |
-| `path.repo` | `EDGEWIT_PATH__REPO` (comma list) or `path.repo` | empty | Directories snapshot repositories may live in; none until set |
+| `path.repo` | `EDGEWIT_PATH__REPO` (comma list) or `path.repo` | empty | Directories `fs` snapshot repositories may live in; none until set |
 | `plugins.sidecars` | `EDGEWIT_PLUGINS__SIDECARS` (comma list) | empty | `<name>=http://<host>:<port>` per [sidecar plugin](../plugins/) |
 | `plugins.timeout_secs` | `EDGEWIT_PLUGINS__TIMEOUT_SECS` | `60` | How long a sidecar plugin has to start its answer; then 504 |
 
 Two more variables are not keys: `EDGEWIT_CONFIG` names the config file, and `EDGEWIT_INITIAL_ADMIN_PASSWORD` (or
 OpenSearch's `OPENSEARCH_INITIAL_ADMIN_PASSWORD`) creates the user `admin` on the first start. See
-[Authentication](../authentication/). The 2.x token (`[auth]`, `EDGEWIT_AUTH_TOKEN`, `EDGEWIT_AUTH__*`) was removed
+[Authentication](../authentication/).
+
+Snapshot repositories in object storage take their credentials only from the environment, set the same on every
+node, and refuse them as repository settings: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`
+for `s3`, `AZURE_STORAGE_ACCOUNT` and `AZURE_STORAGE_KEY` for `azure`, and `GOOGLE_APPLICATION_CREDENTIALS` (the path
+of a service account key file) for `gcs`. The 2.x token (`[auth]`, `EDGEWIT_AUTH_TOKEN`, `EDGEWIT_AUTH__*`) was removed
 in 3.0 and stops startup; see [Upgrading to 3.0](../../project/upgrading-to-3/).
 
 The environment variable for a key is `EDGEWIT_` and the key in upper case, with `__` (two underscores) for each

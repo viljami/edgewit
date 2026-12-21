@@ -263,14 +263,22 @@ pub fn list(location: &dyn Store, repository: &str) -> Result<Vec<Info>, IndexEr
 
 /// Removes `snapshot`, then the chunks no other snapshot lists.
 ///
+/// The description goes first, so a snapshot still being taken counts as deleted at once: its writer stops after
+/// the index it is on and discards what it wrote meanwhile ([`discard`]). Files that writer adds while the rest is
+/// removed can keep a directory from going (`DirectoryNotEmpty`); they are its to discard.
+///
 /// # Errors
 ///
 /// `snapshot_missing_exception` when it does not exist, or the files cannot be removed.
 pub fn delete(location: &dyn Store, repository: &str, snapshot: &str) -> Result<(), IndexError> {
-    if !exists(location, snapshot) {
+    let Some(info) = snapshot_key(snapshot, INFO).filter(|_| exists(location, snapshot)) else {
         return Err(missing(repository, snapshot));
+    };
+    location.remove(&info)?;
+    match location.remove_all(snapshot) {
+        Err(err) if err.kind() == io::ErrorKind::DirectoryNotEmpty => {}
+        other => other?,
     }
-    location.remove_all(snapshot)?;
     blobs::collect_garbage(location, blobs::GRACE)?;
     Ok(())
 }
