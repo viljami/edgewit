@@ -8,6 +8,7 @@ use serde_json::Value;
 use super::{
     compile::{Context, shard_error},
     full_text::{Match, Operator as MatchOperator, no_null, text},
+    lucene_regex,
     multi_match::{self, MultiMatch, Type},
     query::{Bool, Query, Range, boost, object, unsupported},
     term_pattern::{Kind as PatternKind, TermPattern},
@@ -147,11 +148,15 @@ pub fn max_depth(query: &QueryString) -> usize {
 ///
 /// `query_shard_exception` when the string does not parse, or a leading wildcard is not allowed.
 pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexError> {
+    // OpenSearch puts the parser's reason in a `caused_by` that Edgewit does not show, so only Edgewit's own refusals
+    // add theirs to OpenSearch's reason.
     let failed = |why: String| {
-        shard_error(
-            ctx,
-            format!("Failed to parse query [{}]: {why}", query.query),
-        )
+        let reason = if why.contains("by Edgewit") {
+            format!("Failed to parse query [{}]: {why}", query.query)
+        } else {
+            format!("Failed to parse query [{}]", query.query)
+        };
+        shard_error(ctx, reason)
     };
     let max_depth = max_depth(query);
     let clauses = syntax::parse_nested(&query.query, query.default_operator, max_depth).map_err(|why| {
@@ -271,6 +276,16 @@ impl Expander<'_> {
                 pattern,
                 boost.unwrap_or(1.0),
             )?,
+            Node::Regex {
+                field,
+                pattern,
+                boost,
+            } => self.terms(
+                field.as_deref().or(inherited),
+                PatternKind::Regexp(lucene_regex::ALL),
+                pattern,
+                boost.unwrap_or(1.0),
+            ),
             Node::Range {
                 field,
                 lower,
@@ -351,6 +366,12 @@ impl Expander<'_> {
         if !self.query.allow_leading_wildcard && pattern.starts_with(['*', '?']) {
             return Err("'*' or '?' not allowed as first character in WildcardQuery".to_owned());
         }
+        Ok(self.terms(field, PatternKind::Wildcard, pattern, boost))
+    }
+
+    /// A wildcard pattern or a regular expression on each `keyword` and `text` field it may reach; on text it is
+    /// lowercased, as Lucene normalizes it with the standard analyzer.
+    fn terms(&self, field: Option<&str>, kind: PatternKind, pattern: &str, boost: f32) -> Query {
         let patterns = self
             .concrete(field, |kind| {
                 matches!(kind, FieldType::Keyword | FieldType::Text(_))
@@ -362,7 +383,7 @@ impl Expander<'_> {
                     Some(FieldType::Text(_))
                 );
                 Query::TermPattern(TermPattern {
-                    kind: PatternKind::Wildcard,
+                    kind,
                     value: if text_field {
                         pattern.to_lowercase()
                     } else {
@@ -374,7 +395,7 @@ impl Expander<'_> {
                 })
             })
             .collect();
-        Ok(any_of(patterns))
+        any_of(patterns)
     }
 
     /// The mapped fields `field` (or the default fields) reaches whose type `keep` accepts. A field named outright

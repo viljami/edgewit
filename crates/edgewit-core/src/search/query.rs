@@ -121,6 +121,10 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
         "multi_match" => super::multi_match::parse(body),
         "prefix" => super::term_pattern::parse(super::term_pattern::Kind::Prefix, body),
         "wildcard" => super::term_pattern::parse(super::term_pattern::Kind::Wildcard, body),
+        "regexp" => super::term_pattern::parse(
+            super::term_pattern::Kind::Regexp(super::lucene_regex::ALL),
+            body,
+        ),
         "query_string" => super::query_string::parse(body),
         "simple_query_string" => super::simple_query_string::parse(body),
         "match_phrase_prefix" => super::phrase_prefix::parse(body),

@@ -1,8 +1,10 @@
-//! `prefix` and `wildcard` (spec §5 M8, ADR 0011): the terms of a `keyword` or `text` field that start with a prefix
-//! or match a pattern, scored with a constant `boost`, as OpenSearch's default `constant_score` rewrite does. The
-//! value is not analyzed: on `text` it matches the indexed tokens as they are.
+//! `prefix`, `wildcard` (spec §5 M8, ADR 0011) and `regexp` (ADR 0079): the terms of a `keyword` or `text` field that
+//! start with a prefix or match a pattern or a regular expression, scored with a constant `boost`, as OpenSearch's
+//! default `constant_score` rewrite does. The value is not analyzed: on `text` it matches the indexed tokens as they
+//! are.
 //! <https://docs.opensearch.org/3.10/query-dsl/term/prefix/>
 //! <https://docs.opensearch.org/3.10/query-dsl/term/wildcard/>
+//! <https://docs.opensearch.org/3.10/query-dsl/term/regexp/>
 
 use std::sync::Arc;
 
@@ -21,15 +23,17 @@ use super::{
     column::{self, Columns, Ords, Test},
     compile::{Compiled, Context, shard_error},
     full_text::{one_field, text},
+    lucene_regex::{self, Regex},
     query::{Query, boost, unsupported},
 };
 use crate::{error::IndexError, fields, json_tree::Node, mapping::FieldType};
 
-/// Which of the two queries.
+/// Which of the three queries; a regular expression has its syntax flags ([`lucene_regex`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Prefix,
     Wildcard,
+    Regexp(u32),
 }
 
 impl Kind {
@@ -37,6 +41,7 @@ impl Kind {
         match self {
             Self::Prefix => "prefix",
             Self::Wildcard => "wildcard",
+            Self::Regexp(_) => "regexp",
         }
     }
 }
@@ -82,7 +87,19 @@ pub fn parse(kind: Kind, body: &Node) -> Result<Query, IndexError> {
                         parsed.case_insensitive = node.to_value() == Value::Bool(true);
                     }
                     ("rewrite", _) => rewrite(name, node)?,
-                    ("_name", _) => {}
+                    ("flags", Kind::Regexp(_)) => {
+                        let flags = lucene_regex::parse_flags(&text(node))
+                            .map_err(IndexError::illegal_argument)?;
+                        parsed.kind = Kind::Regexp(flags);
+                    }
+                    ("flags_value", Kind::Regexp(_)) => {
+                        let flags = node
+                            .to_value()
+                            .as_u64()
+                            .and_then(|flags| u32::try_from(flags).ok());
+                        parsed.kind = Kind::Regexp(flags.unwrap_or(lucene_regex::ALL));
+                    }
+                    ("max_determinized_states", Kind::Regexp(_)) | ("_name", _) => {}
                     _ => return Err(unsupported(name, param)),
                 }
             }
@@ -128,10 +145,12 @@ pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, Index
     };
     let mut base = Term::from_field_json_path(field, &query.field, true);
     base.append_type_and_str("");
+    let matcher = Matcher::new(query)
+        .map_err(|reason| shard_error(ctx, format!("failed to create query: {reason}")))?;
     let scan = TermScan {
         field,
         base: base.serialized_value_bytes().to_vec(),
-        matcher: Matcher::new(query),
+        matcher,
         // A keyword's column can stand in for its postings when a pattern matches many documents.
         column: (field == ctx.schema.fields).then(|| query.field.clone()),
     };
@@ -150,6 +169,8 @@ enum Piece {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Matcher {
     pieces: Vec<Piece>,
+    /// A regular expression, which takes the place of the pieces.
+    regex: Option<Regex>,
     case_insensitive: bool,
     /// The literal the pattern reduces to, when it is `*literal`, `*literal*` or `literal`, matched case-sensitively
     /// on bytes without the glob walk.
@@ -166,7 +187,11 @@ enum Shape {
 
 impl Matcher {
     /// A prefix is a pattern that ends in `*`.
-    fn new(query: &TermPattern) -> Self {
+    ///
+    /// # Errors
+    ///
+    /// Lucene's reason a regular expression does not parse.
+    fn new(query: &TermPattern) -> Result<Self, String> {
         let fold = |c: char| {
             if query.case_insensitive {
                 c.to_lowercase().next().unwrap_or(c)
@@ -175,7 +200,11 @@ impl Matcher {
             }
         };
         let mut pieces = Vec::new();
+        let mut regex = None;
         match query.kind {
+            Kind::Regexp(flags) => {
+                regex = Some(Regex::new(&query.value, flags, query.case_insensitive)?);
+            }
             Kind::Prefix => {
                 pieces.extend(query.value.chars().map(|c| Piece::Char(fold(c))));
                 pieces.push(Piece::Any);
@@ -192,17 +221,20 @@ impl Matcher {
                 }
             }
         }
-        let shape = (!query.case_insensitive).then(|| shape(&pieces)).flatten();
-        Self {
+        let shape = (!query.case_insensitive && regex.is_none())
+            .then(|| shape(&pieces))
+            .flatten();
+        Ok(Self {
             pieces,
+            regex,
             case_insensitive: query.case_insensitive,
             shape,
-        }
+        })
     }
 
     /// The literal text every matching term starts with, to narrow the scan; none when case does not matter.
     fn literal_prefix(&self) -> String {
-        if self.case_insensitive {
+        if self.case_insensitive || self.regex.is_some() {
             return String::new();
         }
         self.pieces
@@ -227,9 +259,12 @@ impl Matcher {
         }
     }
 
-    /// Whether `text` matches, by the greedy glob walk that backs up to the last `*`: no allocation, so the scan of
+    /// Whether `text` matches the regular expression, or else by the greedy glob walk that backs up to the last `*`: no allocation, so the scan of
     /// a large term dictionary costs a few comparisons per term.
     fn matches(&self, text: &str) -> bool {
+        if let Some(regex) = &self.regex {
+            return regex.is_match(text);
+        }
         let fold = |c: char| {
             if self.case_insensitive {
                 c.to_lowercase().next().unwrap_or(c)
