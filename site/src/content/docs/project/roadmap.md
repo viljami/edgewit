@@ -101,7 +101,12 @@ order of the later items.
 - **Tail latency under load.** Edgewit's throughput is ahead, but its p99 with many clients is higher than
   OpenSearch's: the slowest searches hold up the rest.
 - **`match` with `AND`.** The one search of the comparison where OpenSearch is still ahead, by about 5%.
-- **Ingest speed.** OpenSearch still loads the comparison's data faster.
+- **Smaller on disk, faster `_bulk`.** OpenSearch loaded the comparison's data faster and into less disk (179 MiB
+  against Edgewit's 252 MiB). In three milestones, each usable on its own:
+  1. Compact generated `_id`s (time, process and counter, like OpenSearch's) and a zstd document store for new
+     indices: the comparison's data takes about 45% less disk (done in vNEXT).
+  2. Documents with a generated `_id` skip the existing-version lookup and the delete, as in OpenSearch.
+  3. Less copying and parsing per document in `_bulk`.
 - **Performance and size targets,** after the comparison: hard memory, image size and latency targets, set from the
   benchmark data and enforced in CI.
 
