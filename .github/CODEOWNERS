@@ -9,7 +9,7 @@
 /crates/
 /tasks/
 /Cargo.lock
-# Root Cargo.toml too: the builder bumps the version in every PR. New shipped dependencies are
+# Root Cargo.toml too: the builder adds shipped dependencies (the version is bumped by CI on main). New ones are
 # still guarded: the reviewer marks them high-risk, and high-risk PRs are never auto-merged.
 /Cargo.toml
 /docs/architecture.md
