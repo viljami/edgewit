@@ -91,13 +91,13 @@ fn deep_dotted_name_expands_every_level() {
     json!({"properties": {"f": {"type": "long", "properties": {}}}}),
     "unknown parameter [properties] on mapper [f] of type [long]"
 )]
-#[case::custom_date_format(
-    json!({"properties": {"d": {"type": "date", "format": "yyyy-MM-dd"}}}),
-    "date format [yyyy-MM-dd] on field [d] is not supported by Edgewit"
+#[case::built_in_date_format_edgewit_lacks(
+    json!({"properties": {"d": {"type": "date", "format": "basic_date"}}}),
+    "date format [basic_date] on field [d] is not supported by Edgewit"
 )]
-#[case::custom_part_of_date_format(
-    json!({"properties": {"d": {"type": "date", "format": "epoch_millis||yyyy"}}}),
-    "date format [epoch_millis||yyyy] on field [d] is not supported by Edgewit"
+#[case::pattern_letter_edgewit_lacks(
+    json!({"properties": {"d": {"type": "date", "format": "epoch_millis||yyyy QQQ"}}}),
+    "date format [epoch_millis||yyyy QQQ] on field [d] is not supported by Edgewit"
 )]
 #[case::format_on_keyword(
     json!({"properties": {"k": {"type": "keyword", "format": "epoch_millis"}}}),
@@ -293,4 +293,42 @@ fn parameters_that_change_no_type_are_kept() {
     );
     let stored = serde_json::to_string(&mappings).unwrap();
     assert_eq!(serde_json::from_str::<Mappings>(&stored).unwrap(), mappings);
+}
+
+#[rstest]
+#[case::pattern("yyyy-MM-dd")]
+#[case::patterns_and_names("yyyy/MM/dd HH:mm:ss Z||dd.MM.yyyy||epoch_millis")]
+#[case::optional_section("yyyy-MM-dd[ HH:mm[:ss]]")]
+#[case::legacy_prefix("8yyyy-MM")]
+fn java_date_patterns_are_kept(#[case] format: &str) {
+    let mappings = parsed(&json!({"properties": {"d": {"type": "date", "format": format}}}));
+    assert_eq!(
+        mappings.properties,
+        fields(&[("d", FieldType::Date(Some(format.to_owned())))])
+    );
+}
+
+#[rstest]
+#[case::unknown_letter(
+    "yyyy-bb",
+    "Error parsing [format] on field [d]: Invalid format: [yyyy-bb]: Unknown pattern letter: b"
+)]
+#[case::too_many_letters(
+    "dd.MM.yyyy||HHH",
+    "Error parsing [format] on field [d]: Invalid format: [HHH]: Too many pattern letters: H"
+)]
+#[case::empty_part(
+    "yyyy||",
+    "Error parsing [format] on field [d]: Cannot have empty element in multi date format pattern: yyyy||"
+)]
+#[case::empty("", "Error parsing [format] on field [d]: No date pattern provided")]
+#[case::open_literal(
+    "yyyy'T",
+    "Error parsing [format] on field [d]: Invalid format: [yyyy'T]: Pattern ends with an incomplete string literal: yyyy'T"
+)]
+fn invalid_date_patterns_are_illegal_arguments(#[case] format: &str, #[case] reason: &str) {
+    let value = json!({"properties": {"d": {"type": "date", "format": format}}});
+    let err = Mappings::parse(&value).expect_err("refused format");
+    assert_eq!(err.kind, ErrorKind::IllegalArgumentException, "{format}");
+    assert_eq!(err.reason, reason);
 }
