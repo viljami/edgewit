@@ -4,6 +4,7 @@
 //! A write holds the shard lock from reading the current version to applying the change, so writes to one index are
 //! serialized and each takes the next `_seq_no`. It is acknowledged only after its WAL record is fsynced (D1).
 
+mod batch;
 pub mod counters;
 mod feed;
 mod history;
@@ -11,6 +12,7 @@ pub mod maintenance;
 mod outcome;
 pub mod replica;
 
+pub use batch::{Change, Decide, Write};
 pub use feed::Feed;
 pub use history::FILE as HISTORY_FILE;
 pub use outcome::Outcome;
@@ -22,6 +24,8 @@ use std::{
     sync::{Mutex, MutexGuard},
     time::{Duration, Instant},
 };
+
+use batch::Batch;
 
 use crate::{
     error::IndexError,
@@ -39,19 +43,6 @@ const GC_DELETES: Duration = Duration::from_secs(60);
 
 /// A WAL this large commits even when `refresh_interval` is `-1`, so replay time and the live map stay bounded.
 const MAX_WAL_BYTES: u64 = 64 << 20;
-
-/// Decides a write from the document's current state (`None`: absent).
-pub type Decide<'a> = Box<dyn FnOnce(Option<&StoredDoc>) -> Result<Change, IndexError> + 'a>;
-
-/// What a write does to the document, decided from its current state.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Change {
-    /// Store this source.
-    Index(String),
-    Delete,
-    /// Nothing: `_update` found the document already as asked.
-    Noop,
-}
 
 /// The result of a write: what happened, the document's version and `seq_no` after it, and how many copies hold it
 /// (the primary and the replicas that applied it: `_shards.successful`).
@@ -195,6 +186,15 @@ impl Shard {
     /// state the earlier ones in the batch left. Returns one result per operation, in order; a refused operation
     /// changes nothing and the others go on.
     pub fn write_batch(&self, ops: Vec<(String, Decide<'_>)>) -> Vec<Result<Written, IndexError>> {
+        self.write_all(
+            ops.into_iter()
+                .map(|(id, decide)| Write::new(id, decide))
+                .collect(),
+        )
+    }
+
+    /// [`Shard::write_batch`] for writes that may carry a generated id (ADR 0083).
+    pub fn write_all(&self, ops: Vec<Write<'_>>) -> Vec<Result<Written, IndexError>> {
         let started = Instant::now();
         let results = match &self.replication {
             Some(replication) => self.exclusive(|| {
@@ -224,15 +224,12 @@ impl Shard {
     }
 
     /// Writes `ops` under the shard lock; returns the results and the WAL records written.
-    fn write_locked(
-        &self,
-        ops: Vec<(String, Decide<'_>)>,
-    ) -> (Vec<Result<Written, IndexError>>, Vec<Record>) {
+    fn write_locked(&self, ops: Vec<Write<'_>>) -> (Vec<Result<Written, IndexError>>, Vec<Record>) {
         let mut inner = self.lock();
         let mut batch = Batch::default();
         let mut results = Vec::with_capacity(ops.len());
-        for (id, decide) in ops {
-            results.push(inner.plan(&mut batch, id, decide));
+        for op in ops {
+            results.push(inner.plan(&mut batch, op));
         }
         if batch.records.is_empty() {
             return (results, Vec::new());
@@ -249,8 +246,8 @@ impl Shard {
             return (results, Vec::new());
         }
         inner.next_seq_no += batch.records.len() as u64;
-        for record in &batch.records {
-            if let Err(err) = inner.apply(record) {
+        for (record, generated) in batch.records.iter().zip(&batch.generated) {
+            if let Err(err) = inner.apply_as(record, *generated) {
                 let failed = IndexError::from(err);
                 for result in &mut results {
                     if matches!(result, Ok(written) if written.seq_no == record.seq_no && written.outcome != Outcome::Noop)
@@ -353,26 +350,18 @@ impl Shard {
     }
 }
 
-/// The operations of one [`Shard::write_batch`] call before they reach the WAL.
-#[derive(Default)]
-struct Batch {
-    records: Vec<Record>,
-    /// The state each written id is left in; `None` for a delete.
-    docs: HashMap<String, Option<StoredDoc>>,
-    /// The version of each id deleted in this batch.
-    deleted: HashMap<String, u64>,
-}
-
 impl Inner {
     /// Decides one operation of a batch against the state so far and queues its WAL record.
-    fn plan(
-        &mut self,
-        batch: &mut Batch,
-        id: String,
-        decide: Decide<'_>,
-    ) -> Result<Written, IndexError> {
+    /// A generated id is new: no lookup, no tombstone (ADR 0083).
+    fn plan(&mut self, batch: &mut Batch, op: Write<'_>) -> Result<Written, IndexError> {
+        let Write {
+            id,
+            decide,
+            generated,
+        } = op;
         let current = match batch.docs.get(&id) {
             Some(doc) => doc.clone(),
+            None if generated => None,
             None => self.current(&id)?,
         };
         let change = decide(current.as_ref())?;
@@ -393,6 +382,7 @@ impl Inner {
             Some(doc) => Some(doc.version),
             None => match batch.deleted.get(&id) {
                 Some(version) => Some(*version),
+                None if generated => None,
                 None => self.tombstone(&id),
             },
         };
@@ -413,6 +403,7 @@ impl Inner {
             batch.deleted.insert(id.clone(), version);
         }
         batch.docs.insert(id.clone(), doc);
+        batch.generated.push(generated);
         batch.records.push(Record {
             seq_no,
             op,
@@ -444,6 +435,11 @@ impl Inner {
 
     /// Applies an operation that is already in the WAL to tantivy and the live map.
     fn apply(&mut self, record: &Record) -> io::Result<()> {
+        self.apply_as(record, false)
+    }
+
+    /// [`Inner::apply`]; a `generated` id adds its document without deleting an older one first (ADR 0083).
+    fn apply_as(&mut self, record: &Record, generated: bool) -> io::Result<()> {
         match (&record.op, &record.source) {
             (Op::Index, Some(source)) => {
                 let doc = StoredDoc {
@@ -452,7 +448,11 @@ impl Inner {
                     seq_no: record.seq_no,
                 };
                 let values = fields::extract(&self.mappings, source);
-                self.store.put(&record.id, &doc, &values)?;
+                if generated {
+                    self.store.add(&record.id, &doc, &values)?;
+                } else {
+                    self.store.put(&record.id, &doc, &values)?;
+                }
                 self.tombstones.remove(&record.id);
                 self.live.insert(record.id.clone(), Some(doc));
             }

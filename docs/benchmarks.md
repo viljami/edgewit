@@ -79,8 +79,10 @@ cgroup and the data directory's size, and checks that the servers report the sam
   the full 2.7M documents against OpenSearch before any optimization; later rounds are beside it in
   [`bench/compare/results`](../bench/compare/results). Quickwit joined in
   [`2026-12-18-quickwit-baseline.md`](../bench/compare/results/2026-12-18-quickwit-baseline.md), and the search
-  work that run led to is ADR 0031. The latest is
-  [`2026-12-19-three-way.md`](../bench/compare/results/2026-12-19-three-way.md), after ADRs 0036 and 0037.
+  work that run led to is ADR 0031. After ADRs 0036 and 0037 came
+  [`2026-12-19-three-way.md`](../bench/compare/results/2026-12-19-three-way.md). The latest is
+  [`2026-12-21-smaller-faster-bulk.md`](../bench/compare/results/2026-12-21-smaller-faster-bulk.md), after ADRs 0082 to
+  0084 (compact ids, zstd documents and a faster `_bulk`).
 
 To run it (needs Docker, about 4 GB of disk and half an hour, most of it Quickwit's ingest):
 
