@@ -292,6 +292,9 @@ fn best_fields_scores_the_best_field(items: Items) {
 #[case::wildcard(json!({"wildcard": {"t": "f?x"}}), &["1", "2"])]
 #[case::wildcard_any_case(json!({"wildcard": {"k": {"value": "A*", "case_insensitive": true}}}), &["1", "4"])]
 #[case::unmapped(json!({"prefix": {"nope": "a"}}), &[])]
+#[case::regexp(json!({"regexp": {"t": "f.x"}}), &["1", "2"])]
+#[case::regexp_any_case(json!({"regexp": {"k": {"value": "A.*", "case_insensitive": true}}}), &["1", "4"])]
+#[case::regexp_in_query_string(json!({"query_string": {"query": "t:/F[aeiou]x/"}}), &["1", "2"])]
 fn term_patterns_find_terms(items: Items, #[case] query: Value, #[case] expected: &[&str]) {
     let mut ids = items.ids(&json!({"query": query}));
     ids.sort();
