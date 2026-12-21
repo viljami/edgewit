@@ -21,7 +21,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   `cardinality` and `top_hits`, with sub-aggregations.
 - **Index management:** aliases, composable and component index templates, close and open,
   `_flush` and `_forcemerge`, rollover, Index State Management, index rollups, data
-  retention, `_stats`, `_cluster/state`, and the cluster, node and `_cat` APIs.
+  retention, `_stats`, `_cluster/state`, the cluster, node and `_cat` APIs, and Prometheus metrics at
+  `/_prometheus/metrics` under the OpenSearch exporter plugin's names.
 - **Clustering:** an elected cluster manager (Raft), primaries and replicas with failover, and shard allocation as
   OpenSearch does it: disk watermarks, allocation filters, awareness zones, delayed allocation, catch-up recovery,
   `_cluster/allocation/explain` and `_cluster/reroute`.

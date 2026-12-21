@@ -24,7 +24,7 @@ pub(crate) const BUILD_HASH: &str = match option_env!("EDGEWIT_BUILD_HASH") {
     None => "unknown",
 };
 
-const BUILD_DATE: &str = match option_env!("EDGEWIT_BUILD_DATE") {
+pub(crate) const BUILD_DATE: &str = match option_env!("EDGEWIT_BUILD_DATE") {
     Some(date) => date,
     None => "1970-01-01T00:00:00Z",
 };
@@ -47,15 +47,7 @@ pub async fn root(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
-    // OpenSearch shows `_na_` until the elected cluster manager has published the cluster's uuid.
-    let uuid = cluster.map_or_else(
-        || node.cluster_uuid.clone(),
-        |cluster| {
-            Some(cluster.state().cluster_uuid.clone())
-                .filter(|uuid| !uuid.is_empty())
-                .unwrap_or_else(|| "_na_".to_owned())
-        },
-    );
+    let uuid = cluster_uuid(&node, cluster.as_deref());
     let body = json!({
         "name": node.name,
         "cluster_name": node.cluster_name,
@@ -74,4 +66,16 @@ pub async fn root(
         "tagline": "The OpenSearch Project: https://opensearch.org/",
     });
     Ok(render::json(&body, pretty))
+}
+
+/// The cluster's uuid; in a cluster, OpenSearch shows `_na_` until the elected cluster manager has published it.
+pub(crate) fn cluster_uuid(node: &Node, cluster: Option<&crate::cluster::Cluster>) -> String {
+    cluster.map_or_else(
+        || node.cluster_uuid.clone(),
+        |cluster| {
+            Some(cluster.state().cluster_uuid.clone())
+                .filter(|uuid| !uuid.is_empty())
+                .unwrap_or_else(|| "_na_".to_owned())
+        },
+    )
 }
