@@ -3,6 +3,7 @@
 use serde_json::Value;
 
 use super::super::{
+    lucene_regex::{self, Regex},
     query::Query,
     query_string::{
         ast::unescape,
@@ -21,6 +22,8 @@ pub enum Word {
     Prefix(String),
     /// A lowercased pattern where `*` is any run of characters.
     Glob(String),
+    /// A regular expression, which must match the whole word.
+    Regex(Box<Regex>),
 }
 
 /// A word to mark and the fields it counts on (`None`: every field).
@@ -50,6 +53,7 @@ impl Matcher {
             Word::Exact(term) => term == word,
             Word::Prefix(prefix) => word.starts_with(prefix.as_str()),
             Word::Glob(pattern) => glob_matches(pattern, word),
+            Word::Regex(regex) => regex.is_match(word),
         }
     }
 }
@@ -104,6 +108,12 @@ fn collect(query: &Query, out: &mut Vec<Matcher>) {
             let word = match pattern.kind {
                 Kind::Prefix => Word::Prefix(value),
                 Kind::Wildcard => Word::Glob(value.replace('?', "*")),
+                Kind::Regexp(flags) => {
+                    match Regex::new(&pattern.value, flags, pattern.case_insensitive) {
+                        Ok(regex) => Word::Regex(Box::new(regex)),
+                        Err(_) => return,
+                    }
+                }
             };
             out.push(matcher(Some(vec![pattern.field.clone()]), word));
         }
@@ -140,6 +150,11 @@ fn syntax_node(occur: Occur, node: &Node, fields: Option<&Vec<String>>, out: &mu
     match node {
         Node::Term { field, text, .. } | Node::Phrase { field, text, .. } => {
             words(on(field).as_deref(), &unescape(text), out);
+        }
+        Node::Regex { field, pattern, .. } => {
+            if let Ok(regex) = Regex::new(&pattern.to_lowercase(), lucene_regex::ALL, false) {
+                out.push(matcher(on(field), Word::Regex(Box::new(regex))));
+            }
         }
         Node::Pattern { field, pattern, .. } => {
             let pattern = unescape(pattern).to_lowercase().replace('?', "*");

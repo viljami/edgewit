@@ -29,6 +29,12 @@ pub enum Node {
         pattern: String,
         boost: Option<f32>,
     },
+    /// `/regex/`: a Lucene regular expression, `\/` escapes kept.
+    Regex {
+        field: Option<String>,
+        pattern: String,
+        boost: Option<f32>,
+    },
     Range {
         field: Option<String>,
         lower: Option<String>,
@@ -102,6 +108,11 @@ pub(super) fn with_boost(node: Node, value: f32) -> Node {
             boost: Some(value),
         },
         Node::Pattern { field, pattern, .. } => Node::Pattern {
+            field,
+            pattern,
+            boost: Some(value),
+        },
+        Node::Regex { field, pattern, .. } => Node::Regex {
             field,
             pattern,
             boost: Some(value),

@@ -1,6 +1,7 @@
 //! The query string syntax, as Lucene's classic query parser reads it: terms, `"phrases"~slop`, `field:` scopes,
 //! `(groups)`, `[ranges]` and `{ranges}`, `>`, `>=`, `<`, `<=`, `_exists_:field`, `*` and `?` wildcards, `^boosts`,
-//! `+` and `-`, `AND`, `OR`, `NOT`, `&&`, `||`, `!` and `\` escapes. Regular expressions and fuzzy terms are refused.
+//! `+` and `-`, `AND`, `OR`, `NOT`, `&&`, `||`, `!`, `\` escapes and `/regular expressions/` (ADR 0079). Fuzzy terms are
+//! refused.
 
 pub use super::ast::{Node, Occur, Operator};
 use super::ast::{term, unescape, with_boost};
@@ -236,7 +237,15 @@ impl Parser {
             }
             Some('[' | '{') => self.range(field.clone())?,
             Some('>' | '<') => self.comparison(field.clone())?,
-            Some('/') => return Err("regular expressions are not supported by Edgewit".to_owned()),
+            Some('/') => {
+                let node = Node::Regex {
+                    field: field.clone(),
+                    pattern: self.regex()?,
+                    boost: None,
+                };
+                self.fuzzy_slop();
+                node
+            }
             _ => {
                 let raw = self.word();
                 if raw.is_empty() {
@@ -254,9 +263,49 @@ impl Parser {
         };
         if self.eat("^") {
             let boost = self.number().ok_or("a boost must be a number")?;
+            if matches!(node, Node::Regex { .. }) {
+                self.fuzzy_slop();
+            }
             return Ok(with_boost(node, boost));
         }
         Ok(node)
+    }
+
+    /// The text of `/regex/`, from its opening `/`: anything up to the next `/` that `\` does not escape.
+    fn regex(&mut self) -> Result<String, String> {
+        let start = self.at;
+        self.at += 1;
+        let mut pattern = String::new();
+        loop {
+            match (self.peek(), self.chars.get(self.at + 1)) {
+                (None, _) => {
+                    let seen: String = self.chars[start..].iter().collect();
+                    return Err(format!(
+                        "Lexical error at line 1, column {}.  Encountered: <EOF> after prefix \"{seen}\"",
+                        self.chars.len() + 1
+                    ));
+                }
+                (Some('/'), _) => {
+                    self.at += 1;
+                    return Ok(pattern);
+                }
+                (Some('\\'), Some('/')) => {
+                    pattern.push_str("\\/");
+                    self.at += 2;
+                }
+                (Some(c), _) => {
+                    pattern.push(c);
+                    self.at += 1;
+                }
+            }
+        }
+    }
+
+    /// A `~` and its optional similarity after a regular expression, which Lucene reads and ignores there.
+    fn fuzzy_slop(&mut self) {
+        if self.eat("~") {
+            self.number();
+        }
     }
 
     /// A bare word: up to a space or a special character, `\` escapes kept.

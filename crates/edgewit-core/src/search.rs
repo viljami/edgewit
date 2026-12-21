@@ -17,6 +17,7 @@ pub mod full_text;
 pub mod geo_query;
 pub mod highlight;
 pub mod hit_count;
+pub mod lucene_regex;
 pub mod multi_match;
 pub mod nested;
 pub mod partial;
