@@ -95,7 +95,8 @@ order of the later items.
      by default, as in OpenSearch; one catch-all index template turns it on.
   3. Dynamic templates: map new fields by name, path or detected type, with `strict_allow_templates` and
      `false_allow_templates` (done in 3.37.0).
-  4. Regular expressions (`/regex/`) and fuzzy terms (`term~2`) in `query_string`.
+  4. Regular expressions (`/regex/` and the `regexp` query, done in 3.38.0) and fuzzy terms (`term~2` and the
+     `fuzzy` query) in `query_string`.
   5. A Prometheus metrics endpoint, `GET /_prometheus/metrics`.
 - **Tail latency under load.** Edgewit's throughput is ahead, but its p99 with many clients is higher than
   OpenSearch's: the slowest searches hold up the rest.
