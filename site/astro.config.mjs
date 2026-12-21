@@ -60,6 +60,7 @@ export default defineConfig({
 						{ label: 'Users and roles', slug: 'guides/users-and-roles' },
 						{ label: 'Index definition files', slug: 'guides/index-definitions' },
 						{ label: 'Streaming data in', slug: 'guides/ingestion' },
+						{ label: 'Following an index', slug: 'guides/change-feed' },
 						{ label: 'Plugins', slug: 'guides/plugins' },
 						{ label: 'Running a cluster', slug: 'guides/clustering' },
 						{ label: 'Using OpenSearch clients and tools', slug: 'guides/clients' },

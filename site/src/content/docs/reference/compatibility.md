@@ -68,6 +68,10 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 Index paths take comma lists, `*` wildcards and `_all`, as in OpenSearch. The full, generated list with parameters
 is in the [API reference](../../api/).
 
+Edgewit adds a few endpoints of its own under `/_edgewit/`, a prefix OpenSearch never uses: the OpenAPI document
+(`/_edgewit/openapi.json`), the API reference (`/_edgewit/docs`), and the change feed
+(`GET /_edgewit/{index}/_changes`, see [Following an index](../../guides/change-feed/)).
+
 ## Shards and the cluster
 
 An index has `number_of_shards` from 1 to 1024. Documents go to the shard OpenSearch's routing puts them on (murmur3

@@ -86,8 +86,15 @@ order of the later items.
 - **SQL cursors (3.10.0):** `fetch_size` pages large SQL answers behind a cursor, as JDBC and ODBC drivers read them.
 - **SQL and PPL functions (3.11.0):** computed SQL columns such as `upper(host)` and `bytes / 1024`, and PPL's
   `eval`, `dedup`, `top` and `rare`.
+- **A change feed (3.35.0):** `GET /_edgewit/{index}/_changes` gives another system every document change and
+  delete since a cursor, so it can keep a copy of an index. A follower that falls too far behind is told so with a
+  410 instead of missing a delete. See [Following an index](../../guides/change-feed/).
 
 ## Next
+
+- **The change feed, continued.** Cheap polls (an indexed `_seq_no`, so a read skips unchanged documents), long
+  polling (a read that waits for the next change), reads from any node of a cluster, and document- and field-level
+  security applied to the feed.
 
 - **Tail latency under load.** Edgewit's throughput is ahead, but its p99 with many clients is higher than
   OpenSearch's: the slowest searches hold up the rest.
@@ -102,7 +109,6 @@ These are designed or sketched, and wait for users who need them:
 
 - **More clustering.** Balancing by shard size and disk space, and stream-fed replicas (stream-fed nodes behind a search router). Tell us
   which you need.
-- **A change feed** (`_changes` from a `_seq_no`), so other systems can follow an index.
 - **WebAssembly transforms** in the sidecar, for custom per-message code without rebuilding anything.
 - **More of OpenSearch:** dynamic templates and `numeric_detection`, regular expressions and fuzzy terms in `query_string`, incremental snapshots and other repository types, a
   metrics endpoint, and `nested` fields as separate documents (today a `nested`
