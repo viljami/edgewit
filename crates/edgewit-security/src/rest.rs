@@ -7,6 +7,7 @@
 //! permission. Built-in (static) entries can never be changed: they come with each version.
 
 pub mod account;
+pub mod audit;
 pub mod content;
 pub mod patch;
 

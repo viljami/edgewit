@@ -97,11 +97,11 @@ async fn serve() -> ExitCode {
     } else {
         single_node_api(
             &engine,
-            node,
+            Arc::clone(&node),
             Duration::from_secs(config.ism.job_interval_secs),
         )
     };
-    let app = match protect(api, &config, &engine) {
+    let app = match protect(api, &config, &engine, &node) {
         Ok(app) => app,
         Err(err) => {
             eprintln!("edgewit: {err}");
@@ -236,15 +236,17 @@ fn protect(
     api: axum::Router,
     config: &edgewit::config::Config,
     engine: &Arc<Engine>,
+    node: &edgewit::node::Node,
 ) -> Result<axum::Router, String> {
+    let inner = api.clone();
     let (api, plugins) = with_sidecars(api, edgewit::plugins::Sidecars::new(&config.plugins)?);
     if !config.security.enabled {
         return Ok(api);
     }
-    Ok(edgewit::security::protect(
-        api,
-        security_layer(config, engine, plugins)?,
-    ))
+    let layer = security_layer(config, engine, plugins, |audit| {
+        edgewit::security::audit::start(&config.security.audit, audit, node, &inner)
+    })?;
+    Ok(edgewit::security::protect(api, layer))
 }
 
 /// Loads users, roles and role mappings (ADR 0032) once `data_dir` exists, before the server accepts a request.
@@ -252,6 +254,7 @@ fn security_layer(
     config: &edgewit::config::Config,
     engine: &Arc<Engine>,
     plugins: Vec<String>,
+    auditor: impl FnOnce(edgewit_security::audit::AuditConfig) -> edgewit::security::audit::Auditor,
 ) -> Result<Arc<edgewit::security::Layer>, String> {
     let initial_admin = edgewit::security::initial_admin_password(|name| std::env::var(name).ok());
     let (security_config, store) = edgewit::security::store::load(
@@ -266,9 +269,13 @@ fn security_layer(
         config.security.policy(),
     ));
     tracing::info!("security on: {users} internal users");
+    // Audit logging (ADR 0076): audit.yml, or the stored audit configuration, sent where security.audit.type says.
+    let audit = edgewit::security::store::load_audit(&config.security, &store)
+        .map_err(|err| format!("security: {err}"))?;
     Ok(Arc::new(
         edgewit::security::Layer::new(security, Arc::clone(engine), store, &config.security)
-            .with_plugins(plugins),
+            .with_plugins(plugins)
+            .with_auditor(auditor(audit)),
     ))
 }
 

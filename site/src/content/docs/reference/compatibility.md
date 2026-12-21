@@ -187,5 +187,8 @@ in time in a cluster, `level=shards` in health, `_cluster/stats`, custom `routin
 `_update_by_query` too), SQL and PPL date functions and expressions in `WHERE`, `GROUP BY` and `ORDER BY`, SQL and PPL in a cluster, PPL's commands other than those listed above, remote reindex, the ingest processors not listed above (such as `geoip` and `user_agent`), data streams, snapshot repository types other than `fs`, `s3`, `azure` and `gcs`, searchable snapshots, `wait_for_completion=false` for `_reindex`, `_delete_by_query` and `_update_by_query` in a cluster, ISM actions other than `rollover`, `delete` and `snapshot`, char filters, normalizers and the tokenizers and filters `_analyze` does not list above, `_validate/query` and `_explain` in a cluster, and the `geo_shape` type and other geo queries and aggregations. See the [roadmap](../../project/roadmap/).
 
 OpenSearch's security plugin is implemented for internal users, roles, role mappings and action groups (see
-[Users and roles](../../guides/users-and-roles/)), document- and field-level security included on a single node (in a cluster, searches of a restricted index are refused);
-tenants, API keys, field masking and audit logs are not.
+[Users and roles](../../guides/users-and-roles/)), document- and field-level security included on a single node (in a cluster, searches of a restricted index are
+refused), and
+its audit log with the audit API (see [Audit logs](../../guides/users-and-roles/#audit-logs)). Compliance audit
+events, field masking, API keys, document- and field-level security in a cluster, and tenants are not yet; they come
+in that order.

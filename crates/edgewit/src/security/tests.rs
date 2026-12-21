@@ -1,18 +1,12 @@
 //! The security layer in front of the whole API: credentials, permissions, item checks in bodies and the security
 //! plugin's REST API (ADR 0032). Every password and hash here is fake.
 
-use std::{fs, sync::Arc};
-
 use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum_test::{TestResponse, TestServer};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use edgewit_core::{catalog::Catalog, engine::Engine};
-use edgewit_security::Security;
 use rstest::rstest;
 use serde_json::{Value, json};
-use tempfile::TempDir;
 
-use super::{Layer, protect, store};
 use crate::config::security::Security as Settings;
 
 /// The password of every test user.
@@ -62,51 +56,6 @@ logs_reader:
 logs_writer:
   users: [writer]
 ";
-
-/// A server with the full API behind the layer, seeded from YAML files, and the directories it lives in.
-struct Fixture {
-    server: TestServer,
-    _dirs: (TempDir, TempDir),
-}
-
-fn file(kind: &str, body: &str) -> String {
-    format!(
-        "_meta:\n  type: {kind}\n  config_version: 2\n{}",
-        body.replace("HASH", HASH)
-    )
-}
-
-fn fixture() -> Fixture {
-    let config_dir = tempfile::tempdir().expect("config dir");
-    fs::write(
-        config_dir.path().join("internal_users.yml"),
-        file("internalusers", USERS),
-    )
-    .expect("users");
-    fs::write(config_dir.path().join("roles.yml"), file("roles", ROLES)).expect("roles");
-    fs::write(
-        config_dir.path().join("roles_mapping.yml"),
-        file("rolesmapping", MAPPING),
-    )
-    .expect("mapping");
-    let data_dir = tempfile::tempdir().expect("data dir");
-    let settings = Settings {
-        enabled: true,
-        config_dir: Some(config_dir.path().to_owned()),
-        ..Settings::default()
-    };
-    let (config, store) = store::load(&settings, data_dir.path(), None).expect("load");
-    let catalog = Arc::new(Catalog::open(data_dir.path()).expect("catalog"));
-    let engine = Arc::new(Engine::new(catalog, data_dir.path(), 15 << 20));
-    engine.recover().expect("recover");
-    let security = Arc::new(Security::new(config, settings.policy()));
-    let layer = Arc::new(Layer::new(security, Arc::clone(&engine), store, &settings));
-    let server = TestServer::new(protect(crate::app(engine), layer));
-    Fixture {
-        server,
-        _dirs: (config_dir, data_dir),
-    }
-}
 
 fn as_user(user: &str) -> (HeaderName, HeaderValue) {
     as_login(user, PASSWORD)
@@ -495,6 +444,10 @@ fn the_initial_admin_password_comes_from_either_variable(
     assert_eq!(found.as_deref(), expected);
 }
 
+mod audit;
 mod changes;
+mod fixture;
 mod restricted;
 mod scrolls;
+
+use fixture::{Fixture, fixture};

@@ -262,9 +262,10 @@ class Conductor:
                 verdict = self.review(task, pr, round_no, worktree)
                 log(f"  review {round_no}: {verdict['verdict']}" + "".join(
                     f"\n      - ({r.get('owner')}) {r.get('item')}" for r in verdict.get("changes", [])))
-                if verdict["verdict"] == "merge" and "builder" in flow and not self.git.version_bumped(worktree):
+                if verdict["verdict"] == "merge" and "builder" in flow and self.git.version_bumped(worktree):
                     verdict = {"verdict": "changes", "changes": [{"owner": "builder", "item":
-                               "Bump the workspace version in the root Cargo.toml (\"Version bump\" in builder.md)."}]}
+                               "Revert the workspace version in Cargo.toml and Cargo.lock to main's: it is bumped "
+                               "on main after the merge (\"Version\" in builder.md)."}]}
                 if verdict["verdict"] == "merge":
                     self.merge(issue, task, pr, high_risk=bool(verdict.get("high_risk")))
                     return
