@@ -209,6 +209,7 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/_plugins/_ism/remove/{index}",
             "/_plugins/_ism/explain",
             "/_plugins/_ism/explain/{index}",
+            "/_edgewit/{index}/_changes",
             OPENAPI_PATH,
             DOCS_PATH
         ])
@@ -348,6 +349,7 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
         ("/_plugins/_ism/remove/{index}", &["post"][..]),
         ("/_plugins/_ism/explain", &["get"][..]),
         ("/_plugins/_ism/explain/{index}", &["get"][..]),
+        ("/_edgewit/{index}/_changes", &["get"][..]),
         (OPENAPI_PATH, &["get"][..]),
         (DOCS_PATH, &["get"][..]),
     ] {
