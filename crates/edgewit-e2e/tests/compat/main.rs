@@ -35,6 +35,7 @@ mod delete;
 mod delete_by_query;
 mod document_checks;
 mod documents;
+mod dynamic_detection;
 mod dynamic_mapping;
 mod encoded_names;
 mod full_text;

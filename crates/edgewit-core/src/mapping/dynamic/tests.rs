@@ -85,3 +85,61 @@ fn strict_and_false_add_nothing() {
     assert_eq!(added(&json!({"dynamic": "strict"}), json!({"x": 1})), None);
     assert_eq!(added(&json!({"dynamic": false}), json!({"x": 1})), None);
 }
+
+/// The type `value` gets as a new field under `mappings`, with its `print_format` when it has one.
+fn typed(mappings: &Value, value: &Value) -> Value {
+    added(mappings, json!({"f": value})).unwrap()["properties"]["f"].clone()
+}
+
+#[rstest::rstest]
+#[case::slashes("2025/05/26", json!({"type": "date", "format": "yyyy/MM/dd HH:mm:ss||yyyy/MM/dd||epoch_millis", "print_format": "yyyy/MM/dd HH:mm:ss"}))]
+#[case::slashes_with_time("2025/05/26 13:04:05", json!({"type": "date", "format": "yyyy/MM/dd HH:mm:ss||yyyy/MM/dd||epoch_millis", "print_format": "yyyy/MM/dd HH:mm:ss"}))]
+#[case::slashes_with_zone("2025/05/26 13:04:05 +0200", json!({"type": "text", "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}}))]
+#[case::year_month("2025-05", json!({"type": "date"}))]
+#[case::number_is_never_a_date("2025", json!({"type": "text", "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}}))]
+fn strings_are_detected_as_opensearch_detects_them(#[case] text: &str, #[case] field: Value) {
+    assert_eq!(typed(&json!({}), &json!(text)), field);
+}
+
+#[rstest::rstest]
+#[case::long("42", "long")]
+#[case::plus("+5", "long")]
+#[case::fraction("1.5", "float")]
+#[case::suffix("5d", "float")]
+#[case::too_big_for_long("9223372036854775808", "float")]
+#[case::hex("0x10", "text")]
+#[case::date_first("2025-05-26", "date")]
+fn numeric_detection_types_numbers_in_strings(#[case] text: &str, #[case] kind: &str) {
+    assert_eq!(
+        typed(&json!({"numeric_detection": true}), &json!(text))["type"],
+        kind
+    );
+}
+
+#[test]
+fn numeric_detection_reaches_new_objects() {
+    let mappings = json!({"numeric_detection": true});
+    assert_eq!(
+        added(&mappings, json!({"o": {"x": "5", "y": {"z": "1.5"}}})),
+        Some(json!({"properties": {"o": {"properties": {
+            "x": {"type": "long"}, "y": {"properties": {"z": {"type": "float"}}},
+        }}}}))
+    );
+}
+
+#[test]
+fn date_detection_off_keeps_dates_as_text() {
+    assert_eq!(
+        typed(&json!({"date_detection": false}), &json!("2025-05-26"))["type"],
+        "text"
+    );
+}
+
+#[rstest::rstest]
+#[case::first_format("05/26/2025", json!({"type": "date", "format": "MM/dd/yyyy", "print_format": "MM/dd/yyyy"}))]
+#[case::second_format("26-05-2025", json!({"type": "date", "format": "dd-MM-yyyy", "print_format": "dd-MM-yyyy"}))]
+#[case::default_left_out("2025-05-26", json!({"type": "text", "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}}))]
+fn dynamic_date_formats_replace_the_defaults(#[case] text: &str, #[case] field: Value) {
+    let mappings = json!({"dynamic_date_formats": ["MM/dd/yyyy", "dd-MM-yyyy"]});
+    assert_eq!(typed(&mappings, &json!(text)), field);
+}

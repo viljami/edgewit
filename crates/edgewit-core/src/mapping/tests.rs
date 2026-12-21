@@ -3,7 +3,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{Dynamic, FieldType, Mappings, Properties};
+use super::{Dynamic, FieldType, MappingUpdate, Mappings, Properties};
 use crate::error::ErrorKind;
 
 fn parsed(value: &Value) -> Mappings {
@@ -331,4 +331,58 @@ fn invalid_date_patterns_are_illegal_arguments(#[case] format: &str, #[case] rea
     let err = Mappings::parse(&value).expect_err("refused format");
     assert_eq!(err.kind, ErrorKind::IllegalArgumentException, "{format}");
     assert_eq!(err.reason, reason);
+}
+
+#[test]
+fn detection_settings_are_shown_only_when_given() {
+    let given = json!({
+        "dynamic_date_formats": ["MM/dd/yyyy"], "date_detection": false, "numeric_detection": true,
+    });
+    assert_eq!(parsed(&given).render(), given);
+    assert_eq!(parsed(&json!({})).render(), json!({}));
+}
+
+#[rstest]
+#[case::strings(json!({"date_detection": "false", "numeric_detection": "true"}), json!({"date_detection": false, "numeric_detection": true}))]
+#[case::older_name(json!({"date_formats": ["MM/dd/yyyy"]}), json!({"dynamic_date_formats": ["MM/dd/yyyy"]}))]
+#[case::one_format(json!({"dynamic_date_formats": "MM/dd/yyyy"}), json!({"dynamic_date_formats": ["MM/dd/yyyy"]}))]
+#[case::none(json!({"dynamic_date_formats": "none"}), json!({"dynamic_date_formats": []}))]
+fn detection_settings_are_read_as_opensearch_reads_them(
+    #[case] given: Value,
+    #[case] shown: Value,
+) {
+    assert_eq!(parsed(&given).render(), shown);
+}
+
+#[rstest]
+#[case::not_boolean(json!({"numeric_detection": "yes"}), ErrorKind::IllegalArgumentException, "Could not convert [numeric_detection] to boolean")]
+#[case::epoch(json!({"dynamic_date_formats": ["epoch_millis"]}), ErrorKind::MapperParsingException, "Epoch [epoch_millis] is not supported as dynamic date format")]
+#[case::invalid(json!({"dynamic_date_formats": ["yyyy-bb"]}), ErrorKind::IllegalArgumentException, "Invalid format: [yyyy-bb]: Unknown pattern letter: b")]
+#[case::unsupported(json!({"dynamic_date_formats": ["basic_date"]}), ErrorKind::MapperParsingException, "dynamic date format [basic_date] is not supported by Edgewit")]
+fn bad_detection_settings_are_refused(
+    #[case] given: Value,
+    #[case] kind: ErrorKind,
+    #[case] reason: &str,
+) {
+    let err = Mappings::parse(&given).expect_err("refused");
+    assert_eq!((err.kind, err.reason.as_str()), (kind, reason));
+}
+
+#[test]
+fn put_mapping_changes_only_the_detection_settings_it_names() {
+    let mut mappings = parsed(&json!({"date_detection": false, "numeric_detection": false}));
+    let update = MappingUpdate::parse(&json!({"numeric_detection": true})).unwrap();
+    mappings.merge(&update).unwrap();
+    assert_eq!(
+        mappings.render(),
+        json!({"date_detection": false, "numeric_detection": true})
+    );
+}
+
+#[test]
+fn a_date_print_format_is_kept_and_shown() {
+    let field =
+        json!({"type": "date", "format": "yyyy/MM/dd||epoch_millis", "print_format": "yyyy/MM/dd"});
+    let mappings = parsed(&json!({"properties": {"d": field}}));
+    assert_eq!(mappings.render()["properties"]["d"], field);
 }
