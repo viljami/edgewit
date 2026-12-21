@@ -111,6 +111,9 @@ order of the later items.
   `numeric_detection`; dynamic templates by name, path or detected type, with `strict_allow_templates` and
   `false_allow_templates`; regular expressions (`/regex/` and the `regexp` query) and fuzzy terms (`term~2` and the
   `fuzzy` query); and a Prometheus metrics endpoint, `GET /_prometheus/metrics`. See [Mappings](../../guides/mappings/).
+- **Audit logs (vNEXT):** failed logins, refused and granted requests and index changes, recorded as OpenSearch's
+  security plugin records them, into a daily `security-auditlog-*` index, standard output or the server log, with
+  `audit.yml` and the audit API. See [Users and roles](../../guides/users-and-roles/#audit-logs).
 
 ## Next
 
@@ -134,6 +137,9 @@ order of the later items.
 
   Balancing by shard size, `total_shards_per_node`, `_cluster/stats` and `level=shards` in health also remain from the
   allocation milestones.
+- **The rest of OpenSearch's security plugin,** one release each: compliance audit (security changes, watched reads
+  and writes, settings changes, webhook and remote sinks), field masking, API keys, document- and field-level security
+  in a cluster, and Dashboards tenants.
 - **`match` with `AND`.** The one search of the comparison where OpenSearch is still ahead, by about 5%.
 - **Ingest speed.** OpenSearch still loads the comparison's data about a quarter faster.
 - **Performance and size targets,** after the comparison: hard memory, image size and latency targets, set from the
@@ -147,4 +153,3 @@ These are designed or sketched, and wait for users who need them:
 - **WebAssembly plugins.** [Sidecar plugins](../../guides/plugins/) cover whole features; an embedded WebAssembly
   runtime would add custom per-document code (ingest processors, analyzers) without rebuilding anything.
 - **More of OpenSearch:** `nested` fields as separate documents (today a `nested` field is stored as an object).
-- **Tenants and API keys,** on top of the users and roles Edgewit already has, if anyone needs them.
