@@ -8,8 +8,10 @@
 #   deny       shipped code: no jemalloc, licenses, advisories; all code incl. tests: crates.io only
 #
 # Path filtering: the `changes` job decides whether the Rust/image jobs run. Jobs skipped by `if:`
-# report "skipped", which satisfies required status checks. When unsure, it runs everything:
-# CI files themselves, manual runs and release tags always build.
+# report "skipped", which satisfies required status checks. A site or docs PR skips them, even though it
+# bumps the version: a Cargo.toml/Cargo.lock change that is only the workspace version does not count.
+# When unsure, it runs everything: ci.yml itself, manual runs and release tags always build.
+#   scripts    unit tests of .github/scripts, when they change
 #   test       unit + integration tests on native amd64 AND arm64
 #   oracle     OpenSearch-compat e2e tests pass against real OpenSearch (proves the tests are right)
 #   image      per-arch native image build, smoke + e2e against the image, size report / gate
@@ -51,7 +53,8 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      rust: ${{ steps.filter.outputs.rust == 'true' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') }}
+      rust: ${{ steps.decide.outputs.rust }}
+      scripts: ${{ steps.filter.outputs.scripts == 'true' || github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: filter
@@ -60,11 +63,13 @@ jobs:
           # Push: compare with the commit before the push on this branch (not the default branch).
           # Pull request: compares with the PR base automatically (this input is ignored).
           base: ${{ github.ref_name }}
+          # rust: code, toolchain and build inputs, this workflow, and the scripts the Rust jobs run.
+          # manifests: the root Cargo.toml and Cargo.lock. Every PR bumps the version in both, so they count
+          #   only when more than the version changed (the `decide` step below).
+          # scripts: CI's Python and shell scripts, tested by the `scripts` job.
           filters: |
             rust:
               - 'crates/**'
-              - 'Cargo.toml'
-              - 'Cargo.lock'
               - 'rust-toolchain.toml'
               - 'clippy.toml'
               - 'rustfmt.toml'
@@ -72,9 +77,50 @@ jobs:
               - 'Dockerfile'
               - 'docker-entrypoint.sh'
               - '.dockerignore'
-              - 'Makefile'
-              - '.github/workflows/**'
+              - '.github/workflows/ci.yml'
+              - '.github/scripts/lint.sh'
+              - '.github/scripts/check-snapshots.sh'
+              - '.github/scripts/check-sources.sh'
+              - '.github/scripts/size-gate.sh'
+              - '.github/scripts/image-size.sh'
+            manifests:
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+            scripts:
               - '.github/scripts/**'
+      - name: Fetch the base commit of a manifest-only change
+        id: base
+        if: steps.filter.outputs.rust != 'true' && steps.filter.outputs.manifests == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git fetch --quiet --depth=1 origin "$BASE_SHA"; then echo "sha=$BASE_SHA" >>"$GITHUB_OUTPUT"; fi
+      - name: Decide whether the Rust jobs run
+        id: decide
+        env:
+          RUST: ${{ steps.filter.outputs.rust == 'true' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') }}
+          MANIFESTS: ${{ steps.filter.outputs.manifests }}
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: |
+          rust=$RUST
+          if [ "$rust" != true ] && [ "$MANIFESTS" = true ]; then
+            # A bare version bump does not change what the Rust jobs test. Unsure (no base commit): run them.
+            if [ -n "$BASE_SHA" ] && [ "$(python3 .github/scripts/version_bump_only.py "$BASE_SHA" HEAD)" = true ]; then
+              echo "Cargo.toml and Cargo.lock changed only by the workspace version: Rust jobs skipped."
+            else
+              rust=true
+            fi
+          fi
+          echo "rust=$rust" | tee -a "$GITHUB_OUTPUT"
+
+  # Unit tests of CI's own scripts (conductor, role gate, snapshot check, version-bump check).
+  scripts:
+    needs: changes
+    if: needs.changes.outputs.scripts == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 -m unittest discover -s .github/scripts/tests
 
   secrets:
     runs-on: ubuntu-latest
@@ -402,7 +448,7 @@ jobs:
   # gates skipped by the path filter count as passed. Branch protection requires only this check.
   ci-ok:
     if: always()
-    needs: [changes, secrets, roles, lint, deny, test, oracle, image, push, publish]
+    needs: [changes, secrets, roles, scripts, lint, deny, test, oracle, image, push, publish]
     runs-on: ubuntu-latest
     steps:
       - name: All gates passed or were skipped as irrelevant
