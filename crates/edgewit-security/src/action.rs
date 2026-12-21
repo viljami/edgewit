@@ -179,6 +179,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_cluster", "allocation", "explain"] => cluster(&["cluster:monitor/allocation/explain"]),
         ["_cluster", "reroute"] => cluster(&["cluster:admin/reroute"]),
         ["_cluster", "pending_tasks"] => cluster(&["cluster:monitor/task"]),
+        ["_remote", "info"] => cluster(&["cluster:monitor/remote/info"]),
         ["_cluster", "settings"] => cluster(&["cluster:admin/settings/update"]),
         ["_cluster", "voting_config_exclusions"] if method == "DELETE" => {
             cluster(&["cluster:admin/voting_config/clear_exclusions"])

@@ -95,6 +95,7 @@ fn index(action: &'static str, expression: &str, creates: bool) -> Access {
     index("indices:data/read/point_in_time/create", "logs", false)
 )]
 #[case::list_pits("GET", "/_search/point_in_time/_all", cluster(&["indices:data/read/point_in_time/readall"]))]
+#[case::remote_info("GET", "/_remote/info", cluster(&["cluster:monitor/remote/info"]))]
 #[case::list_tasks("GET", "/_tasks", cluster(&["cluster:monitor/tasks/lists"]))]
 #[case::get_task("GET", "/_tasks/node:1", cluster(&["cluster:monitor/task/get"]))]
 #[case::cancel_task("POST", "/_tasks/node:1/_cancel", cluster(&["cluster:admin/tasks/cancel"]))]

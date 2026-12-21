@@ -192,6 +192,15 @@ impl Store {
         Ok(())
     }
 
+    /// The settings in effect, flat: the transient ones over the persistent ones.
+    #[must_use]
+    pub fn flat(&self) -> Map<String, Value> {
+        let values = self.values();
+        let mut flat = values.persistent;
+        flat.extend(values.transient);
+        flat
+    }
+
     fn values(&self) -> Values {
         self.values
             .lock()
@@ -286,6 +295,9 @@ pub async fn put(
     apply(&mut next.persistent, &persistent);
     apply(&mut next.transient, &transient);
     next.check_watermarks()?;
+    let mut effective = next.persistent.clone();
+    effective.extend(next.transient.clone());
+    crate::remote::check_enabled(&effective)?;
     if let Some(dir) = &store.dir {
         let bytes = serde_json::to_vec_pretty(&next.persistent).map_err(io::Error::other);
         bytes
@@ -326,6 +338,16 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
     }
     flat.into_iter()
         .map(|(name, value)| {
+            if crate::remote::is_setting(&name) {
+                return Ok((
+                    name.clone(),
+                    if value.is_null() {
+                        Value::Null
+                    } else {
+                        crate::remote::check(&name, &value)?
+                    },
+                ));
+            }
             let kind = KNOWN
                 .iter()
                 .find(|(known, ..)| *known == name)

@@ -188,6 +188,22 @@ node, searches and aggregations fan out and are merged exactly as one node merge
 `_nodes/stats` add up the nodes. Index State Management and rollup jobs run on the cluster manager over the whole
 cluster.
 
+## Remote clusters
+
+A cluster can name other Edgewit clusters by the transport addresses of some of their nodes, with OpenSearch's
+settings (vNEXT). A device searched from elsewhere runs as a cluster of one, and with transport TLS the clusters must
+trust each other's certificate authority.
+
+```sh
+curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' -d '{
+  "persistent": {"cluster.remote.edge-1.seeds": ["10.0.0.7:9300"], "cluster.remote.edge-1.skip_unavailable": true}
+}'
+curl -s localhost:9200/_remote/info
+```
+
+`_remote/info` asks each seed whether it answers and reports the remote as `connected` when a node of a formed
+cluster does. Searching `edge-1:logs-*` from the central cluster comes next.
+
 ## Removing a node for good
 
 A cluster-manager-eligible node votes in elections. To take one out without risking the majority, exclude it from
