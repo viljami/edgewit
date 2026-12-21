@@ -83,21 +83,17 @@ Good targets: duplication (see "Shared code"), unclear names, long functions, de
 
 Write self-documenting code: names, types and small functions say what happens. A comment explains **why**: a decision, a constraint, a trade-off, a link to the spec or an ADR. Never write a comment that restates what the code does. The one exception is a complex algorithm, where a short summary of how it works helps the reader.
 
-## Version bump
+## Version
 
-Every builder PR bumps the workspace version in the root `Cargo.toml` (`[workspace.package] version`), once per PR, in your last commit. CI tags the published image with it.
+Never change the workspace version (`[workspace.package] version` in the root `Cargo.toml`, and `Cargo.lock`). CI's `release` job bumps it once on `main` after the merge and tags the published image with it, so open PRs never conflict on it (`docs/workflow.md`, "Versions"). CI fails a PR that changes it. Your job is the class:
 
 1. Classify the PR's shipped change (crates `[dependencies]` and `src/`, not tests or docs), from the user's point of view:
    - **major**: breaks existing behavior: a changed or removed endpoint, response field, config key or on-disk format;
    - **minor**: new behavior that is backwards compatible: a new endpoint, parameter, field or config key;
    - **patch**: a fix or an internal change with no new behavior (refactors are patch).
-2. Bump:
-   - **Release version** (`X.Y.Z`): bump that part and reset the lower ones (`2.1.3` → minor → `2.2.0`).
-   - **Pre-release** (`X.Y.Z-alpha.N`): bump only the pre-release number (`2.0.0-alpha.1` → `2.0.0-alpha.2`), whatever the class. Leaving the pre-release (`2.0.0`) is the human's decision.
-3. Run `cargo build` so `Cargo.lock` picks up the new version (CI runs `--locked`), and commit both files.
-4. Put one line in your final message: `Version: <old> → <new> (<class>: <why>)`.
-
-If the branch already bumps the version compared with `main` (a later round), do not bump again; only correct it if the class changed. If `main` moved and the bump conflicts, take `main`'s version and bump from there.
+2. Put the trailer `Semver: <class>` in your last commit, next to `Agent-Role:`. No trailer means patch. In a later round, add a commit with the trailer only if the class changed: the highest class in the PR wins.
+3. Where docs or the site name the version the change ships in ("done in …"), write `vNEXT`: the release job replaces it.
+4. Put one line in your final message: `Semver: <class> (<why>)`.
 
 ## Stay small
 

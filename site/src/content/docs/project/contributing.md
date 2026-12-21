@@ -22,6 +22,9 @@ Edgewit is MIT-licensed and developed in the open at
   compatibility tests run against a real OpenSearch first.
 - **Small pull requests.** One behavior per PR, with tests. `make lint test` must pass: formatting, clippy pedantic
   with no suppressions, no `unsafe`, and no `.rs` file over 500 lines.
+- **No version bumps in a PR.** CI bumps the version on `main` after each merge, so pull requests never conflict
+  on it. Say how big the change is with a `Semver: major`, `minor` or `patch` commit trailer (patch if you leave it
+  out), and write `vNEXT` where a page names the release your change ships in.
 - **The spec** in [`docs/spec.md`](https://github.com/viljami/edgewit/blob/main/docs/spec.md) says what Edgewit
   builds; architecture decisions are in [`docs/adr`](https://github.com/viljami/edgewit/tree/main/docs/adr).
 

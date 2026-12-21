@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Say whether the root Cargo.toml and Cargo.lock differ between two commits only by the workspace version.
 
-Every PR bumps the workspace version (CLAUDE.md), so every PR touches both files. CI's `changes` job uses this
-to tell a bare version bump (a site or docs PR) from a real Rust change, so the Rust jobs can be skipped.
+The `release` job bumps the workspace version on main after merges (docs/workflow.md, "Versions"), so a push
+to main can include a release commit. CI's `changes` job uses this to tell a bare version bump from a real Rust
+change, so the Rust jobs can be skipped.
 
 Usage: version_bump_only.py BASE HEAD
 Prints `true` when the two files differ at most in the workspace version (root `[workspace.package] version`,
