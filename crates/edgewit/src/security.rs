@@ -120,6 +120,8 @@ impl Layer {
     #[must_use]
     pub fn with_auditor(mut self, auditor: audit::Auditor) -> Self {
         self.auditor = Arc::new(auditor);
+        self.engine
+            .set_watcher(Arc::new(audit::compliance::Watcher));
         self
     }
 
@@ -302,10 +304,11 @@ async fn authorize(
                 return err.into_response();
             }
             audit::granted(action, &expressions);
-            match required.body {
+            let response = match required.body {
                 Some(body) => bodies::check(layer, &subject, &body, request, next).await,
                 None => next.run(request).await,
-            }
+            };
+            audit::compliance::documents_read(action, response).await
         }
     }
 }

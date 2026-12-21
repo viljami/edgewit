@@ -5,11 +5,13 @@
 //! plugin records them on its transport layer, for a request from REST: `MISSING_PRIVILEGES` and `GRANTED_PRIVILEGES`
 //! with the action and its indices, and `INDEX_EVENT` for a granted `indices:admin/*` action. A denied item of a
 //! `_bulk`, `_mget` or `_msearch` is one `MISSING_PRIVILEGES` event of its own. The security REST API's own access check
-//! is recorded on the REST layer, as the plugin records it.
+//! is recorded on the REST layer, as the plugin records it. Compliance events of watched documents are recorded by
+//! [`compliance`].
 //!
 //! While a request runs, its [`Scope`] is in a task-local, so the code that refuses an item or a scroll records the
 //! event without the request being passed down to it.
 
+pub mod compliance;
 pub mod sink;
 
 use std::{
@@ -45,6 +47,8 @@ pub struct Auditor {
     node: Node,
     /// `None` with `security.audit.type = "none"`: nothing is recorded.
     sink: Option<mpsc::Sender<sink::Record>>,
+    /// The index name pattern of the `internal_opensearch` sink.
+    index: Option<String>,
 }
 
 impl Auditor {
@@ -55,6 +59,7 @@ impl Auditor {
             rules: RwLock::new(Arc::new(Rules::new(AuditConfig::default()))),
             node: Node::default(),
             sink: None,
+            index: None,
         }
     }
 
@@ -65,7 +70,24 @@ impl Auditor {
             rules: RwLock::new(Arc::new(Rules::new(config))),
             node,
             sink,
+            index: None,
         }
+    }
+
+    /// This auditor, writing to the indices `pattern` names.
+    #[must_use]
+    pub fn with_index(self, pattern: Option<String>) -> Self {
+        Self {
+            index: pattern,
+            ..self
+        }
+    }
+
+    /// Whether `index` is the index events are written to now, which compliance logging never watches.
+    fn is_audit_index(&self, index: &str) -> bool {
+        self.index.as_ref().is_some_and(|pattern| {
+            sink::index_name(pattern, now_millis()).eq_ignore_ascii_case(index)
+        })
     }
 
     /// The rules in force.
@@ -85,8 +107,8 @@ impl Auditor {
         self.sink.is_some() && self.rules().config().enabled
     }
 
-    /// A new event, stamped now.
-    fn event(&self, category: Category, layer: Origin) -> (Event, i64) {
+    /// A new event, stamped now; compliance events have no `layer`.
+    fn event(&self, category: Category, layer: Option<Origin>) -> (Event, i64) {
         let millis = now_millis();
         let timestamp = format!(
             "{}+00:00",
@@ -149,6 +171,7 @@ pub fn start(
         host_name: address,
         cluster_name: node.cluster_name.clone(),
     };
+    let index = (settings.kind == AuditType::InternalOpensearch).then(|| settings.index.clone());
     let target = match settings.kind {
         AuditType::None => None,
         AuditType::Debug => Some(sink::Target::Debug),
@@ -158,7 +181,7 @@ pub fn start(
             api: api.clone(),
         }),
     };
-    Auditor::new(config, node, target.map(sink::spawn))
+    Auditor::new(config, node, target.map(sink::spawn)).with_index(index)
 }
 
 /// What one request's events show.
@@ -216,7 +239,9 @@ impl Scope {
         if !self.rules.rest(Category::FailedLogin, user, &self.path) {
             return;
         }
-        let mut event = self.auditor.event(Category::FailedLogin, Origin::Rest);
+        let mut event = self
+            .auditor
+            .event(Category::FailedLogin, Some(Origin::Rest));
         event.0.add_rest_request(&self.request(), &self.rules);
         event.0.set("audit_request_effective_user", user);
         event.0.set("audit_request_effective_user_is_admin", false);
@@ -258,7 +283,7 @@ impl Scope {
         if !self.rules.transport(category, self.user(), action, kind) {
             return;
         }
-        let (mut event, millis) = self.auditor.event(category, Origin::Transport);
+        let (mut event, millis) = self.auditor.event(category, Some(Origin::Transport));
         event.add_transport_request(&self.request(), &self.rules);
         self.add_user(&mut event);
         event.add_privilege(action, kind);
@@ -298,7 +323,7 @@ impl Scope {
     }
 
     fn rest_event(&self, category: Category) -> (Event, i64) {
-        let (mut event, millis) = self.auditor.event(category, Origin::Rest);
+        let (mut event, millis) = self.auditor.event(category, Some(Origin::Rest));
         event.add_rest_request(&self.request(), &self.rules);
         self.add_user(&mut event);
         (event, millis)
@@ -336,6 +361,15 @@ pub fn missing_privileges(action: &str, expression: &str) {
         &[expression]
     };
     missing_privileges_in(action, expressions);
+}
+
+/// `call` with the scope of the request that runs now, for a blocking thread that writes or reads for the request.
+pub fn carried<T>(call: impl FnOnce() -> T) -> impl FnOnce() -> T {
+    let scope = SCOPE.try_with(Arc::clone).ok();
+    move || match scope {
+        Some(scope) => SCOPE.sync_scope(scope, call),
+        None => call(),
+    }
 }
 
 /// Reads the body of a refused `request` for the event that records it, in the request that runs now.

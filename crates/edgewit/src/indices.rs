@@ -193,11 +193,12 @@ pub(crate) fn reject_path(method: &Method, path: &str, index: &str) -> Result<()
     }
 }
 
-/// Runs a catalog call off the runtime threads, since a change holds the catalog lock through an fsync (ADR 0005).
+/// Runs a catalog call off the runtime threads, since a change holds the catalog lock through an fsync (ADR 0005), with
+/// the request's audit scope (ADR 0076).
 pub(crate) async fn blocking<T: Send + 'static>(
     call: impl FnOnce() -> Result<T, IndexError> + Send + 'static,
 ) -> Result<T, OpenSearchError> {
-    match tokio::task::spawn_blocking(call).await {
+    match tokio::task::spawn_blocking(crate::security::audit::carried(call)).await {
         Ok(result) => result.map_err(OpenSearchError::from),
         Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
     }
