@@ -96,9 +96,9 @@ OpenSearch-shaped error that says so, never with a silently different result.
   pipelines, and no `nested` fields as separate documents yet. Document- and field-level security, scroll and point in
   time work on a single node only. See
   [compatibility](../compatibility/).
-- **Dynamic mappings without tuning.** New indices map new fields as OpenSearch does (`dynamic: true`, the default
-  since 3.0), but dynamic templates, `numeric_detection` and custom date formats are not supported; `strict` and
-  `false` work as in OpenSearch.
+- **Dynamic mappings as in OpenSearch.** New indices map new fields (`dynamic: true`, the default since 3.0), with
+  date and numeric detection and dynamic templates; `strict` and `false` work as in OpenSearch. See
+  [Mappings](../../guides/mappings/).
 
 ## Source and design
 

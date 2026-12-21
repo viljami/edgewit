@@ -285,7 +285,7 @@ async fn respond(
 }
 
 /// The node's entry: what every answer carries, and the metrics asked for that Edgewit reports.
-fn stats(
+pub(crate) fn stats(
     node: &Node,
     engine: &Engine,
     metrics: &[&str],

@@ -346,7 +346,7 @@ async fn index_document(
         let (mut meta, mut shard) = engine.index_for(&index, &id)?;
         meta.settings.writable(&meta.name)?;
         let fields = document::parse(source.as_bytes())?;
-        if engine.map_dynamic(&meta, &fields)?.is_some() {
+        if engine.map_dynamic(&meta, &id, &fields)?.is_some() {
             (meta, shard) = engine.index_for(&index, &id)?;
         }
         document::check(&meta.mappings, &id, &fields)?;

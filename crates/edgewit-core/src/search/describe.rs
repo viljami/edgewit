@@ -62,6 +62,15 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
         Query::Match(query) => matched(mappings, query),
         Query::MatchPhrase(query) => phrase(mappings, query),
         Query::TermPattern(query) => pattern(query),
+        Query::Fuzzy(query) => {
+            let edits = query.options.fuzziness.distance(&query.value);
+            let shown: Vec<String> = query
+                .fields
+                .iter()
+                .map(|(field, _)| format!("{field}:{}~{edits}", query.value))
+                .collect();
+            boosted(shown.join(" | "), query.boost)
+        }
         Query::ConstantScore { filter, boost } => boosted(
             format!("ConstantScore({})", describe(filter, mappings)),
             *boost,
@@ -287,6 +296,7 @@ fn pattern(query: &TermPattern) -> String {
     let shown = match query.kind {
         Kind::Prefix => format!("{}:{}*", query.field, query.value),
         Kind::Wildcard => format!("{}:{}", query.field, query.value),
+        Kind::Regexp(_) => format!("{}:/{}/", query.field, query.value),
     };
     boosted(shown, query.boost)
 }

@@ -106,6 +106,11 @@ order of the later items.
 - **Snapshot policies (3.31.0 to 3.34.0):** snapshot management policies (`_plugins/_sm/policies`) take snapshots on
   a cron schedule and delete them by age and count, and ISM policies can take a snapshot of an index, for example
   before deleting it.
+- **Mappings that tune themselves, and more of `query_string` (3.35.0 to 3.40.0):** Java date patterns in a date
+  field's `format`, such as `yyyy/MM/dd HH:mm:ss Z`; `date_detection`, `dynamic_date_formats` and
+  `numeric_detection`; dynamic templates by name, path or detected type, with `strict_allow_templates` and
+  `false_allow_templates`; regular expressions (`/regex/` and the `regexp` query) and fuzzy terms (`term~2` and the
+  `fuzzy` query); and a Prometheus metrics endpoint, `GET /_prometheus/metrics`. See [Mappings](../../guides/mappings/).
 
 ## Next
 
@@ -141,7 +146,5 @@ These are designed or sketched, and wait for users who need them:
 - **A change feed** (`_changes` from a `_seq_no`), so other systems can follow an index.
 - **WebAssembly plugins.** [Sidecar plugins](../../guides/plugins/) cover whole features; an embedded WebAssembly
   runtime would add custom per-document code (ingest processors, analyzers) without rebuilding anything.
-- **More of OpenSearch:** dynamic templates and `numeric_detection`, regular expressions and fuzzy terms in
-  `query_string`, a Prometheus metrics endpoint (node metrics are in `_nodes/stats` today), and `nested` fields as
-  separate documents (today a `nested` field is stored as an object).
+- **More of OpenSearch:** `nested` fields as separate documents (today a `nested` field is stored as an object).
 - **Tenants and API keys,** on top of the users and roles Edgewit already has, if anyone needs them.

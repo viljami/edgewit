@@ -21,6 +21,7 @@ impl Mappings {
         if let Some(meta) = &update.meta {
             self.meta = Some(meta.clone());
         }
+        self.detection.merge(&update.detection);
         for (path, given) in &update.options {
             let current = self.options.entry(path.clone()).or_default();
             for (param, value) in given {

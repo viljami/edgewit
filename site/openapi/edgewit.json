@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "3.34.5"
+    "version": "3.40.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2286,6 +2286,21 @@
           }
         },
         "summary": "Handles `POST /_plugins/_sql/close`: frees a cursor's scroll."
+      }
+    },
+    "/_prometheus/metrics": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter; the indices cannot be read.",
+        "operationId": "metrics",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {}
+            },
+            "description": "Metrics in Prometheus' text format."
+          }
+        },
+        "summary": "Handles `GET /_prometheus/metrics`."
       }
     },
     "/_recovery": {
