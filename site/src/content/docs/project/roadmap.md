@@ -89,6 +89,13 @@ order of the later items.
 
 ## Next
 
+- **Mappings that tune themselves, and more of `query_string`.** In five milestones, each usable on its own:
+  1. Java date patterns in a date field's `format`, such as `yyyy/MM/dd HH:mm:ss Z` (done in 3.35.0).
+  2. `date_detection`, `dynamic_date_formats` and `numeric_detection`. Numeric detection stays off by default, as in
+     OpenSearch; one catch-all index template turns it on.
+  3. Dynamic templates: map new fields by name, path or detected type.
+  4. Regular expressions (`/regex/`) and fuzzy terms (`term~2`) in `query_string`.
+  5. A Prometheus metrics endpoint, `GET /_prometheus/metrics`.
 - **Tail latency under load.** Edgewit's throughput is ahead, but its p99 with many clients is higher than
   OpenSearch's: the slowest searches hold up the rest.
 - **`match` with `AND`.** The one search of the comparison where OpenSearch is still ahead, by about 5%.
@@ -104,7 +111,5 @@ These are designed or sketched, and wait for users who need them:
   which you need.
 - **A change feed** (`_changes` from a `_seq_no`), so other systems can follow an index.
 - **WebAssembly transforms** in the sidecar, for custom per-message code without rebuilding anything.
-- **More of OpenSearch:** dynamic templates and `numeric_detection`, regular expressions and fuzzy terms in `query_string`, incremental snapshots and other repository types, a
-  metrics endpoint, and `nested` fields as separate documents (today a `nested`
-  field is stored as an object).
+- **More of OpenSearch:** `nested` fields as separate documents (today a `nested` field is stored as an object).
 - **Tenants and API keys,** on top of the users and roles Edgewit already has, if anyone needs them.
