@@ -1,12 +1,11 @@
 ---
 // Where the numbers on a page come from, so a reader can check them.
-import { latest, baseline, ingest, memory, sourceUrl } from './bench';
+import { latest, ingest, memory, sourceUrl } from './bench';
 const file = (path: string) => path.split('/').pop();
 ---
 
 <p class="bench-source">
-	Latency and load: <a href={sourceUrl(latest.source)}>{file(latest.source)}</a>. Baseline:
-	<a href={sourceUrl(baseline.source)}>{file(baseline.source)}</a>. Memory and disk:
+	Latency and load: <a href={sourceUrl(latest.source)}>{file(latest.source)}</a>. Memory and disk:
 	<a href={sourceUrl(memory.source)}>{file(memory.source)}</a>. Ingest speed:
 	<a href={sourceUrl(ingest.source)}>{file(ingest.source)}</a>{ingest.version && ` (Edgewit ${ingest.version})`}.
 	Both servers ran in Docker with 2 CPUs and 2 GiB of memory each, OpenSearch 3.10.1 with a 1 GiB heap and its
