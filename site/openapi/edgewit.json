@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "2.7.0"
+    "version": "3.34.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -131,6 +131,28 @@
         "summary": "Handles `POST /_aliases`: every action in one catalog commit, or none."
       }
     },
+    "/_analyze": {
+      "get": {
+        "description": "# Errors\n\n400 for a body OpenSearch refuses or an analyzer, tokenizer or filter that Edgewit does not have.",
+        "operationId": "get_all",
+        "responses": {
+          "200": {
+            "description": "The tokens of each text."
+          }
+        },
+        "summary": "Handles `GET /_analyze`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs [`get_all`].",
+        "operationId": "post_all",
+        "responses": {
+          "200": {
+            "description": "The tokens of each text."
+          }
+        },
+        "summary": "Handles `POST /_analyze`, as `GET`."
+      }
+    },
     "/_bulk": {
       "post": {
         "description": "# Errors\n\nOpenSearch's request-level 400s (empty body, malformed or unterminated NDJSON, a missing index or id), and 503\nduring recovery. Failures of single operations are items of a 200.",
@@ -175,6 +197,18 @@
         "summary": "Handles `PUT /_bulk`, the same as `POST`."
       }
     },
+    "/_cache/clear": {
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter.",
+        "operationId": "clear_cache_all",
+        "responses": {
+          "200": {
+            "description": "`_shards` counts the copies."
+          }
+        },
+        "summary": "Handles `POST /_cache/clear`."
+      }
+    },
     "/_cat/aliases": {
       "get": {
         "description": "# Errors\n\nAs [`count_all`].",
@@ -208,6 +242,30 @@
           }
         },
         "summary": "Handles `GET /_cat/aliases/{alias}`: the aliases a comma list of names or `*` patterns matches."
+      }
+    },
+    "/_cat/allocation": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or column.",
+        "operationId": "allocation",
+        "responses": {
+          "200": {
+            "description": "Shards and disk per node."
+          }
+        },
+        "summary": "Handles `GET /_cat/allocation`: this node's shard copies and disk, and a row for unassigned replicas."
+      }
+    },
+    "/_cat/cluster_manager": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or column.",
+        "operationId": "cluster_manager",
+        "responses": {
+          "200": {
+            "description": "The elected cluster manager."
+          }
+        },
+        "summary": "Handles `GET /_cat/cluster_manager`."
       }
     },
     "/_cat/count": {
@@ -295,6 +353,18 @@
         "summary": "Handles `GET /_cat/indices/{index}`: the indices a multi-target expression resolves to."
       }
     },
+    "/_cat/master": {
+      "get": {
+        "description": "# Errors\n\nAs `_cat/cluster_manager`.",
+        "operationId": "master",
+        "responses": {
+          "200": {
+            "description": "The elected cluster manager."
+          }
+        },
+        "summary": "Handles `GET /_cat/master`, the old name of `_cat/cluster_manager`."
+      }
+    },
     "/_cat/nodes": {
       "get": {
         "description": "# Errors\n\nAs [`health`].",
@@ -307,6 +377,18 @@
         "summary": "Handles `GET /_cat/nodes`: this node, or every live member of its cluster."
       }
     },
+    "/_cat/pending_tasks": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or column.",
+        "operationId": "pending_tasks",
+        "responses": {
+          "200": {
+            "description": "The pending tasks."
+          }
+        },
+        "summary": "Handles `GET /_cat/pending_tasks`: the cluster manager's task queue ([`crate::pending_tasks`])."
+      }
+    },
     "/_cat/plugins": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter, a bad `format`, `v`, `h` or `?pretty`.",
@@ -317,6 +399,88 @@
           }
         },
         "summary": "Handles `GET /_cat/plugins`."
+      }
+    },
+    "/_cat/recovery": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or column.",
+        "operationId": "recovery_all",
+        "responses": {
+          "200": {
+            "description": "How each shard recovered."
+          }
+        },
+        "summary": "Handles `GET /_cat/recovery`: each shard this node holds recovered from its own store."
+      }
+    },
+    "/_cat/recovery/{index}": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or column, a 404 for a missing index.",
+        "operationId": "recovery_some",
+        "parameters": [
+          {
+            "description": "An index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How each shard recovered."
+          }
+        },
+        "summary": "Handles `GET /_cat/recovery/{index}`."
+      }
+    },
+    "/_cat/repositories": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or column.",
+        "operationId": "repositories",
+        "responses": {
+          "200": {
+            "description": "The snapshot repositories."
+          }
+        },
+        "summary": "Handles `GET /_cat/repositories`."
+      }
+    },
+    "/_cat/segments": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or column.",
+        "operationId": "segments_all",
+        "responses": {
+          "200": {
+            "description": "Each segment of each shard."
+          }
+        },
+        "summary": "Handles `GET /_cat/segments`."
+      }
+    },
+    "/_cat/segments/{index}": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or column, a 404 for a missing index.",
+        "operationId": "segments_some",
+        "parameters": [
+          {
+            "description": "An index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Each segment of each shard."
+          }
+        },
+        "summary": "Handles `GET /_cat/segments/{index}`."
       }
     },
     "/_cat/shards": {
@@ -354,6 +518,29 @@
         "summary": "Handles `GET /_cat/shards/{index}`: the shard copies of the indices an expression resolves to."
       }
     },
+    "/_cat/snapshots/{repository}": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or column, a 404 for a missing repository.",
+        "operationId": "snapshots",
+        "parameters": [
+          {
+            "description": "The repository.",
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The repository's snapshots."
+          }
+        },
+        "summary": "Handles `GET /_cat/snapshots/{repository}`."
+      }
+    },
     "/_cat/templates": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter, a bad `format`, `v`, `h` or `?pretty`.",
@@ -389,6 +576,46 @@
         "summary": "Handles `GET /_cat/templates/{name}`: the templates a name or `*` pattern matches; none is an empty list."
       }
     },
+    "/_cat/thread_pool": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or column.",
+        "operationId": "thread_pool",
+        "responses": {
+          "200": {
+            "description": "The thread pools, with zero counts."
+          }
+        },
+        "summary": "Handles `GET /_cat/thread_pool`."
+      }
+    },
+    "/_cluster/allocation/explain": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, a body that does not parse, or nothing to explain; a 404 for a missing index.",
+        "operationId": "explain",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Why a shard copy is where it is."
+          }
+        },
+        "summary": "Handles `GET /_cluster/allocation/explain`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs [`explain`].",
+        "operationId": "explain_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Why a shard copy is where it is."
+          }
+        },
+        "summary": "Handles `POST /_cluster/allocation/explain`, as [`explain`]."
+      }
+    },
     "/_cluster/health": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter or an invalid value.",
@@ -402,6 +629,62 @@
           }
         },
         "summary": "Handles `GET /_cluster/health`. With `wait_for_status`, waits up to `timeout` (30 s by default) for the status\nand answers 408 with `timed_out` when it is not reached, as OpenSearch does; `wait_for_no_relocating_shards`\nwaits the same way until no copy is moving (ADR 0024). The other `wait_for_*` parameters are met at once."
+      }
+    },
+    "/_cluster/health/{index}": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or an invalid value.",
+        "operationId": "health_of",
+        "parameters": [
+          {
+            "description": "An index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The health of those indices."
+          }
+        },
+        "summary": "Handles `GET /_cluster/health/{index}`: the health of the indices `index` names, red while one is missing, as\n[`health`] waits and answers."
+      }
+    },
+    "/_cluster/pending_tasks": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or a bad value.",
+        "operationId": "pending_tasks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The pending tasks."
+          }
+        },
+        "summary": "Handles `GET /_cluster/pending_tasks`."
+      }
+    },
+    "/_cluster/reroute": {
+      "post": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, a body that does not parse, or a command that may not run; a 404 for a\nmissing index; a 503 when the cluster cannot commit.",
+        "operationId": "reroute",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The commands ran."
+          }
+        },
+        "summary": "Handles `POST /_cluster/reroute`."
       }
     },
     "/_cluster/settings": {
@@ -427,6 +710,73 @@
           }
         },
         "summary": "Handles `PUT /_cluster/settings`: sets the settings in `persistent` and `transient`, and removes those set to\n`null`. A refused setting changes nothing."
+      }
+    },
+    "/_cluster/state": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "The cluster state."
+          }
+        },
+        "summary": "Handles `GET /_cluster/state`: every part of the state."
+      }
+    },
+    "/_cluster/state/{metric}": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter.",
+        "operationId": "metric",
+        "parameters": [
+          {
+            "description": "The parts of the state, comma-separated.",
+            "in": "path",
+            "name": "metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The parts of the cluster state."
+          }
+        },
+        "summary": "Handles `GET /_cluster/state/{metric}`: the parts `metric` lists (`version`, `master_node`,\n`cluster_manager_node`, `blocks`, `nodes`, `metadata`, `routing_table`, `routing_nodes`, or `_all`)."
+      }
+    },
+    "/_cluster/state/{metric}/{index}": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter.",
+        "operationId": "metric_index",
+        "parameters": [
+          {
+            "description": "The parts of the state, comma-separated.",
+            "in": "path",
+            "name": "metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "An index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The parts of the cluster state for those indices."
+          }
+        },
+        "summary": "Handles `GET /_cluster/state/{metric}/{index}`: the parts `metric` lists, for the indices `index` names."
       }
     },
     "/_cluster/voting_config_exclusions": {
@@ -480,6 +830,149 @@
           }
         },
         "summary": "Handles `POST /_cluster/voting_config_exclusions`: the nodes named stop voting; they stay members."
+      }
+    },
+    "/_component_template": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "get_all",
+        "responses": {
+          "200": {
+            "description": "`component_templates`: every one."
+          }
+        },
+        "summary": "Handles `GET /_component_template`: every component template."
+      }
+    },
+    "/_component_template/{name}": {
+      "delete": {
+        "description": "# Errors\n\n400 while an index template is composed of it, 404 `index_template_missing_exception`.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The component template's name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The component template was deleted."
+          }
+        },
+        "summary": "Handles `DELETE /_component_template/{name}`."
+      },
+      "get": {
+        "description": "# Errors\n\n404 `resource_not_found_exception` for a missing concrete name.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "Component template names or `*` globs.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`component_templates`: the matching ones."
+          }
+        },
+        "summary": "Handles `GET /_component_template/{name}`: `name` is a comma list of names and `*` globs."
+      },
+      "head": {
+        "operationId": "head",
+        "parameters": [
+          {
+            "description": "The component template's name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It exists."
+          },
+          "404": {
+            "description": "It does not."
+          }
+        },
+        "summary": "Handles `HEAD /_component_template/{name}`: 200 when it exists, else 404, without a body."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a refused body or an existing name with `create`.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "The component template's name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The component template was stored."
+          }
+        },
+        "summary": "Handles `PUT /_component_template/{name}`: creates or replaces it; with `?create=true` only creates."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a refused body or an existing name with `create`.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "The component template's name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The component template was stored."
+          }
+        },
+        "summary": "Handles `PUT /_component_template/{name}`: creates or replaces it; with `?create=true` only creates."
+      }
+    },
+    "/_count": {
+      "get": {
+        "description": "# Errors\n\nThose of `POST /_count`.",
+        "operationId": "count_get",
+        "responses": {
+          "200": {
+            "description": "`count`: the documents the query matches."
+          }
+        },
+        "summary": "Handles `GET /_count`, the same as `POST`."
+      },
+      "post": {
+        "description": "# Errors\n\nThose of `POST /{index}/_count`.",
+        "operationId": "count_post",
+        "responses": {
+          "200": {
+            "description": "`count`: the documents the query matches."
+          }
+        },
+        "summary": "Handles `POST /_count`."
       }
     },
     "/_edgewit/docs": {
@@ -560,6 +1053,40 @@
           }
         },
         "summary": "Handles `POST /_field_caps`, as `GET`."
+      }
+    },
+    "/_flush": {
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter, 503 during recovery.",
+        "operationId": "flush_all",
+        "responses": {
+          "200": {
+            "description": "Flushed; `_shards` counts the copies."
+          }
+        },
+        "summary": "Handles `GET|POST /_flush`: every index."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter, 503 during recovery.",
+        "operationId": "flush_all",
+        "responses": {
+          "200": {
+            "description": "Flushed; `_shards` counts the copies."
+          }
+        },
+        "summary": "Handles `GET|POST /_flush`: every index."
+      }
+    },
+    "/_forcemerge": {
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter, 503 during recovery.",
+        "operationId": "force_merge_all",
+        "responses": {
+          "200": {
+            "description": "Merged; `_shards` counts the copies."
+          }
+        },
+        "summary": "Handles `POST /_forcemerge`: every index, merged to `max_num_segments` segments per shard (default 1)."
       }
     },
     "/_index_template": {
@@ -696,6 +1223,164 @@
           }
         },
         "summary": "Handles `PUT /_index_template/{name}`: creates or replaces the template; with `?create=true` only creates."
+      }
+    },
+    "/_ingest/pipeline": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "get_all",
+        "responses": {
+          "200": {
+            "description": "Every pipeline by id."
+          }
+        },
+        "summary": "Handles `GET /_ingest/pipeline`: every pipeline."
+      }
+    },
+    "/_ingest/pipeline/_simulate": {
+      "get": {
+        "description": "# Errors\n\n400 for a refused body.",
+        "operationId": "inline",
+        "responses": {
+          "200": {
+            "description": "`docs`: each document after the pipeline, or its error."
+          }
+        },
+        "summary": "Handles `POST /_ingest/pipeline/_simulate`: the body's `pipeline` runs."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a refused body.",
+        "operationId": "inline",
+        "responses": {
+          "200": {
+            "description": "`docs`: each document after the pipeline, or its error."
+          }
+        },
+        "summary": "Handles `POST /_ingest/pipeline/_simulate`: the body's `pipeline` runs."
+      }
+    },
+    "/_ingest/pipeline/{id}": {
+      "delete": {
+        "description": "# Errors\n\n404 `resource_not_found_exception` when nothing matches.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "Pipeline ids or `*` globs.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The pipelines were deleted."
+          }
+        },
+        "summary": "Handles `DELETE /_ingest/pipeline/{id}`: `id` is a comma list of ids and `*` globs."
+      },
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "Pipeline ids or `*` globs.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The pipelines by id."
+          },
+          "404": {
+            "description": "None matches."
+          }
+        },
+        "summary": "Handles `GET /_ingest/pipeline/{id}`: `id` is a comma list of ids and `*` globs. A missing id is left out; when\nnone is found the answer is a 404 with `{}`, as in OpenSearch."
+      },
+      "put": {
+        "description": "# Errors\n\nOpenSearch's `parse_exception` for a body it refuses, and a 400 for what Edgewit does not support.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "The pipeline's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The pipeline was stored."
+          }
+        },
+        "summary": "Handles `PUT /_ingest/pipeline/{id}`: creates or replaces the pipeline."
+      }
+    },
+    "/_ingest/pipeline/{id}/_simulate": {
+      "get": {
+        "description": "# Errors\n\n400 for a missing pipeline or a refused body.",
+        "operationId": "stored",
+        "parameters": [
+          {
+            "description": "The stored pipeline to run.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`docs`: each document after the pipeline, or its error."
+          }
+        },
+        "summary": "Handles `POST /_ingest/pipeline/{id}/_simulate`."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a missing pipeline or a refused body.",
+        "operationId": "stored",
+        "parameters": [
+          {
+            "description": "The stored pipeline to run.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`docs`: each document after the pipeline, or its error."
+          }
+        },
+        "summary": "Handles `POST /_ingest/pipeline/{id}/_simulate`."
+      }
+    },
+    "/_ingest/processor/grok": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter or an `s` that is not a boolean.",
+        "operationId": "grok_patterns",
+        "responses": {
+          "200": {
+            "description": "The built-in grok patterns by name."
+          }
+        },
+        "summary": "Handles `GET /_ingest/processor/grok`: the built-in grok patterns by name. `s` sorts them in OpenSearch; Edgewit\nalways answers them sorted."
       }
     },
     "/_mapping": {
@@ -1181,6 +1866,18 @@
         "summary": "Handles `POST /_plugins/_ism/remove/{index}`: takes the indices out of ISM."
       }
     },
+    "/_plugins/_ppl": {
+      "post": {
+        "description": "# Errors\n\nThe plugin's errors: 400 for a query that does not parse or names unknown fields, 404 for a missing index.",
+        "operationId": "post",
+        "responses": {
+          "200": {
+            "description": "The query's columns and rows."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ppl`."
+      }
+    },
     "/_plugins/_rollup/jobs": {
       "get": {
         "description": "# Errors\n\n400 for an unknown parameter.",
@@ -1354,6 +2051,258 @@
         "summary": "Handles `POST /_plugins/_rollup/jobs/{id}/_stop`: disables the job."
       }
     },
+    "/_plugins/_sm/policies": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The policies."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_sm/policies`: the policies whose names match `queryString`, sorted by name, a page of\n`size` from `from`."
+      }
+    },
+    "/_plugins/_sm/policies/{names}/_explain": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "explain",
+        "parameters": [
+          {
+            "description": "Policy names or patterns, comma-separated.",
+            "in": "path",
+            "name": "names",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The policies' states."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_sm/policies/{names}/_explain`: where the policies whose names match the comma-separated\nnames or patterns are."
+      }
+    },
+    "/_plugins/_sm/policies/{name}": {
+      "delete": {
+        "description": "# Errors\n\n404 `status_exception` for a missing policy.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The policy name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The policy was deleted."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_sm/policies/{name}`. The policy's snapshots stay."
+      },
+      "get": {
+        "description": "# Errors\n\n404 `status_exception` for a missing policy.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The policy name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The policy."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_sm/policies/{name}`."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a refused policy, 409 when the policy exists.",
+        "operationId": "create",
+        "parameters": [
+          {
+            "description": "The policy name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The policy was created."
+          },
+          "400": {
+            "description": "A refused policy."
+          },
+          "409": {
+            "description": "A policy with this name exists."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_sm/policies/{name}`: creates a policy."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a refused policy or no `if_seq_no` and `if_primary_term`, 409 for a policy elsewhere or missing.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "The policy name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The policy was replaced."
+          },
+          "400": {
+            "description": "A refused policy."
+          },
+          "409": {
+            "description": "The policy is missing or was changed meanwhile."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_sm/policies/{name}?if_seq_no=&if_primary_term=`: replaces a policy."
+      }
+    },
+    "/_plugins/_sm/policies/{name}/_start": {
+      "post": {
+        "description": "# Errors\n\n404 `status_exception` for a missing policy.",
+        "operationId": "start",
+        "parameters": [
+          {
+            "description": "The policy name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The policy runs."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_sm/policies/{name}/_start`."
+      }
+    },
+    "/_plugins/_sm/policies/{name}/_stop": {
+      "post": {
+        "description": "# Errors\n\n404 `status_exception` for a missing policy.",
+        "operationId": "stop",
+        "parameters": [
+          {
+            "description": "The policy name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The policy no longer runs."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_sm/policies/{name}/_stop`."
+      }
+    },
+    "/_plugins/_sql": {
+      "get": {
+        "description": "# Errors\n\nAs [`post`].",
+        "operationId": "get",
+        "responses": {
+          "200": {
+            "description": "The statement's columns and rows."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_sql`, as `POST`."
+      },
+      "post": {
+        "description": "# Errors\n\nThe SQL plugin's errors: 400 for a statement that does not parse or names unknown fields, 404 for a missing\nindex.",
+        "operationId": "post",
+        "responses": {
+          "200": {
+            "description": "The statement's columns and rows."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_sql`."
+      }
+    },
+    "/_plugins/_sql/close": {
+      "post": {
+        "description": "# Errors\n\n400 for a body without a cursor, 500 for a cursor that does not read.",
+        "operationId": "close",
+        "responses": {
+          "200": {
+            "description": "`succeeded`."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_sql/close`: frees a cursor's scroll."
+      }
+    },
+    "/_recovery": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or an invalid value.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "How each shard copy recovered."
+          }
+        },
+        "summary": "Handles `GET /_recovery`."
+      }
+    },
     "/_refresh": {
       "get": {
         "description": "# Errors\n\nThose of `POST /_refresh`.",
@@ -1420,6 +2369,159 @@
         "summary": "Handles `GET /_resolve/index/{name}`."
       }
     },
+    "/_search": {
+      "get": {
+        "description": "# Errors\n\nThose of `POST /_search`.",
+        "operationId": "get",
+        "responses": {
+          "200": {
+            "description": "The hits, `hits.total` and `max_score`."
+          }
+        },
+        "summary": "Handles `GET /_search`, the same as `POST`."
+      },
+      "post": {
+        "description": "# Errors\n\nThose of `POST /{index}/_search`, and 400 for a `pit` search with a `scroll`.",
+        "operationId": "post",
+        "responses": {
+          "200": {
+            "description": "The hits, `hits.total` and `max_score`."
+          }
+        },
+        "summary": "Handles `POST /_search`."
+      }
+    },
+    "/_search/point_in_time": {
+      "delete": {
+        "description": "# Errors\n\n400 when none is named or an id does not parse.",
+        "operationId": "delete",
+        "responses": {
+          "200": {
+            "description": "`pits`: each one's `pit_id` and `successful`."
+          }
+        },
+        "summary": "Handles `DELETE /_search/point_in_time`: frees the points in time `pit_id` names."
+      }
+    },
+    "/_search/point_in_time/_all": {
+      "delete": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "delete_all",
+        "responses": {
+          "200": {
+            "description": "`pits`: each one's `pit_id` and `successful`."
+          }
+        },
+        "summary": "Handles `DELETE /_search/point_in_time/_all`."
+      },
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "description": "`pits`: each one's `pit_id`, `creation_time` and `keep_alive`."
+          }
+        },
+        "summary": "Handles `GET /_search/point_in_time/_all`: every open point in time."
+      }
+    },
+    "/_search/scroll": {
+      "delete": {
+        "description": "# Errors\n\n400 when no scroll id is given or one does not parse.",
+        "operationId": "clear",
+        "responses": {
+          "200": {
+            "description": "`succeeded` and `num_freed`, the shard contexts freed."
+          }
+        },
+        "summary": "Handles `DELETE /_search/scroll`: frees the scrolls the body names."
+      },
+      "get": {
+        "description": "# Errors\n\n400 for a missing or malformed scroll id, 404 for a scroll that expired or was freed.",
+        "operationId": "next",
+        "responses": {
+          "200": {
+            "description": "The next page of hits, with `_scroll_id`."
+          }
+        },
+        "summary": "Handles `GET|POST /_search/scroll`: the next page of a scroll."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a missing or malformed scroll id, 404 for a scroll that expired or was freed.",
+        "operationId": "next",
+        "responses": {
+          "200": {
+            "description": "The next page of hits, with `_scroll_id`."
+          }
+        },
+        "summary": "Handles `GET|POST /_search/scroll`: the next page of a scroll."
+      }
+    },
+    "/_search/scroll/{scroll_id}": {
+      "delete": {
+        "description": "# Errors\n\n400 when a scroll id does not parse.",
+        "operationId": "clear_by_id",
+        "parameters": [
+          {
+            "description": "`_all`, or scroll ids separated by commas.",
+            "in": "path",
+            "name": "scroll_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`succeeded` and `num_freed`, the shard contexts freed."
+          }
+        },
+        "summary": "Handles `DELETE /_search/scroll/{scroll_id}`: `_all`, or ids separated by commas."
+      },
+      "get": {
+        "description": "# Errors\n\nAs `/_search/scroll`.",
+        "operationId": "next_by_id",
+        "parameters": [
+          {
+            "description": "The scroll id the last page answered.",
+            "in": "path",
+            "name": "scroll_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The next page of hits, with `_scroll_id`."
+          }
+        },
+        "summary": "Handles `GET|POST /_search/scroll/{scroll_id}`, as `/_search/scroll`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `/_search/scroll`.",
+        "operationId": "next_by_id",
+        "parameters": [
+          {
+            "description": "The scroll id the last page answered.",
+            "in": "path",
+            "name": "scroll_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The next page of hits, with `_scroll_id`."
+          }
+        },
+        "summary": "Handles `GET|POST /_search/scroll/{scroll_id}`, as `/_search/scroll`."
+      }
+    },
     "/_snapshot": {
       "get": {
         "description": "# Errors\n\n400 for a bad parameter.",
@@ -1430,6 +2532,21 @@
           }
         },
         "summary": "Handles `GET /_snapshot`: every repository."
+      }
+    },
+    "/_snapshot/_status": {
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter.",
+        "operationId": "running",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`snapshots`: the running ones."
+          }
+        },
+        "summary": "Handles `GET /_snapshot/_status`: the running snapshots of every repository."
       }
     },
     "/_snapshot/{repository}": {
@@ -1516,6 +2633,84 @@
           }
         },
         "summary": "Handles `PUT /_snapshot/{repository}`: registers an `fs` repository whose `location` is inside `path.repo`."
+      }
+    },
+    "/_snapshot/{repository}/_cleanup": {
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing repository, 500 when the repository cannot be read.",
+        "operationId": "cleanup",
+        "parameters": [
+          {
+            "description": "The repository's name.",
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "What was removed."
+          }
+        },
+        "summary": "Handles `POST /_snapshot/{repository}/_cleanup`."
+      }
+    },
+    "/_snapshot/{repository}/_status": {
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing repository.",
+        "operationId": "running_in",
+        "parameters": [
+          {
+            "description": "The repository.",
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`snapshots`: the running ones."
+          }
+        },
+        "summary": "Handles `GET /_snapshot/{repository}/_status`: the repository's running snapshots."
+      }
+    },
+    "/_snapshot/{repository}/_verify": {
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing repository, 500 `repository_verification_exception` when this node\ncannot write to the repository and read the file back.",
+        "operationId": "verify",
+        "parameters": [
+          {
+            "description": "The repository's name.",
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The nodes that verified the repository."
+          }
+        },
+        "summary": "Handles `POST /_snapshot/{repository}/_verify` on this node."
       }
     },
     "/_snapshot/{repository}/{snapshot}": {
@@ -1637,7 +2832,51 @@
             "description": "The snapshot, or `accepted`."
           }
         },
-        "summary": "Handles `PUT /_snapshot/{repository}/{snapshot}`: copies the indices the body names (all by default) into the\nrepository. The copy is done when the answer comes, whatever `wait_for_completion` says."
+        "summary": "Handles `PUT /_snapshot/{repository}/{snapshot}`: copies the indices the body names (all by default) into the\nrepository. With `wait_for_completion=true` the answer is the finished snapshot; otherwise it is `accepted` and\nthe snapshot is `IN_PROGRESS` until its shards are written."
+      }
+    },
+    "/_snapshot/{repository}/{snapshot}/_clone/{target}": {
+      "put": {
+        "description": "# Errors\n\n400 for a bad parameter, a body without `indices`, or a target name that is taken or invalid; 404 for a missing\nrepository or snapshot.",
+        "operationId": "clone",
+        "parameters": [
+          {
+            "description": "The repository.",
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The snapshot to clone.",
+            "in": "path",
+            "name": "snapshot",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The new snapshot's name.",
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Acknowledged."
+          }
+        },
+        "summary": "Handles `PUT /_snapshot/{repository}/{snapshot}/_clone/{target}`."
       }
     },
     "/_snapshot/{repository}/{snapshot}/_restore": {
@@ -1670,6 +2909,41 @@
           }
         },
         "summary": "Handles `POST /_snapshot/{repository}/{snapshot}/_restore`."
+      }
+    },
+    "/_snapshot/{repository}/{snapshot}/_status": {
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing repository or snapshot.",
+        "operationId": "status",
+        "parameters": [
+          {
+            "description": "The repository.",
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A comma list of snapshot names.",
+            "in": "path",
+            "name": "snapshot",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`snapshots`: each one's shards and files."
+          }
+        },
+        "summary": "Handles `GET /_snapshot/{repository}/{snapshot}/_status`."
       }
     },
     "/_stats": {
@@ -1707,6 +2981,76 @@
         "summary": "Handles `GET /_stats/{metric}`: the metrics named, of every index."
       }
     },
+    "/_tasks": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unknown parameter or `group_by` value.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "description": "The running tasks, by node (`group_by=nodes`), by parent or as a list."
+          }
+        },
+        "summary": "Handles `GET /_tasks`: the running tasks of this node, filtered by `actions`, `nodes` and `parent_task_id`."
+      }
+    },
+    "/_tasks/_cancel": {
+      "post": {
+        "description": "# Errors\n\nA 400 for an unknown parameter.",
+        "operationId": "cancel_all",
+        "responses": {
+          "200": {
+            "description": "The tasks asked to stop, by node."
+          }
+        },
+        "summary": "Handles `POST /_tasks/_cancel`: asks every running task `actions` and `nodes` select to stop."
+      }
+    },
+    "/_tasks/{task_id}": {
+      "get": {
+        "description": "# Errors\n\nA 400 for a malformed id, a 404 for a task this node neither runs nor keeps, a 504 when the wait runs out.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "`<node id>:<number>`, as the request that started it answered.",
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`completed`, `task`, and `response` or `error` once done."
+          }
+        },
+        "summary": "Handles `GET /_tasks/{task_id}`: the task, `completed`, and its `response` or `error` once done. With\n`wait_for_completion=true` it waits for the end, up to `timeout` (30 s by default)."
+      }
+    },
+    "/_tasks/{task_id}/_cancel": {
+      "post": {
+        "description": "# Errors\n\nA 400 for a malformed id or an unknown parameter.",
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "description": "`<node id>:<number>`.",
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The task, by node; `node_failures` when it is not running."
+          }
+        },
+        "summary": "Handles `POST /_tasks/{task_id}/_cancel`: asks the task to stop before its next batch. Its answer then says\n`\"canceled\": \"by user request\"`."
+      }
+    },
     "/_template": {
       "get": {
         "description": "# Errors\n\n400 for an unrecognized parameter.",
@@ -1720,6 +3064,28 @@
           }
         },
         "summary": "Handles `GET /_template`: the legacy templates. Edgewit keeps only composable ones (`_index_template`), so there\nare none, as on an OpenSearch cluster that never had one."
+      }
+    },
+    "/_validate/query": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter, and in a cluster.",
+        "operationId": "get_all",
+        "responses": {
+          "200": {
+            "description": "`valid`, and with `explain` each index's explanation."
+          }
+        },
+        "summary": "Handles `GET /_validate/query`: on every index."
+      },
+      "post": {
+        "description": "# Errors\n\nAs [`get_all`].",
+        "operationId": "post_all",
+        "responses": {
+          "200": {
+            "description": "`valid`, and with `explain` each index's explanation."
+          }
+        },
+        "summary": "Handles `POST /_validate/query`, as `GET`."
       }
     },
     "/{alias}/_rollover": {
@@ -2085,6 +3451,50 @@
         "summary": "Handles `PUT /{index}/_alias/{name}`: adds alias `name` to every index `{index}` resolves to."
       }
     },
+    "/{index}/_analyze": {
+      "get": {
+        "description": "# Errors\n\nAs [`get_all`], and 404 for a missing index.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "An index or an alias of one index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tokens of each text."
+          }
+        },
+        "summary": "Handles `GET /{index}/_analyze`: as `/_analyze`, with the index's fields and analyzers."
+      },
+      "post": {
+        "description": "# Errors\n\nAs [`get`].",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "An index or an alias of one index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tokens of each text."
+          }
+        },
+        "summary": "Handles `POST /{index}/_analyze`, as `GET`."
+      }
+    },
     "/{index}/_bulk": {
       "post": {
         "description": "# Errors\n\nThose of `POST /_bulk`.",
@@ -2149,6 +3559,52 @@
           }
         },
         "summary": "Handles `PUT /{index}/_bulk`, the same as `POST`."
+      }
+    },
+    "/{index}/_cache/clear": {
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing index.",
+        "operationId": "clear_cache",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`_shards` counts the copies."
+          }
+        },
+        "summary": "Handles `POST /{index}/_cache/clear`."
+      }
+    },
+    "/{index}/_close": {
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing index.",
+        "operationId": "close",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`indices`: each index closed now."
+          }
+        },
+        "summary": "Handles `POST /{index}/_close`."
       }
     },
     "/{index}/_count": {
@@ -2476,6 +3932,68 @@
         "summary": "Handles `PUT /{index}/_doc/{id}`."
       }
     },
+    "/{index}/_explain/{id}": {
+      "get": {
+        "description": "# Errors\n\n400 without a query, for a query that does not parse or build, for an unrecognized parameter and in a cluster;\n404 for a missing index, and with `matched: false` for a missing document.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The index, or an alias of one index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The document id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`matched`, and the explanation of the document's score."
+          }
+        },
+        "summary": "Handles `GET /{index}/_explain/{id}`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs [`get`].",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "The index, or an alias of one index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The document id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`matched`, and the explanation of the document's score."
+          }
+        },
+        "summary": "Handles `POST /{index}/_explain/{id}`, as `GET`."
+      }
+    },
     "/{index}/_field_caps": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter, a missing `fields`, a non-boolean flag or a request body (Edgewit has no\n`index_filter`); a 404 when a concrete name does not exist, unless `ignore_unavailable`.",
@@ -2542,6 +4060,73 @@
           }
         },
         "summary": "Handles `POST /{index}/_field_caps`, as `GET`."
+      }
+    },
+    "/{index}/_flush": {
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing index, 503 during recovery.",
+        "operationId": "flush",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Flushed; `_shards` counts the copies."
+          }
+        },
+        "summary": "Handles `GET|POST /{index}/_flush`."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing index, 503 during recovery.",
+        "operationId": "flush",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Flushed; `_shards` counts the copies."
+          }
+        },
+        "summary": "Handles `GET|POST /{index}/_flush`."
+      }
+    },
+    "/{index}/_forcemerge": {
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing index, 503 during recovery.",
+        "operationId": "force_merge",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Merged; `_shards` counts the copies."
+          }
+        },
+        "summary": "Handles `POST /{index}/_forcemerge`."
       }
     },
     "/{index}/_mapping": {
@@ -2688,6 +4273,55 @@
         "summary": "Handles `POST /{index}/_msearch`: `{index}` is the default for headers that name none."
       }
     },
+    "/{index}/_open": {
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing index.",
+        "operationId": "open",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Opened."
+          }
+        },
+        "summary": "Handles `POST /{index}/_open`."
+      }
+    },
+    "/{index}/_recovery": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or an invalid value, a 404 for a missing index.",
+        "operationId": "some",
+        "parameters": [
+          {
+            "description": "An index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "How each shard copy recovered."
+          }
+        },
+        "summary": "Handles `GET /{index}/_recovery`."
+      }
+    },
     "/{index}/_refresh": {
       "get": {
         "description": "# Errors\n\nThose of `POST /{index}/_refresh`.",
@@ -2780,6 +4414,29 @@
           }
         },
         "summary": "Handles `POST /{index}/_search`."
+      }
+    },
+    "/{index}/_search/point_in_time": {
+      "post": {
+        "description": "# Errors\n\n400 without a keep-alive or with one over a day, 404 for a missing index, 429 when too many are open.",
+        "operationId": "create",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`pit_id`, `_shards` and `creation_time`."
+          }
+        },
+        "summary": "Handles `POST /{index}/_search/point_in_time?keep_alive=`."
       }
     },
     "/{index}/_settings": {
@@ -2987,6 +4644,50 @@
           }
         },
         "summary": "Handles `POST /{index}/_update_by_query`, with the parameters of `_delete_by_query`."
+      }
+    },
+    "/{index}/_validate/query": {
+      "get": {
+        "description": "# Errors\n\nAs [`get_all`], and 404 for a missing index.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`valid`, and with `explain` each index's explanation."
+          }
+        },
+        "summary": "Handles `GET /{index}/_validate/query`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs [`get`].",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`valid`, and with `explain` each index's explanation."
+          }
+        },
+        "summary": "Handles `POST /{index}/_validate/query`, as `GET`."
       }
     }
   }

@@ -34,10 +34,20 @@ proxy with TLS in front of it.
 - **Aggregations:** `terms`, `histogram`, `date_histogram`, `range`, and the metrics `avg`, `min`, `max`, `sum`,
   `stats`, `value_count`, `percentiles`, `cardinality` and `top_hits`, with sub-aggregations and pipeline
   aggregations.
-- **Index management:** aliases, composable index templates, rollover, Index State Management, index rollups, data
-  retention, snapshots to an `fs` repository and `_stats`.
+- **Index management:** aliases, composable and component templates, rollover, Index State Management, index
+  rollups, data retention, close and open, and `_stats`.
+- **Snapshots:** incremental snapshots to a shared directory, S3 (or MinIO), Azure Blob Storage or Google Cloud
+  Storage, with the global state, `_status`, `_clone` and snapshot management policies that take and prune them on a
+  schedule.
+- **Ingest and queries beyond search:** ingest pipelines with 31 processors (`grok`, `dissect`, `date`, ...), SQL and
+  PPL through `_plugins/_sql` and `_plugins/_ppl`, `_analyze`, `_validate/query`, `_explain`, and the tasks API for
+  long-running `_reindex`, `_delete_by_query` and `_update_by_query`.
+- **Plugins:** sidecar processes that own a path under `/_plugins`, behind Edgewit's sign-in and permissions. See
+  [Plugins](../../guides/plugins/).
 - **Clustering:** nodes find each other from seed hosts, elect a cluster manager, spread primaries and replicas over
-  the data nodes and keep every acknowledged write when a node is lost. Every node answers the whole API. See
+  the data nodes and keep every acknowledged write when a node is lost. A restarted node catches up with only what it
+  missed, and allocation follows disk watermarks, allocation filters and zone awareness, with
+  `_cluster/allocation/explain` and `_cluster/reroute`. Every node answers the whole API. See
   [Running a cluster](../../guides/clustering/).
 - **Access control:** OpenSearch's security plugin model, on by default as in OpenSearch: internal users, roles,
   role mappings and action groups over HTTP Basic, with the `/_plugins/_security/` REST API. See
@@ -80,13 +90,15 @@ OpenSearch-shaped error that says so, never with a silently different result.
 
 ## Limits
 
-- **Small clusters.** A cluster is for a handful of nodes: copies are written synchronously and balanced by count, one
-  move at a time. See [Running a cluster](../../guides/clustering/) for what it does and does not do.
-- **Not all of OpenSearch.** No scripts (Painless) beyond arithmetic in pipeline aggregations, no ingest pipelines,
-  and no `nested` fields as separate documents yet. Document- and field-level security work on a single node only. See
+- **Clusters, not yet at OpenSearch's level.** Copies are written synchronously and balanced by count, one move at a
+  time, and nothing works across clusters yet; the rest is on the [roadmap](../../project/roadmap/). See [Running a cluster](../../guides/clustering/) for what it does and does not do.
+- **Not all of OpenSearch.** No scripts (Painless) beyond arithmetic in pipeline aggregations and none in ingest
+  pipelines, and no `nested` fields as separate documents yet. Document- and field-level security, scroll and point in
+  time work on a single node only. See
   [compatibility](../compatibility/).
-- **Explicit mappings by default.** A document with an unmapped field is rejected unless the index says
-  `dynamic: true` (map it, as OpenSearch does) or `dynamic: false` (keep it unindexed).
+- **Dynamic mappings without tuning.** New indices map new fields as OpenSearch does (`dynamic: true`, the default
+  since 3.0), but dynamic templates, `numeric_detection` and custom date formats are not supported; `strict` and
+  `false` work as in OpenSearch.
 
 ## Source and design
 
