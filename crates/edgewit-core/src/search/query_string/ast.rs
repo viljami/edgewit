@@ -35,6 +35,13 @@ pub enum Node {
         pattern: String,
         boost: Option<f32>,
     },
+    /// `term~` or `term~N`: a fuzzy term, `similarity` the `N` if any.
+    Fuzzy {
+        field: Option<String>,
+        text: String,
+        similarity: Option<f32>,
+        boost: Option<f32>,
+    },
     Range {
         field: Option<String>,
         lower: Option<String>,
@@ -92,6 +99,19 @@ pub(super) fn term(field: Option<String>, raw: &str) -> Node {
     }
 }
 
+/// A term made fuzzy by `~`; Lucene reads and ignores the `~` of anything else, such as a pattern.
+pub(super) fn fuzzy(node: Node, similarity: Option<f32>) -> Node {
+    match node {
+        Node::Term { field, text, boost } => Node::Fuzzy {
+            field,
+            text,
+            similarity,
+            boost,
+        },
+        other => other,
+    }
+}
+
 pub(super) fn with_boost(node: Node, value: f32) -> Node {
     match node {
         Node::Term { field, text, .. } => Node::Term {
@@ -115,6 +135,17 @@ pub(super) fn with_boost(node: Node, value: f32) -> Node {
         Node::Regex { field, pattern, .. } => Node::Regex {
             field,
             pattern,
+            boost: Some(value),
+        },
+        Node::Fuzzy {
+            field,
+            text,
+            similarity,
+            ..
+        } => Node::Fuzzy {
+            field,
+            text,
+            similarity,
             boost: Some(value),
         },
         Node::Range {

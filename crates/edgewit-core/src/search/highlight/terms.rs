@@ -3,6 +3,7 @@
 use serde_json::Value;
 
 use super::super::{
+    fuzzy::{self, Rule, edits},
     lucene_regex::{self, Regex},
     query::Query,
     query_string::{
@@ -24,6 +25,8 @@ pub enum Word {
     Glob(String),
     /// A regular expression, which must match the whole word.
     Regex(Box<Regex>),
+    /// A lowercased term and how many edits away a word may be.
+    Fuzzy(String, Rule),
 }
 
 /// A word to mark and the fields it counts on (`None`: every field).
@@ -54,8 +57,28 @@ impl Matcher {
             Word::Prefix(prefix) => word.starts_with(prefix.as_str()),
             Word::Glob(pattern) => glob_matches(pattern, word),
             Word::Regex(regex) => regex.is_match(word),
+            Word::Fuzzy(term, rule) => {
+                let (term, word): (Vec<char>, Vec<char>) =
+                    (term.chars().collect(), word.chars().collect());
+                let prefix = rule.prefix_length.min(term.len());
+                word.get(..prefix) == term.get(..prefix)
+                    && word.len() >= prefix
+                    && edits(&term[prefix..], &word[prefix..], *rule).is_some()
+            }
         }
     }
+}
+
+/// The matcher of a fuzzy term: its words within the edits it allows.
+fn fuzzy_word(value: &str, options: &fuzzy::Options) -> Word {
+    Word::Fuzzy(
+        value.to_lowercase(),
+        Rule {
+            max_edits: options.fuzziness.distance(value),
+            prefix_length: usize::try_from(options.prefix_length).unwrap_or(0),
+            transpositions: options.transpositions,
+        },
+    )
 }
 
 /// The matchers of every positive clause of `query`; `must_not` clauses mark nothing.
@@ -102,6 +125,17 @@ fn collect(query: &Query, out: &mut Vec<Matcher>) {
         }
         Query::MultiMatch(query) => {
             words(names(&query.fields).as_deref(), &text(&query.query), out);
+        }
+        Query::Fuzzy(query) => {
+            let fields = query
+                .fields
+                .iter()
+                .map(|(field, _)| field.clone())
+                .collect();
+            out.push(matcher(
+                Some(fields),
+                fuzzy_word(&query.value, &query.options),
+            ));
         }
         Query::TermPattern(pattern) => {
             let value = pattern.value.to_lowercase();
@@ -150,6 +184,18 @@ fn syntax_node(occur: Occur, node: &Node, fields: Option<&Vec<String>>, out: &mu
     match node {
         Node::Term { field, text, .. } | Node::Phrase { field, text, .. } => {
             words(on(field).as_deref(), &unescape(text), out);
+        }
+        Node::Fuzzy {
+            field,
+            text,
+            similarity,
+            ..
+        } => {
+            let mut options = fuzzy::Options::default();
+            if let Some(edits) = similarity {
+                options.fuzziness = fuzzy::Fuzziness::Edits(*edits);
+            }
+            out.push(matcher(on(field), fuzzy_word(text, &options)));
         }
         Node::Regex { field, pattern, .. } => {
             if let Ok(regex) = Regex::new(&pattern.to_lowercase(), lucene_regex::ALL, false) {
