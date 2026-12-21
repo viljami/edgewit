@@ -6,7 +6,10 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::error::IndexError;
+use crate::{
+    date_format::{self, FormatError},
+    error::IndexError,
+};
 
 pub use options::Options;
 pub use text::TextField;
@@ -51,15 +54,6 @@ const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
 
 /// OpenSearch's date format when a date field gives none; GET does not show it.
 pub const DEFAULT_DATE_FORMAT: &str = "strict_date_optional_time||epoch_millis";
-
-/// The built-in date formats Edgewit accepts in `format`, joined with `||` (spec §4).
-const DATE_FORMATS: [&str; 5] = [
-    "strict_date_optional_time",
-    "date_optional_time",
-    "strict_date_time",
-    "epoch_millis",
-    "epoch_second",
-];
 
 /// Fields by name. Sorted, as OpenSearch shows them.
 pub type Properties = BTreeMap<String, FieldType>;
@@ -436,16 +430,20 @@ fn parse_field(
     Ok(field)
 }
 
-/// A date `format`: built-in names joined with `||`. The default is stored as `None`, so GET leaves it out.
+/// A date `format`: built-in names and Java patterns joined with `||` ([`date_format::check`]). The default is
+/// stored as `None`, so GET leaves it out.
 fn parse_date_format(field: &str, value: &Value) -> Result<Option<String>, IndexError> {
     let format = value
         .as_str()
         .map_or_else(|| value.to_string(), str::to_owned);
-    if !format.split("||").all(|part| DATE_FORMATS.contains(&part)) {
-        return Err(IndexError::mapper_parsing(format!(
+    date_format::check(&format).map_err(|error| match error {
+        FormatError::Invalid(reason) => IndexError::illegal_argument(format!(
+            "Error parsing [format] on field [{field}]: {reason}"
+        )),
+        FormatError::Unsupported => IndexError::mapper_parsing(format!(
             "date format [{format}] on field [{field}] is not supported by Edgewit"
-        )));
-    }
+        )),
+    })?;
     Ok((format != DEFAULT_DATE_FORMAT).then_some(format))
 }
 
