@@ -257,6 +257,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_plugins", "_ism", rest @ ..] => ism(method, rest),
         ["_plugins", "_rollup", "jobs", rest @ ..] => rollups(method, rest),
         ["_plugins", "_sm", "policies", rest @ ..] => snapshot_management(method, rest),
+        ["_edgewit", target, "_changes"] => index("indices:data/read/changes", target),
         ["_edgewit", ..] => cluster(&["cluster:monitor/main"]),
         _ => cluster(&[UNCLASSIFIED]),
     }

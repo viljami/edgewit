@@ -391,6 +391,21 @@ impl IndexError {
         )
     }
 
+    /// A change feed read of shard `number` of `index` that needs deletes before `oldest`, the oldest one the shard
+    /// still keeps (ADR 0074).
+    #[must_use]
+    pub fn changes_expired(index: &str, number: u32, oldest: u64) -> Self {
+        Self {
+            index: Some(index.to_owned()),
+            ..Self::of_kind(
+                ErrorKind::ChangesExpiredException,
+                format!(
+                    "shard [{number}] of [{index}] keeps deletes from _seq_no [{oldest}] on, and this position needs older ones; read the index again from since=0"
+                ),
+            )
+        }
+    }
+
     /// Document APIs while recovery runs (spec §3 D3), with OpenSearch's reason before its state is recovered.
     #[must_use]
     pub fn recovering() -> Self {

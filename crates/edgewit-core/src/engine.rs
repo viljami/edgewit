@@ -487,6 +487,7 @@ impl Engine {
     }
 }
 
+mod changes;
 mod cluster;
 pub mod peers;
 mod shards;

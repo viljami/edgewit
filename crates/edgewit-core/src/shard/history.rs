@@ -105,6 +105,12 @@ impl History {
         self.dirty = true;
     }
 
+    /// The `_seq_no` from which every delete is kept.
+    #[must_use]
+    pub fn oldest(&self) -> u64 {
+        self.from
+    }
+
     /// The deletes with a `_seq_no` of `seq_no` or more, or `None` when some of them are no longer kept.
     #[must_use]
     pub fn deletes_since(&self, seq_no: u64) -> Option<Vec<Record>> {

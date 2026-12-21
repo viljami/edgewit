@@ -83,6 +83,8 @@ pub enum ErrorKind {
     KeyParse,
     /// A `dissect` pattern that does not match its field (500).
     FindMatch,
+    /// A change feed position whose deletes the shard no longer keeps (410, ADR 0074).
+    ChangesExpiredException,
 }
 
 impl ErrorKind {
@@ -136,6 +138,7 @@ impl ErrorKind {
             Self::PatternParse => "pattern_parse",
             Self::KeyParse => "key_parse",
             Self::FindMatch => "find_match",
+            Self::ChangesExpiredException => "changes_expired_exception",
         }
     }
 }
