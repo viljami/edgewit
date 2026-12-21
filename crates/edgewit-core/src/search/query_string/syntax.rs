@@ -1,10 +1,10 @@
 //! The query string syntax, as Lucene's classic query parser reads it: terms, `"phrases"~slop`, `field:` scopes,
 //! `(groups)`, `[ranges]` and `{ranges}`, `>`, `>=`, `<`, `<=`, `_exists_:field`, `*` and `?` wildcards, `^boosts`,
-//! `+` and `-`, `AND`, `OR`, `NOT`, `&&`, `||`, `!`, `\` escapes and `/regular expressions/` (ADR 0079). Fuzzy terms are
-//! refused.
+//! `+` and `-`, `AND`, `OR`, `NOT`, `&&`, `||`, `!`, `\` escapes, `/regular expressions/` (ADR 0079) and
+//! `fuzzy~` terms (ADR 0080).
 
 pub use super::ast::{Node, Occur, Operator};
-use super::ast::{term, unescape, with_boost};
+use super::ast::{fuzzy, term, unescape, with_boost};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Conj {
@@ -207,6 +207,7 @@ impl Parser {
                 Ok(Node::Exists { field: name })
             };
         }
+        let mut slopped = false;
         let node = match self.peek() {
             Some('(') => {
                 self.at += 1;
@@ -243,8 +244,7 @@ impl Parser {
                     pattern: self.regex()?,
                     boost: None,
                 };
-                self.fuzzy_slop();
-                node
+                self.fuzzy_slop(node, &mut slopped)
             }
             _ => {
                 let raw = self.word();
@@ -255,17 +255,16 @@ impl Parser {
                         self.at
                     ));
                 }
-                if self.peek() == Some('~') {
-                    return Err("fuzzy queries are not supported by Edgewit".to_owned());
-                }
-                term(field.clone(), &raw)
+                self.fuzzy_slop(term(field.clone(), &raw), &mut slopped)
             }
         };
         if self.eat("^") {
             let boost = self.number().ok_or("a boost must be a number")?;
-            if matches!(node, Node::Regex { .. }) {
-                self.fuzzy_slop();
-            }
+            let node = if slopped || matches!(node, Node::Phrase { .. }) {
+                node
+            } else {
+                self.fuzzy_slop(node, &mut slopped)
+            };
             return Ok(with_boost(node, boost));
         }
         Ok(node)
@@ -301,11 +300,15 @@ impl Parser {
         }
     }
 
-    /// A `~` and its optional similarity after a regular expression, which Lucene reads and ignores there.
-    fn fuzzy_slop(&mut self) {
-        if self.eat("~") {
-            self.number();
+    /// `node`, made fuzzy by a `~` and its optional similarity if one follows; `slopped` notes the `~`, which Lucene
+    /// reads at most once, before or after a boost.
+    fn fuzzy_slop(&mut self, node: Node, slopped: &mut bool) -> Node {
+        if !self.eat("~") {
+            return node;
         }
+        *slopped = true;
+        let similarity = self.number();
+        fuzzy(node, similarity)
     }
 
     /// A bare word: up to a space or a special character, `\` escapes kept.

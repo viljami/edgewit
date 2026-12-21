@@ -14,6 +14,7 @@ pub mod dis_max;
 pub mod explain;
 pub mod fetch_fields;
 pub mod full_text;
+pub mod fuzzy;
 pub mod geo_query;
 pub mod highlight;
 pub mod hit_count;

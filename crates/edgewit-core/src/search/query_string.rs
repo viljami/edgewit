@@ -8,6 +8,7 @@ use serde_json::Value;
 use super::{
     compile::{Context, shard_error},
     full_text::{Match, Operator as MatchOperator, no_null, text},
+    fuzzy::{self, Fuzziness, Fuzzy},
     lucene_regex,
     multi_match::{self, MultiMatch, Type},
     query::{Bool, Query, Range, boost, object, unsupported},
@@ -33,6 +34,8 @@ pub struct QueryString {
     pub minimum_should_match: Option<String>,
     pub tie_breaker: Option<f32>,
     pub phrase_slop: u32,
+    /// `fuzziness` and the `fuzzy_*` parameters, for `term~`.
+    pub fuzzy: fuzzy::Options,
     pub boost: f32,
     /// Written as a `simple_query_string`: its groups may nest 1000 deep, and a deeper one fails with its own reason.
     pub simple: bool,
@@ -54,6 +57,7 @@ impl QueryString {
             minimum_should_match: None,
             tie_breaker: None,
             phrase_slop: 0,
+            fuzzy: fuzzy::Options::default(),
             boost: 1.0,
             simple: false,
         }
@@ -84,16 +88,19 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             "tie_breaker" => parsed.tie_breaker = text(value).parse().ok(),
             "phrase_slop" => parsed.phrase_slop = super::full_text::slop("query_string", value)?,
             "boost" => parsed.boost = boost("query_string", value)?,
+            "fuzziness"
+            | "fuzzy_max_expansions"
+            | "fuzzy_prefix_length"
+            | "fuzzy_transpositions"
+            | "fuzzy_rewrite" => {
+                let name = param.name.trim_start_matches("fuzzy_");
+                parsed.fuzzy.set("query_string", name, value)?;
+            }
             "_name"
             | "analyze_wildcard"
             | "auto_generate_synonyms_phrase_query"
             | "enable_position_increments"
             | "escape"
-            | "fuzziness"
-            | "fuzzy_max_expansions"
-            | "fuzzy_prefix_length"
-            | "fuzzy_transpositions"
-            | "fuzzy_rewrite"
             | "max_determinized_states"
             | "quote_analyzer"
             | "quote_field_suffix"
@@ -286,6 +293,17 @@ impl Expander<'_> {
                 pattern,
                 boost.unwrap_or(1.0),
             ),
+            Node::Fuzzy {
+                field,
+                text,
+                similarity,
+                boost,
+            } => self.fuzzy(
+                field.as_deref().or(inherited),
+                text,
+                *similarity,
+                boost.unwrap_or(1.0),
+            ),
             Node::Range {
                 field,
                 lower,
@@ -398,15 +416,50 @@ impl Expander<'_> {
         any_of(patterns)
     }
 
+    /// `term~` or `term~N` on each field it may reach, as one `dis_max`: within `N` edits (at most 2), or as far as
+    /// `fuzziness` allows for a bare `~`. A field that is neither `keyword` nor `text` fails the query, unless it is
+    /// lenient: by default only when the default fields are every field (`*`), as OpenSearch makes it.
+    fn fuzzy(&self, field: Option<&str>, text: &str, similarity: Option<f32>, boost: f32) -> Query {
+        let every_field = match &self.query.fields[..] {
+            [] => true,
+            [(name, _)] => name == "*",
+            _ => false,
+        };
+        let mut options = self.query.fuzzy;
+        if let Some(edits) = similarity {
+            options.fuzziness = Fuzziness::Edits(edits);
+        }
+        Query::Fuzzy(Fuzzy {
+            fields: self.weighted(field, |_| true),
+            value: text.to_owned(),
+            options,
+            normalize: true,
+            lenient: self.query.lenient.unwrap_or(every_field),
+            tie_breaker: self.query.tie_breaker.unwrap_or(0.0),
+            boost,
+        })
+    }
+
     /// The mapped fields `field` (or the default fields) reaches whose type `keep` accepts. A field named outright
     /// is kept whatever its type, so its own error shows.
     fn concrete(&self, field: Option<&str>, keep: impl Fn(&FieldType) -> bool) -> Vec<String> {
+        self.weighted(field, keep)
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect()
+    }
+
+    /// [`Self::concrete`], with each field's boost.
+    fn weighted(
+        &self,
+        field: Option<&str>,
+        keep: impl Fn(&FieldType) -> bool,
+    ) -> Vec<(String, f32)> {
         let fields = self.fields(field);
         let named = fields.len() == 1 && !fields[0].0.contains('*');
         multi_match::expand(self.ctx, &fields)
             .into_iter()
-            .map(|(name, _)| name)
-            .filter(|name| named || fields::lookup(self.ctx.mappings, name).is_some_and(&keep))
+            .filter(|(name, _)| named || fields::lookup(self.ctx.mappings, name).is_some_and(&keep))
             .collect()
     }
 }
