@@ -198,6 +198,7 @@ where
     }
     let _one_at_a_time = layer.writes.lock().await;
     let config = layer.security.config();
+    let before = serde_json::to_value(config.without_static()).unwrap_or_default();
     let outcome = tokio::task::spawn_blocking(move || operation(&config, &body)).await;
     let (config, answer) = match outcome {
         Ok(Ok(changed)) => changed,
@@ -211,6 +212,8 @@ where
         tracing::error!("cannot save the security configuration: {err}");
         return reply(&Reply::internal(&format!("Error {err}")));
     }
+    let after = serde_json::to_value(config.without_static()).unwrap_or_default();
+    audit::compliance::internal_config_written(&before, &after);
     layer.security.replace(config);
     reply(&answer)
 }

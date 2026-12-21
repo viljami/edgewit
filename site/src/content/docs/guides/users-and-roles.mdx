@@ -357,9 +357,34 @@ event with the values of the watched fields it returned (only their names with `
 fields are named as `address.city`, array elements as `tags[0]`. `write_metadata_only: true` leaves the sources out of
 write events. `write_ignore_users` and `read_ignore_users` (default `kibanaserver`) are never recorded.
 
-Not recorded yet: changes to users, roles and the other security files, changes to cluster and index settings, and
-the `webhook` and `external_opensearch` destinations. In a cluster, a write is recorded only when its primary shard is
-on the node that received it. These come next.
+#### Security and settings changes
+
+With `internal_config: true`, as in the default configuration, every change to users, roles, role mappings, action
+groups or the audit configuration is a `COMPLIANCE_INTERNAL_CONFIG_WRITE` event, one per changed type, with the type in
+`audit_trace_doc_id` and `.opendistro_security` as the index, as OpenSearch records it. The default
+`write_metadata_only: true` records who changed what; set it to `false` to see the whole new configuration (or only the
+change, with `write_log_diffs: true`). Password hashes always show as `__HASH__`.
+
+`CLUSTER_SETTINGS_CHANGED` and `INDEX_SETTINGS_CHANGED` record each `PUT _cluster/settings` and `PUT {index}/_settings`.
+They are off by default; take them out of `disabled_categories` to record them:
+
+```json
+{
+  "audit_category": "CLUSTER_SETTINGS_CHANGED",
+  "audit_request_layer": "TRANSPORT",
+  "audit_request_effective_user": "admin",
+  "audit_transport_action": "cluster:admin/settings/update",
+  "audit_settings_changes": [
+    {"setting": "cluster.routing.allocation.enable", "old_value": null, "new_value": "primaries",
+     "scope": "persistent", "operation": "set"}
+  ]
+}
+```
+
+A setting whose name holds `password`, `secret` or `token` shows its values as `***REDACTED***`.
+
+Not recorded yet: `COMPLIANCE_EXTERNAL_CONFIG`, and the `webhook` and `external_opensearch` destinations. In a
+cluster, a write is recorded only when its primary shard is on the node that received it. These come next.
 
 ## Not supported yet
 

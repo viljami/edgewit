@@ -447,6 +447,7 @@ fn the_initial_admin_password_comes_from_either_variable(
 mod audit;
 mod changes;
 mod compliance;
+mod config_changes;
 mod fixture;
 mod restricted;
 mod scrolls;

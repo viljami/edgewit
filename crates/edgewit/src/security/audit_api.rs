@@ -75,6 +75,8 @@ where
         tracing::error!("cannot save the audit configuration: {err}");
         return reply(&Reply::internal(&format!("Error {err}")));
     }
+    let document = |config: &edgewit_security::audit::AuditConfig| serde_json::json!({ "audit": { "config": config } });
+    super::audit::compliance::internal_config_written(&document(&current), &document(&config));
     layer.auditor.replace(config);
     reply(&answer)
 }

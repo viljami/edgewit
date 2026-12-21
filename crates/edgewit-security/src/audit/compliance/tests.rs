@@ -117,7 +117,7 @@ fn written(
         before,
         after,
         operation,
-        version: 3,
+        version: Some(3),
     }
 }
 

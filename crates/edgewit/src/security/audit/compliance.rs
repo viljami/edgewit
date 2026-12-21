@@ -20,10 +20,13 @@ use edgewit_core::{
     },
 };
 use edgewit_security::audit::{
-    Category, Event,
+    Category, Event, Origin,
     compliance::{Operation, Written},
+    internal::{self, SECURITY_INDEX},
     json::Json,
+    settings,
 };
+use serde_json::{Map, Value};
 
 use super::{SCOPE, Scope};
 
@@ -75,7 +78,157 @@ pub async fn documents_read(action: &str, response: Response) -> Response {
     Response::from_parts(parts, Body::from(bytes))
 }
 
+/// Records `COMPLIANCE_INTERNAL_CONFIG_WRITE` for each configuration type that differs between `before` and `after`
+/// (objects of configuration types), in the request that runs now.
+pub fn internal_config_written(before: &Value, after: &Value) {
+    let _ = SCOPE.try_with(|scope| scope.internal_config_written(before, after));
+}
+
+/// What a settings change names: the action, its request type, and the indices named and resolved.
+pub struct SettingsChange<'a> {
+    pub category: Category,
+    pub action: &'a str,
+    pub request_type: &'a str,
+    pub indices: (Vec<String>, Vec<String>),
+}
+
+/// Records `CLUSTER_SETTINGS_CHANGED` or `INDEX_SETTINGS_CHANGED` for `change`, in the request that runs now, with the
+/// changes `changes` lists ([`edgewit_security::audit::settings::changes`]); `changes` runs only when the event is
+/// recorded.
+pub fn settings_changed(change: &SettingsChange<'_>, changes: impl FnOnce() -> Vec<Value>) {
+    let _ = SCOPE.try_with(|scope| scope.settings_changed(change, changes));
+}
+
+/// Records `CLUSTER_SETTINGS_CHANGED` for a `PUT /_cluster/settings` that sets `persistent` and `transient` (flat,
+/// `null` to remove), while the settings are `now_persistent` and `now_transient`.
+pub fn cluster_settings_changed(
+    (persistent, transient): (&Map<String, Value>, &Map<String, Value>),
+    (now_persistent, now_transient): (&Map<String, Value>, &Map<String, Value>),
+) {
+    let change = SettingsChange {
+        category: Category::ClusterSettingsChanged,
+        action: "cluster:admin/settings/update",
+        request_type: "ClusterUpdateSettingsRequest",
+        indices: (Vec::new(), Vec::new()),
+    };
+    settings_changed(&change, || {
+        let mut all = settings::changes("persistent", &listed(persistent), |name| {
+            now_persistent.get(name).and_then(text)
+        });
+        all.extend(settings::changes("transient", &listed(transient), |name| {
+            now_transient.get(name).and_then(text)
+        }));
+        all
+    });
+}
+
+/// Records `INDEX_SETTINGS_CHANGED` for a `PUT /{index}/_settings` on `index` that sets `update` (`index.` keys,
+/// `None` to reset), with the current settings of the first index it resolves to in `catalog`.
+pub fn index_settings_changed(
+    index: &str,
+    catalog: &edgewit_core::catalog::Catalog,
+    update: &[(String, Option<String>)],
+) {
+    const ACTION: &str = "indices:admin/settings/update";
+    const REQUEST_TYPE: &str = "UpdateSettingsRequest";
+    let wanted = SCOPE
+        .try_with(|scope| {
+            scope.rules.transport(
+                Category::IndexSettingsChanged,
+                scope.user(),
+                ACTION,
+                Some(REQUEST_TYPE),
+            )
+        })
+        .unwrap_or(false);
+    if !wanted {
+        return;
+    }
+    let resolved = catalog.resolve(index).unwrap_or_default();
+    let mut now = Map::new();
+    if let Some(meta) = resolved.first().and_then(|name| catalog.get(name)) {
+        crate::cluster_settings::flatten(
+            "",
+            &edgewit_core::render::index(&meta)["settings"],
+            &mut now,
+        );
+    }
+    let change = SettingsChange {
+        category: Category::IndexSettingsChanged,
+        action: ACTION,
+        request_type: REQUEST_TYPE,
+        indices: (index.split(',').map(str::to_owned).collect(), resolved),
+    };
+    settings_changed(&change, || {
+        settings::changes("index", update, |name| now.get(name).and_then(text))
+    });
+}
+
+/// A flat settings map as `(name, value)`, `None` for a removal.
+fn listed(map: &Map<String, Value>) -> Vec<(String, Option<String>)> {
+    map.iter()
+        .map(|(name, value)| (name.clone(), text(value)))
+        .collect()
+}
+
+/// A setting's value as text; `None` for `null`.
+fn text(value: &Value) -> Option<String> {
+    match value {
+        Value::Null => None,
+        Value::String(text) => Some(text.clone()),
+        other => Some(other.to_string()),
+    }
+}
+
 impl Scope {
+    fn internal_config_written(&self, before: &Value, after: &Value) {
+        if !self.rules.compliance().writes_internal(self.user()) {
+            return;
+        }
+        for (id, old, new) in internal::changed(before, after) {
+            let mut event = self.compliance_event(Category::ComplianceInternalConfigWrite);
+            self.rules.compliance().add_write(
+                &mut event.0,
+                &Written {
+                    index: SECURITY_INDEX,
+                    shard: 0,
+                    id: &id,
+                    before: Some(&old),
+                    after: Some(&new),
+                    operation: Operation::Update,
+                    version: None,
+                },
+            );
+            self.auditor.record(event);
+        }
+    }
+
+    fn settings_changed(&self, change: &SettingsChange<'_>, changes: impl FnOnce() -> Vec<Value>) {
+        if !self.rules.transport(
+            change.category,
+            self.user(),
+            change.action,
+            Some(change.request_type),
+        ) {
+            return;
+        }
+        let changes = changes();
+        if changes.is_empty() {
+            return;
+        }
+        let (mut event, millis) = self.auditor.event(change.category, Some(Origin::Transport));
+        if let Some(remote) = &self.remote {
+            event.set("audit_request_remote_address", remote.as_str());
+        }
+        self.add_user(&mut event);
+        event.set("audit_transport_action", change.action);
+        event.set("audit_transport_request_type", change.request_type);
+        let (named, resolved) = &change.indices;
+        event.add_indices(named, resolved, &self.rules);
+        event.set("audit_settings_changes", changes);
+        self.auditor.record((event, millis));
+    }
+
     fn watches_writes(&self, index: &str) -> bool {
         self.rules.compliance().writes(index, self.user()) && !self.auditor.is_audit_index(index)
     }
@@ -103,7 +256,7 @@ impl Scope {
                 before: write.before,
                 after: write.after,
                 operation,
-                version: write.version,
+                version: Some(write.version),
             },
         );
         self.auditor.record(event);

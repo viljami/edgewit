@@ -320,6 +320,12 @@ fn auto_expand_bounds(value: &str) -> Result<Option<(u32, Option<u32>)>, IndexEr
 pub struct Update(Vec<(String, Option<String>)>);
 
 impl Update {
+    /// The settings this update sets, by their `index.` key; `None` to reset one.
+    #[must_use]
+    pub fn entries(&self) -> &[(String, Option<String>)] {
+        &self.0
+    }
+
     /// Parses a `PUT /{index}/_settings` body: settings in plain, nested or `index.`-prefixed form, optionally
     /// wrapped in `settings`, as OpenSearch reads them.
     ///

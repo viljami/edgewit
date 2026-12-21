@@ -17,10 +17,10 @@ those field names, so Edgewit follows them.
 The rest of the security plugin, in milestones, each usable alone:
 
 1. **Audit log** (this ADR).
-2. **Compliance audit**, in two parts. First, reads and writes of watched indices and fields (`COMPLIANCE_DOC_*`,
-   below, in 3.44.0). Then changes to the security configuration (`COMPLIANCE_INTERNAL_CONFIG_*`),
-   `COMPLIANCE_EXTERNAL_CONFIG`, `CLUSTER_SETTINGS_CHANGED` and `INDEX_SETTINGS_CHANGED`, `resolve_bulk_requests`, and
-   the `webhook` and `external_opensearch` sinks.
+2. **Compliance audit**, in three parts. First, reads and writes of watched indices and fields (`COMPLIANCE_DOC_*`,
+   below, in 3.44.0). Second, changes to the security configuration (`COMPLIANCE_INTERNAL_CONFIG_WRITE`) and to
+   cluster and index settings (`CLUSTER_SETTINGS_CHANGED`, `INDEX_SETTINGS_CHANGED`), below, in vNEXT. Third,
+   `COMPLIANCE_EXTERNAL_CONFIG`, `resolve_bulk_requests`, and the `webhook` and `external_opensearch` sinks.
 3. **Field masking**: `masked_fields`, hashed or replaced by regular expression.
 4. **API keys**: `_plugins/_security/api/apitokens` and `Authorization: ApiKey` (OpenSearch 3.7).
 5. **Document- and field-level security in a cluster**: the coordinating node sends the user's restriction with each
@@ -112,6 +112,22 @@ Recorded as the plugin's `ComplianceConfig`, indexing listener and read callback
   source filtering and field-level security apply as they do before the plugin's read callback.
 - The audit log's index of the day is never watched.
 
+## Compliance events of configuration and settings (milestone 2, second part)
+
+- `COMPLIANCE_INTERNAL_CONFIG_WRITE` with `compliance.internal_config` on (as in the shipped `audit.yml`), unless the
+  user is one of `write_ignore_users`: one event for each security configuration type a change through the security
+  REST API or the audit API changed (`internalusers`, `roles`, `rolesmapping`, `actiongroups`, `audit`), as the plugin
+  records the write of that type's document in its security index. `audit_trace_indices` is `.opendistro_security`,
+  `audit_trace_doc_id` the type and `audit_trace_shard_id` 0, with no layer. The body is the type's whole document with
+  `_meta`, or the JSON Patch from the old one with `write_log_diffs`, or neither with `write_metadata_only` (as the
+  shipped file has it). Password hashes in it show as `__HASH__`, as the plugin hides bcrypt, PBKDF2 and Argon2 hashes.
+- `CLUSTER_SETTINGS_CHANGED` for `PUT _cluster/settings` and `INDEX_SETTINGS_CHANGED` for `PUT {index}/_settings`, when
+  the request is granted and the category is enabled (both are disabled in the shipped file): transport layer,
+  `audit_transport_action` and `audit_transport_request_type` (`ClusterUpdateSettingsRequest`,
+  `UpdateSettingsRequest`), the user, the indices, and `audit_settings_changes`, a list of `setting`, `old_value`,
+  `new_value`, `scope` (`persistent`, `transient` or `index`) and `operation` (`set` or `removed`). The values of a
+  setting whose name holds `password`, `secret` or `token` show as `***REDACTED***`.
+
 ## Documented divergences
 
 - `audit_rest_request_params` holds the query parameters only; OpenSearch adds the path's named parameters (`index`).
@@ -127,7 +143,10 @@ Recorded as the plugin's `ComplianceConfig`, indexing listener and read callback
   read events, and number values are shown as JSON writes them (`2.5`, where the plugin's `BigDecimal` keeps `2.50`).
 - When an array has several longest common subsequences with its new value, a diff may list other operations than
   zjsonpatch for the same change.
-- `COMPLIANCE_INTERNAL_CONFIG_*` and `COMPLIANCE_EXTERNAL_CONFIG` are not recorded yet (milestone 2, second part).
+- `COMPLIANCE_INTERNAL_CONFIG_READ` is never recorded: Edgewit has no security index for a user to read, and the
+  plugin records only those reads. `COMPLIANCE_EXTERNAL_CONFIG` is not recorded yet (milestone 2, third part).
+- `INDEX_SETTINGS_CHANGED` shows the old values of the first index the request names, as the plugin does, flattened as
+  `GET {index}/_settings` shows them.
 
 ## Consequences
 
