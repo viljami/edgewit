@@ -135,7 +135,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 
 | Area | OpenSearch | Edgewit |
 |---|---|---|
-| `dynamic: true` | maps new fields; `numeric_detection`, `dynamic_date_formats` and dynamic templates tune it | maps new fields with the same default types, on one node and in a cluster; a string's `keyword` subfield shows `ignore_above: 256` but, like every `ignore_above`, keeps long values; no numeric detection, custom date formats or dynamic templates |
+| `dynamic: true` | maps new fields; `date_detection`, `dynamic_date_formats`, `numeric_detection` and dynamic templates tune it | maps new fields with the same types, on one node and in a cluster, and reads `date_detection`, `dynamic_date_formats` and `numeric_detection` as OpenSearch does (see [Mappings](../../guides/mappings/)); a string's `keyword` subfield shows `ignore_above: 256` but, like every `ignore_above`, keeps long values; no dynamic templates yet |
 | `nested` fields | each object a hidden document; `nested` queries match within one object | stored as an object; a `nested` query runs on the whole document, so its clauses may match different objects |
 | `index: false`, `doc_values: false`, `ignore_above` | the field is not searchable, has no doc values, or skips long values | kept and shown as given, but the field is indexed and searchable as usual |
 | Highlighting | the `unified` highlighter cuts fragments at sentences | marks the same whole words in `_source` values, cuts fragments at word boundaries; a value shorter than `fragment_size` is one fragment, as in OpenSearch |
