@@ -1,0 +1,63 @@
+---
+title: 'Backups that run themselves, and shards that go where OpenSearch puts them'
+description: Edgewit 3.12 to 3.34 places shard copies by OpenSearch's rules, explains and reroutes them, and takes incremental snapshots to file systems, S3, Azure and Google Cloud Storage on a schedule.
+date: 2026-12-21T08:30:00+02:00
+authors: edgewit
+tags: [release, clustering]
+excerpt: Disk watermarks, allocation filters, awareness zones, allocation explain and reroute; incremental snapshots to fs, s3, azure and gcs; and snapshot management policies that take and prune backups on a cron schedule.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Edgewit's goal is now to match OpenSearch's clustering in everything but Java plugins. This post covers the first half
+of that plan: where shard copies go, and backups. Every change was tested against OpenSearch's behavior and shipped in
+small releases, from 3.12 to 3.34.
+
+## Shards go where OpenSearch puts them
+
+- **Disk watermarks.** The cluster manager measures each data node's disk every `cluster.info.update.interval`. Past
+  the low watermark a node gets no new replica, past the high one its copies move off, and past the flood stage its
+  indices get `read_only_allow_delete` until the disk is back under the high watermark. The settings and defaults are
+  OpenSearch's.
+- **Allocation filters and awareness.** `require`, `include` and `exclude` by name, id, host, IP or any `node.attr.*`,
+  for the cluster or one index; `awareness.attributes` spreads a shard's copies over zones, and forced awareness keeps
+  a lost zone's replicas unassigned instead of crowding the zones that are left.
+- **Replicas that wait, and catch up.** A replica whose node leaves waits `delayed_timeout` for it, and a returning
+  replica gets only the operations it missed instead of a full copy. `_recovery` shows which way each copy came back.
+- **Explain and reroute.** `_cluster/allocation/explain` answers why a copy is unassigned or stays where it is, with
+  OpenSearch's deciders and reasons; `_cluster/reroute` moves, cancels and allocates copies by hand.
+- **A cluster manager that scales.** Changes wait in a task queue (`_cluster/pending_tasks`), are batched into one
+  Raft entry, and only what changed is published to the other nodes.
+
+## Backups that run themselves
+
+- **Incremental snapshots.** Documents are stored in chunks the repository's snapshots share, so a snapshot writes
+  only what is new. `_cleanup` removes chunks no snapshot uses; `_status`, `_clone` and `_verify` work as in
+  OpenSearch.
+- **In the background, with the global state.** Without `wait_for_completion` a snapshot runs in the background. A
+  snapshot keeps the persistent cluster settings, templates and pipelines, and a restore can put them back.
+- **Object stores.** Besides a shared file system, repositories can be `s3` (Amazon S3 or MinIO), `azure` or `gcs`.
+  Credentials come from environment variables on every node and never from repository settings, so no secret enters
+  the cluster state.
+- **On a schedule.** Snapshot management policies (`_plugins/_sm/policies`) take snapshots on a cron schedule in your
+  time zone and delete them by `max_age`, `max_count` and `min_count`. An ISM policy can back an index up with the
+  `snapshot` action before it deletes it.
+
+```sh
+curl -X POST localhost:9200/_plugins/_sm/policies/nightly -H 'content-type: application/json' -d '{
+  "creation": {"schedule": {"cron": {"expression": "0 2 * * *", "timezone": "Europe/Helsinki"}}},
+  "deletion": {"condition": {"max_age": "30d", "min_count": 7}},
+  "snapshot_config": {"repository": "nightly"}
+}'
+```
+
+<Aside>
+OpenSearch Dashboards' snapshot management pages and scripts written for OpenSearch's snapshot APIs work against
+Edgewit. See [Clustering](../../guides/clustering/#backups-snapshots) for the full setup.
+</Aside>
+
+## What comes next
+
+Cross-cluster search is next, then cross-cluster replication, the reads and admin APIs a cluster still refuses,
+segment replication, a remote store, searchable snapshots and traffic control. The
+[roadmap](../../project/roadmap/) keeps the order.
