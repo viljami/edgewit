@@ -133,11 +133,7 @@ impl Mappings {
                 .and_then(|options| options.get("dynamic"))
                 .and_then(Value::as_str)
             {
-                return match dynamic {
-                    "true" => Dynamic::True,
-                    "false" => Dynamic::False,
-                    _ => Dynamic::Strict,
-                };
+                return Dynamic::named(dynamic).unwrap_or(Dynamic::Strict);
             }
             at = at.rsplit_once('.').map_or("", |(parent, _)| parent);
         }
@@ -154,13 +150,17 @@ impl Mappings {
             .unwrap_or(true)
     }
 
-    /// Whether any object takes new fields (`dynamic: true`), so a document may add to the mappings.
+    /// Whether any object takes new fields (`dynamic: true`, or a dynamic template under `*_allow_templates`), so a
+    /// document may add to the mappings.
     #[must_use]
     pub fn may_add_fields(&self) -> bool {
-        self.dynamic == Dynamic::True
-            || self
-                .options
-                .values()
-                .any(|options| options.get("dynamic").and_then(Value::as_str) == Some("true"))
+        self.dynamic.maps_fields()
+            || self.options.values().any(|options| {
+                options
+                    .get("dynamic")
+                    .and_then(Value::as_str)
+                    .and_then(Dynamic::named)
+                    .is_some_and(Dynamic::maps_fields)
+            })
     }
 }

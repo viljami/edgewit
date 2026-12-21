@@ -74,9 +74,12 @@ impl Walk<'_> {
         };
         let full = join(path, head);
         let Some(field) = properties.get(head) else {
+            // Under `true` and `*_allow_templates`, a field that could be mapped already was.
             return match self.mappings.dynamic_at(path) {
-                Dynamic::Strict => Err(IndexError::strict_dynamic_mapping(head, parent(path))),
-                Dynamic::False | Dynamic::True => Ok(()),
+                dynamic @ (Dynamic::Strict | Dynamic::StrictAllowTemplates) => Err(
+                    IndexError::strict_dynamic_mapping(dynamic.as_str(), head, parent(path)),
+                ),
+                Dynamic::False | Dynamic::True | Dynamic::FalseAllowTemplates => Ok(()),
             };
         };
         if !self.mappings.enabled(&full) {
