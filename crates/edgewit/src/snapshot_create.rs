@@ -260,6 +260,15 @@ fn selected(engine: &Engine, body: &Value) -> Result<Vec<IndexMeta>, IndexError>
     };
     let ignore_unavailable = flag(body, "ignore_unavailable", false)?;
     let catalog = engine.catalog();
+    let hidden = match &body["expand_wildcards"] {
+        Value::String(states) => edgewit_core::catalog::asks_for_hidden(states)?,
+        _ => true,
+    };
+    let expr = if hidden {
+        edgewit_core::catalog::with_hidden(&expr)
+    } else {
+        expr
+    };
     let mut names = Vec::new();
     for part in expr.split(',') {
         match catalog.resolve(part) {

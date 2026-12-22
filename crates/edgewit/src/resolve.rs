@@ -57,7 +57,7 @@ fn resolve(catalog: &Catalog, expr: &str) -> Value {
         if pattern.contains('*') {
             indices.extend(
                 all.iter()
-                    .filter(|meta| glob_matches(pattern, &meta.name))
+                    .filter(|meta| meta.shown_to(pattern))
                     .map(|meta| meta.name.as_str()),
             );
             named.extend(aliases.keys().filter(|alias| glob_matches(pattern, alias)));

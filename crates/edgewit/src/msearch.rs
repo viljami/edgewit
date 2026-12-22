@@ -35,7 +35,8 @@ const PARAMS: &[&str] = &[
     "ccs_minimize_roundtrips",
 ];
 
-/// The header keys OpenSearch accepts; only `index` and `routing` (ADR 0097) change anything here.
+/// The header keys OpenSearch accepts; only `index`, `routing` (ADR 0097) and `expand_wildcards` (ADR 0110)
+/// change anything here.
 const HEADER_KEYS: &[&str] = &[
     "index",
     "indices",
@@ -97,7 +98,7 @@ fn header_index(line: &str, default: &str) -> Result<(String, Option<String>), I
             .join(","),
         _ => default.to_owned(),
     };
-    Ok((index, routing))
+    Ok((crate::wildcards::in_header(header, index)?, routing))
 }
 
 /// Splits the body into header and body pairs; a header without a body is dropped, as OpenSearch does.

@@ -33,15 +33,23 @@ enum Operation {
 impl Operation {
     fn params(self) -> &'static [&'static str] {
         match self {
-            Self::Flush => &["force", "wait_if_ongoing"],
+            Self::Flush => &["force", "wait_if_ongoing", "expand_wildcards"],
             Self::ForceMerge => &[
                 "max_num_segments",
                 "only_expunge_deletes",
                 "flush",
                 "wait_for_completion",
                 "primary_only",
+                "expand_wildcards",
             ],
-            Self::ClearCache => &["query", "fielddata", "request", "fields", "file"],
+            Self::ClearCache => &[
+                "query",
+                "fielddata",
+                "request",
+                "fields",
+                "file",
+                "expand_wildcards",
+            ],
         }
     }
 }

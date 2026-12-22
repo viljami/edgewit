@@ -468,6 +468,7 @@ mod without_effect;
 pub use limits::Limits;
 pub use replicas::REPLICATION_TYPE;
 use replicas::auto_expand_bounds;
+pub use without_effect::HIDDEN;
 
 #[cfg(test)]
 mod tests;

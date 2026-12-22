@@ -202,7 +202,8 @@ pub fn stats(engine: &Engine, expr: &str, metrics: &[&str]) -> Result<Value, Ind
 ///
 /// `i_o_exception` when an index cannot be read.
 pub fn node_totals(engine: &Engine, metrics: &[&str]) -> Result<Value, IndexError> {
-    let (targets, _) = engine.search_targets("_all")?;
+    let every = crate::catalog::with_hidden("_all");
+    let (targets, _) = engine.search_targets(&every)?;
     let mut all = Value::Object(section(&Figures::default(), metrics));
     for target in &targets {
         add(&mut all, &Value::Object(of_shard(target, metrics)));

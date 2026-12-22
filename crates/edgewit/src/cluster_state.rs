@@ -368,12 +368,13 @@ pub async fn all(
     uri: Uri,
     Query(query): Params,
 ) -> Result<Response, Response> {
+    let every = edgewit_core::catalog::with_hidden("_all");
     answer(
         engine,
         node,
         cluster,
         "_all".to_owned(),
-        "_all".to_owned(),
+        every,
         &uri,
         &query,
     )
@@ -400,16 +401,8 @@ pub async fn metric(
     uri: Uri,
     Query(query): Params,
 ) -> Result<Response, Response> {
-    answer(
-        engine,
-        node,
-        cluster,
-        metric,
-        "_all".to_owned(),
-        &uri,
-        &query,
-    )
-    .await
+    let every = edgewit_core::catalog::with_hidden("_all");
+    answer(engine, node, cluster, metric, every, &uri, &query).await
 }
 
 /// Handles `GET /_cluster/state/{metric}/{index}`: the parts `metric` lists, for the indices `index` names.

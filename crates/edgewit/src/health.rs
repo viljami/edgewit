@@ -31,6 +31,7 @@ const ALLOWED: &[&str] = &[
     "wait_for_no_relocating_shards",
     "wait_for_no_initializing_shards",
     "wait_for_events",
+    "expand_wildcards",
 ];
 
 /// How long `wait_for_status` waits by default: OpenSearch's `timeout` default.
@@ -289,6 +290,7 @@ async fn answer(
     params::check(uri, query, ALLOWED)?;
     let pretty = render::is_pretty(query)?;
     let (wanted, by_index) = validate(query)?;
+    let expr = expr.map(|expr| crate::wildcards::hidden_by_default(query, expr));
     let settled = params::boolean(query, "wait_for_no_relocating_shards")?.unwrap_or(false);
     let timeout = params::last(query, "timeout")
         .and_then(params::duration)

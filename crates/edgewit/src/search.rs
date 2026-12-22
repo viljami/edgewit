@@ -62,6 +62,7 @@ const COUNT_PARAMS: &[&str] = &[
     "analyzer",
     "analyze_wildcard",
     "lenient",
+    "expand_wildcards",
 ];
 
 /// `search_type`: `query_then_fetch`, or `dfs_query_then_fetch` (ADR 0019), with OpenSearch's error otherwise.

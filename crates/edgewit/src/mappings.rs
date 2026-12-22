@@ -64,7 +64,7 @@ async fn show(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    params::check(uri, query, &[])?;
+    params::check(uri, query, &[params::EXPAND_WILDCARDS])?;
     let pretty = render::is_pretty(query)?;
     let indices = blocking(move || {
         let names = catalog.resolve(&index)?;
@@ -110,7 +110,7 @@ pub async fn put(
     body: Bytes,
 ) -> Result<Response, Response> {
     reject_path(&Method::PUT, uri.path(), &index)?;
-    params::check(&uri, &query, &[])?;
+    params::check(&uri, &query, &[params::EXPAND_WILDCARDS])?;
     let pretty = render::is_pretty(&query)?;
     let update = MappingUpdate::from_body(&body).map_err(OpenSearchError::from)?;
     blocking(move || catalog.update_resolved(&index, |meta| meta.merge_mappings(&update))).await?;

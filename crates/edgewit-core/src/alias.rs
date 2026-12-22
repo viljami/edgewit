@@ -293,7 +293,7 @@ pub fn filters(indices: &BTreeMap<String, IndexMeta>, expr: &str) -> BTreeMap<St
     for part in expr.split(',') {
         let pattern = part == "_all" || part.contains('*');
         for meta in indices.values() {
-            if meta.name == part || pattern && glob_matches(part, &meta.name) {
+            if meta.name == part || pattern && meta.shown_to(part) {
                 unfiltered.insert(meta.name.clone());
             }
             let reached = meta.aliases.iter().filter(|(name, _)| {

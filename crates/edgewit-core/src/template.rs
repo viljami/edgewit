@@ -5,6 +5,7 @@
 
 pub mod body;
 pub mod component;
+pub mod hidden;
 
 use std::{
     collections::BTreeMap,
@@ -227,17 +228,18 @@ impl Templates {
         })
     }
 
-    /// The template a new index named `index` gets: the matching one with the highest priority.
+    /// The template a new index named `index` gets: the matching one with the highest priority. An index created
+    /// `hidden` gets none that matches every index.
     ///
     /// # Errors
     ///
     /// `i_o_exception` when the templates cannot be read.
-    pub fn matching(&self, index: &str) -> Result<Option<IndexTemplate>, IndexError> {
+    pub fn matching(&self, index: &str, hidden: bool) -> Result<Option<IndexTemplate>, IndexError> {
         let mut guard = self.lock();
         let map = self.loaded(&mut guard)?;
         Ok(map
             .values()
-            .filter(|template| template.matches(index))
+            .filter(|template| template.matches(index) && !(hidden && template.is_global()))
             .max_by_key(|template| template.priority.unwrap_or(0))
             .cloned())
     }

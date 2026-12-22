@@ -33,6 +33,7 @@ const PARAMS: &[&str] = &[
     "wait_for_active_shards",
     "wait_for_completion",
     "timeout",
+    "expand_wildcards",
 ];
 
 /// Handles `POST /{index}/_delete_by_query`.

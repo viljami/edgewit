@@ -339,7 +339,10 @@ impl Engine {
     ///
     /// The create body's errors, or `i_o_exception`.
     pub fn new_index(&self, name: &str, body: &[u8]) -> Result<IndexMeta, IndexError> {
-        let merged = match self.templates.matching(name)? {
+        let merged = match self
+            .templates
+            .matching(name, crate::template::hidden::asked(body))?
+        {
             Some(template) => crate::template::merge(&self.components.compose(template)?, body),
             None => body.to_vec(),
         };

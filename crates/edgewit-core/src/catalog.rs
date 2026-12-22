@@ -389,49 +389,6 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// [`Catalog::resolve`] over `indices`, for callers that already hold the lock. With `aliases`, a name or glob also
-/// matches aliases, standing for their indices.
-pub(crate) fn resolve_in(
-    indices: &Indices,
-    expr: &str,
-    aliases: bool,
-) -> Result<Vec<String>, IndexError> {
-    let mut names = BTreeSet::new();
-    let is_list = expr.contains(',');
-    for part in expr.split(',') {
-        if is_list && part.starts_with('_') {
-            return Err(IndexError::invalid_name(part, "must not start with '_'"));
-        }
-        if part == "_all" || part.contains('*') {
-            names.extend(
-                indices
-                    .keys()
-                    .filter(|name| glob_matches(part, name))
-                    .cloned(),
-            );
-            if aliases && part != "_all" {
-                names.extend(
-                    indices
-                        .values()
-                        .filter(|meta| meta.aliases.keys().any(|name| glob_matches(part, name)))
-                        .map(|meta| meta.name.clone()),
-                );
-            }
-        } else if indices.contains_key(part) {
-            names.insert(part.to_owned());
-        } else if aliases && alias::exists(indices, part) {
-            names.extend(
-                alias::members(indices, part)
-                    .into_iter()
-                    .map(|meta| meta.name.clone()),
-            );
-        } else {
-            return Err(IndexError::not_found(part));
-        }
-    }
-    Ok(names.into_iter().collect())
-}
-
 /// Whether `name` matches `pattern`, where each `*` matches any run of characters. `_all` matches everything.
 #[must_use]
 pub fn glob_matches(pattern: &str, name: &str) -> bool {
@@ -476,6 +433,11 @@ fn commit(dir: &Path, indices: &Indices) -> io::Result<()> {
     };
     atomic_file::write(dir, CATALOG_FILE, &serde_json::to_vec(&file)?)
 }
+
+mod resolve;
+
+pub(crate) use resolve::resolve_in;
+pub use resolve::{as_sent, asks_for_hidden, with_hidden};
 
 #[cfg(test)]
 mod tests;

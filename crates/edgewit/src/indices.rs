@@ -17,11 +17,13 @@ use serde_json::{Map, json};
 
 use crate::{
     error::{self, OpenSearchError},
-    params, render,
+    params,
+    params::EXPAND_WILDCARDS,
+    render,
 };
 
 /// Accepted and ignored (ADR 0002): a single node has no cluster manager to wait for.
-const DELETE_PARAMS: &[&str] = &["timeout", "cluster_manager_timeout"];
+const DELETE_PARAMS: &[&str] = &["timeout", "cluster_manager_timeout", EXPAND_WILDCARDS];
 
 /// Accepted and ignored (ADR 0002): a single node has no shards to wait for.
 const CREATE_PARAMS: &[&str] = &[
@@ -88,7 +90,7 @@ pub async fn get(
 
     reject_path(&Method::GET, path, &index)?;
 
-    params::check(&uri, &query, &[])?;
+    params::check(&uri, &query, &[EXPAND_WILDCARDS])?;
     let pretty = render::is_pretty(&query)?;
     let indices = blocking(move || {
         let names = catalog.resolve(&index)?;
@@ -162,7 +164,7 @@ pub async fn head(
     let path = uri.path();
     if reject_path(&Method::HEAD, path, &index).is_err()
         || (path.starts_with("/_") && index != "_all")
-        || params::check(&uri, &query, &[]).is_err()
+        || params::check(&uri, &query, &[EXPAND_WILDCARDS]).is_err()
         || render::is_pretty(&query).is_err()
     {
         return Err(bodiless(StatusCode::BAD_REQUEST, "application/json"));

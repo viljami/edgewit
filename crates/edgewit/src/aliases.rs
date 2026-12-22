@@ -319,7 +319,8 @@ async fn find(
     {
         return Err(OpenSearchError::illegal_argument("no handler found"));
     }
-    params::check(uri, query, &[])?;
+    params::check(uri, query, &[params::EXPAND_WILDCARDS])?;
+    let index = index.map(|expr| crate::wildcards::hidden_by_default(query, expr));
     let metas: Vec<IndexMeta> = blocking(move || {
         Ok(match index {
             Some(expr) => catalog
