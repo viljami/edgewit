@@ -1,0 +1,116 @@
+---
+title: OpenSearch compatibility
+description: Which OpenSearch APIs Edgewit implements, and the few places where it differs on purpose.
+---
+
+import Table from '../../../components/Table.astro';
+
+Edgewit follows the [OpenSearch 3.10.1 documentation](https://docs.opensearch.org/latest/api-reference/) for every
+endpoint it implements: request format, response fields, status codes and error `type` values. `GET /` reports
+`3.10.1` with `distribution: "opensearch"`, because clients such as Grafana's OpenSearch data source pick their query
+format from it.
+
+CI runs each compatibility test against a real OpenSearch 3.10.1 and against the Edgewit image, on amd64 and arm64. A
+test that fails on OpenSearch is a wrong test. A version in parentheses is the release that added something.
+
+## Endpoints
+
+<Table name="endpoints" />
+
+Index paths take comma lists, `*` wildcards and `_all`, as in OpenSearch. The full, generated list with parameters
+is in the [API reference](../../api/).
+
+Edgewit adds a few endpoints of its own under `/_edgewit/`, a prefix OpenSearch never uses: the OpenAPI document
+(`/_edgewit/openapi.json`), the API reference (`/_edgewit/docs`), the change feed
+(`GET /_edgewit/{index}/_changes`, see [Following an index](../../guides/change-feed/)), and the rules that copy an
+index to an OpenSearch cluster (`/_edgewit/_forward`, 6.1.0, see
+[Forwarding to OpenSearch](../../guides/forwarding/)).
+
+## Shards and the cluster
+
+An index has `number_of_shards` from 1 to 1024. Documents go to the shard OpenSearch's routing puts them on (murmur3
+of the `_id`, or of a custom `routing` value, 3.45.0), so `_cat/shards` and `preference=_shards:…` match OpenSearch. On one node, replicas are stored and
+reported unassigned, so an index with replicas is `yellow`, as on a one-node OpenSearch. In a cluster, primaries and
+replicas are spread over the data nodes, an in-sync replica takes over from a lost primary, and every node answers the
+whole API; see [Running a cluster](../../guides/clustering/). A node that leaves keeps its replicas for
+`index.unassigned.node_left.delayed_timeout`, and a replica that falls behind gets only the operations it missed, after
+a failover too (5.2.0).
+With `index.replication.type: SEGMENT`, replicas copy their primary's segments instead of indexing (3.46.0); the
+segment replication stats APIs are not there yet.
+Allocation follows OpenSearch's disk watermarks, allocation filters and awareness attributes. A node that starts with a single node's data brings it
+into the cluster it joins. `cluster.name`,
+`node.name`, `node.roles`, `node.attr.*`, `discovery.*`, `cluster.initial_cluster_manager_nodes`, `transport.*` and
+`path.repo` are read under OpenSearch's names, from the config file
+or the OpenSearch Docker image's environment variables.
+
+## Field types
+
+`keyword`, `text`, `long`, `integer`, `short`, `byte`, `double`, `float`, `boolean`, `date` (with the built-in
+formats `strict_date_optional_time`, `date_optional_time`, `strict_date_time`, `epoch_millis` and `epoch_second`, and
+Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined with `||`), `ip`
+(IPv4 and IPv6), `geo_point` (every OpenSearch input form), and `object`, flattened to dotted paths. `text` fields may have sub-fields, such as a `keyword` under `request.raw`.
+
+## Queries
+
+- **Structured:** `match_all`, `term`, `terms`, `range` (`gt`, `gte`, `lt`, `lte`, date math such as `now-7d`,
+  `format`), `exists`, `ids` and `bool` (`must`, `should`, `must_not`, `filter`). CIDR blocks in `term` on `ip` fields.
+- **Compound:** `constant_score`, and [`nested`](../../guides/mappings/#lists-of-objects) with `score_mode` and `inner_hits`.
+- **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` fields.
+- **Full text:** `match`, `match_phrase`, `multi_match`, `match_bool_prefix` (3.55.0), `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), BM25-scored as OpenSearch scores
+  them, `simple_query_string`, `match_phrase_prefix`, with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers, and those of 30 languages (see
+  [Mappings](../../guides/mappings/#searching-in-your-language)). `fuzziness`, `prefix_length`,
+  `max_expansions` and `fuzzy_transpositions` find misspelled words in `match`, `multi_match` and `match_bool_prefix` (3.55.0).
+- **Query string:** `query_string` and the `q` URL parameter, in Lucene's syntax: `field:value`, `"phrases"~2`,
+  `(groups)`, `AND`/`OR`/`NOT`, `+`/`-`, `[1 TO 5]`, `>=10`, `_exists_:field`, `fox*`, `/fo[xy]+/`, `quikc~`, `^boosts`.
+  Free text over every field is lenient, as in OpenSearch: a word a number or date field cannot hold matches nothing
+  there instead of failing the search (3.46.0). Neighbouring words are one text for each field: `city:(new york)` finds
+  the `keyword` value `new york` (5.2.0).
+- **Paging and sorting:** `from`/`size`, `sort` by field, `_doc` or `_score`, `search_after`, `_source` filtering,
+  `fields` and `docvalue_fields` (with a date `format`), `track_total_hits` and `collapse` with `inner_hits` (in a cluster too, across nodes, 3.45.0).
+
+## Aggregations
+
+Bucket: `terms`, `histogram`, `date_histogram` (with `fixed_interval`, `calendar_interval` or the older
+`interval`), `range`, `date_range`, `filters`, `composite` (`terms`, `histogram` and `date_histogram` sources, paged
+with `after`), `multi_terms`, `nested` and `reverse_nested` (5.0.0; without `top_hits`, `filters`, `composite` or
+`multi_terms` inside). Metric: `avg`, `min`, `max`, `sum`, `stats`, `extended_stats`, `value_count`,
+`percentiles`, `cardinality` (with `precision_threshold`), `top_hits`. `top_hits` and `filters` work in a cluster
+too, across nodes (3.45.0). Pipeline: `derivative` (with `unit`),
+`cumulative_sum`, `moving_avg` (`simple`, `linear` and `ewma` models), `moving_fn` and `bucket_script`. Buckets can
+hold sub-aggregations, and buckets inside buckets, `composite` and `multi_terms` are
+[several times faster](../benchmarks/#nested-buckets) since 5.0.0. A response returns at most `search.max_buckets` buckets (65,535), all levels together, as in
+OpenSearch (3.48.0), with the same error around the 503 (3.54.0).
+
+That is everything [Grafana's OpenSearch data source](../../guides/clients/#grafana) sends for dashboards, Explore
+and alerting, and everything [OpenSearch Dashboards](../../guides/clients/#opensearch-dashboards) sends for
+Discover, visualizations, TSVB, Timeline and dashboards.
+
+## Exact counts
+
+OpenSearch estimates `terms` counts to save work across shards and search slices: each shard (and, with concurrent
+segment search, each slice of a shard) returns only its top `shard_size` terms, so a bucket can miss documents and
+reports `doc_count_error_upper_bound`. How many slices a search uses depends on the machine's CPU cores, so the same
+search can return different counts on different machines.
+
+Edgewit counts `terms` exactly instead. Buckets count every matching document on every shard, so
+`doc_count_error_upper_bound` is always 0, and the answer does not depend on shards, slices or the machine. On data
+small enough for OpenSearch to be exact too, the answers are the same, and CI checks that against OpenSearch.
+
+`cardinality` works as in OpenSearch: exact up to its `precision_threshold` (3000 by default; exactly up to 3072
+distinct values, where OpenSearch switches), and estimated past it from a sketch of a fixed size, 16 KiB per bucket
+by default, so memory stops growing with the number of distinct values. Raise `precision_threshold` (up to 40000)
+for exact counts of more values. Past the threshold Edgewit's estimate is within the same error as OpenSearch's,
+about 0.8% by default, but not the same number.
+
+## Documented differences
+
+Each of these is a deliberate choice, and each answers with OpenSearch's own error shape when it refuses something.
+
+<Table name="differences" />
+
+## Not supported yet
+
+Each of these gets an error (400, or 403 where noted), never a different answer. The [roadmap](../../project/roadmap/)
+says what comes next.
+
+<Table name="not-supported" />

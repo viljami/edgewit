@@ -1,0 +1,55 @@
+---
+// What each release of a major version brought, newest first, from the files in src/content/releases/. The `latest`
+// section also takes the changes that are not released yet, and those of a newer major version without a section.
+import { getCollection, render } from 'astro:content';
+
+interface Props {
+	major: number;
+	latest?: boolean;
+}
+
+const { major, latest = false } = Astro.props;
+
+const UNRELEASED = [Infinity, 0, 0];
+const parts = (version: string) => (/^\d/.test(version) ? version.split('.').map(Number) : UNRELEASED);
+const newestFirst = (a: string, b: string) => {
+	const [x, y] = [parts(a), parts(b)];
+	const differing = x.findIndex((part, i) => part !== y[i]);
+	return differing < 0 ? 0 : y[differing] > x[differing] ? 1 : -1;
+};
+
+const changes = (await getCollection('releases'))
+	.filter(({ data }) => (latest ? parts(data.version)[0] >= major : parts(data.version)[0] === major))
+	.sort((a, b) => a.id.localeCompare(b.id));
+const versions = [...new Set(changes.map(({ data }) => data.version))].sort(newestFirst);
+const rows = await Promise.all(
+	versions.map(async (version) => ({
+		version,
+		isMajor: version.endsWith('.0.0'),
+		changes: await Promise.all(changes.filter(({ data }) => data.version === version).map((change) => render(change))),
+	})),
+);
+---
+
+<table>
+	<thead>
+		<tr>
+			<th>Version</th>
+			<th>New</th>
+		</tr>
+	</thead>
+	<tbody>
+		{
+			rows.map((row) => (
+				<tr>
+					<td>{row.isMajor ? <strong>{row.version}</strong> : row.version}</td>
+					<td>
+						{row.changes.map(({ Content }) => (
+							<Content />
+						))}
+					</td>
+				</tr>
+			))
+		}
+	</tbody>
+</table>

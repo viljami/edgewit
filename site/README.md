@@ -17,6 +17,8 @@ npm run build      # static site in dist/
 |---|---|
 | Docs pages | `src/content/docs/{getting-started,guides,reference,project}/` |
 | Blog posts and examples | `src/content/docs/blog/` (an example is a post tagged `example`) |
+| What each release brought | `src/content/releases/`, one file for each change; the releases page is built from them |
+| The compatibility page's tables | `src/content/tables/`, with a blank line between the rows |
 | Sidebar, site URL | `astro.config.mjs` |
 | Benchmark numbers | `src/generated/benchmark.json`, generated; rendered by `src/components/` |
 | API reference | generated from `openapi/edgewit.json` |
@@ -34,6 +36,30 @@ Neither the API reference nor the benchmark numbers are written by hand.
   repository root). Ingest and memory numbers come from the newest of the two files that has an ingest table.
 
 CI does both before every build, so a deployed site always matches the commit it was built from.
+
+## Adding a change to the releases page
+
+Never edit the tables from 6.x on. Add a file to `src/content/releases/`, named after the change, such as
+`data-streams.md`. Two pull requests then never touch the same lines:
+
+```md
+---
+version: vNEXT
+---
+
+[Data streams](../../blog/data-streams/), with rollover
+```
+
+The release pull request replaces the version. Changes that ship together share a row, in the order of their file
+names. A new major version adds its own section and its row in the first table to
+`src/content/docs/project/releases.mdx`, and moves `latest` to that section.
+
+## Changing a list that many pull requests change
+
+Git merges two changes cleanly when an unchanged line lies between them, so rows and items have a blank line between
+them in `src/content/tables/*.md` and in `src/content/docs/project/roadmap.md`. Keep it. Put a new row beside the ones
+on its subject, not at the end, where the next pull request puts its own. Every numbered item on the roadmap starts
+with `1.`; the page counts them.
 
 ## Publishing
 

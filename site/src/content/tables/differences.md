@@ -1,0 +1,94 @@
+| Area | OpenSearch | Edgewit |
+|---|---|---|
+
+| `dynamic: true` | maps new fields; `date_detection`, `dynamic_date_formats`, `numeric_detection` and dynamic templates tune it | maps new fields with the same types, on one node and in a cluster, and reads `date_detection`, `dynamic_date_formats`, `numeric_detection` and dynamic templates as OpenSearch does, `strict_allow_templates` and `false_allow_templates` included (see [Mappings](../../guides/mappings/)) |
+
+| `nested` fields | each object a hidden document; `nested` queries match within one object | the same documents, `score_mode` and `inner_hits` (5.0.0), with the objects read from `_source`, so a query that most documents may match is slower; on a shard of more than 10,000 documents text scores count documents, not objects; outside a `nested` query, fields of the objects match their document |
+
+| `index: false`, `doc_values: false`, `ignore_above` | a field with `index: false` is searched through its doc values, and not at all without those; `doc_values: false` refuses sorts and aggregations; `ignore_above` skips long values | the same, errors included (3.52.1), in every index created from 3.52.1 on; an older index keeps every value searchable until you reindex it (see [Mappings](../../guides/mappings/#fields-you-do-not-search)). `store` and `norms` are kept and shown and change nothing |
+
+| Language analyzers | 35 languages, most of them tuned with `stopwords` and `stem_exclusion` | `english` and `finnish` (3.54.0), `danish`, `dutch`, `hungarian`, `irish`, `norwegian`, `romanian`, `russian` and `turkish` (3.57.0), `armenian`, `basque`, `catalan`, `estonian` and `lithuanian` (3.58.0), `french`, `german`, `italian`, `portuguese`, `spanish` and `swedish` (4.0.0), and `arabic`, `bengali`, `bulgarian`, `czech`, `hindi`, `indonesian`, `latvian`, `persian` and `sorani` (4.1.0), with OpenSearch's own stop words. CI compares over 6,000 words of each with OpenSearch 3.10.1: every token, offset and position is the same. In a Turkish field, a pattern with a capital `I` finds the document, but the highlight does not mark it. OpenSearch splits a word at an Armenian hyphen (`֊`); Edgewit keeps it whole, with the `standard` analyzer too. A vowel sign with no letter before it is a token in Edgewit only. The others, `stopwords` and `stem_exclusion` are refused with a 400 |
+
+| Highlighting | the `unified` highlighter cuts fragments at sentences | marks the same words of a `text` value and a `keyword` value as a whole (6.0.1), cuts fragments at word boundaries, and marks the words of a phrase wherever they stand; a value shorter than `fragment_size` is one fragment, as in OpenSearch |
+
+| `explain` in a search body | an `_explanation` in each hit | accepted, and changes nothing; ask `_explain` for one document |
+
+| `script_fields` | Painless | only an empty `script_fields` is accepted |
+
+| Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned, written synchronously and searched like primaries (round robin, no adaptive replica selection) |
+
+| Shard balance | rebalanced by count, shard size, disk and awareness | rebalanced by copy count, one move at a time; disk watermarks, allocation filters and awareness decide where copies may go, but shard sizes are not weighed; no `total_shards_per_node` |
+
+| Transport | OpenSearch's binary protocol on 9300 | HTTP on 9300, mutual TLS with `transport.tls.*`; nodes talk only to Edgewit nodes |
+
+| Reindex destination | created with dynamic mappings | created with its template and the first source index's mappings |
+
+| Snapshots | incremental copies of Lucene segment files; restored documents keep their versions | incremental copies of the documents in chunks shared between snapshots, restored through indexing, so `_version` starts again at 1; OpenSearch's snapshots cannot be restored into Edgewit, nor Edgewit's into OpenSearch; ISM policies and rollup jobs are not part of the global state; repository credentials come from environment variables, not from client settings or a keystore; in a cluster an `fs` repository must be a directory every node sees at the same path |
+
+| Routing | `_id` or a custom `routing` value | the same, with `_routing.required` (3.45.0); `routing` on `_delete_by_query`, `_update_by_query` and point in time, `routing_partition_size` and queries on `_routing` are not supported yet |
+
+| Cluster settings | change the cluster's behavior | a [common subset](../../guides/configuration/#cluster-settings) works, `cluster.blocks.*`, `action.destructive_requires_name`, `cluster.max_shards_per_node` and the two `cluster.routing.*.enable` settings since 6.0.0; any other is refused, `indices.recovery.max_bytes_per_sec` too. In a cluster, transient settings outlive a restart of all nodes; a restore past the shard limit there answers `i_o_exception`; and `POST /_aliases` on a read-only cluster answers without the indices' names |
+
+| Hidden indices | `index.hidden` makes wildcards skip an index; `expand_wildcards` picks open, closed and hidden indices | the same (3.56.0), except that `closed`, `hidden` or `none` without `open` match what `open` does |
+
+| Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.number_of_routing_shards`, `index.priority` and `index.append_only.enabled` tune storage and recovery | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0) |
+
+| Query size | at most 1024 clauses (`indices.query.bool.max_clause_count`) in one `bool` and in the whole query, and 65,536 values in one `terms` (`index.max_terms_count`) | the same limits, settings and errors (3.47.0), counted over the whole query (3.54.0); clauses that OpenSearch drops because of a shard's values count, and the last word of a `match_phrase_prefix` counts as one instead of as the terms it expands to |
+
+| `fuzziness` | each word finds the terms near it, scored with the largest document frequency among them | the same terms and scores (3.55.0); a term that two words of one query find at different distances scores with each word's own frequency, where OpenSearch's choice changes when it restarts; `fuzzy_rewrite` has no `scoring_boolean`, `top_terms_N` or `top_terms_boost_N` |
+
+| Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error in `regexp` and `query_string` (3.51.0); `terms` has no `include` or `exclude` |
+
+| Mapping limits | 1000 fields, 20 levels, 50 `nested` fields, 10,000 `nested` objects per document (`index.mapping.*.limit`) | the same limits, settings and errors (3.52.0); an index from an older release that is over a limit keeps working and refuses only new fields; restored indices and followers get limits that fit them; no `ignore_dynamic_beyond_limit` |
+
+| `include_defaults` in `GET _settings` | every index setting with its default | the settings Edgewit has (3.51.0) |
+
+| Memory of writes | indexing pressure: document writes in flight past `indexing_pressure.memory.limit`, 10% of the JVM heap, get a 429 `rejected_execution_exception` | the same setting, default, error and `_nodes/stats/indexing_pressure`: 10% of the node's memory, or of its container's limit. The body's bytes count. In a cluster the node that holds the primary counts and refuses too, per item of a `_bulk` (5.1.0); what replicas write is neither counted nor refused (3.58.0) |
+
+| Many searches at once | `thread_pool.search.size` searches of a shard run, `thread_pool.search.queue_size` more wait, and further ones are refused: a 429 `search_phase_execution_exception` when every shard refuses, else a 200 with failed shards | the same settings, defaults, error and `_nodes/stats/thread_pool`, for `search` only. A search counts once, whatever its shards, and is refused whole. A new queue size takes effect at once, not after a restart. `cluster.thread_pool.search.size` is not recognized. In a cluster, what other nodes ask for waits but is not refused (4.1.0) |
+
+| Memory of a search | circuit breakers: a search that would keep too much fails with a 429 `circuit_breaking_exception` (`indices.breaker.request.limit`, 60% of the JVM heap) | the `request` breaker only, with the same setting, error and `_nodes/stats/breaker`: 60% of the node's memory, or of its container's limit; sizes are estimates (3.48.0) |
+
+| No cluster manager | requests wait for one up to `cluster_manager_timeout` (30 seconds), then fail with a 503 `cluster_manager_not_discovered_exception` | the same wait and error for changes (3.52.0); `_cluster/health`, `_cat` and other reads of the cluster state answer at once with what the node knows; changes through the security API do not wait; a write that adds a new field does not wait either and fails with a 503 `cluster_block_exception`, so clients send it again (4.1.0, a 400 before) |
+
+| Time of a search | stops at `timeout` or `search.default_search_timeout` and answers what it found with `"timed_out": true`; is cancelled when the client leaves | the same (3.53.0), with an exact clock instead of one that moves about every 200 ms; a pattern that expands for too long also answers `"timed_out": true`, not a 500; the default does not apply to `_count`, whose answer cannot say that it is partial |
+
+| Write to a missing index | creates it, as `action.auto_create_index` allows | the same, with the same template, setting and errors (4.0.0); in a cluster a write that is refused as a whole may leave an empty index, and only a persistent setting applies on every node |
+
+| Going back to an older release | refuses to start: "cannot downgrade a node from version [X] to version [Y]"; `opensearch-node override-version` overrides it | the same refusal, for any newer version (6.1.0); overridden by [editing `node.json`](../../guides/upgrading-a-cluster/#going-back) |
+
+| Data streams | `op_type` in a `_bulk` action line; `_data_stream_timestamp` in a mapping | the same answers and errors (6.1.0), without these two; under `cluster.blocks.read_only`, `GET /_data_stream` answers where OpenSearch refuses it; a cluster refuses streams until every node runs a release that has them |
+
+| Conditional writes | `if_seq_no` and `if_primary_term`; a document keeps the primary term of its last write | the same parameters and errors (3.50.0); a document shows its shard's present primary term, so a condition read before a failover or a move of the primary conflicts once: read the document again |
+
+| `retry_on_conflict` | an update that lost a race is tried again | accepted (3.50.0); a document's updates run one after the other, so an update never loses a race |
+
+| Failed `_bulk` | refuses all of it | keeps the batches written before the failure (a batch is 1000 operations or 4 MiB), because bodies are streamed |
+
+| `cardinality` past `precision_threshold` | HyperLogLog++ with bias tables | a sketch of the same size read with Ertl's estimator: the same accuracy, a slightly different number |
+
+| `terms` across indices or shards | may report a count error bound | exact counts, `doc_count_error_upper_bound` is always 0 |
+
+| Errors | include `caused_by` from the JVM parser | leave `caused_by` out, except for a setting that is not a number and a few others; malformed JSON gets Edgewit's own message |
+
+| Unknown route or method | a plain string error | the structured error shape, with OpenSearch's wording in `reason` |
+
+| Filtered `_source` | keys in document order | keys sorted |
+
+| `query_string` | Lucene's classic syntax, regular expressions and fuzzy terms included | the same syntax, `/regex/` and `term~` included; the same documents match, scores can differ where Lucene rewrites a query differently |
+
+| `GET /_prometheus/metrics` | the exporter plugin's every gauge, the whole cluster's index statistics | the gauges Edgewit has figures for (no JVM, thread pool or cache gauges); index statistics of the shards on the scraped node; the plugin's settings are not read |
+
+| `_cat` text tables | numbers right-aligned | every column left-aligned; JVM gauges in `_cat/nodes` are `-` |
+
+| Scripts in `moving_fn` and `bucket_script` | Painless | arithmetic only: numbers, `params.name`, `+ - * / %`, parentheses and `MovingFunctions` on `values`, every number a double; anything else is a 400 |
+
+| `filters` aggregation | one pass over the documents | one search per bucket, so a few filters are cheap and hundreds are slow; works across the nodes of a cluster, but not in a point in time search in a cluster nor in a search across clusters |
+
+| `fields` | shows unmapped fields with `include_unmapped`; `format` on numbers | mapped fields only; a `format` on a field that is not a date is a 400 |
+
+| `_field_caps` | `index_filter` in the body | no `index_filter` (a body is a 400) |
+
+| `_cluster/allocation/explain`, `_cluster/reroute` | allocation ids, shard sizes, `retry_failed` | no `store` or `allocation_id` in explain, shard sizes count as 0, `retry_failed` does nothing |
+
+| Ingest pipelines | every processor, `script` and `if` | 31 processors without scripts, `grok` and `dissect` included; `script`, `if` and the others (such as `geoip` and `user_agent`) are a 400; in a cluster a pipeline may not change `_index` or `_id`, so `date_index_name` does not run there; a `_routing` it sets is ignored; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
