@@ -43,3 +43,14 @@ documents into an index they never mapped, relying on OpenSearch's default `dyna
   an object: each needs mapping parameters Edgewit does not have yet.
 - `query_string` scores can differ from OpenSearch where Lucene rewrites more (for example a multi-field term with
   `default_operator: AND`); the compat tests compare matching documents, not scores.
+
+## Amendment: leniency and several fields (vNEXT)
+
+- **Lenient over every field.** OpenSearch builds the parser lenient when `lenient` is not given and the default fields
+  are `*` (`QueryStringQueryBuilder.doToQuery`), and the parser's flag holds for every clause, those that name a field
+  included. So `n:abc` on a number matches nothing by default, and is a 400 with `lenient: false` or with fields listed.
+  A pattern reaches every field its name matches; the ones that are neither `keyword` nor `text` are left out only when
+  the query is lenient.
+- **The best field scores.** Patterns, regular expressions and ranges on several fields are a `dis_max` with
+  `tie_breaker` and the fields' boosts, as words and fuzzy terms already were, instead of a `bool` that summed them.
+  `simple_query_string` sums, because OpenSearch gives its parser `most_fields` and a tie breaker of 1.
