@@ -103,6 +103,33 @@ crates/edgewit-sidecar/target/release/edgewit-sidecar --help
 Its [README](https://github.com/viljami/edgewit/tree/main/crates/edgewit-sidecar) and
 [ADR 0030](https://github.com/viljami/edgewit/blob/main/docs/adr/0030-sidecar-ingestion.md) have the details.
 
+## Data streams
+
+A data stream is one name for documents that are only ever added, such as logs. Vector, Fluent Bit and Data Prepper can
+write to one. A template says which names are streams, and the first write creates the stream (vNEXT):
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_index_template/logs -H 'content-type: application/json' -d '{
+  "index_patterns": ["logs-*"],
+  "data_stream": {},
+  "template": {"mappings": {"properties": {"service": {"type": "keyword"}}}}
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/logs-web/_doc -H 'content-type: application/json' -d '{
+  "@timestamp": "2026-12-22T12:00:00Z", "service": "web"
+}'
+# {"_index":".ds-logs-web-000001", ...}
+curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/logs-web/_search?pretty'
+```
+
+- **Write to the stream** with `create` in `_bulk`, `_create/{id}`, `?op_type=create`, or `POST /{stream}/_doc` without
+  an id. An `index` action, an update or a delete is a 400.
+- **Every document needs one `@timestamp`.** For another field, set `"data_stream": {"timestamp_field": {"name": "time"}}`.
+- **To correct a document,** update or delete it in its backing index, the `_index` that a search shows.
+- **Roles name the stream:** a permission on `logs-*` covers `.ds-logs-web-000001` too.
+- **Delete it all** with `DELETE /_data_stream/logs-web`.
+
+In a cluster, upgrade every node first: until then `data_stream` in a template is a 400.
+
 ## Ingest pipelines
 
 A pipeline changes each document on its way in, as in OpenSearch. Store one, then name it on a write, in a `_bulk`

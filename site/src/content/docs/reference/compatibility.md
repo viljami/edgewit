@@ -52,6 +52,8 @@ test that fails on OpenSearch is a wrong test. A version in parentheses is the r
 | `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases, filtered aliases and write indices |
 | `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_index_template/{name}` | Composable index templates, with `composed_of` |
 | `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_component_template/{name}` | Component templates |
+| `PUT`, `GET`, `DELETE /_data_stream/{name}`, `GET /_data_stream` | Data streams: created here or by the first write to a name whose template has `data_stream`, over hidden indices `.ds-<name>-000001` (vNEXT) |
+| `GET /_data_stream[/{name}]/_stats` | Backing indices, bytes and the latest timestamp of each stream (vNEXT) |
 | `POST /{alias}/_rollover[/{new_index}]` | Rollover with conditions |
 | `PUT`, `POST /{index}/_doc/{id}`, `POST /{index}/_doc` | Index a document |
 | `PUT`, `POST /{index}/_create/{id}` | Create only; `409` if it exists |
@@ -199,6 +201,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Time of a search | stops at `timeout` or `search.default_search_timeout` and answers what it found with `"timed_out": true`; is cancelled when the client leaves | the same (3.53.0), with an exact clock instead of one that moves about every 200 ms; a pattern that expands for too long also answers `"timed_out": true`, not a 500; the default does not apply to `_count`, whose answer cannot say that it is partial |
 | Write to a missing index | creates it, as `action.auto_create_index` allows | the same, with the same template, setting and errors (4.0.0); in a cluster a write that is refused as a whole may leave an empty index, and only a persistent setting applies on every node |
 | Going back to an older release | refuses to start: "cannot downgrade a node from version [X] to version [Y]"; `opensearch-node override-version` overrides it | the same refusal, for any newer version (vNEXT); overridden by [editing `node.json`](../../guides/upgrading-a-cluster/#going-back) |
+| Data streams | `_rollover`, and `op_type` in a `_bulk` action line; `_data_stream_timestamp` in a mapping | the same answers and errors (vNEXT), without these three; under `cluster.blocks.read_only`, `GET /_data_stream` answers where OpenSearch refuses it; a cluster refuses streams until every node runs a release that has them |
 | Conditional writes | `if_seq_no` and `if_primary_term`; a document keeps the primary term of its last write | the same parameters and errors (3.50.0); a document shows its shard's present primary term, so a condition read before a failover or a move of the primary conflicts once: read the document again |
 | `retry_on_conflict` | an update that lost a race is tried again | accepted (3.50.0); a document's updates run one after the other, so an update never loses a race |
 | Failed `_bulk` | refuses all of it | keeps the batches written before the failure (a batch is 1000 operations or 4 MiB), because bodies are streamed |
@@ -230,7 +233,7 @@ says what comes next.
 | Metric and pipeline aggregations | `percentile_ranks`, `weighted_avg`, `median_absolute_deviation`, `geo_bounds`, `scripted_metric`; `bucket_sort`, `bucket_selector`, `serial_diff`, `min_bucket`, `max_bucket`, `avg_bucket`, `sum_bucket`, `stats_bucket` |
 | Field types | `geo_shape`, `flat_object`, `scaled_float`, `half_float`, `unsigned_long`, `date_nanos`, `binary`, `alias`, `match_only_text`, `wildcard`, `knn_vector` |
 | Analysis | custom analyzers, normalizers, char filters, 5 of the 35 language analyzers |
-| Index APIs | data streams, legacy `_template`, `_shrink`, `_split`, `_clone`, `_segments`, `_search_shards`, `_termvectors`, `/{index}/_source/{id}` |
+| Index APIs | `_rollover` of a data stream, legacy `_template`, `_shrink`, `_split`, `_clone`, `_segments`, `_search_shards`, `_termvectors`, `/{index}/_source/{id}` |
 | Cluster APIs | `_cluster/stats`, `level=shards` in health, `_cat/fielddata`, `_cat/nodeattrs` |
 | Scripts | Painless everywhere, `_scripts`, search templates; `moving_fn` and `bucket_script` take arithmetic |
 | Copying data | `_reindex` from a remote; repositories other than `fs`, `s3`, `azure` and `gcs`; searchable snapshots |
