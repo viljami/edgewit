@@ -35,6 +35,7 @@ resembles.
 
 ## Consequences
 
-- `fuzziness` on `match` and `multi_match` stays refused; it can reuse this expansion later.
+- `fuzziness` on `match` and `multi_match` stays refused; it can reuse this expansion later. (ADR 0116 does.)
 - Expansion scans the term dictionary from the shared prefix, as Lucene's enumerator does without an automaton; a
-  short `prefix_length` on a large keyword field is slower, as it is in OpenSearch.
+  short `prefix_length` on a large keyword field is slower, as it is in OpenSearch. (Since ADR 0116 an automaton finds
+  the terms.)

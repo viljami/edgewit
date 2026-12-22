@@ -36,8 +36,7 @@ Status: accepted (M8). Spec §4 field types, §5 queries (M8).
   A random corpus of texts and queries scores the same in Edgewit and OpenSearch (180 queries, no differences).
 - **`match`.** Analyzed with the field's search analyzer (or `analyzer`), combined with `operator` and
   `minimum_should_match`, with `zero_terms_query` and `lenient`. On a field that is not `text`, `match` is a
-  `term` query, as in OpenSearch. `fuzziness` is refused as not supported by Edgewit; the fuzzy-only parameters that
-  change nothing without it are accepted and ignored.
+  `term` query, as in OpenSearch. (`fuzziness` came with ADR 0116.)
 - **`match_phrase`.** The analyzed terms at their relative positions (a stop word's gap stays in the phrase), with
   the sum of their idfs as the phrase's idf; one term is a `term` query. With `slop`, `search::sloppy` follows
   Lucene's `SloppyPhraseMatcher` step by step, repeated terms included, since the order in which it finds
@@ -50,7 +49,7 @@ Status: accepted (M8). Spec §4 field types, §5 queries (M8).
   (`search::dis_max`: the best score plus `tie_breaker` times the others), except with a `tie_breaker` of 1
   (`most_fields`' default), where OpenSearch builds a `bool` that sums them and Lucene may inline it into a parent
   `bool`. `cross_fields`, `phrase_prefix` and `bool_prefix` blend term statistics or expand prefixes per field
-  and are refused as not supported by Edgewit, as is `fuzziness`.
+  and are refused as not supported by Edgewit.
 - **`prefix` and `wildcard`.** On `keyword` and `text` (other types get OpenSearch's `query_shard_exception`),
   `search::term_pattern` walks the field's terms in tantivy's term dictionary from the pattern's literal prefix and
   unions the postings of those that match, with `case_insensitive`. The value is not analyzed, as in OpenSearch.

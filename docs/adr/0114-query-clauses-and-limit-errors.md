@@ -45,7 +45,7 @@ refused 11 that OpenSearch ran. The queries that differ nest `bool`s three deep 
 - A client that read `error.type` of these two errors now finds `search_phase_execution_exception` there and the
   limit's error in `error.caused_by`, as with OpenSearch.
 - **Documented divergences.** OpenSearch drops clauses that a shard's values decide, such as a range that holds all of
-  them or none, and Edgewit counts them. A `fuzzy` clause, and the last word of a `match_phrase_prefix`, count as one
-  clause, where OpenSearch counts the terms they expand to. In deeply mixed `bool`s the count can differ by a few.
+  them or none, and Edgewit counts them. The last word of a `match_phrase_prefix` counts as one clause, where OpenSearch
+  counts the terms it expands to; a `fuzzy` clause does since ADR 0116. In deeply mixed `bool`s the count can differ by a few.
   OpenSearch also counts what is inside `terms` buckets it does not return, up to its `shard_size`; Edgewit counts what
   it returns.
