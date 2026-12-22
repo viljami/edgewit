@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.0.1](https://github.com/viljami/edgewit/compare/v6.0.0...v6.0.1) - 2026-12-22
+
+### Fixed
+
+- highlight marks a keyword value whole
+
 ## [6.0.0](https://github.com/viljami/edgewit/compare/v5.2.1...v6.0.0) - 2026-12-22
 
 ### Added
