@@ -149,11 +149,9 @@ order of the later items.
 
 - **Clustering at OpenSearch's level.** Clustering is being built out to match OpenSearch, in milestones that each
   ship on their own. Done so far: recovery after a reboot, disk-aware allocation, drain, explain and steer, cluster
-  state at scale, snapshots v2, snapshot policies, cross-cluster search, cross-cluster replication with auto-follow and stats, and reads without refusals in a cluster (`_validate`, `_explain`, `collapse`, `top_hits`, `filters`, scroll, point in time and `slice`) (vNEXT). Still to come, in this order:
+  state at scale, snapshots v2, snapshot policies, cross-cluster search, cross-cluster replication with auto-follow and stats, and reads without refusals in a cluster (`_validate`, `_explain`, `collapse`, `top_hits`, `filters`, scroll, point in time and `slice`) and admin without refusals (custom `routing`, background tasks across the cluster, and security changes and API keys through the REST API on any node) (vNEXT). Still to come, in this order:
   - **Cross-cluster search, the rest:** `_count` and `_msearch` across clusters (remote clusters, `_remote/info` and
     `alias:index` in `_search` are done, vNEXT).
-  - **Admin without refusals:** security changes through the REST API in a cluster (custom `routing` and background
-    tasks with `wait_for_completion=false` across the cluster are done, vNEXT).
   - **Segment replication:** replicas copy the primary's segments instead of indexing every document again.
   - **Remote-backed storage:** segments and the write-ahead log kept in object storage, so a lost node's shards come
     back without a live copy.

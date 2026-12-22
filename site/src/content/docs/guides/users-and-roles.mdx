@@ -166,9 +166,11 @@ restart. With the default `source = "api"`, the files in `config_dir`, if any, s
 start, as OpenSearch seeds its security index, and the REST API changes it from then on.
 
 <Aside type="caution" title="In a cluster">
-Every node checks its own requests, so every node needs the same configuration: use `source = "files"` with the
-same files on every node. Nodes must also authenticate each other with certificates (`transport.tls.*`), so a user's
-password never opens the connection between nodes. See [Running a cluster](../clustering/).
+With `source = "api"`, a change through the REST API on any node is in force on every node once it answers, and API
+keys sign in on every node (vNEXT): the configuration travels with the cluster state, and the cluster manager's is
+the cluster's. With `source = "files"`, give every node the same files. Nodes must also authenticate each other with
+certificates (`transport.tls.*`), so a user's password never opens the connection between nodes. See
+[Running a cluster](../clustering/).
 </Aside>
 
 ## Password rules
