@@ -12,7 +12,7 @@ fn highlight(text: &str) -> Result<Highlight, IndexError> {
 fn marked(highlight_body: &str, query_body: &str, source: &Value) -> Option<Value> {
     let highlight = self::highlight(highlight_body).unwrap();
     let query = query::parse(&json_tree::parse(query_body).unwrap()).unwrap();
-    render(&highlight, &terms::of(&query), source).map(Value::Object)
+    render(&highlight, &query, source, &Mappings::default()).map(Value::Object)
 }
 
 #[test]

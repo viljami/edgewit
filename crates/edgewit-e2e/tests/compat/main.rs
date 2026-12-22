@@ -17,6 +17,7 @@ mod transcript;
 mod aggregations;
 mod aliases;
 mod analyze;
+mod analyze_languages;
 mod bulk;
 mod cardinality;
 mod cat;
