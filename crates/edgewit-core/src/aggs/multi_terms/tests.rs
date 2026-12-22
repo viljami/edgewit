@@ -44,6 +44,7 @@ fn buckets_go_largest_first_then_by_key_with_the_rest_counted() {
         &multi(3, 1, vec![Order::Count { ascending: false }]),
         2,
         rows,
+        0,
     );
     assert_eq!(
         Value::Object(out),
@@ -70,6 +71,7 @@ fn key_order_and_min_doc_count_apply() {
         &multi(10, 2, vec![Order::Key { ascending: false }]),
         2,
         rows,
+        0,
     );
     let keys: Vec<&Value> = out["buckets"]
         .as_array()
