@@ -10,6 +10,7 @@ What we build is in `docs/spec.md`.
 | `edgewit-core` | Library: indices, durable writes, search, aggregations. No HTTP. |
 | `edgewit` | Library + binary. The library exposes `app()`, the axum router, and `serve()`, the hyper-util accept loop; the binary loads config, starts logging and calls `serve(listener, app())`. |
 | `edgewit-cluster` | The cluster's replicated state (ADR 0022): `ClusterState` and its commands, allocation, the Raft log store, state machine and network (openraft), and the transport's HTTP client. No API handlers. |
+| `edgewit-objectstore` | Snapshot repositories in object stores (ADR 0068 to 0071): `s3`, `azure` and `gcs` with signed requests, behind `edgewit-core`'s `snapshot::store`. |
 | `edgewit-crypto` | The one rustls crypto provider (ring, ADR 0025): assembled from parts rustls does not deprecate and passed to every `builder_with_provider`. |
 | `edgewit-sidecar` | **Example, not a workspace member** (ADR 0030): binary `edgewit-sidecar` streams NATS JetStream (`nats`) or Apache Iggy (`iggy`) into `_bulk`, acknowledging each message after Edgewit did. Not built by CI, not in the image. |
 | `edgewit-security` | Users, roles, role mappings and action groups as OpenSearch's security plugin has them (ADR 0032): the YAML files, privileges, passwords, which permission each endpoint needs, and the security REST API's resources. No HTTP. |
@@ -164,7 +165,7 @@ one `Catalog::transact`. `crates/edgewit` adds `aliases`, `templates` and `rollo
 ## Index State Management (ADR 0016)
 
 `edgewit-core::ism` parses policies, keeps them and the managed indices in `<data_dir>/ism.json` and steps each
-managed index once per `ism.job_interval_secs`, with `rollover` and `delete` as the actions. `crates/edgewit::ism`
+managed index once per `ism.job_interval_secs`, with `rollover`, `delete` and `snapshot` (ADR 0073) as the actions. `crates/edgewit::ism`
 serves `_plugins/_ism`.
 
 ## More search and document APIs (ADR 0017)
@@ -184,7 +185,7 @@ variable names.
 ## Clustering (ADR 0022)
 
 `crates/edgewit::cluster` runs a node of a cluster when `discovery.type` is `zen`. `cluster::launch` opens Raft
-(`edgewit_cluster`), binds and serves the transport (`cluster::transport`, behind `auth::protect` when auth is on),
+(`edgewit_cluster`), binds and serves the transport (`cluster::transport`, mutual TLS when `transport.tls.*` is set),
 brings the catalog to the last applied state and spawns `cluster::discovery::run` (probe, bootstrap, join; on the
 manager: uuid, own membership, live set) and `cluster::sync::run` (writes the published metadata files, reloads the
 catalog, templates and cluster settings, drops deleted indices, and tells the engine its local shards through
@@ -217,9 +218,11 @@ a copy of each shard among a `Candidate` list; `cluster::search` plans with it a
 `edgewit-core::delete_by_query` rewrites (`Rewrite::Delete` or `Rewrite::Update`) what a query matches on this node's
 primaries; `reindex` reads matches and hands batches of `bulk::Operation`s to a writer, which is `bulk::execute` on a
 single node and `Peers::bulk` (the cluster's `_bulk`) in a cluster. `snapshot::Repositories` keeps `repositories.json`
-(published with the cluster's metadata) and checks locations against `path.repo`; `snapshot::layout` is a snapshot on
-disk (`snapshot.json` and one JSON-lines file per shard); `snapshot::write_primaries` writes this node's primaries
-under `Engine::with_snapshot`. In `crates/edgewit`, `snapshots` and `restore` are the APIs; `restore::restore_index`
+(published with the cluster's metadata) and checks locations against `path.repo`; `snapshot::store` reads and
+writes a repository's files, on disk or through `edgewit-objectstore` (ADR 0068). `snapshot::layout` is a snapshot in
+it: `snapshot.json`, and per shard a `.blobs.json` that lists the chunks of documents, which `snapshot::blobs` shares
+between snapshots (ADR 0064); the global state sits beside them (ADR 0067). `snapshot::write_primaries` writes this
+node's primaries under `Engine::with_snapshot`. In `crates/edgewit`, `snapshots` and `restore` are the APIs; `restore::restore_index`
 creates an index (here, or through `Peers::create_index` on the manager) and writes a shard file back through the same
 writer as `reindex`. In a cluster `cluster::copy` coordinates the two steps one node does alone: creating `_reindex`'s
 destination, and describing a snapshot after every data node wrote its part (`snapshots::PART`).
@@ -251,6 +254,22 @@ them with a hyper-util client; `plugins::layer` sits inside `security::protect` 
 `X-Edgewit-Roles` from the `security::Caller`. `security::require` checks `plugins::action` for those paths instead of
 `edgewit_security::action::classify`, through the names `Layer::with_plugins` gives it. `main::protect` wires both.
 
+## Later features, and where they live
+
+| Feature | `edgewit-core` | `crates/edgewit` |
+|---|---|---|
+| Users, roles, audit log, API keys, tenants (ADR 0032, 0040, 0076, 0089, 0091) | `restrict` applies `dls`, `fls` and masks; the model is in `edgewit-security` | `security` and its modules |
+| Ingest pipelines (ADR 0042, 0043) | `ingest` | `ingest` |
+| SQL and PPL (ADR 0046 to 0050) | `sql`, `ppl` | `ql`, `sql`, `ppl` |
+| Snapshot policies (ADR 0072) | `sm` | `sm`, `sm_jobs` |
+| Tasks (ADR 0041, 0098) | `progress` | `tasks`, `cluster::background`, `cluster::tasks` |
+| Remote clusters, search across them, replication (ADR 0085 to 0090, 0101) | | `remote`, `cluster::ccs`, `ccr` |
+| Change feed (ADR 0074, 0088) | `changes` | `changes`, `cluster::feed` |
+| Segment replication (ADR 0100) | `shard` | `cluster::segments` |
+| Limits on searches and writes (ADR 0103, 0115, 0120, 0125) | `breaker`, `stop` | `pressure`, `search::pool` |
+| Creating the index a write names (ADR 0124) | | `auto_create` |
+| Prometheus metrics (ADR 0081) | | `prometheus` |
+
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `limits::limit_body`
@@ -265,12 +284,14 @@ handler (a search first waits for its place in `search::pool`, ADR 0125) → `re
 The binary's global allocator is mimalloc 3 (`main.rs`, ADR 0029), which reads the page size at runtime.
 
 `main` → `--version` short-circuit → `config::load(args, env)` (errors: stderr, exit 1) → `logging::init(level)` →
-`auth::Guard::load` (errors: stderr, exit 1) and the exposure warning → `Catalog::open(data_dir)` (errors: stderr,
-exit 1) → `definitions::read_dir` and `apply` when `index_definitions_dir` is set (errors: stderr, exit 1) → `Node::load` (errors: stderr, exit 1) → in a cluster, `cluster::launch::launch`, which first moves a single node's indices aside (`cluster::import::prepare`; errors: stderr, exit 1) → bind `config.bind` → log `listening on <addr>` at info → spawn
-recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler → serve (behind `auth::protect` when auth is enabled) → after serving stops,
+`tls_and_warnings` (the TLS acceptor, and warnings for an open node, cleartext passwords and readable key files; errors: stderr, exit 1) → `Catalog::open(data_dir)` (errors: stderr,
+exit 1) → `definitions::read_dir` and `apply` when `index_definitions_dir` is set (errors: stderr, exit 1) → `Node::load` (errors: stderr, exit 1) → in a cluster, `cluster::launch::launch`, which first moves a single node's indices aside (`cluster::import::prepare`; errors: stderr, exit 1) → `protect` loads the security files and creates the first `admin` (no user at all: stderr, exit 1) → bind `config.bind` → log `listening on <addr>` at info → spawn
+recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh, retention, rollup, ISM and snapshot management schedulers → serve → after serving stops,
 `Engine::commit_all` (spec §3 D7).
 
 ## Decisions
+
+One line per file of `docs/adr/`. 0051, 0089, 0091 and 0122 were each given to two decisions.
 
 - [0001](adr/0001-http-stack-and-crate-layout.md) HTTP stack and crate layout
 - [0002](adr/0002-errors-and-parameters.md) Structured errors and query parameters
@@ -302,6 +323,7 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0028](adr/0028-opensearch-dashboards.md) What OpenSearch Dashboards needs
 - [0029](adr/0029-allocator.md) mimalloc as the global allocator
 - [0030](adr/0030-sidecar-ingestion.md) Sidecar ingestion: a `_bulk` contract and sidecars for NATS JetStream and Apache Iggy
+- [0031](adr/0031-search-speed-after-the-comparison.md) Search speed after the three-way comparison
 - [0032](adr/0032-security.md) Users, roles and permissions as OpenSearch's security plugin has them
 - [0033](adr/0033-hardening-after-the-audit.md) Hardening after the 2.8.1 security audit
 - [0034](adr/0034-scroll-and-point-in-time.md) Scroll and point in time
@@ -321,4 +343,82 @@ recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh scheduler 
 - [0048](adr/0048-ppl.md) PPL
 - [0049](adr/0049-sql-cursors.md) SQL cursors
 - [0050](adr/0050-ql-functions.md) SQL and PPL functions
+- [0051](adr/0051-delayed-allocation.md) Delayed allocation: replicas wait for a node that left
 - [0051](adr/0051-sidecar-plugins.md) Sidecar plugins, and where WebAssembly would fit
+- [0052](adr/0052-catch-up-recovery.md) Catch-up recovery: a replica gets only the operations it missed
+- [0053](adr/0053-recovery-api.md) Recovery API: how each shard copy came to be where it is
+- [0054](adr/0054-disk-aware-allocation.md) Disk-aware allocation: watermarks keep new copies off full disks
+- [0055](adr/0055-move-copies-off-full-disks.md) Copies move off a disk past the high watermark
+- [0056](adr/0056-flood-stage-block.md) The flood stage watermark blocks writes to indices on a full disk
+- [0057](adr/0057-allocation-filters.md) Allocation filters: require, include and exclude nodes by attribute
+- [0058](adr/0058-allocation-awareness.md) Allocation awareness: spread a shard's copies over zones
+- [0059](adr/0059-allocation-explain.md) Allocation explain: why a copy is where it is
+- [0060](adr/0060-cluster-reroute.md) Cluster reroute: allocation commands
+- [0061](adr/0061-cluster-manager-task-queue.md) The cluster manager's task queue
+- [0062](adr/0062-metadata-diffs.md) Metadata diffs
+- [0063](adr/0063-cluster-state-at-scale.md) Cluster state at scale
+- [0064](adr/0064-incremental-snapshots.md) Incremental snapshots
+- [0065](adr/0065-snapshot-status-clone-verify.md) Snapshot status, clone and repository verification
+- [0066](adr/0066-background-snapshots.md) Background snapshots
+- [0067](adr/0067-snapshot-global-state.md) Global state in snapshots
+- [0068](adr/0068-repository-store.md) Repository stores
+- [0069](adr/0069-s3-repositories.md) `s3` repositories
+- [0070](adr/0070-azure-repositories.md) `azure` repositories
+- [0071](adr/0071-gcs-repositories.md) `gcs` repositories
+- [0072](adr/0072-snapshot-management.md) Snapshot management
+- [0073](adr/0073-ism-snapshot-action.md) ISM snapshot action
+- [0074](adr/0074-change-feed.md) A change feed: `GET /_edgewit/{index}/_changes`
+- [0075](adr/0075-java-date-patterns.md) Java date patterns in mappings
+- [0076](adr/0076-audit-logs.md) Audit logs as OpenSearch's security plugin has them
+- [0077](adr/0077-dynamic-detection.md) Date and numeric detection
+- [0078](adr/0078-dynamic-templates.md) Dynamic templates
+- [0079](adr/0079-regular-expressions.md) Regular expressions
+- [0080](adr/0080-fuzzy-terms.md) Fuzzy terms
+- [0081](adr/0081-prometheus-metrics.md) Prometheus metrics
+- [0082](adr/0082-compact-ids-and-zstd-documents.md) Compact generated ids and a zstd document store
+- [0083](adr/0083-append-only-generated-ids.md) Writes with a generated id skip the lookup and the delete
+- [0084](adr/0084-bulk-without-per-document-copies.md) `_bulk` without per-document copies of the index
+- [0085](adr/0085-remote-clusters.md) Remote clusters
+- [0086](adr/0086-cross-cluster-search.md) Cross-cluster search
+- [0087](adr/0087-cross-cluster-replication.md) Cross-cluster replication
+- [0088](adr/0088-change-feed-in-a-cluster.md) The change feed in a cluster
+- [0089](adr/0089-api-keys.md) API keys
+- [0089](adr/0089-auto-follow.md) Auto-follow rules
+- [0090](adr/0090-replication-stats.md) Replication stats
+- [0091](adr/0091-dashboards-tenants.md) Dashboards tenants
+- [0091](adr/0091-validate-and-explain-in-a-cluster.md) `_validate/query` and `_explain` in a cluster
+- [0092](adr/0092-collapse-across-nodes.md) `collapse` across nodes
+- [0093](adr/0093-top-hits-and-filters-across-nodes.md) `top_hits` and `filters` across nodes
+- [0094](adr/0094-scroll-in-a-cluster.md) Scroll in a cluster
+- [0095](adr/0095-point-in-time-in-a-cluster.md) Point in time in a cluster
+- [0096](adr/0096-slice.md) `slice`
+- [0097](adr/0097-custom-routing.md) Custom `routing`
+- [0098](adr/0098-background-tasks-in-a-cluster.md) Background tasks in a cluster
+- [0099](adr/0099-security-changes-in-a-cluster.md) Security changes in a cluster
+- [0100](adr/0100-segment-replication.md) Segment replication
+- [0101](adr/0101-cross-cluster-count-and-msearch.md) Cross-cluster `_count` and `_msearch`
+- [0102](adr/0102-replicas-after-a-failover.md) Replicas after a failover
+- [0103](adr/0103-request-memory-limit.md) A memory limit for searches
+- [0104](adr/0104-index-settings-without-effect.md) Index settings accepted with no effect
+- [0105](adr/0105-conditional-writes.md) Conditional writes and the primary term
+- [0106](adr/0106-regex-length-limit.md) A length limit for regular expressions
+- [0107](adr/0107-upgrading-a-cluster.md) Upgrading a cluster node by node
+- [0108](adr/0108-cluster-fault-tests.md) Fault tests for the cluster
+- [0109](adr/0109-mapping-limits.md) OpenSearch's limits on mappings and documents
+- [0110](adr/0110-hidden-indices.md) Hidden indices
+- [0111](adr/0111-waiting-for-a-cluster-manager.md) Requests wait for a cluster manager
+- [0112](adr/0112-field-options.md) `ignore_above`, `index: false` and `doc_values: false` are followed
+- [0113](adr/0113-language-analyzers.md) Language analyzers: `english` and `finnish` first
+- [0114](adr/0114-query-clauses-and-limit-errors.md) The clauses of a whole query, and the errors of the limits
+- [0115](adr/0115-search-timeout.md) Searches stop at their timeout and when nobody waits
+- [0116](adr/0116-fuzziness-on-full-text-queries.md) `fuzziness` on the full-text queries
+- [0117](adr/0117-nested-queries.md) `nested` queries match within one object
+- [0118](adr/0118-more-language-analyzers.md) Eight more language analyzers
+- [0119](adr/0119-language-analyzers-with-our-own-test-words.md) Five more language analyzers, tested with words of our own
+- [0120](adr/0120-indexing-pressure.md) A memory limit for document writes
+- [0121](adr/0121-light-stemmers.md) French, German, Italian, Portuguese, Spanish and Swedish analyzers
+- [0122](adr/0122-normalizing-languages.md) Nine languages with Lucene's own stemmers and normalization
+- [0122](adr/0122-silent-nodes.md) Giving up on silent nodes
+- [0123](adr/0123-faster-nested-buckets.md) Faster nested buckets
+- [0124](adr/0124-indices-created-by-writes.md) The first write creates the index
+- [0125](adr/0125-search-queue.md) A bounded queue for searches
