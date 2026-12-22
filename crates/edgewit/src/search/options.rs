@@ -31,7 +31,8 @@ pub(super) fn total_as_int(query: &[(String, String)]) -> Result<bool, OpenSearc
     Ok(params::boolean(query, "rest_total_hits_as_int")?.unwrap_or(false))
 }
 
-/// `body` with what the URL says in its place: `q`, `track_total_hits` (exact for a total `as_int`) and `timeout`.
+/// `body` with what the URL says in its place: `q`, `track_total_hits` (exact for a total `as_int` and in a
+/// scroll) and `timeout`.
 ///
 /// # Errors
 ///
@@ -47,7 +48,7 @@ pub(super) fn with_url(
 }
 
 /// The body with `track_total_hits` from the URL, and `true` when `as_int` asks for an exact number, as OpenSearch
-/// sets it.
+/// sets it, or when `scroll` opens one and the body does not say.
 ///
 /// # Errors
 ///
@@ -71,6 +72,7 @@ fn track_total_hits(
     let value = match (from_url, as_int) {
         (Some(value), _) => value,
         (None, true) => Value::Bool(true),
+        (None, false) if params::last(query, "scroll").is_some() => return Ok(exact(body)),
         (None, false) => return Ok(body),
     };
     let mut source = if body.iter().all(u8::is_ascii_whitespace) {
@@ -85,6 +87,17 @@ fn track_total_hits(
     serde_json::to_vec(&source)
         .map(Bytes::from)
         .map_err(|error| OpenSearchError::illegal_argument(error.to_string()))
+}
+
+/// A scroll's `body` with an exact total, unless it says how to count.
+fn exact(body: Bytes) -> Bytes {
+    let says = serde_json::from_slice::<Map<String, Value>>(&body)
+        .is_ok_and(|source| source.contains_key("track_total_hits"));
+    if says {
+        body
+    } else {
+        super::timeout::with(&body, "track_total_hits", &Value::Bool(true)).into()
+    }
 }
 
 /// The URL's `_source`, `_source_includes` and `_source_excludes`, which replace the body's `_source`, as in

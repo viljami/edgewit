@@ -72,7 +72,7 @@ impl Left {
             return body;
         };
         let left = until.saturating_duration_since(Instant::now());
-        timeout::with(&body, &format!("{}ms", left.as_millis()))
+        timeout::with(&body, "timeout", &format!("{}ms", left.as_millis()).into())
     }
 
     /// Remembers whether one of the searches stopped early.

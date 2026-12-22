@@ -165,10 +165,8 @@ fn collect(query: &Query, out: &mut Vec<Matcher>) {
             out.push(matcher(Some(vec![pattern.field.clone()]), word));
         }
         Query::QueryString(query) => {
-            let max_depth = super::super::query_string::max_depth(query);
-            if let Ok(clauses) =
-                syntax::parse_nested(&query.query, query.default_operator, max_depth)
-            {
+            let rules = super::super::query_string::rules(query);
+            if let Ok(clauses) = syntax::parse_with(&query.query, rules) {
                 let fields = names(&query.fields);
                 for (occur, node) in &clauses {
                     syntax_node(*occur, node, fields.as_ref(), out);
@@ -204,6 +202,7 @@ fn syntax_node(occur: Occur, node: &Node, fields: Option<&Vec<String>>, out: &mu
         Node::Term { field, text, .. } | Node::Phrase { field, text, .. } => {
             words(on(field).as_deref(), &unescape(text), out);
         }
+        Node::Words { words: run } => words(fields.map(Vec::as_slice), &run.join(" "), out),
         Node::Fuzzy {
             field,
             text,

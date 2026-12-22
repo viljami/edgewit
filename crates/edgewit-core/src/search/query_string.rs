@@ -18,7 +18,7 @@ mod expand;
 pub mod syntax;
 
 use expand::Expander;
-use syntax::Operator;
+use syntax::{Operator, Rules};
 
 /// A `query_string` query.
 #[derive(Debug, Clone, PartialEq)]
@@ -151,13 +151,17 @@ pub fn operator(name: &str) -> Result<Operator, IndexError> {
 /// How deep `simple_query_string` groups may nest, as in OpenSearch.
 const SIMPLE_MAX_DEPTH: usize = 1000;
 
-/// How deep the groups of `query` may nest.
+/// How the string of `query` is read.
 #[must_use]
-pub fn max_depth(query: &QueryString) -> usize {
-    if query.simple {
-        SIMPLE_MAX_DEPTH
-    } else {
-        syntax::MAX_DEPTH
+pub fn rules(query: &QueryString) -> Rules {
+    Rules {
+        operator: query.default_operator,
+        max_depth: if query.simple {
+            SIMPLE_MAX_DEPTH
+        } else {
+            syntax::MAX_DEPTH
+        },
+        runs: !query.simple,
     }
 }
 
@@ -177,8 +181,9 @@ pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexErro
         };
         shard_error(ctx, reason)
     };
-    let max_depth = max_depth(query);
-    let clauses = syntax::parse_nested(&query.query, query.default_operator, max_depth).map_err(|why| {
+    let rules = rules(query);
+    let max_depth = rules.max_depth;
+    let clauses = syntax::parse_with(&query.query, rules).map_err(|why| {
         if query.simple && why == syntax::too_deep(max_depth, max_depth + 1) {
             shard_error(
                 ctx,

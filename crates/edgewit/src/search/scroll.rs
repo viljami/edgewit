@@ -75,7 +75,11 @@ pub(super) async fn start(
     mut parsed: SearchRequest,
     keep: &str,
 ) -> Result<Value, Response> {
-    let refused = if parsed.from > 0 {
+    let refused = if parsed.track_total_hits != Some(u64::MAX) {
+        Some(IndexError::validation(
+            "disabling [track_total_hits] is not allowed in a scroll context",
+        ))
+    } else if parsed.from > 0 {
         Some(IndexError::validation(
             "using [from] is not allowed in a scroll context",
         ))
