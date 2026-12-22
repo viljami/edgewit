@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.0.0](https://github.com/viljami/edgewit/compare/v6.2.0...v7.0.0) - 2026-12-22
+
+### Fixed
+
+- [**breaking**] simple_query_string reads its operators as OpenSearch does
+- [**breaking**] match_phrase_prefix needs a text field, and case_insensitive a field with letters
+- highlight marks a phrase's words inside the phrase, and term takes case_insensitive
+
 ## [6.2.0](https://github.com/viljami/edgewit/compare/v6.1.0...v6.2.0) - 2026-12-22
 
 ### Added

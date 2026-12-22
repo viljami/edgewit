@@ -9,7 +9,7 @@
 
 | Language analyzers | 35 languages, most of them tuned with `stopwords` and `stem_exclusion` | `english` and `finnish` (3.54.0), `danish`, `dutch`, `hungarian`, `irish`, `norwegian`, `romanian`, `russian` and `turkish` (3.57.0), `armenian`, `basque`, `catalan`, `estonian` and `lithuanian` (3.58.0), `french`, `german`, `italian`, `portuguese`, `spanish` and `swedish` (4.0.0), and `arabic`, `bengali`, `bulgarian`, `czech`, `hindi`, `indonesian`, `latvian`, `persian` and `sorani` (4.1.0), with OpenSearch's own stop words. CI compares over 6,000 words of each with OpenSearch 3.10.1: every token, offset and position is the same. OpenSearch splits a word at an Armenian hyphen (`֊`); Edgewit keeps it whole, with the `standard` analyzer too. A vowel sign with no letter before it is a token in Edgewit only. The others, `stopwords` and `stem_exclusion` are refused with a 400 |
 
-| Highlighting | the `unified` highlighter cuts fragments at sentences | marks the same words of a `text` value, those of a phrase only inside the phrase (vNEXT), and a `keyword` value as a whole (6.0.1), but cuts fragments at word boundaries; a value shorter than `fragment_size` is one fragment, as in OpenSearch |
+| Highlighting | the `unified` highlighter cuts fragments at sentences | marks the same words of a `text` value, those of a phrase only inside the phrase (7.0.0), and a `keyword` value as a whole (6.0.1), but cuts fragments at word boundaries; a value shorter than `fragment_size` is one fragment, as in OpenSearch |
 
 | `explain` in a search body | an `_explanation` in each hit | accepted, and changes nothing; ask `_explain` for one document |
 
@@ -77,9 +77,9 @@
 
 | Filtered `_source` | keys in document order | keys sorted |
 
-| `query_string` | Lucene's classic syntax, regular expressions and fuzzy terms included | the same syntax, `/regex/` and `term~` included; the same documents match, scores can differ where Lucene rewrites a query differently; the types `cross_fields`, `phrase_prefix` and `bool_prefix` are a 400 (vNEXT) |
+| `query_string` | Lucene's classic syntax, regular expressions and fuzzy terms included | the same syntax, `/regex/` and `term~` included; the same documents match, scores can differ where Lucene rewrites a query differently; the types `cross_fields`, `phrase_prefix` and `bool_prefix` are a 400 (7.0.0) |
 
-| `simple_query_string` | `+` and `\|` that change 1,000 times end the process | a 400 past 1000 changes or nested groups (vNEXT) |
+| `simple_query_string` | `+` and `\|` that change 1,000 times end the process | a 400 past 1000 changes or nested groups (7.0.0) |
 
 | `GET /_prometheus/metrics` | the exporter plugin's every gauge, the whole cluster's index statistics | the gauges Edgewit has figures for (no JVM, thread pool or cache gauges); index statistics of the shards on the scraped node; the plugin's settings are not read |
 
