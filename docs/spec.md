@@ -1,16 +1,17 @@
-# Edgewit — Product Specification (draft v0.6)
+# Edgewit — Product Specification
 
-> Status: **draft**. Items marked **[Q#]** are open questions, listed at the end.
+> Status: living document. Items marked **[Q#]** are open questions, listed at the end.
 > This document is what every task definition is checked against. Changing it needs a human.
 
 ## 1. What Edgewit is
 
-Edgewit is a single-node search and analytics engine built on [tantivy](https://github.com/quickwit-oss/tantivy). It speaks a **subset of the OpenSearch REST API**. Every endpoint it implements behaves as OpenSearch documents it, so existing OpenSearch clients and tools work unchanged for that subset.
+Edgewit is a search and analytics engine built on [tantivy](https://github.com/quickwit-oss/tantivy), run as one node or as a cluster (ADR 0022). It speaks a **subset of the OpenSearch REST API**. Every endpoint it implements behaves as OpenSearch documents it, so existing OpenSearch clients and tools work unchanged for that subset.
 
-It ships as:
+It ships as one binary, made of:
 
 1. **`edgewit-core`**, a Rust library: index lifecycle, durable writes, search, aggregations. No HTTP.
 2. **`edgewit`**, the server binary: the OpenSearch-compatible HTTP API, configuration and security on top of `edgewit-core`.
+3. Libraries of one purpose each: **`edgewit-cluster`** (cluster state and Raft), **`edgewit-security`** (users, roles and permissions), **`edgewit-objectstore`** (`s3`, `azure` and `gcs` repositories) and **`edgewit-crypto`** (the TLS provider).
 
 It is built for private networks (VPC, LAN, edge devices such as the Raspberry Pi 4/5). It is **not** meant to be exposed to the public internet as is.
 
@@ -29,10 +30,10 @@ It is built for private networks (VPC, LAN, edge devices such as the Raspberry P
 
 ### Non-goals (v1)
 
-- Replication on one node. Edgewit runs as one node (ADR 0019), where replicas are stored and reported unassigned as OpenSearch reports a replica no node can take, or as a cluster that spreads primaries and replicas over its data nodes (ADR 0022, ADR 0023).
+- Replicas on one node. Edgewit runs as one node (ADR 0019), where replicas are stored and reported unassigned as OpenSearch reports a replica no node can take, or as a cluster that spreads primaries and replicas over its data nodes (ADR 0022, ADR 0023).
 - External identity providers (LDAP, OIDC, SAML, JWT). Users, roles and index permissions are in (M19, ADR 0032), and so are document- and field-level security with field masking (ADR 0040), audit logs and compliance audit (ADR 0076), API keys (ADR 0089), document- and field-level security in a cluster (ADR 0040), security changes through the REST API in a cluster (ADR 0099), and Dashboards tenants with their saved objects kept per tenant (ADR 0091).
 - Scripts (Painless): no `script` processor, no `if` in ingest pipelines (ADR 0042).
-- Plugins. They come after v1; see §9.
+- Plugins inside the server process. Sidecar plugins run beside it (ADR 0051, §6).
 - Changing a mapping after an index is created, beyond what §4 allows.
 - `nested` fields as separate hidden documents (their objects are read from `_source`, ADR 0117). `ip` and `geo_point` came in 2.11 (ADR 0035).
 
@@ -358,7 +359,7 @@ With security on (the default), these endpoints need credentials like every othe
 
 ## 7. Code and test rules
 
-- A Cargo workspace with three crates: `crates/edgewit-core`, `crates/edgewit` and `crates/edgewit-e2e` (tests only). Small test-only helper crates `crates/edgewit-testkit-*` hold test code shared by more than one crate; shipped crates use them from `[dev-dependencies]` only (CLAUDE.md, PR #93).
+- A Cargo workspace. Shipped: `crates/edgewit` and the libraries of §1. Never shipped: `crates/edgewit-e2e` (tests) and `crates/edgewit-bench` (benchmarks). Small test-only helper crates `crates/edgewit-testkit-*` hold test code shared by more than one crate; shipped crates use them from `[dev-dependencies]` only (CLAUDE.md, PR #93).
 - One module per file, 500 lines or fewer. Unit tests go in a sibling `<module>/tests.rs`, declared with `#[cfg(test)] mod tests;`.
 - Test layers:
 
@@ -431,7 +432,6 @@ Rule: **make it work first.** No optimization work before M9 (which follows M15 
 ## 10. Later (each needs its own spec section)
 
 - Plugin system. Sidecar plugins are in (ADR 0051). Per-document extension points (ingest processors, scripts, analyzers/tokenizers) would use an embedded WebAssembly runtime; that mechanism gets its own ADR when a task needs it.
-- Component templates.
 - **Review (v2):** the bundled JS/CSS of `GET /_edgewit/docs` grows the image. Remove it, or replace it with a link to hosted API docs.
 
 ## Answered
