@@ -44,6 +44,46 @@ async fn tokens(analyzer: &str, text: &str) -> Vec<(String, usize, usize, usize)
     include_str!("words/english.txt"),
     include_str!("words/english.stems.txt")
 )]
+#[case::danish(
+    "danish",
+    include_str!("words/danish.txt"),
+    include_str!("words/danish.stems.txt")
+)]
+#[case::dutch(
+    "dutch",
+    include_str!("words/dutch.txt"),
+    include_str!("words/dutch.stems.txt")
+)]
+#[case::hungarian(
+    "hungarian",
+    include_str!("words/hungarian.txt"),
+    include_str!("words/hungarian.stems.txt")
+)]
+#[case::irish(
+    "irish",
+    include_str!("words/irish.txt"),
+    include_str!("words/irish.stems.txt")
+)]
+#[case::norwegian(
+    "norwegian",
+    include_str!("words/norwegian.txt"),
+    include_str!("words/norwegian.stems.txt")
+)]
+#[case::romanian(
+    "romanian",
+    include_str!("words/romanian.txt"),
+    include_str!("words/romanian.stems.txt")
+)]
+#[case::russian(
+    "russian",
+    include_str!("words/russian.txt"),
+    include_str!("words/russian.stems.txt")
+)]
+#[case::turkish(
+    "turkish",
+    include_str!("words/turkish.txt"),
+    include_str!("words/turkish.stems.txt")
+)]
 #[tokio::test]
 async fn every_word_has_opensearchs_token(
     #[case] analyzer: &str,
@@ -76,7 +116,7 @@ async fn every_word_has_opensearchs_token(
         assert!(wrong.is_empty(), "{wrong:?}");
         assert_eq!(found.len(), expected.len());
     }
-    assert!(compared >= 20_000, "{compared}");
+    assert!(compared >= 6_000, "{compared}");
 }
 
 #[tokio::test]
@@ -111,6 +151,67 @@ async fn explain_shows_the_keyword_attribute_of_a_stemming_analyzer() {
             "bytes": "[74 61 6c 6f]", "keyword": false, "positionLength": 1, "termFrequency": 1,
         }]}})
     );
+}
+
+/// Irish writes a prefix before a word, with a hyphen, an apostrophe or a capital; the prefix is not part of the token.
+#[tokio::test]
+async fn irish_prefixes_leave_their_word() {
+    let found = tokens("irish", "t-athair nAthair d'Éireann N-ard").await;
+
+    assert_eq!(
+        found,
+        [
+            ("athair".to_owned(), 2, 8, 1),
+            ("athair".to_owned(), 9, 16, 2),
+            ("éireann".to_owned(), 17, 26, 3),
+            ("ard".to_owned(), 29, 32, 5)
+        ]
+    );
+}
+
+/// Lucene marks the few Dutch words whose stem it takes from a list.
+#[tokio::test]
+async fn explain_marks_the_dutch_words_with_a_given_stem() {
+    let body = json!({"analyzer": "dutch", "text": "Kind eieren", "explain": true, "attributes": ["keyword"]});
+    let answer = ok("POST", "/_analyze", Some(&body.to_string())).await;
+
+    assert_eq!(
+        answer["detail"]["analyzer"]["tokens"],
+        json!([
+            {"token": "kinder", "start_offset": 0, "end_offset": 4, "type": "<ALPHANUM>", "position": 0, "keyword": true},
+            {"token": "eier", "start_offset": 5, "end_offset": 11, "type": "<ALPHANUM>", "position": 1, "keyword": false},
+        ])
+    );
+}
+
+/// `query_string` brings a pattern to the letters of the field's tokens; `wildcard` and `prefix` take it as it is.
+#[rstest]
+#[case::turkish_i(json!({"query_string": {"query": "t:IRM*"}}), 1)]
+#[case::turkish_regex(json!({"query_string": {"query": "t:/IRM.*/"}}), 1)]
+#[case::turkish_fuzzy(json!({"query_string": {"query": "t:IRMA~1"}}), 1)]
+#[case::turkish_dotted_i(json!({"query_string": {"query": "t:irm*"}}), 0)]
+#[case::romanian_cedilla(json!({"query_string": {"query": "r:şco*"}}), 1)]
+#[case::irish_article(json!({"query_string": {"query": "g:d'Ath*"}}), 1)]
+#[case::irish_article_inside(json!({"query_string": {"query": "g:a*d'Air"}}), 1)]
+#[case::wildcard(json!({"wildcard": {"t": "IRM*"}}), 0)]
+#[case::prefix(json!({"prefix": {"r": "şco"}}), 0)]
+#[tokio::test]
+async fn patterns_are_in_the_letters_of_the_language(#[case] query: Value, #[case] found: u64) {
+    let index = unique_name("languages");
+    let mappings = json!({"mappings": {"properties": {
+        "t": {"type": "text", "analyzer": "turkish"},
+        "g": {"type": "text", "analyzer": "irish"},
+        "r": {"type": "text", "analyzer": "romanian"},
+    }}});
+    put_index(&index, Some(&mappings)).await;
+    let document = json!({"t": "Irmak", "g": "nAthair", "r": "Şcoala"}).to_string();
+    let path = format!("/{index}/_doc/1?refresh=true");
+    assert_eq!(call("PUT", &path, Some(&document)).await.0, 201);
+    let body = json!({ "query": query }).to_string();
+    let answer = ok("POST", &format!("/{index}/_search"), Some(&body)).await;
+    delete_index_quietly(&index).await;
+
+    assert_eq!(answer["hits"]["total"]["value"], found);
 }
 
 const ENGLISH: &str = "The runner's dogs were Running to the skies";
