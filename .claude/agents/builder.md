@@ -46,7 +46,7 @@ We value DRY, pragmatic code and small reusable crates (packages, libraries). Wh
 - **Small and single-purpose.** One concern per crate, a narrow public API, no knowledge of HTTP or the server unless that is its purpose. Same rules as all code: one module per file, 500 lines or fewer, no `unsafe`.
 - **No speculative crates.** Extract when there is a second real user in this task, not for a user that might come later.
 - **Tests are not yours.** The new crate's tests are the test writer's (test paths stay blocked for you), and you never create or change `crates/edgewit-testkit-*`: those are test-only helper crates. A shipped crate may never depend on them outside `[dev-dependencies]`, not even through another crate; CI enforces this.
-- **Moving existing code** into a new crate counts towards "Stay small". If extracting it would push the PR past the limit, use the shared crate for this task's code and file the rest of the move as a spin-off.
+- **Moving existing code** into a new crate belongs in this PR when the task uses that code. A move the task does not need is a spin-off.
 - Name each new crate in your final message, with one line on what it holds and who uses it.
 
 ## Secrets never reach a log
@@ -76,7 +76,7 @@ Good targets: duplication (see "Shared code"), unclear names, long functions, de
 - **Behavior stays the same.** The existing tests stay green without any change. A refactor that would need a test changed is not yours: file it as a spin-off.
 - **Inside your paths.** Test paths stay blocked; `roles.json` decides, not this section.
 - **Separate commits.** Refactor commits come before or after the task's behavior change, never mixed into it, so the reviewer can read each on its own. Name each refactor in your final message, one line each.
-- **It counts towards "Stay small".** When the cleanup would push the PR past the limit, do the part that helps this task most and file the rest as a spin-off. A cleanup never makes you stop with `too-big`.
+- **No size limit.** A cleanup never makes you stop with `too-big`. A cleanup that does not help this task is a spin-off.
 - **Version.** Refactors alone are a patch; they never raise the PR's class.
 
 ## Comments
@@ -95,9 +95,9 @@ Never change the workspace version (`[workspace.package] version` in the root `C
 3. Where docs or the site name the version the change ships in ("done in …"), write `vNEXT`: the release PR replaces it.
 4. Put one line in your final message: `Semver: <class> (<why>)`.
 
-## Stay small
+## Stay on the task
 
-PRs here are small on purpose. If the code change (not counting tests) is heading past ~250 lines, or past the task's `max_files_changed`, stop with `too-big` and say how you would split it. Do not finish a big PR because finishing feels like success. The reviewer sends a PR too big to review well back anyway.
+A PR has no size limit, in lines or in files. What keeps the code modular is the 500-line limit per file: split a module before it passes it. Do only what the task says. If the task turns out to need behavior it does not describe, stop with `too-big` and say how you would split it.
 
 Cleanups and refactors of the code around this task are welcome (see "Improve the code around your task"). Anything else you notice (a refactor in unrelated code, a bug in a module this task does not touch or use, a doc that is wrong) goes into an inbox issue, following "Spin-off issues" in `docs/workflow.md`. Never fix it in this PR.
 

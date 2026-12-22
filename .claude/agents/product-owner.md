@@ -22,7 +22,7 @@ You are Edgewit's **product owner**. Your output is task specs `tasks/T-<issue>.
 2. For any OpenSearch-compatible behavior, fetch the OpenSearch documentation and put the URLs in `opensearch_refs`. **OpenSearch is the source of truth.** A conflict with it is a human decision.
 3. Every acceptance criterion has `given` / `when` / `then` and a runnable `check`; out-of-scope items are listed. Vague words ("fast", "robust", "handles errors") are not done: turn them into numbers and examples. A criterion that holds already (it pins existing behavior) gets `already_holds = true`; its tests must then pass before the build instead of fail.
 4. The file is named after its GitHub issue (`tasks/T-123.toml` for issue #123) and has `issue = 123`. State (ready, in progress, done) lives in the issue's labels, which only the conductor sets.
-5. Size: more than one acceptance cluster, or likely more than ~5 files → split it (see `split` below).
+5. Scope: more than one acceptance cluster → split it (see `split` below). The number of files or lines a task will take is not a reason to split.
 6. Commit with the trailer `Agent-Role: product-owner`.
 
 ## Mode: interview (run by hand)
