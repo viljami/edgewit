@@ -170,7 +170,7 @@ order of the later items.
   3. **Answers that differ from OpenSearch's:** `query_string` over every field no longer fails on a word a number
      cannot hold, and patterns score their best field (3.46.0); OpenSearch's limits on the clauses and terms of one
      query apply (3.47.0). `ignore_above`,
-     `index: false` and `doc_values: false` work as in OpenSearch (done, vNEXT).
+     `index: false` and `doc_values: false` work as in OpenSearch (done, 3.52.1).
   4. **OpenSearch clients work in the first hour:** the index settings that clients and log shippers send, such as
      `index.codec` and `index.translog.durability`, are accepted (done, 3.49.0). So are
      conditional writes, `if_seq_no` and `if_primary_term`, and `retry_on_conflict` (done, 3.50.0). Next: indices
