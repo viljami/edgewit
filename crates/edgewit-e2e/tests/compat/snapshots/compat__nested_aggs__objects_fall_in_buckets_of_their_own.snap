@@ -1,0 +1,530 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_aggs.rs
+expression: results
+---
+[
+  {
+    "aggs": {
+      "in": {
+        "aggs": {},
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "doc_count": 109
+      }
+    }
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "k": {
+            "aggs": {
+              "p": {
+                "avg": {
+                  "field": "items.p"
+                }
+              }
+            },
+            "terms": {
+              "field": "items.k"
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "doc_count": 109,
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 104,
+              "key": "a",
+              "p": {
+                "value": 47.31428571428572
+              }
+            },
+            {
+              "doc_count": 3,
+              "key": "b",
+              "p": {
+                "value": 4.25
+              }
+            },
+            {
+              "doc_count": 1,
+              "key": "c",
+              "p": {
+                "value": null
+              }
+            },
+            {
+              "doc_count": 1,
+              "key": "d",
+              "p": {
+                "value": null
+              }
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    }
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "count": {
+            "value_count": {
+              "field": "items.k"
+            }
+          },
+          "distinct": {
+            "cardinality": {
+              "field": "items.k"
+            }
+          },
+          "missing": {
+            "sum": {
+              "field": "items.p",
+              "missing": 3
+            }
+          },
+          "percent": {
+            "percentiles": {
+              "field": "items.p",
+              "percents": [
+                50,
+                90
+              ]
+            }
+          },
+          "stats": {
+            "stats": {
+              "field": "items.p"
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "count": {
+          "value": 109
+        },
+        "distinct": {
+          "value": 4
+        },
+        "doc_count": 109,
+        "missing": {
+          "value": 4983.0
+        },
+        "percent": {
+          "values": {
+            "50.0": 46.0,
+            "90.0": 88.8
+          }
+        },
+        "stats": {
+          "avg": 46.48598130841121,
+          "count": 107,
+          "max": 99.0,
+          "min": 0.0,
+          "sum": 4974.0
+        }
+      }
+    }
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "h": {
+            "aggs": {
+              "p": {
+                "avg": {
+                  "field": "items.p"
+                }
+              }
+            },
+            "histogram": {
+              "field": "items.p",
+              "interval": 25
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "doc_count": 109,
+        "h": {
+          "buckets": [
+            {
+              "doc_count": 31,
+              "key": 0.0,
+              "p": {
+                "value": 10.125
+              }
+            },
+            {
+              "doc_count": 25,
+              "key": 25.0,
+              "p": {
+                "value": 37.0
+              }
+            },
+            {
+              "doc_count": 25,
+              "key": 50.0,
+              "p": {
+                "value": 62.0
+              }
+            },
+            {
+              "doc_count": 25,
+              "key": 75.0,
+              "p": {
+                "value": 87.0
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "r": {
+            "aggs": {
+              "p": {
+                "avg": {
+                  "field": "items.p"
+                }
+              }
+            },
+            "range": {
+              "field": "items.p",
+              "ranges": [
+                {
+                  "to": 5
+                },
+                {
+                  "from": 5
+                }
+              ]
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "doc_count": 109,
+        "r": {
+          "buckets": [
+            {
+              "doc_count": 8,
+              "key": "*-5.0",
+              "p": {
+                "value": 1.625
+              },
+              "to": 5.0
+            },
+            {
+              "doc_count": 98,
+              "from": 5.0,
+              "key": "5.0-*",
+              "p": {
+                "value": 50.111111111111114
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "f": {
+            "terms": {
+              "field": "items.f"
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "doc_count": 109,
+        "f": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": 0,
+              "key_as_string": "false"
+            },
+            {
+              "doc_count": 1,
+              "key": 1,
+              "key_as_string": "true"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    }
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "deeper": {
+            "sum": {
+              "field": "items.parts.v"
+            }
+          },
+          "root": {
+            "terms": {
+              "field": "n"
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "deeper": {
+          "value": 0.0
+        },
+        "doc_count": 109,
+        "root": {
+          "buckets": [],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    }
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "u": {
+            "aggs": {
+              "v": {
+                "sum": {
+                  "field": "items.parts.v"
+                }
+              }
+            },
+            "terms": {
+              "field": "items.parts.u"
+            }
+          }
+        },
+        "nested": {
+          "path": "items.parts"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "doc_count": 104,
+        "u": {
+          "buckets": [
+            {
+              "doc_count": 102,
+              "key": "q",
+              "v": {
+                "value": 4953.0
+              }
+            },
+            {
+              "doc_count": 2,
+              "key": "w",
+              "v": {
+                "value": 5.0
+              }
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    }
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "k": {
+            "aggs": {
+              "in": {
+                "aggs": {
+                  "v": {
+                    "sum": {
+                      "field": "items.parts.v"
+                    }
+                  }
+                },
+                "nested": {
+                  "path": "items.parts"
+                }
+              }
+            },
+            "terms": {
+              "field": "items.k"
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "doc_count": 109,
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 104,
+              "in": {
+                "doc_count": 101,
+                "v": {
+                  "value": 4953.0
+                }
+              },
+              "key": "a"
+            },
+            {
+              "doc_count": 3,
+              "in": {
+                "doc_count": 1,
+                "v": {
+                  "value": 3.0
+                }
+              },
+              "key": "b"
+            },
+            {
+              "doc_count": 1,
+              "in": {
+                "doc_count": 2,
+                "v": {
+                  "value": 3.0
+                }
+              },
+              "key": "c"
+            },
+            {
+              "doc_count": 1,
+              "in": {
+                "doc_count": 1,
+                "v": {
+                  "value": 2.0
+                }
+              },
+              "key": "d"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    }
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "k": {
+            "terms": {
+              "field": "zz.k"
+            }
+          }
+        },
+        "nested": {
+          "path": "zz"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "doc_count": 0,
+        "k": {
+          "buckets": [],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    }
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "p": {
+            "max": {
+              "field": "items.p"
+            },
+            "meta": {
+              "b": 2
+            }
+          }
+        },
+        "meta": {
+          "a": 1
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "doc_count": 109,
+        "meta": {
+          "a": 1
+        },
+        "p": {
+          "meta": {
+            "b": 2
+          },
+          "value": 99.0
+        }
+      }
+    }
+  }
+]

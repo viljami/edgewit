@@ -30,7 +30,7 @@ fn mapping() -> Value {
 }
 
 /// The documents `docs`, their ids in order.
-async fn index(prefix: &str, docs: &[Value]) -> Transcript {
+pub async fn index(prefix: &str, docs: &[Value]) -> Transcript {
     let mut t = Transcript::create(prefix, &mapping()).await;
     let mut bulk = String::new();
     for (id, doc) in docs.iter().enumerate() {
@@ -40,7 +40,7 @@ async fn index(prefix: &str, docs: &[Value]) -> Transcript {
     t
 }
 
-async fn orders(prefix: &str) -> Transcript {
+pub async fn orders(prefix: &str) -> Transcript {
     let many: Vec<Value> = (0..100)
         .map(|p| json!({"k": "a", "p": p, "x": vec!["fox"; p % 4 + 1].join(" "), "parts": [{"u": "q", "v": p}]}))
         .collect();
@@ -61,7 +61,7 @@ async fn orders(prefix: &str) -> Transcript {
     index(prefix, &docs).await
 }
 
-fn nested(path: &str, query: Value) -> Value {
+pub fn nested(path: &str, query: Value) -> Value {
     let mut nested = json!({"nested": {"path": path}});
     nested["nested"]["query"] = query;
     nested
@@ -366,9 +366,9 @@ async fn nested_queries_are_counted_explained_and_validated() {
     assert_json_snapshot!(json!([valid["explanations"][0]["explanation"], explained]));
 }
 
-const KEYS: [&str; 5] = ["a", "b", "c", "d", "e"];
+pub const KEYS: [&str; 5] = ["a", "b", "c", "d", "e"];
 
-fn object(random: &mut Random, deep: bool) -> Value {
+pub fn object(random: &mut Random, deep: bool) -> Value {
     let mut object = json!({});
     if random.chance(85) {
         object["k"] = random.pick(&KEYS).into();

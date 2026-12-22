@@ -1,0 +1,365 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_aggs.rs
+expression: errors
+---
+[
+  {
+    "aggs": {
+      "in": {
+        "nested": {}
+      }
+    },
+    "error": [
+      {
+        "col": 26,
+        "line": 1,
+        "reason": "Missing [path] field for nested aggregation [in]",
+        "type": "parsing_exception"
+      }
+    ],
+    "result": null,
+    "status": 400,
+    "type": "parsing_exception"
+  },
+  {
+    "aggs": {
+      "in": {
+        "nested": "x"
+      }
+    },
+    "error": [
+      {
+        "col": 25,
+        "line": 1,
+        "reason": "Expected [START_OBJECT] under [nested], but got a [VALUE_STRING] in [in]",
+        "type": "parsing_exception"
+      }
+    ],
+    "result": null,
+    "status": 400,
+    "type": "parsing_exception"
+  },
+  {
+    "aggs": {
+      "in": {
+        "nested": {
+          "path": 3
+        }
+      }
+    },
+    "error": [
+      {
+        "col": 33,
+        "line": 1,
+        "reason": "Unexpected token VALUE_NUMBER in [in].",
+        "type": "parsing_exception"
+      }
+    ],
+    "result": null,
+    "status": 400,
+    "type": "parsing_exception"
+  },
+  {
+    "aggs": {
+      "in": {
+        "nested": {
+          "foo": 1,
+          "path": "items"
+        }
+      }
+    },
+    "error": [
+      {
+        "col": 32,
+        "line": 1,
+        "reason": "Unexpected token VALUE_NUMBER in [in].",
+        "type": "parsing_exception"
+      }
+    ],
+    "result": null,
+    "status": 400,
+    "type": "parsing_exception"
+  },
+  {
+    "aggs": {
+      "in": {
+        "nested": {
+          "foo": "x",
+          "path": "items"
+        }
+      }
+    },
+    "error": [
+      {
+        "col": 32,
+        "line": 1,
+        "reason": "Unknown key for a VALUE_STRING in [in]: [foo].",
+        "type": "parsing_exception"
+      }
+    ],
+    "result": null,
+    "status": 400,
+    "type": "parsing_exception"
+  },
+  {
+    "aggs": {
+      "in": {
+        "nested": {
+          "path": {
+            "a": 1
+          }
+        }
+      }
+    },
+    "error": [
+      {
+        "col": 33,
+        "line": 1,
+        "reason": "Unexpected token START_OBJECT in [in].",
+        "type": "parsing_exception"
+      }
+    ],
+    "result": null,
+    "status": 400,
+    "type": "parsing_exception"
+  },
+  {
+    "aggs": {
+      "in": {
+        "nested": {
+          "path": "n"
+        }
+      }
+    },
+    "error": null,
+    "result": {
+      "in": {
+        "doc_count": 0
+      }
+    },
+    "status": null,
+    "type": null
+  },
+  {
+    "aggs": {
+      "in": {
+        "nested": {
+          "path": "items.o"
+        }
+      }
+    },
+    "error": [
+      {
+        "reason": "[nested] nested path [items.o] is not nested",
+        "type": "aggregation_execution_exception"
+      }
+    ],
+    "result": null,
+    "status": 500,
+    "type": "search_phase_execution_exception"
+  },
+  {
+    "aggs": {
+      "out": {
+        "aggs": {},
+        "reverse_nested": {}
+      }
+    },
+    "error": [
+      {
+        "reason": "Reverse nested aggregation [out] can only be used inside a [nested] aggregation",
+        "type": "illegal_argument_exception"
+      }
+    ],
+    "result": null,
+    "status": 400,
+    "type": "search_phase_execution_exception"
+  },
+  {
+    "aggs": {
+      "n": {
+        "aggs": {
+          "out": {
+            "aggs": {},
+            "reverse_nested": {}
+          }
+        },
+        "terms": {
+          "field": "n"
+        }
+      }
+    },
+    "error": [
+      {
+        "reason": "Reverse nested aggregation [out] can only be used inside a [nested] aggregation",
+        "type": "illegal_argument_exception"
+      }
+    ],
+    "result": null,
+    "status": 400,
+    "type": "search_phase_execution_exception"
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "out": {
+            "reverse_nested": {
+              "foo": 1
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "error": [
+      {
+        "col": 55,
+        "line": 1,
+        "reason": "Unexpected token VALUE_NUMBER in [out].",
+        "type": "parsing_exception"
+      }
+    ],
+    "result": null,
+    "status": 400,
+    "type": "parsing_exception"
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "out": {
+            "reverse_nested": {
+              "foo": "x"
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "error": [
+      {
+        "col": 55,
+        "line": 1,
+        "reason": "Unknown key for a VALUE_STRING in [out]: [foo].",
+        "type": "parsing_exception"
+      }
+    ],
+    "result": null,
+    "status": 400,
+    "type": "parsing_exception"
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "out": {
+            "aggs": {},
+            "reverse_nested": {
+              "path": "n"
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "error": null,
+    "result": {
+      "in": {
+        "doc_count": 109,
+        "out": {
+          "doc_count": 0
+        }
+      }
+    },
+    "status": null,
+    "type": null
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "out": {
+            "aggs": {},
+            "reverse_nested": {
+              "path": "zz"
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "error": null,
+    "result": {
+      "in": {
+        "doc_count": 109,
+        "out": {
+          "doc_count": 0
+        }
+      }
+    },
+    "status": null,
+    "type": null
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "out": {
+            "aggs": {},
+            "reverse_nested": {
+              "path": "items"
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "error": null,
+    "result": {
+      "in": {
+        "doc_count": 109,
+        "out": {
+          "doc_count": 109
+        }
+      }
+    },
+    "status": null,
+    "type": null
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "p": {
+            "avg": {
+              "field": "items.k"
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "error": [
+      {
+        "reason": "Field [items.k] of type [keyword] is not supported for aggregation [avg]",
+        "type": "illegal_argument_exception"
+      }
+    ],
+    "result": null,
+    "status": 400,
+    "type": "search_phase_execution_exception"
+  }
+]
