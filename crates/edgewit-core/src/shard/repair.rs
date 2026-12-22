@@ -1,4 +1,7 @@
-//! Repairing a replica from its primary (ADR 0052): with only the operations it lacks, or whole.
+//! Repairing a replica from its primary (ADR 0052, ADR 0128): with only the operations it lacks, or whole.
+//!
+//! Two copies agree up to where the shorter one ends when they followed the same primary. Each copy keeps where the
+//! primary terms it lived through started, so a primary knows how far a copy of an older term agrees with it.
 //!
 //! A repair comes in parts. From the first to the last one the copy's documents are of no known term, on disk too, so
 //! it takes no writes, and a repair that is interrupted starts again with a whole copy.
@@ -9,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{error::IndexError, wal::Record};
 
-use super::{Inner, Shard, replica::index_record};
+use super::{Inner, Shard, history::Start, replica::index_record};
 
 /// What a copy holds: every operation below `next_seq_no`, of the primary of `term`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -17,6 +20,10 @@ pub struct Checkpoint {
     /// 0 when unknown, as for a copy whose repair was interrupted.
     pub term: u64,
     pub next_seq_no: u64,
+    /// The copy knows where its terms started, so a primary of a later term may catch it up. A release before ADR
+    /// 0128 does not say so.
+    #[serde(default)]
+    pub known: bool,
 }
 
 /// Which part of which repair a primary's message is.
@@ -28,6 +35,10 @@ pub struct Repair {
     pub from: Option<Checkpoint>,
     /// The last part: the copy then holds what the primary holds.
     pub last: bool,
+    /// In the last part: the primary's term starts, which the copy takes over. A primary of a release before ADR
+    /// 0128 sends none.
+    #[serde(default)]
+    pub starts: Vec<Start>,
 }
 
 /// What a primary sends to a replica it repairs.
@@ -35,6 +46,7 @@ pub struct Repair {
 pub struct Source {
     /// The term the primary holds the shard in.
     pub term: u64,
+    pub starts: Vec<Start>,
     /// The operations to send, oldest first.
     pub records: Vec<Record>,
     /// The primary's next `_seq_no`.
@@ -42,14 +54,20 @@ pub struct Source {
 }
 
 impl Shard {
-    /// Makes this copy ready to act as the primary: indexes the writes it held as a replica. Returns its term.
+    /// Makes this copy ready to act as the primary: indexes the writes it held as a replica and, in a cluster, keeps
+    /// where its term started. Returns the term.
     ///
     /// # Errors
     ///
-    /// This copy is not the primary, or the writes cannot be indexed.
+    /// This copy is not the primary, or its files cannot be written.
     pub(super) fn lead(&self, inner: &mut Inner) -> Result<u64, IndexError> {
         inner.settle()?;
-        self.leads()
+        if self.replication.is_none() {
+            return Ok(self.primary_term());
+        }
+        let term = self.leads()?;
+        inner.history.take_over(term, inner.next_seq_no)?;
+        Ok(term)
     }
 
     /// What this copy holds.
@@ -59,6 +77,7 @@ impl Shard {
         Checkpoint {
             term: inner.history.term(),
             next_seq_no: inner.next_seq_no,
+            known: !inner.history.starts().is_empty(),
         }
     }
 
@@ -73,13 +92,14 @@ impl Shard {
         let (records, next_seq_no) = self.snapshot()?;
         Ok(Source {
             term,
+            starts: self.lock().history.starts().to_vec(),
             records,
             next_seq_no,
         })
     }
 
     /// Every operation a copy that holds `held` lacks: each document last written since, and each delete since.
-    /// `None` when the copy holds the documents of another term, or the deletes since are no longer all kept. Commits
+    /// `None` when the copy may hold a write this primary never got, or it is not certain what it lacks. Commits
     /// first; call it inside [`Shard::exclusive`].
     ///
     /// # Errors
@@ -88,7 +108,13 @@ impl Shard {
     pub fn lacks(&self, held: &Checkpoint) -> Result<Option<Source>, IndexError> {
         let mut inner = self.lock_kept()?;
         let term = self.lead(&mut inner)?;
-        if held.term != term || held.next_seq_no > inner.next_seq_no {
+        if held.term != term && !held.known {
+            return Ok(None);
+        }
+        let shared = inner
+            .history
+            .shared(held.term, held.next_seq_no, inner.next_seq_no);
+        if shared != Some(held.next_seq_no) {
             return Ok(None);
         }
         let Some(mut records) = inner.history.deletes_since(held.next_seq_no) else {
@@ -98,14 +124,14 @@ impl Shard {
         records.extend(
             inner
                 .store
-                .all_docs()?
+                .docs_since(held.next_seq_no)?
                 .into_iter()
-                .filter(|(_, doc)| doc.seq_no >= held.next_seq_no)
                 .map(|(id, doc)| index_record(id, doc)),
         );
         records.sort_by_key(|record| record.seq_no);
         Ok(Some(Source {
             term,
+            starts: inner.history.starts().to_vec(),
             records,
             next_seq_no: inner.next_seq_no,
         }))
@@ -117,7 +143,7 @@ impl Shard {
     }
 
     /// Adds a part of a primary's [`Shard::whole`], of `term`, to this copy, which was empty before the first one.
-    /// A primary of an older release sends no `repair`: each of its parts counts as the last.
+    /// A primary of a release before ADR 0128 sends no `repair`: each of its parts counts as the last.
     ///
     /// # Errors
     ///
@@ -130,8 +156,10 @@ impl Shard {
         repair: Option<Repair>,
     ) -> io::Result<()> {
         let mut inner = self.lock_kept()?;
-        if let Some(repair) = &repair {
-            inner.under(repair)?;
+        match &repair {
+            Some(repair) => inner.under(repair)?,
+            None if inner.repair.is_some() => return Err(other_repair()),
+            None => {}
         }
         inner.take(records)?;
         inner.next_seq_no = next_seq_no;
@@ -164,7 +192,7 @@ impl Shard {
                     return Err(other_repair());
                 }
                 inner.repair = Some(repair.id.clone());
-                inner.history.set_term(0)?;
+                inner.history.unknown()?;
             }
             inner.under(repair)?;
         } else if inner.history.term() != term {
@@ -215,9 +243,15 @@ impl Inner {
     fn finish(&mut self, term: u64, repair: Option<Repair>) -> io::Result<()> {
         self.index_lost()?;
         self.store.commit_anyway(self.next_seq_no)?;
-        if repair.is_none_or(|repair| repair.last) {
-            self.history.set_term(term)?;
-            self.repair = None;
+        match repair {
+            None if self.history.term() != term => self.history.follow(term, Vec::new()),
+            Some(Repair {
+                last: true, starts, ..
+            }) => {
+                self.history.follow(term, starts);
+                self.repair = None;
+            }
+            _ => {}
         }
         self.history.save()?;
         self.live.clear();

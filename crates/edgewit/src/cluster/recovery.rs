@@ -115,7 +115,7 @@ impl Replica<'_> {
     }
 
     /// Sends `source` in parts. `part` completes each one, told whether it is the first, and answers the path to send it
-    /// on. Every part names its repair (ADR 0052).
+    /// on. Every part names its repair, and the last one carries the starts of the primary's terms (ADR 0128).
     fn send(
         &self,
         source: &Source,
@@ -134,6 +134,11 @@ impl Replica<'_> {
                 id: id.clone(),
                 from: None,
                 last,
+                starts: if last {
+                    source.starts.clone()
+                } else {
+                    Vec::new()
+                },
             };
             message.records = records.to_vec();
             let path = part(&mut message, &mut repair, number == 0);
@@ -215,6 +220,22 @@ pub async fn recover_more(
     take_part(&context, message, false).await
 }
 
+/// Refuses the first part of a repair of a copy that counts as in sync here: it was sent for an earlier repair and
+/// arrived late, and would replace the copy, or have it take no writes.
+fn refuse_in_sync(cluster: &Cluster, message: &Records) -> Result<(), IndexError> {
+    let state = cluster.state();
+    let in_sync = state
+        .copies(&message.uuid, message.shard)
+        .is_some_and(|copies| copies.in_sync.contains(&cluster.local.id));
+    if in_sync {
+        return Err(IndexError {
+            reason: "the replica here is in sync".to_owned(),
+            ..IndexError::shard_unavailable(&message.uuid, message.shard)
+        });
+    }
+    Ok(())
+}
+
 async fn take_part(context: &Context, message: Records, first: bool) -> Response {
     if let Err(response) = check(&context.cluster, &message).await {
         return response;
@@ -226,10 +247,11 @@ async fn take_part(context: &Context, message: Records, first: bool) -> Response
     }
     let (uuid, shard) = (message.uuid.clone(), message.shard);
     let received = received(&message.records);
-    let engine = Arc::clone(&context.engine);
+    let (cluster, engine) = (Arc::clone(&context.cluster), Arc::clone(&context.engine));
     let next = message.next_seq_no.unwrap_or_default();
     let restored = tokio::task::spawn_blocking(move || {
         if first {
+            refuse_in_sync(&cluster, &message)?;
             engine.restore_replica(
                 &message.uuid,
                 message.shard,

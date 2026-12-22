@@ -1,8 +1,9 @@
 //! What a shard keeps so a replica that fell behind gets only the operations it missed (ADR 0052): the deletes from
-//! some `_seq_no` on, and the primary term its documents came from. Documents need no history: the index holds each
-//! one with the `_seq_no` of its last write. Kept in `history.json` beside the WAL, saved at each commit.
+//! some `_seq_no` on, the primary term its documents came from, and where each primary term it lived through started
+//! (ADR 0128). Documents need no history: the index holds each one with the `_seq_no` of its last write. Kept in
+//! `history.json` beside the WAL, saved at each commit.
 
-use std::{fs, io, path::Path, path::PathBuf};
+use std::{fs, io, ops::Range, path::Path, path::PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -14,11 +15,25 @@ pub const FILE: &str = "history.json";
 /// The most deletes kept; older ones are forgotten and a copy that missed them is copied whole.
 pub const MAX_DELETES: usize = 10_000;
 
+/// The most term starts kept; a copy of an older term is copied whole.
+pub const MAX_STARTS: usize = 64;
+
+/// Where a primary term started: the next `_seq_no` of its primary when it took over. Every operation below it came
+/// from the terms before, every one of the term's own is at or above it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Start {
+    pub term: u64,
+    pub seq_no: u64,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Stored {
     from: u64,
     term: u64,
     deletes: Vec<Record>,
+    /// Missing in the file of a release before ADR 0128, whose `term` a primary did not keep up to date.
+    #[serde(default)]
+    starts: Vec<Start>,
 }
 
 #[derive(Debug)]
@@ -31,6 +46,10 @@ pub struct History {
     term: u64,
     /// Delete records, in `_seq_no` order.
     deletes: Vec<Record>,
+    /// The starts of the terms these documents came from, oldest first, the last one `term`'s. Empty when unknown.
+    starts: Vec<Start>,
+    /// The operations this copy got in its primary's segments before their records, which may be deletes.
+    awaited: Range<u64>,
     dirty: bool,
 }
 
@@ -58,24 +77,32 @@ impl History {
             from: stored.from,
             term: stored.term,
             deletes: stored.deletes,
+            starts: stored.starts,
+            awaited: 0..0,
             dirty: false,
         })
     }
 
-    /// Keeps `record` when it is a delete this history does not hold yet, forgetting the oldest beyond
-    /// [`MAX_DELETES`].
+    /// Keeps `record` when it is a delete this history does not hold yet, in `_seq_no` order, forgetting the oldest
+    /// beyond [`MAX_DELETES`].
     pub fn record(&mut self, record: &Record) {
-        let newer = self
+        let at = self
             .deletes
-            .last()
-            .is_none_or(|last| record.seq_no > last.seq_no);
-        if record.op != Op::Delete || record.seq_no < self.from || !newer {
+            .partition_point(|kept| kept.seq_no < record.seq_no);
+        let held = self
+            .deletes
+            .get(at)
+            .is_some_and(|kept| kept.seq_no == record.seq_no);
+        if record.op != Op::Delete || record.seq_no < self.from || held {
             return;
         }
-        self.deletes.push(Record {
-            source: None,
-            ..record.clone()
-        });
+        self.deletes.insert(
+            at,
+            Record {
+                source: None,
+                ..record.clone()
+            },
+        );
         if self.deletes.len() > MAX_DELETES {
             let forgotten = self.deletes.len() - MAX_DELETES;
             self.from = self.deletes[forgotten - 1].seq_no + 1;
@@ -90,18 +117,71 @@ impl History {
         self.term
     }
 
-    /// Records, and saves, that the documents now come from a primary of `term`; 0 for no known one, as while the copy
-    /// is under repair. An interrupted repair leaves it so, and the copy is then copied whole.
+    /// The starts of the terms the documents came from; empty when unknown.
+    #[must_use]
+    pub fn starts(&self) -> &[Start] {
+        &self.starts
+    }
+
+    /// Records that this copy, whose next `_seq_no` is `next_seq_no`, is the primary of `term` from here on, and saves
+    /// it: call it before the primary's first write or recovery in `term`.
     ///
     /// # Errors
     ///
     /// Any I/O failure.
-    pub fn set_term(&mut self, term: u64) -> io::Result<()> {
-        if term != self.term {
-            self.term = term;
-            self.dirty = true;
+    pub fn take_over(&mut self, term: u64, next_seq_no: u64) -> io::Result<()> {
+        if self.starts.last().is_some_and(|last| last.term == term) {
+            return Ok(());
         }
+        self.starts.push(Start {
+            term,
+            seq_no: next_seq_no,
+        });
+        let forgotten = self.starts.len().saturating_sub(MAX_STARTS);
+        self.starts.drain(..forgotten);
+        self.term = term;
+        self.dirty = true;
         self.save()
+    }
+
+    /// Records, and saves, that this copy, empty until now, gets every write of the primary of `term` from the first
+    /// one on.
+    ///
+    /// # Errors
+    ///
+    /// Any I/O failure.
+    pub fn begin(&mut self, term: u64) -> io::Result<()> {
+        self.reset(0, term);
+        self.starts.push(Start { term, seq_no: 0 });
+        self.save()
+    }
+
+    /// Records that this copy now holds what the primary of `term`, with these `starts`, holds.
+    pub fn follow(&mut self, term: u64, starts: Vec<Start>) {
+        self.term = term;
+        self.starts = starts;
+        self.dirty = true;
+    }
+
+    /// Records, and saves, that the documents are of no known term until [`History::follow`]: the copy is under
+    /// repair. An interrupted repair leaves it so, and the copy is then copied whole.
+    ///
+    /// # Errors
+    ///
+    /// Any I/O failure.
+    pub fn unknown(&mut self) -> io::Result<()> {
+        self.follow(0, Vec::new());
+        self.save()
+    }
+
+    /// Up to which `_seq_no` a copy that holds every operation of `term` below `next_seq_no` agrees with this one,
+    /// which holds every operation below `own`: where the next term started, when that is below. `None` for a term
+    /// this copy did not live through.
+    #[must_use]
+    pub fn shared(&self, term: u64, next_seq_no: u64, own: u64) -> Option<u64> {
+        let at = self.starts.iter().position(|start| start.term == term)?;
+        let end = self.starts.get(at + 1).map_or(own, |next| next.seq_no);
+        Some(next_seq_no.min(end))
     }
 
     /// Starts again from `next_seq_no` with no deletes, for a copy that was just replaced whole.
@@ -109,19 +189,46 @@ impl History {
         self.from = next_seq_no;
         self.term = term;
         self.deletes.clear();
+        self.starts.clear();
+        self.awaited = 0..0;
         self.dirty = true;
+    }
+
+    /// Records that the copy, whose next `_seq_no` was `from`, got every operation below `to` in its primary's
+    /// segments, which do not say what was deleted. Until each has [arrived](History::arrived), the deletes below `to`
+    /// are not all known; saved like this, they are never known.
+    pub fn awaits(&mut self, from: u64, to: u64) {
+        if self.awaited.is_empty() {
+            self.awaited = from..to;
+        } else {
+            self.awaited.end = self.awaited.end.max(to);
+        }
+        self.dirty = true;
+    }
+
+    /// Takes in the record of an operation the copy already holds from its primary's segments.
+    pub fn arrived(&mut self, record: &Record) {
+        if self.awaited.start == record.seq_no && !self.awaited.is_empty() {
+            self.record(record);
+            self.awaited.start += 1;
+            self.dirty = true;
+        }
     }
 
     /// The `_seq_no` from which every delete is kept.
     #[must_use]
     pub fn oldest(&self) -> u64 {
-        self.from
+        if self.awaited.is_empty() {
+            self.from
+        } else {
+            self.awaited.end
+        }
     }
 
     /// The deletes with a `_seq_no` of `seq_no` or more, or `None` when some of them are no longer kept.
     #[must_use]
     pub fn deletes_since(&self, seq_no: u64) -> Option<Vec<Record>> {
-        (seq_no >= self.from).then(|| {
+        (seq_no >= self.oldest()).then(|| {
             self.deletes
                 .iter()
                 .filter(|record| record.seq_no >= seq_no)
@@ -139,10 +246,12 @@ impl History {
         if !self.dirty {
             return Ok(());
         }
+        let from = self.oldest();
         let stored = Stored {
-            from: self.from,
+            from,
             term: self.term,
-            deletes: self.deletes.clone(),
+            deletes: self.deletes_since(from).unwrap_or_default(),
+            starts: self.starts.clone(),
         };
         let bytes = serde_json::to_vec(&stored).map_err(io::Error::other)?;
         crate::atomic_file::write(&self.dir, FILE, &bytes)?;
