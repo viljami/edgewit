@@ -1,17 +1,15 @@
 //! Data that uses each feature Edgewit stores something for, written by the old release and checked on every node
 //! after each step: indexes from a template, an alias, a rollup, a snapshot, users and roles.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use super::{
+use crate::cluster::{
     load::Documents,
     nodes::{Api, NAMES},
+    written::{self, assert_same, documents},
 };
 
 /// Obviously fake.
@@ -27,33 +25,20 @@ pub struct Stored {
 }
 
 impl Stored {
-    /// Creates everything on node 0. `orders` takes its settings from the template, `events` copies segments, and `journal`
-    /// keeps its last writes in the write-ahead log of the one node that holds them.
+    /// Creates everything on node 0, the written indexes included: `orders` takes its settings from the template.
     pub async fn create(api: &Api) -> Self {
         let put = |path: &'static str, body: Value| async move {
             api.ok(0, Method::PUT, path, Some(&body)).await
         };
-        let mappings = json!({"properties": {"team": {"type": "keyword"}, "n": {"type": "long"}}});
         put(
             "/_index_template/orders",
             json!({"index_patterns": ["orders*"], "template": {
-                "settings": {"number_of_shards": 2, "number_of_replicas": 1},
-                "mappings": mappings, "aliases": {"all-orders": {}}}}),
+                "settings": {"number_of_shards": 3, "number_of_replicas": 1},
+                "mappings": written::mappings(), "aliases": {"all-orders": {}}}}),
         )
         .await;
         put("/orders", json!({})).await;
-        put(
-            "/events",
-            json!({"mappings": mappings, "settings": {
-                "number_of_shards": 1, "number_of_replicas": 2, "replication": {"type": "SEGMENT"}}}),
-        )
-        .await;
-        put(
-            "/journal",
-            json!({"mappings": mappings, "settings": {
-                "number_of_shards": 3, "number_of_replicas": 0, "refresh_interval": "-1"}}),
-        )
-        .await;
+        written::create(api, &["events", "journal"]).await;
         put(
             "/archive",
             json!({"settings": {"number_of_shards": 3, "number_of_replicas": 1}, "mappings": {"properties": {
@@ -210,54 +195,4 @@ async fn finished_rollup(api: &Api) -> Value {
         "one bucket for each sensor: {rolled_up}"
     );
     rolled_up
-}
-
-/// Fails naming the documents that `held` and `told` do not agree on, not all of both.
-pub fn assert_same(held: &Documents, told: &Documents, what: &str) {
-    let ids: BTreeSet<&String> = held.keys().chain(told.keys()).collect();
-    let wrong: Vec<String> = ids
-        .into_iter()
-        .filter(|id| held.get(*id) != told.get(*id))
-        .map(|id| {
-            let shown = |documents: &Documents| {
-                documents
-                    .get(id)
-                    .map_or_else(|| "nothing".to_owned(), Value::to_string)
-            };
-            format!("{id}: holds {}, acknowledged {}", shown(held), shown(told))
-        })
-        .collect();
-    assert!(
-        wrong.is_empty(),
-        "{what}: {} documents differ:\n{}",
-        wrong.len(),
-        wrong.join("\n")
-    );
-}
-
-/// Every document `copy` (`_primary` or `_replica`) of `index` holds, read through node `at` with a scroll.
-pub async fn documents(api: &Api, at: usize, index: &str, copy: &str) -> Documents {
-    let mut found = BTreeMap::new();
-    let path = format!("/{index}/_search?scroll=1m&size=40&preference={copy}");
-    let mut page = api.ok(at, Method::POST, &path, Some(&json!({}))).await;
-    loop {
-        assert_eq!(page["_shards"]["failed"], 0, "{index} {copy}: {page}");
-        let hits = page["hits"]["hits"].as_array().expect("hits");
-        if hits.is_empty() {
-            break;
-        }
-        for hit in hits {
-            let id = hit["_id"].as_str().expect("_id").to_owned();
-            let before = found.insert(id, hit["_source"].clone());
-            assert!(before.is_none(), "{index} {copy}: {hit} came twice");
-        }
-        let next = json!({"scroll": "1m", "scroll_id": page["_scroll_id"]});
-        page = api
-            .ok(at, Method::POST, "/_search/scroll", Some(&next))
-            .await;
-    }
-    let done = json!({"scroll_id": page["_scroll_id"]});
-    api.ok(at, Method::DELETE, "/_search/scroll", Some(&done))
-        .await;
-    found
 }

@@ -29,6 +29,6 @@ rstest = "0.26"
 insta = { version = "1", features = ["json", "redactions"] }
 h2 = "0.4"
 http = "1"
-chrono = { version = "0.4", default-features = false, features = ["alloc"] }
+chrono = { version = "0.4", default-features = false, features = ["alloc", "now"] }
 tempfile = "3.27.0"
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }

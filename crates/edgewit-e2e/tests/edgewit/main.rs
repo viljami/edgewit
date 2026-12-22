@@ -13,6 +13,8 @@ mod response;
 
 mod bulk;
 mod cat;
+mod cluster;
+mod cluster_faults;
 mod config;
 mod container;
 mod crash;
