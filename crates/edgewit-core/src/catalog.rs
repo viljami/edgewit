@@ -46,6 +46,9 @@ pub struct IndexMeta {
     /// For a search by a user with field-level security: the fields shown ([`crate::restrict`]). Never stored.
     #[serde(skip)]
     pub shown_fields: Option<std::sync::Arc<crate::restrict::FieldRule>>,
+    /// For a search by a user with field masking: the fields masked ([`crate::restrict::mask`]). Never stored.
+    #[serde(skip)]
+    pub masked_fields: Option<crate::restrict::Masked>,
 }
 
 impl IndexMeta {
@@ -71,6 +74,7 @@ impl IndexMeta {
             aliases: BTreeMap::new(),
             closed: false,
             shown_fields: None,
+            masked_fields: None,
         })
     }
 }

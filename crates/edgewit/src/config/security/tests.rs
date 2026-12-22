@@ -51,3 +51,45 @@ fn conflicting_settings_are_refused(
 fn workable_settings_pass(#[case] security: Security, #[case] clustered: bool) {
     assert_eq!(check(&security, clustered, true), None);
 }
+
+fn masking(salt: Option<&str>, algorithm: Option<&str>) -> Security {
+    Security {
+        compliance: super::Compliance {
+            salt: salt.map(|salt| super::Secret(salt.to_owned())),
+        },
+        masked_fields: super::MaskedFields {
+            algorithm: algorithm.map(str::to_owned),
+        },
+        ..Security::default()
+    }
+}
+
+#[rstest]
+#[case::short_salt(
+    masking(Some("changeme"), None),
+    "security.compliance.salt",
+    "the compliance salt must contain at least 16 bytes"
+)]
+#[case::unknown_algorithm(
+    masking(None, Some("NOPE")),
+    "security.masked_fields.algorithm",
+    "Invalid algorithm NOPE"
+)]
+fn masking_settings_that_cannot_hash_are_refused(
+    #[case] security: Security,
+    #[case] key: &str,
+    #[case] reason: &str,
+) {
+    assert_eq!(
+        check(&security, false, false),
+        Some((key, reason.to_owned()))
+    );
+}
+
+#[rstest]
+#[case::defaults(masking(None, None))]
+#[case::own_salt_and_algorithm(masking(Some("changeme-changeme"), Some("SHA-256")))]
+#[case::legacy(masking(None, Some("BLAKE2B_LEGACY_DEFAULT")))]
+fn masking_settings_that_can_hash_are_accepted(#[case] security: Security) {
+    assert_eq!(check(&security, false, false), None);
+}

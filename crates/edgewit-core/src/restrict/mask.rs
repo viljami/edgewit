@@ -1,0 +1,138 @@
+//! Field masking applied to a search (ADR 0040): the string values of masked fields are shown as their mask in
+//! `_source` (of hits, `top_hits` and gets), and so in `fields`, `docvalue_fields` and highlights, which Edgewit reads
+//! from it. What the security layer masks with is behind [`Mask`], so this crate needs no hashing.
+//!
+//! Aggregations, sorts, collapsing and suggestions read a field's indexed values, which are not masked: a search that
+//! uses a masked field in them, or a script, which could read any field, is refused ([`in_use`]).
+
+use std::{fmt, sync::Arc};
+
+use serde_json::{Map, Value};
+
+/// How the string values of some fields are masked.
+pub trait Mask: fmt::Debug + Send + Sync {
+    /// Whether the field at the dotted `path` is masked.
+    fn masks(&self, path: &str) -> bool;
+
+    /// The masked form of `value`, a string of the field at `path`, or `None` when the field is not masked.
+    fn mask(&self, path: &str, value: &str) -> Option<String>;
+}
+
+/// A shared [`Mask`], compared by identity, so an [`crate::catalog::IndexMeta`] that holds one stays comparable.
+#[derive(Debug, Clone)]
+pub struct Masked(pub Arc<dyn Mask>);
+
+impl PartialEq for Masked {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for Masked {}
+
+/// `source` with the string values of masked fields masked. Arrays keep their field's path.
+#[must_use]
+pub fn source(mask: &dyn Mask, source: Map<String, Value>) -> Map<String, Value> {
+    object(mask, source, "")
+}
+
+fn object(mask: &dyn Mask, object: Map<String, Value>, prefix: &str) -> Map<String, Value> {
+    object
+        .into_iter()
+        .map(|(name, value)| {
+            let path = if prefix.is_empty() {
+                name.clone()
+            } else {
+                format!("{prefix}.{name}")
+            };
+            let value = masked(mask, value, &path);
+            (name, value)
+        })
+        .collect()
+}
+
+fn masked(mask: &dyn Mask, value: Value, path: &str) -> Value {
+    match value {
+        Value::Object(inner) => Value::Object(object(mask, inner, path)),
+        Value::Array(items) => Value::Array(
+            items
+                .into_iter()
+                .map(|item| masked(mask, item, path))
+                .collect(),
+        ),
+        Value::String(text) => Value::String(mask.mask(path, &text).unwrap_or(text)),
+        other => other,
+    }
+}
+
+/// What in a search `body` reads the indexed values of a field `mask` masks, or runs a script: a description for the
+/// refusal, or `None` when nothing does.
+#[must_use]
+pub fn in_use(mask: &dyn Mask, body: &Value) -> Option<String> {
+    for key in ["aggs", "aggregations"] {
+        if let Some(found) = body.get(key).and_then(|aggs| fields_in(mask, aggs)) {
+            return Some(format!("an aggregation on {found}"));
+        }
+    }
+    if let Some(found) = body.get("sort").and_then(|sort| sorted_in(mask, sort)) {
+        return Some(format!("a sort on {found}"));
+    }
+    if let Some(found) = body
+        .get("collapse")
+        .and_then(|collapse| fields_in(mask, collapse))
+    {
+        return Some(format!("collapsing on {found}"));
+    }
+    if let Some(found) = body
+        .get("suggest")
+        .and_then(|suggest| fields_in(mask, suggest))
+    {
+        return Some(format!("a suggestion on {found}"));
+    }
+    for key in ["script_fields", "runtime_mappings"] {
+        if body
+            .get(key)
+            .is_some_and(|value| value.as_object().is_none_or(|map| !map.is_empty()))
+        {
+            return Some(format!("[{key}]"));
+        }
+    }
+    None
+}
+
+/// The first masked field a `field` key names in `value`, or a script anywhere in it.
+fn fields_in(mask: &dyn Mask, value: &Value) -> Option<String> {
+    match value {
+        Value::Object(map) => map
+            .iter()
+            .find_map(|(key, inner)| match (key.as_str(), inner) {
+                ("field", Value::String(field)) if mask.masks(field) => {
+                    Some(format!("masked field [{field}]"))
+                }
+                ("script", _) => Some("a script".to_owned()),
+                _ => fields_in(mask, inner),
+            }),
+        Value::Array(items) => items.iter().find_map(|item| fields_in(mask, item)),
+        _ => None,
+    }
+}
+
+/// The first masked field a sort names, or a script sort.
+fn sorted_in(mask: &dyn Mask, sort: &Value) -> Option<String> {
+    let named = |field: &str| mask.masks(field).then(|| format!("masked field [{field}]"));
+    match sort {
+        Value::String(field) => named(field),
+        Value::Array(items) => items.iter().find_map(|item| sorted_in(mask, item)),
+        Value::Object(map) => map.keys().find_map(|field| {
+            if field == "_script" {
+                Some("a script".to_owned())
+            } else {
+                named(field)
+            }
+        }),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests;

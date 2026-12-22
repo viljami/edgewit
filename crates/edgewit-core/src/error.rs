@@ -80,6 +80,12 @@ impl IndexError {
         Self::of_kind(ErrorKind::IllegalArgumentException, reason)
     }
 
+    /// A 403 `security_exception`: what the security plugin answers a request its user may not make.
+    #[must_use]
+    pub fn security(reason: impl Into<String>) -> Self {
+        Self::of_kind(ErrorKind::SecurityException, reason)
+    }
+
     #[must_use]
     pub fn mapper_parsing(reason: impl Into<String>) -> Self {
         Self::of_kind(ErrorKind::MapperParsingException, reason)

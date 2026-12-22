@@ -194,6 +194,8 @@ sign-ins are logged with the user name and client address, never the password.
 | `security.restapi_roles_enabled` | `EDGEWIT_SECURITY__RESTAPI_ROLES_ENABLED` | `all_access,security_rest_api_access` | The roles that may manage users and roles |
 | `security.audit.type` | `EDGEWIT_SECURITY__AUDIT__TYPE` or OpenSearch's `plugins.security.audit.type` | `none` | Where [audit events](#audit-logs) go: `internal_opensearch`, `external_opensearch`, `webhook`, `debug` or `log4j` |
 | `security.audit.index` | `EDGEWIT_SECURITY__AUDIT__INDEX` or OpenSearch's `plugins.security.audit.config.index` | `'security-auditlog-'YYYY.MM.dd` | The audit index, a date pattern in UTC |
+| `security.compliance.salt` | `EDGEWIT_SECURITY__COMPLIANCE__SALT` or OpenSearch's `plugins.security.compliance.salt` | OpenSearch's public default | What [field masking](#field-masking) hashes with; at least 16 bytes. Keep it out of the config file |
+| `security.masked_fields.algorithm` | `EDGEWIT_SECURITY__MASKED_FIELDS__ALGORITHM` or OpenSearch's `plugins.security.masked_fields.algorithm.default` | `BLAKE2b` | The hash of a `masked_fields` entry that names none, such as `SHA-256` |
 | | `EDGEWIT_INITIAL_ADMIN_PASSWORD` or OpenSearch's `OPENSEARCH_INITIAL_ADMIN_PASSWORD` | none | The `admin` user's password on the first start. Never in the config file |
 
 A scroll belongs to the user who opened it, as in OpenSearch: another user, even one allowed to scroll, gets a `403`
@@ -237,6 +239,42 @@ A user with this role finds only the tickets whose `owner` is their own name, an
   restriction, `_reindex` and searches in a cluster.
 - **Writes stay open**, as in OpenSearch: give a restricted role `read`, not `crud`, unless its users should also write
   documents they cannot read back.
+
+### Field masking
+
+`masked_fields` shows a field's values hashed or rewritten instead of hiding it, so a user can still count, group by
+other fields and match records without reading the values:
+
+```bash
+curl -u 'admin:changeme-Correct-Horse-7' -X PUT localhost:9200/_plugins/_security/api/roles/nurse \
+  -H 'Content-Type: application/json' -d '{
+    "cluster_permissions": ["cluster_composite_ops_ro"],
+    "index_permissions": [{
+      "index_patterns": ["patients-*"],
+      "masked_fields": ["ssn", "name::SHA-256", "phone::/[0-9]{4}$/::XXXX"],
+      "allowed_actions": ["read"]
+    }]
+  }'
+```
+
+A user with this role sees `"ssn": "b1adc969…e090"`, the hash of the real value, `name` as its SHA-256 and
+`"phone": "555-XXXX"`.
+
+- **Entries:** `field` hashes with the default, `field::ALGORITHM` with a named digest (`MD5`, `SHA-1`, `SHA-256`,
+  `SHA-512`, `SHA3-256` and the other Java names), and `field::/regex/::replacement` rewrites, with as many regex and
+  replacement pairs as you like. Field names take wildcards, and `name.keyword` is masked with `name`.
+- **The hash** is OpenSearch's: `BLAKE2b`, salted with `security.compliance.salt`, so the same value gives the same
+  hash in both. Set your own salt of at least 16 bytes through `EDGEWIT_SECURITY__COMPLIANCE__SALT`: the default salt
+  is public, so a hash of a guessable value (a phone number, a birth date) can be guessed. Edgewit logs a warning while
+  a role masks fields without one.
+- **Where it applies:** string values in `_source`, `fields`, highlights and `top_hits` of searches, `_msearch` and
+  scrolls, and in gets and `_mget`. Numbers, dates and booleans are shown as they are, as in OpenSearch.
+- **Queries see real values**, as in OpenSearch: `{"term": {"ssn": "123-45-6789"}}` finds the document. Hide with `fls`
+  a field whose values a user may not even test.
+- **Refused with a 403:** aggregations, sorts, `collapse` and suggesters on a masked field, and scripts for a user with
+  masks on the index. OpenSearch answers these with masked values; Edgewit does not mask indexed values yet, so it
+  refuses rather than show the real ones.
+- **Several roles:** every matching role's entries count, and for each field the first entry that names it decides.
 
 ## Audit logs
 
@@ -427,9 +465,8 @@ cluster, a write is recorded only when its primary shard is on the node that rec
 
 ## Not supported yet
 
-Refused rather than silently ignored: field masking (`masked_fields`). Also not available: Dashboards tenants, LDAP,
-OpenID Connect, SAML, JWT, client certificates for users and API keys. Field masking, API keys and tenants are planned,
-after the rest of the compliance audit; see the [roadmap](../../project/roadmap/).
+Not available yet: Dashboards tenants, LDAP, OpenID Connect, SAML, JWT, client certificates for users and API keys.
+API keys and tenants are planned; see the [roadmap](../../project/roadmap/).
 
 <Aside type="caution" title="Use TLS for traffic that leaves the host">
 Passwords travel in clear text over plain HTTP. Put a reverse proxy with TLS in front of Edgewit for anything that

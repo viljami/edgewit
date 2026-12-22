@@ -31,6 +31,7 @@ fn index(created: u64, shards: u32) -> IndexMeta {
         aliases: std::collections::BTreeMap::new(),
         closed: false,
         shown_fields: None,
+        masked_fields: None,
     }
 }
 

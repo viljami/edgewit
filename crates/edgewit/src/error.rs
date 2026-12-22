@@ -285,6 +285,7 @@ impl From<IndexError> for OpenSearchError {
             ErrorKind::VersionConflictEngineException => StatusCode::CONFLICT,
             ErrorKind::RejectedExecutionException => StatusCode::TOO_MANY_REQUESTS,
             ErrorKind::ChangesExpiredException => StatusCode::GONE,
+            ErrorKind::SecurityException => StatusCode::FORBIDDEN,
             ErrorKind::SearchPhaseExecutionException => error
                 .detail
                 .as_ref()

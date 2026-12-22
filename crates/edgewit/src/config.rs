@@ -61,12 +61,18 @@ const KEYS: &[&str] = &[
     "security.audit.webhook.format",
     "security.audit.webhook.ssl.verify",
     "security.audit.webhook.ssl.pemtrustedcas_filepath",
+    "security.compliance.salt",
+    "security.masked_fields.algorithm",
     "plugins.sidecars",
     "plugins.timeout_secs",
 ];
 
 /// The keys whose value is never echoed.
-const SECRET_KEYS: &[&str] = &["security.audit.password", "security.audit.webhook.url"];
+const SECRET_KEYS: &[&str] = &[
+    "security.audit.password",
+    "security.audit.webhook.url",
+    "security.compliance.salt",
+];
 
 /// tantivy's minimum writer memory budget.
 const MIN_WRITER_MEMORY_MB: u64 = 15;

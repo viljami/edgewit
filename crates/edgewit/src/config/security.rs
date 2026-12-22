@@ -3,10 +3,13 @@
 
 use std::path::PathBuf;
 
-use edgewit_security::password::{Policy, Strength};
+use edgewit_security::{
+    mask,
+    password::{Policy, Strength},
+};
 use serde::Deserialize;
 
-pub use super::audit::{Audit, AuditType};
+pub use super::audit::{Audit, AuditType, Secret};
 
 /// `security.*`.
 #[derive(Debug, Deserialize)]
@@ -25,6 +28,28 @@ pub struct Security {
     pub restapi_roles_enabled: Vec<String>,
     /// `security.audit.*`: where audit events go (ADR 0076).
     pub audit: Audit,
+    /// `security.compliance.*`.
+    pub compliance: Compliance,
+    /// `security.masked_fields.*`: how roles' `masked_fields` hash (ADR 0040).
+    pub masked_fields: MaskedFields,
+}
+
+/// `security.compliance.*`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Compliance {
+    /// `plugins.security.compliance.salt`: what field masking hashes with; its first 16 bytes count. OpenSearch's
+    /// default when unset, which anyone can read, so a hash of a guessable value can be guessed.
+    pub salt: Option<Secret>,
+}
+
+/// `security.masked_fields.*`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MaskedFields {
+    /// `plugins.security.masked_fields.algorithm.default`: the hash of a `masked_fields` entry that names none, by its
+    /// Java name (`SHA-256`), or `BLAKE2B_LEGACY_DEFAULT`; `BLAKE2b` when unset.
+    pub algorithm: Option<String>,
 }
 
 impl Default for Security {
@@ -40,6 +65,8 @@ impl Default for Security {
                 "security_rest_api_access".to_owned(),
             ],
             audit: Audit::default(),
+            compliance: Compliance::default(),
+            masked_fields: MaskedFields::default(),
         }
     }
 }
@@ -52,6 +79,20 @@ impl Security {
             min_length: self.password_min_length,
             strength: self.password_strength,
         }
+    }
+
+    /// How roles' `masked_fields` hash: the salt and the default algorithm.
+    ///
+    /// # Errors
+    ///
+    /// Why the salt or the algorithm cannot be used.
+    pub fn masking(&self) -> Result<mask::Config, String> {
+        let salt = self
+            .compliance
+            .salt
+            .as_ref()
+            .map_or(mask::DEFAULT_SALT, |salt| salt.0.as_str());
+        mask::Config::new(salt, self.masked_fields.algorithm.as_deref())
     }
 }
 
@@ -76,6 +117,14 @@ pub fn check(
 ) -> Option<(&'static str, String)> {
     if !security.enabled {
         return None;
+    }
+    if let Err(reason) = security.masking() {
+        let key = if reason.contains("salt") {
+            "security.compliance.salt"
+        } else {
+            "security.masked_fields.algorithm"
+        };
+        return Some((key, reason));
     }
     if security.source == Source::Files && security.config_dir.is_none() {
         return Some((

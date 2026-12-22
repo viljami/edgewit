@@ -131,6 +131,9 @@ order of the later items.
 - **Audit log to another cluster or a webhook (vNEXT):** the `external_opensearch` and `webhook` destinations of
   OpenSearch's audit log, so the audit trail can live outside the cluster it watches, or reach Slack. See
   [Audit logs](../../guides/users-and-roles/#audit-logs).
+- **Field masking (vNEXT):** a role's `masked_fields` shows sensitive values hashed (with the same salted hash as
+  OpenSearch) or rewritten by regular expression, so a user can count and match records without reading the values.
+  See [Field masking](../../guides/users-and-roles/#field-masking).
 
 ## Next
 
@@ -155,8 +158,8 @@ order of the later items.
   Balancing by shard size, `total_shards_per_node`, `_cluster/stats` and `level=shards` in health also remain from the
   allocation milestones.
 - **The rest of OpenSearch's security plugin,** one release each: the rest of the compliance audit (security
-  changes, settings changes, webhook and remote sinks), field masking, API keys, document- and field-level security
-  in a cluster, and Dashboards tenants.
+  changes, settings changes, webhook and remote sinks) and field masking are done; API keys, document- and field-level
+  security in a cluster, and Dashboards tenants follow.
 - **The change feed, continued.** Cheap polls (an indexed `_seq_no`, so a read skips unchanged documents), long
   polling (a read that waits for the next change), reads from any node of a cluster, and document- and field-level
   security applied to the feed.

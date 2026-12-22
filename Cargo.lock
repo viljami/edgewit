@@ -959,12 +959,16 @@ name = "edgewit-security"
 version = "3.44.0"
 dependencies = [
  "bcrypt",
+ "md-5",
  "regex",
  "ring",
  "rstest",
  "serde",
  "serde-saphyr",
  "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "sha3",
  "subtle",
  "tempfile",
  "zxcvbn",

@@ -1,10 +1,10 @@
 //! What Edgewit refuses in a security configuration, whether from files or from the REST API: anything it would
-//! otherwise have to ignore. A role with field masking is refused rather than applied without it, since applying it
-//! without it would show data the role is meant to hide; so is a `dls` that is not a JSON object, or an `fls` that
-//! mixes fields to show and fields to hide.
+//! otherwise have to ignore. A `dls` that is not a JSON object is refused, as are an `fls` that mixes fields to show
+//! and fields to hide and a `masked_fields` entry the plugin would refuse.
 
 use crate::{
     files::LoadError,
+    mask,
     model::{InternalUser, Kind, Role, SecurityConfig},
     password,
 };
@@ -49,8 +49,8 @@ pub fn user(user: &InternalUser) -> Result<(), String> {
     Ok(())
 }
 
-/// A role's `dls` must be a JSON object, its `fls` all fields to show or all fields to hide (`~`), and it may not use
-/// field masking.
+/// A role's `dls` must be a JSON object, its `fls` all fields to show or all fields to hide (`~`), and each of its
+/// `masked_fields` entries one the plugin takes.
 ///
 /// # Errors
 ///
@@ -82,17 +82,12 @@ pub fn role(role: &Role) -> Result<(), String> {
                     .to_owned(),
             );
         }
-        if !grant.masked_fields.is_empty() {
-            return Err(unsupported("masked_fields (field masking)"));
+        for entry in &grant.masked_fields {
+            mask::Expression::parse(entry)
+                .map_err(|reason| format!("masked_fields (field masking) [{entry}]: {reason}"))?;
         }
     }
     Ok(())
-}
-
-fn unsupported(what: &str) -> String {
-    format!(
-        "{what} is not supported by Edgewit; remove it, or the role would show what it is meant to hide"
-    )
 }
 
 #[cfg(test)]

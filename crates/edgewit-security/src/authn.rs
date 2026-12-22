@@ -15,7 +15,8 @@ use std::{
 use ring::digest::{SHA256, digest};
 
 use crate::{
-    model::SecurityConfig, password, password::Policy, privileges::Privileges, statics, user::User,
+    mask, model::SecurityConfig, password, password::Policy, privileges::Privileges, statics,
+    user::User,
 };
 
 /// How long a checked credential is remembered.
@@ -49,6 +50,8 @@ pub struct Security {
     cache: Mutex<Cache>,
     salt: [u8; 32],
     policy: Policy,
+    /// The salt and default algorithm of field masking.
+    masking: mask::Config,
 }
 
 impl Security {
@@ -62,7 +65,16 @@ impl Security {
             cache: Mutex::new(HashMap::new()),
             salt,
             policy,
+            masking: mask::Config::default(),
         }
+    }
+
+    /// The same, masking fields with `masking` (`plugins.security.compliance.salt` and
+    /// `plugins.security.masked_fields.algorithm.default`).
+    #[must_use]
+    pub fn with_masking(mut self, masking: mask::Config) -> Self {
+        self.masking = masking;
+        self
     }
 
     /// The configuration in force.
@@ -125,7 +137,7 @@ impl Security {
             return None;
         }
         let user = User::internal(name, internal);
-        let subject = Arc::new(Self::subject(&config, user, host));
+        let subject = Arc::new(self.subject(&config, user, host));
         let mut cache = self.lock_cache();
         if cache.len() >= MAX_CACHED {
             cache.clear();
@@ -139,9 +151,9 @@ impl Security {
 
     /// The subject for `user` under `config`, as a request from `host`.
     #[must_use]
-    pub fn subject(config: &SecurityConfig, user: User, host: Option<IpAddr>) -> Subject {
+    pub fn subject(&self, config: &SecurityConfig, user: User, host: Option<IpAddr>) -> Subject {
         let roles = user.mapped_roles(config, host);
-        let privileges = Privileges::compile(config, roles, &user);
+        let privileges = Privileges::compile(config, roles, &user, &self.masking);
         Subject { user, privileges }
     }
 

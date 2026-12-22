@@ -75,7 +75,7 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 
 | Missing | Note |
 |---|---|
-| `masked_fields` | Refused at load and in the API |
+| Masked doc values | Field masking (vNEXT, ADR 0040) masks `_source`; aggregations, sorts, `collapse`, suggesters and scripts that would read a masked field's indexed values get a 403 |
 | Document- and field-level security in a cluster, `_reindex`, `_delete_by_query`, `_update_by_query` and point in time | Refused with a 403 for a restricted user; searches, gets, `_mget`, `_msearch`, counts and `_field_caps` apply them on a single node (ADR 0040) |
 | `plugins.security.dfm_empty_overrides_all`, `plugins.security.dls.write_blocked` | OpenSearch's defaults (`false`) only |
 | Dashboards tenants | `tenant_permissions` are kept, grant nothing; no `securitytenant` header |
@@ -95,7 +95,7 @@ and `geo_point` fields with `composite` and `date_range` (§4, ADR 0035). The ne
 
 1. Done in 3.0.1: a security audit of 3.0 and a test-strictness pass (ADR 0039).
 2. Done in 3.1.0: document- and field-level security on a single node (§6, ADR 0040). Audit logs followed in 3.41.0
-   (ADR 0076), which also orders the rest of §6: compliance audit, field masking, API keys, document- and field-level
+   (ADR 0076), which also orders the rest of §6: compliance audit, field masking (vNEXT), API keys, document- and field-level
    security in a cluster, then tenants.
 3. Done in 3.2.0: the tasks API and `wait_for_completion=false`, so long `_reindex` and by-query runs can be followed and cancelled (§3, ADR 0041).
 4. Done in 3.3.0 and 3.4.0: ingest pipelines without scripts (§2, ADR 0042), then the parsing processors (ADR 0043).
