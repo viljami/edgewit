@@ -18,7 +18,8 @@ use crate::{
         Target,
         collect::{Hit, best},
         compile::Context,
-        fetch_fields, highlight,
+        fetch_fields,
+        highlight::Marker,
         query::Query,
         request::{self, SearchRequest},
         sort::{SegmentKeys, SortField, SortKind, score_value},
@@ -301,9 +302,11 @@ impl Page<'_> {
         let mut parents: Vec<DocAddress> = hits.iter().map(|hit| hit.address).collect();
         parents.sort_unstable();
         let inner = of(ctx, meta, &self.nested.query, &parents)?;
+        let wanted = self.request.highlight.as_ref();
+        let marker = wanted.map(|wanted| Marker::new(wanted, &self.nested.query, &meta.mappings));
         hits.iter()
             .map(|hit| {
-                let mut shown = self.hit(hit, &fields)?;
+                let mut shown = self.hit(hit, &fields, marker.as_ref())?;
                 let place = parents.binary_search(&hit.address);
                 if let Some(inner) = place.ok().and_then(|place| inner.get(place))
                     && !inner.is_empty()
@@ -315,7 +318,12 @@ impl Page<'_> {
             .collect()
     }
 
-    fn hit(&self, hit: &Hit, fields: &[SortField]) -> Result<Map<String, Value>, IndexError> {
+    fn hit(
+        &self,
+        hit: &Hit,
+        fields: &[SortField],
+        marker: Option<&Marker<'_>>,
+    ) -> Result<Map<String, Value>, IndexError> {
         let (request, meta) = (self.request, self.meta);
         let object = hit.address.doc_id;
         let mut out = Map::new();
@@ -354,9 +362,7 @@ impl Page<'_> {
                 out.insert("fields".into(), shown.into());
             }
         }
-        if let Some(marked) = request.highlight.as_ref().and_then(|wanted| {
-            highlight::render(wanted, &self.nested.query, &alone, &meta.mappings)
-        }) {
+        if let Some(marked) = marker.and_then(|marker| marker.render(&alone)) {
             out.insert("highlight".into(), marked.into());
         }
         if !request.sort.is_empty() && !matches!(fields, [only] if only.kind == SortKind::Score) {

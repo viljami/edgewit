@@ -6,12 +6,12 @@
 use serde_json::Value;
 
 use super::{
-    compile::{Context, shard_error},
+    compile::{Context, compile, shard_error},
     full_text::{no_null, text},
     fuzzy, limits, multi_match,
     query::{Query, boost, object, unsupported},
 };
-use crate::{error::IndexError, json_tree::Node as JsonNode};
+use crate::{error::IndexError, json_tree::Node as JsonNode, mapping::Mappings};
 
 pub mod ast;
 mod expand;
@@ -153,7 +153,7 @@ const SIMPLE_MAX_DEPTH: usize = 1000;
 
 /// How the string of `query` is read.
 #[must_use]
-pub fn rules(query: &QueryString) -> Rules {
+fn rules(query: &QueryString) -> Rules {
     Rules {
         operator: query.default_operator,
         max_depth: if query.simple {
@@ -205,7 +205,11 @@ pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexErro
     for regex in ast::regexes(&clauses) {
         limits::check_regex(ctx, regex, "[query_string]")?;
     }
-    let expander = Expander { ctx, query };
+    let expander = Expander {
+        mappings: ctx.mappings,
+        query,
+        runs: &|query| compile(query, ctx).is_ok(),
+    };
     let mut top = expander
         .group(&clauses, None, query.boost)
         .map_err(failed)?;
@@ -213,6 +217,19 @@ pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexErro
         bool_query.minimum_should_match = Some(minimum.clone());
     }
     Ok(top)
+}
+
+/// The query `query` stands for on an index with `mappings`, for what it looks for: a lenient query keeps the fields
+/// that cannot hold its text. `None` when the string does not parse.
+#[must_use]
+pub fn outline(mappings: &Mappings, query: &QueryString) -> Option<Query> {
+    let clauses = syntax::parse_with(&query.query, rules(query)).ok()?;
+    let expander = Expander {
+        mappings,
+        query,
+        runs: &|_| true,
+    };
+    expander.group(&clauses, None, 1.0).ok()
 }
 
 #[cfg(test)]

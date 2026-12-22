@@ -227,7 +227,7 @@ pub(super) fn single_field<'a>(query: &str, body: &'a Node) -> Result<&'a Field,
 
 fn term(body: &Node) -> Result<Query, IndexError> {
     let field = single_field("term", body)?;
-    let mut boost_value = 1.0;
+    let (mut boost_value, mut case_insensitive) = (1.0, false);
     let value = match field.value.fields() {
         Some(params) => {
             let mut value = None;
@@ -235,7 +235,10 @@ fn term(body: &Node) -> Result<Query, IndexError> {
                 match param.name.as_str() {
                     "value" => value = Some(param.value.to_value()),
                     "boost" => boost_value = boost("term", &param.value)?,
-                    "_name" | "case_insensitive" => {}
+                    "case_insensitive" => {
+                        case_insensitive = super::full_text::text(&param.value) == "true";
+                    }
+                    "_name" => {}
                     _ => return Err(unsupported("term", param)),
                 }
             }
@@ -245,6 +248,15 @@ fn term(body: &Node) -> Result<Query, IndexError> {
     };
     if value.is_null() {
         return Err(IndexError::illegal_argument("value cannot be null"));
+    }
+    if case_insensitive {
+        return Ok(Query::TermPattern(super::term_pattern::TermPattern {
+            kind: super::term_pattern::Kind::Term,
+            field: field.name.clone(),
+            value: super::compile::text(&value),
+            case_insensitive,
+            boost: boost_value,
+        }));
     }
     Ok(Query::Term {
         field: field.name.clone(),

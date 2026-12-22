@@ -17,6 +17,7 @@ use super::{
     Plan, SearchResult, Target,
     collect::{Hit, best},
     collect_target,
+    highlight::Markers,
     nested::inner_hits,
     now, render_hit,
     request::SearchRequest,
@@ -141,6 +142,7 @@ fn placed(
     } else {
         Vec::new()
     };
+    let mut markers = Markers::of(request);
     let mut partials = Vec::with_capacity(targets.len());
     for (target, (meta, shard)) in targets.iter().enumerate() {
         if target > 0 && stop::now() {
@@ -167,7 +169,7 @@ fn placed(
         best(&fields, &mut hits, keep);
         let mut shown = hits
             .iter()
-            .map(|hit| render_hit(targets, request, &fields, hit, field_sorted))
+            .map(|hit| render_hit(targets, request, &fields, hit, field_sorted, &mut markers))
             .collect::<Result<Vec<_>, IndexError>>()?;
         inner_hits::add(targets, &request.query, &hits, now, &mut shown)?;
         let hits = hits

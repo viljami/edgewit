@@ -324,7 +324,7 @@ fn phrase(mappings: &Mappings, query: &MatchPhrase) -> String {
 fn pattern(query: &TermPattern) -> String {
     let shown = match query.kind {
         Kind::Prefix => format!("{}:{}*", query.field, query.value),
-        Kind::Wildcard => format!("{}:{}", query.field, query.value),
+        Kind::Term | Kind::Wildcard => format!("{}:{}", query.field, query.value),
         Kind::Regexp(_) => format!("{}:/{}/", query.field, query.value),
     };
     boosted(shown, query.boost)
