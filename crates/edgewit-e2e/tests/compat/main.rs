@@ -55,6 +55,7 @@ mod grafana;
 mod health;
 mod health_of;
 mod hidden;
+mod highlight_keyword;
 mod index_names;
 mod index_settings_common;
 mod indexing_pressure;

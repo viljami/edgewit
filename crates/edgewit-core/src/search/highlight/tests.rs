@@ -12,7 +12,13 @@ fn highlight(text: &str) -> Result<Highlight, IndexError> {
 fn marked(highlight_body: &str, query_body: &str, source: &Value) -> Option<Value> {
     let highlight = self::highlight(highlight_body).unwrap();
     let query = query::parse(&json_tree::parse(query_body).unwrap()).unwrap();
-    render(&highlight, &query, source, &Mappings::default()).map(Value::Object)
+    let text = json!({"type": "text"});
+    let mappings = Mappings::parse(&json!({"properties": {
+        "message": text, "level": text, "m": text, "other": text, "tags": text, "n": {"type": "long"},
+        "http": {"properties": {"msg": text}}, "host": {"type": "keyword"},
+    }}))
+    .unwrap();
+    render(&highlight, &query, source, &mappings).map(Value::Object)
 }
 
 #[test]
