@@ -169,9 +169,10 @@ order of the later items.
   3. **Answers that differ from OpenSearch's:** `query_string` over every field no longer fails on a word a number
      cannot hold, and patterns score their best field (3.46.0); OpenSearch's limits on the clauses and terms of one
      query apply (3.47.0). Next: `ignore_above` and `index: false`.
-  4. **OpenSearch clients work in the first hour:** indices created by the first write (`action.auto_create_index`),
-     `if_seq_no` and `if_primary_term`, `retry_on_conflict`, and the index settings that clients and log shippers
-     send, such as `index.codec`.
+  4. **OpenSearch clients work in the first hour:** the index settings that clients and log shippers send, such as
+     `index.codec` and `index.translog.durability`, are accepted (done, vNEXT). Next: `if_seq_no` and
+     `if_primary_term`, `retry_on_conflict`, indices created by the first write (`action.auto_create_index`), and
+     `index.hidden`.
   5. **Safe upgrades and a way in:** a test in CI that upgrades a loaded cluster node by node from the previous
      release, then `_reindex` from a remote OpenSearch.
   6. **Data streams:** create, write, search and rollover together.
