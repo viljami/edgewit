@@ -277,7 +277,9 @@ them with a hyper-util client; `plugins::layer` sits inside `security::protect` 
 `indexing_pressure.memory.limit`, ADR 0120) → `security::protect` (when `security.enabled`, the default) → `plugins::layer` (when
 `plugins.sidecars` is set: `/_plugins/<name>` of a listed sidecar is forwarded to it, ADR 0051) → `app()` router →
 handler (a search first waits for its place in `search::pool`, ADR 0125) → `render` (JSON, `?pretty`) or `OpenSearchError`. Unmatched paths and methods go to the router fallbacks in
-`error`, which also return `OpenSearchError`. Nothing returns a plain-text or empty error body, except the 401 and the 413, which match OpenSearch's.
+`error`, which also return `OpenSearchError`. Nothing returns a plain-text or empty error body, except the 401 and the 413, which match OpenSearch's. A request
+from another node goes through `app_in_cluster`, whose `pressure::primary_layer` counts and refuses forwarded writes
+(ADR 0126).
 
 ## Startup path
 
