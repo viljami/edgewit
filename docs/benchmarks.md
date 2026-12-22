@@ -117,6 +117,19 @@ two keyword fields of 1,000 values each, about 630,000 pairs of values. Best of 
 | the same with a `sum` | 9.4 s | 1.1 s |
 | `multi_terms` | 7.8 s | 1.0 s |
 
+### Fields with more than 65,536 values
+
+A `terms` aggregation on such a `keyword` field looked up the text of every document's value until vNEXT; now it looks
+up each value once per segment ([ADR 0123](adr/0123-faster-nested-buckets.md)). One million documents, a field `a`
+with 100,000 values and a field `b` with 99,991, one search each:
+
+| Search | Before | After |
+|---|---:|---:|
+| `terms` on `a` | 8.2 s | 1.3 s |
+| the same ordered by a `sum` | 10.2 s | 1.5 s |
+| `terms` on `b` in `terms` on `a` | 14.7 s | 6.4 s |
+| `terms` on a field with a different value in every document | 11.6 s | 8.8 s |
+
 ## One index against monthly indices
 
 `edgewit-bench layout` loads the same synthetic sensor readings (10 sensors, one reading a minute; `--sensors`,
