@@ -1,4 +1,4 @@
-# 0126. The memory limit for writes between nodes
+# 0131. The memory limit for writes between nodes
 
 Status: accepted. Extends ADR 0120. Spec §4 (node and cluster APIs), §5 (`_bulk`), §6 (configuration).
 
