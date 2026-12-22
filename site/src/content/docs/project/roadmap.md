@@ -173,8 +173,8 @@ order of the later items.
      `index.codec` and `index.translog.durability`, are accepted (done, 3.49.0). So are
      conditional writes, `if_seq_no` and `if_primary_term`, and `retry_on_conflict` (done, 3.50.0). Next: indices
      created by the first write (`action.auto_create_index`), and `index.hidden`.
-  5. **Safe upgrades and a way in:** a test in CI that upgrades a loaded cluster node by node from the previous
-     release, then `_reindex` from a remote OpenSearch.
+  5. **Safe upgrades and a way in:** a test in CI [upgrades a loaded cluster](../../guides/upgrading-a-cluster/) node
+     by node from the previous release (done, vNEXT). Next: `_reindex` from a remote OpenSearch.
   6. **Data streams:** create, write, search and rollover together.
   7. **Forward to a central OpenSearch:** an index's changes sent on to a real OpenSearch through `_bulk`, built on
      the change feed.

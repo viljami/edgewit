@@ -64,6 +64,7 @@ export default defineConfig({
 						{ label: 'Following an index', slug: 'guides/change-feed' },
 						{ label: 'Plugins', slug: 'guides/plugins' },
 						{ label: 'Running a cluster', slug: 'guides/clustering' },
+						{ label: 'Upgrading a cluster', slug: 'guides/upgrading-a-cluster' },
 						{ label: 'Using OpenSearch clients and tools', slug: 'guides/clients' },
 						{ label: 'Examples', link: '/blog/tags/example/' },
 					],
