@@ -14,6 +14,9 @@ impl Shard {
     pub fn force_merge(&self, max_segments: usize) -> io::Result<usize> {
         self.refresh()?;
         let mut inner = self.lock();
+        if inner.discarded {
+            return Ok(0);
+        }
         let next_seq_no = inner.next_seq_no;
         inner.store.force_merge(max_segments, next_seq_no)
     }
@@ -28,6 +31,9 @@ impl Shard {
     /// Any tantivy or I/O failure.
     pub fn expire(&self, field: &str, cutoff_ms: i64) -> io::Result<u64> {
         let mut inner = self.lock();
+        if inner.discarded {
+            return Ok(0);
+        }
         inner.commit()?;
         let expired = inner.store.expire(field, cutoff_ms)?;
         if expired > 0 {

@@ -31,7 +31,11 @@ impl Shard {
             return Ok(());
         }
         inner.follows = follows;
-        if follows { Ok(()) } else { inner.settle() }
+        if follows || inner.discarded {
+            Ok(())
+        } else {
+            inner.settle()
+        }
     }
 
     /// Whether this copy takes its primary's segments.
@@ -79,7 +83,7 @@ impl Shard {
         name: &str,
         mut next: impl FnMut() -> io::Result<Option<Vec<u8>>>,
     ) -> io::Result<()> {
-        let mut file = self.lock().store.create_segment_file(name)?;
+        let mut file = self.lock_kept()?.store.create_segment_file(name)?;
         while let Some(part) = next()? {
             file.write_all(&part)?;
         }
@@ -94,7 +98,7 @@ impl Shard {
     ///
     /// The commit cannot be installed, or the WAL cannot be rewritten.
     pub fn install(&self, point: &CommitPoint, term: u64) -> io::Result<()> {
-        let mut inner = self.lock();
+        let mut inner = self.lock_kept()?;
         if !inner.follows_to(point, term) {
             return Ok(());
         }
