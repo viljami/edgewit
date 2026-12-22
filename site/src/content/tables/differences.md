@@ -21,7 +21,9 @@
 
 | Transport | OpenSearch's binary protocol on 9300 | HTTP on 9300, mutual TLS with `transport.tls.*`; nodes talk only to Edgewit nodes |
 
-| Reindex destination | created with dynamic mappings | created with its template and the first source index's mappings |
+| Reindex destination | created with dynamic mappings | created with its template and the first source index's mappings; from a remote, as in OpenSearch |
+
+| Reindex from a remote | reads from Elasticsearch 0.90 on; an allowed name may lead to any address | reads from Elasticsearch 7 on; an allowed name that leads to the node's own machine or link is refused unless the address is allowed too; `source.sort`, `source.slice` and `dest.version_type` are refused, and errors within `source.remote` leave out `[line:column]` |
 
 | Snapshots | incremental copies of Lucene segment files; restored documents keep their versions | incremental copies of the documents in chunks shared between snapshots, restored through indexing, so `_version` starts again at 1; OpenSearch's snapshots cannot be restored into Edgewit, nor Edgewit's into OpenSearch; ISM policies and rollup jobs are not part of the global state; repository credentials come from environment variables, not from client settings or a keystore; in a cluster an `fs` repository must be a directory every node sees at the same path |
 

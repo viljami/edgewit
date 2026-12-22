@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "5.2.1"
+    "version": "6.0.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2847,7 +2847,7 @@
     },
     "/_reindex": {
       "post": {
-        "description": "# Errors\n\n400 for a bad parameter or body (a script or a remote source included), 404 for a missing source index, 409 when\na document conflicted and `conflicts` is not `proceed`, 503 during recovery.",
+        "description": "# Errors\n\n400 for a bad parameter or body (a script included) or a remote that `reindex.remote.allowlist` does not name, 404\nfor a missing source index, 409 when a document conflicted and `conflicts` is not `proceed`, 503 during recovery;\nwhat a remote answers instead of its documents, with its status.",
         "operationId": "post",
         "responses": {
           "200": {
