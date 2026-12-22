@@ -99,7 +99,9 @@ answer says how many copies applied it. To make sure enough copies are up before
 `wait_for_active_shards` (`all` or a number): the write waits up to its `timeout` (one minute by default) and then
 answers `503 unavailable_shards_exception`. When a data node is lost, a replica that holds
 every write takes over as primary, so the cluster stays `green` (or `yellow` while copies are rebuilt) and no
-acknowledged write is lost. The lost node's copies are rebuilt on the remaining nodes when there is room, and when the
+acknowledged write is lost. The new primary then brings the other replicas in line with itself before they count as
+in sync again (vNEXT), so a write the old primary was still sending when it died cannot stay on one copy alone. The
+lost node's copies are rebuilt on the remaining nodes when there is room, and when the
 node comes back it is caught up.
 
 Without replicas, a shard exists only on its node: while that node is gone the cluster is `red`, searches report the
@@ -135,7 +137,7 @@ curl -X PUT localhost:9200/logs -H 'content-type: application/json' -d '
 
 Every write still reaches each replica's write-ahead log before it is acknowledged, so a replica that takes over loses
 nothing: it indexes the writes it held and goes on as the primary. After each refresh of the primary, its replicas copy
-the new segments (only those they lack) and search them; `?refresh=true` waits for that copy. On small boards this
+the new segments (only those they lack) and search them; `?refresh=true` and `_refresh` wait for that copy. On small boards this
 spares each replica the CPU of indexing, at the cost of sending new and merged segments over the network. The setting
 is fixed at creation, as in OpenSearch.
 
