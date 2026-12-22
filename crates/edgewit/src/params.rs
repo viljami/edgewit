@@ -84,3 +84,24 @@ pub fn check(
 pub fn duration(value: &str) -> Option<std::time::Duration> {
     units::time_value("", value).ok().flatten()
 }
+
+/// `uri` without its parameters `names`, each written as its plain name.
+#[must_use]
+pub fn without(uri: &Uri, names: &[&str]) -> Option<Uri> {
+    let kept: Vec<&str> = uri
+        .query()?
+        .split('&')
+        .filter(|pair| {
+            pair.split('=')
+                .next()
+                .is_none_or(|name| !names.contains(&name))
+        })
+        .collect();
+    let path = uri.path();
+    let rebuilt = if kept.is_empty() {
+        path.to_owned()
+    } else {
+        format!("{path}?{}", kept.join("&"))
+    };
+    rebuilt.parse().ok()
+}

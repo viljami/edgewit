@@ -101,7 +101,7 @@ impl Peers for Gateway {
             String::from_utf8_lossy(&body).into_owned(),
         );
         *request.method_mut() = Method::PUT;
-        block_on(answer(super::route::metadata(&self.context, request))).map(|_| ())
+        block_on(answer(super::route::metadata_now(&self.context, request))).map(|_| ())
     }
 
     fn put_mapping(&self, name: &str, body: Vec<u8>) -> Result<(), String> {
@@ -110,7 +110,7 @@ impl Peers for Gateway {
             String::from_utf8_lossy(&body).into_owned(),
         );
         *request.method_mut() = Method::PUT;
-        block_on(answer(super::route::metadata(&self.context, request))).map(|_| ())
+        block_on(answer(super::route::metadata_now(&self.context, request))).map(|_| ())
     }
 
     fn put_files(&self, files: &[(String, String)]) -> Result<(), String> {
