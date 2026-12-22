@@ -175,6 +175,14 @@ ignored. See [OpenSearch compatibility](../../reference/compatibility/).
   ```
 
   `GET /_nodes/stats/breaker` shows the limit, what the running searches keep, and how many searches were refused.
+- **Long regular expressions are refused:** a `regexp` query or a `/regular expression/` in a query string may have
+  1000 characters, as in OpenSearch (vNEXT). Raise the limit of the indices that need more with
+  `index.max_regex_length`; `GET /{index}/_settings?include_defaults=true` shows it.
+
+  ```sh
+  curl -X PUT localhost:9200/logs/_settings -H 'content-type: application/json' \
+    -d '{"index.max_regex_length": 2000}'
+  ```
 - **`writer_memory_mb`:** lower it toward 15 on very small devices to cap the indexing buffer per index; raise it
   when bulk loading speed matters more than memory.
 - **Disk:** the write-ahead log is fsync'd on every acknowledged write. Prefer an SSD or a good SD card; group many
