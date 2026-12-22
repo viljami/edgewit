@@ -30,6 +30,11 @@ pub trait Replicator: Send + Sync + std::fmt::Debug {
     /// Refreshes the replicas of shard `shard` of index `uuid`, after a forced refresh of its primary on this node,
     /// so a search on any copy sees the write. A replica that misses it refreshes on its own schedule.
     fn refresh(&self, uuid: &str, shard: u32);
+
+    /// Tells the replicas of shard `shard` of index `uuid`, an index with segment replication, that its primary on
+    /// this node committed, so they copy the new segments (ADR 0100). Returns at once; a replica that misses it
+    /// copies them at the next commit.
+    fn published(&self, uuid: &str, shard: u32);
 }
 
 /// Where a shard's writes are replicated.
@@ -37,6 +42,8 @@ pub trait Replicator: Send + Sync + std::fmt::Debug {
 pub struct Replication {
     pub uuid: String,
     pub to: Arc<dyn Replicator>,
+    /// Whether the replicas copy the primary's segments instead of indexing (ADR 0100).
+    pub segments: bool,
 }
 
 impl Shard {
@@ -63,11 +70,21 @@ impl Shard {
     ///
     /// This copy's refresh fails.
     pub fn refresh_copies(&self) -> io::Result<()> {
-        self.refresh()?;
+        self.counters.refresh();
+        self.lock().commit()?;
         if let Some(replication) = &self.replication {
             replication.to.refresh(&replication.uuid, self.number);
         }
         Ok(())
+    }
+
+    /// Tells the replicas copying this primary's segments, when `before` is no longer its last commit (ADR 0100).
+    pub(super) fn publish_since(&self, before: u64) {
+        if let Some(replication) = self.replication.as_ref().filter(|r| r.segments)
+            && self.lock().store.committed() != before
+        {
+            replication.to.published(&replication.uuid, self.number);
+        }
     }
 
     /// Runs `f` while no write reaches this shard: writes and their replication wait, so a copy taken inside sees
@@ -109,7 +126,11 @@ impl Shard {
         }
         for record in &new {
             inner.next_seq_no = inner.next_seq_no.max(record.seq_no + 1);
-            inner.apply(record)?;
+            if inner.follows {
+                inner.hold(record);
+            } else {
+                inner.apply(record)?;
+            }
         }
         Ok(inner.next_seq_no)
     }
@@ -200,6 +221,7 @@ impl Shard {
     /// The WAL or tantivy fails.
     pub fn catch_up(&self, records: &[Record], next_seq_no: Option<u64>) -> io::Result<()> {
         let mut inner = self.lock();
+        inner.settle()?;
         if !records.is_empty() {
             inner.wal.append(records)?;
         }

@@ -28,6 +28,7 @@ pub mod route;
 pub mod running;
 pub mod scroll;
 pub mod search;
+pub mod segments;
 pub mod shards;
 pub mod shared;
 pub mod stats;

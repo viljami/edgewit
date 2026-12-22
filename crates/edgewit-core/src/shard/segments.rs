@@ -1,0 +1,152 @@
+//! A replica of an index with segment replication (ADR 0100). It keeps the primary's writes in its WAL, so it can
+//! take over without losing any, but does not index them: at each refresh of the primary it copies the primary's new
+//! segment files and makes the primary's commit its own. Taking over, it indexes the writes the last copied commit
+//! did not hold.
+
+use std::{
+    io::{self, Write as _},
+    time::Instant,
+};
+
+use tantivy::directory::TerminatingWrite as _;
+
+use crate::{
+    store::{CommitPoint, StoredDoc},
+    wal::{Op, Record},
+};
+
+use super::{Inner, Shard};
+
+impl Shard {
+    /// Makes this copy take its primary's segments (`true`, a replica of an index with segment replication) or index
+    /// every write itself (`false`, a primary or a replica with document replication). A copy that stops following
+    /// indexes the writes it held first, so a new primary searches every acknowledged write at its next refresh.
+    ///
+    /// # Errors
+    ///
+    /// Indexing the held writes fails.
+    pub fn follow(&self, follows: bool) -> io::Result<()> {
+        let mut inner = self.lock();
+        if inner.follows == follows {
+            return Ok(());
+        }
+        inner.follows = follows;
+        if follows { Ok(()) } else { inner.settle() }
+    }
+
+    /// Whether this copy takes its primary's segments.
+    #[must_use]
+    pub fn follows(&self) -> bool {
+        self.lock().follows
+    }
+
+    /// This shard's last commit as its files, for a replica to copy.
+    ///
+    /// # Errors
+    ///
+    /// The commit's files cannot be read.
+    pub fn commit_point(&self) -> io::Result<CommitPoint> {
+        self.lock().store.commit_point()
+    }
+
+    /// `len` bytes from `offset` of segment file `name` of this shard's last commit.
+    ///
+    /// # Errors
+    ///
+    /// The last commit has no such file, or it cannot be read.
+    pub fn read_segment_file(&self, name: &str, offset: u64, len: u64) -> io::Result<Vec<u8>> {
+        self.lock().store.read_segment_file(name, offset, len)
+    }
+
+    /// The files of `point` this copy lacks, or `None` when it already holds as much as `point`.
+    #[must_use]
+    pub fn missing_files(&self, point: &CommitPoint) -> Option<Vec<String>> {
+        let inner = self.lock();
+        (inner.follows && point.seq_no > inner.store.committed())
+            .then(|| inner.store.missing_files(point))
+    }
+
+    /// Writes segment file `name`, copied from the primary, into this copy's index: `next` gives its bytes, a part at
+    /// a time, then `None`.
+    ///
+    /// # Errors
+    ///
+    /// `name` is not a segment file name, `next` fails, or the file cannot be written.
+    pub fn copy_segment_file(
+        &self,
+        name: &str,
+        mut next: impl FnMut() -> io::Result<Option<Vec<u8>>>,
+    ) -> io::Result<()> {
+        let mut file = self.lock().store.create_segment_file(name)?;
+        while let Some(part) = next()? {
+            file.write_all(&part)?;
+        }
+        file.terminate()
+    }
+
+    /// Makes the primary's commit `point`, whose files are all here, this copy's: searches see it, and the WAL keeps
+    /// only the writes it does not hold. Does nothing when this copy no longer follows or already holds as much.
+    ///
+    /// # Errors
+    ///
+    /// The commit cannot be installed, or the WAL cannot be rewritten.
+    pub fn install(&self, point: &CommitPoint) -> io::Result<()> {
+        let mut inner = self.lock();
+        if !inner.follows || point.seq_no <= inner.store.committed() {
+            return Ok(());
+        }
+        inner.store.install(point)?;
+        inner.pending.retain(|record| record.seq_no >= point.seq_no);
+        inner.next_seq_no = inner.next_seq_no.max(point.seq_no);
+        inner.history.save()?;
+        inner.wal.truncate()?;
+        let pending = inner.pending.clone();
+        if !pending.is_empty() {
+            inner.wal.append(&pending)?;
+        }
+        inner.live.clear();
+        for record in &pending {
+            inner.remember(record);
+        }
+        inner.last_refresh = Instant::now();
+        Ok(())
+    }
+}
+
+impl Inner {
+    /// Keeps a write a following replica got from its primary: in the live map for real-time reads, not in the index.
+    pub(super) fn hold(&mut self, record: &Record) {
+        self.remember(record);
+        if record.op == Op::Delete {
+            self.history.record(record);
+            self.tombstones
+                .insert(record.id.clone(), (record.version, Instant::now()));
+        }
+        self.pending.push(record.clone());
+    }
+
+    /// Puts `record` in the live map.
+    fn remember(&mut self, record: &Record) {
+        let doc = match (&record.op, &record.source) {
+            (Op::Index, Some(source)) => Some(StoredDoc {
+                source: source.clone(),
+                version: record.version,
+                seq_no: record.seq_no,
+                routing: record.routing.clone(),
+            }),
+            _ => None,
+        };
+        self.live.insert(record.id.clone(), doc);
+    }
+
+    /// Indexes the writes held while following.
+    pub(super) fn settle(&mut self) -> io::Result<()> {
+        for record in std::mem::take(&mut self.pending) {
+            self.apply(&record)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;

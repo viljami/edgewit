@@ -85,6 +85,9 @@ pub struct IndexSettings {
     /// [`FOLLOWER_OF`]: the leader index of a follower index, which only replication writes to (ADR 0087).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follower_of: Option<String>,
+    /// [`REPLICATION_TYPE`] `SEGMENT`: replicas copy the primary's segments instead of indexing (ADR 0100).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub segment_replication: bool,
 }
 
 /// OpenSearch's default: one replica, no `refresh_interval` shown.
@@ -105,6 +108,7 @@ impl Default for IndexSettings {
             read_only_allow_delete: false,
             routing_allocation: std::collections::BTreeMap::new(),
             follower_of: None,
+            segment_replication: false,
         }
     }
 }
@@ -203,7 +207,7 @@ impl IndexSettings {
             .0
             .iter()
             .map(|(key, _)| key.as_str())
-            .filter(|key| [SHARDS, TIMESTAMP_FIELD].contains(key))
+            .filter(|key| [SHARDS, TIMESTAMP_FIELD, REPLICATION_TYPE].contains(key))
             .collect();
         if !fixed.is_empty() {
             return Err(IndexError::illegal_argument(format!(
@@ -245,6 +249,7 @@ impl IndexSettings {
                 })?;
             }
             (REFRESH_INTERVAL, value) => self.refresh_interval = value.map(str::to_owned),
+            (REPLICATION_TYPE, value) => self.segment_replication = replicas::segment(value)?,
             (RETENTION, value) => self.retention_days = value.map(retention_days).transpose()?,
             (TIMESTAMP_FIELD, value) => self.timestamp_field = value.map(str::to_owned),
             (ROLLOVER_ALIAS, value) => self.rollover_alias = value.map(str::to_owned),
@@ -295,30 +300,6 @@ impl IndexSettings {
             self.number_of_replicas = min;
         }
     }
-}
-
-/// The bounds of an `auto_expand_replicas` value: `None` for `false`, the upper bound `None` for `all`.
-///
-/// # Errors
-///
-/// OpenSearch's `illegal_argument_exception` for anything else.
-fn auto_expand_bounds(value: &str) -> Result<Option<(u32, Option<u32>)>, IndexError> {
-    if value == "false" {
-        return Ok(None);
-    }
-    let refused = || {
-        IndexError::illegal_argument(format!(
-            "failed to parse [index.auto_expand_replicas] from value: [{value}] at index -1"
-        ))
-    };
-    let (min, max) = value.split_once('-').ok_or_else(refused)?;
-    let min = min.parse().map_err(|_| refused())?;
-    let max = if max == "all" {
-        None
-    } else {
-        Some(max.parse().map_err(|_| refused())?)
-    };
-    Ok(Some((min, max)))
 }
 
 /// A `PUT /{index}/_settings` body: `index.`-prefixed keys and their values, `None` to reset one to its default.
@@ -488,6 +469,10 @@ fn at_least(key: &str, value: &str, min: i64) -> Result<i64, IndexError> {
 }
 
 mod follower;
+mod replicas;
+
+pub use replicas::REPLICATION_TYPE;
+use replicas::auto_expand_bounds;
 
 #[cfg(test)]
 mod tests;

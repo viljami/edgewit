@@ -8,12 +8,14 @@ use crate::{catalog::IndexMeta, error::IndexError};
 
 impl Engine {
     /// Makes `shards` (index uuid and shard number) the only ones this node opens and searches, or every shard again
-    /// with `None`.
+    /// with `None`. A replica of an index with segment replication that is now the primary indexes the writes it held
+    /// (ADR 0100).
     pub fn set_local_shards(&self, shards: Option<HashSet<(String, u32)>>) {
         *self
             .local
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = shards;
+        self.follow_primaries();
     }
 
     /// Whether shard `number` of index `uuid` is this node's.

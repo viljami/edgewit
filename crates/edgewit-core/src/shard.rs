@@ -11,6 +11,7 @@ mod history;
 pub mod maintenance;
 mod outcome;
 pub mod replica;
+mod segments;
 pub mod watch;
 
 pub use batch::{Change, Decide, Write};
@@ -75,6 +76,10 @@ struct Inner {
     last_refresh: Instant,
     /// The deletes kept to catch up a replica, and the term of the documents (ADR 0052).
     history: history::History,
+    /// A replica of an index with segment replication: it takes its primary's segments instead of indexing (ADR 0100).
+    follows: bool,
+    /// The records a following replica has in its WAL but not in its index, oldest first.
+    pending: Vec<Record>,
 }
 
 impl Shard {
@@ -96,6 +101,8 @@ impl Shard {
             next_seq_no: committed,
             last_refresh: Instant::now(),
             history: history::History::load(dir, committed)?,
+            follows: false,
+            pending: Vec::new(),
         };
         // Deletes the last commit covered are kept too: a crash may have come before the history was saved.
         for record in &records {
@@ -256,6 +263,13 @@ impl Shard {
         seen: &mut Vec<watch::Seen>,
     ) -> (Vec<Result<Written, IndexError>>, Vec<Record>) {
         let mut inner = self.lock();
+        if let Err(err) = inner.settle() {
+            let failed = IndexError::from(err);
+            return (
+                ops.iter().map(|_| Err(failed.clone())).collect(),
+                Vec::new(),
+            );
+        }
         let mut batch = Batch {
             seen: self.watch.as_ref().and_then(watch::Watch::collector),
             ..Batch::default()
@@ -301,7 +315,14 @@ impl Shard {
     /// Any tantivy or I/O failure.
     pub fn refresh(&self) -> io::Result<()> {
         self.counters.refresh();
-        self.lock().commit()
+        let before = {
+            let mut inner = self.lock();
+            let before = inner.store.committed();
+            inner.commit()?;
+            before
+        };
+        self.publish_since(before);
+        Ok(())
     }
 
     /// Refreshes when there are changes and `interval` has passed since the last refresh (`None`: never), or when
@@ -313,10 +334,13 @@ impl Shard {
     pub fn refresh_if_due(&self, interval: Option<Duration>) -> io::Result<()> {
         let mut inner = self.lock();
         let due = interval.is_some_and(|interval| inner.last_refresh.elapsed() >= interval);
-        let changed = !inner.live.is_empty();
+        let changed = !inner.live.is_empty() && !inner.follows;
         if changed && (due || inner.wal.total_bytes() >= MAX_WAL_BYTES) {
             self.counters.refresh();
+            let before = inner.store.committed();
             inner.commit()?;
+            drop(inner);
+            self.publish_since(before);
         }
         Ok(())
     }
@@ -422,11 +446,13 @@ impl Inner {
     }
 
     /// Commits tantivy with the next `seq_no` as payload, forgets the live map and deletes the WAL it covered (D5).
-    /// Without writes since the last commit (an empty live map) there is nothing to do.
+    /// Without writes since the last commit (an empty live map) there is nothing to do, nor on a replica that takes
+    /// its primary's segments.
     fn commit(&mut self) -> io::Result<()> {
-        if self.live.is_empty() {
+        if self.live.is_empty() || self.follows {
             return Ok(());
         }
+        self.settle()?;
         self.store.commit(self.next_seq_no)?;
         self.history.save()?;
         self.live.clear();
