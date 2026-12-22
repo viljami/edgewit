@@ -10,7 +10,7 @@ use axum::{
     Router,
     body::{Body, to_bytes},
     extract::{Query, Request},
-    http::{HeaderValue, Uri, header},
+    http::{HeaderValue, header},
     middleware::{self, Next},
     response::Response,
 };
@@ -33,7 +33,7 @@ async fn filter(mut request: Request, next: Next) -> Response {
         .ok()
         .flatten()
         .unwrap_or(false);
-    if let Some(uri) = without_filter_path(request.uri()) {
+    if let Some(uri) = params::without(request.uri(), &["filter_path"]) {
         *request.uri_mut() = uri;
     }
     let response = next.run(request).await;
@@ -63,22 +63,6 @@ async fn filter(mut request: Request, next: Next) -> Response {
         parts.headers.insert(header::CONTENT_LENGTH, length);
     }
     Response::from_parts(parts, Body::from(text))
-}
-
-/// `uri` without its `filter_path` parameters.
-fn without_filter_path(uri: &Uri) -> Option<Uri> {
-    let query = uri.query()?;
-    let kept: Vec<&str> = query
-        .split('&')
-        .filter(|pair| pair.split('=').next() != Some("filter_path"))
-        .collect();
-    let path = uri.path();
-    let rebuilt = if kept.is_empty() {
-        path.to_owned()
-    } else {
-        format!("{path}?{}", kept.join("&"))
-    };
-    rebuilt.parse().ok()
 }
 
 /// `value` filtered by the comma-separated `paths`: the inclusions first, then the exclusions.

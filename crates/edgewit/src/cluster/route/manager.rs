@@ -1,0 +1,136 @@
+//! Requests the elected cluster manager carries out (ADR 0111). While none is elected, or the one this node knows is
+//! gone or no longer the manager, a request waits here, before it holds a lock or changed anything, and is sent again
+//! once there is a manager.
+
+use std::{sync::Arc, time::Duration};
+
+use axum::{
+    body::{Body, to_bytes},
+    extract::Request,
+    http::{HeaderValue, StatusCode},
+    response::{IntoResponse, Response},
+};
+use tokio::time::Instant;
+
+use super::{Context, FORWARD_TIMEOUT, Kind, STATE_VERSION, classify, run_here, send, unavailable};
+use crate::{error::OpenSearchError, manager_timeout::ManagerTimeout};
+
+/// How often a waiting request looks for a cluster manager.
+const LOOK: Duration = Duration::from_millis(50);
+
+/// What a node answers a metadata change that was forwarded to it as the manager when it is not.
+const NOT_THE_MANAGER: &str = "this node is no longer the cluster manager";
+
+/// Carries out `request`, a metadata change or a read of the manager's memory: here when this node is the manager,
+/// else on the manager. The answer waits until this node holds the state a change made, so the client's next request
+/// here sees it.
+pub(in crate::cluster) async fn metadata(context: &Arc<Context>, request: Request) -> Response {
+    let ManagerTimeout(wait) = request.extensions().get().copied().unwrap_or_default();
+    let started = Instant::now();
+    let (parts, body) = request.into_parts();
+    let Ok(body) = to_bytes(body, usize::MAX).await else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    loop {
+        let request = Request::from_parts(parts.clone(), Body::from(body.clone()));
+        if let Some(response) = attempt(context, request).await {
+            return response;
+        }
+        let left = wait.saturating_sub(started.elapsed());
+        if left.is_zero() {
+            return OpenSearchError::no_cluster_manager().into_response();
+        }
+        tokio::time::sleep(LOOK.min(left)).await;
+    }
+}
+
+/// [`metadata`] for the node's own work, which comes back to it later: without a manager it fails at once.
+pub(in crate::cluster) async fn metadata_now(
+    context: &Arc<Context>,
+    mut request: Request,
+) -> Response {
+    request
+        .extensions_mut()
+        .insert(ManagerTimeout(Duration::ZERO));
+    metadata(context, request).await
+}
+
+/// The manager's answer, or `None` when no manager took the request.
+async fn attempt(context: &Arc<Context>, request: Request) -> Option<Response> {
+    if context.cluster.is_leader() {
+        if !context.cluster.caught_up() {
+            return None;
+        }
+        return Some(as_manager(context, request).await);
+    }
+    let manager = context.cluster.manager()?;
+    let response = match send(context, &manager, request, FORWARD_TIMEOUT).await {
+        Ok(response) => response,
+        Err(failed) if failed.unreachable => return None,
+        Err(failed) => return Some(failed.response),
+    };
+    if response.status() == StatusCode::SERVICE_UNAVAILABLE {
+        return unless_refused(response).await;
+    }
+    if let Some(version) = super::state_version(response.headers())
+        && !context.cluster.wait_synced(version).await
+    {
+        return Some(unavailable(
+            "the change was made but has not reached this node yet",
+        ));
+    }
+    Some(response)
+}
+
+/// `response`, unless it says that the node asked is not the manager.
+async fn unless_refused(response: Response) -> Option<Response> {
+    let (parts, body) = response.into_parts();
+    let body = to_bytes(body, usize::MAX).await.unwrap_or_default();
+    let refused = serde_json::from_slice::<serde_json::Value>(&body)
+        .is_ok_and(|body| body["error"]["reason"] == NOT_THE_MANAGER);
+    (!refused).then(|| Response::from_parts(parts, Body::from(body)))
+}
+
+/// Carries out a request another node forwarded to this one as the manager.
+pub(super) async fn forwarded(context: &Context, request: Request) -> Response {
+    if !context.cluster.is_leader() {
+        return unavailable(NOT_THE_MANAGER);
+    }
+    as_manager(context, request).await
+}
+
+/// Carries out `request` as the manager: a metadata change as one task of its queue, on its own catalog and then
+/// published.
+async fn as_manager(context: &Context, request: Request) -> Response {
+    let path = request.uri().path();
+    if classify(request.method(), path) == Kind::Manager {
+        return run_here(context, request).await;
+    }
+    let (priority, source) =
+        crate::cluster::tasks::of_request(request.method().as_str(), request.uri().path());
+    let ticket = context.cluster.tasks.track(priority, source);
+    let _guard = context.cluster.lock_metadata().await;
+    ticket.start();
+    crate::cluster::tasks::as_task(change(context, request)).await
+}
+
+/// Runs a metadata change here and publishes it.
+async fn change(context: &Context, request: Request) -> Response {
+    let mut response = run_here(context, request).await;
+    if !response.status().is_success() {
+        return response;
+    }
+    match crate::cluster::sync::publish(&context.cluster, &context.engine, &context.node).await {
+        Ok(version) => {
+            // Every node then knows the change: a client's next request to any node sees it.
+            if !context.cluster.wait_applied_everywhere(version).await {
+                tracing::warn!("a node has not applied cluster state {version} yet");
+            }
+            if let Ok(value) = HeaderValue::from_str(&version.to_string()) {
+                response.headers_mut().insert(STATE_VERSION, value);
+            }
+            response
+        }
+        Err(reason) => unavailable(&format!("the cluster did not accept the change: {reason}")),
+    }
+}

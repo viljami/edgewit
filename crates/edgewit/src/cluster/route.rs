@@ -22,8 +22,10 @@ use super::{Cluster, STATE_VERSION};
 use crate::{error::OpenSearchError, node::Node, security::identity};
 
 mod escape;
+mod manager;
 mod sum;
 pub use escape::{percent_decode, routing};
+pub(super) use manager::{metadata, metadata_now};
 pub use sum::sum_into;
 
 /// The transport path a forwarded request is sent to, followed by its own path.
@@ -149,10 +151,11 @@ pub fn classify(method: &Method, path: &str) -> Kind {
 
 /// The public API of a node in a cluster.
 pub fn router(context: Arc<Context>) -> Router {
-    crate::filter_path::layer(Router::new().fallback(move |request: Request| {
+    let router = Router::new().fallback(move |request: Request| {
         let context = Arc::clone(&context);
         async move { coordinate(&context, request).await }
-    }))
+    });
+    crate::filter_path::layer(crate::manager_timeout::layer(router))
 }
 
 /// Handles a client's request.
@@ -166,15 +169,17 @@ async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
     let kind = classify(request.method(), request.uri().path());
     // Reads of this node's own state (health, `_cat`, `GET /`) answer at once; anything routed by the cluster state
     // waits until this node holds the current one.
-    if kind != Kind::Local && !context.cluster.wait_caught_up().await {
+    // A request for the manager waits for that itself, for as long as it asks to.
+    if !matches!(kind, Kind::Local | Kind::Metadata | Kind::Manager)
+        && !context.cluster.wait_caught_up().await
+    {
         return unavailable("this node has not caught up with the cluster state");
     }
     match kind {
         // A search fans out from its own handler, which sees the cluster ([`super::search`]).
         Kind::Local => run_here(context, request).await,
         Kind::Search => super::held::route::search(context, request).await,
-        Kind::Metadata => metadata(context, request).await,
-        Kind::Manager => manager_read(context, request).await,
+        Kind::Metadata | Kind::Manager => metadata(context, request).await,
         Kind::Document { index, id } => {
             document(context, request, &index, &percent_decode(&id)).await
         }
@@ -202,10 +207,7 @@ pub async fn forwarded(context: &Arc<Context>, request: Request) -> Response {
         return unavailable("this node has not caught up with the cluster state");
     }
     if classify(request.method(), request.uri().path()) == Kind::Metadata {
-        if !context.cluster.is_leader() {
-            return unavailable("this node is no longer the cluster manager");
-        }
-        return as_manager(context, request).await;
+        return manager::forwarded(context, request).await;
     }
     run_here(context, request).await
 }
@@ -215,66 +217,6 @@ pub async fn run_here(context: &Context, request: Request) -> Response {
     match context.inner.clone().oneshot(request).await {
         Ok(response) => response,
         Err(never) => match never {},
-    }
-}
-
-/// A metadata change: here when this node is the manager, else on the manager. The answer waits until this node
-/// holds the new state, so the client's next request here sees the change.
-pub(super) async fn metadata(context: &Arc<Context>, request: Request) -> Response {
-    if context.cluster.is_leader() {
-        return as_manager(context, request).await;
-    }
-    let Some(manager) = context.cluster.manager() else {
-        return no_manager();
-    };
-    let response = forward(context, &manager, request).await;
-    if let Some(version) = state_version(response.headers())
-        && !context.cluster.wait_synced(version).await
-    {
-        return unavailable("the change was made but has not reached this node yet");
-    }
-    response
-}
-
-/// A read the manager answers: here when this node is the manager, else on the manager.
-async fn manager_read(context: &Arc<Context>, request: Request) -> Response {
-    if context.cluster.is_leader() {
-        return run_here(context, request).await;
-    }
-    match context.cluster.manager() {
-        Some(manager) => forward(context, &manager, request).await,
-        None => no_manager(),
-    }
-}
-
-/// Makes a metadata change as the manager, as one task of its queue: on its own catalog, then published.
-async fn as_manager(context: &Context, request: Request) -> Response {
-    let (priority, source) =
-        super::tasks::of_request(request.method().as_str(), request.uri().path());
-    let ticket = context.cluster.tasks.track(priority, source);
-    let _guard = context.cluster.lock_metadata().await;
-    ticket.start();
-    super::tasks::as_task(change(context, request)).await
-}
-
-/// Runs a metadata change here and publishes it.
-async fn change(context: &Context, request: Request) -> Response {
-    let mut response = run_here(context, request).await;
-    if !response.status().is_success() {
-        return response;
-    }
-    match super::sync::publish(&context.cluster, &context.engine, &context.node).await {
-        Ok(version) => {
-            // Every node then knows the change: a client's next request to any node sees it.
-            if !context.cluster.wait_applied_everywhere(version).await {
-                tracing::warn!("a node has not applied cluster state {version} yet");
-            }
-            if let Ok(value) = HeaderValue::from_str(&version.to_string()) {
-                response.headers_mut().insert(STATE_VERSION, value);
-            }
-            response
-        }
-        Err(reason) => unavailable(&format!("the cluster did not accept the change: {reason}")),
     }
 }
 
@@ -399,9 +341,28 @@ pub async fn forward_for(
     request: Request,
     timeout: Duration,
 ) -> Response {
+    send(context, member, request, timeout)
+        .await
+        .unwrap_or_else(|failed| failed.response)
+}
+
+/// A request that got no answer from the node it was sent to.
+struct Failed {
+    /// Whether the node could not be reached, so it never saw the request.
+    unreachable: bool,
+    response: Response,
+}
+
+/// [`forward_for`], telling a node that did not answer from one that did.
+async fn send(
+    context: &Context,
+    member: &Member,
+    request: Request,
+    timeout: Duration,
+) -> Result<Response, Failed> {
     let (parts, body) = request.into_parts();
     let Ok(body) = to_bytes(body, usize::MAX).await else {
-        return StatusCode::BAD_REQUEST.into_response();
+        return Ok(StatusCode::BAD_REQUEST.into_response());
     };
     let mut headers = HeaderMap::new();
     let part = header::HeaderName::from_static(crate::snapshot_create::PART);
@@ -423,7 +384,7 @@ pub async fn forward_for(
     }
     let prefix = match identity::outgoing(FORWARD, &parts.extensions, &mut headers) {
         Ok(prefix) => prefix,
-        Err(refused) => return refused.into_response(),
+        Err(refused) => return Ok(refused.into_response()),
     };
     let path = parts.uri.path_and_query().map_or("/", |path| path.as_str());
     let sent = context
@@ -450,25 +411,18 @@ pub async fn forward_for(
                     response.headers_mut().insert(name, value.clone());
                 }
             }
-            response
+            Ok(response)
         }
-        Err(err) => unavailable(&format!("node [{}] did not answer: {err}", member.name)),
+        Err(err) => Err(Failed {
+            unreachable: err.unreachable,
+            response: unavailable(&format!("node [{}] did not answer: {err}", member.name)),
+        }),
     }
 }
 
 /// The state version a response carries.
 fn state_version(headers: &HeaderMap) -> Option<u64> {
     headers.get(STATE_VERSION)?.to_str().ok()?.parse().ok()
-}
-
-/// OpenSearch's answer while no cluster manager is elected.
-fn no_manager() -> Response {
-    let error = IndexError {
-        kind: edgewit_core::error::ErrorKind::ClusterBlockException,
-        reason: "blocked by: [SERVICE_UNAVAILABLE/2/no cluster-manager];".to_owned(),
-        ..IndexError::recovering()
-    };
-    OpenSearchError::from(error).into_response()
 }
 
 fn unavailable(reason: &str) -> Response {

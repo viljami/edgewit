@@ -289,7 +289,7 @@ impl Cluster {
     /// Whether this node may serve clients: it is the manager, or it has heard from the manager since it started and
     /// has applied everything the cluster committed. A node that restarts holds the state it had when it stopped,
     /// and must not route a request by that state (to a primary that has since moved, say).
-    fn caught_up(&self) -> bool {
+    pub(crate) fn caught_up(&self) -> bool {
         let metrics = self.raft.metrics().borrow_watched().clone();
         if metrics.state == openraft::ServerState::Leader {
             return true;

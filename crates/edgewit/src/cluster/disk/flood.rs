@@ -76,7 +76,7 @@ pub async fn apply(context: &Arc<Context>, names: &[String], on: bool) {
             header::CONTENT_TYPE,
             header::HeaderValue::from_static("application/json"),
         );
-        let response = route::metadata(context, request).await;
+        let response = route::metadata_now(context, request).await;
         if response.status().is_success() {
             let what = if on { "blocked writes to" } else { "released" };
             tracing::warn!("flood stage watermark: {what} index [{name}]");

@@ -12,6 +12,9 @@ use serde_json::{Map, Value, json};
 
 use crate::render;
 
+/// The one kind whose `reason` is null.
+const NO_CLUSTER_MANAGER: &str = "cluster_manager_not_discovered_exception";
+
 /// An error rendered as `{"error": {"root_cause": [{"type", "reason"}], "type", "reason"}, "status"}`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpenSearchError {
@@ -98,6 +101,22 @@ impl OpenSearchError {
         }
     }
 
+    /// A 503 `cluster_manager_not_discovered_exception`: what OpenSearch answers a request for the cluster manager when
+    /// none was elected in time. It gives no reason.
+    #[must_use]
+    pub fn no_cluster_manager() -> Self {
+        Self {
+            status: StatusCode::SERVICE_UNAVAILABLE,
+            kind: NO_CLUSTER_MANAGER,
+            reason: String::new(),
+            index: None,
+            index_uuid: None,
+            resource_type: None,
+            shard: false,
+            detail: None,
+        }
+    }
+
     /// A 502 for a sidecar plugin that did not answer (ADR 0051). OpenSearch has no such answer: its plugins run inside
     /// the node.
     #[must_use]
@@ -143,7 +162,11 @@ impl OpenSearchError {
     pub(crate) fn cause(&self) -> Map<String, Value> {
         let mut cause = Map::new();
         cause.insert("type".into(), self.kind.into());
-        cause.insert("reason".into(), self.reason.as_str().into());
+        let reason = match self.kind {
+            NO_CLUSTER_MANAGER => Value::Null,
+            _ => self.reason.as_str().into(),
+        };
+        cause.insert("reason".into(), reason);
         if let Some(index) = &self.index {
             if let Some(resource_type) = self.resource_type {
                 cause.insert("resource.type".into(), resource_type.as_str().into());

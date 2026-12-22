@@ -28,6 +28,7 @@ pub mod ism;
 pub mod limits;
 pub mod logging;
 pub mod maintenance;
+pub mod manager_timeout;
 pub mod mappings;
 mod memory;
 pub mod mget;
@@ -145,7 +146,7 @@ pub fn app_in_cluster(
         });
     // In a cluster, the coordinating node's public router filters ([`cluster::route::router`]).
     if standalone {
-        filter_path::layer(router)
+        filter_path::layer(manager_timeout::layer(router))
     } else {
         router
     }
