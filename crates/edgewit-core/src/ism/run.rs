@@ -11,7 +11,7 @@ use super::{
 use crate::{
     catalog::IndexMeta,
     engine::Engine,
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     rollover::{self, Request},
     sm::run::Snapshots,
     units,
@@ -126,10 +126,22 @@ fn step(
             managed.snapshot_name = None;
         }
         return match &action.kind {
-            ActionKind::Delete => {
-                engine.delete_indices(name)?;
-                Ok(Outcome::Deleted)
-            }
+            ActionKind::Delete => match engine.delete_indices(name) {
+                Ok(_) => Ok(Outcome::Deleted),
+                // A data stream's newest backing index stays.
+                Err(err) if err.kind == ErrorKind::IllegalArgumentException => {
+                    managed.step = Some(Step {
+                        name: "attempt_delete".to_owned(),
+                        start_time: now_ms,
+                        status: "failed".to_owned(),
+                    });
+                    count_failure(&mut managed, action.retry.count);
+                    managed.info = message(&format!("Failed to delete index [index={name}]"));
+                    managed.info.insert("cause".to_owned(), err.reason.into());
+                    Ok(Outcome::Keep(Box::new(managed)))
+                }
+                Err(err) => Err(err),
+            },
             ActionKind::Rollover(rollover) => {
                 attempt_rollover(
                     engine,
@@ -266,7 +278,9 @@ fn attempt_rollover(
         ));
         return;
     }
-    let result = match &meta.settings.rollover_alias {
+    // As in the plugin, a backing index rolls its data stream over, whatever its settings say.
+    let target = meta.stream().or(meta.settings.rollover_alias.as_deref());
+    let result = match target {
         None => Err(format!(
             "Missing rollover_alias index setting [index={name}]"
         )),
@@ -282,7 +296,13 @@ fn attempt_rollover(
                 false,
                 now_ms,
             )
-            .map_err(|err| format!("Failed to rollover index [index={name}]: {}", err.reason)),
+            .map_err(|err| match meta.stream() {
+                Some(stream) => format!(
+                    "Failed to rollover data stream [data_stream={stream}]: {}",
+                    err.reason
+                ),
+                None => format!("Failed to rollover index [index={name}]: {}", err.reason),
+            }),
             _ => Err(format!(
                 "Rollover alias [{alias}] does not point to [index={name}] as its write index"
             )),
@@ -294,7 +314,12 @@ fn attempt_rollover(
             step("completed");
             managed.rolled_over = true;
             managed.rollover_time = Some(now_ms);
-            managed.info = message(&format!("Successfully rolled over index [index={name}]"));
+            managed.info = message(&match meta.stream() {
+                Some(stream) => format!(
+                    "Successfully rolled over data stream [data_stream={stream} index={name}]"
+                ),
+                None => format!("Successfully rolled over index [index={name}]"),
+            });
             managed.rolled_over_index_name = Some(outcome.new_index);
         }
         Ok(_) => {

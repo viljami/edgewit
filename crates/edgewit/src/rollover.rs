@@ -1,4 +1,5 @@
-//! `POST /{alias}/_rollover` and `POST /{alias}/_rollover/{new_index}` (T-150, ADR 0015).
+//! `POST /{alias}/_rollover` and `POST /{alias}/_rollover/{new_index}` (T-150, ADR 0015), of a data stream too
+//! (ADR 0130).
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/rollover/>
 
 use std::sync::Arc;
@@ -32,12 +33,12 @@ type Params = Query<Vec<(String, String)>>;
 ///
 /// # Errors
 ///
-/// 400 for a target that is not an alias, an old name without a trailing number, a bad body, or an existing new
+/// 400 for a target that is neither an alias nor a data stream, an old name without a trailing number, a bad body, or an existing new
 /// index.
 #[utoipa::path(
     post,
     path = "/{alias}/_rollover",
-    params(("alias" = String, Path, description = "The alias to roll over.")),
+    params(("alias" = String, Path, description = "The alias or data stream to roll over.")),
     responses((status = 200, description = "Whether it rolled over, and each condition's result.", content_type = "application/json"))
 )]
 pub async fn post(
@@ -59,7 +60,7 @@ pub async fn post(
     post,
     path = "/{alias}/_rollover/{new_index}",
     params(
-        ("alias" = String, Path, description = "The alias to roll over."),
+        ("alias" = String, Path, description = "The alias or data stream to roll over."),
         ("new_index" = String, Path, description = "The new index's name."),
     ),
     responses((status = 200, description = "Whether it rolled over, and each condition's result.", content_type = "application/json"))

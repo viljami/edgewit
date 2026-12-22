@@ -46,6 +46,8 @@ type Group = (Option<Member>, Vec<usize>);
 struct Operation {
     /// Its action line, and its source line when it has one.
     lines: [Bytes; 2],
+    /// The name it writes to, and the id or routing that selects its shard; `None` for one that is refused.
+    target: Option<(String, String)>,
     /// The index uuid and shard number it writes to; `None` runs it here.
     shard: Option<(String, u32)>,
     /// The missing index it asks for (ADR 0124).
@@ -61,6 +63,14 @@ impl Operation {
             ShardState::Unassigned | ShardState::Initializing(_) => None,
         }
     }
+}
+
+/// The index uuid and shard number that a write of `routed` to `name` goes to now.
+fn shard_of(engine: &Engine, (name, routed): &(String, String)) -> Option<(String, u32)> {
+    let catalog = engine.catalog();
+    let meta = catalog.get(&catalog.write_index(name).ok()?)?;
+    let number = edgewit_core::routing::shard_of(routed, meta.settings.number_of_shards);
+    Some((meta.uuid, number))
 }
 
 /// The body with the lines of the operations at `positions`, which from now on are parts of it.
@@ -158,6 +168,13 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
         let newer = states.wait_for(|now| now.version > state.version);
         // Sent again either way: the node may have been the one behind.
         let _ = tokio::time::timeout(pause, newer).await;
+        // A rollover may have given the name another index meanwhile.
+        for position in &pending {
+            let operation = &mut operations[*position];
+            if let Some(target) = &operation.target {
+                operation.shard = shard_of(&context.engine, target);
+            }
+        }
     }
     let errors = items.iter().any(|item| {
         item.as_object()
@@ -375,6 +392,11 @@ fn moved(item: &Value) -> bool {
     else {
         return false;
     };
+    not_primary(error)
+}
+
+/// Whether `error` says that a node refused a write because it does not hold the shard's primary.
+pub(super) fn not_primary(error: &Value) -> bool {
     error["type"] == "unavailable_shards_exception"
         && error["reason"].as_str().is_some_and(|reason| {
             reason.ends_with("primary shard is not active")
@@ -392,7 +414,6 @@ fn split(
     let mut lines = body
         .split(|byte| *byte == b'\n')
         .filter(|line| !line.iter().all(u8::is_ascii_whitespace));
-    let catalog = context.engine.catalog();
     let mut operations = Vec::new();
     while let Some(line) = lines.next() {
         let Ok(Value::Object(mut action)) = serde_json::from_slice::<Value>(line) else {
@@ -428,12 +449,10 @@ fn split(
             Some(Value::String(routing)) if !routing.is_empty() => Some(routing.clone()),
             _ => default_routing.clone(),
         };
-        let shard = id.and_then(|id| {
-            let meta = catalog.get(&catalog.write_index(&index).ok()?)?;
-            let routed = routing.as_deref().unwrap_or(&id);
-            let number = edgewit_core::routing::shard_of(routed, meta.settings.number_of_shards);
-            Some((meta.uuid, number))
-        });
+        let target = id.map(|id| (index.clone(), routing.unwrap_or(id)));
+        let shard = target
+            .as_ref()
+            .and_then(|target| shard_of(&context.engine, target));
         let creates = (kind != "delete" && shard.is_none())
             .then(|| index.clone())
             .filter(|index| wanted(&context.engine, &context.node.settings, index));
@@ -443,6 +462,7 @@ fn split(
                 action.into(),
                 source.map_or_else(Bytes::new, |source| body.slice_ref(source)),
             ],
+            target,
             shard,
             creates,
         });
