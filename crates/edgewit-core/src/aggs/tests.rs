@@ -11,7 +11,7 @@ use crate::{
     json_tree,
     mapping::Mappings,
     search::{self, request},
-    shard::Change,
+    shard::{Change, Decide},
 };
 
 const MEMORY: usize = 15 << 20;
@@ -271,4 +271,41 @@ fn search_many(engine: &Engine, body: &Value) -> (Option<(u64, bool)>, Value) {
     let request = request::search(Some(&node), None, None).unwrap();
     let result = search::search(&engine.targets("many").unwrap(), &request).unwrap();
     (result.total, Value::Object(result.aggregations.unwrap()))
+}
+
+/// Past 65,536 values a keyword's documents are counted another way than below it, alone and with a metric.
+#[test]
+fn terms_on_a_field_of_many_values_count_each_document_once() {
+    let (_dir, engine) = many(0);
+    let (_, shard) = engine.index_for("many", "0").unwrap();
+    let values = 65_536 + 10;
+    let docs = (0..values + 2).map(|n| {
+        let k = if n < values { n } else { 7 };
+        let source = json!({"k": format!("{k:06}"), "n": n}).to_string();
+        let change: Decide<'_> = Box::new(move |_| Ok(Change::Index(source)));
+        (n.to_string(), change)
+    });
+    for written in shard.write_batch(docs.collect()) {
+        written.unwrap();
+    }
+    engine.refresh("many").unwrap();
+    let sum = json!({"n": {"sum": {"field": "n"}}});
+    let body = json!({"size": 0, "aggs": {
+        "alone": {"terms": {"field": "k", "size": 2}},
+        "summed": {"terms": {"field": "k", "size": 1, "order": {"n": "asc"}}, "aggs": sum},
+        "common": {"terms": {"field": "k", "size": 1}, "aggs": sum},
+    }});
+
+    let (_, aggs) = search_many(&engine, &body);
+
+    assert_eq!(
+        aggs["alone"]["buckets"],
+        json!([{"key": "000007", "doc_count": 3}, {"key": "000000", "doc_count": 1}])
+    );
+    assert_eq!(aggs["alone"]["sum_other_doc_count"], values - 2);
+    let first = json!([{"key": "000000", "doc_count": 1, "n": {"value": 0.0}}]);
+    assert_eq!(aggs["summed"]["buckets"], first);
+    let total = f64::from(7 + values + values + 1);
+    let common = json!([{"key": "000007", "doc_count": 3, "n": {"value": total}}]);
+    assert_eq!(aggs["common"]["buckets"], common);
 }
