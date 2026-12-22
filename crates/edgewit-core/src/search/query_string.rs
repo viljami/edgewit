@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::{
     compile::{Context, shard_error},
     full_text::{no_null, text},
-    fuzzy, multi_match,
+    fuzzy, limits, multi_match,
     query::{Query, boost, object, unsupported},
 };
 use crate::{error::IndexError, json_tree::Node as JsonNode};
@@ -191,6 +191,12 @@ pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexErro
             failed(why)
         }
     })?;
+    let widest = ast::widest(&clauses);
+    if query.simple {
+        limits::check_clauses(ctx, widest)?;
+    } else if limits::too_many(widest) {
+        return Err(failed("too many boolean clauses".to_owned()));
+    }
     let expander = Expander { ctx, query };
     let mut top = expander
         .group(&clauses, None, query.boost)

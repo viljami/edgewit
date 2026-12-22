@@ -1,0 +1,61 @@
+//! How large one query may be, as OpenSearch 3 limits it: the clauses of one `bool`
+//! (`indices.query.bool.max_clause_count`, 1024) and the values of one `terms` query (`index.max_terms_count`, 65,536).
+//! <https://docs.opensearch.org/3.10/install-and-configure/configuring-opensearch/search-settings/>
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use super::compile::{Context, shard_error};
+use crate::error::IndexError;
+
+/// OpenSearch's `indices.query.bool.max_clause_count` default.
+pub const MAX_CLAUSES: usize = 1024;
+
+/// The node's `indices.query.bool.max_clause_count`, as `PUT _cluster/settings` last set it.
+static CLAUSES: AtomicUsize = AtomicUsize::new(MAX_CLAUSES);
+
+/// Sets this node's `indices.query.bool.max_clause_count`.
+pub fn set_max_clauses(limit: usize) {
+    CLAUSES.store(limit, Ordering::Relaxed);
+}
+
+/// Whether one `bool` may not hold `clauses` clauses.
+#[must_use]
+pub fn too_many(clauses: usize) -> bool {
+    clauses > CLAUSES.load(Ordering::Relaxed)
+}
+
+/// Refuses a `bool`, or a `match` of `clauses` words, that is too large.
+///
+/// # Errors
+///
+/// OpenSearch's `query_shard_exception` with Lucene's reason.
+pub fn check_clauses(ctx: &Context<'_>, clauses: usize) -> Result<(), IndexError> {
+    if too_many(clauses) {
+        let limit = CLAUSES.load(Ordering::Relaxed);
+        return Err(shard_error(
+            ctx,
+            format!("failed to create query: maxClauseCount is set to {limit}"),
+        ));
+    }
+    Ok(())
+}
+
+/// Refuses a `terms` query with more than the index's `max_terms_count` values.
+///
+/// # Errors
+///
+/// OpenSearch's `query_shard_exception`.
+pub fn check_terms(ctx: &Context<'_>, values: usize) -> Result<(), IndexError> {
+    let limit = ctx.max_terms;
+    if values > limit {
+        return Err(shard_error(
+            ctx,
+            format!(
+                "failed to create query: The number of terms [{values}] used in the Terms Query request has \
+                 exceeded the allowed maximum of [{limit}]. This maximum can be set by changing the \
+                 [index.max_terms_count] index level setting."
+            ),
+        ));
+    }
+    Ok(())
+}

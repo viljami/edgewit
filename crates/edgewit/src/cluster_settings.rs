@@ -1,7 +1,7 @@
 //! `GET` and `PUT /_cluster/settings`: OpenSearch's cluster settings API (ADR 0019). Edgewit accepts the cluster
 //! settings that tools and operators commonly set, validates their values as OpenSearch does, and keeps them:
 //! persistent ones in `<data_dir>/cluster_settings.json`, transient ones until the server stops. `search.max_buckets`
-//! limits the buckets an aggregation fills in; the others change nothing yet, and are kept so that scripts written for
+//! limits the buckets an aggregation fills in, `indices.query.bool.max_clause_count` a `bool`'s clauses; the others change nothing yet, and are kept so that scripts written for
 //! OpenSearch run unchanged.
 //! <https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-settings/>
 
@@ -18,7 +18,11 @@ use axum::{
     response::Response,
 };
 use edgewit_cluster::state::disk::{self, Thresholds, Watermark};
-use edgewit_core::error::{ErrorKind, IndexError};
+use edgewit_core::{
+    aggs,
+    error::{ErrorKind, IndexError},
+    search::limits,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -58,6 +62,9 @@ enum Kind {
     Watermark,
 }
 
+/// The most clauses one `bool` query may have.
+const MAX_CLAUSES: &str = "indices.query.bool.max_clause_count";
+
 /// The settings Edgewit accepts, with OpenSearch 3.10.1's defaults.
 const KNOWN: &[(&str, Kind, &str)] = &[
     ("action.auto_create_index", Kind::Text, "true"),
@@ -96,6 +103,7 @@ const KNOWN: &[(&str, Kind, &str)] = &[
         Kind::OneOf(&["all", "primaries", "replicas", "none"]),
         "all",
     ),
+    (MAX_CLAUSES, Kind::Int(1), "1024"),
     ("indices.recovery.max_bytes_per_sec", Kind::Text, "40mb"),
     ("search.default_search_timeout", Kind::Time, "-1"),
     ("search.max_buckets", Kind::Int(0), "65535"),
@@ -131,17 +139,17 @@ impl Values {
             .or_else(|| self.persistent.get(name))
     }
 
+    /// The value of a whole-number setting, when it is set.
+    fn number(&self, name: &str) -> Option<usize> {
+        lookup::text(self.get(name)?).parse().ok()
+    }
+
     /// Makes the settings that change what the node does take effect: `search.max_buckets`, the most buckets an
-    /// aggregation may fill in. The others are kept only.
+    /// aggregation may fill in, and [`MAX_CLAUSES`]. The others are kept only.
     fn take_effect(&self) {
-        let max_buckets = self
-            .get("search.max_buckets")
-            .and_then(|value| match value {
-                Value::String(text) => text.parse::<usize>().ok(),
-                other => other.as_u64().and_then(|n| usize::try_from(n).ok()),
-            })
-            .unwrap_or(edgewit_core::aggs::render::fill::MAX_BUCKETS);
-        edgewit_core::aggs::set_max_buckets(max_buckets);
+        let max_buckets = self.number("search.max_buckets");
+        aggs::set_max_buckets(max_buckets.unwrap_or(aggs::render::fill::MAX_BUCKETS));
+        limits::set_max_clauses(self.number(MAX_CLAUSES).unwrap_or(limits::MAX_CLAUSES));
     }
 }
 

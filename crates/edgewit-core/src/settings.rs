@@ -10,6 +10,7 @@ use crate::{
     error::IndexError,
     mapping::{FieldType, Mappings},
 };
+use time::{positive_time, time_value};
 
 const SHARDS: &str = "index.number_of_shards";
 const REPLICAS: &str = "index.number_of_replicas";
@@ -17,6 +18,9 @@ const REFRESH_INTERVAL: &str = "index.refresh_interval";
 const AUTO_EXPAND_REPLICAS: &str = "index.auto_expand_replicas";
 const DEFAULT_PIPELINE: &str = "index.default_pipeline";
 const FINAL_PIPELINE: &str = "index.final_pipeline";
+/// The most values one `terms` query may have.
+const MAX_TERMS_COUNT: &str = "index.max_terms_count";
+const DEFAULT_MAX_TERMS: u32 = 65_536;
 /// How long a cluster waits for a node that left before it copies the node's replicas elsewhere (ADR 0051).
 const DELAYED_TIMEOUT: &str = "index.unassigned.node_left.delayed_timeout";
 /// OpenSearch's default for [`DELAYED_TIMEOUT`].
@@ -88,6 +92,9 @@ pub struct IndexSettings {
     /// [`REPLICATION_TYPE`] `SEGMENT`: replicas copy the primary's segments instead of indexing (ADR 0100).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub segment_replication: bool,
+    /// `index.max_terms_count`: the most values one `terms` query may have, 65,536 when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_terms_count: Option<u32>,
 }
 
 /// OpenSearch's default: one replica, no `refresh_interval` shown.
@@ -109,6 +116,7 @@ impl Default for IndexSettings {
             routing_allocation: std::collections::BTreeMap::new(),
             follower_of: None,
             segment_replication: false,
+            max_terms_count: None,
         }
     }
 }
@@ -120,6 +128,13 @@ impl IndexSettings {
         self.timestamp_field
             .as_deref()
             .unwrap_or(DEFAULT_TIMESTAMP_FIELD)
+    }
+
+    /// The most values one `terms` query may have.
+    #[must_use]
+    pub fn max_terms(&self) -> usize {
+        let count = self.max_terms_count.unwrap_or(DEFAULT_MAX_TERMS);
+        usize::try_from(count).unwrap_or(usize::MAX)
     }
 
     /// Checks that retention, when set, has a `date` field to read ages from in `mappings`.
@@ -255,6 +270,18 @@ impl IndexSettings {
             (ROLLOVER_ALIAS, value) => self.rollover_alias = value.map(str::to_owned),
             (DEFAULT_PIPELINE, value) => self.default_pipeline = value.map(str::to_owned),
             (FINAL_PIPELINE, value) => self.final_pipeline = value.map(str::to_owned),
+            (MAX_TERMS_COUNT, value) => {
+                self.max_terms_count = value
+                    .map(|value| {
+                        let count = at_least(MAX_TERMS_COUNT, value, 1)?;
+                        u32::try_from(count).map_err(|_| {
+                            IndexError::illegal_argument(format!(
+                                "Failed to parse value [{value}] for setting [{MAX_TERMS_COUNT}]"
+                            ))
+                        })
+                    })
+                    .transpose()?;
+            }
             (DELAYED_TIMEOUT, value) => {
                 if let Some(value) = value {
                     positive_time(DELAYED_TIMEOUT, value)?;
@@ -416,43 +443,6 @@ fn retention_days(value: &str) -> Result<u16, IndexError> {
         })
 }
 
-/// A time value as OpenSearch writes one (`500ms`, `30s`, `5m`; `0` without a unit), or `None` when it cannot be read.
-fn time_value(text: &str) -> Option<Duration> {
-    let split = text
-        .find(|c: char| !c.is_ascii_digit())
-        .unwrap_or(text.len());
-    let (digits, unit) = text.split_at(split);
-    let n = digits.parse::<u64>().ok()?;
-    Some(match unit {
-        "nanos" => Duration::from_nanos(n),
-        "micros" => Duration::from_micros(n),
-        "ms" => Duration::from_millis(n),
-        "s" => Duration::from_secs(n),
-        "" if n == 0 => Duration::ZERO,
-        "m" => Duration::from_secs(n.saturating_mul(60)),
-        "h" => Duration::from_secs(n.saturating_mul(3600)),
-        "d" => Duration::from_secs(n.saturating_mul(86_400)),
-        _ => return None,
-    })
-}
-
-/// Checks a time setting that may not be negative, with OpenSearch's messages.
-fn positive_time(key: &str, value: &str) -> Result<Duration, IndexError> {
-    if value
-        .strip_prefix('-')
-        .is_some_and(|rest| rest == "1" || time_value(rest).is_some())
-    {
-        return Err(IndexError::illegal_argument(format!(
-            "failed to parse value [{value}] for setting [{key}], must be >= [0ms]"
-        )));
-    }
-    time_value(value).ok_or_else(|| {
-        IndexError::illegal_argument(format!(
-            "failed to parse setting [{key}] with value [{value}] as a time value: unit is missing or unrecognized"
-        ))
-    })
-}
-
 /// An integer setting with OpenSearch's lower bound and its messages.
 fn at_least(key: &str, value: &str, min: i64) -> Result<i64, IndexError> {
     let parsed: i64 = value.parse().map_err(|_| {
@@ -470,6 +460,7 @@ fn at_least(key: &str, value: &str, min: i64) -> Result<i64, IndexError> {
 
 mod follower;
 mod replicas;
+mod time;
 
 pub use replicas::REPLICATION_TYPE;
 use replicas::auto_expand_bounds;

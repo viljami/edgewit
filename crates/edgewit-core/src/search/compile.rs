@@ -35,6 +35,8 @@ pub struct Context<'a> {
     pub now: i64,
     pub index: &'a str,
     pub uuid: &'a str,
+    /// The index's `max_terms_count`.
+    pub max_terms: usize,
     /// With `dfs_query_then_fetch` (ADR 0019): every shard the search runs on, whose term and collection statistics
     /// score text together. Empty: this shard's own statistics, as `query_then_fetch` scores.
     pub peers: &'a [Searcher],
@@ -343,6 +345,7 @@ fn terms(
     let Some(field) = fields::lookup(ctx.mappings, path) else {
         return Ok(Box::new(EmptyQuery));
     };
+    super::limits::check_terms(ctx, values.len())?;
     Ok(match field {
         FieldType::Keyword => {
             let terms = values

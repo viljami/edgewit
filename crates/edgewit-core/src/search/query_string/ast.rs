@@ -188,3 +188,15 @@ pub fn unescape(text: &str) -> String {
     }
     out
 }
+
+/// The clauses of the widest group in `clauses`, itself included.
+#[must_use]
+pub fn widest(clauses: &[(Occur, Node)]) -> usize {
+    clauses
+        .iter()
+        .map(|(_, node)| match node {
+            Node::Group { clauses, .. } => widest(clauses),
+            _ => 0,
+        })
+        .fold(clauses.len(), usize::max)
+}

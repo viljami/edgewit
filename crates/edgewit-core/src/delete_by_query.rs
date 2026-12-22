@@ -165,6 +165,7 @@ pub(crate) fn matching_ids(
         now: search::now(),
         index: &meta.name,
         uuid: &meta.uuid,
+        max_terms: meta.settings.max_terms(),
         peers: &[],
     };
     let effective = search::filtered(query, filters, &meta.name);
