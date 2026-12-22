@@ -54,7 +54,8 @@ answers every document written since a per-shard cursor and every delete since, 
 2. **Leaders of any size**: the change feed in a cluster (ADR 0074's milestone 4), each shard read from its primary
    (done, ADR 0088).
 3. **Auto-follow and stats**: `_plugins/_replication/_autofollow` rules that start a follower for each new leader
-   index matching a pattern, and `leader_stats`, `follower_stats` and `autofollow_stats`.
+   index matching a pattern, and `leader_stats`, `follower_stats` and `autofollow_stats` (auto-follow and
+   `autofollow_stats` done, ADR 0089).
 
 ## Consequences
 
