@@ -8,7 +8,7 @@ use http::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use super::{
-    Cluster,
+    Cluster, SETTLE,
     failover::{DOCUMENTS, signal},
 };
 
@@ -94,8 +94,15 @@ async fn a_primary_cut_off_from_the_cluster_refuses_writes_soon() {
         assert_eq!(*status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     }
     assert!(took < SOON, "the writes took {took:?}");
-    let green = |health: &Value| health["status"] == "green" && health["number_of_nodes"] == 4;
-    cluster.wait(primary, "/_cluster/health", green).await;
-    let (status, body) = write(&cluster, primary, "after").await;
-    assert_eq!(status, StatusCode::CREATED, "{body}");
+    // While the cluster elects a manager again, writes may still be refused.
+    let deadline = Instant::now() + SETTLE;
+    loop {
+        let (status, body) = write(&cluster, primary, "after").await;
+        if status == StatusCode::CREATED {
+            break;
+        }
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+        assert!(Instant::now() < deadline, "still refused: {body}");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
 }
