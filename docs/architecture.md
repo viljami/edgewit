@@ -113,8 +113,9 @@ again for the hits shown (ADR 0117). `aggs::nested` parses and checks the `neste
 ## OpenSearch Dashboards' requests (M12 to M14, ADR 0028)
 
 `edgewit-core::mapping::options` keeps the field parameters that change nothing visible and the `nested` marks;
-`mapping::dynamic` and `document` follow `dynamic` and `enabled` per object. `search::highlight` (with
-`highlight::terms`) marks the matched words of each hit's `_source`; `search::{simple_query_string, phrase_prefix,
+`mapping::dynamic` and `document` follow `dynamic` and `enabled` per object. `search::highlight` marks the
+matched words of each hit's `_source` (`highlight::terms` finds what the query looks for in each field,
+`highlight::phrase` the words that stand together as a phrase, `highlight::marker` cuts the fragments); `search::{simple_query_string, phrase_prefix,
 constant_score}` parse the queries Dashboards sends; `aggs::zone` gives `date_histogram` its `time_zone`
 and `aggs::meta` shows each aggregation's `meta`. `crates/edgewit` adds `filter_path` (a layer over every route),
 `resolve` (`_resolve/index`), `cat::{templates, plugins}`, `GET /_mapping`, `GET /_aliases`, `GET /_template`, and
