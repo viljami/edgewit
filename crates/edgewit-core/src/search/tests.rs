@@ -316,6 +316,70 @@ fn term_patterns_refuse_other_field_types(items: Items) {
     );
 }
 
+/// `count` words, `w0 w1 ...`.
+fn words(count: usize) -> String {
+    let words: Vec<String> = (0..count).map(|n| format!("w{n}")).collect();
+    words.join(" ")
+}
+
+/// One `bool` holds 1024 clauses, a word of a `match` or a query string being one; one more is refused.
+#[rstest]
+#[case::match_words(|n| json!({"match": {"t": words(n)}}), "failed to create query: maxClauseCount is set to 1024")]
+#[case::match_every_word(
+    |n| json!({"match": {"t": {"query": words(n), "operator": "and"}}}),
+    "failed to create query: maxClauseCount is set to 1024"
+)]
+#[case::should(
+    |n| json!({"bool": {"should": vec![json!({"term": {"k": "a"}}); n]}}),
+    "failed to create query: maxClauseCount is set to 1024"
+)]
+#[case::all_kinds_of_clause(
+    |n| json!({"bool": {
+        "must": [{"term": {"k": "a"}}], "must_not": [{"term": {"k": "b"}}],
+        "filter": vec![json!({"term": {"k": "a"}}); n - 2],
+    }}),
+    "failed to create query: maxClauseCount is set to 1024"
+)]
+#[case::simple_query_string(
+    |n| json!({"simple_query_string": {"query": words(n), "fields": ["t"]}}),
+    "failed to create query: maxClauseCount is set to 1024"
+)]
+#[case::query_string(|n| json!({"query_string": {"query": words(n)}}), "Failed to parse query [w0 w1 ")]
+#[case::query_string_group(
+    |n| json!({"query_string": {"query": format!("k:a AND ({})", words(n))}}),
+    "Failed to parse query [k:a AND (w0 w1 "
+)]
+fn a_bool_holds_1024_clauses(
+    items: Items,
+    #[case] query: fn(usize) -> Value,
+    #[case] refused: &str,
+) {
+    items.search(&json!({"query": query(1024)})).unwrap();
+
+    let err = items.search(&json!({"query": query(1025)})).unwrap_err();
+
+    let cause = err.detail.and_then(|detail| detail.cause).unwrap();
+    assert!(cause.reason.starts_with(refused), "{}", cause.reason);
+}
+
+#[rstest]
+fn terms_holds_65536_values(items: Items) {
+    let terms = |count: usize| {
+        let values: Vec<String> = (0..count).map(|n| format!("v{n}")).collect();
+        items.search(&json!({"query": {"terms": {"k": values}}}))
+    };
+    terms(65_536).unwrap();
+
+    let err = terms(65_537).unwrap_err();
+
+    let cause = err.detail.and_then(|detail| detail.cause).unwrap();
+    assert_eq!(
+        cause.reason,
+        "failed to create query: The number of terms [65537] used in the Terms Query request has exceeded the allowed \
+         maximum of [65536]. This maximum can be set by changing the [index.max_terms_count] index level setting."
+    );
+}
+
 /// With every field as the default, a field that cannot hold the text matches nothing; otherwise the query fails.
 #[rstest]
 #[case::word_on_a_number(json!({"query": "n:abc"}), Some(&[][..]))]
