@@ -1,4 +1,4 @@
-# 0122. Giving up on silent nodes
+# 0127. Giving up on silent nodes
 
 Status: accepted. Spec §3 (cluster mode). Builds on ADR 0022 (cluster mode) and ADR 0023 (replicas).
 
