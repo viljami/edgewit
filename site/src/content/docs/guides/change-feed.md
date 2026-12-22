@@ -70,7 +70,7 @@ The feed is the index action `indices:data/read/changes`. OpenSearch's `read` ac
 can search an index can follow it. A user whose roles restrict the index with document- or field-level security is
 refused with 403 for now.
 
-In a cluster any node answers: it reads each shard from the node holding its primary (vNEXT).
+In a cluster any node answers: it reads each shard from the node holding its primary (3.45.0).
 
 ## Limits today
 

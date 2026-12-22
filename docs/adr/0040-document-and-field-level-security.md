@@ -18,7 +18,7 @@ roles for it. OpenSearch's security plugin applies them to every read of a restr
   match nothing. `fls` lists fields to show (`title`) or, with `~`, fields to hide (`~ssn`), with `*` wildcards; one
   grant may not mix the two, and a pattern names a field and everything under it (`title` also names
   `title.keyword`). At load and in the API a `dls` that is not a JSON object is refused; a query that does not parse is
-  refused when a search runs it (400). `masked_fields` was refused until vNEXT (see "Field masking" below).
+  refused when a search runs it (400). `masked_fields` was refused until 3.45.0 (see "Field masking" below).
 - **Which grants count.** Every grant whose index patterns match the index or one of its aliases, whatever its actions.
   The `dls` queries are joined with OR, and a field is shown when any `fls` rule shows it. A grant without `dls` or
   `fls` does not lift another's restriction: OpenSearch's default, `plugins.security.dfm_empty_overrides_all: false`.
@@ -37,7 +37,7 @@ roles for it. OpenSearch's security plugin applies them to every read of a restr
   every other `indices:data/read/*` action that does not apply restrictions; for a user with any restriction,
   `_reindex`. A search of a restricted rollup index is a 400.
 
-## In a cluster (vNEXT)
+## In a cluster (3.45.0)
 
 OpenSearch carries the user in the thread context of every transport request, and each node evaluates the user's
 `dls`, `fls` and `masked_fields` for its own shards. Edgewit does the same:
@@ -50,14 +50,14 @@ OpenSearch carries the user in the thread context of every transport request, an
   instead of `/_cluster_internal/search`, a forwarded get or other request to `/_cluster_internal/forward_as/...`, with
   the identity in a header. Each `_mget` part runs as the caller, on this node or another. The coordinating node
   restricts the index metadata it reduces with, so aggregations and hidden fields come out as on a single node.
-- **Fails closed:** a node that does not know these paths (older than vNEXT) answers 404, and a node whose security
+- **Fails closed:** a node that does not know these paths (older than 3.45.0) answers 404, and a node whose security
   is not loaded, or that cannot read the identity, answers with an error: the request fails rather than run without
   the restrictions. The identity header is dropped from any request on the plain forward path, so only the path that
   expects it honors it.
 - **Trust:** the transport is mutual TLS between the cluster's nodes, so only a node can send an identity, as only a
   node can send OpenSearch's thread context.
 
-## Field masking (vNEXT)
+## Field masking (3.45.0)
 
 OpenSearch's `masked_fields` (<https://docs.opensearch.org/latest/security/access-control/field-masking/>) shows a
 field's values, hashed or rewritten, instead of hiding them.
@@ -95,7 +95,7 @@ field's values, hashed or rewritten, instead of hiding them.
 - Edgewit can now hold data for several teams in one index and show each only its part, with the roles written for
   OpenSearch working unchanged.
 - The refusals are the next milestones: restrictions in `_reindex` and the by-query APIs, and on point in time
-  searches. Field masking and restrictions in a cluster came in vNEXT.
+  searches. Field masking and restrictions in a cluster came in 3.45.0.
 - Writes stay open, as in OpenSearch: a user with write permissions can index documents its query hides. OpenSearch's
   `plugins.security.dls.write_blocked` is not offered.
 - Rollup jobs and snapshots read whole indices as the system, as they did before; creating them needs permissions a

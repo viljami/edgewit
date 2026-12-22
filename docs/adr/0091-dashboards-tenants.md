@@ -16,7 +16,7 @@ effect, so Dashboards showed every user only the global tenant.
 
 Two steps, each usable alone.
 
-### Step 1: tenants and their permissions (vNEXT)
+### Step 1: tenants and their permissions (3.45.0)
 
 - **`tenants.yml`** (`_meta: {type: tenants, config_version: 2}`) with the plugin's fields: `reserved`, `hidden`,
   `static`, `description`. The plugin's `static_tenants.yml` is built in unchanged, so `global_tenant` always exists,
@@ -34,7 +34,7 @@ Two steps, each usable alone.
   the user's own name for its private tenant, `true`) and `user_requested_tenant`, the `securitytenant` header (or
   `security_tenant`) as sent.
 
-### Step 2: saved objects per tenant (vNEXT)
+### Step 2: saved objects per tenant (3.45.0)
 
 As the plugin's `DashboardsMultitenancySystemIndexHandler` (the privilege evaluation of OpenSearch 3) decides it, for
 a request that names one index or alias by name, from a user other than the Dashboards server user, while

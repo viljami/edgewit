@@ -50,7 +50,7 @@ Still missing:
 | Custom and language analyzers, normalizers, `fuzziness` on `match` and `multi_match` | Refused with a 400 today |
 | Queries: `terms_set`, `function_score`, `script_score`, `more_like_this`, `geo_shape`, `geo_polygon`, `span_*`, `intervals`, `distance_feature`, `rank_feature`, `hybrid`, `neural`, `knn` | |
 | Aggregations: `significant_terms`, `rare_terms`, `auto_date_histogram`, `variable_width_histogram`, `ip_range`, `geo_*`, `nested`, `reverse_nested`, `children`, `sampler`, `diversified_sampler`, `percentile_ranks`, `median_absolute_deviation`, `weighted_avg`, `scripted_metric`, `adjacency_matrix`, `bucket_selector`, `bucket_sort`, `serial_diff`, `stats_bucket` family | `composite` with `missing_bucket` leaves documents without a value out |
-| `routing` on `_delete_by_query`, `_update_by_query` and point in time, `dest.routing` other than `keep`, `routing_partition_size`, queries on `_routing` | Custom `routing` for documents, `_bulk`, `_mget` and searches is done (vNEXT, ADR 0097) |
+| `routing` on `_delete_by_query`, `_update_by_query` and point in time, `dest.routing` other than `keep`, `routing_partition_size`, queries on `_routing` | Custom `routing` for documents, `_bulk`, `_mget` and searches is done (3.45.0, ADR 0097) |
 | Painless and every `script` | A non-goal; a few `bucket_script` arithmetic forms are taken |
 
 ## 5. Other plugins
@@ -60,7 +60,7 @@ Still missing:
 | More SQL and PPL functions; PPL's other commands | `_plugins/_sql` beyond `SELECT` with expression columns, `GROUP BY` and the catalog (ADR 0046, ADR 0047, ADR 0050), `_plugins/_ppl` beyond `where`, `fields`, `sort`, `head`, `rename`, `stats`, `eval`, `dedup`, `top` and `rare` (ADR 0048, ADR 0050), `_plugins/_ppl`, `_plugins/_query` | Dashboards' Query Workbench, PPL in Discover |
 | Alerting and notifications | `_plugins/_alerting`, `_plugins/_notifications` | Grafana alerting already works against Edgewit |
 | Anomaly detection, k-NN, neural search, ML Commons, learning to rank | | Heavy for a Pi |
-| Cross-cluster `_count` and `_msearch` | | `alias:index` in `_search` and cross-cluster replication with auto-follow and stats are done (vNEXT); the rest is next in the clustering plan (milestone C12) |
+| Cross-cluster `_count` and `_msearch` | | `alias:index` in `_search` and cross-cluster replication with auto-follow and stats are done (3.45.0); the rest is next in the clustering plan (milestone C12) |
 | Observability, reporting, index transforms, async search | `_plugins/_transform`, `_plugins/_asynchronous_search` | Transforms overlap rollups |
 
 ## 6. Security (after M19)
@@ -70,13 +70,13 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 
 | Missing | Note |
 |---|---|
-| Masked doc values | Field masking (vNEXT, ADR 0040) masks `_source`; aggregations, sorts, `collapse`, suggesters and scripts that would read a masked field's indexed values get a 403 |
-| Document- and field-level security in `_reindex`, `_delete_by_query`, `_update_by_query` and point in time | Refused with a 403 for a restricted user; searches, gets, `_mget`, `_msearch`, counts and `_field_caps` apply them, in a cluster too (vNEXT, ADR 0040) |
+| Masked doc values | Field masking (3.45.0, ADR 0040) masks `_source`; aggregations, sorts, `collapse`, suggesters and scripts that would read a masked field's indexed values get a 403 |
+| Document- and field-level security in `_reindex`, `_delete_by_query`, `_update_by_query` and point in time | Refused with a 403 for a restricted user; searches, gets, `_mget`, `_msearch`, counts and `_field_caps` apply them, in a cluster too (3.45.0, ADR 0040) |
 | `plugins.security.dfm_empty_overrides_all`, `plugins.security.dls.write_blocked` | OpenSearch's defaults (`false`) only |
-| Changing Dashboards multitenancy through the REST API | Tenants and saved objects per tenant are in (vNEXT, ADR 0091); `PUT api/tenancy/config` is refused, as the settings come from `security.dashboards.*`; `preferred_tenants` and `sign_in_options` are always empty |
+| Changing Dashboards multitenancy through the REST API | Tenants and saved objects per tenant are in (3.45.0, ADR 0091); `PUT api/tenancy/config` is refused, as the settings come from `security.dashboards.*`; `preferred_tenants` and `sign_in_options` are always empty |
 | LDAP, Active Directory, OIDC, SAML, JWT, proxy and client-certificate authentication | Basic with internal users only |
-| On-behalf-of tokens | API keys are in (vNEXT, ADR 0089), in a cluster too (vNEXT, ADR 0099) |
-| `COMPLIANCE_EXTERNAL_CONFIG`, `resolve_bulk_requests`, and the data stream and `kafka` audit sinks | The audit log is in 3.41.0, watched document reads and writes (`COMPLIANCE_DOC_*`) in 3.44.0, security configuration and settings changes after it, and the `webhook` and `external_opensearch` sinks in vNEXT (ADR 0076) |
+| On-behalf-of tokens | API keys are in (3.45.0, ADR 0089), in a cluster too (3.45.0, ADR 0099) |
+| `COMPLIANCE_EXTERNAL_CONFIG`, `resolve_bulk_requests`, and the data stream and `kafka` audit sinks | The audit log is in 3.41.0, watched document reads and writes (`COMPLIANCE_DOC_*`) in 3.44.0, security configuration and settings changes after it, and the `webhook` and `external_opensearch` sinks in 3.45.0 (ADR 0076) |
 | `api/securityconfig`, `api/allowlist`, `api/nodesdn`, `api/ssl/*`, `api/cache`, `api/migrate`, `api/validate` | 404 like any unknown path |
 | `do_not_fail_on_forbidden` | A wildcard that reaches a forbidden index refuses the whole request, as OpenSearch does by default |
 | Searching a point in time with permissions on its own indices only | A `pit` search runs on `/_search` and needs `indices:data/read/search` on every index; OpenSearch checks the point in time's indices (ADR 0039) |
@@ -89,8 +89,8 @@ and `geo_point` fields with `composite` and `date_range` (§4, ADR 0035). The ne
 
 1. Done in 3.0.1: a security audit of 3.0 and a test-strictness pass (ADR 0039).
 2. Done in 3.1.0: document- and field-level security on a single node (§6, ADR 0040). Audit logs followed in 3.41.0
-   (ADR 0076), which also orders the rest of §6: compliance audit, field masking (vNEXT), API keys (vNEXT), document- and field-level
-   security in a cluster (vNEXT), then tenants (vNEXT, ADR 0091).
+   (ADR 0076), which also orders the rest of §6: compliance audit, field masking (3.45.0), API keys (3.45.0), document- and field-level
+   security in a cluster (3.45.0), then tenants (3.45.0, ADR 0091).
 3. Done in 3.2.0: the tasks API and `wait_for_completion=false`, so long `_reindex` and by-query runs can be followed and cancelled (§3, ADR 0041).
 4. Done in 3.3.0 and 3.4.0: ingest pipelines without scripts (§2, ADR 0042), then the parsing processors (ADR 0043).
 5. Done: `_analyze` in 3.5.0 (milestone 1, ADR 0044), and `_validate/query` and `_explain` in 3.6.0 (milestone 2, ADR 0045).

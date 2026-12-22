@@ -35,7 +35,7 @@ curl -s localhost:9200/_plugins/_replication/edge-1-logs/_status
   roles.
 
 <Aside type="note" title="What comes next">
-In the first release the site's primaries had to be on the node the center reaches; since vNEXT a site of any size
+In the first release the site's primaries had to be on the node the center reaches; since 3.45.0 a site of any size
 can be followed, each shard read from its primary, and auto-follow rules start a follower for every index matching a
 pattern, new ones included. `follower_stats` and `leader_stats` show how each copy is doing. See [Clustering](../../guides/clustering/#cross-cluster-replication).
 </Aside>

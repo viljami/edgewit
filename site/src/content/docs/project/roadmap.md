@@ -124,24 +124,24 @@ order of the later items.
 - **Compliance audit of documents (3.44.0):** who read which watched fields and who wrote or deleted which documents,
   with the change as a JSON Patch, as OpenSearch's compliance audit logging records it. See
   [Compliance](../../guides/users-and-roles/#compliance-who-read-and-changed-which-documents).
-- **Compliance audit of security and settings changes (vNEXT):** every change to users, roles, role mappings, action
+- **Compliance audit of security and settings changes (3.45.0):** every change to users, roles, role mappings, action
   groups and the audit configuration, with password hashes hidden, and every cluster and index settings change with
   its old and new value. See
   [Security and settings changes](../../guides/users-and-roles/#security-and-settings-changes).
-- **Audit log to another cluster or a webhook (vNEXT):** the `external_opensearch` and `webhook` destinations of
+- **Audit log to another cluster or a webhook (3.45.0):** the `external_opensearch` and `webhook` destinations of
   OpenSearch's audit log, so the audit trail can live outside the cluster it watches, or reach Slack. See
   [Audit logs](../../guides/users-and-roles/#audit-logs).
-- **Field masking (vNEXT):** a role's `masked_fields` shows sensitive values hashed (with the same salted hash as
+- **Field masking (3.45.0):** a role's `masked_fields` shows sensitive values hashed (with the same salted hash as
   OpenSearch) or rewritten by regular expression, so a user can count and match records without reading the values.
   See [Field masking](../../guides/users-and-roles/#field-masking).
-- **API keys (vNEXT):** OpenSearch 3.7's `_plugins/_security/api/apitokens`, so scripts and pipelines sign in with
+- **API keys (3.45.0):** OpenSearch 3.7's `_plugins/_security/api/apitokens`, so scripts and pipelines sign in with
   `Authorization: ApiKey` and a key's own scoped permissions instead of a user's password, and keys can be revoked
   at once. See [API keys](../../guides/users-and-roles/#api-keys).
-- **Dashboards tenants (vNEXT):** `tenants.yml`, `_plugins/_security/api/tenants` and roles' `tenant_permissions`, so
+- **Dashboards tenants (3.45.0):** `tenants.yml`, `_plugins/_security/api/tenants` and roles' `tenant_permissions`, so
   Dashboards' tenant selector lists the tenants each user may read or write, and each tenant, private ones included,
   keeps its own saved objects. See
   [Dashboards tenants](../../guides/users-and-roles/#dashboards-tenants).
-- **Document- and field-level security in a cluster (vNEXT):** a restricted user's searches, counts, gets and `_mget`
+- **Document- and field-level security in a cluster (3.45.0):** a restricted user's searches, counts, gets and `_mget`
   work on any node of a cluster; each node applies the user's `dls`, `fls` and `masked_fields` to its own shards, as
   OpenSearch does. See [Document- and field-level security](../../guides/users-and-roles/#document--and-field-level-security).
 
@@ -149,9 +149,9 @@ order of the later items.
 
 - **Clustering at OpenSearch's level.** Clustering is being built out to match OpenSearch, in milestones that each
   ship on their own. Done so far: recovery after a reboot, disk-aware allocation, drain, explain and steer, cluster
-  state at scale, snapshots v2, snapshot policies, cross-cluster search, cross-cluster replication with auto-follow and stats, and reads without refusals in a cluster (`_validate`, `_explain`, `collapse`, `top_hits`, `filters`, scroll, point in time and `slice`) and admin without refusals (custom `routing`, background tasks across the cluster, and security changes and API keys through the REST API on any node) (vNEXT). Still to come, in this order:
+  state at scale, snapshots v2, snapshot policies, cross-cluster search, cross-cluster replication with auto-follow and stats, and reads without refusals in a cluster (`_validate`, `_explain`, `collapse`, `top_hits`, `filters`, scroll, point in time and `slice`) and admin without refusals (custom `routing`, background tasks across the cluster, and security changes and API keys through the REST API on any node) (3.45.0). Still to come, in this order:
   - **Cross-cluster search, the rest:** `_count` and `_msearch` across clusters (remote clusters, `_remote/info` and
-    `alias:index` in `_search` are done, vNEXT).
+    `alias:index` in `_search` are done, 3.45.0).
   - **Segment replication:** replicas copy the primary's segments instead of indexing every document again.
   - **Remote-backed storage:** segments and the write-ahead log kept in object storage, so a lost node's shards come
     back without a live copy.
@@ -166,7 +166,7 @@ order of the later items.
   in a cluster and Dashboards tenants are done; `COMPLIANCE_EXTERNAL_CONFIG` follows.
 - **The change feed, continued.** Cheap polls (an indexed `_seq_no`, so a read skips unchanged documents), long
   polling (a read that waits for the next change), and document- and field-level security applied to the feed (reads
-  from any node of a cluster are done, vNEXT).
+  from any node of a cluster are done, 3.45.0).
 - **`match` with `AND`.** The one search of the comparison where OpenSearch is still ahead, by about 5%.
 - **Performance and size targets,** after the comparison: hard memory, image size and latency targets, set from the
   benchmark data and enforced in CI.

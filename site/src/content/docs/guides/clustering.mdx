@@ -191,7 +191,7 @@ cluster.
 ## Remote clusters
 
 A cluster can name other Edgewit clusters by the transport addresses of some of their nodes, with OpenSearch's
-settings (vNEXT). A device searched from elsewhere runs as a cluster of one, and with transport TLS the clusters must
+settings (3.45.0). A device searched from elsewhere runs as a cluster of one, and with transport TLS the clusters must
 trust each other's certificate authority.
 
 ```sh
@@ -204,7 +204,7 @@ curl -s localhost:9200/_remote/info
 `_remote/info` asks each seed whether it answers and reports the remote as `connected` when a node of a formed
 cluster does.
 
-A search then names a remote cluster's indices as `alias:index`, and the alias may be a pattern (vNEXT):
+A search then names a remote cluster's indices as `alias:index`, and the alias may be a pattern (3.45.0):
 
 ```sh
 curl -s -XPOST 'localhost:9200/logs-*,edge-*:logs-*/_search' -H 'content-type: application/json' -d '{
@@ -221,7 +221,7 @@ point in time do not reach remote clusters yet.
 
 ## Cross-cluster replication
 
-A central cluster can keep a live, read-only copy of a site's index (vNEXT). With the site named as a remote cluster,
+A central cluster can keep a live, read-only copy of a site's index (3.45.0). With the site named as a remote cluster,
 start a follower index:
 
 ```sh
@@ -238,7 +238,7 @@ replay. With security on, the site checks the user who started the replication w
 can be followed: the node the central cluster reaches reads each shard from its primary.
 
 To follow every index of a site that matches a pattern, those it has and those it creates later, add an auto-follow
-rule (vNEXT):
+rule (3.45.0):
 
 ```sh
 curl -X POST localhost:9200/_plugins/_replication/_autofollow -H 'content-type: application/json' -d '{
@@ -253,7 +253,7 @@ each new one. `DELETE` with `leader_alias` and `name` removes the rule; the foll
 
 `GET /_plugins/_replication/follower_stats` on the central cluster shows each syncing follower's changes read and
 written, failures and checkpoints; `GET /_plugins/_replication/leader_stats` on a site shows what its followers took
-from it (vNEXT).
+from it (3.45.0).
 
 ## Removing a node for good
 
@@ -274,7 +274,7 @@ and says which index: start the node again, or add replicas first.
 
 The transport carries no user credentials, so a cluster with security on needs mutual TLS between its nodes
 (`transport.tls.*`); drop `DISABLE_SECURITY_PLUGIN` once it is in place. Users, roles, the audit configuration and
-API keys changed through the security REST API on any node are in force on every node (vNEXT), or give every node the
+API keys changed through the security REST API on any node are in force on every node (3.45.0), or give every node the
 same files with `security.source = "files"` (see [Users and roles](../users-and-roles/)). Give each node a
 certificate from your own authority. Each node then accepts only nodes whose certificate that authority signed:
 
@@ -370,7 +370,7 @@ ISM policies can take a snapshot too, with the `snapshot` action, for example be
 
 ## Keeping related documents on one shard
 
-A custom `routing` (vNEXT) puts a document on the shard of the routing value instead of its `_id`, as OpenSearch
+A custom `routing` (3.45.0) puts a document on the shard of the routing value instead of its `_id`, as OpenSearch
 does. Route by tenant or user, and a search with the same `routing` reads only that shard, on whichever node holds it:
 
 ```sh
@@ -384,7 +384,7 @@ mappings, a write or read without one is refused, so a missing routing cannot pu
 
 ## Long jobs in the background
 
-`_reindex`, `_delete_by_query` and `_update_by_query` with `wait_for_completion=false` (vNEXT) answer a task id at
+`_reindex`, `_delete_by_query` and `_update_by_query` with `wait_for_completion=false` (3.45.0) answer a task id at
 once, as in OpenSearch. Every data node runs its part as a child task of that one; any node shows the merged result
 once all parts are done, and cancelling the task stops every part:
 
@@ -404,7 +404,7 @@ curl -X POST 'localhost:9200/_tasks/<node id>:12/_cancel'
 - Copies are balanced by count, not by shard size; disk watermarks, filters and awareness only decide where a copy
   may go. `total_shards_per_node` and the other `cluster.routing.*` settings are kept but not applied.
 - Scroll, point in time (both with `slice`), `collapse`, `top_hits` and the `filters` aggregation work across nodes
-  (vNEXT); a point
+  (3.45.0); a point
   in time search does not take `top_hits`, `filters` or `collapse` with `inner_hits` yet.
 - Across clusters, `_count` and `_msearch` are not there yet; they are on the
   [roadmap](../../project/roadmap/).
