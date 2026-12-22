@@ -39,10 +39,12 @@ pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> 
         clauses
             .iter()
             .map(|clause| {
-                Ok(rewrite::Item {
-                    whole: compile(clause, ctx)?,
-                    parts: pure_disjunction(clause, ctx)?,
-                })
+                let parts = pure_disjunction(clause, ctx)?;
+                let whole = match (clause, &parts) {
+                    (Query::Bool(_), Some(_)) => None,
+                    _ => Some(compile(clause, ctx)?),
+                };
+                Ok(rewrite::Item { whole, parts })
             })
             .collect()
     };
@@ -76,8 +78,8 @@ pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> 
         should,
         minimum,
     } = clauses;
-    let mut must: Vec<Compiled> = must.into_iter().map(|item| item.whole).collect();
-    let should: Vec<Compiled> = should.into_iter().map(|item| item.whole).collect();
+    let mut must: Vec<Compiled> = must.into_iter().map(rewrite::Item::into_whole).collect();
+    let should: Vec<Compiled> = should.into_iter().map(rewrite::Item::into_whole).collect();
     let required = !must.is_empty() || !filter.is_empty();
     let minimum = if query.minimum_should_match.is_some() || required {
         minimum
@@ -114,6 +116,7 @@ fn pure_disjunction(query: &Query, ctx: &Context<'_>) -> Result<Option<Vec<Compi
                     .as_deref()
                     .is_none_or(|spec| minimum_should_match(spec, inner.should.len()) <= 1) =>
         {
+            super::limits::check_clauses(ctx, inner.should.len())?;
             let mut parts = Vec::new();
             for clause in &inner.should {
                 match pure_disjunction(clause, ctx)? {
