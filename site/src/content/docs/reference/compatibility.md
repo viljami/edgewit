@@ -116,7 +116,8 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
   `format`), `exists`, `ids` and `bool` (`must`, `should`, `must_not`, `filter`). CIDR blocks in `term` on `ip` fields.
 - **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` fields.
 - **Full text:** `match`, `match_phrase`, `multi_match`, `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), BM25-scored as OpenSearch scores
-  them, with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers.
+  them, with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers, and `english` and `finnish` (vNEXT; see
+  [Mappings](../../guides/mappings/#searching-in-finnish-and-english)).
 - **Query string:** `query_string` and the `q` URL parameter, in Lucene's syntax: `field:value`, `"phrases"~2`,
   `(groups)`, `AND`/`OR`/`NOT`, `+`/`-`, `[1 TO 5]`, `>=10`, `_exists_:field`, `fox*`, `/fo[xy]+/`, `quikc~`, `^boosts`.
   Free text over every field is lenient, as in OpenSearch: a word a number or date field cannot hold matches nothing
@@ -165,6 +166,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | `dynamic: true` | maps new fields; `date_detection`, `dynamic_date_formats`, `numeric_detection` and dynamic templates tune it | maps new fields with the same types, on one node and in a cluster, and reads `date_detection`, `dynamic_date_formats`, `numeric_detection` and dynamic templates as OpenSearch does, `strict_allow_templates` and `false_allow_templates` included (see [Mappings](../../guides/mappings/)) |
 | `nested` fields | each object a hidden document; `nested` queries match within one object | stored as an object; a `nested` query runs on the whole document, so its clauses may match different objects |
 | `index: false`, `doc_values: false`, `ignore_above` | a field with `index: false` is searched through its doc values, and not at all without those; `doc_values: false` refuses sorts and aggregations; `ignore_above` skips long values | the same, errors included (3.52.1), in every index created from 3.52.1 on; an older index keeps every value searchable until you reindex it (see [Mappings](../../guides/mappings/#fields-you-do-not-search)). `store` and `norms` are kept and shown and change nothing |
+| Language analyzers | 35 languages, most of them tuned with `stopwords` and `stem_exclusion` | `english` and `finnish` (vNEXT), with OpenSearch's own stop words. CI compares over 25,000 words of each with OpenSearch 3.10.1: every token, offset and position is the same. The others, `stopwords` and `stem_exclusion` are refused with a 400 |
 | Highlighting | the `unified` highlighter cuts fragments at sentences | marks the same whole words in `_source` values, cuts fragments at word boundaries; a value shorter than `fragment_size` is one fragment, as in OpenSearch |
 | `script_fields` | Painless | only an empty `script_fields` is accepted |
 | Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned, written synchronously and searched like primaries (round robin, no adaptive replica selection) |
@@ -202,7 +204,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 
 ## Not supported yet
 
-Refused with a 400: `fuzziness` on `match` and `multi_match`, custom and language analyzers, `multi_match` types `cross_fields`,
+Refused with a 400: `fuzziness` on `match` and `multi_match`, custom analyzers, language analyzers other than `english` and `finnish`, `multi_match` types `cross_fields`,
 `phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix`, `wildcard` and `regexp`, suggesters, `level=shards` in health, `_cluster/stats`, cross-cluster search and replication, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
 `_update_by_query` too), SQL and PPL date functions and expressions in `WHERE`, `GROUP BY` and `ORDER BY`, SQL and PPL in a cluster, PPL's commands other than those listed above, remote reindex, the ingest processors not listed above (such as `geoip` and `user_agent`), data streams, snapshot repository types other than `fs`, `s3`, `azure` and `gcs`, searchable snapshots, ISM actions other than `rollover`, `delete` and `snapshot`, char filters, normalizers and the tokenizers and filters `_analyze` does not list above; and the `geo_shape` type and other geo queries and aggregations. See the [roadmap](../../project/roadmap/).
 

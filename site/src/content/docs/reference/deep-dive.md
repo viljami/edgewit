@@ -29,7 +29,8 @@ proxy with TLS in front of it.
   backpressure.
 - **Search:** `match_all`, `term`, `terms`, `range` (with date math), `exists`, `ids`, `bool`, `query_string`,
   sorting, paging, `search_after`, `_source` filtering, `track_total_hits`, `collapse` and `_msearch`.
-- **Full text:** the `text` type with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers;
+- **Full text:** the `text` type with the `standard`, `simple`, `whitespace`, `keyword`, `stop`,
+  `english` and `finnish` analyzers;
   `match`, `match_phrase`, `multi_match`, `prefix` and `wildcard`, scored with BM25 as OpenSearch scores them.
 - **Aggregations:** `terms`, `histogram`, `date_histogram`, `range`, and the metrics `avg`, `min`, `max`, `sum`,
   `stats`, `value_count`, `percentiles`, `cardinality` and `top_hits`, with sub-aggregations and pipeline
