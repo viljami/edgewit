@@ -171,7 +171,7 @@ order of the later items.
      query apply (3.47.0). Next: `ignore_above` and `index: false`.
   4. **OpenSearch clients work in the first hour:** the index settings that clients and log shippers send, such as
      `index.codec` and `index.translog.durability`, are accepted (done, 3.49.0). So are
-     conditional writes, `if_seq_no` and `if_primary_term`, and `retry_on_conflict` (done, vNEXT). Next: indices
+     conditional writes, `if_seq_no` and `if_primary_term`, and `retry_on_conflict` (done, 3.50.0). Next: indices
      created by the first write (`action.auto_create_index`), and `index.hidden`.
   5. **Safe upgrades and a way in:** a test in CI that upgrades a loaded cluster node by node from the previous
      release, then `_reindex` from a remote OpenSearch.

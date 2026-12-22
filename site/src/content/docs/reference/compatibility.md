@@ -57,7 +57,7 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `PUT`, `POST /{index}/_create/{id}` | Create only; `409` if it exists |
 | `GET`, `HEAD`, `DELETE /{index}/_doc/{id}` | Get (real-time), check and delete a document |
 | `GET`, `POST [/{index}]/_mget` | Multi-get |
-| `POST /{index}/_update/{id}` | Partial update: `doc`, `upsert`, `doc_as_upsert`, `detect_noop`, `retry_on_conflict`, `if_seq_no` and `if_primary_term` (vNEXT) |
+| `POST /{index}/_update/{id}` | Partial update: `doc`, `upsert`, `doc_as_upsert`, `detect_noop`, `retry_on_conflict`, `if_seq_no` and `if_primary_term` (3.50.0) |
 | `POST /{index}/_delete_by_query` | Delete by query |
 | `POST /{index}/_update_by_query` | Update by query, without a script: each match is indexed again with its current source |
 | `POST /_reindex` | Reindex within the cluster, without a script: `source` with `query` and `size`, `dest` with `op_type`, `max_docs`, `conflicts` |
@@ -66,7 +66,7 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}/{snapshot}` | Take (incremental, in the background with `wait_for_completion=false`, with `metadata` and the global state), list and delete snapshots |
 | `GET /_snapshot[/{repository}[/{snapshot}]]/_status`, `PUT /_snapshot/{repository}/{snapshot}/_clone/{target}` | Snapshot status per shard; clone some of a snapshot's indices |
 | `POST /_snapshot/{repository}/{snapshot}/_restore` | Restore, with `indices`, `rename_pattern`, `rename_replacement`, `include_aliases`, `include_global_state`, `index_settings` and `ignore_index_settings` |
-| `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions, each with its own `if_seq_no` and `if_primary_term` (vNEXT) |
+| `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions, each with its own `if_seq_no` and `if_primary_term` (3.50.0) |
 | `GET`, `POST [/{index}]/_search` | Search, with `q` (a `query_string` that replaces the body's query, with `df` and `default_operator`), `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...) and `search_type=dfs_query_then_fetch` |
 | `GET`, `POST [/{index}]/_count` | Count, with `q` |
 | `?scroll=` on `_search`, `GET`, `POST`, `DELETE /_search/scroll` | Scroll: pages over the index as it was when the scroll opened, with `slice` for parallel reads (3.45.0); in a cluster too, continued or freed through any node (3.45.0) |
@@ -177,8 +177,8 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.number_of_routing_shards`, `index.priority` and `index.append_only.enabled` tune storage and recovery | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0) |
 | Query size | at most 1024 clauses (`indices.query.bool.max_clause_count`) in one `bool` and in the whole query, and 65,536 values in one `terms` (`index.max_terms_count`) | the same limits and settings, with the clauses counted per `bool`, not over the whole query (3.47.0) |
 | Memory of a search | circuit breakers: a search that would keep too much fails with a 429 `circuit_breaking_exception` (`indices.breaker.request.limit`, 60% of the JVM heap) | the `request` breaker only, with the same setting, error and `_nodes/stats/breaker`: 60% of the node's memory, or of its container's limit; sizes are estimates (3.48.0) |
-| Conditional writes | `if_seq_no` and `if_primary_term`; a document keeps the primary term of its last write | the same parameters and errors (vNEXT); a document shows its shard's present primary term, so a condition read before a failover or a move of the primary conflicts once: read the document again |
-| `retry_on_conflict` | an update that lost a race is tried again | accepted (vNEXT); a document's updates run one after the other, so an update never loses a race |
+| Conditional writes | `if_seq_no` and `if_primary_term`; a document keeps the primary term of its last write | the same parameters and errors (3.50.0); a document shows its shard's present primary term, so a condition read before a failover or a move of the primary conflicts once: read the document again |
+| `retry_on_conflict` | an update that lost a race is tried again | accepted (3.50.0); a document's updates run one after the other, so an update never loses a race |
 | Failed `_bulk` | refuses all of it | keeps the batches written before the failure (a batch is 1000 operations or 4 MiB), because bodies are streamed |
 | `cardinality` past `precision_threshold` | HyperLogLog++ with bias tables | a sketch of the same size read with Ertl's estimator: the same accuracy, a slightly different number |
 | `terms` across indices or shards | may report a count error bound | exact counts, `doc_count_error_upper_bound` is always 0 |
