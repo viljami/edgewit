@@ -48,6 +48,7 @@ pub mod shard;
 pub mod sm;
 pub mod snapshot;
 pub mod sql;
+pub mod stop;
 pub mod store;
 pub mod template;
 pub mod units;

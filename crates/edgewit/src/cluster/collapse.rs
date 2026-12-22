@@ -11,7 +11,10 @@ use edgewit_core::{
 };
 use serde_json::{Map, Value, json};
 
-use super::{Cluster, search::answer};
+use super::{
+    Cluster,
+    search::{answer, late::Left},
+};
 use crate::{error::OpenSearchError, preference::Preference, security::restrictions::Reader};
 
 /// Fills each hit of `body` with its group's `inner_hits`, when `raw` collapses with some.
@@ -22,7 +25,7 @@ use crate::{error::OpenSearchError, preference::Preference, security::restrictio
 pub async fn expand(
     (cluster, engine, reader): (&Arc<Cluster>, &Arc<Engine>, &Reader),
     (index, raw): (&str, &[u8]),
-    collapse: Option<Collapse>,
+    (collapse, left): (Option<Collapse>, &Left),
     body: &mut Value,
 ) -> Result<(), Response> {
     let Some(collapse) = collapse.filter(|collapse| !collapse.inner_hits.is_empty()) else {
@@ -39,10 +42,13 @@ pub async fn expand(
         return Ok(());
     };
     for hit in hits {
+        if left.over() {
+            break;
+        }
         let value = hit["fields"][field][0].clone();
         let mut inner = Map::new();
         for (name, options) in &options {
-            let group = group(options, &query, field, &value);
+            let group = left.limit(group(options, &query, field, &value));
             let node = request::body(&group).map_err(OpenSearchError::from)?;
             let parsed =
                 request::search(node.as_ref(), None, None).map_err(OpenSearchError::from)?;
@@ -55,6 +61,7 @@ pub async fn expand(
                 Preference::default(),
             ))
             .await?;
+            left.stopped(found["timed_out"] == true);
             let hits = &found["hits"];
             inner.insert(
                 name.clone(),

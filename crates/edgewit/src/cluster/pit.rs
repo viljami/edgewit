@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use super::{
     Cluster,
     parts::{self, Opening},
-    search::{Gathered, ShardSearch, plan, reduce},
+    search::{Gathered, ShardSearch, late::Left, plan, reduce},
 };
 use crate::{
     contexts::{self, Context},
@@ -105,11 +105,14 @@ pub async fn search(
         count: false,
         shards: Vec::new(),
     };
-    let partials = parts::page((cluster, engine), (number, &held), &search, None, keep).await?;
+    let left = Left::to_find(parsed.timeout);
+    let part = (number, &held);
+    let partials = parts::page((cluster, engine), part, (&search, &left), None, keep).await?;
     let gathered = Gathered {
         partials,
         metas: held.metas,
         failed: held.failed,
+        late: left.late(),
     };
     reduce(gathered, parsed).await
 }

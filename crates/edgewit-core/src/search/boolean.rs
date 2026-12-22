@@ -17,6 +17,7 @@ use super::{
     query::{Bool, Query},
 };
 use crate::error::IndexError;
+use crate::stop::Pace;
 
 /// Compiles a `bool` query.
 ///
@@ -256,7 +257,11 @@ fn conjunction(
     filter: &mut [Box<dyn Scorer>],
     mut target: DocId,
 ) -> DocId {
+    let mut pace = Pace::default();
     loop {
+        if pace.late() {
+            return TERMINATED;
+        }
         let mut agreed = true;
         for scorer in must.iter_mut().chain(filter.iter_mut()) {
             let doc = align(scorer.as_mut(), target);
@@ -314,6 +319,7 @@ impl SumBoolScorer {
     /// Moves to the first match at or after `target`, with its score.
     fn next_from(&mut self, mut target: DocId) -> DocId {
         let required = !self.must.is_empty() || !self.filter.is_empty();
+        let mut pace = Pace::default();
         loop {
             // The next candidate: every required clause matches it, or else some `should` clause does.
             let doc = if required {
@@ -325,7 +331,7 @@ impl SumBoolScorer {
                     .min()
                     .unwrap_or(TERMINATED)
             };
-            if doc == TERMINATED {
+            if doc == TERMINATED || pace.late() {
                 self.doc = TERMINATED;
                 return TERMINATED;
             }

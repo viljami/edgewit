@@ -28,6 +28,7 @@ mod scorer;
 
 pub use scored::Scored;
 
+use crate::stop::Pace;
 use scorer::{Bounded, ClauseDocs, TextScorer};
 
 /// Lucene's `BM25Similarity` defaults.
@@ -269,11 +270,15 @@ impl Weight for TextQuery {
         }
         let mut scorer = self.score_segment(reader, 1.0)?;
         let mut threshold = threshold;
+        let mut pace = Pace::default();
         let mut doc = scorer.doc();
         while doc != TERMINATED {
             let score = scorer.score();
             if score > threshold {
                 threshold = callback(doc, score);
+            }
+            if pace.late() {
+                break;
             }
             doc = scorer.advance();
         }

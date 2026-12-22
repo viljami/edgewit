@@ -64,6 +64,7 @@ use crate::{
     catalog::IndexMeta,
     error::IndexError,
     shard::Shard,
+    stop,
 };
 
 /// The index and shard a search runs on.
@@ -96,6 +97,8 @@ pub struct SearchResult {
     pub shards: usize,
     /// The `aggregations` object, when the request asked for any.
     pub aggregations: Option<Map<String, Value>>,
+    /// Whether the search stopped at its `timeout` with what it had found (ADR 0115).
+    pub timed_out: bool,
 }
 
 /// Epoch milliseconds now, for date math.
@@ -115,7 +118,13 @@ pub fn now() -> i64 {
 /// OpenSearch's `search_phase_execution_exception` wrapping a shard's failure: a value a field cannot hold, an
 /// unmapped sort field, a result window over 10 000, or a `search_after` that does not fit the sort.
 pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResult, IndexError> {
-    pinned::holding(targets, || search_pinned(targets, request))
+    let (result, timed_out) = stop::within(request.timeout, || {
+        pinned::holding(targets, || search_pinned(targets, request))
+    });
+    Ok(SearchResult {
+        timed_out,
+        ..result?
+    })
 }
 
 fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchResult, IndexError> {
@@ -143,6 +152,10 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         Vec::new()
     };
     for (target, (meta, shard)) in targets.iter().enumerate() {
+        // The first shard always says how the values show, however late the search is.
+        if target > 0 && stop::now() {
+            break;
+        }
         fields = SortField::resolve(&specs, &meta.mappings, &meta.name, &meta.uuid)
             .map_err(|err| err.on_shard(&meta.name))?;
         let plan = Plan {
@@ -206,6 +219,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         hits: rendered,
         shards: targets.len(),
         aggregations: finish(targets, request, aggregated, &charge)?,
+        timed_out: false,
     })
 }
 
@@ -324,6 +338,7 @@ fn collect_target(
     };
     let Some(aggs) = aggs else {
         let mut collected = searcher.search(&*query, &collector).map_err(io)?;
+        stop::check()?;
         collected.total = collected.total.saturating_sub(uncounted);
         return Ok((collected, None));
     };
@@ -349,6 +364,7 @@ fn collect_target(
             .0
     };
     collected.total = collected.total.saturating_sub(uncounted);
+    stop::check()?;
     let states = aggregating.states()?;
     Ok((collected, Some((plans, states))))
 }

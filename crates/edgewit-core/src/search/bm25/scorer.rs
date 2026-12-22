@@ -16,6 +16,7 @@ pub use block_max::{Bounded, run as block_max};
 pub use phrase::run as phrase;
 
 use super::{Clause, Norms, f32_of, int_to_byte4, phrase_freq, sloppy_freq, u32_f32};
+use crate::stop::Pace;
 
 /// One clause's documents: a term's, or those where a phrase's terms all occur (in order, within the slop).
 pub struct ClauseDocs {
@@ -56,6 +57,7 @@ impl ClauseDocs {
             }
             return doc;
         }
+        let mut pace = Pace::default();
         loop {
             doc = self.candidate(doc);
             if doc == TERMINATED {
@@ -68,6 +70,10 @@ impl ClauseDocs {
                 self.freq = freq;
                 return doc;
             }
+            if pace.late() {
+                self.doc = TERMINATED;
+                return TERMINATED;
+            }
             doc = self.advance_lead();
         }
     }
@@ -77,7 +83,8 @@ impl ClauseDocs {
         let Some((first, rest)) = self.postings.split_first_mut() else {
             return TERMINATED;
         };
-        while doc != TERMINATED {
+        let mut pace = Pace::default();
+        while doc != TERMINATED && !pace.late() {
             // Leapfrog: the lead's next document that every other term has too.
             let target = rest.iter_mut().fold(doc, |target, other| {
                 if other.doc() < target {
@@ -195,6 +202,7 @@ impl TextScorer {
             self.doc = doc;
             return doc;
         }
+        let mut pace = Pace::default();
         loop {
             let doc = if self.minimum >= self.clauses.len() {
                 self.all_from(target)
@@ -214,6 +222,10 @@ impl TextScorer {
                 .iter()
                 .filter(|clause| clause.doc == doc)
                 .count();
+            if pace.late() {
+                self.doc = TERMINATED;
+                return TERMINATED;
+            }
             if matched < self.minimum {
                 target = doc + 1;
                 continue;
@@ -234,7 +246,11 @@ impl TextScorer {
 
     /// The first document at or after `target` that every clause matches, the rarest clause leading.
     fn all_from(&mut self, mut target: DocId) -> DocId {
+        let mut pace = Pace::default();
         loop {
+            if pace.late() {
+                return TERMINATED;
+            }
             let mut agreed = true;
             for &index in &self.rarest {
                 let doc = self.clauses[index].seek(target);

@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::stop::Pace;
 use tantivy::{Searcher, schema::Field};
 
 /// One term of the expansion.
@@ -39,10 +40,11 @@ pub fn expand(
     let mut start = base.to_vec();
     start.extend_from_slice(prefix.as_bytes());
     let mut found: BTreeMap<String, f32> = BTreeMap::new();
+    let mut pace = Pace::default();
     for reader in searcher.segment_readers() {
         let index = reader.inverted_index(field)?;
         let mut stream = index.terms().range().ge(&start).into_stream()?;
-        while stream.advance() {
+        while !pace.late() && stream.advance() {
             if !stream.key().starts_with(&start) {
                 break;
             }

@@ -7,6 +7,7 @@ use tantivy::{DocId, DocSet, TERMINATED, postings::Postings};
 
 use super::super::{Norms, f32_of, int_to_byte4, u32_f32};
 use super::ClauseDocs;
+use crate::stop::Pace;
 
 /// The documents where the phrase `docs` occurs, each passed to `callback` when its score beats the threshold
 /// `callback` last returned (starting from `threshold`). Scores are those [`TextScorer`](super::TextScorer) gives.
@@ -18,9 +19,10 @@ pub fn run(
     callback: &mut dyn FnMut(DocId, f32) -> f32,
 ) {
     let mut doc = docs.postings.first().map_or(TERMINATED, DocSet::doc);
+    let mut pace = Pace::default();
     loop {
         doc = docs.candidate(doc);
-        if doc == TERMINATED {
+        if doc == TERMINATED || pace.late() {
             return;
         }
         let length = norms.map_or(0, |norms| norms.first(doc));

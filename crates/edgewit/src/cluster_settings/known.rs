@@ -1,8 +1,9 @@
 //! The cluster settings Edgewit accepts, their defaults and the values they take.
 
 use edgewit_cluster::state::disk::Watermark;
+use edgewit_core::units;
 
-use crate::{error::OpenSearchError, memory, params};
+use crate::{error::OpenSearchError, memory, search::timeout};
 
 /// How a setting's value is checked.
 #[derive(Debug, Clone, Copy)]
@@ -69,7 +70,7 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (REQUEST_LIMIT, Kind::Memory, "60%"),
     (MAX_CLAUSES, Kind::Int(1), "1024"),
     ("indices.recovery.max_bytes_per_sec", Kind::Text, "40mb"),
-    ("search.default_search_timeout", Kind::Time, "-1"),
+    (timeout::DEFAULT, Kind::Time, "-1"),
     ("search.max_buckets", Kind::Int(0), "65535"),
 ];
 
@@ -111,9 +112,7 @@ pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearch
         Kind::Watermark if Watermark::parse(text).is_none() => refused(format!(
             "failed to parse setting [{name}] with value [{text}] as a size in bytes: unit is missing or unrecognized"
         )),
-        Kind::Time if params::duration(text).is_none() && text != "-1" => refused(format!(
-            "failed to parse setting [{name}] with value [{text}] as a time value: unit is missing or unrecognized"
-        )),
+        Kind::Time => Ok(units::time_value(name, text).map(|_| ())?),
         _ => Ok(()),
     }
 }

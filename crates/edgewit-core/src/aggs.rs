@@ -35,7 +35,7 @@ pub use collect::Aggregating;
 pub use render::fill::{max_buckets, set_max_buckets};
 pub use request::{Agg, parse};
 
-use crate::{breaker::Charge, error::IndexError};
+use crate::{breaker::Charge, error::IndexError, stop};
 use plan::Plan;
 use state::State;
 
@@ -57,7 +57,7 @@ impl<'a> Reduction<'a> {
         }
     }
 
-    /// Adds one shard's states.
+    /// Adds one shard's states, unless the search has no time left to show them.
     ///
     /// # Errors
     ///
@@ -68,8 +68,10 @@ impl<'a> Reduction<'a> {
         states: Vec<State>,
         charge: &Charge,
     ) -> Result<(), IndexError> {
-        for ((state, shard), agg) in self.states.iter_mut().zip(states).zip(self.aggs) {
-            state.merge(shard, agg);
+        if !stop::shown() {
+            for ((state, shard), agg) in self.states.iter_mut().zip(states).zip(self.aggs) {
+                state.merge(shard, agg);
+            }
         }
         self.plans.get_or_insert(plans);
         charge.check("<reduce_aggs>")

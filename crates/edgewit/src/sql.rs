@@ -22,9 +22,9 @@ use edgewit_core::{
 use serde_json::Value;
 
 use crate::{
-    indices::blocking,
     params,
     ql::{self, Runner},
+    search::searching,
     security::{Caller, restrictions::Reader, user_name},
     state::AppState,
 };
@@ -96,7 +96,7 @@ async fn run(
     }
     let (engine, contexts) = (state.engine, state.contexts);
     let cluster = state.node.cluster_name.clone();
-    let answered = blocking(move || {
+    let answered = searching(move || {
         let on = (engine.as_ref(), contexts.as_ref(), &reader);
         Ok(match request {
             Request::Cursor(text) => cursor::next(on, owner.as_deref(), &text).map(Answer::Page),

@@ -27,9 +27,9 @@ use serde_json::{Value, json};
 
 use crate::{
     error::OpenSearchError,
-    indices::blocking,
     params,
     ql::{self, Runner},
+    search::searching,
     security::{Caller, restrictions::Reader},
     sql::{refused, text},
     state::AppState,
@@ -66,7 +66,7 @@ pub async fn post(
     }
     let parsed = parser::parse(&text_query).map_err(|error| refused(&error))?;
     let engine = state.engine;
-    let (columns, mut rows) = blocking(move || Ok(execute(&engine, &reader, &parsed)))
+    let (columns, mut rows) = searching(move || Ok(execute(&engine, &reader, &parsed)))
         .await?
         .map_err(|error| refused(&error))?;
     // PPL reads `fetch_size` as the most rows to answer, without a cursor.

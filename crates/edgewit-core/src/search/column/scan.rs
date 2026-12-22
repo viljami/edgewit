@@ -6,6 +6,7 @@
 use tantivy::{DocId, DocSet, Score, TERMINATED, query::Scorer};
 
 use super::{Columns, Test, spans::Bounds};
+use crate::stop;
 
 /// How many documents one block covers when iterating.
 const BLOCK: DocId = 4096;
@@ -92,6 +93,9 @@ impl ColumnScan {
                 return first;
             }
             start = end;
+            if stop::now() {
+                break;
+            }
         }
         self.found.clear();
         self.position = 0;

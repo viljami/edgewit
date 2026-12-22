@@ -10,7 +10,7 @@ use edgewit_core::{engine::Engine, search::partial::ShardPartial};
 use super::{
     Cluster,
     held::{self, Answer, Ask},
-    search::{Plan, ShardSearch, failed},
+    search::{Plan, ShardSearch, failed, late::Left},
 };
 use crate::{
     contexts::{self, Context, Held},
@@ -59,10 +59,13 @@ pub(crate) async fn open(
             scroll: opening.scroll,
         };
         match held::send((cluster, engine), member, ask).await {
-            Ok(Answer::Opened {
-                number,
-                partials: mut more,
-            }) => {
+            Ok((
+                Answer::Opened {
+                    number,
+                    partials: mut more,
+                },
+                _,
+            )) => {
                 nodes.push((member.id.clone(), number));
                 partials.append(&mut more);
             }
@@ -109,7 +112,8 @@ pub async fn keep(
 }
 
 /// Runs `search` (with no shards named) on every part of `held`, after the sort values `after` (JSON) for a scroll,
-/// renewing their keep-alive to `keep` when given. Context `number` is the coordinating node's, for the error.
+/// renewing their keep-alive to `keep` when given. The parts are searched one after another in the time `left`.
+/// Context `number` is the coordinating node's, for the error.
 ///
 /// # Errors
 ///
@@ -117,7 +121,7 @@ pub async fn keep(
 pub async fn page(
     (cluster, engine): (&Arc<Cluster>, &Arc<Engine>),
     (number, held): (u64, &Held),
-    search: &ShardSearch,
+    (search, left): (&ShardSearch, &Left),
     after: Option<String>,
     keep: Option<Duration>,
 ) -> Result<Vec<ShardPartial>, Response> {
@@ -129,11 +133,16 @@ pub async fn page(
         };
         let ask = Ask::Page {
             number: *part,
-            search: search.clone(),
+            search: ShardSearch {
+                body: left.limit(search.body.clone()),
+                ..search.clone()
+            },
             after: after.clone(),
             keep_ms: keep.map(millis),
         };
-        if let Answer::Page(mut more) = held::send((cluster, engine), member, ask).await? {
+        let (answer, late) = held::send((cluster, engine), member, ask).await?;
+        left.stopped(late);
+        if let Answer::Page(mut more) = answer {
             partials.append(&mut more);
         }
     }
@@ -148,7 +157,7 @@ pub async fn free(cluster: &Arc<Cluster>, engine: &Arc<Engine>, held: &Held) -> 
         let Some(member) = state.live_members().find(|member| member.id == *node) else {
             continue;
         };
-        if let Ok(Answer::Freed(count)) =
+        if let Ok((Answer::Freed(count), _)) =
             held::send((cluster, engine), member, Ask::Free(vec![*number])).await
         {
             freed += count;

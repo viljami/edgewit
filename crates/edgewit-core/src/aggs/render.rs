@@ -16,6 +16,7 @@ use super::{
 use crate::{
     breaker::{self, Charge},
     error::IndexError,
+    stop,
 };
 
 /// The `aggregations` object.
@@ -344,6 +345,9 @@ fn listed(
     let mut list = Vec::new();
     let mut by_key = Map::new();
     for ((key, text, bucket), piped) in entries.into_iter().zip(piped) {
+        if stop::shown() {
+            break;
+        }
         let mut out = Map::new();
         let name = text.clone().unwrap_or_else(|| match &key {
             Value::String(text) => text.clone(),

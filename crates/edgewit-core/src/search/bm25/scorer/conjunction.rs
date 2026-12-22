@@ -9,6 +9,7 @@ use tantivy::{DocId, SegmentReader, TERMINATED, schema::IndexRecordOption};
 
 use super::super::{Norms, TextQuery, f32_of, int_to_byte4, norm_cache, norms};
 use super::ClauseDocs;
+use crate::stop::Pace;
 
 /// A term is common when it is in more than one in this many documents.
 const COMMON: u32 = 8;
@@ -58,7 +59,8 @@ pub fn run(
     let Some(mut doc) = clauses.get(lead).map(|clause| clause.doc) else {
         return;
     };
-    while doc != TERMINATED {
+    let mut pace = Pace::default();
+    while doc != TERMINATED && !pace.late() {
         let mut next = doc.saturating_add(1);
         if sets.iter().all(|set| set.contains(doc)) {
             let mut agreed = doc;

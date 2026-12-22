@@ -30,14 +30,16 @@ use edgewit_core::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use self::late::Left;
 use super::{Cluster, route::Context};
 use crate::{
     error::OpenSearchError,
-    indices::blocking,
     preference::{Only, Pick, Preference},
+    search::{listening, searching},
     security::{identity::Identity, restrictions::Reader},
 };
 
+pub(super) mod late;
 mod plan;
 pub mod secured;
 
@@ -81,6 +83,8 @@ pub struct Gathered {
     pub metas: BTreeMap<String, IndexMeta>,
     /// The shards without a copy to read: index name and shard number.
     pub failed: Vec<(String, u32)>,
+    /// Whether a node stopped at the search's `timeout` with what it had found (ADR 0115).
+    pub late: bool,
 }
 
 /// Runs the query phase of `request` (with no shards named) on a copy of every shard of `request.index` in this
@@ -108,7 +112,8 @@ async fn gather_planned(
     reader: &Reader,
 ) -> Result<Gathered, Response> {
     let mut partials = Vec::new();
-    for answer in fan_out(cluster, engine, &plan, request, reader).await? {
+    let (answers, late) = fan_out(cluster, engine, &plan, request, reader).await?;
+    for answer in answers {
         match answer {
             ShardAnswer::Search(mut shards) => partials.append(&mut shards),
             ShardAnswer::Count(_) => {}
@@ -119,6 +124,7 @@ async fn gather_planned(
         partials,
         metas: plan.metas,
         failed: plan.failed,
+        late,
     })
 }
 
@@ -173,7 +179,7 @@ pub async fn answer(
         }
         let (engine, index, raw) = (Arc::clone(engine), index.to_owned(), raw.to_vec());
         let (mut parsed, reader) = (parsed, reader.clone());
-        return blocking(move || {
+        return searching(move || {
             let searched = crate::search::Searched {
                 index: &index,
                 reader: &reader,
@@ -185,10 +191,24 @@ pub async fn answer(
         .map_err(Response::from);
     }
     let (collapse, aggs) = (parsed.collapse.clone(), parsed.aggs.clone());
+    let left = Left::to_show(parsed.timeout);
     let gathered = gather_planned(cluster, engine, plan, &request, reader).await?;
     let mut body = reduce(gathered, parsed).await?;
-    super::collapse::expand((cluster, engine, reader), (index, raw), collapse, &mut body).await?;
-    super::deferred::fill((cluster, engine, reader), (index, raw), aggs, &mut body).await?;
+    super::collapse::expand(
+        (cluster, engine, reader),
+        (index, raw),
+        (collapse, &left),
+        &mut body,
+    )
+    .await?;
+    super::deferred::fill(
+        (cluster, engine, reader),
+        (index, raw),
+        (aggs, &left),
+        &mut body,
+    )
+    .await?;
+    left.show(&mut body);
     Ok(body)
 }
 
@@ -202,15 +222,17 @@ pub async fn reduce(gathered: Gathered, parsed: SearchRequest) -> Result<Value, 
         partials,
         metas,
         failed,
+        late,
     } = gathered;
     if partials.is_empty() && !failed.is_empty() {
         return Err(all_shards_failed().into());
     }
-    let result = blocking(move || {
-        partial::reduce(partials, &metas, &parsed).map(|result| (result, parsed.size))
+    let mut body = searching(move || {
+        let mut result = partial::reduce(partials, &metas, &parsed)?;
+        result.timed_out |= late;
+        Ok(crate::search::render_result(result, parsed.size))
     })
     .await?;
-    let mut body = crate::search::render_result(result.0, result.1);
     body["_shards"] = shards_with_failures(&failed, body["_shards"]["total"].as_u64().unwrap_or(0));
     Ok(body)
 }
@@ -240,7 +262,8 @@ pub async fn count(
     };
     let searched: usize = plan.by_node.values().map(|(_, shards)| shards.len()).sum();
     let mut total = 0;
-    for answer in fan_out(cluster, engine, &plan, &request, reader).await? {
+    let (answers, _) = fan_out(cluster, engine, &plan, &request, reader).await?;
+    for answer in answers {
         match answer {
             ShardAnswer::Count(count) => total += count,
             ShardAnswer::Search(_) => {}
@@ -253,14 +276,15 @@ pub async fn count(
     Ok(json!({"count": total, "_shards": shards_with_failures(&plan.failed, searched as u64)}))
 }
 
-/// Runs `request` on each node of `plan` with its shards as `reader` may read them, this node in process.
+/// Runs `request` on each node of `plan` with its shards as `reader` may read them, this node in process: their
+/// answers, and whether any stopped early.
 async fn fan_out(
     cluster: &Arc<Cluster>,
     engine: &Arc<Engine>,
     plan: &Plan,
     request: &ShardSearch,
     reader: &Reader,
-) -> Result<Vec<ShardAnswer>, Response> {
+) -> Result<(Vec<ShardAnswer>, bool), Response> {
     let identity = Identity::restricted(reader);
     let asks = plan.by_node.values().map(|(member, shards)| {
         let request = ShardSearch {
@@ -271,7 +295,7 @@ async fn fan_out(
         async move {
             if member.id == cluster.local.id {
                 let (engine, reader) = (Arc::clone(engine), reader.clone());
-                return tokio::task::spawn_blocking(move || run_shards(&engine, &request, &reader))
+                return listening(move || run_shards(&engine, &request, &reader))
                     .await
                     .map_err(|_| failed(500, "a shard search panicked".to_owned()));
             }
@@ -295,13 +319,18 @@ async fn fan_out(
                     String::from_utf8_lossy(&reply.body).into_owned(),
                 ));
             }
-            postcard::from_bytes(&reply.body).map_err(|err| failed(500, err.to_string()))
+            postcard::from_bytes(&reply.body)
+                .map(|answer| (answer, late::stopped(&reply.headers)))
+                .map_err(|err| failed(500, err.to_string()))
         }
     });
-    futures_util::future::join_all(asks)
-        .await
-        .into_iter()
-        .collect()
+    let (mut answers, mut late) = (Vec::new(), false);
+    for answer in futures_util::future::join_all(asks).await {
+        let (answer, stopped) = answer?;
+        answers.push(answer);
+        late |= stopped;
+    }
+    Ok((answers, late))
 }
 
 /// The transport endpoint: the query phase of the shards a coordinating node asks for, on this node.
@@ -310,42 +339,41 @@ pub async fn shard_phase(State(context): State<Arc<Context>>, body: Bytes) -> Re
         return StatusCode::BAD_REQUEST.into_response();
     };
     let engine = Arc::clone(&context.engine);
-    let answer =
-        tokio::task::spawn_blocking(move || run_shards(&engine, &request, &Reader::default()))
-            .await;
-    match answer.map(|answer| postcard::to_allocvec(&answer)) {
-        Ok(Ok(bytes)) => bytes.into_response(),
-        _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    respond(move || run_shards(&engine, &request, &Reader::default())).await
+}
+
+/// A node's answer to the coordinating node, which `search` finds for as long as that node waits for it.
+async fn respond(search: impl FnOnce() -> (ShardAnswer, bool) + Send + 'static) -> Response {
+    match listening(search).await {
+        Ok((answer, late)) => late::respond(&answer, late),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
 
-/// Searches (or counts on) the shards `request` names, on this node, as `reader` may read them.
-pub(super) fn run_shards(engine: &Engine, request: &ShardSearch, reader: &Reader) -> ShardAnswer {
+/// Searches (or counts on) the shards `request` names, on this node, as `reader` may read them: the answer, and
+/// whether the search stopped early.
+fn run_shards(engine: &Engine, request: &ShardSearch, reader: &Reader) -> (ShardAnswer, bool) {
     let wanted: HashSet<(String, u32)> = request.shards.iter().cloned().collect();
-    let run = || -> Result<ShardAnswer, IndexError> {
+    let run = || -> Result<(ShardAnswer, bool), IndexError> {
         let (targets, filters) = engine.copy_targets(&request.index, &wanted)?;
         let restrictions = reader.restrictions(targets.iter().map(|(meta, _)| meta))?;
         let (targets, filters) = restrict::apply(targets, filters, &restrictions);
         let body = search::request::body(&request.body)?;
         if request.count {
             let query = search::request::count(body.as_ref())?;
-            return Ok(ShardAnswer::Count(search::count_filtered(
-                &targets, &query, &filters,
-            )?));
+            let count = search::count_filtered(&targets, &query, &filters)?;
+            return Ok((ShardAnswer::Count(count), false));
         }
         let mut parsed = search::request::search(body.as_ref(), request.from, request.size)?;
         parsed.dfs = request.dfs;
         parsed.filters = filters;
-        Ok(ShardAnswer::Search(partial::shard_phase(
-            &targets, &parsed,
-        )?))
+        let (partials, late) = partial::shard_phase(&targets, &parsed)?;
+        Ok((ShardAnswer::Search(partials), late))
     };
     run().unwrap_or_else(|err| {
         let error = OpenSearchError::from(err);
-        ShardAnswer::Failed {
-            status: error.status().as_u16(),
-            body: error.body().to_string(),
-        }
+        let (status, body) = (error.status().as_u16(), error.body().to_string());
+        (ShardAnswer::Failed { status, body }, false)
     })
 }
 

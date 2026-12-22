@@ -23,7 +23,6 @@ use crate::{
     cluster::Cluster,
     contexts::{self, Context, Contexts, Scroll},
     error::OpenSearchError,
-    indices::blocking,
     params, render,
     security::{
         Caller,
@@ -73,7 +72,7 @@ pub(super) async fn start(
     (engine, contexts, cluster): (Arc<Engine>, Arc<Contexts>, Option<Arc<Cluster>>),
     (owner, reader): (Option<String>, Reader),
     (index, raw): (String, Bytes),
-    parsed: SearchRequest,
+    mut parsed: SearchRequest,
     keep: &str,
 ) -> Result<Value, Response> {
     let refused = if parsed.from > 0 {
@@ -101,6 +100,8 @@ pub(super) async fn start(
     let keep_alive = keep_alive(keep, "scroll", "search.max_keep_alive", |error| {
         error.on_shard(&index)
     })?;
+    // As in OpenSearch, a scroll has no `timeout`: a page cut short would lose the hits after it.
+    parsed.timeout = None;
     if let Some(cluster) = cluster {
         let opened = (index.as_str(), raw.as_ref());
         return crate::cluster::scroll::open(
@@ -118,7 +119,7 @@ pub(super) async fn start(
         restrictions::refuse_masked(targets.iter().map(|(meta, _)| meta), &raw)
             .map_err(OpenSearchError::from)?;
     }
-    blocking(move || {
+    super::searching(move || {
         open(
             &engine,
             &contexts,
@@ -352,7 +353,7 @@ async fn continue_scroll(
         (Some(cluster), Some(context)) => {
             crate::cluster::scroll::fetch((&cluster, &engine), number, context, keep_alive).await?
         }
-        _ => blocking(move || fetch(&contexts, number, keep_alive)).await?,
+        _ => super::searching(move || fetch(&contexts, number, keep_alive)).await?,
     };
     if let Some(id) = echo {
         body["_scroll_id"] = Value::String(id);

@@ -26,6 +26,8 @@ use crate::{
     breaker::{self, Charge},
     catalog::IndexMeta,
     error::IndexError,
+    shard::Shard,
+    stop,
 };
 
 /// One shard's part of a search.
@@ -38,6 +40,20 @@ pub struct ShardPartial {
     pub hits: Vec<PartialHit>,
     /// The aggregation states, when the request has aggregations.
     pub aggs: Option<Vec<State>>,
+}
+
+impl ShardPartial {
+    /// A shard the search had no time left to read.
+    pub(super) fn unread(meta: &IndexMeta, shard: &Shard) -> Self {
+        Self {
+            index: meta.name.clone(),
+            shard: shard.number(),
+            total: 0,
+            max_score: None,
+            hits: Vec::new(),
+            aggs: None,
+        }
+    }
 }
 
 /// A hit as its shard ranked and rendered it.
@@ -62,7 +78,7 @@ pub fn needs_one_node(request: &SearchRequest) -> bool {
         .is_some_and(aggs::top_hits::has_deferred)
 }
 
-/// The query phase of `request` on `targets`, this node's shards.
+/// The query phase of `request` on `targets`, this node's shards, and whether it stopped at its `timeout`.
 ///
 /// # Errors
 ///
@@ -70,19 +86,17 @@ pub fn needs_one_node(request: &SearchRequest) -> bool {
 pub fn shard_phase(
     targets: &[Target],
     request: &SearchRequest,
-) -> Result<Vec<ShardPartial>, IndexError> {
-    super::pinned::holding(targets, || {
-        if let Some(collapse) = &request.collapse {
-            return super::collapse::shard_phase(targets, request, collapse);
-        }
-        let places: Vec<usize> = (0..targets.len()).collect();
-        placed_phase(targets, &places, request)
+) -> Result<(Vec<ShardPartial>, bool), IndexError> {
+    let places: Vec<usize> = (0..targets.len()).collect();
+    timed(targets, request, || match &request.collapse {
+        Some(collapse) => super::collapse::shard_phase(targets, request, collapse),
+        None => placed(targets, &places, request),
     })
 }
 
 /// The query phase of `request` on `targets`, each at its place in `places` among every shard the search reads,
 /// which `_shard_doc` sorts by: a scroll or point in time over the nodes of a cluster numbers the shards of every
-/// node.
+/// node. Also whether it stopped at its `timeout`.
 ///
 /// # Errors
 ///
@@ -91,8 +105,18 @@ pub fn placed_phase(
     targets: &[Target],
     places: &[usize],
     request: &SearchRequest,
-) -> Result<Vec<ShardPartial>, IndexError> {
-    super::pinned::holding(targets, || placed(targets, places, request))
+) -> Result<(Vec<ShardPartial>, bool), IndexError> {
+    timed(targets, request, || placed(targets, places, request))
+}
+
+/// Runs a query `phase` of `request` for at most its `timeout`, with one searcher for each shard of `targets`.
+fn timed(
+    targets: &[Target],
+    request: &SearchRequest,
+    phase: impl FnOnce() -> Result<Vec<ShardPartial>, IndexError>,
+) -> Result<(Vec<ShardPartial>, bool), IndexError> {
+    let (partials, late) = stop::within(request.timeout, || super::pinned::holding(targets, phase));
+    Ok((partials?, late))
 }
 
 /// [`placed_phase`], each shard read through one searcher.
@@ -117,6 +141,10 @@ fn placed(
     };
     let mut partials = Vec::with_capacity(targets.len());
     for (target, (meta, shard)) in targets.iter().enumerate() {
+        if target > 0 && stop::now() {
+            partials.push(ShardPartial::unread(meta, shard));
+            continue;
+        }
         let fields = SortField::resolve(&specs, &meta.mappings, &meta.name, &meta.uuid)
             .map_err(|err| err.on_shard(&meta.name))?;
         let plan = Plan {
@@ -163,12 +191,24 @@ fn placed(
 }
 
 /// Reduces the partials of every searched shard into the search's result. `metas` holds each searched index by
-/// name, for its mappings.
+/// name, for its mappings. It has the time a late search gets to show what it found.
 ///
 /// # Errors
 ///
 /// Those of [`super::search`] that only the whole search can find, such as a result window over 10 000.
 pub fn reduce(
+    partials: Vec<ShardPartial>,
+    metas: &BTreeMap<String, IndexMeta>,
+    request: &SearchRequest,
+) -> Result<SearchResult, IndexError> {
+    let (result, timed_out) = stop::showing(request.timeout, || reduced(partials, metas, request));
+    Ok(SearchResult {
+        timed_out,
+        ..result?
+    })
+}
+
+fn reduced(
     mut partials: Vec<ShardPartial>,
     metas: &BTreeMap<String, IndexMeta>,
     request: &SearchRequest,
@@ -271,5 +311,6 @@ pub fn reduce(
         hits: page,
         shards: partials.len(),
         aggregations,
+        timed_out: false,
     })
 }

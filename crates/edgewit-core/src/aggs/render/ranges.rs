@@ -9,6 +9,7 @@ use super::{
 use crate::{
     breaker::{self, Charge},
     error::IndexError,
+    stop,
 };
 
 /// A `range` bucket with its bounds and its own key, if the request named one.
@@ -44,6 +45,9 @@ pub(super) fn range(
     let mut list = Vec::new();
     let mut by_key = Map::new();
     for (from, to, key, bucket) in entries {
+        if stop::shown() {
+            break;
+        }
         let text = |x: Option<f64>| x.map(|x| shown(x).unwrap_or_else(|| java_double(x)));
         let key = key.unwrap_or_else(|| {
             format!(

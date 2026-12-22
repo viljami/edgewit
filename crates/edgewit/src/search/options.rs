@@ -1,6 +1,5 @@
 //! URL parameters of `_search` that OpenSearch Dashboards sends with every search: `_source` and its include and
-//! exclude lists, `rest_total_hits_as_int`, `track_total_hits`, `timeout` (accepted, like the body's: an Edgewit
-//! search runs to its end), and the index options `ignore_unavailable`, `allow_no_indices` and `expand_wildcards`, and
+//! exclude lists, `rest_total_hits_as_int`, `track_total_hits`, `timeout` ([`super::timeout`]), and the index options `ignore_unavailable`, `allow_no_indices` and `expand_wildcards`, and
 //! `ignore_throttled` (accepted: Edgewit has no frozen indices).
 
 use axum::body::Bytes;
@@ -32,13 +31,28 @@ pub(super) fn total_as_int(query: &[(String, String)]) -> Result<bool, OpenSearc
     Ok(params::boolean(query, "rest_total_hits_as_int")?.unwrap_or(false))
 }
 
+/// `body` with what the URL says in its place: `q`, `track_total_hits` (exact for a total `as_int`) and `timeout`.
+///
+/// # Errors
+///
+/// A 400 for a value one of them does not take.
+pub(super) fn with_url(
+    query: &[(String, String)],
+    as_int: bool,
+    body: Bytes,
+) -> Result<Bytes, OpenSearchError> {
+    let body = super::url_query::apply(query, body)?;
+    let body = track_total_hits(query, as_int, body)?;
+    super::timeout::from_url(query, body)
+}
+
 /// The body with `track_total_hits` from the URL, and `true` when `as_int` asks for an exact number, as OpenSearch
 /// sets it.
 ///
 /// # Errors
 ///
 /// A 400 for a `track_total_hits` that is neither a boolean nor a number.
-pub(super) fn track_total_hits(
+fn track_total_hits(
     query: &[(String, String)],
     as_int: bool,
     body: Bytes,
@@ -161,6 +175,7 @@ pub fn no_indices(size: u64, as_int: bool, pretty: bool) -> axum::response::Resp
         hits: Vec::new(),
         shards: 0,
         aggregations: None,
+        timed_out: false,
     };
     let mut body = super::render_result(nothing, size);
     if as_int {

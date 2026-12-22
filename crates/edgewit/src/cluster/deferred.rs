@@ -10,21 +10,26 @@ use edgewit_core::{
     aggs::{
         filters::Filters,
         request::{Agg, AggKind},
-        top_hits::{condition_dsl, has_deferred},
+        top_hits::{condition_dsl, has_deferred, keep_first},
     },
     engine::Engine,
     search::request,
 };
 use serde_json::{Map, Value, json};
 
-use super::{Cluster, search::answer};
+use super::{
+    Cluster,
+    search::{answer, late::Left},
+};
 use crate::{error::OpenSearchError, preference::Preference, security::restrictions::Reader};
 
-/// What every search of one request shares: the cluster, the index pattern and the request's query.
+/// What every search of one request shares: the cluster, the index pattern, the request's query and
+/// the time left.
 type Scope<'a> = (
     (&'a Arc<Cluster>, &'a Arc<Engine>, &'a Reader),
     &'a str,
     &'a Value,
+    &'a Left,
 );
 
 /// Adds each `top_hits` and `filters` of `aggs` to the `aggregations` of `body`, the reduced answer of `raw`.
@@ -35,7 +40,7 @@ type Scope<'a> = (
 pub async fn fill(
     context: (&Arc<Cluster>, &Arc<Engine>, &Reader),
     (index, raw): (&str, &[u8]),
-    aggs: Option<Vec<Agg>>,
+    (aggs, left): (Option<Vec<Agg>>, &Left),
     body: &mut Value,
 ) -> Result<(), Response> {
     let Some(aggs) = aggs.filter(|aggs| has_deferred(aggs)) else {
@@ -49,7 +54,8 @@ pub async fn fill(
     let Some(Value::Object(rendered)) = body.get_mut("aggregations") else {
         return Ok(());
     };
-    level((context, index, &query), &[], &aggs, subs(&raw), rendered).await
+    let scope = (context, index, &query, left);
+    level(scope, &[], &aggs, subs(&raw), rendered).await
 }
 
 /// The sub-aggregations of a request body or of an aggregation, by name.
@@ -89,7 +95,12 @@ async fn level(
                     Some(Value::Object(buckets)) => buckets.values_mut().collect(),
                     _ => Vec::new(),
                 };
+                let mut filled = 0;
                 for bucket in buckets {
+                    if scope.3.over() {
+                        break;
+                    }
+                    filled += 1;
                     let Some(condition) = condition_dsl(agg, bucket) else {
                         continue;
                     };
@@ -99,6 +110,7 @@ async fn level(
                         Box::pin(level(scope, &inner, &agg.subs, subs(raw), bucket)).await?;
                     }
                 }
+                keep_first(rendered.get_mut(&agg.name), filled);
             }
             _ => {}
         }
@@ -180,24 +192,19 @@ async fn filters(
 
 /// `body` searched over the cluster, with the request's query limited by `conditions` and every hit counted.
 async fn search(
-    (context, index, query): Scope<'_>,
+    (context, index, query, left): Scope<'_>,
     conditions: &[Value],
     mut body: Map<String, Value>,
 ) -> Result<Value, Response> {
     body.insert("query".to_owned(), scoped(query, conditions));
     body.insert("track_total_hits".to_owned(), json!(true));
-    let raw = Value::Object(body).to_string().into_bytes();
+    let raw = left.limit(Value::Object(body).to_string().into_bytes());
     let node = request::body(&raw).map_err(OpenSearchError::from)?;
     let parsed = request::search(node.as_ref(), None, None).map_err(OpenSearchError::from)?;
-    Box::pin(answer(
-        context,
-        index,
-        parsed,
-        &raw,
-        None,
-        Preference::default(),
-    ))
-    .await
+    let preference = Preference::default();
+    let found = Box::pin(answer(context, index, parsed, &raw, None, preference)).await?;
+    left.stopped(found["timed_out"] == true);
+    Ok(found)
 }
 
 /// `query`, limited to the documents that match every one of `conditions`.

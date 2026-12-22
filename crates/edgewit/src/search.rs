@@ -23,7 +23,7 @@ use crate::{
     cluster::{Cluster, ccs},
     contexts::Contexts,
     error::OpenSearchError,
-    indices::{blocking, reject_path},
+    indices::reject_path,
     params,
     preference::{Only, Preference},
     render,
@@ -34,6 +34,7 @@ use crate::{
     },
     state::AppState,
 };
+pub(crate) use waiting::{listening, searching};
 
 /// The URL parameters `_search` takes besides the global ones.
 const SEARCH_PARAMS: &[&str] = &[
@@ -269,9 +270,8 @@ async fn run_search(
     if let Some((rest, _, _)) = &pit {
         request.body = rest.clone();
     }
-    request.body = url_query::apply(&request.query, request.body)?;
     let as_int = options::total_as_int(&request.query)?;
-    request.body = options::track_total_hits(&request.query, as_int, request.body)?;
+    request.body = options::with_url(&request.query, as_int, request.body)?;
     let pretty = render::is_pretty(&request.query)?;
     let from = number(&request.query, "from")?;
     let size = number(&request.query, "size")?;
@@ -286,6 +286,9 @@ async fn run_search(
         parsed.source = source;
     }
     let scroll = params::last(&request.query, "scroll").map(str::to_owned);
+    if scroll.is_none() {
+        request.body = timeout::or_default(&mut parsed, request.body);
+    }
     if request.reader.restricts() && pit.is_some() {
         return Err(unsupported("A point in time search", None).into());
     }
@@ -337,7 +340,7 @@ async fn run_search(
         } else {
             let only = preference.only();
             let reader = request.reader;
-            blocking(move || {
+            searching(move || {
                 let searched = Searched {
                     index: &index,
                     reader: &reader,
@@ -421,7 +424,7 @@ pub(crate) fn render_result(result: search::SearchResult, size: u64) -> Value {
     hits.insert("hits".into(), Value::Array(result.hits));
     let mut body = json!({
         "took": 0,
-        "timed_out": false,
+        "timed_out": result.timed_out,
         "_shards": shards(result.shards),
         "hits": hits,
     });
@@ -466,7 +469,7 @@ async fn run_count(
         };
         return Ok(render::json(&body, pretty));
     }
-    let (count, targets) = blocking(move || {
+    let (count, targets) = searching(move || {
         let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
         let targets = keep_shards(targets, &preference.only());
         Ok((
@@ -486,8 +489,10 @@ pub mod explain;
 mod options;
 pub mod pit;
 pub mod scroll;
+pub(crate) mod timeout;
 mod url_query;
 pub mod validate;
+mod waiting;
 
 #[cfg(test)]
 mod tests;

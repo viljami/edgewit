@@ -18,9 +18,8 @@ use serde_json::{Value, json};
 
 use crate::{
     error::OpenSearchError,
-    indices::blocking,
     params, render,
-    search::{Searched, answer},
+    search::{Searched, answer, searching, timeout},
     security::{Caller, restrictions::Reader},
     state::AppState,
 };
@@ -58,7 +57,7 @@ const HEADER_KEYS: &[&str] = &[
 struct Item {
     index: String,
     parsed: search::request::SearchRequest,
-    raw: Vec<u8>,
+    raw: Bytes,
     /// The header's custom `routing`: only its shards are searched.
     routing: Option<String>,
 }
@@ -120,11 +119,13 @@ fn items(body: &[u8], default: &str) -> Result<Vec<Item>, IndexError> {
         .map(|pair| {
             let (index, routing) = header_index(pair[0], default)?;
             let node = search::request::body(pair[1].as_bytes())?;
-            let parsed = search::request::search(node.as_ref(), None, None)?;
+            let mut parsed = search::request::search(node.as_ref(), None, None)?;
+            let raw = Bytes::copy_from_slice(pair[1].as_bytes());
+            let raw = timeout::or_default(&mut parsed, raw);
             Ok(Item {
                 index,
                 parsed,
-                raw: pair[1].as_bytes().to_vec(),
+                raw,
                 routing,
             })
         })
@@ -178,7 +179,7 @@ async fn run(
         let body = json!({"took": millis(started), "responses": responses});
         return Ok(render::json(&body, pretty));
     }
-    let responses = blocking(move || {
+    let responses = searching(move || {
         Ok(items
             .into_iter()
             .map(|mut item| {

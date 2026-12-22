@@ -69,6 +69,8 @@ pub enum ErrorKind {
     TooManyBucketsException,
     /// A search that would keep more memory than the node's `indices.breaker.request.limit` (429).
     CircuitBreakingException,
+    /// A search nobody waits for any more (500, ADR 0115).
+    TaskCancelledException,
     /// A scroll or point in time that expired or was never opened (404).
     SearchContextMissingException,
     /// A search a context refuses, such as `search_after` in a scroll (500).
@@ -136,6 +138,7 @@ impl ErrorKind {
             Self::InvalidSnapshotNameException => "invalid_snapshot_name_exception",
             Self::SnapshotRestoreException => "snapshot_restore_exception",
             Self::TooManyBucketsException => "too_many_buckets_exception",
+            Self::TaskCancelledException => "task_cancelled_exception",
             Self::CircuitBreakingException => "circuit_breaking_exception",
             Self::SearchContextMissingException => "search_context_missing_exception",
             Self::SearchException => "search_exception",
