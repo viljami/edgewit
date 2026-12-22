@@ -133,7 +133,7 @@ with `after`), `multi_terms`. Metric: `avg`, `min`, `max`, `sum`, `stats`, `exte
 too, across nodes (3.45.0). Pipeline: `derivative` (with `unit`),
 `cumulative_sum`, `moving_avg` (`simple`, `linear` and `ewma` models), `moving_fn` and `bucket_script`. Buckets can
 hold sub-aggregations. A response returns at most `search.max_buckets` buckets (65,535), all levels together, as in
-OpenSearch (3.48.0).
+OpenSearch (3.48.0), with the same error around the 503 (vNEXT).
 
 That is everything [Grafana's OpenSearch data source](../../guides/clients/#grafana) sends for dashboards, Explore
 and alerting, and everything [OpenSearch Dashboards](../../guides/clients/#opensearch-dashboards) sends for
@@ -175,7 +175,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Routing | `_id` or a custom `routing` value | the same, with `_routing.required` (3.45.0); `routing` on `_delete_by_query`, `_update_by_query` and point in time, `routing_partition_size` and queries on `_routing` are not supported yet |
 | Cluster settings | change the cluster's behavior | a common subset is validated and kept; of the `cluster.routing.*` settings the disk watermarks, allocation filters and awareness apply, the rest change nothing |
 | Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.number_of_routing_shards`, `index.priority` and `index.append_only.enabled` tune storage and recovery | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0) |
-| Query size | at most 1024 clauses (`indices.query.bool.max_clause_count`) in one `bool` and in the whole query, and 65,536 values in one `terms` (`index.max_terms_count`) | the same limits and settings, with the clauses counted per `bool`, not over the whole query (3.47.0) |
+| Query size | at most 1024 clauses (`indices.query.bool.max_clause_count`) in one `bool` and in the whole query, and 65,536 values in one `terms` (`index.max_terms_count`) | the same limits, settings and errors (3.47.0), counted over the whole query (vNEXT); clauses that OpenSearch drops because of a shard's values count, and a `fuzzy` clause counts as one instead of as the terms it expands to |
 | Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error in `regexp` and `query_string` (3.51.0); `terms` has no `include` or `exclude` |
 | Mapping limits | 1000 fields, 20 levels, 50 `nested` fields, 10,000 `nested` objects per document (`index.mapping.*.limit`) | the same limits, settings and errors (3.52.0); an index from an older release that is over a limit keeps working and refuses only new fields; restored indices and followers get limits that fit them; no `ignore_dynamic_beyond_limit` |
 | `include_defaults` in `GET _settings` | every index setting with its default | the settings Edgewit has (3.51.0) |
