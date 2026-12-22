@@ -26,4 +26,4 @@ a change to a message or to a file could pass every test and still lose data on 
 - A pull request that changes a stored format or a message between nodes must read the last release's form too, or
   this test fails.
 - Upgrades that skip releases are not tested.
-- Going back to an older release is not tested or prevented: Edgewit records no version in its data directory yet.
+- An older release refuses to start on data that a newer one wrote (ADR 0134).

@@ -176,7 +176,7 @@ the matches of a query; `index_stats` counts what `_stats` reports. `crates/edge
 
 ## Node and cluster APIs (ADR 0019)
 
-`crates/edgewit::node` is the node's identity (config names plus ids from `<data_dir>/node.json`) and holds the
+`crates/edgewit::node` is the node's identity (config names plus ids from `<data_dir>/node.json`, which `node::claim` checks and stamps with this version before anything else opens `data_dir`, ADR 0134) and holds the
 `cluster_settings::Store`; it is router state next to the engine. `nodes` answers `_nodes` and `nodes_stats` `_nodes/stats` (with `/proc` and `fs4` for the machine's figures), `cluster_settings`
 `_cluster/settings`, `cat::cluster` `_cat/health`, `_cat/nodes` and `_cat/shards`, `cat::count` `_cat/count` and
 `_cat/aliases`, and `mget` `_mget`. `config::cluster` checks the cluster keys; `config::env` reads OpenSearch's
@@ -436,3 +436,4 @@ One line per file of `docs/adr/`. 0051, 0089, 0091 and 0122 were each given to t
 - [0131](adr/0131-indexing-pressure-in-a-cluster.md) The memory limit for writes between nodes
 - [0132](adr/0132-a-full-disk.md) A full disk loses no acknowledged write
 - [0133](adr/0133-settings-that-protect-a-cluster.md) Cluster settings that protect a cluster
+- [0134](adr/0134-no-downgrade.md) An older release refuses newer data
