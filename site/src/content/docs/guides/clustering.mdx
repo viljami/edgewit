@@ -107,7 +107,7 @@ node comes back it is caught up.
 Without replicas, a shard exists only on its node: while that node is gone the cluster is `red`, searches report the
 shard in `_shards.failed`, and writes to it answer `503`. Nothing is lost; it all comes back with the node.
 
-CI tests this for every change (vNEXT), with three nodes that are written to all the while: the cluster manager is cut
+CI tests this for every change (3.51.1), with three nodes that are written to all the while: the cluster manager is cut
 off from the others, a disk is slow, each node is killed during bulks, and clocks are an hour wrong. After each fault,
 every copy holds every write that was acknowledged and the cluster is `green` again. A node whose network goes silent,
 rather than its process ending, can hold up a write to its shards for 30 seconds or more

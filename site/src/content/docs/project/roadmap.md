@@ -175,7 +175,7 @@ order of the later items.
      created by the first write (`action.auto_create_index`), and `index.hidden`.
   5. **Safe upgrades and a way in:** a test in CI [upgrades a loaded cluster](../../guides/upgrading-a-cluster/) node
      by node from the previous release, and others cut a node off, slow its disk, kill it during a bulk and set its
-     clock wrong (done, vNEXT). Next: `_reindex` from a remote OpenSearch.
+     clock wrong (done, 3.51.1). Next: `_reindex` from a remote OpenSearch.
   6. **Data streams:** create, write, search and rollover together.
   7. **Forward to a central OpenSearch:** an index's changes sent on to a real OpenSearch through `_bulk`, built on
      the change feed.

@@ -4,7 +4,7 @@ description: Move a running Edgewit cluster to a new release one node at a time,
 ---
 
 A cluster can move to the next release while it is in use. You replace one node at a time, and the others answer in
-the meantime. CI does exactly this for every change to Edgewit (vNEXT): it upgrades three loaded nodes from the last release
+the meantime. CI does exactly this for every change to Edgewit (3.51.1): it upgrades three loaded nodes from the last release
 and checks that no acknowledged write is missing from any copy.
 
 ## Before you start
