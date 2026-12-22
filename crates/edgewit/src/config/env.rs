@@ -24,6 +24,7 @@ const LIST_KEYS: &[&str] = &[
     "cluster.initial_cluster_manager_nodes",
     "path.repo",
     "security.restapi_roles_enabled",
+    "security.audit.http_endpoints",
     "plugins.sidecars",
 ];
 
@@ -52,6 +53,58 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
         "plugins.security.audit.config.index",
         "security.audit.index",
     ),
+    (
+        "plugins.security.audit.config.http_endpoints",
+        "security.audit.http_endpoints",
+    ),
+    (
+        "plugins.security.audit.config.enable_ssl",
+        "security.audit.enable_ssl",
+    ),
+    (
+        "plugins.security.audit.config.verify_hostnames",
+        "security.audit.verify_hostnames",
+    ),
+    (
+        "plugins.security.audit.config.enable_ssl_client_auth",
+        "security.audit.enable_ssl_client_auth",
+    ),
+    (
+        "plugins.security.audit.config.pemtrustedcas_filepath",
+        "security.audit.pemtrustedcas_filepath",
+    ),
+    (
+        "plugins.security.audit.config.pemcert_filepath",
+        "security.audit.pemcert_filepath",
+    ),
+    (
+        "plugins.security.audit.config.pemkey_filepath",
+        "security.audit.pemkey_filepath",
+    ),
+    (
+        "plugins.security.audit.config.username",
+        "security.audit.username",
+    ),
+    (
+        "plugins.security.audit.config.password",
+        "security.audit.password",
+    ),
+    (
+        "plugins.security.audit.config.webhook.url",
+        "security.audit.webhook.url",
+    ),
+    (
+        "plugins.security.audit.config.webhook.format",
+        "security.audit.webhook.format",
+    ),
+    (
+        "plugins.security.audit.config.webhook.ssl.verify",
+        "security.audit.webhook.ssl.verify",
+    ),
+    (
+        "plugins.security.audit.config.webhook.ssl.pemtrustedcas_filepath",
+        "security.audit.webhook.ssl.pemtrustedcas_filepath",
+    ),
 ];
 
 /// The OpenSearch Docker image's switch for its security plugin: `true` turns security off.
@@ -71,6 +124,10 @@ const TOML_TYPED_KEYS: &[&str] = &[
     "limits.max_connections",
     "security.enabled",
     "security.password_min_length",
+    "security.audit.enable_ssl",
+    "security.audit.verify_hostnames",
+    "security.audit.enable_ssl_client_auth",
+    "security.audit.webhook.ssl.verify",
     "retention.check_interval_secs",
     "ism.job_interval_secs",
     "transport.port",

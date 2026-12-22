@@ -75,3 +75,83 @@ async fn internal_opensearch_writes_events_into_the_days_index() {
         "mallory"
     );
 }
+
+/// A request a test server received.
+#[derive(Debug, Clone)]
+pub(super) struct Received {
+    pub method: String,
+    pub uri: String,
+    pub content_type: String,
+    pub authorization: String,
+    pub body: String,
+}
+
+/// A server on a free local port that answers every request with `status` and `answer`, and the requests it got.
+pub(super) async fn capture(
+    status: u16,
+    answer: &'static str,
+) -> (String, tokio::sync::mpsc::UnboundedReceiver<Received>) {
+    let (send, receive) = tokio::sync::mpsc::unbounded_channel();
+    let app = axum::Router::new().fallback(move |request: Request<Body>| {
+        let send = send.clone();
+        async move {
+            let received = {
+                let header = |name: axum::http::header::HeaderName| {
+                    request
+                        .headers()
+                        .get(name)
+                        .and_then(|value| value.to_str().ok())
+                        .unwrap_or_default()
+                        .to_owned()
+                };
+                Received {
+                    method: request.method().to_string(),
+                    uri: request.uri().to_string(),
+                    content_type: header(axum::http::header::CONTENT_TYPE),
+                    authorization: header(axum::http::header::AUTHORIZATION),
+                    body: String::new(),
+                }
+            };
+            let body = to_bytes(request.into_body(), usize::MAX)
+                .await
+                .unwrap_or_default();
+            let _ = send.send(Received {
+                body: String::from_utf8_lossy(&body).into_owned(),
+                ..received
+            });
+            (
+                axum::http::StatusCode::from_u16(status).expect("status"),
+                answer,
+            )
+        }
+    });
+    let addr = serve(app).await;
+    (addr, receive)
+}
+
+/// Serves `app` on a free local port and returns its `host:port`.
+pub(super) async fn serve(app: axum::Router) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let addr = listener.local_addr().expect("addr").to_string();
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    addr
+}
+
+/// A failed login of `user` by the node `node-1`.
+pub(super) fn failed_login(user: &str) -> Event {
+    let node = Node {
+        name: "node-1".into(),
+        ..Node::default()
+    };
+    let mut event = Event::new(
+        Category::FailedLogin,
+        Origin::Rest,
+        Some(Origin::Rest),
+        &node,
+        "2026-12-21T06:10:12.123+00:00".into(),
+    );
+    event.set("audit_request_effective_user", user);
+    event
+}

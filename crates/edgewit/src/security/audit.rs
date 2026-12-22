@@ -155,13 +155,16 @@ impl Auditor {
 
 /// The auditor of `node` with `config`, writing to the sink `settings` name; `internal_opensearch` writes through
 /// `api`, this node's API without the security layer.
-#[must_use]
+///
+/// # Errors
+///
+/// The sink's TLS files cannot be read, or its webhook URL is not one.
 pub fn start(
     settings: &crate::config::security::Audit,
     config: AuditConfig,
     node: &crate::node::Node,
     api: &axum::Router,
-) -> Auditor {
+) -> Result<Auditor, String> {
     use crate::config::security::AuditType;
     let address = node.publish_address().ip().to_string();
     let node = Node {
@@ -180,8 +183,15 @@ pub fn start(
             pattern: settings.index.clone(),
             api: api.clone(),
         }),
+        AuditType::ExternalOpensearch => Some(sink::Target::External {
+            pattern: settings.index.clone(),
+            external: sink::external::External::new(settings)?,
+        }),
+        AuditType::Webhook => Some(sink::Target::Webhook(sink::webhook::Webhook::new(
+            settings,
+        )?)),
     };
-    Auditor::new(config, node, target.map(sink::spawn)).with_index(index)
+    Ok(Auditor::new(config, node, target.map(sink::spawn)).with_index(index))
 }
 
 /// What one request's events show.

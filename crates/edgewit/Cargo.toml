@@ -52,6 +52,9 @@ rustls = { version = "0.23.49", default-features = false, features = [
     "std",
     "tls12",
 ] }
+# The system's authorities, trusted by the audit webhook and external OpenSearch without a CA file (ADR 0076). Already
+# in the tree through edgewit-objectstore.
+rustls-native-certs = "0.8"
 serde = { version = "1.0.230", features = ["derive"] }
 # Restore's rename_pattern: a regular expression, as OpenSearch takes it. Already in the tree through tantivy.
 regex = "1.13.2"

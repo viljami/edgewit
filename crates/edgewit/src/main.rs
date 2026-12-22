@@ -256,7 +256,9 @@ fn security_layer(
     config: &edgewit::config::Config,
     engine: &Arc<Engine>,
     plugins: Vec<String>,
-    auditor: impl FnOnce(edgewit_security::audit::AuditConfig) -> edgewit::security::audit::Auditor,
+    auditor: impl FnOnce(
+        edgewit_security::audit::AuditConfig,
+    ) -> Result<edgewit::security::audit::Auditor, String>,
 ) -> Result<Arc<edgewit::security::Layer>, String> {
     let initial_admin = edgewit::security::initial_admin_password(|name| std::env::var(name).ok());
     let (security_config, store) = edgewit::security::store::load(
@@ -277,7 +279,7 @@ fn security_layer(
     Ok(Arc::new(
         edgewit::security::Layer::new(security, Arc::clone(engine), store, &config.security)
             .with_plugins(plugins)
-            .with_auditor(auditor(audit)),
+            .with_auditor(auditor(audit).map_err(|err| format!("security.audit: {err}"))?),
     ))
 }
 

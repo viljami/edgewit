@@ -4,18 +4,25 @@
 //! - `internal_opensearch`: into the index `security.audit.index` names for the event's day (default
 //!   `'security-auditlog-'YYYY.MM.dd`), created with one shard, through this node's own API (the coordinating API in
 //!   a cluster), so the audit index is searched like any other;
+//! - `external_opensearch`: into the same daily index of another cluster, over HTTP ([`external`]);
+//! - `webhook`: one HTTP request per event ([`webhook`]);
 //! - `debug`: one JSON line per event on standard output;
 //! - `log4j`: one JSON line per event in the server log, target `audit`, at `info`.
 //!
-//! Events that cannot be indexed go to the server log instead, as the plugin's fallback sink takes them.
+//! Events that cannot be written go to the server log instead, as the plugin's fallback sink takes them.
+
+pub mod external;
+mod tls;
+pub mod webhook;
 
 use std::collections::{BTreeMap, HashSet};
 
 use axum::{
     Router,
     body::{Body, to_bytes},
-    http::{Method, Request, StatusCode, header},
+    http::{HeaderValue, Method, Request, StatusCode, header},
 };
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use edgewit_core::date_render;
 use edgewit_security::audit::Event;
 use serde_json::{Value, json};
@@ -24,6 +31,10 @@ use tower::ServiceExt as _;
 
 /// The queue length (`plugins.security.audit.threadpool.max_queue_len`).
 pub const QUEUE: usize = 100_000;
+
+/// The settings of an audit index, as the plugin creates it.
+const INDEX_SETTINGS: &str =
+    r#"{"settings":{"index.number_of_shards":1,"index.auto_expand_replicas":"0-1"}}"#;
 
 /// Events written at once.
 const BATCH: usize = 500;
@@ -43,6 +54,12 @@ pub enum Target {
         pattern: String,
         api: Router,
     },
+    /// An index per day of `pattern` in another cluster.
+    External {
+        pattern: String,
+        external: external::External,
+    },
+    Webhook(webhook::Webhook),
 }
 
 /// Starts the writer of `target` and returns its queue.
@@ -66,27 +83,93 @@ async fn run(target: Target, mut receive: mpsc::Receiver<Record>) {
             }
             Target::Log4j => records.into_iter().for_each(log),
             Target::Index { pattern, api } => {
-                let mut by_index: BTreeMap<String, Vec<Value>> = BTreeMap::new();
-                for record in records {
-                    by_index
-                        .entry(index_name(pattern, record.millis))
-                        .or_default()
-                        .push(record.event.into_value());
+                for (index, events) in by_index(pattern, records) {
+                    let written = write(api, &mut created, &index, &events).await;
+                    fall_back(written, &index, events);
                 }
-                for (index, events) in by_index {
-                    if let Err(err) = write(api, &mut created, &index, &events).await {
-                        tracing::error!(
-                            "cannot write {} audit events to [{index}]: {err}",
-                            events.len()
-                        );
-                        for event in events {
-                            tracing::info!(target: "audit", "{event}");
-                        }
+            }
+            Target::External { pattern, external } => {
+                for (index, events) in by_index(pattern, records) {
+                    let written = external.write(&index, &events).await;
+                    fall_back(written, &index, events);
+                }
+            }
+            Target::Webhook(webhook) => {
+                for record in records {
+                    let event = record.event.into_value();
+                    if let Err(err) = webhook.send(&event).await {
+                        tracing::error!("cannot send an audit event: {err}");
+                        tracing::info!(target: "audit", "{event}");
                     }
                 }
             }
         }
     }
+}
+
+/// The events of `records` by the index of their day.
+fn by_index(pattern: &str, records: Vec<Record>) -> BTreeMap<String, Vec<Value>> {
+    let mut by_index: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    for record in records {
+        by_index
+            .entry(index_name(pattern, record.millis))
+            .or_default()
+            .push(record.event.into_value());
+    }
+    by_index
+}
+
+/// Puts `events` in the server log when they could not be written to `index`.
+fn fall_back(written: Result<(), String>, index: &str, events: Vec<Value>) {
+    if let Err(err) = written {
+        tracing::error!(
+            "cannot write {} audit events to [{index}]: {err}",
+            events.len()
+        );
+        for event in events {
+            tracing::info!(target: "audit", "{event}");
+        }
+    }
+}
+
+/// The `Authorization` of `username` and `password`, marked sensitive, when both are set.
+fn basic(settings: &crate::config::audit::Audit) -> Option<HeaderValue> {
+    let (user, password) = settings.username.as_ref().zip(settings.password.as_ref())?;
+    let mut value = HeaderValue::from_str(&format!(
+        "Basic {}",
+        STANDARD.encode(format!("{user}:{}", password.0))
+    ))
+    .ok()?;
+    value.set_sensitive(true);
+    Some(value)
+}
+
+/// The `_bulk` body that indexes `events` into `index`.
+fn bulk_body(index: &str, events: &[Value]) -> String {
+    let action = json!({"index": {"_index": index}}).to_string();
+    let mut body = String::new();
+    for event in events {
+        body.push_str(&action);
+        body.push('\n');
+        body.push_str(&event.to_string());
+        body.push('\n');
+    }
+    body
+}
+
+/// The first item's error of a `_bulk` answer with errors.
+fn bulk_error(answer: &Value) -> Option<String> {
+    (answer["errors"] == true).then(|| {
+        answer["items"]
+            .as_array()
+            .and_then(|items| {
+                items
+                    .iter()
+                    .find_map(|item| item["index"]["error"]["reason"].as_str())
+            })
+            .unwrap_or("an item failed")
+            .to_owned()
+    })
 }
 
 fn log(record: Record) {
@@ -118,8 +201,7 @@ async fn write(
     events: &[Value],
 ) -> Result<(), String> {
     if !created.contains(index) {
-        let settings =
-            json!({"settings": {"index.number_of_shards": 1, "index.auto_expand_replicas": "0-1"}});
+        let settings = INDEX_SETTINGS;
         let (status, answer) = call(
             api,
             Method::PUT,
@@ -134,30 +216,12 @@ async fn write(
         }
         created.insert(index.to_owned());
     }
-    let action = json!({"index": {"_index": index}}).to_string();
-    let mut body = String::new();
-    for event in events {
-        body.push_str(&action);
-        body.push('\n');
-        body.push_str(&event.to_string());
-        body.push('\n');
-    }
+    let body = bulk_body(index, events);
     let (status, answer) = call(api, Method::POST, "/_bulk", body, "application/x-ndjson").await?;
     if !status.is_success() {
         return Err(reason(&answer));
     }
-    if answer["errors"] == true {
-        let first = answer["items"]
-            .as_array()
-            .and_then(|items| {
-                items
-                    .iter()
-                    .find_map(|item| item["index"]["error"]["reason"].as_str())
-            })
-            .unwrap_or("an item failed");
-        return Err(first.to_owned());
-    }
-    Ok(())
+    bulk_error(&answer).map_or(Ok(()), Err)
 }
 
 async fn call(

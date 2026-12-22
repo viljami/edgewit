@@ -128,6 +128,9 @@ order of the later items.
   groups and the audit configuration, with password hashes hidden, and every cluster and index settings change with
   its old and new value. See
   [Security and settings changes](../../guides/users-and-roles/#security-and-settings-changes).
+- **Audit log to another cluster or a webhook (vNEXT):** the `external_opensearch` and `webhook` destinations of
+  OpenSearch's audit log, so the audit trail can live outside the cluster it watches, or reach Slack. See
+  [Audit logs](../../guides/users-and-roles/#audit-logs).
 
 ## Next
 
