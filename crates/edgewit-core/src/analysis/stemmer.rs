@@ -2,6 +2,9 @@
 //! is newer than Lucene's, the difference is undone here.
 
 mod arabic_script;
+mod brazilian;
+mod galician;
+mod greek;
 mod indic;
 mod indonesian;
 mod latvian;
@@ -41,6 +44,9 @@ pub enum Stemmer {
     Latvian,
     Persian,
     Sorani,
+    Brazilian,
+    Galician,
+    Greek,
 }
 
 /// `DutchAnalyzer`'s words with a given stem.
@@ -76,6 +82,9 @@ impl Stemmer {
             Self::Latvian => latvian::stem(word),
             Self::Persian => arabic_script::persian(word),
             Self::Sorani => arabic_script::sorani(word),
+            Self::Brazilian => brazilian::stem(word),
+            Self::Galician => galician::stem(word),
+            Self::Greek => greek::stem(word),
         }
     }
 

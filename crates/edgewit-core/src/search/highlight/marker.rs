@@ -136,7 +136,12 @@ impl<'a> Marker<'a> {
         }
         let mut spans = vec![Vec::new(); values.len()];
         for (token, _) in tokens.iter().zip(marked).filter(|(_, marked)| *marked) {
-            spans[token.value].push((token.start, token.end));
+            let spans: &mut Vec<(usize, usize)> = &mut spans[token.value];
+            match spans.last_mut() {
+                // Tokens that overlap, such as the pairs of `cjk`, are one mark.
+                Some(last) if token.start < last.1 => last.1 = last.1.max(token.end),
+                _ => spans.push((token.start, token.end)),
+            }
         }
         let hit = values
             .iter()

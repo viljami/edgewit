@@ -9,6 +9,7 @@ use fancy_regex::{Captures, Regex};
 use super::{Token, stemmer::Stemmer};
 use normalization::Normalization;
 
+mod cjk;
 pub mod normalization;
 
 /// Lucene's `EnglishAnalyzer.ENGLISH_STOP_WORDS_SET`, the `stop` filter's default (`_english_`).
@@ -40,6 +41,10 @@ pub enum Filter {
     IrishLowercase,
     /// Lucene's `TurkishLowerCaseFilter`.
     TurkishLowercase,
+    /// Lucene's `GreekLowerCaseFilter`: lower case without accents, and with one form of sigma.
+    GreekLowercase,
+    /// What Lucene does with Chinese, Japanese and Korean: see [`cjk`].
+    Cjk,
     Normalize(Normalization),
     Stem(Stemmer),
 }
@@ -85,6 +90,8 @@ impl Filter {
             Self::Apostrophe => "apostrophe",
             Self::IrishLowercase => "irish_lowercase",
             Self::TurkishLowercase => "turkish_lowercase",
+            Self::GreekLowercase => "greek_lowercase",
+            Self::Cjk => "cjk_bigram",
             Self::Normalize(normalization) => normalization.name(),
             Self::Stem(_) => "stemmer",
         }
@@ -94,6 +101,7 @@ impl Filter {
     #[must_use]
     pub fn apply(&self, tokens: Vec<Token>) -> Vec<Token> {
         match self {
+            Self::Cjk => cjk::pairs(tokens),
             Self::StopWords(words) => tokens
                 .into_iter()
                 .filter(|token| words.binary_search(&token.text.as_str()).is_err())
@@ -134,6 +142,8 @@ impl Filter {
                 .to_owned(),
             Self::IrishLowercase => irish_lowercase(word),
             Self::TurkishLowercase => turkish_lowercase(word),
+            Self::GreekLowercase => word.chars().map(greek_lowercase).collect(),
+            Self::Cjk => cjk::normalize(word),
             Self::Normalize(normalization) => normalization.normalize(word),
             Self::Stem(stemmer) => stemmer.stem(word),
             Self::Stop { .. } | Self::StopWords(_) => word.to_owned(),
@@ -190,6 +200,20 @@ fn turkish_lowercase(word: &str) -> String {
         })
     });
     lowercase(&dotted.replace('I', "ı"))
+}
+
+fn greek_lowercase(c: char) -> char {
+    match c {
+        'ς' => 'σ',
+        'Ά' | 'ά' => 'α',
+        'Έ' | 'έ' => 'ε',
+        'Ή' | 'ή' => 'η',
+        'Ί' | 'Ϊ' | 'ί' | 'ϊ' | 'ΐ' => 'ι',
+        'Ύ' | 'Ϋ' | 'ύ' | 'ϋ' | 'ΰ' => 'υ',
+        'Ό' | 'ό' => 'ο',
+        'Ώ' | 'ώ' => 'ω',
+        _ => c.to_lowercase().next().unwrap_or(c),
+    }
 }
 
 /// Lucene's `LowerCaseFilter`: each char to its one-char lower case, as Java's `Character.toLowerCase` maps it.
