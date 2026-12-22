@@ -120,6 +120,11 @@ impl Container {
 
     /// Polls `GET /` on the host port of `container_port` until it answers, and returns the status code.
     pub async fn wait_for_root(&self, container_port: u16) -> u16 {
+        self.wait_for_root_within(container_port, STARTUP).await
+    }
+
+    /// As [`Container::wait_for_root`], for an image that takes longer to start.
+    pub async fn wait_for_root_within(&self, container_port: u16, startup: Duration) -> u16 {
         let url = format!("http://127.0.0.1:{}/", self.host_port(container_port).await);
         let started = Instant::now();
         loop {
@@ -127,8 +132,8 @@ impl Container {
                 return response.status().as_u16();
             }
             assert!(
-                started.elapsed() < STARTUP,
-                "GET / on container port {container_port} did not answer within {STARTUP:?}; logs:\n{}",
+                started.elapsed() < startup,
+                "GET / on container port {container_port} did not answer within {startup:?}; logs:\n{}",
                 self.logs().await
             );
             sleep(Duration::from_millis(200)).await;
