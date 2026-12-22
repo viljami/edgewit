@@ -12,9 +12,16 @@ Anything that talks to OpenSearch over its REST API can talk to Edgewit, as long
   self-signed certificate, never as a habit.
 - **Credentials.** Security is on by default, as in OpenSearch: use Basic with an internal user's name and password
   (see [Authentication](../authentication/)).
-- **Create indices first.** Edgewit never creates an index on write; a write to a missing index is a `404`
-  `index_not_found_exception`, as OpenSearch answers with `action.auto_create_index: false`. Create the index, or use
-  an [index definition file](../index-definitions/).
+- **The first write creates the index** (vNEXT), from its [index template](../../reference/compatibility/) when one
+  matches, as in OpenSearch. To have a mistyped name refused instead, say which names a write may create; the first
+  pattern that matches decides, and `false` allows none:
+
+  ```bash
+  curl -X PUT "http://<host>:9200/_cluster/settings" -H 'Content-Type: application/json' \
+    -d '{"persistent": {"action.auto_create_index": "+logs-*,-*"}}'
+  ```
+
+  A refused write is a `404` `index_not_found_exception` that names the pattern.
 - **Explicit mappings.** Map every field a shipper sends, create the index (or its template) with `"dynamic": true`
   to map new fields as OpenSearch does, or with `"dynamic": false` to keep unmapped fields in `_source` without
   indexing them.
@@ -49,13 +56,14 @@ Anything that talks to OpenSearch over its REST API can talk to Edgewit, as long
 |---|---|---|
 | `curl` | Works | [Quick start](../../getting-started/quick-start/) |
 | `opensearch-py` 3.2 | Works unchanged | [Search from Python](../../blog/example-python-client/) |
+| `@opensearch-project/opensearch` 3.10 (JavaScript) | Works unchanged | |
+| Fluent Bit 4.1 (`opensearch` output) | Works, with `Suppress_Type_Name On` | |
 | Vector 0.64 (`elasticsearch` sink) | Works | [Ship logs with Vector](../../blog/example-vector-logs/) |
 | Grafana 13.4 with the OpenSearch data source 2.34 | Dashboards, Explore and alerting; Lucene queries (not PPL) | [Grafana](#grafana) |
 | OpenSearch Dashboards 3.10 | Discover, visualizations, TSVB, Timeline, dashboards and saved objects; without the security, SQL and PPL plugins | [OpenSearch Dashboards](#opensearch-dashboards) |
 
 Edgewit refuses query parameters it does not implement, so a tool that always sends an extra parameter fails until
-Edgewit accepts it. Other tools (Fluent Bit, Logstash, Data Prepper) should work
-for the APIs above but are not tested yet. If you try one, please
+Edgewit accepts it. Other tools (Logstash, Data Prepper) should work for the APIs above but are not tested yet. If you try one, please
 [tell us how it went](https://github.com/viljami/edgewit/discussions).
 
 ## OpenSearch Dashboards
