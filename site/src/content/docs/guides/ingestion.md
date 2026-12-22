@@ -57,7 +57,7 @@ keep the order of a stream, send one request at a time per stream or partition, 
 |---|---|---|
 | Item 200 or 201 | Written and durable | Acknowledge |
 | Item 409 `version_conflict_engine_exception` on a `create` | Written before | Acknowledge |
-| Item 404 `index_not_found_exception` | The index does not exist; Edgewit never creates one on a write | Retry later; create the index (or an [index definition file](../index-definitions/)) |
+| Item 404 `index_not_found_exception` | The index does not exist, and [`action.auto_create_index`](../clients/#things-to-set) keeps a write from creating it | Retry later; create the index, or allow its name |
 | Item 429 or 5xx | Not written this time | Retry later |
 | Any other item 4xx, such as `strict_dynamic_mapping_exception` or `mapper_parsing_exception` | The document itself is wrong | Do not retry; log it, or route it to a dead-letter store |
 | Request 400 or 413 | The request was refused as a whole: a line that is not JSON, or a body over the limit | Split the request to find the document at fault |
@@ -141,7 +141,6 @@ curl -u admin:changeme -X PUT localhost:9200/_ingest/pipeline/access -H 'content
 
 `dissect` is faster than `grok` when the line has fixed delimiters (`%{ts} %{level} %{msg}`). `fingerprint` hashes
 fields into a stable id, and `community_id` gives a network flow the id Zeek and Suricata use. `date_index_name` sends
-each document to a dated index such as `logs-2026-12-01`; Edgewit never creates an index on write, so create each
-dated index first. `_reindex` runs a pipeline on stored documents with `"dest": {"index": "...", "pipeline": "..."}`.
+each document to a dated index such as `logs-2026-12-01`, which the first document creates (vNEXT). `_reindex` runs a pipeline on stored documents with `"dest": {"index": "...", "pipeline": "..."}`.
 Grok runs on Rust's `fancy-regex`, so rare Oniguruma syntax may match differently. See
 [ADR 0043](https://github.com/viljami/edgewit/blob/main/docs/adr/0043-ingest-parsing-processors.md).

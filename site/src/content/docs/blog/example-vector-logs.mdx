@@ -16,7 +16,7 @@ This is also the pattern Edgewit recommends for streams in general: a sidecar re
 
 ## The index
 
-Edgewit never creates an index on write, so create it first. `dynamic: false` keeps fields you did not map, such as
+Create the index first, to choose its mappings. `dynamic: false` keeps fields you did not map, such as
 Vector's `host`, in `_source` without indexing them:
 
 ```sh
