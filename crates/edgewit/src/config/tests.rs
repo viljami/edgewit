@@ -12,7 +12,7 @@ fn env(vars: &[(&str, &str)]) -> Vec<(String, String)> {
         .collect()
 }
 
-fn load_env(vars: &[(&str, &str)]) -> Result<Config, ConfigError> {
+pub(super) fn load_env(vars: &[(&str, &str)]) -> Result<Config, ConfigError> {
     load(Vec::<String>::new(), env(vars))
 }
 
