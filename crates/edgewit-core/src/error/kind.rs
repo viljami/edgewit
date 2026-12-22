@@ -38,6 +38,15 @@ pub enum ErrorKind {
     StatusException,
     /// OpenSearch's `status_exception` for a request it refuses, 400.
     RefusedStatusException,
+    /// OpenSearch's `status_exception` with the status another cluster answered (a remote reindex).
+    RemoteStatusException(u16),
+    /// What another cluster answered instead of a success, as the cause of the one above.
+    ResponseException,
+    /// Another cluster that cannot be reached (500): refused, unknown, too slow or without TLS.
+    HttpHostConnectException,
+    UnknownHostException,
+    SocketTimeoutException,
+    SslException,
     /// The catalog could not be committed to disk; OpenSearch reports `java.io.IOException` as `i_o_exception`.
     IoException,
     /// An alias name OpenSearch refuses (400).
@@ -125,7 +134,14 @@ impl ErrorKind {
             Self::JsonParseException => "json_parse_exception",
             Self::ClusterBlockException => "cluster_block_exception",
             Self::IoException => "i_o_exception",
-            Self::StatusException | Self::RefusedStatusException => "status_exception",
+            Self::StatusException
+            | Self::RefusedStatusException
+            | Self::RemoteStatusException(_) => "status_exception",
+            Self::ResponseException => "response_exception",
+            Self::HttpHostConnectException => "http_host_connect_exception",
+            Self::UnknownHostException => "unknown_host_exception",
+            Self::SocketTimeoutException => "socket_timeout_exception",
+            Self::SslException => "s_s_l_exception",
             Self::NumberFormatException => "number_format_exception",
             Self::ParsingException => "parsing_exception",
             Self::QueryShardException => "query_shard_exception",

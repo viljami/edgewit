@@ -55,7 +55,7 @@ impl Webhook {
                 } else {
                     Verify::Nothing
                 };
-                tls::config(authorities, verify, None)
+                tls::config(authorities.as_slice(), verify, None)
             })
             .transpose()?;
         Ok(Self {

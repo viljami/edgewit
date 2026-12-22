@@ -31,6 +31,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   `/_prometheus/metrics`.
 - **A change feed:** `GET /_edgewit/{index}/_changes` lists every change since a cursor, so another system can keep a copy
   of an index.
+- **Moving from OpenSearch:** `_reindex` with `source.remote` copies indices from a running OpenSearch over HTTP (vNEXT).
 - **Edge to OpenSearch:** a rule, `PUT /_edgewit/_forward/{name}`, copies an index to a central OpenSearch: every create,
   update and delete, through outages, restarts and failovers (6.1.0).
 

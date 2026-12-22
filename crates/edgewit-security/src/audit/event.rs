@@ -210,17 +210,35 @@ impl Event {
 }
 
 /// A body as the plugin shows it: JSON compacted, other text as it is, and `__SENSITIVE__` for a body with a password
-/// on the account and internal users endpoints.
+/// on the account and internal users endpoints. The login of a remote reindex, which the plugin shows, is hidden too.
 #[must_use]
 pub fn body_text(path: &str, body: &[u8]) -> String {
     let text = serde_json::from_slice::<Value>(body).map_or_else(
-        |_| String::from_utf8_lossy(body).into_owned(),
-        |json| json.to_string(),
+        |_| match String::from_utf8_lossy(body) {
+            text if path == "/_reindex" && text.contains("password") => SENSITIVE.to_owned(),
+            text => text.into_owned(),
+        },
+        |mut json| {
+            hide_login(&mut json);
+            json.to_string()
+        },
     );
     if is_sensitive_path(path) && text.contains("password") {
         return SENSITIVE.to_owned();
     }
     text
+}
+
+/// Hides how a remote reindex signs in: its password, and its headers, which can hold a token.
+fn hide_login(body: &mut Value) {
+    let Some(remote) = body.pointer_mut("/source/remote") else {
+        return;
+    };
+    for field in ["password", "headers"] {
+        if let Some(value) = remote.get_mut(field) {
+            *value = SENSITIVE.into();
+        }
+    }
 }
 
 /// `/(_opendistro/_security|_plugins/_security)/api/(account.*|internalusers.*|user.*)`.

@@ -57,7 +57,7 @@ impl External {
                             (key, "security.audit.pemkey_filepath"),
                         )
                     });
-                tls::config(authorities, verify, identity)
+                tls::config(authorities.as_slice(), verify, identity)
             })
             .transpose()?;
         let mut endpoints: Vec<String> = settings

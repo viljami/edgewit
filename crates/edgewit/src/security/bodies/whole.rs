@@ -14,8 +14,9 @@ use super::{Layer, items::refuse, missing, run};
 use crate::error::OpenSearchError;
 
 /// `_reindex`: `indices:data/read/search` on `source.index`, `indices:data/write/index` on `dest.index` (and
-/// `indices:admin/create` when it does not exist). A body without both is refused here: the handler might read it
-/// otherwise.
+/// `indices:admin/create` when it does not exist). With `source.remote` the source is an index of another cluster,
+/// which checks its own login, so only `dest.index` counts. A body without both is refused here: the handler might
+/// read it otherwise.
 pub async fn reindex(
     layer: &Layer,
     subject: &Subject,
@@ -32,7 +33,11 @@ pub async fn reindex(
         )
         .into_response();
     };
-    let mut lacking = missing(layer, subject, "indices:data/read/search", &source, false);
+    let mut lacking = if body["source"].get("remote").is_some() {
+        Vec::new()
+    } else {
+        missing(layer, subject, "indices:data/read/search", &source, false)
+    };
     lacking.extend(missing(
         layer,
         subject,

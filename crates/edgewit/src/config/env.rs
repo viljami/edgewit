@@ -23,6 +23,8 @@ const LIST_KEYS: &[&str] = &[
     "discovery.seed_hosts",
     "cluster.initial_cluster_manager_nodes",
     "path.repo",
+    "reindex.remote.allowlist",
+    "reindex.ssl.certificate_authorities",
     "security.restapi_roles_enabled",
     "security.audit.http_endpoints",
     "plugins.sidecars",
@@ -48,6 +50,11 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
     ("transport.host", "transport.host"),
     ("transport.publish_host", "transport.publish_host"),
     ("path.repo", "path.repo"),
+    ("reindex.remote.allowlist", "reindex.remote.allowlist"),
+    (
+        "reindex.ssl.certificate_authorities",
+        "reindex.ssl.certificate_authorities",
+    ),
     (
         "indexing_pressure.memory.limit",
         "indexing_pressure.memory.limit",
