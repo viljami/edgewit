@@ -1,4 +1,5 @@
-//! The languages Edgewit has an analyzer for, each built from the filters Lucene builds it from (ADRs 0113, 0118, 0119, 0121 and 0122).
+//! The languages Edgewit has an analyzer for, each built from the filters Lucene builds it from (ADRs 0113, 0118, 0119, 0121, 0122
+//! and 0138).
 
 use waken_snowball::Algorithm;
 
@@ -15,8 +16,10 @@ pub enum Language {
     Armenian,
     Basque,
     Bengali,
+    Brazilian,
     Bulgarian,
     Catalan,
+    Cjk,
     Czech,
     Danish,
     Dutch,
@@ -24,7 +27,9 @@ pub enum Language {
     Estonian,
     Finnish,
     French,
+    Galician,
     German,
+    Greek,
     Hindi,
     Hungarian,
     Indonesian,
@@ -44,13 +49,15 @@ pub enum Language {
 }
 
 impl Language {
-    pub const ALL: [Self; 30] = [
+    pub const ALL: [Self; 34] = [
         Self::Arabic,
         Self::Armenian,
         Self::Basque,
         Self::Bengali,
+        Self::Brazilian,
         Self::Bulgarian,
         Self::Catalan,
+        Self::Cjk,
         Self::Czech,
         Self::Danish,
         Self::Dutch,
@@ -58,7 +65,9 @@ impl Language {
         Self::Estonian,
         Self::Finnish,
         Self::French,
+        Self::Galician,
         Self::German,
+        Self::Greek,
         Self::Hindi,
         Self::Hungarian,
         Self::Indonesian,
@@ -85,8 +94,10 @@ impl Language {
             Self::Armenian => "armenian",
             Self::Basque => "basque",
             Self::Bengali => "bengali",
+            Self::Brazilian => "brazilian",
             Self::Bulgarian => "bulgarian",
             Self::Catalan => "catalan",
+            Self::Cjk => "cjk",
             Self::Czech => "czech",
             Self::Danish => "danish",
             Self::Dutch => "dutch",
@@ -94,7 +105,9 @@ impl Language {
             Self::Estonian => "estonian",
             Self::Finnish => "finnish",
             Self::French => "french",
+            Self::Galician => "galician",
             Self::German => "german",
+            Self::Greek => "greek",
             Self::Hindi => "hindi",
             Self::Hungarian => "hungarian",
             Self::Indonesian => "indonesian",
@@ -140,8 +153,10 @@ impl Language {
                 Filter::Elision(&["d", "l", "m", "n", "s", "t"]),
                 Filter::Lowercase,
             ],
+            Self::Cjk => vec![Filter::Cjk],
             Self::English => vec![Filter::EnglishPossessive, Filter::Lowercase],
             Self::French => vec![Filter::Elision(&FRENCH_ARTICLES), Filter::Lowercase],
+            Self::Greek => vec![Filter::GreekLowercase],
             Self::Hindi => vec![
                 Filter::Lowercase,
                 Filter::Normalize(Digits),
@@ -176,7 +191,7 @@ impl Language {
             Self::Romanian => filters.push(Filter::Normalize(Romanian)),
             _ => {}
         }
-        filters.push(Filter::Stem(self.stemmer()));
+        filters.extend(self.stemmer().map(Filter::Stem));
         filters
     }
 
@@ -186,8 +201,10 @@ impl Language {
             Self::Armenian => &stop_words::ARMENIAN,
             Self::Basque => &stop_words::BASQUE,
             Self::Bengali => &stop_words::BENGALI,
+            Self::Brazilian => &stop_words::BRAZILIAN,
             Self::Bulgarian => &stop_words::BULGARIAN,
             Self::Catalan => &stop_words::CATALAN,
+            Self::Cjk => &stop_words::CJK,
             Self::Czech => &stop_words::CZECH,
             Self::Danish => &stop_words::DANISH,
             Self::Dutch => &stop_words::DUTCH,
@@ -195,7 +212,9 @@ impl Language {
             Self::Estonian => &stop_words::ESTONIAN,
             Self::Finnish => &stop_words::FINNISH,
             Self::French => &stop_words::FRENCH,
+            Self::Galician => &stop_words::GALICIAN,
             Self::German => &stop_words::GERMAN,
+            Self::Greek => &stop_words::GREEK,
             Self::Hindi => &stop_words::HINDI,
             Self::Hungarian => &stop_words::HUNGARIAN,
             Self::Indonesian => &stop_words::INDONESIAN,
@@ -215,12 +234,15 @@ impl Language {
         }
     }
 
-    fn stemmer(self) -> Stemmer {
-        match self {
+    /// Chinese, Japanese and Korean have none.
+    fn stemmer(self) -> Option<Stemmer> {
+        Some(match self {
+            Self::Cjk => return None,
             Self::Arabic => Stemmer::Arabic,
             Self::Armenian => Stemmer::Snowball(Algorithm::Armenian),
             Self::Basque => Stemmer::Snowball(Algorithm::Basque),
             Self::Bengali => Stemmer::Bengali,
+            Self::Brazilian => Stemmer::Brazilian,
             Self::Bulgarian => Stemmer::Bulgarian,
             Self::Catalan => Stemmer::Snowball(Algorithm::Catalan),
             Self::Czech => Stemmer::Czech,
@@ -230,7 +252,9 @@ impl Language {
             Self::Estonian => Stemmer::Snowball(Algorithm::Estonian),
             Self::Finnish => Stemmer::Snowball(Algorithm::Finnish),
             Self::French => Stemmer::French,
+            Self::Galician => Stemmer::Galician,
             Self::German => Stemmer::German,
+            Self::Greek => Stemmer::Greek,
             Self::Hindi => Stemmer::Hindi,
             Self::Hungarian => Stemmer::Snowball(Algorithm::Hungarian),
             Self::Indonesian => Stemmer::Indonesian,
@@ -247,7 +271,7 @@ impl Language {
             Self::Spanish => Stemmer::Spanish,
             Self::Swedish => Stemmer::Swedish,
             Self::Turkish => Stemmer::Snowball(Algorithm::Turkish),
-        }
+        })
     }
 }
 

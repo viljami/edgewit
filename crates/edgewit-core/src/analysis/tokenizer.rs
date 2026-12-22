@@ -19,10 +19,10 @@ const WORD: &str = "word";
 const ALPHANUM: &str = "<ALPHANUM>";
 const NUM: &str = "<NUM>";
 const SOUTHEAST_ASIAN: &str = "<SOUTHEAST_ASIAN>";
-const IDEOGRAPHIC: &str = "<IDEOGRAPHIC>";
-const HIRAGANA: &str = "<HIRAGANA>";
-const KATAKANA: &str = "<KATAKANA>";
-const HANGUL: &str = "<HANGUL>";
+pub const IDEOGRAPHIC: &str = "<IDEOGRAPHIC>";
+pub const HIRAGANA: &str = "<HIRAGANA>";
+pub const KATAKANA: &str = "<KATAKANA>";
+pub const HANGUL: &str = "<HANGUL>";
 const EMOJI: &str = "<EMOJI>";
 
 /// A tokenizer and its `max_token_length`.
@@ -128,9 +128,15 @@ fn standard(text: &str, max: usize) -> Vec<Span> {
 
 /// The standard tokenizer's type for a word without ideographs.
 fn kind(word: &str) -> &'static str {
-    if word.chars().any(is_katakana) {
+    let only = |is_script: fn(char) -> bool| {
+        word.chars().any(is_script)
+            && !word
+                .chars()
+                .any(|c| (c.is_alphanumeric() || is_connector(c)) && !is_script(c))
+    };
+    if only(is_katakana) {
         KATAKANA
-    } else if word.chars().any(is_hangul) {
+    } else if only(is_hangul) {
         HANGUL
     } else if word.chars().any(char::is_alphabetic) {
         ALPHANUM
@@ -230,6 +236,11 @@ fn is_hiragana(c: char) -> bool {
 
 fn is_katakana(c: char) -> bool {
     matches!(u32::from(c), 0x30A0..=0x30FF | 0x31F0..=0x31FF | 0xFF66..=0xFF9F)
+}
+
+/// What may stand inside a word, such as `_` and `.` (UAX #29 `ExtendNumLet`, `MidLetter` and `MidNumLet`).
+fn is_connector(c: char) -> bool {
+    "_\u{202F}‿⁀⁔︳︴﹍﹎﹏＿'.:·‘’․‧︓﹒﹕＇．：".contains(c)
 }
 
 fn is_hangul(c: char) -> bool {

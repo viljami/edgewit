@@ -17,15 +17,7 @@ use tokenizer::Tokenizer;
 
 /// OpenSearch's other built-in analyzers, which Edgewit does not have.
 /// <https://docs.opensearch.org/3.10/analyzers/supported-analyzers/index/>
-const OPENSEARCH_ONLY: [&str; 7] = [
-    "pattern",
-    "fingerprint",
-    "brazilian",
-    "cjk",
-    "galician",
-    "greek",
-    "thai",
-];
+const OPENSEARCH_ONLY: [&str; 3] = ["pattern", "fingerprint", "thai"];
 
 /// The analyzers Edgewit has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
