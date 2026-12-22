@@ -120,7 +120,7 @@ Use them to accept only the fields you planned for, with the types you chose, wi
 ## How large mappings may grow
 
 A client that puts values into field names (`{"user_4711": true}`) would add fields forever, and every field costs
-memory. As in OpenSearch, each index has limits (vNEXT), checked when its mappings change:
+memory. As in OpenSearch, each index has limits (3.52.0), checked when its mappings change:
 
 | Setting | Default | What it limits |
 |---|---|---|

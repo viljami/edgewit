@@ -149,7 +149,7 @@ order of the later items.
 
 - **Clustering at OpenSearch's level.** Clustering is being built out to match OpenSearch, in milestones that each
   ship on their own. Done so far: recovery after a reboot, disk-aware allocation, drain, explain and steer, cluster
-  state at scale, snapshots v2, snapshot policies, cross-cluster search, cross-cluster replication with auto-follow and stats, and reads without refusals in a cluster (`_validate`, `_explain`, `collapse`, `top_hits`, `filters`, scroll, point in time and `slice`) and admin without refusals (custom `routing`, background tasks across the cluster, and security changes and API keys through the REST API on any node) (3.45.0), and segment replication (`index.replication.type: SEGMENT`) (3.46.0), cross-cluster `_count` and `_msearch` (3.47.0), and requests that wait for a cluster manager instead of failing (vNEXT). Still to come, in this order:
+  state at scale, snapshots v2, snapshot policies, cross-cluster search, cross-cluster replication with auto-follow and stats, and reads without refusals in a cluster (`_validate`, `_explain`, `collapse`, `top_hits`, `filters`, scroll, point in time and `slice`) and admin without refusals (custom `routing`, background tasks across the cluster, and security changes and API keys through the REST API on any node) (3.45.0), and segment replication (`index.replication.type: SEGMENT`) (3.46.0), cross-cluster `_count` and `_msearch` (3.47.0), and requests that wait for a cluster manager instead of failing (3.52.0). Still to come, in this order:
   - **Remote-backed storage:** segments and the write-ahead log kept in object storage, so a lost node's shards come
     back without a live copy.
   - **Searchable snapshots and search replicas:** indices searched straight from a snapshot repository, and search-only
@@ -165,7 +165,7 @@ order of the later items.
      OpenSearch's 429 `circuit_breaking_exception` before the node runs out, and `search.max_buckets` counts every
      returned bucket (done, 3.48.0); regular expressions are limited to `index.max_regex_length` characters (done,
      3.51.0), and OpenSearch's mapping limits (fields, depth, nested objects) keep one document from filling a node
-     with fields (done, vNEXT). Next: searches that stop on `timeout` or when the client leaves, the clause limit over the
+     with fields (done, 3.52.0). Next: searches that stop on `timeout` or when the client leaves, the clause limit over the
      whole query, and 429s when a node has more work than it can take.
   3. **Answers that differ from OpenSearch's:** `query_string` over every field no longer fails on a word a number
      cannot hold, and patterns score their best field (3.46.0); OpenSearch's limits on the clauses and terms of one
