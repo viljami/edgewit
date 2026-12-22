@@ -45,6 +45,7 @@ mod plugin_routes;
 pub mod plugins;
 pub mod ppl;
 pub mod preference;
+pub mod pressure;
 mod primary_term;
 pub mod prometheus;
 mod ql;
