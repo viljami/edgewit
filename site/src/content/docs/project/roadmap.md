@@ -147,6 +147,8 @@ order of the later items.
   OpenSearch does. See [Document- and field-level security](../../guides/users-and-roles/#document--and-field-level-security).
 - **Edgewit 4.0: OpenSearch clients work without setup.** The first write creates its index. See
   [Edgewit 4.0](../../blog/edgewit-4/) and [Upgrading to 4.0](../upgrading-to-4/).
+- **Faster nested buckets (vNEXT):** `terms` inside `terms`, `composite` and `multi_terms` are 3 to 9 times faster on a
+  million documents, with the same answers. See [Benchmarks](../../reference/benchmarks/#nested-buckets).
 
 ## Next
 

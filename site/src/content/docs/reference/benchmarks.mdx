@@ -40,6 +40,20 @@ read from each container's cgroup.
 
 <BenchSource />
 
+## Nested buckets
+
+`cargo bench -p edgewit-core --bench buckets` times bucket aggregations inside each other on one million documents with
+two keyword fields of 1,000 values each, about 630,000 pairs of values. Best of five searches in one process, on a
+4-core cloud container, before and after [version vNEXT](https://github.com/viljami/edgewit/blob/main/docs/adr/0123-faster-nested-buckets.md):
+
+| Search | Before | After |
+|---|---:|---:|
+| `terms` in `terms` | 4.2 s | 0.8 s |
+| the same with a `sum` | 4.2 s | 1.2 s |
+| `composite`, first page | 6.5 s | 0.7 s |
+| the same with a `sum` | 9.4 s | 1.1 s |
+| `multi_terms` | 7.8 s | 1.0 s |
+
 ## Method
 
 - **Corpus:** OpenSearch Benchmark's [`http_logs`](https://github.com/opensearch-project/opensearch-benchmark-workloads/tree/main/http_logs),

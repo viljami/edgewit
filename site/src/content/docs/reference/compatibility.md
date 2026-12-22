@@ -134,7 +134,8 @@ with `after`), `multi_terms`. Metric: `avg`, `min`, `max`, `sum`, `stats`, `exte
 `percentiles`, `cardinality` (with `precision_threshold`), `top_hits`. `top_hits` and `filters` work in a cluster
 too, across nodes (3.45.0). Pipeline: `derivative` (with `unit`),
 `cumulative_sum`, `moving_avg` (`simple`, `linear` and `ewma` models), `moving_fn` and `bucket_script`. Buckets can
-hold sub-aggregations. A response returns at most `search.max_buckets` buckets (65,535), all levels together, as in
+hold sub-aggregations, and buckets inside buckets, `composite` and `multi_terms` are
+[several times faster](../benchmarks/#nested-buckets) since vNEXT. A response returns at most `search.max_buckets` buckets (65,535), all levels together, as in
 OpenSearch (3.48.0), with the same error around the 503 (3.54.0).
 
 That is everything [Grafana's OpenSearch data source](../../guides/clients/#grafana) sends for dashboards, Explore
