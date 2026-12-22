@@ -1,4 +1,4 @@
-//! Creating the index a write names when it does not exist, as `action.auto_create_index` allows (ADR 0119).
+//! Creating the index a write names when it does not exist, as `action.auto_create_index` allows (ADR 0124).
 //! <https://docs.opensearch.org/3.10/install-and-configure/configuring-opensearch/index-settings/>
 
 use std::sync::Arc;

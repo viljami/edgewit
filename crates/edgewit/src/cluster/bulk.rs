@@ -44,7 +44,7 @@ struct Operation {
     lines: Vec<u8>,
     /// The index uuid and shard number it writes to; `None` runs it here.
     shard: Option<(String, u32)>,
-    /// The missing index it asks for (ADR 0119).
+    /// The missing index it asks for (ADR 0124).
     creates: Option<String>,
 }
 
