@@ -192,6 +192,25 @@ pub fn expand(aggs: Vec<Agg>) -> Vec<Agg> {
     out
 }
 
+/// Refuses a `composite` that asks for a page of more than `search.max_buckets` buckets, as OpenSearch does before it
+/// reads anything.
+///
+/// # Errors
+///
+/// OpenSearch's `too_many_buckets_exception`.
+pub fn check_size(aggs: &[Agg]) -> Result<(), IndexError> {
+    let limit = super::max_buckets();
+    for agg in aggs {
+        if let AggKind::Composite(composite) = &agg.kind
+            && composite.multi.is_none()
+            && composite.size > limit
+        {
+            return Err(IndexError::too_many_buckets(limit, composite.size));
+        }
+    }
+    Ok(())
+}
+
 /// Whether `agg` is the top of a chain [`expand`] made.
 #[must_use]
 pub fn is_chain(agg: &Agg) -> bool {

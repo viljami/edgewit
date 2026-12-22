@@ -307,18 +307,6 @@ impl IndexError {
         }
     }
 
-    /// OpenSearch's `too_many_buckets_exception`: an aggregation would create more than `max` buckets.
-    #[must_use]
-    pub fn too_many_buckets(max: usize, count: usize) -> Self {
-        Self::of_kind(
-            ErrorKind::TooManyBucketsException,
-            format!(
-                "Trying to create too many buckets. Must be less than or equal to: [{max}] but was [{count}]. This limit \
-                 can be set by changing the [search.max_buckets] cluster level setting."
-            ),
-        )
-    }
-
     /// A search failure that no shard owns, such as a scroll that expired: `search_phase_execution_exception` "all
     /// shards failed" with this error as the reason of shard -1.
     #[must_use]
@@ -480,3 +468,4 @@ impl From<std::io::Error> for IndexError {
 
 mod kind;
 mod resource;
+mod search;

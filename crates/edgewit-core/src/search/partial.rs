@@ -169,7 +169,9 @@ fn placed(
                 let rendered =
                     render_hit(targets, request, &fields, hit, field_sorted)?.to_string();
                 breaker::grew(rendered.len());
-                charge.check("hits")?;
+                charge
+                    .check("hits")
+                    .map_err(|err| err.on_shard(&meta.name))?;
                 Ok(PartialHit {
                     keys: hit.keys.clone(),
                     score: hit.score,
@@ -204,7 +206,7 @@ pub fn reduce(
     let (result, timed_out) = stop::showing(request.timeout, || reduced(partials, metas, request));
     Ok(SearchResult {
         timed_out,
-        ..result?
+        ..result.map_err(IndexError::at_reduce)?
     })
 }
 

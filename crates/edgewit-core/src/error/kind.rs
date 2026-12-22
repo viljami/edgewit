@@ -67,6 +67,10 @@ pub enum ErrorKind {
     SnapshotRestoreException,
     /// An aggregation would create more than `search.max_buckets` buckets (OpenSearch's 65535).
     TooManyBucketsException,
+    /// A `bool` with more clauses than `indices.query.bool.max_clause_count` (400).
+    TooManyClauses,
+    /// A query whose `bool`s together hold too many clauses (400).
+    TooManyNestedClauses,
     /// A search that would keep more memory than the node's `indices.breaker.request.limit` (429).
     CircuitBreakingException,
     /// A search nobody waits for any more (500, ADR 0115).
@@ -139,6 +143,8 @@ impl ErrorKind {
             Self::SnapshotRestoreException => "snapshot_restore_exception",
             Self::TooManyBucketsException => "too_many_buckets_exception",
             Self::TaskCancelledException => "task_cancelled_exception",
+            Self::TooManyClauses => "too_many_clauses",
+            Self::TooManyNestedClauses => "too_many_nested_clauses",
             Self::CircuitBreakingException => "circuit_breaking_exception",
             Self::SearchContextMissingException => "search_context_missing_exception",
             Self::SearchException => "search_exception",

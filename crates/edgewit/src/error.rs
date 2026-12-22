@@ -157,6 +157,22 @@ impl OpenSearchError {
             .and_then(|detail| detail.cause.as_ref())
     }
 
+    /// Whether the error has only a `caused_by`: a search that failed on no shard.
+    fn has_cause_alone(&self) -> bool {
+        self.detail
+            .as_ref()
+            .is_some_and(|detail| detail.cause.is_none() && detail.caused_by.is_some())
+    }
+
+    /// The error as the cause of a failed search. OpenSearch shows Lucene's own errors as their own cause.
+    fn caused(&self) -> Value {
+        let mut shown = self.cause();
+        if matches!(self.kind, "too_many_clauses" | "too_many_nested_clauses") {
+            shown.insert("caused_by".into(), self.cause().into());
+        }
+        shown.into()
+    }
+
     /// The error's own fields, as `error` (without `root_cause`) and each `_bulk` item error show them.
     #[must_use]
     pub(crate) fn cause(&self) -> Map<String, Value> {
@@ -188,8 +204,8 @@ impl OpenSearchError {
         }
         for (key, value) in self.detail.iter().flat_map(|detail| &detail.metadata) {
             let shown = match value.parse::<u64>() {
-                // The memory a refused search wanted and may have: numbers in OpenSearch.
-                Ok(bytes) if key.starts_with("bytes_") => bytes.into(),
+                // The limits a refused search passed: numbers in OpenSearch.
+                Ok(number) if key.starts_with("bytes_") || *key == "max_buckets" => number.into(),
                 _ => value.as_str().into(),
             };
             cause.insert((*key).into(), shown);
@@ -201,9 +217,10 @@ impl OpenSearchError {
         {
             cause.insert("caused_by".into(), caused_by.cause().into());
         }
-        if self.kind == "search_phase_execution_exception"
-            && let Some(inner) = self.inner()
-        {
+        if self.kind != "search_phase_execution_exception" {
+            return cause;
+        }
+        if let Some(inner) = self.inner() {
             // OpenSearch groups identical shard failures: Edgewit reports the first shard's (ADR 0008).
             cause.remove("index");
             cause.insert("phase".into(), "query".into());
@@ -216,6 +233,12 @@ impl OpenSearchError {
                 None => json!({"shard": -1, "index": null, "reason": inner.cause()}),
             };
             cause.insert("failed_shards".into(), json!([shard]));
+            cause.insert("caused_by".into(), inner.caused());
+        } else if self.has_cause_alone() {
+            // The shards answered, and putting their answers together failed.
+            cause.insert("phase".into(), "fetch".into());
+            cause.insert("grouped".into(), true.into());
+            cause.insert("failed_shards".into(), json!([]));
         }
         cause
     }
@@ -230,6 +253,11 @@ impl OpenSearchError {
     pub fn body(self) -> Value {
         let cause = self.cause();
         let mut error = Map::new();
+        if self.kind == "search_phase_execution_exception" && self.has_cause_alone() {
+            error.insert("root_cause".into(), json!([]));
+            error.extend(cause);
+            return json!({ "error": error, "status": self.status.as_u16() });
+        }
         let mut root_cause = match self.inner() {
             Some(inner) => inner.cause(),
             None => cause.clone(),
@@ -313,6 +341,8 @@ impl From<IndexError> for OpenSearchError {
             | ErrorKind::ParsingException
             | ErrorKind::NumberFormatException
             | ErrorKind::QueryShardException
+            | ErrorKind::TooManyClauses
+            | ErrorKind::TooManyNestedClauses
             | ErrorKind::InvalidSnapshotNameException => StatusCode::BAD_REQUEST,
             ErrorKind::VersionConflictEngineException => StatusCode::CONFLICT,
             ErrorKind::RejectedExecutionException | ErrorKind::CircuitBreakingException => {
@@ -323,7 +353,7 @@ impl From<IndexError> for OpenSearchError {
             ErrorKind::SearchPhaseExecutionException => error
                 .detail
                 .as_ref()
-                .and_then(|detail| detail.cause.clone())
+                .and_then(|detail| detail.cause.clone().or_else(|| detail.caused_by.clone()))
                 .map_or(StatusCode::BAD_REQUEST, |inner| Self::from(inner).status),
             // A block's status is the first part of its description, as OpenSearch reports it.
             ErrorKind::ClusterBlockException if error.reason.contains("[FORBIDDEN/") => {

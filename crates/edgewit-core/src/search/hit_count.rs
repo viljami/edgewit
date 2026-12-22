@@ -5,12 +5,7 @@
 
 use tantivy::{Searcher, collector::Count};
 
-use super::{
-    Filters, Target, bm25,
-    compile::{self, Context},
-    filtered, now,
-    query::Query,
-};
+use super::{Filters, Target, bm25, clauses, compile::Context, filtered, now, query::Query};
 use crate::{
     error::IndexError,
     fields::lookup,
@@ -86,7 +81,7 @@ pub fn count_filtered(
             limits: &meta.settings.limits,
             peers: &[],
         };
-        let compiled = compile::compile(query, &ctx).map_err(|err| err.on_shard(&meta.name))?;
+        let compiled = clauses::compile(query, &ctx).map_err(|err| err.on_shard(&meta.name))?;
         let found = searcher
             .search(&*compiled, &Count)
             .map_err(|err| IndexError::from(std::io::Error::other(err)))?;

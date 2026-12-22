@@ -78,7 +78,7 @@ pub fn run(engine: &Engine, job: &Job, from: Option<i64>, now: i64) -> Result<Ou
         let searched = Instant::now();
         let answer = match source.query(&window_body(job, window, window_end)) {
             // Too much for one search: go on with windows of half as many buckets.
-            Err(reason) if page > width && over_limit(&reason) => {
+            Err(reason) if page > width && failure::over_limit(&reason) => {
                 page = (page / width / 2).max(1) * width;
                 continue;
             }
@@ -127,11 +127,6 @@ fn bucket_offset(job: &Job) -> i64 {
     }
 }
 
-/// Whether a search failed for its number of buckets or the memory they take.
-fn over_limit(reason: &str) -> bool {
-    reason.contains("too many buckets") || reason.contains("Data too large")
-}
-
 fn elapsed_ms(since: Instant) -> u64 {
     u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
@@ -175,12 +170,16 @@ impl<'a> Source<'a> {
     /// Runs an aggregation-only search on the source and returns its `aggregations`.
     fn query(&self, body: &Value) -> Result<Value, String> {
         if let Some(peers) = &self.peers {
-            return peers.aggregate(self.expr, body).map(Value::Object);
+            return peers
+                .aggregate(self.expr, body)
+                .map(Value::Object)
+                .map_err(failure::told);
         }
         let bytes = body.to_string();
         let node = request::body(bytes.as_bytes()).map_err(|err| err.reason)?;
         let request = request::search(node.as_ref(), None, None).map_err(|err| err.reason)?;
-        let result = search::search(&self.targets, &request).map_err(|err| err.reason)?;
+        let result =
+            search::search(&self.targets, &request).map_err(|err| err.failure().to_owned())?;
         Ok(Value::Object(result.aggregations.unwrap_or_default()))
     }
 }
@@ -487,5 +486,6 @@ fn mapped(path: &str) -> String {
     path.replace('.', ".properties.")
 }
 
+mod failure;
 #[cfg(test)]
 mod tests;
