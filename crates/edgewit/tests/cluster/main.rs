@@ -19,6 +19,7 @@ mod replicas;
 mod reroute;
 mod routing;
 mod secured;
+mod segments;
 mod shared_security;
 mod snapshots;
 mod tasks;

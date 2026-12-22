@@ -175,3 +175,53 @@ async fn settings_api_on_a_missing_index_is_404() {
         );
     }
 }
+
+#[tokio::test]
+async fn settings_api_keeps_the_replication_type_given_at_creation() {
+    let segment = unique_name("settings-segrep");
+    let refused = unique_name("settings-segrep-refused");
+    create(
+        &segment,
+        Some(&json!({"settings": {"index.replication.type": "SEGMENT", "number_of_replicas": 0}})),
+    )
+    .await;
+    let (_, created) = get_settings(&segment).await;
+    let uuid = created[&segment]["settings"]["index"]["uuid"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let changed = put_settings(&segment, r#"{"index.replication.type":"DOCUMENT"}"#).await;
+    let lower_case = put_index(
+        &refused,
+        Some(&json!({"settings": {"replication.type": "segment"}})),
+    )
+    .await;
+    let lower_case = (
+        lower_case.status(),
+        lower_case.json::<Value>().await.unwrap(),
+    );
+    delete_index_quietly(&segment).await;
+    delete_index_quietly(&refused).await;
+
+    assert_eq!(
+        stable(&created, &segment),
+        json!({
+            "number_of_replicas": "0", "number_of_shards": "1",
+            "replication": {"type": "SEGMENT"}, "version": {"created": "137317927"}
+        })
+    );
+    assert_eq!(changed.0, StatusCode::BAD_REQUEST, "{}", changed.1);
+    assert_eq!(changed.1["error"]["type"], "illegal_argument_exception");
+    assert_eq!(
+        changed.1["error"]["reason"],
+        format!(
+            "Can't update non dynamic settings [[index.replication.type]] for open indices [[{segment}/{uuid}]]"
+        )
+    );
+    assert_eq!(lower_case.0, StatusCode::BAD_REQUEST, "{}", lower_case.1);
+    assert_eq!(lower_case.1["error"]["type"], "illegal_argument_exception");
+    assert_eq!(
+        lower_case.1["error"]["reason"],
+        "Could not parse ReplicationStrategy for [segment]"
+    );
+}
