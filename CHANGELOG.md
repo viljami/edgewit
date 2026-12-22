@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.56.0](https://github.com/viljami/edgewit/compare/v3.55.0...v3.56.0) - 2026-12-22
+
+### Added
+
+- hidden indices, index.hidden and expand_wildcards
+
+### Changed
+
+- the maintenance routes have their own file
+
+### Fixed
+
+- moving a single node into a cluster covers its hidden indices
+
 ## [3.55.0](https://github.com/viljami/edgewit/compare/v3.54.0...v3.55.0) - 2026-12-22
 
 ### Added
