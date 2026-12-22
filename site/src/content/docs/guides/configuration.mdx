@@ -164,6 +164,17 @@ ignored. See [OpenSearch compatibility](../../reference/compatibility/).
 - **Memory:** resident memory grows with the data loaded and the searches run. In the
   [benchmark](../../reference/benchmarks/), 2.7M web server log documents took under 500 MiB in every run, and
   [1M synthetic documents](https://github.com/viljami/edgewit/blob/main/docs/benchmarks.md) about 335 MiB.
+- **Searches cannot use it all:** the searches running at one time may keep at most 60% of the node's memory for
+  their aggregations and hits. A search that would pass that fails with a 429 `circuit_breaking_exception`, as in
+  OpenSearch, and the node goes on. The node's memory is the machine's, or the memory limit of its container or
+  systemd unit when that is less. Change the share with OpenSearch's cluster setting, as a percentage or a size:
+
+  ```sh
+  curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' \
+    -d '{"persistent": {"indices.breaker.request.limit": "40%"}}'
+  ```
+
+  `GET /_nodes/stats/breaker` shows the limit, what the running searches keep, and how many searches were refused.
 - **`writer_memory_mb`:** lower it toward 15 on very small devices to cap the indexing buffer per index; raise it
   when bulk loading speed matters more than memory.
 - **Disk:** the write-ahead log is fsync'd on every acknowledged write. Prefer an SSD or a good SD card; group many

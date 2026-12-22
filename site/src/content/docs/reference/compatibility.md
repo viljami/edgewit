@@ -132,7 +132,8 @@ with `after`), `multi_terms`. Metric: `avg`, `min`, `max`, `sum`, `stats`, `exte
 `percentiles`, `cardinality` (with `precision_threshold`), `top_hits`. `top_hits` and `filters` work in a cluster
 too, across nodes (3.45.0). Pipeline: `derivative` (with `unit`),
 `cumulative_sum`, `moving_avg` (`simple`, `linear` and `ewma` models), `moving_fn` and `bucket_script`. Buckets can
-hold sub-aggregations.
+hold sub-aggregations. A response returns at most `search.max_buckets` buckets (65,535), all levels together, as in
+OpenSearch (vNEXT).
 
 That is everything [Grafana's OpenSearch data source](../../guides/clients/#grafana) sends for dashboards, Explore
 and alerting, and everything [OpenSearch Dashboards](../../guides/clients/#opensearch-dashboards) sends for
@@ -174,6 +175,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Routing | `_id` or a custom `routing` value | the same, with `_routing.required` (3.45.0); `routing` on `_delete_by_query`, `_update_by_query` and point in time, `routing_partition_size` and queries on `_routing` are not supported yet |
 | Cluster settings | change the cluster's behavior | a common subset is validated and kept; of the `cluster.routing.*` settings the disk watermarks, allocation filters and awareness apply, the rest change nothing |
 | Query size | at most 1024 clauses (`indices.query.bool.max_clause_count`) in one `bool` and in the whole query, and 65,536 values in one `terms` (`index.max_terms_count`) | the same limits and settings, with the clauses counted per `bool`, not over the whole query (3.47.0) |
+| Memory of a search | circuit breakers: a search that would keep too much fails with a 429 `circuit_breaking_exception` (`indices.breaker.request.limit`, 60% of the JVM heap) | the `request` breaker only, with the same setting, error and `_nodes/stats/breaker`: 60% of the node's memory, or of its container's limit; sizes are estimates (vNEXT) |
 | Failed `_bulk` | refuses all of it | keeps the batches written before the failure (a batch is 1000 operations or 4 MiB), because bodies are streamed |
 | `cardinality` past `precision_threshold` | HyperLogLog++ with bias tables | a sketch of the same size read with Ertl's estimator: the same accuracy, a slightly different number |
 | `terms` across indices or shards | may report a count error bound | exact counts, `doc_count_error_upper_bound` is always 0 |
