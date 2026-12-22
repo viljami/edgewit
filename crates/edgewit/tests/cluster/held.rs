@@ -205,3 +205,42 @@ async fn a_point_in_time_searches_every_node_as_it_was() {
         .await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{gone}");
 }
+
+/// A scroll and a point in time read only the shards and copies their `preference` asks for (ADR 0024).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_scroll_and_a_point_in_time_follow_their_preference() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(LOGS).await;
+    let nodes = cluster.get(at, "/_nodes/_local").await;
+    let empty = nodes["nodes"].as_object().expect("nodes").keys().next();
+    let nowhere = format!("_only_nodes:{}", empty.expect("this node"));
+
+    let scroll = |preference: &str| format!("/logs/_search?scroll=1m&preference={preference}");
+    let (status, one) = cluster
+        .call(at, Method::POST, &scroll("_shards:1"), None)
+        .await;
+    assert_eq!(
+        (status, &one["_shards"]["total"]),
+        (StatusCode::OK, &json!(1)),
+        "{one}"
+    );
+    // The coordinating node holds none of the shards.
+    let (_, none) = cluster
+        .call(at, Method::POST, &scroll(&nowhere), None)
+        .await;
+    assert_eq!(none["error"]["reason"], "all shards failed", "{none}");
+
+    let pit = |preference: &str| {
+        format!("/logs/_search/point_in_time?keep_alive=1m&preference={preference}")
+    };
+    let (status, one) = cluster
+        .call(at, Method::POST, &pit("_shards:1"), None)
+        .await;
+    assert_eq!(
+        (status, &one["_shards"]["total"]),
+        (StatusCode::OK, &json!(1)),
+        "{one}"
+    );
+    let (_, none) = cluster.call(at, Method::POST, &pit(&nowhere), None).await;
+    assert_eq!(none["_shards"]["successful"], 0, "{none}");
+}

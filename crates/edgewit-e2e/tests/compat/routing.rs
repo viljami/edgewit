@@ -170,6 +170,49 @@ async fn a_search_with_routing_reads_only_the_routings_shards() {
     assert_eq!(hits(&multi["responses"][1]).len(), 3);
 }
 
+/// A scroll and a point in time read the shards their `routing` and `preference` ask for, as a search does.
+#[rstest]
+#[case::routing("routing=a", &["1", "5"])]
+#[case::another_routing("routing=b", &["6"])]
+#[case::several_routings("routing=a,b", &["1", "5", "6"])]
+#[case::a_shard("preference=_shards:0", &["1", "5"])]
+#[case::a_routing_and_its_shard("routing=a&preference=_shards:0", &["1", "5"])]
+#[tokio::test]
+async fn a_scroll_and_a_point_in_time_read_the_shards_they_are_asked_to(
+    #[case] parameters: &str,
+    #[case] expected: &[&str],
+) {
+    let name = routed_index("routing-held", 3, json!({})).await;
+    let bulk = [("1", "a"), ("5", "q"), ("6", "b")]
+        .map(|(id, routing)| {
+            let action = json!({"index": {"_index": name, "_id": id, "routing": routing}});
+            format!("{action}\n{}\n", json!({"x": 1}))
+        })
+        .concat();
+    ok("POST", "/_bulk?refresh=true", Some(&bulk)).await;
+    let search = ok("GET", &format!("/{name}/_search?{parameters}"), None).await;
+    let path = format!("/{name}/_search?scroll=1m&{parameters}");
+    let scroll = ok("POST", &path, None).await;
+    let path = format!("/{name}/_search/point_in_time?keep_alive=1m&{parameters}");
+    let pit = ok("POST", &path, None).await;
+    let id = &pit["pit_id"];
+    let body = json!({"pit": {"id": id}}).to_string();
+    let in_pit = ok("POST", "/_search", Some(&body)).await;
+    let done = json!({"scroll_id": scroll["_scroll_id"]}).to_string();
+    ok("DELETE", "/_search/scroll", Some(&done)).await;
+    let done = json!({"pit_id": id}).to_string();
+    ok("DELETE", "/_search/point_in_time", Some(&done)).await;
+    delete_index_quietly(&name).await;
+
+    let shards = &search["_shards"]["total"];
+    for (what, found) in [("search", &search), ("scroll", &scroll), ("pit", &in_pit)] {
+        let ids: Vec<String> = hits(found).into_iter().map(|(id, _)| id).collect();
+        assert_eq!(ids, expected, "{what}: {found}");
+        assert_eq!(&found["_shards"]["total"], shards, "{what}: {found}");
+    }
+    assert_eq!(&pit["_shards"]["total"], shards, "{pit}");
+}
+
 #[tokio::test]
 async fn a_required_routing_refuses_writes_and_reads_without_one() {
     let name = routed_index(
