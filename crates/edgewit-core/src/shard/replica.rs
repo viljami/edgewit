@@ -122,12 +122,10 @@ impl Shard {
     /// fails.
     pub fn apply_replicated(&self, records: &[Record], term: u64) -> io::Result<u64> {
         let mut inner = self.lock();
-        let held = inner.history.term();
-        if held != 0 && held != term {
-            // A new primary may reuse the `_seq_no`s of the old one's last writes: this copy must be recovered by it
-            // before it takes its writes.
+        if !inner.is_of(term) {
             return Err(io::Error::other(format!(
-                "this copy holds the documents of primary term {held}, not {term}: it must be recovered first"
+                "this copy holds the documents of primary term {}, not {term}: it must be recovered first",
+                inner.history.term()
             )));
         }
         let new: Vec<Record> = records
@@ -145,8 +143,10 @@ impl Shard {
             )));
         }
         if !new.is_empty() {
+            if inner.is_new() {
+                inner.history.set_term(term)?;
+            }
             inner.wal.append(&new)?;
-            inner.history.set_term(term);
         }
         for record in &new {
             inner.next_seq_no = inner.next_seq_no.max(record.seq_no + 1);
@@ -177,93 +177,10 @@ impl Shard {
         records.sort_by_key(|record| record.seq_no);
         Ok((records, inner.next_seq_no))
     }
-
-    /// Fills this empty shard with a primary's [`Shard::snapshot`], taken under `term`, and commits it.
-    ///
-    /// # Errors
-    ///
-    /// The WAL or tantivy fails.
-    pub fn restore(&self, records: &[Record], next_seq_no: u64, term: u64) -> io::Result<()> {
-        let mut inner = self.lock();
-        if !records.is_empty() {
-            inner.wal.append(records)?;
-        }
-        for record in records {
-            inner.apply(record)?;
-        }
-        inner.next_seq_no = next_seq_no;
-        inner.history.reset(next_seq_no, term);
-        inner.store.commit_anyway(next_seq_no)?;
-        inner.history.save()?;
-        inner.live.clear();
-        inner.wal.truncate()
-    }
-
-    /// The primary term this copy's documents came from and its next `_seq_no`: it holds every operation below
-    /// that (ADR 0052).
-    #[must_use]
-    pub fn checkpoint(&self) -> (u64, u64) {
-        let inner = self.lock();
-        (inner.history.term(), inner.next_seq_no)
-    }
-
-    /// Every operation a copy that holds those below `seq_no` lacks, oldest first, and the next `_seq_no`: each
-    /// document last written at `seq_no` or later, and each delete since. `None` when the deletes since `seq_no` are
-    /// no longer all kept, or `seq_no` is past this shard's. Commits first; call it inside [`Shard::exclusive`].
-    ///
-    /// # Errors
-    ///
-    /// Any tantivy or I/O failure.
-    pub fn changes_since(&self, seq_no: u64) -> io::Result<Option<(Vec<Record>, u64)>> {
-        let mut inner = self.lock();
-        inner.commit()?;
-        let next_seq_no = inner.next_seq_no;
-        let Some(mut records) = inner
-            .history
-            .deletes_since(seq_no)
-            .filter(|_| seq_no <= next_seq_no)
-        else {
-            return Ok(None);
-        };
-        records.extend(
-            inner
-                .store
-                .all_docs()?
-                .into_iter()
-                .filter(|(_, doc)| doc.seq_no >= seq_no)
-                .map(|(id, doc)| index_record(id, doc)),
-        );
-        records.sort_by_key(|record| record.seq_no);
-        Ok(Some((records, next_seq_no)))
-    }
-
-    /// Applies a primary's [`Shard::changes_since`] to this copy. With `next_seq_no`, the last part, the copy then
-    /// holds every operation below it; without, below the last record's.
-    ///
-    /// # Errors
-    ///
-    /// The WAL or tantivy fails.
-    pub fn catch_up(&self, records: &[Record], next_seq_no: Option<u64>) -> io::Result<()> {
-        let mut inner = self.lock();
-        inner.settle()?;
-        if !records.is_empty() {
-            inner.wal.append(records)?;
-        }
-        for record in records {
-            inner.apply(record)?;
-        }
-        let reached = records.last().map_or(0, |record| record.seq_no + 1);
-        let next_seq_no = inner.next_seq_no.max(next_seq_no.unwrap_or(reached));
-        inner.next_seq_no = next_seq_no;
-        inner.store.commit_anyway(next_seq_no)?;
-        inner.history.save()?;
-        inner.live.clear();
-        inner.wal.truncate()
-    }
 }
 
 /// Document `id` as the WAL record that indexes it.
-fn index_record(id: String, doc: StoredDoc) -> Record {
+pub(super) fn index_record(id: String, doc: StoredDoc) -> Record {
     Record {
         seq_no: doc.seq_no,
         op: Op::Index,

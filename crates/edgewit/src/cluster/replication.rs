@@ -19,7 +19,12 @@ use edgewit_cluster::{
     Command,
     state::{Copies, CopyOf},
 };
-use edgewit_core::{engine::Engine, error::IndexError, shard::replica::Replicator, wal::Record};
+use edgewit_core::{
+    engine::Engine,
+    error::IndexError,
+    shard::{Repair, replica::Replicator},
+    wal::Record,
+};
 use serde::{Deserialize, Serialize};
 
 use super::{Cluster, route::Context};
@@ -49,6 +54,9 @@ pub struct Records {
     pub records: Vec<Record>,
     /// For a whole copy: the next `_seq_no` of the primary.
     pub next_seq_no: Option<u64>,
+    /// For a part of a recovery: which one (ADR 0052). An older release sends none and ignores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repair: Option<Repair>,
 }
 
 /// A shard of an index, by the index's uuid.
@@ -82,6 +90,7 @@ impl Replicator for Replicas {
             state_version: cluster.synced(),
             records: records.to_vec(),
             next_seq_no: None,
+            repair: None,
         };
         // A replica whose node is away is waited for (ADR 0051), not written to: it is caught up when it returns.
         let sends = copies.replicas.iter().filter_map(|node| {

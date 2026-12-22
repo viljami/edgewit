@@ -10,6 +10,7 @@ mod feed;
 mod history;
 pub mod maintenance;
 mod outcome;
+mod repair;
 pub mod replica;
 mod segments;
 mod term;
@@ -19,6 +20,7 @@ pub use batch::{Change, Decide, Write};
 pub use feed::Feed;
 pub use history::FILE as HISTORY_FILE;
 pub use outcome::{Outcome, Written};
+pub use repair::{Checkpoint, Repair, Source};
 pub use term::{PrimaryTerms, Terms};
 
 use std::{
@@ -84,6 +86,8 @@ struct Inner {
     follows: bool,
     /// The records a following replica has in its WAL but not in its index, oldest first.
     pending: Vec<Record>,
+    /// The repair whose last part has not arrived yet ([`repair::Repair`]).
+    repair: Option<String>,
 }
 
 impl Shard {
@@ -107,6 +111,7 @@ impl Shard {
             history: history::History::load(dir, committed)?,
             follows: false,
             pending: Vec::new(),
+            repair: None,
         };
         // Deletes the last commit covered are kept too: a crash may have come before the history was saved.
         for record in &records {
@@ -268,15 +273,17 @@ impl Shard {
         seen: &mut Vec<watch::Seen>,
     ) -> (Vec<Result<Written, IndexError>>, Vec<Record>) {
         let mut inner = self.lock();
-        if let Err(err) = inner.settle() {
-            let failed = IndexError::from(err);
-            return (
-                ops.iter().map(|_| Err(failed.clone())).collect(),
-                Vec::new(),
-            );
-        }
+        let term = match self.lead(&mut inner) {
+            Ok(term) => term,
+            Err(failed) => {
+                return (
+                    ops.iter().map(|_| Err(failed.clone())).collect(),
+                    Vec::new(),
+                );
+            }
+        };
         let mut batch = Batch {
-            term: self.primary_term(),
+            term,
             seen: self.watch.as_ref().and_then(watch::Watch::collector),
             ..Batch::default()
         };

@@ -99,11 +99,11 @@ pub fn fetch(cluster: &Cluster, engine: &Engine, uuid: &str, shard: u32) -> Resu
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let state = cluster.state();
-    let primary = state
+    let (primary, term) = state
         .copies(uuid, shard)
-        .and_then(|copies| copies.primary.clone())
-        .filter(|node| state.live.contains(node))
-        .and_then(|node| state.members.get(&node))
+        .and_then(|copies| Some((copies.primary.as_ref()?, copies.term)))
+        .filter(|(node, _)| state.live.contains(*node))
+        .and_then(|(node, term)| Some((state.members.get(node)?, term)))
         .ok_or_else(|| format!("[{uuid}][{shard}] has no live primary"))?;
     let shard_of = ShardOf {
         uuid: uuid.to_owned(),
@@ -117,7 +117,7 @@ pub fn fetch(cluster: &Cluster, engine: &Engine, uuid: &str, shard: u32) -> Resu
     ))
     .map_err(|err| err.message)?;
     let missing = engine
-        .missing_files(uuid, shard, &point)
+        .missing_files(uuid, shard, (&point, term))
         .map_err(|err| err.reason)?;
     let Some(missing) = missing else {
         return Ok(());
@@ -156,7 +156,7 @@ pub fn fetch(cluster: &Cluster, engine: &Engine, uuid: &str, shard: u32) -> Resu
             .map_err(|err| err.reason)?;
     }
     engine
-        .install(uuid, shard, &point)
+        .install(uuid, shard, (&point, term))
         .map_err(|err| err.reason)
 }
 

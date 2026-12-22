@@ -26,7 +26,8 @@ pub struct History {
     dir: PathBuf,
     /// Every delete with a `_seq_no` from here on is in `deletes`.
     from: u64,
-    /// The primary term of the documents: the term of the primary they were last written under; 0 when unknown.
+    /// The primary term of the documents: the term of the primary they were last written under; 0 when unknown, as
+    /// for a copy under repair.
     term: u64,
     /// Delete records, in `_seq_no` order.
     deletes: Vec<Record>,
@@ -89,12 +90,18 @@ impl History {
         self.term
     }
 
-    /// Records that the documents now come from a primary of `term`.
-    pub fn set_term(&mut self, term: u64) {
+    /// Records, and saves, that the documents now come from a primary of `term`; 0 for no known one, as while the copy
+    /// is under repair. An interrupted repair leaves it so, and the copy is then copied whole.
+    ///
+    /// # Errors
+    ///
+    /// Any I/O failure.
+    pub fn set_term(&mut self, term: u64) -> io::Result<()> {
         if term != self.term {
             self.term = term;
             self.dirty = true;
         }
+        self.save()
     }
 
     /// Starts again from `next_seq_no` with no deletes, for a copy that was just replaced whole.

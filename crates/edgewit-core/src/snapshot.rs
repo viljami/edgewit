@@ -283,9 +283,13 @@ pub fn write_primaries(
         for number in
             (0..meta.settings.number_of_shards).filter(|n| engine.is_local(&meta.uuid, *n))
         {
-            engine.with_snapshot(&meta.uuid, number, |records, _| {
+            engine.with_snapshot(&meta.uuid, number, |source| {
                 Ok(layout::write_shard(
-                    location, snapshot, &meta.name, number, records,
+                    location,
+                    snapshot,
+                    &meta.name,
+                    number,
+                    &source.records,
                 )?)
             })?;
             written += 1;

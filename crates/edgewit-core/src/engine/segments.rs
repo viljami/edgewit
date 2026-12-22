@@ -34,8 +34,8 @@ impl Engine {
         Ok(shard.read_segment_file(name, offset, len)?)
     }
 
-    /// The files of the primary's commit `point` that this node's replica of shard `number` of index `uuid` lacks;
-    /// `None` when the replica does not follow its primary or already holds as much.
+    /// The files of `point`, a commit of the primary of `term`, that this node's replica of shard `number` of index `uuid` lacks;
+    /// `None` when the replica does not follow its primary, already holds as much, or must be repaired first.
     ///
     /// # Errors
     ///
@@ -44,10 +44,10 @@ impl Engine {
         &self,
         uuid: &str,
         number: u32,
-        point: &CommitPoint,
+        (point, term): (&CommitPoint, u64),
     ) -> Result<Option<Vec<String>>, IndexError> {
         let (_, shard) = self.copy_of(uuid, number)?;
-        Ok(shard.missing_files(point))
+        Ok(shard.missing_files(point, term))
     }
 
     /// Writes segment file `name` into this node's replica of shard `number` of index `uuid`: `next` gives its bytes,
@@ -72,9 +72,14 @@ impl Engine {
     /// # Errors
     ///
     /// No such copy here, or the commit cannot be installed.
-    pub fn install(&self, uuid: &str, number: u32, point: &CommitPoint) -> Result<(), IndexError> {
+    pub fn install(
+        &self,
+        uuid: &str,
+        number: u32,
+        (point, term): (&CommitPoint, u64),
+    ) -> Result<(), IndexError> {
         let (_, shard) = self.copy_of(uuid, number)?;
-        Ok(shard.install(point)?)
+        Ok(shard.install(point, term)?)
     }
 
     /// Whether this node's copy of shard `number` of index `uuid` is a replica that takes its primary's segments.

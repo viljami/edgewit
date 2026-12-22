@@ -16,13 +16,17 @@ impl std::fmt::Debug for ClusterTerms {
 
 impl PrimaryTerms for ClusterTerms {
     fn primary_term(&self, uuid: &str, number: u32) -> u64 {
-        let state = self.0.state();
-        let copies = state
-            .allocation
-            .get(uuid)
-            .and_then(|shards| shards.get(usize::try_from(number).ok()?));
         // An index this node learned of before its allocation has its first primary to come.
-        copies.map_or(1, |copies| copies.term.max(1))
+        self.0
+            .state()
+            .copies(uuid, number)
+            .map_or(1, |copies| copies.term.max(1))
+    }
+
+    fn leads(&self, uuid: &str, number: u32) -> Option<u64> {
+        let state = self.0.state();
+        let copies = state.copies(uuid, number)?;
+        (copies.primary.as_deref() == Some(self.0.local.id.as_str())).then_some(copies.term)
     }
 }
 

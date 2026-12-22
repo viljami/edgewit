@@ -58,11 +58,13 @@ impl Shard {
         self.lock().store.read_segment_file(name, offset, len)
     }
 
-    /// The files of `point` this copy lacks, or `None` when it already holds as much as `point`.
+    /// The files of `point`, a commit of the primary of `term`, that this copy lacks; `None` when it already holds as
+    /// much as `point`, or must be repaired by that primary first.
     #[must_use]
-    pub fn missing_files(&self, point: &CommitPoint) -> Option<Vec<String>> {
+    pub fn missing_files(&self, point: &CommitPoint, term: u64) -> Option<Vec<String>> {
         let inner = self.lock();
-        (inner.follows && point.seq_no > inner.store.committed())
+        inner
+            .follows_to(point, term)
             .then(|| inner.store.missing_files(point))
     }
 
@@ -84,16 +86,20 @@ impl Shard {
         file.terminate()
     }
 
-    /// Makes the primary's commit `point`, whose files are all here, this copy's: searches see it, and the WAL keeps
-    /// only the writes it does not hold. Does nothing when this copy no longer follows or already holds as much.
+    /// Makes `point`, a commit of the primary of `term` whose files are all here, this copy's: searches see it, and the
+    /// WAL keeps only the writes it does not hold. Does nothing when this copy no longer follows, already holds as
+    /// much, or must be repaired by that primary first (ADR 0052).
     ///
     /// # Errors
     ///
     /// The commit cannot be installed, or the WAL cannot be rewritten.
-    pub fn install(&self, point: &CommitPoint) -> io::Result<()> {
+    pub fn install(&self, point: &CommitPoint, term: u64) -> io::Result<()> {
         let mut inner = self.lock();
-        if !inner.follows || point.seq_no <= inner.store.committed() {
+        if !inner.follows_to(point, term) {
             return Ok(());
+        }
+        if inner.is_new() {
+            inner.history.set_term(term)?;
         }
         inner.store.install(point)?;
         inner.pending.retain(|record| record.seq_no >= point.seq_no);
@@ -114,6 +120,11 @@ impl Shard {
 }
 
 impl Inner {
+    /// Whether this copy takes `point`, a commit of the primary of `term`.
+    fn follows_to(&self, point: &CommitPoint, term: u64) -> bool {
+        self.follows && point.seq_no > self.store.committed() && self.is_of(term)
+    }
+
     /// Keeps a write a following replica got from its primary: in the live map for real-time reads, not in the index.
     pub(super) fn hold(&mut self, record: &Record) {
         self.remember(record);
