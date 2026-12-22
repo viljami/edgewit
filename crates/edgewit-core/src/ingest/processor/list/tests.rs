@@ -30,5 +30,9 @@ fn sort_refuses_an_unknown_order_and_mixed_values() {
         refusal(&json!({"sort": {"field": "a", "order": "up"}})),
         "[order] Sort direction [up] not recognized. Valid values are: [asc, desc]"
     );
-    assert!(run(&json!({"sort": {"field": "a"}}), &json!({"a": ["b", 1]})).is_err());
+    let refused = run(&json!({"sort": {"field": "a"}}), &json!({"a": ["b", 1]})).unwrap_err();
+    assert_eq!(
+        refused,
+        "field [a] holds values of different types, which cannot be sorted"
+    );
 }

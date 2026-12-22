@@ -29,5 +29,10 @@ fn date_math_names_resolve(#[case] name: &str, #[case] resolved: &str) {
 #[case("<{now/d{yyyy|Nope/Zone}}>")]
 #[case("<{now/d>")]
 fn names_that_do_not_resolve_are_refused(#[case] name: &str) {
-    assert!(resolve(name, NOW).is_err());
+    let refused = resolve(name, NOW).unwrap_err();
+    let expression = &name[1..name.len() - 1];
+    assert_eq!(
+        refused.reason,
+        format!("invalid dynamic name expression [{expression}]")
+    );
 }

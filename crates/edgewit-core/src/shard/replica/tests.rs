@@ -22,7 +22,8 @@ fn replicated_records_that_leave_a_gap_are_refused() {
         routing: None,
     };
     assert_eq!(replica.apply_replicated(&[at(0), at(1)], 1).unwrap(), 2);
-    assert!(replica.apply_replicated(&[at(3)], 1).is_err());
+    let refused = replica.apply_replicated(&[at(3)], 1).unwrap_err();
+    assert_eq!(refused.to_string(), "missed operations 2 to 2");
     assert_eq!(replica.checkpoint().next_seq_no, 2);
     assert_eq!(replica.apply_replicated(&[at(1), at(2)], 1).unwrap(), 3);
 }
@@ -44,6 +45,10 @@ fn a_copy_with_documents_of_no_known_term_takes_no_writes() {
         routing: None,
     };
 
-    assert!(returned.apply_replicated(&[next], 2).is_err());
+    let refused = returned.apply_replicated(&[next], 2).unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "this copy holds the documents of primary term 0, not 2: it must be recovered first"
+    );
     assert_eq!(returned.checkpoint().term, 0);
 }

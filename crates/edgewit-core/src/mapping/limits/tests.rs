@@ -51,7 +51,11 @@ fn a_follower_takes_its_leaders_mappings_whatever_its_limits() {
     };
     index.settings.limits = limits(&json!({"mapping.total_fields.limit": 5}));
 
-    assert!(index.clone().merge_mappings(&update).is_err());
+    let refused = index.clone().merge_mappings(&update).unwrap_err();
+    assert_eq!(
+        refused.reason,
+        "Limit of total fields [5] has been exceeded"
+    );
     index.settings.follower_of = Some("leader".to_owned());
 
     assert_eq!(index.merge_mappings(&update), Ok(()));

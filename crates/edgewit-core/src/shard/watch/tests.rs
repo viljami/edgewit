@@ -86,7 +86,7 @@ fn a_watched_index_shows_each_write_with_its_sources() {
     shard.write("1", |_| Ok(Change::Noop)).unwrap();
     shard.write("2", |_| Ok(Change::Delete)).unwrap();
     let refused = shard.write("1", |_| Err(IndexError::not_found("logs")));
-    assert!(refused.is_err());
+    assert_eq!(refused.unwrap_err(), IndexError::not_found("logs"));
     shard.write("1", |_| Ok(Change::Delete)).unwrap();
     assert_eq!(
         *recorder.seen.lock().unwrap(),

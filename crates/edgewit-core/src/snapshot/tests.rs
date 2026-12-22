@@ -197,7 +197,12 @@ fn a_name_that_leaves_the_repository_reaches_nothing() {
             crate::error::ErrorKind::SnapshotMissingException,
             "{name}"
         );
-        assert!(layout::read_info(&location, "r", name).is_err(), "{name}");
+        let refused = layout::read_info(&location, "r", name).unwrap_err();
+        assert_eq!(
+            refused.kind,
+            crate::error::ErrorKind::SnapshotMissingException,
+            "{name}"
+        );
         assert!(
             layout::read_shard(&location, name, "logs", 0).is_err(),
             "{name}"

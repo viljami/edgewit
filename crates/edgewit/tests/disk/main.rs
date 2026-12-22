@@ -7,6 +7,8 @@
 mod calls;
 mod node;
 
+use std::fs;
+
 use serde_json::{Value, json};
 
 use calls::{synced, unsafe_removals, unsynced};
@@ -140,4 +142,33 @@ fn refreshes_that_fail_on_a_full_disk_lose_no_write() {
     assert_eq!(count["count"], 20);
     node.kill_and_start();
     assert_eq!(missing(&node, &ids), [""; 0]);
+}
+
+/// A flipped bit in the middle of the WAL is not a torn end: the writes behind it were acknowledged, so the node says
+/// so and leaves the file alone until someone moves it away.
+#[test]
+fn a_node_does_not_start_on_a_damaged_wal() {
+    let mut node = Node::start();
+    node.ok("PUT", "/logs", &no_refresh().to_string());
+    for id in ["a", "b", "c"] {
+        assert_eq!(write(&node, id), 201);
+    }
+    node.kill();
+    let wal = node.wal();
+    let mut bytes = fs::read(&wal).expect("the log");
+    bytes[20] ^= 1;
+    fs::write(&wal, &bytes).expect("damage the log");
+
+    let said = node.refusal_to_start();
+
+    let expected = format!(
+        "index [logs] shard [0]: the write-ahead log {} is damaged at offset 0",
+        wal.display()
+    );
+    assert!(said.contains(&expected), "{said}");
+    assert_eq!(fs::read(&wal).expect("the log"), bytes);
+
+    fs::rename(&wal, wal.with_extension("damaged")).expect("move the log away");
+    node.start_again();
+    assert_eq!(write(&node, "d"), 201);
 }

@@ -27,7 +27,11 @@ fn json_reads_text_as_opensearch_reads_it(
 
 #[test]
 fn json_refuses_bad_text_and_a_target_with_add_to_root() {
-    assert!(run(&json!({"json": {"field": "a"}}), &json!({"a": "{bad"})).is_err());
+    let refused = run(&json!({"json": {"field": "a"}}), &json!({"a": "{bad"})).unwrap_err();
+    assert_eq!(
+        refused,
+        "JsonParseException: key must be a string at line 1 column 2"
+    );
     assert_eq!(
         refusal(&json!({"json": {"field": "a", "target_field": "b", "add_to_root": true}})),
         "[target_field] Cannot set a target field while also setting `add_to_root` to true"

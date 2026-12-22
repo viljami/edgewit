@@ -49,10 +49,17 @@ fn order_limit_and_offset_become_sort_size_and_from() {
 }
 
 #[rstest]
-#[case::unknown("SELECT k FROM a WHERE zz = 1")]
-#[case::text_order("SELECT k FROM a ORDER BY t")]
-fn fields_that_do_not_fit_are_refused(#[case] sql: &str) {
+#[case::unknown(
+    "SELECT k FROM a WHERE zz = 1",
+    "can't resolve Symbol(namespace=FIELD_NAME, name=zz) in type env"
+)]
+#[case::text_order(
+    "SELECT k FROM a ORDER BY t",
+    "An order by the text field [t] is not supported by Edgewit yet"
+)]
+fn fields_that_do_not_fit_are_refused(#[case] sql: &str, #[case] expected: &str) {
     let select = select_of(sql);
 
-    assert!(body(&select, &mappings()).is_err());
+    let refused = body(&select, &mappings()).unwrap_err();
+    assert_eq!(refused.details, expected);
 }

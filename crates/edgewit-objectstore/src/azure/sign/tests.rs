@@ -83,6 +83,9 @@ fn the_signature_is_the_base64_hmac_of_the_string_with_the_decoded_key() {
         key: "not base64!".to_owned(),
         ..credentials
     };
-    assert!(authorization(&bad, &signed).is_err());
+    assert_eq!(
+        authorization(&bad, &signed).unwrap_err(),
+        "the storage account key is not base64"
+    );
     assert!(!format!("{bad:?}").contains("base64"));
 }

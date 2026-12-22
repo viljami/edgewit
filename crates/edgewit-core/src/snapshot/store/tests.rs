@@ -43,9 +43,14 @@ fn objects_are_written_read_listed_and_removed_by_key() {
 fn no_key_leaves_the_directory_and_the_root_is_not_removed() {
     let (dir, store) = store();
     for key in ["../out", "a/../../out", "/abs", "a//b"] {
-        assert!(store.write(key, b"x").is_err(), "{key}");
-        assert!(store.read(key).is_err(), "{key}");
+        for refused in [
+            store.write(key, b"x").unwrap_err(),
+            store.read(key).unwrap_err(),
+        ] {
+            assert_eq!(refused.to_string(), format!("not a plain key: {key}"));
+        }
     }
-    assert!(store.remove_all("").is_err());
+    let refused = store.remove_all("").unwrap_err();
+    assert_eq!(refused.to_string(), "will not remove the whole store");
     assert!(dir.path().is_dir());
 }
