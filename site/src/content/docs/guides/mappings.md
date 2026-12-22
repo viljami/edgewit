@@ -117,6 +117,31 @@ Two values of `dynamic` map a new field only when a template matches it:
 
 Use them to accept only the fields you planned for, with the types you chose, without listing every field.
 
+## Searching in Finnish and English
+
+The `english` and `finnish` analyzers (vNEXT) reduce words to their stem, so a search finds a word's other forms:
+
+```sh
+curl -X PUT localhost:9200/articles -H 'content-type: application/json' -d '{
+  "mappings": {"properties": {
+    "title": {"type": "text", "analyzer": "finnish"},
+    "summary": {"type": "text", "analyzer": "english"}
+  }}
+}'
+curl -X POST 'localhost:9200/articles/_doc?refresh=true' -H 'content-type: application/json' \
+  -d '{"title": "Kissoja taloissamme", "summary": "Running with cats"}'
+curl -X POST localhost:9200/articles/_search -H 'content-type: application/json' \
+  -d '{"query": {"match": {"title": "talo"}}, "highlight": {"fields": {"title": {}}}}'
+```
+
+The hit's highlight is `Kissoja <em>taloissamme</em>`. `_analyze` with `"analyzer": "finnish"` shows the stems of any
+text. Words such as `ja` and `the` are left out. `term`, `prefix` and `wildcard` queries look at the stems, not at the
+words you wrote, as in OpenSearch.
+
+A field's analyzer is fixed when the field is mapped. To use one of these on existing data, create a new index and copy
+the documents with `_reindex`. In a cluster, upgrade every node first: a node of an older release does not know these
+analyzers and would index its copy without stems.
+
 ## Fields you do not search
 
 Three parameters decide what a field can be used for. They work as in OpenSearch (3.52.1):
