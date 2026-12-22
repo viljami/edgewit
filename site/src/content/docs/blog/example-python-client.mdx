@@ -99,7 +99,7 @@ steady stream of readings, send them in batches of a few hundred to a few thousa
 
 - `client.info()` reports the OpenSearch version Edgewit follows (3.10.1); that is what clients use to pick request
   formats.
-- The first write to an index that does not exist creates it (from vNEXT; before, it was a `404`). Create indices
+- The first write to an index that does not exist creates it (from 4.0.0; before, it was a `404`). Create indices
   first to choose their mappings, or ship them as [index definition files](../../guides/index-definitions/).
 - With [security](../../guides/authentication/) on (the default from 3.0), pass `http_auth=("admin", password)`, or
   better, a user with only the access the script needs.

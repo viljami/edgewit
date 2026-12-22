@@ -12,7 +12,7 @@ Anything that talks to OpenSearch over its REST API can talk to Edgewit, as long
   self-signed certificate, never as a habit.
 - **Credentials.** Security is on by default, as in OpenSearch: use Basic with an internal user's name and password
   (see [Authentication](../authentication/)).
-- **The first write creates the index** (vNEXT), from its [index template](../../reference/compatibility/) when one
+- **The first write creates the index** (4.0.0), from its [index template](../../reference/compatibility/) when one
   matches, as in OpenSearch. To have a mistyped name refused instead, say which names a write may create; the first
   pattern that matches decides, and `false` allows none:
 

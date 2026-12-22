@@ -438,7 +438,7 @@ Rule: **make it work first.** No optimization work before M9 (which follows M15 
 - **Q11:** mappings are explicit by default. The default is `strict`; `dynamic: true` maps new fields as OpenSearch does (§4, ADR 0026). *Superseded in 3.0 (ADR 0038):* the default is `true`, as in OpenSearch.
 - **Q12:** `GET /` reports the reference OpenSearch version, `OPENSEARCH_VERSION` (3.10.1), which is also the version the oracle runs and the version whose docs we follow.
 - **Q14:** graceful shutdown commits every index before exit, so the next start replays nothing (§3 D7, C8, ADR 0006).
-- **Q13:** writing to a missing index returns 404 `index_not_found_exception`. Indices are never created automatically. *Superseded in vNEXT (ADR 0119):* the first write creates the index, as in OpenSearch; `action.auto_create_index: false` brings the 404 back.
+- **Q13:** writing to a missing index returns 404 `index_not_found_exception`. Indices are never created automatically. *Superseded in 4.0.0 (ADR 0119):* the first write creates the index, as in OpenSearch; `action.auto_create_index: false` brings the 404 back.
 
 - **Q3:** no hard memory target yet. Memory against documents is benchmarked and charted from M4 (§8a); targets are set in M9.
 - **Q4:** `ip`, `nested` and `geo_point` are not in v1. (`ip` and `geo_point` came in 2.11, ADR 0035.)

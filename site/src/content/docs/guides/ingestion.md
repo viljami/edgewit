@@ -145,6 +145,6 @@ curl -u admin:changeme -X PUT localhost:9200/_ingest/pipeline/access -H 'content
 
 `dissect` is faster than `grok` when the line has fixed delimiters (`%{ts} %{level} %{msg}`). `fingerprint` hashes
 fields into a stable id, and `community_id` gives a network flow the id Zeek and Suricata use. `date_index_name` sends
-each document to a dated index such as `logs-2026-12-01`, which the first document creates (vNEXT). `_reindex` runs a pipeline on stored documents with `"dest": {"index": "...", "pipeline": "..."}`.
+each document to a dated index such as `logs-2026-12-01`, which the first document creates (4.0.0). `_reindex` runs a pipeline on stored documents with `"dest": {"index": "...", "pipeline": "..."}`.
 Grok runs on Rust's `fancy-regex`, so rare Oniguruma syntax may match differently. See
 [ADR 0043](https://github.com/viljami/edgewit/blob/main/docs/adr/0043-ingest-parsing-processors.md).
