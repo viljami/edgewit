@@ -10,6 +10,7 @@ use axum::{
     http::{HeaderMap, Method, StatusCode},
     response::{IntoResponse, Response},
 };
+use edgewit_cluster::Member;
 use edgewit_core::{
     engine::Engine,
     error::IndexError,
@@ -92,59 +93,67 @@ pub async fn validate(
     } else {
         crate::preference::Only::first()
     };
-    let plan = plan(cluster, engine, index, &only, &Pick::Any).map_err(OpenSearchError::from)?;
+    let mut plan =
+        plan(cluster, engine, index, &only, &Pick::Any).map_err(OpenSearchError::from)?;
+    let answers = plan
+        .ask(cluster, |member, shards| {
+            let ask = Ask {
+                index: index.to_owned(),
+                body: body.to_vec(),
+                shards,
+            };
+            ask_node(cluster, engine, member, ask)
+        })
+        .await?;
     if let Some((name, number)) = plan.failed.first() {
         return Err(OpenSearchError::from(IndexError::shard_unavailable(name, *number)).into());
     }
-    let asks = plan.by_node.values().map(|(member, shards)| {
-        let ask = Ask {
-            index: index.to_owned(),
-            body: body.to_vec(),
-            shards: shards.clone(),
-        };
-        async move {
-            if member.id == cluster.local.id {
-                let engine = Arc::clone(engine);
-                return tokio::task::spawn_blocking(move || run(&engine, &ask))
-                    .await
-                    .unwrap_or_else(|err| failed(500, err.to_string()));
-            }
-            let Ok(bytes) = postcard::to_allocvec(&ask) else {
-                return failed(500, "cannot encode the request".to_owned());
-            };
-            let reply = cluster
-                .client
-                .send(
-                    &member.transport,
-                    Method::POST,
-                    PATH,
-                    &HeaderMap::new(),
-                    Bytes::from(bytes),
-                    TIMEOUT,
-                )
-                .await;
-            match reply {
-                Ok(reply) if reply.status.is_success() => postcard::from_bytes(&reply.body)
-                    .unwrap_or_else(|err| failed(500, err.to_string())),
-                Ok(reply) => failed(
-                    reply.status.as_u16(),
-                    String::from_utf8_lossy(&reply.body).into_owned(),
-                ),
-                Err(err) => failed(503, err.to_string()),
-            }
-        }
-    });
-    let mut all = Vec::new();
-    for answer in futures_util::future::join_all(asks).await {
-        match answer {
-            Answer::Validated(mut shown) => all.append(&mut shown),
-            Answer::Failed { status, body } => {
-                return Err(crate::ccr::leader::failed(status, &body));
-            }
-        }
-    }
+    let mut all: Vec<Shown> = answers.into_iter().flatten().collect();
     all.sort_by(|a, b| (&a.index, a.shard).cmp(&(&b.index, b.shard)));
     Ok(all)
+}
+
+/// Has `member` validate `ask`.
+async fn ask_node(
+    cluster: &Arc<Cluster>,
+    engine: &Arc<Engine>,
+    member: Member,
+    ask: Ask,
+) -> Result<Vec<Shown>, Response> {
+    let answer = if member.id == cluster.local.id {
+        let engine = Arc::clone(engine);
+        tokio::task::spawn_blocking(move || run(&engine, &ask))
+            .await
+            .unwrap_or_else(|err| failed(500, err.to_string()))
+    } else {
+        let bytes = postcard::to_allocvec(&ask)
+            .map_err(|err| super::search::failed(500, err.to_string()))?;
+        let reply = cluster
+            .client
+            .send(
+                &member.transport,
+                Method::POST,
+                PATH,
+                &HeaderMap::new(),
+                Bytes::from(bytes),
+                TIMEOUT,
+            )
+            .await;
+        match reply {
+            Ok(reply) if reply.status.is_success() => {
+                postcard::from_bytes(&reply.body).unwrap_or_else(|err| failed(500, err.to_string()))
+            }
+            Ok(reply) => failed(
+                reply.status.as_u16(),
+                String::from_utf8_lossy(&reply.body).into_owned(),
+            ),
+            Err(err) => failed(503, err.to_string()),
+        }
+    };
+    match answer {
+        Answer::Validated(shown) => Ok(shown),
+        Answer::Failed { status, body } => Err(super::search::failed(status, body)),
+    }
 }
 
 fn failed(status: u16, body: String) -> Answer {

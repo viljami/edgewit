@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use super::{
     Cluster,
     parts::{self, Opening},
-    search::{Gathered, ShardSearch, late::Left, plan, reduce},
+    search::{Gathered, ShardSearch, all_shards_failed, late::Left, plan, reduce},
 };
 use crate::{
     contexts::{self, Context},
@@ -36,7 +36,7 @@ pub async fn create(
 ) -> Result<Value, Response> {
     let plan = plan(cluster, engine, index, &preference.only(), &preference.copy)
         .map_err(OpenSearchError::from)?;
-    let opened: usize = plan.by_node.values().map(|(_, shards)| shards.len()).sum();
+    let shards = plan.shards();
     let opening = Opening {
         search: ShardSearch {
             index: index.to_owned(),
@@ -54,12 +54,15 @@ pub async fn create(
     };
     let (held, _) = parts::open((cluster, engine), plan, opening).await?;
     let failed = held.failed.len();
+    if failed == shards && failed > 0 {
+        return Err(all_shards_failed("create_pit"));
+    }
     let mut context = Context::open(Vec::new(), BTreeMap::new(), keep, None);
     context.held = Some(held);
     let created = context.created;
     let id = parts::keep((cluster, engine), context).await?;
     let shards =
-        json!({"total": opened + failed, "successful": opened, "skipped": 0, "failed": failed});
+        json!({"total": shards, "successful": shards - failed, "skipped": 0, "failed": failed});
     Ok(json!({"pit_id": id, "_shards": shards, "creation_time": created}))
 }
 

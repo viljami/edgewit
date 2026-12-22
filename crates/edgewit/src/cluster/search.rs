@@ -16,10 +16,11 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
+use edgewit_cluster::Member;
 use edgewit_core::{
     catalog::IndexMeta,
     engine::Engine,
-    error::{ErrorKind, IndexError},
+    error::IndexError,
     restrict,
     search::{
         self,
@@ -43,7 +44,7 @@ pub(super) mod late;
 mod plan;
 pub mod secured;
 
-pub(crate) use plan::{Plan, plan};
+pub(crate) use plan::{Plan, Shards, plan};
 
 /// How long a node may take for its shards.
 const SHARD_TIMEOUT: Duration = Duration::from_secs(120);
@@ -107,17 +108,15 @@ pub async fn gather(
 async fn gather_planned(
     cluster: &Arc<Cluster>,
     engine: &Arc<Engine>,
-    plan: Plan,
+    mut plan: Plan,
     request: &ShardSearch,
     reader: &Reader,
 ) -> Result<Gathered, Response> {
     let mut partials = Vec::new();
-    let (answers, late) = fan_out(cluster, engine, &plan, request, reader).await?;
+    let (answers, late) = fan_out(cluster, engine, &mut plan, request, reader).await?;
     for answer in answers {
-        match answer {
-            ShardAnswer::Search(mut shards) => partials.append(&mut shards),
-            ShardAnswer::Count(_) => {}
-            ShardAnswer::Failed { status, body } => return Err(failed(status, body)),
+        if let ShardAnswer::Search(mut shards) = answer {
+            partials.append(&mut shards);
         }
     }
     Ok(Gathered {
@@ -168,9 +167,10 @@ pub async fn answer(
         count: false,
         shards: Vec::new(),
     };
-    let all_here = plan.by_node.keys().all(|id| *id == cluster.local.id) && !plan.replicas;
-    if all_here && plan.failed.is_empty() || one_node {
-        if !all_here || !plan.failed.is_empty() {
+    // The cluster state may name this node for a shard a moment before it holds it.
+    let all_here = plan.is_held_by(engine, &cluster.local.id);
+    if all_here || one_node {
+        if !all_here {
             return Err(OpenSearchError::illegal_argument(
                 "rollup searches need every searched shard on the coordinating node in this \
                  version (ADR 0022)",
@@ -225,7 +225,7 @@ pub async fn reduce(gathered: Gathered, parsed: SearchRequest) -> Result<Value, 
         late,
     } = gathered;
     if partials.is_empty() && !failed.is_empty() {
-        return Err(all_shards_failed().into());
+        return Err(all_shards_failed("query"));
     }
     let mut body = searching(move || {
         let mut result = partial::reduce(partials, &metas, &parsed)?;
@@ -260,18 +260,17 @@ pub async fn count(
         count: true,
         shards: Vec::new(),
     };
-    let searched: usize = plan.by_node.values().map(|(_, shards)| shards.len()).sum();
+    let shards = plan.shards();
     let mut total = 0;
-    let (answers, _) = fan_out(cluster, engine, &plan, &request, reader).await?;
+    let (answers, _) = fan_out(cluster, engine, &mut plan, &request, reader).await?;
     for answer in answers {
-        match answer {
-            ShardAnswer::Count(count) => total += count,
-            ShardAnswer::Search(_) => {}
-            ShardAnswer::Failed { status, body } => return Err(failed(status, body)),
+        if let ShardAnswer::Count(count) = answer {
+            total += count;
         }
     }
+    let searched = shards - plan.failed.len();
     if searched == 0 && !plan.failed.is_empty() {
-        return Err(all_shards_failed().into());
+        return Err(all_shards_failed("query"));
     }
     Ok(json!({"count": total, "_shards": shards_with_failures(&plan.failed, searched as u64)}))
 }
@@ -281,57 +280,70 @@ pub async fn count(
 async fn fan_out(
     cluster: &Arc<Cluster>,
     engine: &Arc<Engine>,
-    plan: &Plan,
+    plan: &mut Plan,
     request: &ShardSearch,
     reader: &Reader,
 ) -> Result<(Vec<ShardAnswer>, bool), Response> {
     let identity = Identity::restricted(reader);
-    let asks = plan.by_node.values().map(|(member, shards)| {
-        let request = ShardSearch {
-            shards: shards.clone(),
-            ..request.clone()
-        };
-        let identity = identity.clone();
-        async move {
-            if member.id == cluster.local.id {
-                let (engine, reader) = (Arc::clone(engine), reader.clone());
-                return listening(move || run_shards(&engine, &request, &reader))
-                    .await
-                    .map_err(|_| failed(500, "a shard search panicked".to_owned()));
-            }
-            let (path, body) = secured::encode(request, identity);
-            let body = body.map_err(|err| failed(500, err.to_string()))?;
-            let headers = axum::http::HeaderMap::new();
-            let reply = cluster.client.send(
-                &member.transport,
-                axum::http::Method::POST,
-                path,
-                &headers,
-                Bytes::from(body),
-                SHARD_TIMEOUT,
-            );
-            let reply = cluster
-                .unless_gone(&member.id, reply)
-                .await
-                .map_err(|err| failed(503, err.to_string()))?;
-            if !reply.status.is_success() {
-                return Err(failed(
-                    reply.status.as_u16(),
-                    String::from_utf8_lossy(&reply.body).into_owned(),
-                ));
-            }
-            postcard::from_bytes(&reply.body)
-                .map(|answer| (answer, late::stopped(&reply.headers)))
-                .map_err(|err| failed(500, err.to_string()))
+    let answers = plan
+        .ask(cluster, |member, shards| {
+            let request = ShardSearch {
+                shards,
+                ..request.clone()
+            };
+            ask_node(cluster, engine, member, request, (reader, identity.clone()))
+        })
+        .await?;
+    let late = answers.iter().any(|(_, stopped)| *stopped);
+    Ok((
+        answers.into_iter().map(|(answer, _)| answer).collect(),
+        late,
+    ))
+}
+
+/// Runs `request` on `member`: its answer, and whether it stopped early.
+async fn ask_node(
+    cluster: &Arc<Cluster>,
+    engine: &Arc<Engine>,
+    member: Member,
+    request: ShardSearch,
+    (reader, identity): (&Reader, Option<Identity>),
+) -> Result<(ShardAnswer, bool), Response> {
+    let (answer, late) = if member.id == cluster.local.id {
+        let (engine, reader) = (Arc::clone(engine), reader.clone());
+        listening(move || run_shards(&engine, &request, &reader))
+            .await
+            .map_err(|_| failed(500, "a shard search panicked".to_owned()))?
+    } else {
+        let (path, body) = secured::encode(request, identity);
+        let body = body.map_err(|err| failed(500, err.to_string()))?;
+        let headers = axum::http::HeaderMap::new();
+        let reply = cluster.client.send(
+            &member.transport,
+            axum::http::Method::POST,
+            path,
+            &headers,
+            Bytes::from(body),
+            SHARD_TIMEOUT,
+        );
+        let reply = cluster
+            .unless_gone(&member.id, reply)
+            .await
+            .map_err(|err| failed(503, err.to_string()))?;
+        if !reply.status.is_success() {
+            return Err(failed(
+                reply.status.as_u16(),
+                String::from_utf8_lossy(&reply.body).into_owned(),
+            ));
         }
-    });
-    let (mut answers, mut late) = (Vec::new(), false);
-    for answer in futures_util::future::join_all(asks).await {
-        let (answer, stopped) = answer?;
-        answers.push(answer);
-        late |= stopped;
+        let answer =
+            postcard::from_bytes(&reply.body).map_err(|err| failed(500, err.to_string()))?;
+        (answer, late::stopped(&reply.headers))
+    };
+    match answer {
+        ShardAnswer::Failed { status, body } => Err(failed(status, body)),
+        answer => Ok((answer, late)),
     }
-    Ok((answers, late))
 }
 
 /// The transport endpoint: the query phase of the shards a coordinating node asks for, on this node.
@@ -389,27 +401,48 @@ pub async fn error_body(response: Response) -> Value {
     body
 }
 
+/// Marks an answer of a node that is gone or does not hold a shard it was asked for: another copy may answer.
+#[derive(Clone, Copy)]
+struct Elsewhere;
+
+/// Whether another copy of the shards may answer where a node gave `response`.
+pub(super) fn is_elsewhere(response: &Response) -> bool {
+    response.extensions().get::<Elsewhere>().is_some()
+}
+
 /// A node's error, as the client gets it.
 pub(super) fn failed(status: u16, body: String) -> Response {
     let status = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-    (
-        status,
-        [(
-            axum::http::header::CONTENT_TYPE,
-            "application/json; charset=UTF-8",
-        )],
-        body,
-    )
-        .into_response()
+    // Without a JSON body the node was not reached, or is not ready.
+    let elsewhere = status == StatusCode::SERVICE_UNAVAILABLE
+        && serde_json::from_str::<Value>(&body).map_or(true, |body| {
+            body["error"]["type"] == "unavailable_shards_exception"
+        });
+    let headers = [(
+        axum::http::header::CONTENT_TYPE,
+        "application/json; charset=UTF-8",
+    )];
+    let mut response = (status, headers, body).into_response();
+    if elsewhere {
+        response.extensions_mut().insert(Elsewhere);
+    }
+    response
 }
 
-/// OpenSearch's answer when no searched shard has a live node.
-fn all_shards_failed() -> OpenSearchError {
-    OpenSearchError::from(IndexError {
-        kind: ErrorKind::SearchPhaseExecutionException,
-        reason: "all shards failed".to_owned(),
-        ..IndexError::recovering()
-    })
+/// OpenSearch's answer when no copy of any searched shard could be read in `phase`.
+pub(super) fn all_shards_failed(phase: &str) -> Response {
+    let body = json!({
+        "error": {
+            "root_cause": [],
+            "type": "search_phase_execution_exception",
+            "reason": "all shards failed",
+            "phase": phase,
+            "grouped": true,
+            "failed_shards": [],
+        },
+        "status": 503,
+    });
+    failed(503, body.to_string())
 }
 
 /// `_shards` with the shards that had no live node as failures.
@@ -439,3 +472,6 @@ fn shards_with_failures(failed: &[(String, u32)], successful: u64) -> Value {
     }
     shards
 }
+
+#[cfg(test)]
+mod tests;
