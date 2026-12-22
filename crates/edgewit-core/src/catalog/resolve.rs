@@ -59,6 +59,12 @@ impl IndexMeta {
             .map(|backing| backing.stream.as_str())
     }
 
+    /// Whether `name` is this index's name, one of its aliases or its data stream.
+    #[must_use]
+    pub fn is_named(&self, name: &str) -> bool {
+        self.name == name || self.aliases.contains_key(name) || self.stream() == Some(name)
+    }
+
     /// Whether the wildcard `pattern` reaches this index by its name. It reaches a hidden index when both start with a
     /// dot, or when the pattern is [`with_hidden`].
     #[must_use]
