@@ -23,6 +23,7 @@ use serde_json::{Value, json};
 
 use crate::{
     active_shards::ActiveShards,
+    auto_create::AutoCreate,
     documents::{Refresh, WRITE_PARAMS, if_match, written_response},
     error::OpenSearchError,
     indices::{blocking, reject_path},
@@ -48,6 +49,7 @@ use crate::{
 )]
 pub async fn update(
     State(engine): State<Arc<Engine>>,
+    State(auto_create): State<AutoCreate>,
     Path((index, id)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -81,6 +83,7 @@ pub async fn update(
             )
         })?;
         let request = UpdateRequest::parse_with(body, condition, retries)?;
+        auto_create.ensure_for_update(&engine, &index)?;
         let (mut meta, mut shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         meta.settings.writable(&meta.name)?;
         meta.settings.followed(&meta.name)?;

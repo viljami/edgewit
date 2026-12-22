@@ -17,7 +17,10 @@ use axum::{
 use edgewit_core::{error::IndexError, ingest::store::Pipelines};
 use serde_json::{Map, Value, json};
 
-use crate::{error::OpenSearchError, indices::blocking, params, render, state::AppState};
+use crate::{
+    auto_create::AutoCreate, error::OpenSearchError, indices::blocking, params, render,
+    state::AppState,
+};
 
 const PUT_PARAMS: &[&str] = &["timeout", "cluster_manager_timeout", "master_timeout"];
 const GET_PARAMS: &[&str] = &["cluster_manager_timeout", "master_timeout"];
@@ -30,6 +33,8 @@ pub struct Ingest {
     pub pipelines: Arc<Pipelines>,
     /// In a cluster a document is routed before its pipelines run, so a pipeline may not move it (ADR 0042).
     pub clustered: bool,
+    /// Creates the index a document goes to when it is missing (ADR 0119).
+    pub(crate) auto_create: AutoCreate,
 }
 
 impl FromRef<AppState> for Ingest {
@@ -37,6 +42,7 @@ impl FromRef<AppState> for Ingest {
         Self {
             pipelines: Arc::clone(&state.node.pipelines),
             clustered: state.cluster.is_some(),
+            auto_create: AutoCreate::from_ref(state),
         }
     }
 }

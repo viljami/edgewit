@@ -224,6 +224,12 @@ pub async fn run_here(context: &Context, request: Request) -> Response {
 async fn document(context: &Arc<Context>, request: Request, index: &str, id: &str) -> Response {
     let catalog = context.engine.catalog();
     let name = percent_decode(index);
+    if creates(&request)
+        && let Err(response) =
+            super::bulk::create_missing(context, request.headers(), [&*name]).await
+    {
+        return response;
+    }
     let meta = catalog
         .write_index(&name)
         .or_else(|_| catalog.single_index(&name))
@@ -236,7 +242,7 @@ async fn document(context: &Arc<Context>, request: Request, index: &str, id: &st
     let routing = routing(request.uri());
     let routed = routing.as_deref().unwrap_or(id);
     let number = edgewit_core::routing::shard_of(routed, meta.settings.number_of_shards);
-    let state = context.cluster.state();
+    let state = super::bulk::placed(context, &meta.uuid).await;
     match state.shard(&meta.uuid, number) {
         ShardState::Started(member) if member.id == context.cluster.local.id => {
             run_here(context, request).await
@@ -246,6 +252,12 @@ async fn document(context: &Arc<Context>, request: Request, index: &str, id: &st
             OpenSearchError::from(IndexError::shard_unavailable(&meta.name, number)).into_response()
         }
     }
+}
+
+/// Whether `request`, on one document, may create its index (ADR 0119): a write, but no delete.
+fn creates(request: &Request) -> bool {
+    matches!(*request.method(), Method::PUT | Method::POST)
+        && !request.uri().path().contains("/_explain/")
 }
 
 /// `POST /{index}/_doc`: the coordinating node picks the id, so it knows the shard, and sends it as a `PUT`.
@@ -425,7 +437,7 @@ fn state_version(headers: &HeaderMap) -> Option<u64> {
     headers.get(STATE_VERSION)?.to_str().ok()?.parse().ok()
 }
 
-fn unavailable(reason: &str) -> Response {
+pub(super) fn unavailable(reason: &str) -> Response {
     let error = IndexError {
         reason: reason.to_owned(),
         ..IndexError::recovering()
