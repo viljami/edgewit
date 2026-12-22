@@ -116,7 +116,7 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
   `format`), `exists`, `ids` and `bool` (`must`, `should`, `must_not`, `filter`). CIDR blocks in `term` on `ip` fields.
 - **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` fields.
 - **Full text:** `match`, `match_phrase`, `multi_match`, `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), BM25-scored as OpenSearch scores
-  them, with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers, and `english` and `finnish` (vNEXT; see
+  them, with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers, and `english` and `finnish` (3.54.0; see
   [Mappings](../../guides/mappings/#searching-in-finnish-and-english)).
 - **Query string:** `query_string` and the `q` URL parameter, in Lucene's syntax: `field:value`, `"phrases"~2`,
   `(groups)`, `AND`/`OR`/`NOT`, `+`/`-`, `[1 TO 5]`, `>=10`, `_exists_:field`, `fox*`, `/fo[xy]+/`, `quikc~`, `^boosts`.
@@ -134,7 +134,7 @@ with `after`), `multi_terms`. Metric: `avg`, `min`, `max`, `sum`, `stats`, `exte
 too, across nodes (3.45.0). Pipeline: `derivative` (with `unit`),
 `cumulative_sum`, `moving_avg` (`simple`, `linear` and `ewma` models), `moving_fn` and `bucket_script`. Buckets can
 hold sub-aggregations. A response returns at most `search.max_buckets` buckets (65,535), all levels together, as in
-OpenSearch (3.48.0), with the same error around the 503 (vNEXT).
+OpenSearch (3.48.0), with the same error around the 503 (3.54.0).
 
 That is everything [Grafana's OpenSearch data source](../../guides/clients/#grafana) sends for dashboards, Explore
 and alerting, and everything [OpenSearch Dashboards](../../guides/clients/#opensearch-dashboards) sends for
@@ -166,7 +166,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | `dynamic: true` | maps new fields; `date_detection`, `dynamic_date_formats`, `numeric_detection` and dynamic templates tune it | maps new fields with the same types, on one node and in a cluster, and reads `date_detection`, `dynamic_date_formats`, `numeric_detection` and dynamic templates as OpenSearch does, `strict_allow_templates` and `false_allow_templates` included (see [Mappings](../../guides/mappings/)) |
 | `nested` fields | each object a hidden document; `nested` queries match within one object | stored as an object; a `nested` query runs on the whole document, so its clauses may match different objects |
 | `index: false`, `doc_values: false`, `ignore_above` | a field with `index: false` is searched through its doc values, and not at all without those; `doc_values: false` refuses sorts and aggregations; `ignore_above` skips long values | the same, errors included (3.52.1), in every index created from 3.52.1 on; an older index keeps every value searchable until you reindex it (see [Mappings](../../guides/mappings/#fields-you-do-not-search)). `store` and `norms` are kept and shown and change nothing |
-| Language analyzers | 35 languages, most of them tuned with `stopwords` and `stem_exclusion` | `english` and `finnish` (vNEXT), with OpenSearch's own stop words. CI compares over 25,000 words of each with OpenSearch 3.10.1: every token, offset and position is the same. The others, `stopwords` and `stem_exclusion` are refused with a 400 |
+| Language analyzers | 35 languages, most of them tuned with `stopwords` and `stem_exclusion` | `english` and `finnish` (3.54.0), with OpenSearch's own stop words. CI compares over 25,000 words of each with OpenSearch 3.10.1: every token, offset and position is the same. The others, `stopwords` and `stem_exclusion` are refused with a 400 |
 | Highlighting | the `unified` highlighter cuts fragments at sentences | marks the same whole words in `_source` values, cuts fragments at word boundaries; a value shorter than `fragment_size` is one fragment, as in OpenSearch |
 | `script_fields` | Painless | only an empty `script_fields` is accepted |
 | Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned, written synchronously and searched like primaries (round robin, no adaptive replica selection) |
@@ -177,7 +177,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Routing | `_id` or a custom `routing` value | the same, with `_routing.required` (3.45.0); `routing` on `_delete_by_query`, `_update_by_query` and point in time, `routing_partition_size` and queries on `_routing` are not supported yet |
 | Cluster settings | change the cluster's behavior | a common subset is validated and kept; of the `cluster.routing.*` settings the disk watermarks, allocation filters and awareness apply, the rest change nothing |
 | Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.number_of_routing_shards`, `index.priority` and `index.append_only.enabled` tune storage and recovery | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0) |
-| Query size | at most 1024 clauses (`indices.query.bool.max_clause_count`) in one `bool` and in the whole query, and 65,536 values in one `terms` (`index.max_terms_count`) | the same limits, settings and errors (3.47.0), counted over the whole query (vNEXT); clauses that OpenSearch drops because of a shard's values count, and a `fuzzy` clause counts as one instead of as the terms it expands to |
+| Query size | at most 1024 clauses (`indices.query.bool.max_clause_count`) in one `bool` and in the whole query, and 65,536 values in one `terms` (`index.max_terms_count`) | the same limits, settings and errors (3.47.0), counted over the whole query (3.54.0); clauses that OpenSearch drops because of a shard's values count, and a `fuzzy` clause counts as one instead of as the terms it expands to |
 | Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error in `regexp` and `query_string` (3.51.0); `terms` has no `include` or `exclude` |
 | Mapping limits | 1000 fields, 20 levels, 50 `nested` fields, 10,000 `nested` objects per document (`index.mapping.*.limit`) | the same limits, settings and errors (3.52.0); an index from an older release that is over a limit keeps working and refuses only new fields; restored indices and followers get limits that fit them; no `ignore_dynamic_beyond_limit` |
 | `include_defaults` in `GET _settings` | every index setting with its default | the settings Edgewit has (3.51.0) |
