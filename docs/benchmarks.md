@@ -18,7 +18,7 @@ cargo run --release -p edgewit-bench -- chart bench/memory.csv
 
 These numbers were measured on a 4-core amd64 cloud container with the default `writer_memory_mb` (50). The arm64
 chart appears once the benchmark runs on an arm64 machine or in CI. Idle RSS after the last commit, at 1M documents:
-335 MiB on amd64. There is no gate yet: targets come in M9.
+335 MiB on amd64. There is no gate on it.
 
 ### amd64
 
@@ -84,7 +84,7 @@ cgroup and the data directory's size, and checks that the servers report the sam
   [`2026-12-21-smaller-faster-bulk.md`](../bench/compare/results/2026-12-21-smaller-faster-bulk.md), after ADRs 0082 to
   0084 (compact ids, zstd documents and a faster `_bulk`).
 
-To run it (needs Docker, about 4 GB of disk and half an hour, most of it Quickwit's ingest):
+To run it (needs Docker, and about 4 GB of disk; Quickwit's ingest takes most of the run):
 
 ```sh
 docker build -t edgewit:local .
