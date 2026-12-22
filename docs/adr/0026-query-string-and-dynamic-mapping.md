@@ -65,3 +65,19 @@ documents into an index they never mapped, relying on OpenSearch's default `dyna
   clause.
 - `simple_query_string` keeps a clause per word, as OpenSearch's parser for it does.
 - 42 queries of every shape gave OpenSearch 3.10.1's hits and scores.
+
+## Amendment: `simple_query_string` has its own parser (7.0.0)
+
+- **The rewrite into Lucene's syntax could not say what the simple syntax says.** The simple syntax has no precedence:
+  `a | b + c` is `(a | b) + c`. A `-` negates one clause and joins it as any other, so `new -york` finds the documents
+  with `new` and those without `york`. A `"` or `(` that nothing closes is ignored. `search::simple_query_string::syntax`
+  reads the text as Lucene's `SimpleQueryParser` does, into the same tree of clauses that `query_string` has, so both
+  still expand and run alike.
+- **`flags`** is the set of operators the parser looks for; the rest is text.
+- **Clauses nest at most 1000 deep,** counted over groups and changes of operator alike. OpenSearch counts only
+  parentheses: 1,000 alternating `+` and `|` overflow its stack and end its process.
+- **`type` in `query_string`** takes the types `multi_match` has. `phrase` gives a run of words to each field as a phrase.
+- **`terms` and `range` on `text`** compare the indexed words. A range walks the field's sorted terms from its lower bound
+  to its upper one, as `prefix` does.
+- 309 of 361 queries of every shape gave OpenSearch 3.10.1's hits and scores. 51 of the others have a `type` that
+  Edgewit refuses, and one has a `time_zone` in a `range`, which Edgewit does not take.
