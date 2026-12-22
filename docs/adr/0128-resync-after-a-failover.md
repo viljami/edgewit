@@ -1,7 +1,7 @@
 # 0128. A replica keeps what it has after a failover
 
 Status: accepted. Spec §5 (cluster mode). Amends ADR 0052 (catch-up recovery) and ADR 0102 (replicas after a
-failover). Issue 292. Milestone 1 of 2 ships in vNEXT.
+failover). Issue 292. Milestone 1 of 2 ships in 5.2.0.
 
 ## Context
 
@@ -57,7 +57,7 @@ the write path, and it is more exact. Kafka's leader epochs work this way.
 
 ## Milestones, one pull request each
 
-1. **Replicas that hold nothing extra are caught up** (vNEXT). This covers every failover of an idle shard, and those
+1. **Replicas that hold nothing extra are caught up** (5.2.0). This covers every failover of an idle shard, and those
    under load where the new primary had received as much as the others. An old primary that comes back is caught up in
    the same way.
 2. **Replicas that hold more are taken back** instead of copied: the replica names the documents it wrote or deleted

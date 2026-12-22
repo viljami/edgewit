@@ -45,7 +45,7 @@ took seconds: `terms` in `terms`, `composite` and `multi_terms`. The time did no
   (ADR 0103) now answer. The count of what a search keeps still covers everything it made.
 - The time to collect the documents, and to merge several shards, still grows with the number of buckets.
 
-## Amendment: fields with more than 65,536 values (vNEXT)
+## Amendment: fields with more than 65,536 values (5.2.0)
 
 - **A keyword's ordinals are its slots, however many there are.** Slots stopped at 65,536 values, to keep a bucket's
   cache small. Past that, every document's value was turned into its text and looked up by it, which took most of the

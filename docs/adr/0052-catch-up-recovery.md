@@ -42,7 +42,7 @@ checkpoint if it holds every operation below it.
 - **Every part names its repair**, and the first part of a catch-up also what the replica said it holds. A part of an
   earlier repair that arrives late, or a replica that no longer holds that, is refused. A node of an older release
   sends no such names; its parts are taken as before.
-- **A repair does not touch a copy that counts as in sync** (vNEXT). Its first part, delayed until a later repair was
+- **A repair does not touch a copy that counts as in sync** (5.2.0). Its first part, delayed until a later repair was
   done, could still replace the copy with an older one. A replica that its cluster state lists as in sync refuses it.
 - **A copy with documents of no known term takes no writes** (4.0.0). A primary did not keep its own term, so after a
   failover the old primary came back without one and took its successor's writes when their `_seq_no`s happened to

@@ -55,7 +55,7 @@ documents into an index they never mapped, relying on OpenSearch's default `dyna
   `tie_breaker` and the fields' boosts, as words and fuzzy terms already were, instead of a `bool` that summed them.
   `simple_query_string` sums, because OpenSearch gives its parser `most_fields` and a tie breaker of 1.
 
-## Amendment: neighbouring words are one text (vNEXT)
+## Amendment: neighbouring words are one text (5.2.0)
 
 - **A run of words is parsed as one clause.** Lucene's parser reads two or more words with nothing between them as one
   text (its `MultiTerm` rule) and gives it to each field. A word is left out of the run when `:`, `^`, `~`, `*`, `AND` or
