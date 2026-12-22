@@ -50,6 +50,9 @@ pub struct Node {
 struct Ids {
     cluster_uuid: String,
     node_id: String,
+    /// The release that last started on this `data_dir` (ADR 0134); missing when that was one before vNEXT.
+    #[serde(default)]
+    version: Option<String>,
 }
 
 impl Default for Node {
@@ -150,22 +153,60 @@ impl Node {
     }
 }
 
-/// The ids in `dir/node.json`, generated and written durably when the file does not exist yet.
+/// Makes `dir` this release's: refuses one that a newer release wrote and records this version in `node.json`
+/// (ADR 0134). To be called before anything else reads or writes `dir`.
+///
+/// # Errors
+///
+/// A newer release wrote `dir`, which is then left as it is, or `node.json` cannot be read, parsed or written.
+pub fn claim(dir: &Path) -> io::Result<()> {
+    ids(dir)
+        .map(|_| ())
+        .map_err(|err| io::Error::new(err.kind(), format!("{}: {err}", dir.display())))
+}
+
+/// The ids in `dir/node.json`, generated when the file does not exist yet. The file is written durably when it does
+/// not name this version.
 fn ids(dir: &Path) -> io::Result<Ids> {
-    match std::fs::read(dir.join(NODE_FILE)) {
-        Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => {
-            let ids = Ids {
-                cluster_uuid: edgewit_core::id::generate()?,
-                node_id: edgewit_core::id::generate()?,
-            };
-            std::fs::create_dir_all(dir)?;
-            let bytes = serde_json::to_vec_pretty(&ids).map_err(io::Error::other)?;
-            edgewit_core::atomic_file::write(dir, NODE_FILE, &bytes)?;
-            Ok(ids)
-        }
-        Err(err) => Err(err),
+    let mut ids = match std::fs::read(dir.join(NODE_FILE)) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other)?,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ids {
+            cluster_uuid: edgewit_core::id::generate()?,
+            node_id: edgewit_core::id::generate()?,
+            version: None,
+        },
+        Err(err) => return Err(err),
+    };
+    if let Some(stored) = &ids.version {
+        check_version(stored, edgewit_core::VERSION)?;
     }
+    if ids.version.as_deref() != Some(edgewit_core::VERSION) {
+        ids.version = Some(edgewit_core::VERSION.to_owned());
+        std::fs::create_dir_all(dir)?;
+        let bytes = serde_json::to_vec_pretty(&ids).map_err(io::Error::other)?;
+        edgewit_core::atomic_file::write(dir, NODE_FILE, &bytes)?;
+    }
+    Ok(ids)
+}
+
+/// Refuses data of a newer version than `current`, in OpenSearch's words (`NodeMetadata.upgradeToCurrentVersion`).
+fn check_version(stored: &str, current: &str) -> io::Result<()> {
+    let unknown = || io::Error::other(format!("{NODE_FILE} has an unknown version [{stored}]"));
+    if parts(stored).ok_or_else(unknown)? > parts(current).ok_or_else(unknown)? {
+        return Err(io::Error::other(format!(
+            "cannot downgrade a node from version [{stored}] to version [{current}]"
+        )));
+    }
+    Ok(())
+}
+
+/// `major.minor.patch` as numbers.
+fn parts(version: &str) -> Option<[u64; 3]> {
+    let parts: Vec<u64> = version
+        .split('.')
+        .map(|part| part.parse().ok())
+        .collect::<Option<_>>()?;
+    parts.try_into().ok()
 }
 
 /// `_cat/nodes`' `node.role` letters of `roles`; `-` for a coordinating-only node, as OpenSearch shows it.
