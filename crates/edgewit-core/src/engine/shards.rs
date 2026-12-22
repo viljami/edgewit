@@ -309,7 +309,9 @@ impl Engine {
         {
             // Under the lock every open takes, so no request opens the copy while its files go.
             let mut shards = self.write_shards();
-            shards.remove(&(uuid.to_owned(), number));
+            if let Some(old) = shards.remove(&(uuid.to_owned(), number)) {
+                old.discard();
+            }
             self.remove_files(&meta, number)?;
         }
         let shard = self.open_copy(&meta, number)?;
@@ -345,7 +347,9 @@ impl Engine {
     /// cannot open the copy again while its files go: it gets `unavailable_shards_exception`.
     pub fn drop_copy(&self, meta: &IndexMeta, number: u32) {
         let mut shards = self.write_shards();
-        shards.remove(&(meta.uuid.clone(), number));
+        if let Some(old) = shards.remove(&(meta.uuid.clone(), number)) {
+            old.discard();
+        }
         if let Err(err) = self.remove_files(meta, number) {
             tracing::warn!(
                 "cannot remove the files of [{}][{number}]: {err}",

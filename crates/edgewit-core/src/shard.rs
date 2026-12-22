@@ -88,6 +88,8 @@ struct Inner {
     pending: Vec<Record>,
     /// The repair whose last part has not arrived yet ([`repair::Repair`]).
     repair: Option<String>,
+    /// This copy's files were removed or replaced ([`Shard::discard`]).
+    discarded: bool,
 }
 
 impl Shard {
@@ -112,6 +114,7 @@ impl Shard {
             follows: false,
             pending: Vec::new(),
             repair: None,
+            discarded: false,
         };
         // Deletes the last commit covered are kept too: a crash may have come before the history was saved.
         for record in &records {
@@ -273,7 +276,12 @@ impl Shard {
         seen: &mut Vec<watch::Seen>,
     ) -> (Vec<Result<Written, IndexError>>, Vec<Record>) {
         let mut inner = self.lock();
-        let term = match self.lead(&mut inner) {
+        let ready = if inner.discarded {
+            Err(IndexError::shard_unavailable(&self.term.uuid, self.number))
+        } else {
+            self.lead(&mut inner)
+        };
+        let term = match ready {
             Ok(term) => term,
             Err(failed) => {
                 return (
@@ -460,9 +468,9 @@ impl Inner {
 
     /// Commits tantivy with the next `seq_no` as payload, forgets the live map and deletes the WAL it covered (D5).
     /// Without writes since the last commit (an empty live map) there is nothing to do, nor on a replica that takes
-    /// its primary's segments.
+    /// its primary's segments, nor on a discarded copy, whose files are no longer its own.
     fn commit(&mut self) -> io::Result<()> {
-        if self.live.is_empty() || self.follows {
+        if self.live.is_empty() || self.follows || self.discarded {
             return Ok(());
         }
         self.settle()?;
