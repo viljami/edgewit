@@ -77,11 +77,20 @@ impl Store {
                 "security.source is \"files\": change the files and restart",
             ));
         };
-        fs::create_dir_all(dir)?;
-        // The hashes are for this process only: no other local user may read them.
-        fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
-        atomic_file::write(dir, file, bytes)
+        write_private(dir, file, bytes)
     }
+}
+
+/// Writes `file` in `dir` atomically, `dir` readable by this process's user only.
+///
+/// # Errors
+///
+/// The directory or the file cannot be written.
+pub fn write_private(dir: &Path, file: &str, bytes: &[u8]) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+    // The hashes are for this process only: no other local user may read them.
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
+    atomic_file::write(dir, file, bytes)
 }
 
 /// The stored audit configuration (ADR 0076).

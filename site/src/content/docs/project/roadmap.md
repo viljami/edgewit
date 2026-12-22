@@ -134,6 +134,9 @@ order of the later items.
 - **Field masking (vNEXT):** a role's `masked_fields` shows sensitive values hashed (with the same salted hash as
   OpenSearch) or rewritten by regular expression, so a user can count and match records without reading the values.
   See [Field masking](../../guides/users-and-roles/#field-masking).
+- **API keys (vNEXT):** OpenSearch 3.7's `_plugins/_security/api/apitokens`, so scripts and pipelines sign in with
+  `Authorization: ApiKey` and a key's own scoped permissions instead of a user's password, and keys can be revoked
+  at once. See [API keys](../../guides/users-and-roles/#api-keys).
 
 ## Next
 
@@ -158,8 +161,8 @@ order of the later items.
   Balancing by shard size, `total_shards_per_node`, `_cluster/stats` and `level=shards` in health also remain from the
   allocation milestones.
 - **The rest of OpenSearch's security plugin,** one release each: the rest of the compliance audit (security
-  changes, settings changes, webhook and remote sinks) and field masking are done; API keys, document- and field-level
-  security in a cluster, and Dashboards tenants follow.
+  changes, settings changes, webhook and remote sinks), field masking and API keys are done; document- and
+  field-level security in a cluster, and Dashboards tenants follow.
 - **The change feed, continued.** Cheap polls (an indexed `_seq_no`, so a read skips unchanged documents), long
   polling (a read that waits for the next change), and document- and field-level security applied to the feed (reads
   from any node of a cluster are done, vNEXT).

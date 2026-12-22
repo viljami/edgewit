@@ -80,7 +80,7 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 | `plugins.security.dfm_empty_overrides_all`, `plugins.security.dls.write_blocked` | OpenSearch's defaults (`false`) only |
 | Dashboards tenants | `tenant_permissions` are kept, grant nothing; no `securitytenant` header |
 | LDAP, Active Directory, OIDC, SAML, JWT, proxy and client-certificate authentication | Basic with internal users only |
-| API keys and on-behalf-of tokens | |
+| On-behalf-of tokens | API keys are in (vNEXT, ADR 0089), but cannot be created or revoked in a cluster yet |
 | `COMPLIANCE_EXTERNAL_CONFIG`, `resolve_bulk_requests`, and the data stream and `kafka` audit sinks | The audit log is in 3.41.0, watched document reads and writes (`COMPLIANCE_DOC_*`) in 3.44.0, security configuration and settings changes after it, and the `webhook` and `external_opensearch` sinks in vNEXT (ADR 0076) |
 | `api/securityconfig`, `api/allowlist`, `api/nodesdn`, `api/ssl/*`, `api/cache`, `api/tenants`, `api/migrate`, `api/validate` | 404 like any unknown path |
 | The REST API changing a cluster's configuration | A cluster needs `security.source = "files"`; changes through the API would need the cluster state to carry the configuration |
@@ -95,7 +95,7 @@ and `geo_point` fields with `composite` and `date_range` (§4, ADR 0035). The ne
 
 1. Done in 3.0.1: a security audit of 3.0 and a test-strictness pass (ADR 0039).
 2. Done in 3.1.0: document- and field-level security on a single node (§6, ADR 0040). Audit logs followed in 3.41.0
-   (ADR 0076), which also orders the rest of §6: compliance audit, field masking (vNEXT), API keys, document- and field-level
+   (ADR 0076), which also orders the rest of §6: compliance audit, field masking (vNEXT), API keys (vNEXT), document- and field-level
    security in a cluster, then tenants.
 3. Done in 3.2.0: the tasks API and `wait_for_completion=false`, so long `_reindex` and by-query runs can be followed and cancelled (§3, ADR 0041).
 4. Done in 3.3.0 and 3.4.0: ingest pipelines without scripts (§2, ADR 0042), then the parsing processors (ADR 0043).

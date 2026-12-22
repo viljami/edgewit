@@ -195,6 +195,9 @@ sign-ins are logged with the user name and client address, never the password.
 | `security.audit.type` | `EDGEWIT_SECURITY__AUDIT__TYPE` or OpenSearch's `plugins.security.audit.type` | `none` | Where [audit events](#audit-logs) go: `internal_opensearch`, `external_opensearch`, `webhook`, `debug` or `log4j` |
 | `security.audit.index` | `EDGEWIT_SECURITY__AUDIT__INDEX` or OpenSearch's `plugins.security.audit.config.index` | `'security-auditlog-'YYYY.MM.dd` | The audit index, a date pattern in UTC |
 | `security.compliance.salt` | `EDGEWIT_SECURITY__COMPLIANCE__SALT` or OpenSearch's `plugins.security.compliance.salt` | OpenSearch's public default | What [field masking](#field-masking) hashes with; at least 16 bytes. Keep it out of the config file |
+| `security.api_tokens.enabled` | `EDGEWIT_SECURITY__API_TOKENS__ENABLED` | `false` | Turns [API keys](#api-keys) on |
+| `security.api_tokens.max_tokens` | `EDGEWIT_SECURITY__API_TOKENS__MAX_TOKENS` | `100` | The most API keys, revoked ones included |
+| `security.api_tokens.max_duration_seconds` | `EDGEWIT_SECURITY__API_TOKENS__MAX_DURATION_SECONDS` | `7776000` (90 days) | The longest an API key may live; `0` allows keys that never expire |
 | `security.masked_fields.algorithm` | `EDGEWIT_SECURITY__MASKED_FIELDS__ALGORITHM` or OpenSearch's `plugins.security.masked_fields.algorithm.default` | `BLAKE2b` | The hash of a `masked_fields` entry that names none, such as `SHA-256` |
 | | `EDGEWIT_INITIAL_ADMIN_PASSWORD` or OpenSearch's `OPENSEARCH_INITIAL_ADMIN_PASSWORD` | none | The `admin` user's password on the first start. Never in the config file |
 
@@ -275,6 +278,41 @@ A user with this role sees `"ssn": "b1adc969…e090"`, the hash of the real valu
   masks on the index. OpenSearch answers these with masked values; Edgewit does not mask indexed values yet, so it
   refuses rather than show the real ones.
 - **Several roles:** every matching role's entries count, and for each field the first entry that names it decides.
+
+## API keys
+
+An API key gives a script, pipeline or monitoring agent its own credential with its own permissions, as OpenSearch
+3.7's security plugin does, so it does not need a user's password. Turn keys on with
+`EDGEWIT_SECURITY__API_TOKENS__ENABLED=true`, then create one as a security admin:
+
+```bash
+curl -u 'admin:changeme-Correct-Horse-7' -X POST localhost:9200/_plugins/_security/api/apitokens \
+  -H 'Content-Type: application/json' -d '{
+    "name": "my-pipeline-key",
+    "cluster_permissions": ["cluster_monitor", "indices:data/write/bulk"],
+    "index_permissions": [{"index_pattern": ["logs-*"], "allowed_actions": ["indices_all"]}],
+    "duration_seconds": 2592000
+  }'
+```
+
+```json
+{"id": "EXAMPLE-key-id", "token": "os_EXAMPLE-not-a-real-key"}
+```
+
+Copy the token now: only a hash of it is kept, so it cannot be shown again. Send it in the `Authorization` header:
+
+```bash
+curl -H 'Authorization: ApiKey os_EXAMPLE-not-a-real-key' localhost:9200/_cluster/health
+```
+
+- **Permissions:** exactly the key's `cluster_permissions` and `index_permissions`, with action groups. The request
+  runs as the user `token:my-pipeline-key`, which is how audit events name it.
+- **List and revoke:** `GET /_plugins/_security/api/apitokens` lists every key, with `iat`, `expires_at`,
+  `created_by` and, once revoked, `revoked_at`. `DELETE /_plugins/_security/api/apitokens/<id>` revokes a key at once.
+- **Limits:** a key lives `duration_seconds` (at most `security.api_tokens.max_duration_seconds`); there may be at
+  most `security.api_tokens.max_tokens` keys, revoked ones included. Only security admins manage keys, and a key cannot
+  call the security REST API, so it cannot make more keys.
+- **In a cluster**, keys cannot be created or revoked yet: a key would sign in only on the node that keeps it.
 
 ## Audit logs
 
@@ -465,8 +503,8 @@ cluster, a write is recorded only when its primary shard is on the node that rec
 
 ## Not supported yet
 
-Not available yet: Dashboards tenants, LDAP, OpenID Connect, SAML, JWT, client certificates for users and API keys.
-API keys and tenants are planned; see the [roadmap](../../project/roadmap/).
+Not available yet: Dashboards tenants, LDAP, OpenID Connect, SAML, JWT and client certificates for users. Tenants are
+planned; see the [roadmap](../../project/roadmap/).
 
 <Aside type="caution" title="Use TLS for traffic that leaves the host">
 Passwords travel in clear text over plain HTTP. Put a reverse proxy with TLS in front of Edgewit for anything that

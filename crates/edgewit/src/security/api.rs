@@ -12,11 +12,11 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_security::{
-    Kind, SecurityConfig, Subject, privileges::REST_ADMIN, rest, rest::Reply, validate,
+    Kind, SecurityConfig, Subject, apitoken, privileges::REST_ADMIN, rest, rest::Reply, validate,
 };
 use serde_json::{Value, json};
 
-use super::{Layer, audit, audit_api};
+use super::{Layer, audit, audit_api, tokens};
 use crate::{error, render};
 
 /// `GET|POST /_plugins/_security/health`: open to everyone, as OpenSearch's.
@@ -49,8 +49,18 @@ pub async fn handle(
 ) -> Response {
     let method = request.method().clone();
     let parts: Vec<&str> = rest.iter().map(String::as_str).collect();
+    if apitoken::is_token(&subject.user) && parts.as_slice() != ["authinfo"] {
+        let message = format!("No permission to access REST API: {}", apitoken::DENIED);
+        audit::rest_privilege(Some(&message));
+        return reply(&Reply::forbidden(&message));
+    }
     match (parts.as_slice(), &method) {
         (["authinfo"], &Method::GET | &Method::POST) => authinfo(subject, peer),
+        (["api", "apitokens"], _) => tokens::handle(layer, subject, None, request).await,
+        (["api", "apitokens", id], _) => {
+            let id = (*id).to_owned();
+            tokens::handle(layer, subject, Some(&id), request).await
+        }
         (["api", "account"], &Method::GET) => {
             reply(&rest::account::get(&layer.security.config(), subject))
         }
@@ -133,7 +143,7 @@ async fn resource(
 
 /// Whether `subject` may use the REST API: a role in `security.restapi_roles_enabled`, or the `endpoint`'s
 /// `restapi:admin/…` permission.
-fn has_api_access(layer: &Layer, subject: &Subject, endpoint: Option<&str>) -> bool {
+pub(super) fn has_api_access(layer: &Layer, subject: &Subject, endpoint: Option<&str>) -> bool {
     subject
         .roles()
         .iter()

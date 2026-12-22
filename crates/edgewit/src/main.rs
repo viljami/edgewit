@@ -289,6 +289,14 @@ fn security_layer(
     Ok(Arc::new(
         edgewit::security::Layer::new(security, Arc::clone(engine), store, &config.security)
             .with_plugins(plugins)
+            .with_tokens(
+                edgewit::security::tokens::Tokens::load(
+                    &config.data_dir.join(edgewit::security::store::DIR),
+                    config.security.api_tokens.settings(),
+                    !config.discovery.is_cluster(),
+                )
+                .map_err(|err| format!("security.api_tokens: {err}"))?,
+            )
             .with_auditor(auditor(audit).map_err(|err| format!("security.audit: {err}"))?),
     ))
 }

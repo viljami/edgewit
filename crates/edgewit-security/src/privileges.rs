@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{
     mask,
-    model::{ActionGroup, SecurityConfig},
+    model::{ActionGroup, Role, SecurityConfig},
     pattern::{Pattern, Patterns},
     restriction::{self, Restriction},
     user::User,
@@ -54,10 +54,37 @@ impl Privileges {
         user: &User,
         masking: &mask::Config,
     ) -> Self {
+        let found: Vec<&Role> = roles
+            .iter()
+            .filter_map(|name| config.roles.get(name))
+            .collect();
+        Self::of(config, &found, roles, user, masking)
+    }
+
+    /// The privileges of `role`, which no configuration names, such as an API key's, with the action groups of
+    /// `config`. Its subject has no named roles.
+    #[must_use]
+    pub fn of_role(config: &SecurityConfig, role: &Role, user: &User) -> Self {
+        Self::of(
+            config,
+            &[role],
+            BTreeSet::new(),
+            user,
+            &mask::Config::default(),
+        )
+    }
+
+    fn of(
+        config: &SecurityConfig,
+        found: &[&Role],
+        roles: BTreeSet<String>,
+        user: &User,
+        masking: &mask::Config,
+    ) -> Self {
         let mut cluster = Vec::new();
         let mut rest_admin = Vec::new();
         let mut indices = Vec::new();
-        for role in roles.iter().filter_map(|name| config.roles.get(name)) {
+        for role in found {
             for permission in &role.cluster_permissions {
                 if permission.starts_with(REST_ADMIN) {
                     rest_admin.push(permission.clone());

@@ -63,6 +63,9 @@ const KEYS: &[&str] = &[
     "security.audit.webhook.ssl.pemtrustedcas_filepath",
     "security.compliance.salt",
     "security.masked_fields.algorithm",
+    "security.api_tokens.enabled",
+    "security.api_tokens.max_tokens",
+    "security.api_tokens.max_duration_seconds",
     "plugins.sidecars",
     "plugins.timeout_secs",
 ];

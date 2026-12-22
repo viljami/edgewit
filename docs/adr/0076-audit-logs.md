@@ -23,7 +23,7 @@ The rest of the security plugin, in milestones, each usable alone:
    `external_opensearch` sinks (below, in vNEXT); `COMPLIANCE_EXTERNAL_CONFIG` and `resolve_bulk_requests` are left
    for later.
 3. **Field masking**: `masked_fields`, hashed or replaced by regular expression (vNEXT, ADR 0040).
-4. **API keys**: `_plugins/_security/api/apitokens` and `Authorization: ApiKey` (OpenSearch 3.7).
+4. **API keys**: `_plugins/_security/api/apitokens` and `Authorization: ApiKey` (OpenSearch 3.7; vNEXT, ADR 0089).
 5. **Document- and field-level security in a cluster**: the coordinating node sends the user's restriction with each
    shard request over the mutual-TLS transport, as OpenSearch carries it in the thread context.
 6. **Tenants**: `tenants.yml`, `api/tenants`, the `securitytenant` header and Dashboards' private and global tenants.

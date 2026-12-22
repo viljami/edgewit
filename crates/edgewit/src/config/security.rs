@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use edgewit_security::{
-    mask,
+    apitoken, mask,
     password::{Policy, Strength},
 };
 use serde::Deserialize;
@@ -32,6 +32,43 @@ pub struct Security {
     pub compliance: Compliance,
     /// `security.masked_fields.*`: how roles' `masked_fields` hash (ADR 0040).
     pub masked_fields: MaskedFields,
+    /// `security.api_tokens.*`: API keys (ADR 0089), the plugin's `config.dynamic.api_tokens`.
+    pub api_tokens: ApiTokens,
+}
+
+/// `security.api_tokens.*`, as the plugin's `config.yml` has them under `config.dynamic.api_tokens`.
+#[derive(Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ApiTokens {
+    /// Off by default, as in OpenSearch.
+    pub enabled: bool,
+    /// The most tokens, revoked ones included.
+    pub max_tokens: usize,
+    /// The longest a token may live; 0 allows tokens that never expire.
+    pub max_duration_seconds: u64,
+}
+
+impl Default for ApiTokens {
+    fn default() -> Self {
+        let settings = apitoken::Settings::default();
+        Self {
+            enabled: settings.enabled,
+            max_tokens: settings.max_tokens,
+            max_duration_seconds: settings.max_duration_seconds,
+        }
+    }
+}
+
+impl ApiTokens {
+    /// The settings as the security crate takes them.
+    #[must_use]
+    pub fn settings(&self) -> apitoken::Settings {
+        apitoken::Settings {
+            enabled: self.enabled,
+            max_tokens: self.max_tokens,
+            max_duration_seconds: self.max_duration_seconds,
+        }
+    }
 }
 
 /// `security.compliance.*`.
@@ -67,6 +104,7 @@ impl Default for Security {
             audit: Audit::default(),
             compliance: Compliance::default(),
             masked_fields: MaskedFields::default(),
+            api_tokens: ApiTokens::default(),
         }
     }
 }

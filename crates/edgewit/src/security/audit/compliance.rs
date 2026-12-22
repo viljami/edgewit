@@ -84,6 +84,17 @@ pub fn internal_config_written(before: &Value, after: &Value) {
     let _ = SCOPE.try_with(|scope| scope.internal_config_written(before, after));
 }
 
+/// Records `API_TOKEN_WRITE` with `diff` (`{"action":"created","token_name":…}` or `{"action":"revoked",…}`), in
+/// the request that runs now, as the plugin records it: always, when audit logging is on.
+pub fn api_token_written(diff: &str) {
+    let _ = SCOPE.try_with(|scope| {
+        let mut event = scope.compliance_event(Category::ApiTokenWrite);
+        event.0.set("audit_compliance_diff_content", diff);
+        event.0.set("audit_compliance_diff_is_noop", false);
+        scope.auditor.record(event);
+    });
+}
+
 /// What a settings change names: the action, its request type, and the indices named and resolved.
 pub struct SettingsChange<'a> {
     pub category: Category,
