@@ -149,7 +149,7 @@ order of the later items.
 
 - **Clustering at OpenSearch's level.** Clustering is being built out to match OpenSearch, in milestones that each
   ship on their own. Done so far: recovery after a reboot, disk-aware allocation, drain, explain and steer, cluster
-  state at scale, snapshots v2, snapshot policies, cross-cluster search, cross-cluster replication with auto-follow and stats, and reads without refusals in a cluster (`_validate`, `_explain`, `collapse`, `top_hits`, `filters`, scroll, point in time and `slice`) and admin without refusals (custom `routing`, background tasks across the cluster, and security changes and API keys through the REST API on any node) (3.45.0), and segment replication (`index.replication.type: SEGMENT`) (vNEXT). Still to come, in this order:
+  state at scale, snapshots v2, snapshot policies, cross-cluster search, cross-cluster replication with auto-follow and stats, and reads without refusals in a cluster (`_validate`, `_explain`, `collapse`, `top_hits`, `filters`, scroll, point in time and `slice`) and admin without refusals (custom `routing`, background tasks across the cluster, and security changes and API keys through the REST API on any node) (3.45.0), and segment replication (`index.replication.type: SEGMENT`) (3.46.0). Still to come, in this order:
   - **Cross-cluster search, the rest:** `_count` and `_msearch` across clusters (remote clusters, `_remote/info` and
     `alias:index` in `_search` are done, 3.45.0).
   - **Remote-backed storage:** segments and the write-ahead log kept in object storage, so a lost node's shards come
@@ -162,7 +162,7 @@ order of the later items.
   allocation milestones.
 - **Beside clustering, in this order:**
   1. **Answers that differ from OpenSearch's:** `query_string` over every field no longer fails on a word a number
-     cannot hold, and patterns score their best field (vNEXT); then OpenSearch's limits on the number of clauses and
+     cannot hold, and patterns score their best field (3.46.0); then OpenSearch's limits on the number of clauses and
      terms in one query.
   2. **`nested` documents:** each object of a `nested` field matched on its own, first in queries, then in
      aggregations and `inner_hits`. Today a `nested` field is stored as an object, so a query can match values of
