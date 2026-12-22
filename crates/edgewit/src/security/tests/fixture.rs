@@ -4,16 +4,16 @@ use std::{fs, sync::Arc};
 
 use axum_test::TestServer;
 use edgewit_core::{catalog::Catalog, engine::Engine};
-use edgewit_security::Security;
+use edgewit_security::{Security, apitoken};
 use tempfile::TempDir;
 
 use super::{HASH, MAPPING, ROLES, Settings, USERS};
-use crate::security::{Layer, audit::Auditor, protect, store};
+use crate::security::{Layer, audit::Auditor, protect, store, tokens::Tokens};
 
 /// A server with the full API behind the layer, and the directories it lives in.
 pub struct Fixture {
     pub server: TestServer,
-    pub _dirs: (TempDir, TempDir),
+    pub dirs: (TempDir, TempDir),
 }
 
 /// A security configuration file of `kind` with `body`, `HASH` standing for the test users' hash.
@@ -33,6 +33,15 @@ pub fn fixture() -> Fixture {
 pub fn fixture_with(
     extra: &[(&str, String)],
     audit: impl FnOnce(edgewit_security::audit::AuditConfig) -> Option<Auditor>,
+) -> Fixture {
+    fixture_with_tokens(extra, audit, apitoken::Settings::default())
+}
+
+/// [`fixture_with`], with API keys under `tokens` (ADR 0089).
+pub fn fixture_with_tokens(
+    extra: &[(&str, String)],
+    audit: impl FnOnce(edgewit_security::audit::AuditConfig) -> Option<Auditor>,
+    tokens: apitoken::Settings,
 ) -> Fixture {
     let config_dir = tempfile::tempdir().expect("config dir");
     fs::write(
@@ -61,13 +70,14 @@ pub fn fixture_with(
     let engine = Arc::new(Engine::new(catalog, data_dir.path(), 15 << 20));
     engine.recover().expect("recover");
     let security = Arc::new(Security::new(config, settings.policy()));
-    let mut layer = Layer::new(security, Arc::clone(&engine), store, &settings);
+    let tokens = Tokens::load(&data_dir.path().join(store::DIR), tokens, true).expect("tokens");
+    let mut layer = Layer::new(security, Arc::clone(&engine), store, &settings).with_tokens(tokens);
     if let Some(auditor) = audit(audit_config) {
         layer = layer.with_auditor(auditor);
     }
     let server = TestServer::new(protect(crate::app(engine), Arc::new(layer)));
     Fixture {
         server,
-        _dirs: (config_dir, data_dir),
+        dirs: (config_dir, data_dir),
     }
 }

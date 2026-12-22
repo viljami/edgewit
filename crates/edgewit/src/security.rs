@@ -17,6 +17,7 @@ pub mod restrictions;
 pub mod store;
 #[cfg(test)]
 mod tests;
+pub mod tokens;
 pub mod warnings;
 
 use std::{
@@ -38,6 +39,7 @@ use edgewit_core::engine::Engine;
 use edgewit_security::{
     Security, Subject,
     action::{Access, Required, classify},
+    apitoken,
     lockout::Lockout,
     user::User,
 };
@@ -93,6 +95,8 @@ pub struct Layer {
     plugins: Vec<String>,
     /// Audit logging (ADR 0076).
     pub auditor: Arc<audit::Auditor>,
+    /// API keys (ADR 0089).
+    pub tokens: tokens::Tokens,
 }
 
 impl Layer {
@@ -113,7 +117,15 @@ impl Layer {
             writes: tokio::sync::Mutex::new(()),
             plugins: Vec::new(),
             auditor: Arc::new(audit::Auditor::off()),
+            tokens: tokens::Tokens::off(),
         }
+    }
+
+    /// This layer, signing in API keys from `tokens` (ADR 0089).
+    #[must_use]
+    pub fn with_tokens(mut self, tokens: tokens::Tokens) -> Self {
+        self.tokens = tokens;
+        self
     }
 
     /// This layer, recording audit events with `auditor` (ADR 0076).
@@ -132,13 +144,18 @@ impl Layer {
         self
     }
 
-    /// The user the request's `Authorization` header names, if its password is right.
+    /// The user the request's `Authorization` header names, if its password is right, or the API key it holds, if
+    /// that is live.
     pub async fn authenticate(
         &self,
         headers: &HeaderMap,
         host: Option<std::net::IpAddr>,
     ) -> Option<Arc<Subject>> {
-        let (name, password) = basic(headers.get(header::AUTHORIZATION)?)?;
+        let value = headers.get(header::AUTHORIZATION)?;
+        if let Some(token) = value.to_str().ok().and_then(apitoken::from_header) {
+            return self.tokens.sign_in(self, token).map(Arc::new);
+        }
+        let (name, password) = basic(value)?;
         if let Some(subject) = self.security.cached(&name, &password, host) {
             return Some(subject);
         }
@@ -254,6 +271,16 @@ async fn failed_login(
         let address = peer.map_or_else(|| "unknown".to_owned(), |peer| peer.ip().to_string());
         if let Some(name) = name {
             tracing::warn!("failed login for user {name:?} from {address}");
+        } else if request
+            .headers()
+            .get(header::AUTHORIZATION)
+            .and_then(|value| value.to_str().ok())
+            .and_then(apitoken::from_header)
+            .is_some()
+        {
+            tracing::warn!(
+                "failed login with an unknown, expired or revoked API key from {address}"
+            );
         } else {
             tracing::warn!("failed login with a malformed Authorization header from {address}");
         }

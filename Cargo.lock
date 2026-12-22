@@ -958,6 +958,7 @@ dependencies = [
 name = "edgewit-security"
 version = "3.44.0"
 dependencies = [
+ "base64 0.22.1",
  "bcrypt",
  "md-5",
  "regex",

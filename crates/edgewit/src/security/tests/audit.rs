@@ -2,20 +2,31 @@
 //! audit REST API.
 
 use axum::http::StatusCode;
-use edgewit_security::audit::{AuditConfig, Node};
+use edgewit_security::{
+    apitoken,
+    audit::{AuditConfig, Node},
+};
 use rstest::rstest;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
 use super::{
     PASSWORD, as_login, as_user,
-    fixture::{Fixture, fixture_with},
+    fixture::{Fixture, fixture_with_tokens},
     indices,
 };
 use crate::security::audit::{Auditor, sink::Record};
 
 /// A server recording audit events into a queue, with `audit_yml` as `audit.yml` when given.
 pub(super) fn audited(audit_yml: Option<&str>) -> (Fixture, mpsc::Receiver<Record>) {
+    audited_with_tokens(audit_yml, apitoken::Settings::default())
+}
+
+/// [`audited`], with API keys under `tokens`.
+pub(super) fn audited_with_tokens(
+    audit_yml: Option<&str>,
+    tokens: apitoken::Settings,
+) -> (Fixture, mpsc::Receiver<Record>) {
     let (send, receive) = mpsc::channel(1000);
     let extra: Vec<(&str, String)> = audit_yml
         .map(|config| {
@@ -26,16 +37,20 @@ pub(super) fn audited(audit_yml: Option<&str>) -> (Fixture, mpsc::Receiver<Recor
         })
         .into_iter()
         .collect();
-    let fixture = fixture_with(&extra, |config: AuditConfig| {
-        let node = Node {
-            id: "node-id".into(),
-            name: "node-1".into(),
-            host_address: "127.0.0.1".into(),
-            host_name: "127.0.0.1".into(),
-            cluster_name: "edgewit".into(),
-        };
-        Some(Auditor::new(config, node, Some(send)))
-    });
+    let fixture = fixture_with_tokens(
+        &extra,
+        |config: AuditConfig| {
+            let node = Node {
+                id: "node-id".into(),
+                name: "node-1".into(),
+                host_address: "127.0.0.1".into(),
+                host_name: "127.0.0.1".into(),
+                cluster_name: "edgewit".into(),
+            };
+            Some(Auditor::new(config, node, Some(send)))
+        },
+        tokens,
+    );
     (fixture, receive)
 }
 

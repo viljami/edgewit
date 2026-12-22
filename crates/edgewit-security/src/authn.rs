@@ -15,8 +15,8 @@ use std::{
 use ring::digest::{SHA256, digest};
 
 use crate::{
-    mask, model::SecurityConfig, password, password::Policy, privileges::Privileges, statics,
-    user::User,
+    apitoken::ApiToken, mask, model::SecurityConfig, password, password::Policy,
+    privileges::Privileges, statics, user::User,
 };
 
 /// How long a checked credential is remembered.
@@ -154,6 +154,15 @@ impl Security {
     pub fn subject(&self, config: &SecurityConfig, user: User, host: Option<IpAddr>) -> Subject {
         let roles = user.mapped_roles(config, host);
         let privileges = Privileges::compile(config, roles, &user, &self.masking);
+        Subject { user, privileges }
+    }
+
+    /// The subject of a request signed in with the API key `token`: its user `token:<name>` and its own permissions,
+    /// with the action groups in force.
+    #[must_use]
+    pub fn token_subject(&self, token: &ApiToken) -> Subject {
+        let user = token.user();
+        let privileges = Privileges::of_role(&self.config(), &token.role(), &user);
         Subject { user, privileges }
     }
 
