@@ -78,7 +78,7 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 | Masked doc values | Field masking (vNEXT, ADR 0040) masks `_source`; aggregations, sorts, `collapse`, suggesters and scripts that would read a masked field's indexed values get a 403 |
 | Document- and field-level security in `_reindex`, `_delete_by_query`, `_update_by_query` and point in time | Refused with a 403 for a restricted user; searches, gets, `_mget`, `_msearch`, counts and `_field_caps` apply them, in a cluster too (vNEXT, ADR 0040) |
 | `plugins.security.dfm_empty_overrides_all`, `plugins.security.dls.write_blocked` | OpenSearch's defaults (`false`) only |
-| Saved objects per Dashboards tenant | `tenants.yml`, `api/tenants` and `tenant_permissions` are in (vNEXT, ADR 0091), shown in `authinfo`; requests to `.kibana` are not yet sent to the tenant's index, and `api/tenancy/config` and `dashboardsinfo` are missing |
+| Changing Dashboards multitenancy through the REST API | Tenants and saved objects per tenant are in (vNEXT, ADR 0091); `PUT api/tenancy/config` is refused, as the settings come from `security.dashboards.*`; `preferred_tenants` and `sign_in_options` are always empty |
 | LDAP, Active Directory, OIDC, SAML, JWT, proxy and client-certificate authentication | Basic with internal users only |
 | On-behalf-of tokens | API keys are in (vNEXT, ADR 0089), but cannot be created or revoked in a cluster yet |
 | `COMPLIANCE_EXTERNAL_CONFIG`, `resolve_bulk_requests`, and the data stream and `kafka` audit sinks | The audit log is in 3.41.0, watched document reads and writes (`COMPLIANCE_DOC_*`) in 3.44.0, security configuration and settings changes after it, and the `webhook` and `external_opensearch` sinks in vNEXT (ADR 0076) |

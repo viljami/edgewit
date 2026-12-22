@@ -264,7 +264,7 @@ fn ignored(value: &Value) -> Vec<&str> {
 }
 
 /// Creates `name` from `body`: through the manager in a cluster, here otherwise.
-fn create(engine: &Engine, name: &str, body: &Value) -> Result<(), IndexError> {
+pub(crate) fn create(engine: &Engine, name: &str, body: &Value) -> Result<(), IndexError> {
     let bytes = body.to_string().into_bytes();
     match engine.peers() {
         Some(peers) => peers

@@ -12,10 +12,12 @@ pub mod api;
 pub mod audit;
 pub mod audit_api;
 pub mod bodies;
+pub mod dashboards_api;
 pub mod identity;
 pub mod indices;
 pub mod restrictions;
 pub mod store;
+pub mod tenancy;
 #[cfg(test)]
 mod tests;
 pub mod tokens;
@@ -98,6 +100,8 @@ pub struct Layer {
     pub auditor: Arc<audit::Auditor>,
     /// API keys (ADR 0089).
     pub tokens: tokens::Tokens,
+    /// Dashboards multitenancy (ADR 0091).
+    pub dashboards: edgewit_security::tenancy::Dashboards,
 }
 
 impl Layer {
@@ -119,6 +123,7 @@ impl Layer {
             plugins: Vec::new(),
             auditor: Arc::new(audit::Auditor::off()),
             tokens: tokens::Tokens::off(),
+            dashboards: settings.dashboards.settings(),
         }
     }
 
@@ -210,7 +215,11 @@ pub fn forbidden<'a>(actions: impl IntoIterator<Item = &'a str>, user: &User) ->
 
 /// `router` behind the security layer: every route and the fallback.
 pub fn protect(router: Router, layer: Arc<Layer>) -> Router {
-    router.layer(middleware::from_fn_with_state(layer, require))
+    // Outside the routes, so a request the layer sends to a Dashboards tenant's index (ADR 0091) is routed by its new
+    // path.
+    Router::new()
+        .fallback_service(router)
+        .layer(middleware::from_fn_with_state(layer, require))
 }
 
 async fn require(State(layer): State<Arc<Layer>>, request: Request, next: Next) -> Response {
@@ -323,6 +332,16 @@ async fn authorize(
         Access::SecurityApi(rest) => api::handle(layer, &subject, peer, &rest, request).await,
         Access::Check(required) => {
             let (action, expressions) = main_action(&required);
+            let request = match tenancy::route(layer, &subject, (&required, action), request).await
+            {
+                tenancy::Routed::Checked(request) => request,
+                tenancy::Routed::Refused(response) => return response,
+                tenancy::Routed::Allowed(request) => {
+                    audit::granted(action, &expressions);
+                    let response = next.run(request).await;
+                    return audit::compliance::documents_read(action, response).await;
+                }
+            };
             if let Err(err) = layer
                 .check(&subject, &required)
                 .and_then(|()| restrictions::refuse(layer.engine.catalog(), &subject, &required))

@@ -189,7 +189,7 @@ sign-ins are logged with the user name and client address, never the password.
 |---|---|---|---|
 | `security.enabled` | `EDGEWIT_SECURITY__ENABLED`, or OpenSearch's `plugins.security.disabled` (the opposite) and `DISABLE_SECURITY_PLUGIN=true` (off) | `true` | Turns users and roles on |
 | `security.source` | `EDGEWIT_SECURITY__SOURCE` | `api` | `api`: kept in the data directory and changed through the REST API. `files`: read from `config_dir` at every start |
-| `security.config_dir` | `EDGEWIT_SECURITY__CONFIG_DIR` | none | The directory of the four YAML files |
+| `security.config_dir` | `EDGEWIT_SECURITY__CONFIG_DIR` | none | The directory of the YAML files |
 | `security.password_strength` | `EDGEWIT_SECURITY__PASSWORD_STRENGTH` | `strong` | The minimum strength of a new password |
 | `security.password_min_length` | `EDGEWIT_SECURITY__PASSWORD_MIN_LENGTH` | none | The minimum length of a new password |
 | `security.restapi_roles_enabled` | `EDGEWIT_SECURITY__RESTAPI_ROLES_ENABLED` | `all_access,security_rest_api_access` | The roles that may manage users and roles |
@@ -199,6 +199,10 @@ sign-ins are logged with the user name and client address, never the password.
 | `security.api_tokens.enabled` | `EDGEWIT_SECURITY__API_TOKENS__ENABLED` | `false` | Turns [API keys](#api-keys) on |
 | `security.api_tokens.max_tokens` | `EDGEWIT_SECURITY__API_TOKENS__MAX_TOKENS` | `100` | The most API keys, revoked ones included |
 | `security.api_tokens.max_duration_seconds` | `EDGEWIT_SECURITY__API_TOKENS__MAX_DURATION_SECONDS` | `7776000` (90 days) | The longest an API key may live; `0` allows keys that never expire |
+| `security.dashboards.multitenancy_enabled` | `EDGEWIT_SECURITY__DASHBOARDS__MULTITENANCY_ENABLED` | `true` | Keeps each [Dashboards tenant](#dashboards-tenants)'s saved objects in its own index |
+| `security.dashboards.private_tenant_enabled` | `EDGEWIT_SECURITY__DASHBOARDS__PRIVATE_TENANT_ENABLED` | `true` | Gives every user a private tenant |
+| `security.dashboards.default_tenant` | `EDGEWIT_SECURITY__DASHBOARDS__DEFAULT_TENANT` | `""` (global) | The tenant Dashboards opens first |
+| `security.dashboards.index`, `security.dashboards.server_username` | `EDGEWIT_SECURITY__DASHBOARDS__INDEX`, `EDGEWIT_SECURITY__DASHBOARDS__SERVER_USERNAME` | `.kibana`, `kibanaserver` | Dashboards' index, and its server user, whose requests are never sent to a tenant |
 | `security.masked_fields.algorithm` | `EDGEWIT_SECURITY__MASKED_FIELDS__ALGORITHM` or OpenSearch's `plugins.security.masked_fields.algorithm.default` | `BLAKE2b` | The hash of a `masked_fields` entry that names none, such as `SHA-256` |
 | | `EDGEWIT_INITIAL_ADMIN_PASSWORD` or OpenSearch's `OPENSEARCH_INITIAL_ADMIN_PASSWORD` | none | The `admin` user's password on the first start. Never in the config file |
 
@@ -345,7 +349,16 @@ hr_editor:
 - **Patterns** may use `${user.name}` and the other user variables, as index patterns do. `global_tenant` is built in
   and cannot be changed. As in OpenSearch, `kibana_user` reads and writes the global tenant unless another grant gives
   it read access there.
-- **Not yet:** saved objects are not separated per tenant yet: every tenant reads and writes `.kibana`. That comes next.
+- **Saved objects per tenant:** with a tenant chosen (the `securitytenant` header Dashboards sends), requests to
+  `.kibana` run on that tenant's own index, as in OpenSearch: `.kibana_<number>_<name>`, created on the first save.
+  Reading a tenant needs `kibana_all_read` or `kibana_all_write` there, saving needs `kibana_all_write`, and the
+  private tenant (`__user__`) is always its owner's. Using `.kibana` directly is the global tenant, so it needs a
+  tenant permission on `global_tenant`; another tenant's index is refused, even to an admin who has not chosen that
+  tenant.
+- **Settings:** `security.dashboards.multitenancy_enabled` (default `true`), `private_tenant_enabled` (`true`),
+  `default_tenant` (`""`, the global tenant), `index` (`.kibana`) and `server_username` (`kibanaserver`, whose
+  requests are never redirected). Dashboards reads them from `GET /_plugins/_security/dashboardsinfo`. Turn
+  multitenancy off to keep every saved object in `.kibana`.
 
 ## Audit logs
 
@@ -536,8 +549,8 @@ cluster, a write is recorded only when its primary shard is on the node that rec
 
 ## Not supported yet
 
-Not available yet: saved objects kept per Dashboards tenant, LDAP, OpenID Connect, SAML, JWT and client certificates
-for users. Tenant saved objects are planned; see the [roadmap](../../project/roadmap/).
+Not available yet: LDAP, OpenID Connect, SAML, JWT and client certificates for users, and changing the multitenancy
+settings through `PUT /_plugins/_security/api/tenancy/config`.
 
 <Aside type="caution" title="Use TLS for traffic that leaves the host">
 Passwords travel in clear text over plain HTTP. Put a reverse proxy with TLS in front of Edgewit for anything that

@@ -195,6 +195,5 @@ OpenSearch's security plugin is implemented for internal users, roles, role mapp
 [Users and roles](../../guides/users-and-roles/)), document- and field-level security and field masking included, in a cluster too (aggregations and sorts on a masked field are refused, where OpenSearch answers them with masked values), and
 its audit log with the audit API and the compliance events of watched documents (see
 [Audit logs](../../guides/users-and-roles/#audit-logs)). The compliance events of the security configuration and of settings changes are recorded too, and events go to this cluster, another cluster or a webhook, as with the plugin's `internal_opensearch`, `external_opensearch` and `webhook` types. API keys (`_plugins/_security/api/apitokens` and `Authorization: ApiKey`, see [API keys](../../guides/users-and-roles/#api-keys)) are in too, on a single node. Dashboards tenants (`tenants.yml`, `api/tenants` and `tenant_permissions`, shown in `authinfo`, see
-[Dashboards tenants](../../guides/users-and-roles/#dashboards-tenants)) are in too, but saved objects are not yet kept
-per tenant. That and `COMPLIANCE_EXTERNAL_CONFIG` are not yet; they come
-in that order.
+[Dashboards tenants](../../guides/users-and-roles/#dashboards-tenants)) are in too, with each tenant's saved objects in its own `.kibana_<hash>_<name>` index, as the plugin keeps them.
+`COMPLIANCE_EXTERNAL_CONFIG` is not yet.
