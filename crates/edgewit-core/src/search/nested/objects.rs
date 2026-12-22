@@ -12,7 +12,7 @@ use crate::{
     error::IndexError,
     fields,
     mapping::Mappings,
-    search::compile::Context,
+    search::{compile::Context, request::SearchRequest},
     stop,
     store::memory::Memory,
 };
@@ -30,6 +30,18 @@ pub struct Reading<'a> {
     pub query: &'a Nested,
     /// Whether their scores matter.
     pub scored: bool,
+    /// How the objects are shown, if they are.
+    pub shown: Option<&'a SearchRequest>,
+}
+
+impl<'a> Reading<'a> {
+    /// The fields the inner query and the order of the shown objects read, or `None` for every field.
+    fn fields(&self) -> Option<Vec<&'a str>> {
+        let mut fields = candidates::reads(&self.query.query)?;
+        let sort = self.shown.iter().flat_map(|shown| &shown.sort);
+        fields.extend(sort.map(|spec| spec.field.as_str()));
+        Some(fields)
+    }
 }
 
 /// Some objects of the documents of a shard, or of the objects of another `nested` field.
@@ -40,9 +52,11 @@ pub struct Objects {
 
 struct Object {
     parent: DocAddress,
+    /// Its place among the objects of each `nested` field from the root down to it.
+    offsets: Vec<usize>,
     /// The `_id` of its document.
     id: Arc<str>,
-    /// Its JSON, when it has objects of its own.
+    /// Its JSON, when anything reads that.
     value: Value,
 }
 
@@ -54,10 +68,22 @@ impl Objects {
     pub fn parent(&self, object: DocId) -> DocAddress {
         self.objects[object as usize].parent
     }
+
+    pub fn offsets(&self, object: DocId) -> &[usize] {
+        &self.objects[object as usize].offsets
+    }
+
+    pub fn id(&self, object: DocId) -> &str {
+        &self.objects[object as usize].id
+    }
+
+    pub fn value(&self, object: DocId) -> &Value {
+        &self.objects[object as usize].value
+    }
 }
 
 /// Calls `visit` with the objects `read` asks for, in batches, each with the context the inner query runs in: those of
-/// every document that may match. All objects of a document are in one batch. With none it is called
+/// `parents`, or of every document that may match. All objects of a document are in one batch. With none it is called
 /// once without objects, for the errors of the inner query.
 ///
 /// Text scores with the statistics of all objects when the shard has few documents; otherwise with those of the
@@ -68,7 +94,8 @@ impl Objects {
 /// Those of `visit`, and the memory limit's.
 pub fn each(
     ctx: &Context<'_>,
-    read: Reading<'_>,
+    read: &Reading<'_>,
+    parents: Option<&[DocAddress]>,
     visit: &mut dyn FnMut(&Context<'_>, &Objects) -> Result<(), IndexError>,
 ) -> Result<(), IndexError> {
     let weighed = read.scored && candidates::is_weighed(ctx.mappings, &read.query.query);
@@ -79,14 +106,20 @@ pub fn each(
             return batch.visit(&[], visit);
         }
     }
-    let found = if ctx.nesting.scope.is_some() {
-        everything(ctx)?
-    } else {
-        let mut all = ctx.nesting.within.to_vec();
-        all.push(candidates::relaxed(ctx, &read.query.query)?);
-        candidates::find(ctx, all)?
+    let found;
+    let mut parents = match (parents, ctx.nesting.scope) {
+        (Some(parents), _) => parents,
+        (None, Some(_)) => {
+            found = everything(ctx)?;
+            &found
+        }
+        (None, None) => {
+            let mut all = ctx.nesting.within.to_vec();
+            all.push(candidates::relaxed(ctx, &read.query.query)?);
+            found = candidates::find(ctx, all)?;
+            &found
+        }
     };
-    let mut parents = found.as_slice();
     let peers = match ctx.peers {
         [] if weighed => std::slice::from_ref(ctx.searcher),
         peers => peers,
@@ -123,7 +156,7 @@ struct Batch<'a> {
 }
 
 impl<'a> Batch<'a> {
-    fn new(ctx: &'a Context<'a>, reading: Reading<'a>) -> Result<Self, IndexError> {
+    fn new(ctx: &'a Context<'a>, reading: &Reading<'a>) -> Result<Self, IndexError> {
         let path = &reading.query.path;
         let mut at = ctx.nesting.scope.map_or("", Objects::path);
         let mut steps = Vec::new();
@@ -133,10 +166,10 @@ impl<'a> Batch<'a> {
         }
         Ok(Self {
             ctx,
-            reading,
+            reading: *reading,
             steps,
             deeper: nested_in(ctx.mappings, path),
-            fields: candidates::reads(&reading.query.query),
+            fields: reading.fields(),
             objects: Vec::new(),
             index: Memory::new(ctx.searcher.schema(), ctx.schema)?,
             charge: Charge::new(),
@@ -161,10 +194,16 @@ impl<'a> Batch<'a> {
             }
             if let Some(outer) = self.ctx.nesting.scope {
                 let object = &outer.objects[parent.doc_id as usize];
-                self.read(*parent, &object.id, &object.value, 0)?;
+                self.read(
+                    *parent,
+                    &object.id,
+                    &object.value,
+                    0,
+                    &mut object.offsets.clone(),
+                )?;
             } else {
                 let (id, source) = self.document(*parent)?;
-                self.read(*parent, &id, &source, 0)?;
+                self.read(*parent, &id, &source, 0, &mut Vec::new())?;
             }
         }
         Ok(&[])
@@ -195,23 +234,32 @@ impl<'a> Batch<'a> {
         id: &Arc<str>,
         value: &Value,
         depth: usize,
+        offsets: &mut Vec<usize>,
     ) -> Result<(), IndexError> {
         let Some(step) = self.steps.get(depth) else {
             return Ok(());
         };
         let mut found = Vec::new();
         objects_at(value, step, &mut found);
-        for object in found {
+        for (offset, object) in found.into_iter().enumerate() {
+            offsets.push(offset);
             if depth + 1 == self.steps.len() {
-                self.add(parent, id, object)?;
+                self.add(parent, id, object, offsets.clone())?;
             } else {
-                self.read(parent, id, object, depth + 1)?;
+                self.read(parent, id, object, depth + 1, offsets)?;
             }
+            offsets.pop();
         }
         Ok(())
     }
 
-    fn add(&mut self, parent: DocAddress, id: &Arc<str>, object: &Value) -> Result<(), IndexError> {
+    fn add(
+        &mut self,
+        parent: DocAddress,
+        id: &Arc<str>,
+        object: &Value,
+        offsets: Vec<usize>,
+    ) -> Result<(), IndexError> {
         let path = &self.reading.query.path;
         let mut values = fields::of_object(self.ctx.mappings, path, object, &self.deeper);
         let mut named = Some(&**id);
@@ -224,14 +272,12 @@ impl<'a> Batch<'a> {
         }
         self.index.add(named, &values)?;
         breaker::grew(2 * breaker::size_of(object) + size_of::<Object>());
+        let read = self.reading.shown.is_some() || !self.deeper.is_empty();
         self.objects.push(Object {
             parent,
+            offsets,
             id: Arc::clone(id),
-            value: if self.deeper.is_empty() {
-                Value::Null
-            } else {
-                object.clone()
-            },
+            value: if read { object.clone() } else { Value::Null },
         });
         Ok(())
     }
