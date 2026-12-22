@@ -1,4 +1,4 @@
-//! `search.max_buckets` set through `PUT /_cluster/settings` limits the empty buckets a histogram fills in. The
+//! `search.max_buckets` set through `PUT /_cluster/settings` limits the buckets of a response. The
 //! limit is the node's, so this file runs alone in its own process.
 
 mod common;
@@ -49,6 +49,29 @@ async fn the_cluster_setting_limits_the_buckets_a_histogram_fills_in() {
          by changing the [search.max_buckets] cluster level setting.",
         "{error}"
     );
+
+    for number in 0..11 {
+        server
+            .put(&format!("/metrics/_doc/{number}?refresh=true"))
+            .json(&json!({"v": number}))
+            .await;
+    }
+    let terms = json!({"size": 0, "aggs": {"t": {"terms": {"field": "v", "size": 11}}}});
+    let refused = server.post("/metrics/_search").json(&terms).await;
+    refused.assert_status(StatusCode::SERVICE_UNAVAILABLE);
+    let ten = json!({"size": 0, "aggs": {"t": {"terms": {"field": "v", "size": 10}}}});
+    let shown = server.post("/metrics/_search").json(&ten).await;
+    shown.assert_status_ok();
+    let composite = |size: u32| {
+        json!({"size": 0, "aggs": {"c": {"composite": {
+            "size": size, "sources": [{"v": {"terms": {"field": "v"}}}]
+        }}}})
+    };
+    // A composite counts the buckets of its page, not the ones it chose them from.
+    let page = server.post("/metrics/_search").json(&composite(10)).await;
+    page.assert_status_ok();
+    let refused = server.post("/metrics/_search").json(&composite(11)).await;
+    refused.assert_status(StatusCode::SERVICE_UNAVAILABLE);
 
     server
         .put("/_cluster/settings")
