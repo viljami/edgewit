@@ -3,6 +3,7 @@
 
 use std::{path::Path, sync::Arc};
 
+use edgewit::cluster::import::prepare;
 use edgewit_core::{
     bulk::{self, Action, Operation, Payload},
     catalog::Catalog,
@@ -10,12 +11,13 @@ use edgewit_core::{
     if_match::IfMatch,
 };
 use http::Method;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::Cluster;
 
-/// A single node's `data_dir` with `old` (two shards, `n` mapped) holding documents 0 to 24.
-fn single_node(data_dir: &Path) {
+/// A single node's `data_dir` with `old` (two shards, `n` mapped) holding documents 0 to 24, and the
+/// hidden `hid` holding document 0.
+fn single_node(data_dir: &Path) -> Engine {
     let engine = Engine::new(
         Arc::new(Catalog::open(data_dir).unwrap()),
         data_dir,
@@ -34,10 +36,16 @@ fn single_node(data_dir: &Path) {
                 .unwrap(),
         )
         .unwrap();
+    let hidden = br#"{"settings":{"index.hidden":true}}"#;
+    engine
+        .create_index(&engine.new_index("hid", hidden).unwrap())
+        .unwrap();
     let operations = (0..25)
-        .map(|n| Operation {
+        .map(|n| ("old", n))
+        .chain([("hid", 0)])
+        .map(|(index, n)| Operation {
             action: Action::Index,
-            index: "old".into(),
+            index: index.into(),
             id: Some(n.to_string()),
             payload: Payload::Source(json!({"n": n}).to_string()),
             pipeline: None,
@@ -48,12 +56,13 @@ fn single_node(data_dir: &Path) {
     let items = bulk::execute(&engine, operations, true, &|_, _| Ok(())).unwrap();
     assert!(items.iter().all(|item| item.result.is_ok()));
     engine.commit_all().unwrap();
+    engine
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_single_nodes_indices_move_into_the_cluster_it_joins() {
     let mut cluster = Cluster::start().await;
-    single_node(&cluster.dir.path().join("n4"));
+    drop(single_node(&cluster.dir.path().join("n4")));
 
     let joined = cluster.add_data_node("n4");
     cluster.wait_for_nodes(0, 5).await;
@@ -79,4 +88,35 @@ async fn a_single_nodes_indices_move_into_the_cluster_it_joins() {
             !cluster.dir.path().join("n4/import").exists()
         })
         .await;
+    // The copy is gone, so everything it held is in the cluster.
+    assert_eq!(cluster.get(0, "/hid/_count").await["count"], 1);
+    let settings = cluster.get(0, "/hid/_settings").await;
+    assert_eq!(settings["hid"]["settings"]["index"]["hidden"], "true");
+}
+
+/// The names of the indices `engine` has, hidden ones included.
+fn names(engine: &Engine) -> Vec<String> {
+    let indices = engine.catalog().list();
+    indices.into_iter().map(|meta| meta.name).collect()
+}
+
+/// Before the node joins, its indices are removed only once the import holds all of them.
+#[test]
+fn the_old_indices_go_once_the_import_holds_them() {
+    let data = tempfile::tempdir().unwrap();
+    let engine = single_node(data.path());
+
+    // A file where the copy goes: nothing can be copied.
+    let import = data.path().join("import");
+    std::fs::write(&import, "").unwrap();
+    prepare(&engine, data.path()).unwrap_err();
+    assert_eq!(names(&engine), ["hid", "old"]);
+
+    std::fs::remove_file(&import).unwrap();
+    assert!(prepare(&engine, data.path()).unwrap());
+    let plan = std::fs::read(import.join("plan.json")).unwrap();
+    let plan: Vec<Value> = serde_json::from_slice(&plan).unwrap();
+    let planned: Vec<&Value> = plan.iter().map(|entry| &entry["name"]).collect();
+    assert_eq!(planned, ["hid", "old"]);
+    assert_eq!(names(&engine), Vec::<String>::new());
 }
