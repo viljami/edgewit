@@ -3,10 +3,15 @@
 use axum::http::Uri;
 use edgewit_core::units;
 
+use edgewit_core::catalog::{as_sent, asks_for_hidden};
+
 use crate::error::OpenSearchError;
 
 /// Accepted on every route.
 const GLOBAL: &[&str] = &["pretty"];
+
+/// Which indices a wildcard reaches ([`crate::wildcards`]).
+pub(crate) const EXPAND_WILDCARDS: &str = "expand_wildcards";
 
 /// The value of the last `name` in the query, as OpenSearch reads repeated parameters.
 #[must_use]
@@ -53,7 +58,7 @@ pub fn time_value(params: &[(String, String)], name: &str) -> Result<(), OpenSea
 ///
 /// # Errors
 ///
-/// A 400 naming every unrecognized parameter, sorted.
+/// A 400 naming every unrecognized parameter, sorted, or for an unknown state in `expand_wildcards`.
 pub fn check(
     uri: &Uri,
     params: &[(String, String)],
@@ -65,7 +70,10 @@ pub fn check(
         .filter(|name| !GLOBAL.contains(name) && !allowed.contains(name))
         .collect();
     if unknown.is_empty() {
-        return Ok(());
+        return match last(params, EXPAND_WILDCARDS) {
+            Some(states) => Ok(asks_for_hidden(states).map(drop)?),
+            None => Ok(()),
+        };
     }
     unknown.sort_unstable();
     unknown.dedup();
@@ -73,7 +81,7 @@ pub fn check(
     let names: Vec<String> = unknown.iter().map(|name| format!("[{name}]")).collect();
     Err(OpenSearchError::illegal_argument(format!(
         "request [{}] contains unrecognized parameter{plural}: {}",
-        uri.path(),
+        as_sent(uri.path()),
         names.join(", ")
     )))
 }

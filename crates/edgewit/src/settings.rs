@@ -24,7 +24,7 @@ use crate::{
 };
 
 /// The parameters `GET /{index}/_settings` accepts.
-const GET_PARAMS: &[&str] = &["flat_settings", "include_defaults"];
+const GET_PARAMS: &[&str] = &["flat_settings", "include_defaults", "expand_wildcards"];
 
 /// Handles `GET /{index}/_settings`: each resolved index's settings, as `GET /{index}` shows them, and with
 /// `include_defaults=true` the defaults of the settings it was not given.
@@ -143,7 +143,7 @@ pub async fn put(
     body: Bytes,
 ) -> Result<Response, Response> {
     reject_path(&Method::PUT, uri.path(), &index)?;
-    params::check(&uri, &query, &[])?;
+    params::check(&uri, &query, &[params::EXPAND_WILDCARDS])?;
     let pretty = render::is_pretty(&query)?;
     let update = Update::from_body(&body).map_err(OpenSearchError::from)?;
     blocking(move || {

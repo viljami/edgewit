@@ -114,6 +114,7 @@ async fn serve() -> ExitCode {
     let https = if tls.is_some() { " (https)" } else { "" };
     tracing::info!("listening on {}{https}", config.bind);
     spawn_background(&engine, &config, clustered);
+    let app = edgewit::wildcards::layer(app);
     let app = edgewit::limits::limit_body(app, config.limits.max_body_bytes);
     edgewit::serve_limited(
         listener,

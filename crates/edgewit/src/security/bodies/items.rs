@@ -214,17 +214,16 @@ fn header_index(line: &str, default: &str) -> Option<String> {
     }
     let header: Value = serde_json::from_str(line).ok()?;
     let header = header.as_object()?;
-    Some(
-        match header.get("index").or_else(|| header.get("indices")) {
-            Some(Value::String(name)) => name.clone(),
-            Some(Value::Array(list)) => list
-                .iter()
-                .filter_map(Value::as_str)
-                .collect::<Vec<_>>()
-                .join(","),
-            _ => default.to_owned(),
-        },
-    )
+    let index = match header.get("index").or_else(|| header.get("indices")) {
+        Some(Value::String(name)) => name.clone(),
+        Some(Value::Array(list)) => list
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(","),
+        _ => default.to_owned(),
+    };
+    crate::wildcards::in_header(header, index).ok()
 }
 
 /// A whole-request 403, for callers that refuse instead of filtering.

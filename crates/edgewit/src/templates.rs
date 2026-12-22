@@ -64,6 +64,7 @@ pub async fn put(
                 ),
             ));
         }
+        template::hidden::check_composed(&name, &parsed, engine.component_templates())?;
         engine
             .component_templates()
             .check_composed(&name, &parsed)?;

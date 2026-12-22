@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
-use super::IndexTemplate;
+use super::{IndexTemplate, hidden};
 use crate::{
     create_body::CreateBody,
     error::{ErrorKind, IndexError},
@@ -95,6 +95,9 @@ pub fn parse(name: &str, body: &[u8]) -> Result<IndexTemplate, IndexError> {
                 "Validation Failed: 1: index_pattern [{pattern}] must not start with '_';"
             )));
         }
+    }
+    if template.is_global() && template.hides() {
+        return Err(IndexError::validation(hidden::GLOBAL));
     }
     Ok(template)
 }

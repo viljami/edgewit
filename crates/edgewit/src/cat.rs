@@ -103,7 +103,7 @@ async fn indices(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    params::check(uri, query, PARAMS)?;
+    params::check(uri, query, &[PARAMS, &[params::EXPAND_WILDCARDS]].concat())?;
     let indices = match cluster {
         Some(cluster) => cluster_rows(&cluster, engine, &expr).await?,
         None => blocking(move || rows(&engine, &expr)).await?,

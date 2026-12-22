@@ -199,7 +199,8 @@ pub async fn shards_all(
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    shards(engine, &node, cluster, "_all".to_owned(), &uri, &query).await
+    let every = edgewit_core::catalog::with_hidden("_all");
+    shards(engine, &node, cluster, every, &uri, &query).await
 }
 
 /// Handles `GET /_cat/shards/{index}`: the shard copies of the indices an expression resolves to.

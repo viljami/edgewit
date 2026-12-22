@@ -56,7 +56,11 @@ pub async fn put(
     let pretty = render::is_pretty(&query)?;
     let create = params::boolean(&query, "create")?.unwrap_or(false);
     let parsed = component::parse(&name, &body).map_err(OpenSearchError::from)?;
-    blocking(move || engine.component_templates().put(&name, parsed, create)).await?;
+    blocking(move || {
+        edgewit_core::template::hidden::check_component(&name, &parsed, engine.templates())?;
+        engine.component_templates().put(&name, parsed, create)
+    })
+    .await?;
     Ok(render::json(&json!({"acknowledged": true}), pretty))
 }
 

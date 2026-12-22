@@ -19,7 +19,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   `_msearch`, CIDR terms on `ip` fields, and `geo_bounding_box` and `geo_distance`.
 - **Aggregations:** `terms`, `histogram`, `date_histogram`, `range`, `date_range`, `composite`, `multi_terms` and metrics including `percentiles`,
   `cardinality` and `top_hits`, with sub-aggregations.
-- **Index management:** aliases, composable and component index templates, close and open,
+- **Index management:** aliases, hidden indices, composable and component index templates, close and open,
   `_flush` and `_forcemerge`, rollover, Index State Management, index rollups, data
   retention, `_stats`, `_cluster/state`, the cluster, node and `_cat` APIs, and Prometheus metrics at
   `/_prometheus/metrics` under the OpenSearch exporter plugin's names.

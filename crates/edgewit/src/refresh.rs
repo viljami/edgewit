@@ -103,7 +103,7 @@ async fn refresh(
         reject_path(method, uri.path(), index)?;
     }
     let index = index.unwrap_or_else(|| "_all".to_owned());
-    params::check(uri, query, &[])?;
+    params::check(uri, query, &[params::EXPAND_WILDCARDS])?;
     let pretty = render::is_pretty(query)?;
     let refreshed = blocking(move || engine.refresh(&index)).await?;
     Ok(render::json(&shards_of(&refreshed), pretty))

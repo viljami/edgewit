@@ -3,11 +3,14 @@
 //! its indices. A pattern that matches no index yet is allowed only inside a granted pattern. A missing index is
 //! checked by its name; a write that would create it also needs `indices:admin/create`.
 
-use edgewit_core::catalog::Catalog;
+use edgewit_core::catalog::{Catalog, with_hidden};
 use edgewit_security::{action::CREATE_INDEX, privileges::Privileges};
 
 /// The search action, whose `cluster:index` parts a remote cluster checks.
 const SEARCH: &str = "indices:data/read/search";
+
+/// The actions that list aliases.
+const ALIASES: &[&str] = &["indices:admin/aliases/get", "indices:admin/aliases/exists"];
 
 /// The actions of `action` (and of creating the index, for a write that `creates`) that `privileges` lack on
 /// `expression`.
@@ -20,6 +23,12 @@ pub fn missing(
     creates: bool,
 ) -> Vec<&'static str> {
     let mut missing = Vec::new();
+    // Listing aliases shows those of hidden indices without being asked.
+    let expression = if ALIASES.contains(&action) {
+        &with_hidden(expression)
+    } else {
+        expression
+    };
     for part in expression
         .split(',')
         .filter(|part| !part.is_empty() && !remote(action, part))

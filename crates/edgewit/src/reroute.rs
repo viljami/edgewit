@@ -98,7 +98,8 @@ pub async fn reroute(
     }
     let shown = tokio::task::spawn_blocking(move || {
         let metrics: Vec<&str> = metrics.split(',').collect();
-        crate::cluster_state::state(&engine, &node, cluster.as_deref(), &metrics, "_all")
+        let every = edgewit_core::catalog::with_hidden("_all");
+        crate::cluster_state::state(&engine, &node, cluster.as_deref(), &metrics, &every)
     })
     .await
     .unwrap_or_default();

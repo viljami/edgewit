@@ -119,7 +119,7 @@ pub(super) fn plain_total(body: &mut Value) {
 ///
 /// # Errors
 ///
-/// A 400 for a non-boolean index option or an unknown `expand_wildcards` state, and with `allow_no_indices=false`
+/// A 400 for a non-boolean index option, and with `allow_no_indices=false`
 /// a 404 for a wildcard that matches no index.
 pub(super) fn available(
     engine: &Engine,
@@ -128,22 +128,13 @@ pub(super) fn available(
 ) -> Result<Option<String>, OpenSearchError> {
     let allow_no_indices = flag(query, "allow_no_indices")?.unwrap_or(true);
     flag(query, "ignore_throttled")?;
-    if let Some(wildcards) = params::last(query, "expand_wildcards")
-        && let Some(bad) = wildcards
-            .split(',')
-            .find(|state| !matches!(*state, "open" | "all" | "closed" | "hidden" | "none"))
-    {
-        return Err(OpenSearchError::illegal_argument(format!(
-            "No valid expand wildcard value [{bad}]"
-        )));
-    }
     let catalog = engine.catalog();
     if !allow_no_indices
         && let Some(empty) = expr.split(',').find(|part| {
             part.contains('*') && catalog.resolve(part).is_ok_and(|names| names.is_empty())
         })
     {
-        return Err(IndexError::not_found(empty).into());
+        return Err(IndexError::not_found(&edgewit_core::catalog::as_sent(empty)).into());
     }
     if !flag(query, "ignore_unavailable")?.unwrap_or(false) {
         return Ok(Some(expr.to_owned()));

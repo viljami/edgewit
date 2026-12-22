@@ -81,6 +81,7 @@ pub mod tls;
 pub mod update;
 pub mod update_by_query;
 pub mod voting;
+pub mod wildcards;
 
 pub use serve::{Connections, serve, serve_limited, serve_tls};
 

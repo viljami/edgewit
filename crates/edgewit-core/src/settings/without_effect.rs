@@ -1,6 +1,6 @@
 //! The settings clients, log shippers and their templates send that change nothing in Edgewit (ADR 0104): each is
 //! checked and refused as OpenSearch does, stored, and shown again. None of them can change an answer: they tune how
-//! OpenSearch stores its files, or when.
+//! OpenSearch stores its files, or when. [`HIDDEN`] is kept with them, and does have an effect (ADR 0110).
 
 use std::time::Duration;
 
@@ -20,9 +20,22 @@ const PRIORITY: &str = "index.priority";
 /// Only `false`, the default: `true` refuses updates and deletes in OpenSearch.
 const APPEND_ONLY: &str = "index.append_only.enabled";
 
+/// Whether wildcards skip the index ([`IndexSettings::hidden`]).
+pub const HIDDEN: &str = "index.hidden";
+
+impl IndexSettings {
+    /// `index.hidden`: a wildcard skips the index unless the request asks for hidden ones (ADR 0110).
+    #[must_use]
+    pub fn hidden(&self) -> bool {
+        self.without_effect
+            .get(HIDDEN)
+            .is_some_and(|value| value == "true")
+    }
+}
+
 /// Whether `key` is one of these settings.
 pub(super) fn is_known(key: &str) -> bool {
-    is_fixed(key) || [DURABILITY, SYNC_INTERVAL, PRIORITY].contains(&key)
+    is_fixed(key) || [DURABILITY, SYNC_INTERVAL, PRIORITY, HIDDEN].contains(&key)
 }
 
 /// Whether `key` is one of these settings and fixed at creation.
@@ -50,6 +63,7 @@ pub(super) fn check(key: &str, value: &str) -> Result<(), IndexError> {
         SYNC_INTERVAL => time_at_least(key, value, MIN_SYNC_INTERVAL).map(drop),
         ROUTING_SHARDS => at_least(key, value, 1).map(drop),
         PRIORITY => at_least(key, value, 0).map(drop),
+        HIDDEN => boolean(value).map(drop),
         APPEND_ONLY if boolean(value)? => Err(IndexError::illegal_argument(format!(
             "[{APPEND_ONLY}] is not supported by Edgewit"
         ))),
