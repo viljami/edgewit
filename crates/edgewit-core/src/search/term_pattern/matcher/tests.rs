@@ -62,8 +62,8 @@ fn scans_start_at_the_literal_prefix(
     #[case] prefix: &str,
 ) {
     assert_eq!(
-        pattern(kind, value, case_insensitive).literal_prefix(),
-        prefix
+        pattern(kind, value, case_insensitive).first(),
+        prefix.as_bytes()
     );
 }
 
@@ -95,7 +95,12 @@ fn wildcards_back_up_to_the_last_star(
 #[case::middle("GET*gif", None)]
 fn simple_patterns_compare_bytes(#[case] value: &str, #[case] expected: Option<Shape>) {
     let matcher = pattern(Kind::Wildcard, value, false);
-    assert_eq!(matcher.shape.as_ref().map(|(shape, _)| *shape), expected);
+    let shape = match &matcher.test {
+        Test::Literal(shape, _) => Some(*shape),
+        _ => None,
+    };
+    assert_eq!(shape, expected);
+    let pieces = glob(value, |c| c);
     for text in [
         "GET /images/a.gif HTTP/1.0",
         "GET /",
@@ -105,8 +110,28 @@ fn simple_patterns_compare_bytes(#[case] value: &str, #[case] expected: Option<S
     ] {
         assert_eq!(
             matcher.matches_bytes(text.as_bytes()),
-            matcher.walk(text),
+            walk(&pieces, false, text),
             "{value} on {text}"
         );
     }
+}
+
+#[rstest]
+#[case::lowest("b", true, false)]
+#[case::inside("bat", true, false)]
+#[case::before("a", false, false)]
+#[case::highest("cat", false, false)]
+#[case::beyond("cats", false, true)]
+fn ranges_end_after_their_upper_bound(
+    #[case] term: &str,
+    #[case] matches: bool,
+    #[case] is_past: bool,
+) {
+    let range = Matcher::between(
+        Bound::Included("b".to_owned()),
+        Bound::Excluded("cat".to_owned()),
+    );
+    assert_eq!(range.first(), b"b");
+    assert_eq!(range.matches(term), matches);
+    assert_eq!(range.is_past(term.as_bytes()), is_past);
 }

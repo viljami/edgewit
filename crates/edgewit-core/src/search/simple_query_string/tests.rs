@@ -1,22 +1,33 @@
+//! How deep a simple query string nests. What its operators mean is compared with OpenSearch by the compat tests.
+
 use rstest::rstest;
 
-use super::lucene;
+use super::{
+    super::query_string::syntax::Operator,
+    flags::Flags,
+    syntax::{MAX_DEPTH, parse},
+};
+
+/// `count` words with `+` and `|` between them in turn, each change of operator a level.
+fn alternating(count: usize) -> String {
+    let words: Vec<String> = (0..count)
+        .map(|n| format!("w{n} {}", if n % 2 == 0 { "+" } else { "|" }))
+        .collect();
+    words.join(" ") + " last"
+}
+
+fn groups(count: usize) -> String {
+    "(".repeat(count) + "word" + &")".repeat(count)
+}
 
 #[rstest]
-#[case::words("quick fox", "quick fox")]
-#[case::prefix("logs*", "logs*")]
-#[case::and("quick + fox", "quick AND fox")]
-#[case::or("quick | fox", "quick OR fox")]
-#[case::not("quick -fox", "quick -fox")]
-#[case::phrase("\"quick fox\" dog", "\"quick fox\" dog")]
-#[case::group("(quick | fox) + dog", "(quick OR fox) AND dog")]
-#[case::lucene_specials("a:b c^2 [x]", "a\\:b c\\^2 \\[x\\]")]
-#[case::operator_words("cats AND dogs", "cats \\AND dogs")]
-#[case::dangling_operators("+ quick | | fox +", "quick OR fox")]
-#[case::unclosed_group("(quick fox", "(quick fox)")]
-#[case::stray_close("quick) fox", "quick fox")]
-#[case::trailing_not("quick -", "quick")]
-#[case::inner_star("a*b", "a\\*b")]
-fn rewrites_into_lucene_syntax(#[case] simple: &str, #[case] expected: &str) {
-    assert_eq!(lucene(simple), expected);
+#[case::groups(groups(MAX_DEPTH), true)]
+#[case::too_many_groups(groups(MAX_DEPTH + 1), false)]
+#[case::changes_of_operator(alternating(MAX_DEPTH), true)]
+#[case::too_many_changes_of_operator(alternating(MAX_DEPTH + 1), false)]
+#[case::unclosed_groups("(".repeat(200_000), true)]
+#[case::one_operator("word + ".repeat(200_000), true)]
+fn clauses_nest_up_to_a_limit(#[case] text: String, #[case] parses: bool) {
+    let clauses = parse(&text, Operator::Or, Flags::ALL);
+    assert_eq!(clauses.is_ok(), parses);
 }
