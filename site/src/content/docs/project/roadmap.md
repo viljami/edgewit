@@ -11,8 +11,8 @@ on the [releases page](../releases/).
 
 1. **No acknowledged write is lost.** A write that a node acknowledged survives a failover in every case we can produce.
    Replicas take the new primary's version of each document since 3.47; the remaining cases are being tested.
-2. **The same limits between nodes.** A client's write past 10% of a node's memory and a search past a queue of 1000 get
-   a 429 today. Writes and searches that the nodes of a cluster send each other will count too.
+2. **The same limit for searches between nodes.** A search past a queue of 1000 gets a 429 today, from the node its
+   client asks. The parts of a search that nodes send each other will count too, as writes do since vNEXT.
 3. **`_reindex` from a remote OpenSearch.** Copy an index into Edgewit without an export.
 4. **Data streams.** Create, write, search and roll over together, as newer log shippers expect.
 5. **Forward to a central OpenSearch.** An edge site keeps its own data, and its changes go on to a real OpenSearch
