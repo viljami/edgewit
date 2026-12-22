@@ -1,5 +1,7 @@
 //! Which terms a [`TermPattern`] finds.
 
+use std::ops::{Bound, RangeBounds};
+
 use super::{super::lucene_regex::Regex, Kind, TermPattern};
 
 /// One element of a wildcard pattern.
@@ -10,16 +12,25 @@ enum Piece {
     Any,
 }
 
-/// What a term's text must look like.
+/// Which terms a query finds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Matcher {
-    pieces: Vec<Piece>,
-    /// A regular expression, which takes the place of the pieces.
-    regex: Option<Regex>,
-    case_insensitive: bool,
-    /// The literal the pattern reduces to, when it is `*literal`, `*literal*` or `literal`, matched on bytes without
-    /// the glob walk.
-    shape: Option<(Shape, String)>,
+    test: Test,
+    /// What every matching term starts with, to narrow the scan of a sorted dictionary.
+    prefix: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Test {
+    /// The literal a pattern reduces to when it is `*literal`, `*literal*` or `literal`, matched on bytes without the
+    /// glob walk.
+    Literal(Shape, String),
+    Glob {
+        pieces: Vec<Piece>,
+        case_insensitive: bool,
+    },
+    Regex(Regex),
+    Between(Bound<String>, Bound<String>),
 }
 
 /// A pattern simple enough for a byte comparison.
@@ -47,69 +58,98 @@ impl Matcher {
             }
         };
         let mut pieces = Vec::new();
-        let mut regex = None;
         match query.kind {
             Kind::Regexp(flags) => {
-                regex = Some(Regex::new(&query.value, flags, query.case_insensitive)?);
+                let regex = Regex::new(&query.value, flags, query.case_insensitive)?;
+                return Ok(Self::anywhere(Test::Regex(regex)));
+            }
+            Kind::Term if query.case_insensitive => {
+                let test = Test::Literal(Shape::ExactAnyCase, query.value.clone());
+                return Ok(Self::anywhere(test));
             }
             Kind::Term => pieces.extend(query.value.chars().map(Piece::Char)),
             Kind::Prefix => {
                 pieces.extend(query.value.chars().map(|c| Piece::Char(fold(c))));
                 pieces.push(Piece::Any);
             }
-            Kind::Wildcard => {
-                let mut chars = query.value.chars();
-                while let Some(c) = chars.next() {
-                    pieces.push(match c {
-                        '*' => Piece::Any,
-                        '?' => Piece::One,
-                        '\\' => Piece::Char(fold(chars.next().unwrap_or('\\'))),
-                        c => Piece::Char(fold(c)),
-                    });
-                }
-            }
+            Kind::Wildcard => pieces = glob(&query.value, fold),
         }
-        let shape = match query.kind {
-            Kind::Term if query.case_insensitive => {
-                Some((Shape::ExactAnyCase, query.value.clone()))
-            }
-            Kind::Regexp(_) => None,
-            _ if query.case_insensitive => None,
-            _ => shape(&pieces),
-        };
-        Ok(Self {
-            pieces,
-            regex,
-            case_insensitive: query.case_insensitive,
-            shape,
-        })
-    }
-
-    /// The literal text every matching term starts with, to narrow the scan; none when case does not matter.
-    pub(super) fn literal_prefix(&self) -> String {
-        if self.case_insensitive || self.regex.is_some() {
-            return String::new();
+        if query.case_insensitive {
+            return Ok(Self::anywhere(Test::Glob {
+                pieces,
+                case_insensitive: true,
+            }));
         }
-        self.pieces
+        let prefix = pieces
             .iter()
             .map_while(|piece| match piece {
                 Piece::Char(c) => Some(*c),
                 _ => None,
             })
-            .collect()
+            .collect();
+        let test = match shape(&pieces) {
+            Some((shape, literal)) => Test::Literal(shape, literal),
+            None => Test::Glob {
+                pieces,
+                case_insensitive: false,
+            },
+        };
+        Ok(Self { test, prefix })
+    }
+
+    /// The terms between two texts, compared by bytes as OpenSearch compares terms.
+    #[must_use]
+    pub fn between(lower: Bound<String>, upper: Bound<String>) -> Self {
+        Self::anywhere(Test::Between(lower, upper))
+    }
+
+    /// A matcher of terms that may start with anything.
+    fn anywhere(test: Test) -> Self {
+        Self {
+            test,
+            prefix: String::new(),
+        }
+    }
+
+    /// Where in a sorted dictionary the matching terms start.
+    pub(super) fn first(&self) -> &[u8] {
+        match &self.test {
+            Test::Between(Bound::Included(lower) | Bound::Excluded(lower), _) => lower.as_bytes(),
+            _ => self.prefix.as_bytes(),
+        }
+    }
+
+    /// Whether no term from `term` on matches, a term at or after [`Self::first`].
+    pub(super) fn is_past(&self, term: &[u8]) -> bool {
+        match &self.test {
+            Test::Between(_, Bound::Included(upper) | Bound::Excluded(upper)) => {
+                term > upper.as_bytes()
+            }
+            _ => !term.starts_with(self.prefix.as_bytes()),
+        }
     }
 
     /// Whether the term `bytes` matches.
     pub(super) fn matches_bytes(&self, bytes: &[u8]) -> bool {
-        match &self.shape {
-            Some((Shape::Exact, literal)) => bytes == literal.as_bytes(),
-            Some((Shape::ExactAnyCase, literal)) => bytes.eq_ignore_ascii_case(literal.as_bytes()),
-            Some((Shape::Suffix, literal)) => bytes.ends_with(literal.as_bytes()),
-            Some((Shape::Contains, literal)) => {
+        match &self.test {
+            Test::Literal(Shape::Exact, literal) => bytes == literal.as_bytes(),
+            Test::Literal(Shape::ExactAnyCase, literal) => {
+                bytes.eq_ignore_ascii_case(literal.as_bytes())
+            }
+            Test::Literal(Shape::Suffix, literal) => bytes.ends_with(literal.as_bytes()),
+            Test::Literal(Shape::Contains, literal) => {
                 let literal = literal.as_bytes();
                 literal.is_empty() || bytes.windows(literal.len()).any(|window| window == literal)
             }
-            None => self.walk(&String::from_utf8_lossy(bytes)),
+            Test::Glob {
+                pieces,
+                case_insensitive,
+            } => walk(pieces, *case_insensitive, &String::from_utf8_lossy(bytes)),
+            Test::Regex(regex) => regex.is_match(&String::from_utf8_lossy(bytes)),
+            Test::Between(lower, upper) => {
+                let (lower, upper) = (lower.as_ref(), upper.as_ref());
+                (lower.map(String::as_bytes), upper.map(String::as_bytes)).contains(bytes)
+            }
         }
     }
 
@@ -118,59 +158,71 @@ impl Matcher {
     pub fn matches(&self, text: &str) -> bool {
         self.matches_bytes(text.as_bytes())
     }
+}
 
-    /// Whether `text` matches the regular expression, or else by the greedy glob walk that backs up to the last `*`: no allocation, so the scan of
-    /// a large term dictionary costs a few comparisons per term.
-    fn walk(&self, text: &str) -> bool {
-        if let Some(regex) = &self.regex {
-            return regex.is_match(text);
+/// The elements of a wildcard pattern, its characters through `fold`.
+fn glob(pattern: &str, fold: impl Fn(char) -> char) -> Vec<Piece> {
+    let mut pieces = Vec::new();
+    let mut chars = pattern.chars();
+    while let Some(c) = chars.next() {
+        pieces.push(match c {
+            '*' => Piece::Any,
+            '?' => Piece::One,
+            '\\' => Piece::Char(fold(chars.next().unwrap_or('\\'))),
+            c => Piece::Char(fold(c)),
+        });
+    }
+    pieces
+}
+
+/// Whether `text` matches by the greedy glob walk that backs up to the last `*`: no allocation, so the scan of a large
+/// term dictionary costs a few comparisons per term.
+fn walk(pieces: &[Piece], case_insensitive: bool, text: &str) -> bool {
+    let fold = |c: char| {
+        if case_insensitive {
+            c.to_ascii_lowercase()
+        } else {
+            c
         }
-        let fold = |c: char| {
-            if self.case_insensitive {
-                c.to_ascii_lowercase()
-            } else {
-                c
+    };
+    let next = |at: usize| text.get(at..).and_then(|rest| rest.chars().next());
+    let (mut piece, mut at) = (0, 0);
+    // After a `*`: the piece after it, and where in the text it is tried next.
+    let mut star: Option<(usize, usize)> = None;
+    loop {
+        match pieces.get(piece) {
+            Some(Piece::Any) => {
+                piece += 1;
+                star = Some((piece, at));
+                continue;
             }
-        };
-        let next = |at: usize| text.get(at..).and_then(|rest| rest.chars().next());
-        let (mut piece, mut at) = (0, 0);
-        // After a `*`: the piece after it, and where in the text it is tried next.
-        let mut star: Option<(usize, usize)> = None;
-        loop {
-            match self.pieces.get(piece) {
-                Some(Piece::Any) => {
+            Some(Piece::One) => {
+                if let Some(c) = next(at) {
                     piece += 1;
-                    star = Some((piece, at));
+                    at += c.len_utf8();
                     continue;
                 }
-                Some(Piece::One) => {
-                    if let Some(c) = next(at) {
-                        piece += 1;
-                        at += c.len_utf8();
-                        continue;
-                    }
-                }
-                Some(Piece::Char(want)) => {
-                    if let Some(c) = next(at).filter(|c| fold(*c) == *want) {
-                        piece += 1;
-                        at += c.len_utf8();
-                        continue;
-                    }
-                }
-                None if at == text.len() => return true,
-                None => {}
             }
-            // A mismatch: the last `*` takes one more character, or nothing can match.
-            let Some((after, from)) = star else {
-                return false;
-            };
-            let Some(c) = next(from) else {
-                return false;
-            };
-            star = Some((after, from + c.len_utf8()));
-            piece = after;
-            at = from + c.len_utf8();
+            Some(Piece::Char(want)) => {
+                if let Some(c) = next(at).filter(|c| fold(*c) == *want) {
+                    piece += 1;
+                    at += c.len_utf8();
+                    continue;
+                }
+            }
+            None if at == text.len() => return true,
+            None => {}
         }
+        // A mismatch: the last `*` takes one more character, or nothing can match.
+        let Some((after, from)) = star else {
+            return false;
+        };
+        let Some(c) = next(from) else {
+            return false;
+        };
+        star = Some((after, from + c.len_utf8()));
+        piece = after;
+        at = from + c.len_utf8();
     }
 }
 

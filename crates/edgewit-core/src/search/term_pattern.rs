@@ -24,7 +24,7 @@ use super::{
     compile::{Compiled, Context, shard_error},
     full_text::{flag, one_field, text},
     limits, lucene_regex,
-    query::{Query, boost, unsupported},
+    query::{Query, Range, boost, unsupported},
 };
 use crate::stop::Pace;
 use crate::{error::IndexError, fields, json_tree::Node, mapping::FieldType};
@@ -168,18 +168,21 @@ pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, Index
         }
     };
     super::compile::access::searched(ctx, &query.field)?;
-    let mut base = Term::from_field_json_path(field, &query.field, true);
-    base.append_type_and_str("");
     let matcher = Matcher::new(query)
         .map_err(|reason| shard_error(ctx, format!("failed to create query: {reason}")))?;
-    let scan = TermScan {
-        field,
-        base: base.serialized_value_bytes().to_vec(),
-        matcher,
-        // A keyword's column can stand in for its postings when a pattern matches many documents.
-        column: (field == ctx.schema.fields).then(|| query.field.clone()),
-    };
+    // A keyword's column can stand in for its postings when a pattern matches many documents.
+    let column = (field == ctx.schema.fields).then(|| query.field.clone());
+    let scan = TermScan::new(field, &query.field, matcher, column);
     Ok(Box::new(ConstScoreQuery::new(Box::new(scan), query.boost)))
+}
+
+/// `range`, a range of tokens of a `text` field.
+#[must_use]
+pub fn between(ctx: &Context<'_>, range: &Range) -> Compiled {
+    let (lower, upper) = range.texts();
+    let matcher = Matcher::between(lower, upper);
+    let scan = TermScan::new(ctx.schema.text, &range.field, matcher, None);
+    Box::new(ConstScoreQuery::new(Box::new(scan), range.boost))
 }
 
 /// The documents holding a term of `field` under `base` (a JSON path and the string type) that `matcher` accepts.
@@ -207,6 +210,17 @@ const WALK_SHARE: u64 = 16;
 const FEW_TERMS: usize = 64;
 
 impl TermScan {
+    fn new(field: Field, path: &str, matcher: Matcher, column: Option<String>) -> Self {
+        let mut base = Term::from_field_json_path(field, path, true);
+        base.append_type_and_str("");
+        Self {
+            field,
+            base: base.serialized_value_bytes().to_vec(),
+            matcher,
+            column,
+        }
+    }
+
     /// The documents with a matching term: through the keyword column when the terms cover many documents, else
     /// as a bit set of their postings (terms share documents, so a set takes each once).
     fn docs(&self, reader: &SegmentReader) -> tantivy::Result<Box<dyn Scorer>> {
@@ -215,15 +229,18 @@ impl TermScan {
         }
         let index = reader.inverted_index(self.field)?;
         let mut start = self.base.clone();
-        start.extend_from_slice(self.matcher.literal_prefix().as_bytes());
+        start.extend_from_slice(self.matcher.first());
         let mut stream = index.terms().range().ge(&start).into_stream()?;
         let mut terms = Vec::new();
         let mut pace = Pace::default();
         while !pace.late() && stream.advance() {
-            if !stream.key().starts_with(&start) {
+            let Some(term) = stream.key().strip_prefix(&self.base[..]) else {
+                break;
+            };
+            if self.matcher.is_past(term) {
                 break;
             }
-            if self.matcher.matches_bytes(&stream.key()[self.base.len()..]) {
+            if self.matcher.matches_bytes(term) {
                 terms.push(stream.value().clone());
             }
         }
@@ -265,18 +282,14 @@ impl TermScan {
         let Some(text) = columns.only_text() else {
             return Ok(None);
         };
-        let prefix = self.matcher.literal_prefix();
-        let mut stream = text
-            .dictionary()
-            .range()
-            .ge(prefix.as_bytes())
-            .into_stream()?;
+        let first = self.matcher.first();
+        let mut stream = text.dictionary().range().ge(first).into_stream()?;
         let mut ords = Ords::default();
         let mut few = Vec::new();
         let mut matched = 0_usize;
         let mut pace = Pace::default();
         while !pace.late() && stream.advance() {
-            if !stream.key().starts_with(prefix.as_bytes()) {
+            if self.matcher.is_past(stream.key()) {
                 break;
             }
             if self.matcher.matches_bytes(stream.key()) {

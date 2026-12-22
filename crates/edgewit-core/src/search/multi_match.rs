@@ -79,7 +79,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         match param.name.as_str() {
             "query" => parsed.query = value.to_value(),
             "fields" => parsed.fields = field_list(value)?,
-            "type" => parsed.kind = kind(value)?,
+            "type" => parsed.kind = kind("multi_match", value)?,
             "tie_breaker" => parsed.tie_breaker = Some(number(value)?),
             "operator" => parsed.operator = operator(value)?,
             "minimum_should_match" => parsed.minimum_should_match = Some(text(value)),
@@ -132,14 +132,15 @@ pub(super) fn field_list(node: &Node) -> Result<Vec<(String, f32)>, IndexError> 
     Ok(fields)
 }
 
-fn kind(node: &Node) -> Result<Type, IndexError> {
+/// The `type` of the query `query`.
+pub(super) fn kind(query: &str, node: &Node) -> Result<Type, IndexError> {
     let name = text(node);
     match name.as_str() {
         "best_fields" => Ok(Type::BestFields),
         "most_fields" => Ok(Type::MostFields),
         "phrase" => Ok(Type::Phrase),
         "cross_fields" | "phrase_prefix" | "bool_prefix" => Err(IndexError::parsing(
-            format!("[multi_match] query type [{name}] is not supported by Edgewit"),
+            format!("[{query}] query type [{name}] is not supported by Edgewit"),
             node.pos,
         )),
         _ => Err(IndexError::parse(format!(

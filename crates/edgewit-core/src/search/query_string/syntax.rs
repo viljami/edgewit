@@ -28,40 +28,10 @@ enum Modifier {
 ///
 /// Why the text does not parse, as Lucene's parser would say it.
 pub fn parse(text: &str, operator: Operator) -> Result<Vec<(Occur, Node)>, String> {
-    parse_with(
-        text,
-        Rules {
-            operator,
-            max_depth: MAX_DEPTH,
-            runs: true,
-        },
-    )
-}
-
-/// How deep `query_string` groups may nest: OpenSearch's `search.query.max_query_nesting_depth`. A deeper text would
-/// overflow the stack of a recursive parser.
-pub const MAX_DEPTH: usize = 200;
-
-/// How a string is read.
-#[derive(Debug, Clone, Copy)]
-pub struct Rules {
-    pub operator: Operator,
-    /// How deep groups may nest.
-    pub max_depth: usize,
-    /// Whether neighbouring words are one text, as in `query_string`, or a term each, as in `simple_query_string`.
-    pub runs: bool,
-}
-
-/// As [`parse`], by `rules`.
-///
-/// # Errors
-///
-/// As [`parse`], and OpenSearch's error for groups nested deeper than the rules allow.
-pub fn parse_with(text: &str, rules: Rules) -> Result<Vec<(Occur, Node)>, String> {
     let mut parser = Parser {
         chars: text.chars().collect(),
         at: 0,
-        rules,
+        operator,
         depth: 0,
     };
     let clauses = parser.query(false)?;
@@ -75,10 +45,14 @@ pub fn parse_with(text: &str, rules: Rules) -> Result<Vec<(Occur, Node)>, String
     Ok(clauses)
 }
 
+/// How deep `query_string` groups may nest: OpenSearch's `search.query.max_query_nesting_depth`. A deeper text would
+/// overflow the stack of a recursive parser.
+const MAX_DEPTH: usize = 200;
+
 struct Parser {
     chars: Vec<char>,
     at: usize,
-    rules: Rules,
+    operator: Operator,
     /// How many groups are open.
     depth: usize,
 }
@@ -136,9 +110,7 @@ impl Parser {
                 Some(')') => return Err(format!("Encountered \")\" at column {}", self.at)),
                 _ => {}
             }
-            if self.rules.runs
-                && let Some(words) = self.words()
-            {
+            if let Some(words) = self.words() {
                 self.add(&mut clauses, Conj::None, Modifier::None, words);
                 continue;
             }
@@ -185,12 +157,12 @@ impl Parser {
             if conj == Conj::And && *last != Occur::MustNot {
                 *last = Occur::Must;
             }
-            if self.rules.operator == Operator::And && conj == Conj::Or && *last != Occur::MustNot {
+            if self.operator == Operator::And && conj == Conj::Or && *last != Occur::MustNot {
                 *last = Occur::Should;
             }
         }
         let prohibited = modifier == Modifier::Not;
-        let required = match self.rules.operator {
+        let required = match self.operator {
             Operator::Or => modifier == Modifier::Required || (conj == Conj::And && !prohibited),
             Operator::And => !prohibited && conj != Conj::Or,
         };
@@ -231,10 +203,13 @@ impl Parser {
             Some('(') => {
                 self.at += 1;
                 self.depth += 1;
-                if self.depth > self.rules.max_depth {
-                    return Err(too_deep(self.rules.max_depth, self.depth));
+                if self.depth > MAX_DEPTH {
+                    return Err(too_deep(MAX_DEPTH, self.depth));
                 }
                 let clauses = self.query(true)?;
+                if clauses.is_empty() {
+                    return Err("Encountered \")\": expected a clause".to_owned());
+                }
                 self.depth -= 1;
                 if !self.eat(")") {
                     return Err("Encountered \"<EOF>\": expected \")\"".to_owned());
@@ -481,7 +456,7 @@ impl Parser {
 
 /// OpenSearch's reason for groups nested `depth` deep where `max_depth` is the most allowed.
 #[must_use]
-pub fn too_deep(max_depth: usize, depth: usize) -> String {
+fn too_deep(max_depth: usize, depth: usize) -> String {
     format!(
         "Query string parenthesis nesting depth exceeds max allowed depth {max_depth} \
          (search.query.max_query_nesting_depth); actual depth: {depth}"

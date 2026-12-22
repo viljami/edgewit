@@ -348,6 +348,14 @@ fn terms(
                 .map(|value| keyword_term(ctx, path, &text(value)));
             constant(Box::new(TermSetQuery::new(terms)), boost)
         }
+        FieldType::Text(_) => {
+            let terms = values.iter().map(|value| {
+                let mut term = Term::from_field_json_path(ctx.schema.text, path, true);
+                term.append_type_and_str(&text(value));
+                term
+            });
+            constant(Box::new(TermSetQuery::new(terms)), boost)
+        }
         FieldType::GeoPoint => return Err(exact_geo(ctx, path)),
         FieldType::Boolean | FieldType::Date(_) | FieldType::Ip => {
             let clauses = values
@@ -384,15 +392,13 @@ fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexError> {
         return Ok(Box::new(EmptyQuery));
     };
     let (lower, upper) = match field {
+        FieldType::Text(_) if range.is_unbounded() => {
+            return Ok(exists(ctx, &range.field, range.boost));
+        }
+        FieldType::Text(_) => return Ok(super::term_pattern::between(ctx, range)),
         FieldType::Keyword => {
-            let bound =
-                |included: &Option<Value>, excluded: &Option<Value>| match (included, excluded) {
-                    (_, Some(value)) => Bound::Excluded(text(value)),
-                    (Some(value), None) => Bound::Included(text(value)),
-                    (None, None) => Bound::Unbounded,
-                };
-            let test = Test::Text(bound(&range.gte, &range.gt), bound(&range.lte, &range.lt));
-            return Ok(column(&range.field, test, range.boost));
+            let (lower, upper) = range.texts();
+            return Ok(column(&range.field, Test::Text(lower, upper), range.boost));
         }
         FieldType::Ip => {
             let bound = |value: &Value, excluded: bool| {
