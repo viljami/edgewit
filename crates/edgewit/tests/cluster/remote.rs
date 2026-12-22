@@ -116,3 +116,69 @@ async fn search_reaches_remote_clusters_and_skips_unavailable_ones() {
         "{failed}"
     );
 }
+
+/// `_count` and `_msearch` reach remote clusters as `_search` does: `logs,self:logs` counts the cluster's own `logs`
+/// and, through the remote `self`, the same index again.
+#[tokio::test(flavor = "multi_thread")]
+async fn count_and_msearch_reach_remote_clusters() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(LOGS).await;
+    let seed = format!("127.0.0.1:{}", cluster.nodes[0].transport);
+    let settings = json!({"persistent": {"cluster.remote.self.seeds": [seed]}}).to_string();
+    let (status, body) = cluster
+        .call(at, Method::PUT, "/_cluster/settings", Some(&settings))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+
+    let counted = cluster.get(at, "/logs,self:logs/_count").await;
+    assert_eq!(
+        counted,
+        json!({"count": 20, "_shards": {"total": 6, "successful": 6, "skipped": 0, "failed": 0}})
+    );
+    let (status, filtered) = cluster
+        .call(
+            at,
+            Method::POST,
+            "/self:logs/_count",
+            Some(r#"{"query":{"term":{"tag":"t0"}}}"#),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{filtered}");
+    assert_eq!(filtered["count"], 4, "{filtered}");
+    let (status, missing) = cluster
+        .call(at, Method::GET, "/self:nope/_count", None)
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{missing}");
+    assert_eq!(
+        missing["error"]["type"], "index_not_found_exception",
+        "{missing}"
+    );
+
+    let lines = concat!(
+        "{\"index\":\"self:logs\"}\n{\"size\":0}\n",
+        "{\"index\":\"logs,self:logs\"}\n{\"query\":{\"term\":{\"n\":9}}}\n",
+    );
+    let (status, found) = cluster
+        .call(at, Method::POST, "/_msearch", Some(lines))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{found}");
+    let responses = found["responses"].as_array().expect("responses");
+    assert_eq!(responses[0]["hits"]["total"]["value"], 10, "{found}");
+    assert_eq!(
+        responses[0]["_clusters"],
+        json!({"total": 1, "successful": 1, "skipped": 0})
+    );
+    assert_eq!(responses[1]["status"], 200, "{found}");
+    let mut indices: Vec<&str> = responses[1]["hits"]["hits"]
+        .as_array()
+        .expect("hits")
+        .iter()
+        .filter_map(|hit| hit["_index"].as_str())
+        .collect();
+    indices.sort_unstable();
+    assert_eq!(indices, ["logs", "self:logs"], "{found}");
+    assert_eq!(
+        responses[1]["_clusters"],
+        json!({"total": 2, "successful": 2, "skipped": 0})
+    );
+}
