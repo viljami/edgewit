@@ -1,0 +1,187 @@
+//! The lines of a `_bulk` body, one at a time.
+
+use serde_json::{Map, Value};
+
+use super::{Action, Operation, Payload, line::ActionLine};
+use crate::{
+    error::{ErrorKind, IndexError},
+    id,
+    update::UpdateRequest,
+};
+
+/// The metadata of an action line.
+#[derive(Debug, Default)]
+struct Metadata {
+    index: Option<String>,
+    id: Option<String>,
+    pipeline: Option<String>,
+    routing: Option<String>,
+}
+
+/// Turns NDJSON lines into operations, one line at a time.
+#[derive(Debug)]
+pub struct Parser {
+    default_index: Option<String>,
+    /// The request's `routing`, for action lines that give none.
+    default_routing: Option<String>,
+    line: usize,
+    /// An action line waiting for its source line.
+    pending: Option<(Action, Metadata)>,
+}
+
+impl Parser {
+    /// A parser for `POST /_bulk` (`default_index` `None`) or `POST /{index}/_bulk`.
+    #[must_use]
+    pub fn new(default_index: Option<String>) -> Self {
+        Self {
+            default_index,
+            default_routing: None,
+            line: 0,
+            pending: None,
+        }
+    }
+
+    /// The parser with the request's `routing` for action lines that give none (ADR 0097).
+    #[must_use]
+    pub fn with_routing(mut self, routing: Option<String>) -> Self {
+        self.default_routing = routing.filter(|routing| !routing.is_empty());
+        self
+    }
+
+    /// Reads the next line (without its `\n`). Returns the operation it completes, if any.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's request-level errors: a malformed action line, an unknown action or metadata field, a missing
+    /// index, an id over 512 bytes, or an update body it cannot parse. The whole request fails with them.
+    pub fn line(&mut self, text: &str) -> Result<Option<Operation>, IndexError> {
+        self.line += 1;
+        if let Some((action, metadata)) = self.pending.take() {
+            return self.complete(action, metadata, text).map(Some);
+        }
+        if text.trim().is_empty() {
+            return Ok(None);
+        }
+        let (action, metadata) = self.action(text)?;
+        if action == Action::Delete {
+            return self.complete(action, metadata, "").map(Some);
+        }
+        self.pending = Some((action, metadata));
+        Ok(None)
+    }
+
+    fn action(&self, text: &str) -> Result<(Action, Metadata), IndexError> {
+        let line = self.line;
+        let first = serde_json::from_str::<ActionLine>(text).map_err(|err| {
+            IndexError::of(
+                ErrorKind::JsonParseException,
+                format!("failed to parse action/metadata line [{line}]: {err}"),
+            )
+        })?;
+        let (name, metadata) = match first {
+            ActionLine::First(name, metadata) => (name, metadata),
+            ActionLine::Empty => {
+                return Err(IndexError::illegal_argument(format!(
+                    "Malformed action/metadata line [{line}], expected FIELD_NAME but found [END_OBJECT]"
+                )));
+            }
+            ActionLine::Other(token) => {
+                return Err(IndexError::illegal_argument(format!(
+                    "Malformed action/metadata line [{line}], expected START_OBJECT but found [{token}]"
+                )));
+            }
+        };
+        let Some(action) = Action::named(&name) else {
+            return Err(IndexError::illegal_argument(format!(
+                "Malformed action/metadata line [{line}], expected one of [create, delete, index, update] but \
+                 found [{name}]"
+            )));
+        };
+        let Value::Object(metadata) = metadata else {
+            return Err(IndexError::illegal_argument(format!(
+                "Malformed action/metadata line [{line}], expected START_OBJECT but found [{}]",
+                token(&metadata)
+            )));
+        };
+        Ok((action, self.metadata(metadata)?))
+    }
+
+    fn metadata(&self, metadata: Map<String, Value>) -> Result<Metadata, IndexError> {
+        let mut out = Metadata::default();
+        for (key, value) in metadata {
+            let text = match &value {
+                Value::String(text) => text.clone(),
+                other => other.to_string(),
+            };
+            match key.as_str() {
+                "_index" => out.index = Some(text),
+                "_id" => out.id = Some(text),
+                "pipeline" => out.pipeline = Some(text),
+                "routing" => out.routing = Some(text),
+                _ => {
+                    return Err(IndexError::illegal_argument(format!(
+                        "Action/metadata line [{}] contains an unknown parameter [{key}]",
+                        self.line
+                    )));
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    fn complete(
+        &self,
+        action: Action,
+        metadata: Metadata,
+        source: &str,
+    ) -> Result<Operation, IndexError> {
+        let Metadata {
+            index,
+            id,
+            pipeline,
+            routing,
+        } = metadata;
+        let index = index
+            .or_else(|| self.default_index.clone())
+            .ok_or_else(|| IndexError::validation("index is missing"))?;
+        if let Some(id) = &id {
+            id::check(id)?;
+        } else if matches!(action, Action::Update | Action::Delete) {
+            return Err(IndexError::validation("id is missing"));
+        }
+        let payload = match action {
+            Action::Index | Action::Create => Payload::Source(source.to_owned()),
+            Action::Update => Payload::Update(UpdateRequest::parse(source)?),
+            Action::Delete => Payload::None,
+        };
+        Ok(Operation {
+            action,
+            index,
+            id,
+            payload,
+            pipeline: pipeline.filter(|_| matches!(action, Action::Index | Action::Create)),
+            routing: routing
+                .filter(|routing| !routing.is_empty())
+                .or_else(|| self.default_routing.clone()),
+        })
+    }
+
+    /// Whether an action line is still waiting for its source line: OpenSearch drops it.
+    #[must_use]
+    pub fn is_waiting(&self) -> bool {
+        self.pending.is_some()
+    }
+}
+
+/// The parser token OpenSearch names for a value.
+#[must_use]
+pub fn token(value: &Value) -> &'static str {
+    match value {
+        Value::Null => "VALUE_NULL",
+        Value::Bool(_) => "VALUE_BOOLEAN",
+        Value::Number(_) => "VALUE_NUMBER",
+        Value::String(_) => "VALUE_STRING",
+        Value::Array(_) => "START_ARRAY",
+        Value::Object(_) => "START_OBJECT",
+    }
+}
