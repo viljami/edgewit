@@ -1,6 +1,6 @@
 # 0102. Replicas after a failover
 
-Status: accepted, amended by ADR 0128 (a replica that holds nothing extra is not copied whole). Spec §3 (cluster
+Status: accepted, amended by ADR 0128 (a replica is brought in line without a whole copy). Spec §3 (cluster
 mode). Builds on ADR 0023 (replicas), ADR 0052 (catch-up recovery) and ADR 0100 (segment replication).
 
 ## Context
