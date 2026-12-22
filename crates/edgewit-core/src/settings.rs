@@ -95,6 +95,9 @@ pub struct IndexSettings {
     /// `index.max_terms_count`: the most values one `terms` query may have, 65,536 when unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_terms_count: Option<u32>,
+    /// The settings kept only to be shown again, by their `index.` key ([`without_effect`], ADR 0104).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub without_effect: std::collections::BTreeMap<String, String>,
 }
 
 /// OpenSearch's default: one replica, no `refresh_interval` shown.
@@ -117,6 +120,7 @@ impl Default for IndexSettings {
             follower_of: None,
             segment_replication: false,
             max_terms_count: None,
+            without_effect: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -201,6 +205,7 @@ impl IndexSettings {
         for (key, value) in flat(value) {
             settings.set(&key, value.as_deref())?;
         }
+        without_effect::check_routing_shards(&settings)?;
         settings.expand_replicas();
         Ok(settings)
     }
@@ -222,7 +227,10 @@ impl IndexSettings {
             .0
             .iter()
             .map(|(key, _)| key.as_str())
-            .filter(|key| [SHARDS, TIMESTAMP_FIELD, REPLICATION_TYPE].contains(key))
+            .filter(|key| {
+                [SHARDS, TIMESTAMP_FIELD, REPLICATION_TYPE].contains(key)
+                    || without_effect::is_fixed(key)
+            })
             .collect();
         if !fixed.is_empty() {
             return Err(IndexError::illegal_argument(format!(
@@ -243,9 +251,7 @@ impl IndexSettings {
         match (key, value) {
             (SHARDS, None) => self.number_of_shards = default.number_of_shards,
             (SHARDS, Some(value)) => {
-                let shards = at_least(SHARDS, value, 1)?;
-                self.number_of_shards = u32::try_from(shards)
-                    .ok()
+                self.number_of_shards = Some(at_least(SHARDS, value, 1)?)
                     .filter(|shards| *shards <= crate::routing::MAX_SHARDS)
                     .ok_or_else(|| {
                         IndexError::illegal_argument(format!(
@@ -255,14 +261,7 @@ impl IndexSettings {
                     })?;
             }
             (REPLICAS, None) => self.number_of_replicas = default.number_of_replicas,
-            (REPLICAS, Some(value)) => {
-                let replicas = at_least(REPLICAS, value, 0)?;
-                self.number_of_replicas = u32::try_from(replicas).map_err(|_| {
-                    IndexError::illegal_argument(format!(
-                        "Failed to parse value [{value}] for setting [{REPLICAS}]"
-                    ))
-                })?;
-            }
+            (REPLICAS, Some(value)) => self.number_of_replicas = at_least(REPLICAS, value, 0)?,
             (REFRESH_INTERVAL, value) => self.refresh_interval = value.map(str::to_owned),
             (REPLICATION_TYPE, value) => self.segment_replication = replicas::segment(value)?,
             (RETENTION, value) => self.retention_days = value.map(retention_days).transpose()?,
@@ -272,14 +271,7 @@ impl IndexSettings {
             (FINAL_PIPELINE, value) => self.final_pipeline = value.map(str::to_owned),
             (MAX_TERMS_COUNT, value) => {
                 self.max_terms_count = value
-                    .map(|value| {
-                        let count = at_least(MAX_TERMS_COUNT, value, 1)?;
-                        u32::try_from(count).map_err(|_| {
-                            IndexError::illegal_argument(format!(
-                                "Failed to parse value [{value}] for setting [{MAX_TERMS_COUNT}]"
-                            ))
-                        })
-                    })
+                    .map(|value| at_least(MAX_TERMS_COUNT, value, 1))
                     .transpose()?;
             }
             (DELAYED_TIMEOUT, value) => {
@@ -289,15 +281,7 @@ impl IndexSettings {
                 self.delayed_timeout = value.map(str::to_owned);
             }
             (READ_ONLY_ALLOW_DELETE, value) => {
-                self.read_only_allow_delete = match value {
-                    None | Some("false") => false,
-                    Some("true") => true,
-                    Some(other) => {
-                        return Err(IndexError::illegal_argument(format!(
-                            "Failed to parse value [{other}] as only [true] or [false] are allowed."
-                        )));
-                    }
-                };
+                self.read_only_allow_delete = value.map(boolean).transpose()?.unwrap_or(false);
             }
             (AUTO_EXPAND_REPLICAS, value) => {
                 if let Some(value) = value {
@@ -312,6 +296,13 @@ impl IndexSettings {
                     None => self.routing_allocation.remove(&filter),
                 };
             }
+            (key, value) if without_effect::is_known(key) => match value {
+                Some(value) => {
+                    without_effect::check(key, value)?;
+                    self.without_effect.insert(key.to_owned(), value.to_owned());
+                }
+                None => _ = self.without_effect.remove(key),
+            },
             _ => return Err(unknown(key)),
         }
         Ok(())
@@ -444,23 +435,38 @@ fn retention_days(value: &str) -> Result<u16, IndexError> {
 }
 
 /// An integer setting with OpenSearch's lower bound and its messages.
-fn at_least(key: &str, value: &str, min: i64) -> Result<i64, IndexError> {
-    let parsed: i64 = value.parse().map_err(|_| {
+fn at_least(key: &str, value: &str, min: u32) -> Result<u32, IndexError> {
+    let parsed: i32 = value.parse().map_err(|_| {
         IndexError::illegal_argument(format!(
             "Failed to parse value [{value}] for setting [{key}]"
         ))
+        .with_caused_by(IndexError::number_format(value))
     })?;
-    if parsed < min {
-        return Err(IndexError::illegal_argument(format!(
-            "Failed to parse value [{value}] for setting [{key}] must be >= {min}"
-        )));
+    u32::try_from(parsed)
+        .ok()
+        .filter(|parsed| *parsed >= min)
+        .ok_or_else(|| {
+            IndexError::illegal_argument(format!(
+                "Failed to parse value [{value}] for setting [{key}] must be >= {min}"
+            ))
+        })
+}
+
+/// A boolean setting with OpenSearch's message.
+fn boolean(value: &str) -> Result<bool, IndexError> {
+    match value {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        other => Err(IndexError::illegal_argument(format!(
+            "Failed to parse value [{other}] as only [true] or [false] are allowed."
+        ))),
     }
-    Ok(parsed)
 }
 
 mod follower;
 mod replicas;
 mod time;
+mod without_effect;
 
 pub use replicas::REPLICATION_TYPE;
 use replicas::auto_expand_bounds;
