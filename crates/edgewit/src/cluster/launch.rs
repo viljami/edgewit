@@ -99,6 +99,7 @@ pub async fn launch(config: &Config, engine: Arc<Engine>, node: Arc<Node>) -> io
         std::future::pending(),
     ));
     tokio::spawn(discovery::run(Arc::clone(&cluster)));
+    tokio::spawn(super::reach::watch(Arc::clone(&cluster)));
     if importing {
         tokio::spawn(super::import::run(
             Arc::clone(&context),

@@ -19,7 +19,7 @@ use super::Cluster;
 
 /// How long a node may stay silent before the manager counts it as gone: OpenSearch's follower checks give up after
 /// three failed one-second checks plus their timeouts.
-const LIVENESS: Duration = Duration::from_secs(5);
+pub(super) const LIVENESS: Duration = Duration::from_secs(5);
 /// How often discovery and the manager's duties run.
 const TICK: Duration = Duration::from_millis(500);
 /// How long one discovery probe waits.

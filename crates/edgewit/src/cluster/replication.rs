@@ -100,10 +100,14 @@ impl Replicator for Replicas {
                 .clone();
             let message = &message;
             Some(async move {
-                let sent = cluster
-                    .client
-                    .post_json::<_, u64>(&member.transport, REPLICATE, message, WRITE_TIMEOUT)
-                    .await;
+                let sent = cluster.client.post_json::<_, u64>(
+                    &member.transport,
+                    REPLICATE,
+                    message,
+                    WRITE_TIMEOUT,
+                );
+                let sent = cluster.unless_cut_off(cluster.unless_gone(&member.id, sent));
+                let sent = sent.await;
                 (member.id, sent)
             })
         });
@@ -144,12 +148,13 @@ impl Replicator for Replicas {
             .filter(|node| state.live.contains(*node))
             .filter_map(|node| state.members.get(node))
             .map(|member| {
-                cluster.client.post_json::<_, ()>(
+                let refreshed = cluster.client.post_json::<_, ()>(
                     &member.transport,
                     REFRESH,
                     &message,
                     REFRESH_TIMEOUT,
-                )
+                );
+                cluster.unless_cut_off(cluster.unless_gone(&member.id, refreshed))
             });
         for refreshed in block_on(futures_util::future::join_all(sends)) {
             if let Err(err) = refreshed {
@@ -201,7 +206,8 @@ fn mark_stale(
         ),
         ..IndexError::shard_unavailable(uuid, shard)
     };
-    let version = block_on(cluster.propose_anywhere(command)).map_err(unavailable)?;
+    let version =
+        block_on(cluster.unless_cut_off(cluster.propose_anywhere(command))).map_err(unavailable)?;
     if !block_on(cluster.wait_synced(version)) {
         return Err(unavailable("the cluster state did not arrive".to_owned()));
     }

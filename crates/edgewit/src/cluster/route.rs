@@ -399,18 +399,16 @@ async fn send(
         Err(refused) => return Ok(refused.into_response()),
     };
     let path = parts.uri.path_and_query().map_or("/", |path| path.as_str());
-    let sent = context
-        .cluster
-        .client
-        .send(
-            &member.transport,
-            parts.method,
-            &format!("{prefix}{path}"),
-            &headers,
-            body,
-            timeout,
-        )
-        .await;
+    let path = format!("{prefix}{path}");
+    let sent = context.cluster.client.send(
+        &member.transport,
+        parts.method,
+        &path,
+        &headers,
+        body,
+        timeout,
+    );
+    let sent = context.cluster.unless_gone(&member.id, sent).await;
     match sent {
         Ok(reply) => {
             let mut response = Response::new(Body::from(reply.body));

@@ -301,16 +301,17 @@ async fn fan_out(
             }
             let (path, body) = secured::encode(request, identity);
             let body = body.map_err(|err| failed(500, err.to_string()))?;
+            let headers = axum::http::HeaderMap::new();
+            let reply = cluster.client.send(
+                &member.transport,
+                axum::http::Method::POST,
+                path,
+                &headers,
+                Bytes::from(body),
+                SHARD_TIMEOUT,
+            );
             let reply = cluster
-                .client
-                .send(
-                    &member.transport,
-                    axum::http::Method::POST,
-                    path,
-                    &axum::http::HeaderMap::new(),
-                    Bytes::from(body),
-                    SHARD_TIMEOUT,
-                )
+                .unless_gone(&member.id, reply)
                 .await
                 .map_err(|err| failed(503, err.to_string()))?;
             if !reply.status.is_success() {
