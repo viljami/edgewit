@@ -250,11 +250,7 @@ pub(super) async fn check(cluster: &Cluster, message: &Records) -> Result<(), Re
     let state = cluster.state();
     let ok = state
         .copies(&message.uuid, message.shard)
-        .is_some_and(|copies| {
-            copies.term == message.term
-                && copies.primary.as_deref() == Some(message.primary.as_str())
-                && copies.replicas.contains(&cluster.local.id)
-        });
+        .is_some_and(|copies| is_current(copies, message, &cluster.local.id));
     if ok {
         Ok(())
     } else {
@@ -264,6 +260,14 @@ pub(super) async fn check(cluster: &Cluster, message: &Records) -> Result<(), Re
         )
             .into_response())
     }
+}
+
+/// Whether the primary that sent `message` still holds its shard's term, and node `local` one of its replicas. A
+/// node that lost the primary and got it back sends the same name under a later term.
+fn is_current(copies: &Copies, message: &Records, local: &str) -> bool {
+    copies.term == message.term
+        && copies.primary.as_deref() == Some(message.primary.as_str())
+        && copies.replicas.iter().any(|node| node == local)
 }
 
 /// The transport endpoint of a primary's writes: applies them to this node's replica.
@@ -384,3 +388,6 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
+
+#[cfg(test)]
+mod tests;

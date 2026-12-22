@@ -138,15 +138,22 @@ impl Security {
         }
         let user = User::internal(name, internal);
         let subject = Arc::new(self.subject(&config, user, host));
+        self.remember(&config, self.key(name, password, host), &subject);
+        Some(subject)
+    }
+
+    /// Caches `subject` under `key`, unless `config`, which its password was checked against, was replaced meanwhile:
+    /// the password or the user may be gone from the new one.
+    fn remember(&self, config: &Arc<SecurityConfig>, key: [u8; 32], subject: &Arc<Subject>) {
         let mut cache = self.lock_cache();
+        // `replace` sets the configuration first and then empties the cache, which this lock holds back.
+        if !Arc::ptr_eq(config, &self.config()) {
+            return;
+        }
         if cache.len() >= MAX_CACHED {
             cache.clear();
         }
-        cache.insert(
-            self.key(name, password, host),
-            (Instant::now(), Arc::clone(&subject)),
-        );
-        Some(subject)
+        cache.insert(key, (Instant::now(), Arc::clone(subject)));
     }
 
     /// The subject for `user` under `config`, as a request from `host`.
