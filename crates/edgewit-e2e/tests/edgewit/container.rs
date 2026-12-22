@@ -29,10 +29,15 @@ impl Container {
 
     /// `docker run -d <docker_args> $EDGEWIT_IMAGE <command>`: the image's own default, security on.
     pub async fn secured(docker_args: &[&str], command: &[&str]) -> Self {
+        Self::of(&edgewit_image(), docker_args, command).await
+    }
+
+    /// `docker run -d <docker_args> <image> <command>`, for a test that also runs an image other than its own.
+    pub async fn of(image: &str, docker_args: &[&str], command: &[&str]) -> Self {
         let output = Command::new("docker")
             .args(["run", "-d"])
             .args(docker_args)
-            .arg(edgewit_image())
+            .arg(image)
             .args(command)
             .output()
             .await
