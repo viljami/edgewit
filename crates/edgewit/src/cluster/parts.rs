@@ -10,7 +10,7 @@ use edgewit_core::{engine::Engine, search::partial::ShardPartial};
 use super::{
     Cluster,
     held::{self, Answer, Ask},
-    search::{Plan, ShardSearch, failed, late::Left},
+    search::{Plan, ShardSearch, Shards, failed, is_elsewhere, late::Left},
 };
 use crate::{
     contexts::{self, Context, Held},
@@ -28,7 +28,27 @@ pub struct Opening {
     pub scroll: bool,
 }
 
-/// Opens a part on each node of `plan`, answering the parts and, for a scroll, the first page's partials. When a
+impl Opening {
+    /// What opens this on a node, over its `shards`, each at its place in `places`.
+    fn ask(&self, shards: &Shards, places: &BTreeMap<(String, u32), usize>) -> Ask {
+        Ask::Open {
+            search: ShardSearch {
+                shards: shards.clone(),
+                ..self.search.clone()
+            },
+            places: shards
+                .iter()
+                .map(|shard| places.get(shard).copied().unwrap_or(0))
+                .collect(),
+            identity: self.identity.clone(),
+            owner: self.owner.clone(),
+            keep_ms: millis(self.keep),
+            scroll: self.scroll,
+        }
+    }
+}
+
+/// Opens a part on each node of `plan`, and on the next copy's node for a shard a node does not hold, answering the parts and, for a scroll, the first page's partials. When a
 /// node refuses, the parts already open are freed.
 ///
 /// # Errors
@@ -36,45 +56,41 @@ pub struct Opening {
 /// The first node's error.
 pub(crate) async fn open(
     (cluster, engine): (&Arc<Cluster>, &Arc<Engine>),
-    plan: Plan,
+    mut plan: Plan,
     opening: Opening,
 ) -> Result<(Held, Vec<ShardPartial>), Response> {
     let places = places(&plan);
     let mut nodes = Vec::new();
     let mut partials = Vec::new();
     let mut refused = None;
-    for (member, shards) in plan.by_node.values() {
-        let ask = Ask::Open {
-            search: ShardSearch {
-                shards: shards.clone(),
-                ..opening.search.clone()
-            },
-            places: shards
-                .iter()
-                .map(|shard| places.get(shard).copied().unwrap_or(0))
-                .collect(),
-            identity: opening.identity.clone(),
-            owner: opening.owner.clone(),
-            keep_ms: millis(opening.keep),
-            scroll: opening.scroll,
-        };
-        match held::send((cluster, engine), member, ask).await {
-            Ok((
-                Answer::Opened {
-                    number,
-                    partials: mut more,
-                },
-                _,
-            )) => {
-                nodes.push((member.id.clone(), number));
-                partials.append(&mut more);
+    let mut round = plan.first();
+    while !round.is_empty() {
+        let mut lost = Vec::new();
+        for (member, shards) in round {
+            let ask = opening.ask(&shards, &places);
+            match held::send((cluster, engine), &member, ask).await {
+                Ok((
+                    Answer::Opened {
+                        number,
+                        partials: mut more,
+                    },
+                    _,
+                )) => {
+                    nodes.push((member.id, number));
+                    partials.append(&mut more);
+                }
+                Ok(_) => refused = Some(failed(500, "unexpected answer".to_owned())),
+                Err(response) if is_elsewhere(&response) => lost.push((member.id, shards)),
+                Err(response) => refused = Some(response),
             }
-            Ok(_) => refused = Some(failed(500, "unexpected answer".to_owned())),
-            Err(response) => refused = Some(response),
+            if refused.is_some() {
+                break;
+            }
         }
-        if refused.is_some() {
-            break;
-        }
+        round = match refused {
+            None => plan.next(cluster, lost).await,
+            Some(_) => Vec::new(),
+        };
     }
     let held = Held {
         index: opening.search.index,

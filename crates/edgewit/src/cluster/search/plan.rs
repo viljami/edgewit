@@ -1,22 +1,89 @@
-//! Which node searches each shard: the copy a search reads it from.
+//! Which node searches each shard: the copy a search reads it from, and the next copy when that one is not there
+//! (ADR 0137).
 
-use std::collections::BTreeMap;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    future::Future,
+    time::Duration,
+};
 
-use edgewit_cluster::Member;
+use axum::response::Response;
+use edgewit_cluster::{ClusterState, Member};
 use edgewit_core::{catalog::IndexMeta, engine::Engine, error::IndexError};
+use tokio::time::Instant;
 
+use super::is_elsewhere;
 use crate::{
     cluster::Cluster,
     preference::{Candidate, Only, Pick, Preference},
 };
 
+/// How long a search looks for a copy of a shard that none of the nodes it asked holds: a node may know the newest
+/// cluster state a moment before the others, or before it holds the shards that state gives it.
+const PATIENCE: Duration = Duration::from_secs(2);
+
+/// How long it waits before it asks the same nodes again.
+const PAUSE: Duration = Duration::from_millis(50);
+
+/// Shards by index uuid and number.
+pub(crate) type Shards = Vec<(String, u32)>;
+
+/// The nodes to ask, each with the shards to ask it for.
+type Round = Vec<(Member, Shards)>;
+
 /// The shards of a search, by the node of the copy each is read from, and the ones without a copy to read.
 pub(crate) struct Plan {
-    pub(crate) by_node: BTreeMap<String, (Member, Vec<(String, u32)>)>,
+    /// Shards by the node to ask for them.
+    pub(crate) by_node: BTreeMap<String, (Member, Shards)>,
     pub(crate) failed: Vec<(String, u32)>,
     pub(crate) metas: BTreeMap<String, IndexMeta>,
     /// Whether some shard is read from a replica.
     pub(super) replicas: bool,
+    choice: Choice,
+}
+
+/// How a search chooses among a shard's copies.
+struct Choice {
+    pick: Pick,
+    turn: usize,
+    /// The copies that were not there: node id, index uuid and shard number.
+    missing: BTreeSet<(String, String, u32)>,
+    /// When the search stops looking for a copy, once one was not there.
+    until: Option<Instant>,
+}
+
+impl Choice {
+    /// The node of the copy to read shard `number` of index `uuid` from, and whether that is the primary.
+    fn copy<'a>(
+        &self,
+        state: &'a ClusterState,
+        local: &str,
+        (uuid, number): (&str, u32),
+    ) -> Option<(&'a Member, bool)> {
+        let copies = state.copies(uuid, number)?;
+        let primary = copies.primary.iter().map(|node| Candidate {
+            node,
+            primary: true,
+        });
+        let replicas = copies
+            .replicas
+            .iter()
+            .filter(|node| copies.in_sync.contains(*node))
+            .map(|node| Candidate {
+                node,
+                primary: false,
+            });
+        let candidates: Vec<Candidate<'_>> = primary
+            .chain(replicas)
+            .filter(|copy| state.live.contains(copy.node))
+            .filter(|copy| {
+                let copy = (copy.node.to_owned(), uuid.to_owned(), number);
+                !self.missing.contains(&copy)
+            })
+            .collect();
+        let copy = self.pick.pick(&candidates, local, number, self.turn)?;
+        Some((state.members.get(copy.node)?, copy.primary))
+    }
 }
 
 /// Which copy of each shard of `index` this node searches: among the live primary and in-sync replicas, as `pick`
@@ -34,42 +101,24 @@ pub(crate) fn plan(
     let mut names = engine.catalog().resolve(index)?;
     names.sort();
     let state = cluster.state();
-    let turn = Preference::turn();
     let mut plan = Plan {
         by_node: BTreeMap::new(),
         failed: Vec::new(),
         metas: BTreeMap::new(),
         replicas: false,
+        choice: Choice {
+            pick: pick.clone(),
+            turn: Preference::turn(),
+            missing: BTreeSet::new(),
+            until: None,
+        },
     };
     for meta in names.iter().filter_map(|name| engine.catalog().get(name)) {
         for number in (0..meta.settings.number_of_shards)
             .filter(|n| only.keeps(meta.settings.number_of_shards, *n))
         {
-            let candidates: Vec<Candidate<'_>> = state
-                .copies(&meta.uuid, number)
-                .map(|copies| {
-                    let primary = copies.primary.iter().map(|node| Candidate {
-                        node,
-                        primary: true,
-                    });
-                    let replicas = copies
-                        .replicas
-                        .iter()
-                        .filter(|node| copies.in_sync.contains(*node))
-                        .map(|node| Candidate {
-                            node,
-                            primary: false,
-                        });
-                    primary
-                        .chain(replicas)
-                        .filter(|copy| state.live.contains(copy.node))
-                        .collect()
-                })
-                .unwrap_or_default();
-            let member = pick
-                .pick(&candidates, &cluster.local.id, number, turn)
-                .and_then(|copy| Some((state.members.get(copy.node)?, copy.primary)));
-            match member {
+            let shard = (meta.uuid.as_str(), number);
+            match plan.choice.copy(&state, &cluster.local.id, shard) {
                 Some((member, primary)) => {
                     plan.replicas |= !primary;
                     plan.by_node
@@ -84,4 +133,110 @@ pub(crate) fn plan(
         plan.metas.insert(meta.name.clone(), meta);
     }
     Ok(plan)
+}
+
+impl Plan {
+    /// How many shards the search reads or fails to.
+    pub(crate) fn shards(&self) -> usize {
+        let planned: usize = self.by_node.values().map(|(_, shards)| shards.len()).sum();
+        planned + self.failed.len()
+    }
+
+    /// Whether `engine`, on node `local`, holds the primary of every shard the search reads.
+    pub(super) fn is_held_by(&self, engine: &Engine, local: &str) -> bool {
+        !self.replicas
+            && self.failed.is_empty()
+            && self.by_node.iter().all(|(node, (_, shards))| {
+                node == local
+                    && shards
+                        .iter()
+                        .all(|(uuid, number)| engine.is_local(uuid, *number))
+            })
+    }
+
+    /// The nodes the search asks first.
+    pub(crate) fn first(&self) -> Round {
+        self.by_node.values().cloned().collect()
+    }
+
+    /// Asks each node for its shards, all nodes at once, and the next copy's node for the shards a node does not hold.
+    /// A shard no copy of which is there joins `failed`.
+    ///
+    /// # Errors
+    ///
+    /// The first other error of a node.
+    pub(crate) async fn ask<T, F: Future<Output = Result<T, Response>>>(
+        &mut self,
+        cluster: &Cluster,
+        ask: impl Fn(Member, Shards) -> F,
+    ) -> Result<Vec<T>, Response> {
+        let mut round = self.first();
+        let mut answers = Vec::new();
+        while !round.is_empty() {
+            let asks = round
+                .iter()
+                .map(|(member, shards)| ask(member.clone(), shards.clone()));
+            let answered = futures_util::future::join_all(asks).await;
+            let mut lost = Vec::new();
+            for ((member, shards), answer) in round.into_iter().zip(answered) {
+                match answer {
+                    Ok(answer) => answers.push(answer),
+                    Err(response) if is_elsewhere(&response) => lost.push((member.id, shards)),
+                    Err(response) => return Err(response),
+                }
+            }
+            round = self.next(cluster, lost).await;
+        }
+        Ok(answers)
+    }
+
+    /// The next copy of each shard of `lost`, which the node named with it does not hold. Once every copy of a shard was
+    /// asked, all are asked again until [`PATIENCE`] is over; the shard then joins `failed`. Each shard is asked for on
+    /// its own: a node refuses all the shards it is asked for when it lacks one.
+    pub(crate) async fn next(&mut self, cluster: &Cluster, lost: Vec<(String, Shards)>) -> Round {
+        let mut round = Round::new();
+        if lost.is_empty() {
+            return round;
+        }
+        let until = *self
+            .choice
+            .until
+            .get_or_insert_with(|| Instant::now() + PATIENCE);
+        let mut left = Vec::new();
+        for (node, shards) in lost {
+            for (uuid, number) in shards {
+                self.choice
+                    .missing
+                    .insert((node.clone(), uuid.clone(), number));
+                left.push((uuid, number));
+            }
+        }
+        loop {
+            let state = cluster.state();
+            left.retain(|(uuid, number)| {
+                let copy = self.choice.copy(&state, &cluster.local.id, (uuid, *number));
+                if let Some((member, _)) = copy {
+                    round.push((member.clone(), vec![(uuid.clone(), *number)]));
+                }
+                copy.is_none()
+            });
+            if left.is_empty() || Instant::now() >= until {
+                break;
+            }
+            tokio::time::sleep(PAUSE).await;
+            self.choice
+                .missing
+                .retain(|(_, uuid, number)| !left.contains(&(uuid.clone(), *number)));
+        }
+        self.fail(left);
+        round
+    }
+
+    fn fail(&mut self, shards: Shards) {
+        for (uuid, number) in shards {
+            let name = self.metas.values().find(|meta| meta.uuid == uuid);
+            let name = name.map_or(uuid, |meta| meta.name.clone());
+            self.failed.push((name, number));
+        }
+    }
 }
