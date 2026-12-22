@@ -89,6 +89,17 @@ fn hit_ids(answer: &Value) -> Vec<String> {
 #[case::exists(json!({"query": "_exists_:k"}), &["1", "2", "4"])]
 #[case::missing(json!({"query": "NOT _exists_:k"}), &["3"])]
 #[case::everything(json!({"query": "*"}), &["1", "2", "3", "4"])]
+#[case::nothing(json!({"query": ""}), &[])]
+#[case::spaces(json!({"query": "  "}), &[])]
+#[case::phrase_type(json!({"query": "quick fox", "default_field": "title", "type": "phrase"}), &[])]
+#[case::phrase_type_with_slop(
+    json!({"query": "quick fox", "default_field": "title", "type": "phrase", "phrase_slop": 1}),
+    &["1"]
+)]
+#[case::phrase_type_between_operators(
+    json!({"query": "quick AND fox", "default_field": "title", "type": "phrase"}),
+    &["1"]
+)]
 #[tokio::test]
 async fn query_string_matches_lucene_syntax(#[case] options: Value, #[case] expected: &[&str]) {
     let index = index_with_text("qs").await;
@@ -131,6 +142,7 @@ async fn q_parameter_replaces_the_body_query() {
 #[rstest]
 #[case::unclosed_group("title:(fox")]
 #[case::unclosed_phrase("\"quick fox")]
+#[case::empty_group("fox ()")]
 #[case::leading_wildcard_off("*ox")]
 #[tokio::test]
 async fn query_string_refuses_malformed_syntax(#[case] text: &str) {
@@ -249,6 +261,16 @@ async fn query_string_is_lenient_over_every_field(
 #[case::wildcard("query_string", json!({"query": "wol*"}), 1.0)]
 #[case::regex("query_string", json!({"query": "/wol.*/"}), 1.0)]
 #[case::tie_breaker("query_string", json!({"query": "wol*", "fields": ["t", "k"], "tie_breaker": 0.5}), 1.5)]
+#[case::most_fields_prefix(
+    "query_string",
+    json!({"query": "wol*", "fields": ["t", "k"], "type": "most_fields"}),
+    2.0
+)]
+#[case::most_fields_word(
+    "query_string",
+    json!({"query": "wolf", "fields": ["k", "k2"], "type": "most_fields"}),
+    2.0
+)]
 #[case::field_boosts("query_string", json!({"query": "wol*", "fields": ["t^3", "k"]}), 3.0)]
 #[case::range("query_string", json!({"query": "[7 TO 7]", "fields": ["n^2", "m"]}), 2.0)]
 #[case::word("query_string", json!({"query": "wolf", "fields": ["k", "k2"]}), 1.0)]
@@ -341,5 +363,22 @@ async fn neighbouring_words_on_a_number_fail_as_one_text() {
     assert_eq!(
         cause["reason"], "failed to create query: For input string: \"5 6\"",
         "{answer}"
+    );
+}
+
+#[tokio::test]
+async fn query_string_refuses_an_unknown_type() {
+    let index = index_with_text("qs-type").await;
+    let body = json!({"query": {"query_string": {"query": "fox", "type": "bogus"}}}).to_string();
+
+    let (status, answer) = call("POST", &format!("/{index}/_search"), Some(&body)).await;
+
+    delete_index_quietly(&index).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    let cause = &answer["error"]["root_cause"][0];
+    assert_eq!(cause["type"], "parse_exception", "{answer}");
+    assert_eq!(
+        cause["reason"],
+        "failed to parse [multi_match] query type [bogus]. unknown type."
     );
 }
