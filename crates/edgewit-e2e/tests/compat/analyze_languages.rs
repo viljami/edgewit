@@ -139,6 +139,51 @@ async fn tokens(analyzer: &str, text: &str) -> Vec<(String, usize, usize, usize)
     include_str!("words/swedish.txt"),
     include_str!("words/swedish.stems.txt")
 )]
+#[case::arabic(
+    "arabic",
+    include_str!("words/arabic.txt"),
+    include_str!("words/arabic.stems.txt")
+)]
+#[case::bengali(
+    "bengali",
+    include_str!("words/bengali.txt"),
+    include_str!("words/bengali.stems.txt")
+)]
+#[case::bulgarian(
+    "bulgarian",
+    include_str!("words/bulgarian.txt"),
+    include_str!("words/bulgarian.stems.txt")
+)]
+#[case::czech(
+    "czech",
+    include_str!("words/czech.txt"),
+    include_str!("words/czech.stems.txt")
+)]
+#[case::hindi(
+    "hindi",
+    include_str!("words/hindi.txt"),
+    include_str!("words/hindi.stems.txt")
+)]
+#[case::indonesian(
+    "indonesian",
+    include_str!("words/indonesian.txt"),
+    include_str!("words/indonesian.stems.txt")
+)]
+#[case::latvian(
+    "latvian",
+    include_str!("words/latvian.txt"),
+    include_str!("words/latvian.stems.txt")
+)]
+#[case::persian(
+    "persian",
+    include_str!("words/persian.txt"),
+    include_str!("words/persian.stems.txt")
+)]
+#[case::sorani(
+    "sorani",
+    include_str!("words/sorani.txt"),
+    include_str!("words/sorani.stems.txt")
+)]
 #[tokio::test]
 async fn every_word_has_opensearchs_token(
     #[case] analyzer: &str,
@@ -224,6 +269,24 @@ async fn irish_prefixes_leave_their_word() {
     );
 }
 
+/// Persian and Sorani write a zero width non-joiner inside a word: in Persian it ends the token, in Sorani it is dropped.
+#[rstest]
+#[case::persian("persian", "کتاب\u{200C}ها ۱۲۳", &[("كتاب", 0, 4, 0), ("123", 8, 11, 2)])]
+#[case::sorani("sorani", "کتێبه\u{200C}کان ٣", &[("کتێب", 0, 9, 0), ("3", 10, 11, 1)])]
+#[case::hindi("hindi", "हिन्\u{200D}दी १२", &[("हिंद", 0, 7, 0), ("12", 8, 10, 1)])]
+#[tokio::test]
+async fn joiners_and_digits_of_other_scripts(
+    #[case] analyzer: &str,
+    #[case] text: &str,
+    #[case] expected: &[(&str, usize, usize, usize)],
+) {
+    let expected: Vec<_> = expected
+        .iter()
+        .map(|&(token, start, end, position)| (token.to_owned(), start, end, position))
+        .collect();
+    assert_eq!(tokens(analyzer, text).await, expected);
+}
+
 /// Lucene marks the few Dutch words whose stem it takes from a list.
 #[tokio::test]
 async fn explain_marks_the_dutch_words_with_a_given_stem() {
@@ -249,6 +312,8 @@ async fn explain_marks_the_dutch_words_with_a_given_stem() {
 #[case::irish_article(json!({"query_string": {"query": "g:d'Ath*"}}), 1)]
 #[case::irish_article_inside(json!({"query_string": {"query": "g:a*d'Air"}}), 1)]
 #[case::german_umlaut(json!({"query_string": {"query": "d:Häu*"}}), 1)]
+#[case::hindi_spelling(json!({"query_string": {"query": "h:हिन्द*"}}), 1)]
+#[case::persian_digits(json!({"query_string": {"query": "p:۱۲*"}}), 1)]
 #[case::catalan_article(json!({"query_string": {"query": "c:L'Aig*"}}), 1)]
 #[case::wildcard(json!({"wildcard": {"t": "IRM*"}}), 0)]
 #[case::prefix(json!({"prefix": {"r": "şco"}}), 0)]
@@ -258,13 +323,15 @@ async fn patterns_are_in_the_letters_of_the_language(#[case] query: Value, #[cas
     let mappings = json!({"mappings": {"properties": {
         "c": {"type": "text", "analyzer": "catalan"},
         "d": {"type": "text", "analyzer": "german"},
+        "h": {"type": "text", "analyzer": "hindi"},
+        "p": {"type": "text", "analyzer": "persian"},
         "t": {"type": "text", "analyzer": "turkish"},
         "g": {"type": "text", "analyzer": "irish"},
         "r": {"type": "text", "analyzer": "romanian"},
     }}});
     put_index(&index, Some(&mappings)).await;
     let document =
-        json!({"c": "Aigua", "d": "Haeuser", "t": "Irmak", "g": "nAthair", "r": "Şcoala"})
+        json!({"c": "Aigua", "h": "हिंदि", "p": "123", "d": "Haeuser", "t": "Irmak", "g": "nAthair", "r": "Şcoala"})
             .to_string();
     let path = format!("/{index}/_doc/1?refresh=true");
     assert_eq!(call("PUT", &path, Some(&document)).await.0, 201);
