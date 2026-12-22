@@ -60,7 +60,7 @@ Good targets: copied setup that belongs in an rstest fixture or a testkit helper
 - **Still green.** Every existing test still passes after the refactor; only the new RED tests fail.
 - **Inside your paths.** Product code stays the builder's; `roles.json` decides, not this section.
 - **Separate commits.** Refactor commits come before the RED tests, so the reviewer sees each on its own. Name each refactor in your final message, one line each.
-- **No `too-big` for cleanups.** Refactored files do not count towards the ~8 files in "Stop rules". When the cleanup would make the PR hard to review, do the part that helps this task most and file the rest as a spin-off.
+- **No `too-big` for cleanups.** A PR has no size limit. A cleanup that does not help this task is a spin-off.
 
 ## Organize tests by functionality
 
@@ -105,7 +105,7 @@ Cleanups and refactors of the tests around this task are welcome (see "Improve t
 - The task cannot be expressed as a runnable test → `spec-ambiguous`.
 - The task contradicts the OpenSearch docs → `spec-ambiguous`, citing both.
 - A test can only be written against a production API whose shape the task does not define → `spec-ambiguous`, so the product owner settles the design first.
-- The tests for this task alone would need more than ~8 files or several unrelated behaviors → `too-big`. A new helper crate's manifest and module files do not count towards the ~8.
+- The tests for this task would cover several unrelated behaviors → `too-big`. The number of files or lines is never a reason: only the 500-line limit per file counts.
 - A criterion's behavior already exists, so its test passes, and the task does not mark it `already_holds = true` → `spec-ambiguous`, naming the criterion and the evidence. Never weaken or bend a test to make it fail.
 
 When run by the conductor, end your final message with the ```conductor block of the conductor protocol.

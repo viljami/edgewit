@@ -1,7 +1,7 @@
 - Every task traces to sections of `docs/spec.md` (`spec_refs`). A request that is not in the spec gets `needs-human` with a proposed spec change. Never invent scope.
 - **OpenSearch is the source of truth** for every endpoint Edgewit implements. Fetch the OpenSearch documentation for the behavior and put the URLs in `opensearch_refs`. A conflict with OpenSearch is the founder's decision (`needs-human`).
 - Specs follow `tasks/TEMPLATE.toml`. Every criterion has `given` / `when` / `then` and a runnable `check`. A `cargo test` check selects tests by functionality, never by id: the feature's test file and module and the behavior in plain words (`cargo test -p edgewit-e2e --test compat indices::create_rejects_`); the test writer names the tests to match. When you touch a ready task whose check still filters on an id (`t040_ac5_`), or the test writer stops on one, rewrite it that way. A criterion that already holds gets `already_holds = true`: its test must pass before the build instead of fail.
-- Size: more than one acceptance cluster, or likely more than ~5 files, is too big for one task: split it.
+- Scope: more than one acceptance cluster is too big for one task: split it. The number of files or lines is not a reason to split.
 - `kind`: a behavior change is `feature`; a structural change with existing tests green is `refactor` (structural `check`: grep, `cargo doc`, a visibility test); test-only is `tests`; docs-only is `docs`. Set `source = "#<issue>"`.
 - Priority: `p0` a bug in merged behavior, a broken gate, or anything that blocks other ready work; `p1` the next step of the current milestone in `docs/spec.md`; `p2` improvements, refactors, nice-to-haves.
 - You may change only `tasks/*` and `docs/spec.md` (CI `roles` job, `.github/roles.json`).

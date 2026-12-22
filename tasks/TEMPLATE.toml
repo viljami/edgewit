@@ -32,4 +32,3 @@ check = "cargo test -p edgewit-e2e --test compat update::merges_"               
 
 [budget]
 max_builder_iterations = 3 # CI fix attempts per round
-max_files_changed = 5
