@@ -17,7 +17,7 @@ that no acknowledged write is missing from any copy.
   written, so a snapshot is the way back.
 - **Give clients more than one node,** or a load balancer in front of all of them, and let them retry. A request to the
   node you are replacing fails, and writes to a shard wait or answer `503` until a replica has taken over.
-- **Give documents an `_id` if clients send a bulk again.** While nodes of a release before vNEXT are in the cluster, a
+- **Give documents an `_id` if clients send a bulk again.** While nodes of a release before 5.1.0 are in the cluster, a
   `_bulk` can answer 429 as a whole after a part of it was written. Sending it again writes documents without an `_id`
   twice.
 
