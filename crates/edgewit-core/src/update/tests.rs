@@ -2,9 +2,10 @@ use rstest::rstest;
 use serde_json::json;
 
 use super::*;
+use crate::{catalog::IndexMeta, mapping::Mappings};
 
-fn mappings() -> Mappings {
-    Mappings::parse(&json!({
+fn index() -> IndexMeta {
+    let mappings = Mappings::parse(&json!({
         "dynamic": "strict",
         "properties": {
             "title": {"type": "keyword"},
@@ -12,7 +13,11 @@ fn mappings() -> Mappings {
             "meta": {"properties": {"a": {"type": "keyword"}, "b": {"type": "long"}}}
         }
     }))
-    .unwrap()
+    .unwrap();
+    IndexMeta {
+        mappings,
+        ..IndexMeta::new("i").unwrap()
+    }
 }
 
 fn stored(source: &str) -> StoredDoc {
@@ -26,9 +31,13 @@ fn stored(source: &str) -> StoredDoc {
 
 fn change(body: &str, current: Option<&str>) -> Result<Change, IndexError> {
     let current = current.map(stored);
-    UpdateRequest::parse(body)
-        .unwrap()
-        .change(&mappings(), "1", current.as_ref(), "i", "uuid")
+    UpdateRequest::parse(body).unwrap().change(
+        &Rules::of(&index()),
+        "1",
+        current.as_ref(),
+        "i",
+        "uuid",
+    )
 }
 
 fn indexed(source: &serde_json::Value) -> Change {

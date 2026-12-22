@@ -4,8 +4,8 @@ use serde_json::{Value, json};
 use super::*;
 use crate::error::ErrorKind;
 
-fn mappings(dynamic: &str) -> Mappings {
-    Mappings::parse(&json!({
+fn index(dynamic: &str) -> IndexMeta {
+    let mappings = Mappings::parse(&json!({
         "dynamic": dynamic,
         "properties": {
             "k": {"type": "keyword"},
@@ -22,11 +22,19 @@ fn mappings(dynamic: &str) -> Mappings {
             "meta": {"properties": {"a": {"type": "keyword"}, "inner": {"properties": {"x": {"type": "long"}}}}}
         }
     }))
-    .unwrap()
+    .unwrap();
+    IndexMeta {
+        mappings,
+        ..IndexMeta::new("i").unwrap()
+    }
 }
 
 fn check_json(dynamic: &str, document: &Value) -> Result<(), IndexError> {
-    check(&mappings(dynamic), "1", document.as_object().unwrap())
+    check(
+        &Rules::of(&index(dynamic)),
+        "1",
+        document.as_object().unwrap(),
+    )
 }
 
 #[rstest]
