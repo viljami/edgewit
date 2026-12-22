@@ -219,6 +219,24 @@ on, each remote checks the user's search permission with its own roles, mapped f
 roles, so a site decides what the central cluster may read. `_count`, `_msearch`, `collapse`, `top_hits`, scroll and
 point in time do not reach remote clusters yet.
 
+## Cross-cluster replication
+
+A central cluster can keep a live, read-only copy of a site's index (vNEXT). With the site named as a remote cluster,
+start a follower index:
+
+```sh
+curl -X PUT localhost:9200/_plugins/_replication/edge-1-logs/_start -H 'content-type: application/json' -d '{
+  "leader_alias": "edge-1", "leader_index": "logs"
+}'
+curl -s localhost:9200/_plugins/_replication/edge-1-logs/_status
+```
+
+The follower is created with the leader's mappings and copies its documents (`BOOTSTRAPPING`), then replays every
+later write and delete about once a second (`SYNCING`). A site that goes offline is caught up when it returns. Writes
+to the follower are refused until `_stop` makes it an ordinary index; `_pause` and `_resume` hold and restart the
+replay. With security on, the site checks the user who started the replication with its own roles. For now the
+site's primaries must be on the node the central cluster reaches, as on a site that runs as a cluster of one.
+
 ## Removing a node for good
 
 A cluster-manager-eligible node votes in elections. To take one out without risking the majority, exclude it from

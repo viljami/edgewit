@@ -5,6 +5,7 @@ mod apis;
 mod awareness;
 mod balance;
 mod by_query;
+mod ccr;
 mod disk;
 mod dynamic;
 mod filters;

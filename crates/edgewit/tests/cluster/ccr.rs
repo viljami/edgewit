@@ -1,0 +1,209 @@
+//! Cross-cluster replication (ADR 0087): a follower index pulls its leader index from a remote cluster's change feed.
+//! The cluster replicates from itself, through the remote `self` set to the node that holds the leader's primary:
+//! the follower gets the leader's documents, its later writes and deletes, and refuses writes of its own until the
+//! replication stops.
+
+use http::{Method, StatusCode};
+use serde_json::{Value, json};
+
+use super::Cluster;
+
+const LEADER: &str = r#"{"settings":{"number_of_shards":1,"number_of_replicas":0},
+    "mappings":{"properties":{"n":{"type":"long"}}}}"#;
+
+impl Cluster {
+    /// The transport address of the node holding `index`'s only primary.
+    async fn primary_transport(&self, at: usize, index: &str) -> String {
+        let rows = self
+            .wait(at, &format!("/_cat/shards/{index}?format=json"), |rows| {
+                rows[0]["state"] == "STARTED"
+            })
+            .await;
+        let name = rows[0]["node"].as_str().expect("a node name");
+        format!("127.0.0.1:{}", self.nodes[self.node(name)].transport)
+    }
+
+    async fn send(&self, at: usize, method: Method, path: &str, body: &str) -> Value {
+        let (status, answer) = self.call(at, method, path, Some(body)).await;
+        assert!(status.is_success(), "{path}: {status} {answer}");
+        answer
+    }
+
+    /// Waits until `copy` counts `count` documents.
+    async fn follower_count(&self, at: usize, count: u64) {
+        self.wait(at, "/copy/_count", |answer| answer["count"] == count)
+            .await;
+    }
+}
+
+impl Cluster {
+    /// Creates `leader` with ten documents, names this cluster's node holding its primary as the remote `self`, and
+    /// starts `copy` following `self:leader`: the status once it syncs.
+    async fn following(&self, at: usize) -> Value {
+        self.send(at, Method::PUT, "/leader", LEADER).await;
+        let docs: Vec<String> = (0..10)
+            .map(|n| {
+                format!(
+                    "{}\n{}\n",
+                    json!({"index": {"_id": n.to_string()}}),
+                    json!({"n": n})
+                )
+            })
+            .collect();
+        let docs = docs.concat();
+        self.send(at, Method::POST, "/leader/_bulk?refresh=true", &docs)
+            .await;
+        let seed = self.primary_transport(at, "leader").await;
+        let settings = json!({"persistent": {"cluster.remote.self.seeds": [seed]}}).to_string();
+        self.send(at, Method::PUT, "/_cluster/settings", &settings)
+            .await;
+        let start = r#"{"leader_alias":"self","leader_index":"leader"}"#;
+        let started = self
+            .send(at, Method::PUT, "/_plugins/_replication/copy/_start", start)
+            .await;
+        assert_eq!(started, json!({"acknowledged": true}));
+        self.wait(at, "/_plugins/_replication/copy/_status", |status| {
+            status["status"] == "SYNCING"
+        })
+        .await
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_follower_index_replays_its_leader() {
+    let cluster = Cluster::start().await;
+    let at = cluster.node("c1");
+    let status = cluster.following(at).await;
+    assert_eq!(
+        (
+            &status["leader_alias"],
+            &status["leader_index"],
+            &status["follower_index"]
+        ),
+        (&json!("self"), &json!("leader"), &json!("copy")),
+        "{status}"
+    );
+    cluster.follower_count(at, 10).await;
+    let settings = cluster.get(at, "/copy/_settings").await;
+    assert_eq!(
+        settings["copy"]["settings"]["index"]["plugins"]["replication"]["follower"]["leader_index"],
+        "leader"
+    );
+
+    // The follower refuses writes of its own.
+    let (status, refused) = cluster
+        .call(at, Method::PUT, "/copy/_doc/x", Some(r#"{"n":1}"#))
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{refused}");
+    assert_eq!(refused["error"]["type"], "cluster_block_exception");
+
+    // The leader's later writes and deletes reach it.
+    cluster
+        .send(
+            at,
+            Method::PUT,
+            "/leader/_doc/10?refresh=true",
+            r#"{"n":10}"#,
+        )
+        .await;
+    cluster
+        .send(at, Method::DELETE, "/leader/_doc/0?refresh=true", "")
+        .await;
+    cluster
+        .wait(at, "/copy/_search?q=n:10", |answer| {
+            answer["hits"]["total"]["value"] == 1
+        })
+        .await;
+    cluster
+        .wait(at, "/copy/_count?q=n:0", |answer| answer["count"] == 0)
+        .await;
+    cluster.follower_count(at, 10).await;
+
+    // Paused, it stays behind; resumed, it catches up.
+    let paused = cluster
+        .send(at, Method::POST, "/_plugins/_replication/copy/_pause", "{}")
+        .await;
+    assert_eq!(paused, json!({"acknowledged": true}));
+    let (status, again) = cluster
+        .call(
+            at,
+            Method::POST,
+            "/_plugins/_replication/copy/_pause",
+            Some("{}"),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{again}");
+    assert_eq!(again["error"]["reason"], "Index copy is already paused");
+    let status = cluster.get(at, "/_plugins/_replication/copy/_status").await;
+    assert_eq!(status["status"], "PAUSED", "{status}");
+    cluster
+        .send(
+            at,
+            Method::POST,
+            "/_plugins/_replication/copy/_resume",
+            "{}",
+        )
+        .await;
+    cluster
+        .send(
+            at,
+            Method::PUT,
+            "/leader/_doc/11?refresh=true",
+            r#"{"n":11}"#,
+        )
+        .await;
+    cluster.follower_count(at, 11).await;
+
+    // Stopped, it is an ordinary index.
+    cluster
+        .send(at, Method::POST, "/_plugins/_replication/copy/_stop", "{}")
+        .await;
+    let status = cluster.get(at, "/_plugins/_replication/copy/_status").await;
+    assert_eq!(status, json!({"status": "REPLICATION NOT IN PROGRESS"}));
+    let (status, written) = cluster
+        .call(at, Method::PUT, "/copy/_doc/x", Some(r#"{"n":1}"#))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{written}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn start_refuses_what_the_plugin_refuses() {
+    let cluster = Cluster::start().await;
+    let at = cluster.node("c1");
+    let (status, missing) = cluster
+        .call(
+            at,
+            Method::PUT,
+            "/_plugins/_replication/copy/_start",
+            Some(r#"{"leader_alias":"self"}"#),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{missing}");
+    assert_eq!(
+        missing["error"]["reason"],
+        "Validation Failed: 1: Mandatory params [leader_index] are missing for the request;"
+    );
+    let (status, unknown) = cluster
+        .call(
+            at,
+            Method::PUT,
+            "/_plugins/_replication/copy/_start",
+            Some(r#"{"leader_alias":"nowhere","leader_index":"leader"}"#),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{unknown}");
+    assert_eq!(unknown["error"]["type"], "no_such_remote_cluster_exception");
+    let (status, idle) = cluster
+        .call(
+            at,
+            Method::POST,
+            "/_plugins/_replication/copy/_pause",
+            Some("{}"),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{idle}");
+    assert_eq!(
+        idle["error"]["reason"],
+        "No replication in progress for index:copy"
+    );
+}

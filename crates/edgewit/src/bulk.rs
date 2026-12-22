@@ -11,7 +11,7 @@ use std::{
 use axum::{
     body::Body,
     extract::{Path, Query, State},
-    http::{Method, StatusCode, Uri},
+    http::{HeaderMap, Method, StatusCode, Uri},
     response::Response,
 };
 use edgewit_core::{
@@ -53,9 +53,19 @@ pub async fn post_all(
     State(ingest): State<Ingest>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
+    headers: HeaderMap,
     body: Body,
 ) -> Result<Response, Response> {
-    run((engine, ingest), &Method::POST, None, &uri, &query, body).await
+    let replay = crate::ccr::is_replay(&headers);
+    run(
+        (engine, ingest, replay),
+        &Method::POST,
+        None,
+        &uri,
+        &query,
+        body,
+    )
+    .await
 }
 
 /// Handles `PUT /_bulk`, the same as `POST`.
@@ -74,9 +84,19 @@ pub async fn put_all(
     State(ingest): State<Ingest>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
+    headers: HeaderMap,
     body: Body,
 ) -> Result<Response, Response> {
-    run((engine, ingest), &Method::PUT, None, &uri, &query, body).await
+    let replay = crate::ccr::is_replay(&headers);
+    run(
+        (engine, ingest, replay),
+        &Method::PUT,
+        None,
+        &uri,
+        &query,
+        body,
+    )
+    .await
 }
 
 /// Handles `POST /{index}/_bulk`: actions without `_index` write to `index`.
@@ -97,10 +117,12 @@ pub async fn post(
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
+    headers: HeaderMap,
     body: Body,
 ) -> Result<Response, Response> {
+    let replay = crate::ccr::is_replay(&headers);
     run(
-        (engine, ingest),
+        (engine, ingest, replay),
         &Method::POST,
         Some(index),
         &uri,
@@ -128,10 +150,12 @@ pub async fn put(
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
+    headers: HeaderMap,
     body: Body,
 ) -> Result<Response, Response> {
+    let replay = crate::ccr::is_replay(&headers);
     run(
-        (engine, ingest),
+        (engine, ingest, replay),
         &Method::PUT,
         Some(index),
         &uri,
@@ -142,7 +166,7 @@ pub async fn put(
 }
 
 async fn run(
-    (engine, ingest): (Arc<Engine>, Ingest),
+    (engine, ingest, replay): (Arc<Engine>, Ingest, bool),
     method: &Method,
     index: Option<String>,
     uri: &Uri,
@@ -163,6 +187,7 @@ async fn run(
         pipeline: params::last(query, "pipeline").map(str::to_owned),
         refresh: refresh != Refresh::No,
         active,
+        replay,
     };
     let (entries, ingest_took) = read(&writer, Parser::new(index), body).await?;
     let errors = entries
@@ -195,6 +220,8 @@ struct Writer {
     pipeline: Option<String>,
     refresh: bool,
     active: Arc<ActiveShards>,
+    /// Cross-cluster replication's replay, the one writer of follower indices (ADR 0087).
+    replay: bool,
 }
 
 /// One entry of `items`.
@@ -317,10 +344,14 @@ async fn write(
     let pipeline = writer.pipeline.clone();
     let active = Arc::clone(&writer.active);
     let refresh = writer.refresh;
+    let replay = writer.replay;
     let (entries, took) = blocking(move || {
         let batch = ingest.operations(&engine, operations, pipeline.as_deref());
         let (positions, operations): (Vec<usize>, Vec<Operation>) = batch.write.into_iter().unzip();
         let written = bulk::execute(&engine, operations, refresh, &|meta, shard| {
+            if !replay {
+                meta.settings.followed(&meta.name)?;
+            }
             active.wait(meta, shard)
         })?;
         let mut entries: Vec<(usize, Entry)> = positions

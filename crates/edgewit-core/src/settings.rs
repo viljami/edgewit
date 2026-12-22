@@ -24,6 +24,8 @@ const DEFAULT_DELAYED_TIMEOUT: Duration = Duration::from_secs(60);
 /// The block the disk monitor sets on an index with a copy on a disk past the flood stage watermark (ADR 0056):
 /// documents may be deleted, not written.
 pub const READ_ONLY_ALLOW_DELETE: &str = "index.blocks.read_only_allow_delete";
+/// A follower index's leader (ADR 0087): set by cross-cluster replication only, never by a client.
+pub const FOLLOWER_OF: &str = "index.plugins.replication.follower.leader_index";
 /// The prefix of the index's allocation filters (ADR 0057): `<prefix>{require,include,exclude}.<attribute>`.
 pub const ROUTING_ALLOCATION: &str = "index.routing.allocation.";
 /// Amazon OpenSearch Serverless's retention and timestamp settings (ADR 0012).
@@ -80,6 +82,9 @@ pub struct IndexSettings {
     /// (ADR 0057).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub routing_allocation: std::collections::BTreeMap<String, String>,
+    /// [`FOLLOWER_OF`]: the leader index of a follower index, which only replication writes to (ADR 0087).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follower_of: Option<String>,
 }
 
 /// OpenSearch's default: one replica, no `refresh_interval` shown.
@@ -99,6 +104,7 @@ impl Default for IndexSettings {
             delayed_timeout: None,
             read_only_allow_delete: false,
             routing_allocation: std::collections::BTreeMap::new(),
+            follower_of: None,
         }
     }
 }
@@ -480,6 +486,8 @@ fn at_least(key: &str, value: &str, min: i64) -> Result<i64, IndexError> {
     }
     Ok(parsed)
 }
+
+mod follower;
 
 #[cfg(test)]
 mod tests;

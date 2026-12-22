@@ -5,6 +5,7 @@ pub mod aliases;
 pub mod analyze;
 pub mod bulk;
 pub mod cat;
+pub mod ccr;
 pub mod changes;
 pub mod cluster;
 pub mod cluster_settings;
@@ -365,7 +366,7 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 
 /// The cluster and node APIs (ADR 0019), the `_cat` APIs, and multi-get.
 fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    cat::routes::routes(router)
+    cat::routes::routes(ccr::routes(router))
         .routes(documented(
             &[Method::GET, Method::POST],
             routes!(explain::explain, explain::explain_post),

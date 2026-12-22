@@ -291,6 +291,9 @@ impl From<IndexError> for OpenSearchError {
                 .and_then(|detail| detail.cause.clone())
                 .map_or(StatusCode::BAD_REQUEST, |inner| Self::from(inner).status),
             // A block's status is the first part of its description, as OpenSearch reports it.
+            ErrorKind::ClusterBlockException if error.reason.contains("[FORBIDDEN/") => {
+                StatusCode::FORBIDDEN
+            }
             ErrorKind::ClusterBlockException if error.reason.contains("[TOO_MANY_REQUESTS/") => {
                 StatusCode::TOO_MANY_REQUESTS
             }

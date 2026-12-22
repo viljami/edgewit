@@ -145,6 +145,8 @@ pub struct Change {
 pub struct Page {
     pub changes: Vec<Change>,
     pub next: Cursor,
+    /// The next visible `_seq_no` of each shard, summed: how far a reader that caught up would be.
+    pub visible: u64,
 }
 
 /// The first `size` changes of `reads`, one per shard of `since`, in `(_seq_no, shard)` order, and the cursor after
@@ -182,6 +184,7 @@ pub fn page(since: &Cursor, reads: Vec<ShardRead>, size: usize) -> Page {
             }
         })
         .collect();
+    let visible = reads.iter().map(|read| read.visible).sum();
     let mut records: Vec<Vec<Option<Record>>> = reads
         .into_iter()
         .map(|read| read.records.into_iter().map(Some).collect())
@@ -197,6 +200,7 @@ pub fn page(since: &Cursor, reads: Vec<ShardRead>, size: usize) -> Page {
     Page {
         changes,
         next: Cursor(next),
+        visible,
     }
 }
 

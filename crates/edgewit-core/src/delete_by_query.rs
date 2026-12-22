@@ -92,6 +92,7 @@ pub fn run(
         if request.rewrite == Rewrite::Update {
             meta.settings.writable(&meta.name)?;
         }
+        meta.settings.followed(&meta.name)?;
         let ids = matching_ids(meta, shard, &request.query, &filters, left)?;
         let found = ids.len() as u64;
         left -= found;
