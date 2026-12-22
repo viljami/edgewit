@@ -84,6 +84,11 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 
 ## 7. Proposed order
 
+The order of the work that is still open is on the [roadmap](../site/src/content/docs/project/roadmap.md): safety
+first (no lost write, no query that takes a node down), then the first hour of an OpenSearch client (index
+auto-creation, `if_seq_no` and `if_primary_term`, `retry_on_conflict`), upgrades and `_reindex` from a remote, then
+features. The list below is the record of what was done and in which release.
+
 Done: scroll and point in time (§1, ADR 0034); the index operations, `_cat` endpoints and `_cluster/state` (§3); `ip`
 and `geo_point` fields with `composite` and `date_range` (§4, ADR 0035). The next milestones, each usable alone:
 

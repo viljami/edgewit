@@ -38,6 +38,9 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Exact `terms` counts:** bucket counts are exact on any number of shards, where OpenSearch estimates them: no
   `doc_count_error_upper_bound`, and the same answer on every machine. `cardinality` is exact up to its
   `precision_threshold` (3000 by default, as in OpenSearch) and estimated in fixed memory past it.
+- **Hard to knock over:** a search counts the memory of its aggregations and is refused with a 429 before the node
+  runs out (`indices.breaker.request.limit`, 60% of the memory by default), and `search.max_buckets` and the query
+  clause limits are OpenSearch's.
 - **Durable:** every acknowledged write is fsync'd to a write-ahead log first, and recovery replays it after a crash.
 - **Compact and fast to load:** documents are stored with zstd and generated ids compress, so the
   [benchmark](https://viljami.github.io/edgewit/reference/benchmarks/)'s logs take less disk than in OpenSearch,

@@ -51,7 +51,8 @@ pub struct PartialHit {
     pub rendered: String,
 }
 
-/// Whether `request` needs every searched shard on one node: `top_hits` and `filters` search again per bucket.
+/// Whether `request` has a `top_hits` or `filters` aggregation, which search again per bucket. A search in one
+/// cluster runs them across its nodes; a point in time search in a cluster and a search across clusters refuse them.
 /// `collapse` runs per shard ([`super::collapse::shard_phase`]).
 #[must_use]
 pub fn needs_one_node(request: &SearchRequest) -> bool {
