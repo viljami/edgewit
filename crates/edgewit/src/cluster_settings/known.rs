@@ -1,16 +1,21 @@
 //! The cluster settings Edgewit accepts, their defaults and the values they take.
 
 use edgewit_cluster::state::disk::Watermark;
-use edgewit_core::units;
+use edgewit_core::{error::IndexError, units};
 
-use crate::{auto_create, error::OpenSearchError, memory, search::timeout};
+use crate::{
+    auto_create,
+    error::OpenSearchError,
+    memory,
+    search::{pool, timeout},
+};
 
 /// How a setting's value is checked.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Kind {
     Bool,
-    /// A whole number at least this.
-    Int(i64),
+    /// A whole number at least this, no larger than Java's `int`.
+    Int(i32),
     /// One of these words.
     OneOf(&'static [&'static str]),
     /// A time value such as `30s`, or `-1`.
@@ -74,6 +79,7 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     ("indices.recovery.max_bytes_per_sec", Kind::Text, "40mb"),
     (timeout::DEFAULT, Kind::Time, "-1"),
     ("search.max_buckets", Kind::Int(0), "65535"),
+    (pool::QUEUE_SIZE, Kind::Int(i32::MIN), "1000"),
 ];
 
 /// The default of a known setting.
@@ -91,10 +97,12 @@ pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearch
         Kind::Bool if !matches!(text, "true" | "false") => refused(format!(
             "Failed to parse value [{text}] as only [true] or [false] are allowed."
         )),
-        Kind::Int(min) => match text.parse::<i64>() {
-            Err(_) => refused(format!(
+        Kind::Int(min) => match text.parse::<i32>() {
+            Err(_) => Err(IndexError::illegal_argument(format!(
                 "Failed to parse value [{text}] for setting [{name}]"
-            )),
+            ))
+            .with_caused_by(IndexError::number_format(text))
+            .into()),
             Ok(number) if number < min => refused(format!(
                 "Failed to parse value [{text}] for setting [{name}] must be >= {min}"
             )),

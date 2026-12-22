@@ -40,7 +40,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   `precision_threshold` (3000 by default, as in OpenSearch) and estimated in fixed memory past it.
 - **Hard to knock over:** a search counts the memory of its aggregations and is refused with a 429 before the node
   runs out (`indices.breaker.request.limit`, 60% of the memory by default), document writes past
-  `indexing_pressure.memory.limit` (10%) get OpenSearch's 429, and `search.max_buckets` and the clause
+  `indexing_pressure.memory.limit` (10%) and searches past `thread_pool.search.queue_size` (1000) get OpenSearch's 429, and `search.max_buckets` and the clause
   limit of a whole query are OpenSearch's, errors included.
 - **Durable:** every acknowledged write is fsync'd to a write-ahead log first, and recovery replays it after a crash.
 - **Compact and fast to load:** documents are stored with zstd and generated ids compress, so the
