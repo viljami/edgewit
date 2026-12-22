@@ -162,3 +162,46 @@ fn a_primary_reads_only_files_of_its_last_commit() {
 
     assert_eq!(refused, [true; 3]);
 }
+
+/// Records what a primary asks of its replicas.
+#[derive(Debug, Default)]
+struct Asked(std::sync::Mutex<Vec<&'static str>>);
+
+impl super::super::replica::Replicator for Asked {
+    fn replicate(&self, _: &str, _: u32, _: &[Record]) -> Result<u64, crate::error::IndexError> {
+        Ok(0)
+    }
+
+    fn active_copies(&self, _: &str, _: u32) -> u64 {
+        1
+    }
+
+    fn refresh(&self, _: &str, _: u32) {
+        self.0.lock().unwrap().push("waited for the replicas");
+    }
+
+    fn published(&self, _: &str, _: u32) {
+        self.0.lock().unwrap().push("told the replicas");
+    }
+}
+
+#[rstest::rstest]
+#[case::segments(true, &["waited for the replicas"])]
+#[case::documents(false, &[])]
+fn a_refresh_asked_for_waits_for_replicas_that_copy_segments(
+    #[case] segments: bool,
+    #[case] asked: &[&str],
+) {
+    let dir = tempfile::tempdir().unwrap();
+    let replicas = std::sync::Arc::new(Asked::default());
+    let primary = open(dir.path()).with_replication(Some(super::super::replica::Replication {
+        uuid: "uuid".to_owned(),
+        to: replicas.clone(),
+        segments,
+    }));
+    index(&primary, "1", "{}");
+
+    primary.refresh_asked().unwrap();
+
+    assert_eq!(*replicas.0.lock().unwrap(), asked);
+}

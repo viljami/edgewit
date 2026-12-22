@@ -99,11 +99,11 @@ fn a_checkpoint_survives_a_restart_with_its_term() {
         source: Some("{}".to_owned()),
         routing: None,
     };
-    replica.apply_replicated(&[record], 4).unwrap();
+    replica.apply_replicated(&[record], 3).unwrap();
     replica.refresh().unwrap();
     drop(replica);
 
-    assert_eq!(open(b.path()).checkpoint(), (4, 2));
+    assert_eq!(open(b.path()).checkpoint(), (3, 2));
 }
 
 #[test]
@@ -134,4 +134,27 @@ fn a_replica_further_behind_than_the_kept_deletes_gets_no_changes() {
     assert!(replica.changes_since(0).unwrap().is_none());
     assert!(replica.changes_since(1).unwrap().is_some());
     assert!(replica.changes_since(2).unwrap().is_none());
+}
+
+#[test]
+fn records_of_another_primary_term_wait_for_a_recovery() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let old = open(a.path());
+    index(&old, "acknowledged", "{}");
+    let replica = copy_of(&old, b.path(), 1);
+    // The new primary of term 2 reuses `_seq_no` 1, which the old primary's last write took on this copy only.
+    let at = |seq_no: u64, id: &str| Record {
+        seq_no,
+        op: Op::Index,
+        id: id.to_owned(),
+        version: 1,
+        source: Some("{}".to_owned()),
+        routing: None,
+    };
+    replica.apply_replicated(&[at(1, "lost")], 1).unwrap();
+
+    assert!(replica.apply_replicated(&[at(1, "new")], 2).is_err());
+    assert!(replica.apply_replicated(&[at(2, "later")], 2).is_err());
+    assert!(replica.apply_replicated(&[at(1, "late")], 0).is_err());
+    assert_eq!(replica.checkpoint(), (1, 2));
 }
