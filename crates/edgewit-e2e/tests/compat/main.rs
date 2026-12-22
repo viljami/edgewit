@@ -67,6 +67,7 @@ mod msearch;
 mod multi_match;
 mod multi_terms;
 mod nodes_stats;
+mod occ;
 mod open_close;
 mod params;
 mod phrase;
