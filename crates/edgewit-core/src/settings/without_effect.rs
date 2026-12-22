@@ -1,0 +1,82 @@
+//! The settings clients, log shippers and their templates send that change nothing in Edgewit (ADR 0104): each is
+//! checked and refused as OpenSearch does, stored, and shown again. None of them can change an answer: they tune how
+//! OpenSearch stores its files, or when.
+
+use std::time::Duration;
+
+use super::{IndexSettings, at_least, boolean, time::time_at_least};
+use crate::error::IndexError;
+
+const CODEC: &str = "index.codec";
+const CODECS: [&str; 4] = ["default", "lz4", "best_compression", "zlib"];
+/// Edgewit syncs every write before it answers, which is `request`; `async` allows OpenSearch to lose writes.
+const DURABILITY: &str = "index.translog.durability";
+const SYNC_INTERVAL: &str = "index.translog.sync_interval";
+const MIN_SYNC_INTERVAL: Duration = Duration::from_millis(100);
+/// How often the index could be split, which Edgewit does not do.
+const ROUTING_SHARDS: &str = "index.number_of_routing_shards";
+/// The order indices recover in.
+const PRIORITY: &str = "index.priority";
+/// Only `false`, the default: `true` refuses updates and deletes in OpenSearch.
+const APPEND_ONLY: &str = "index.append_only.enabled";
+
+/// Whether `key` is one of these settings.
+pub(super) fn is_known(key: &str) -> bool {
+    is_fixed(key) || [DURABILITY, SYNC_INTERVAL, PRIORITY].contains(&key)
+}
+
+/// Whether `key` is one of these settings and fixed at creation.
+pub(super) fn is_fixed(key: &str) -> bool {
+    [CODEC, ROUTING_SHARDS, APPEND_ONLY].contains(&key)
+}
+
+/// Checks `value` as OpenSearch does.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception`, and Edgewit's own for an append-only index.
+pub(super) fn check(key: &str, value: &str) -> Result<(), IndexError> {
+    match key {
+        CODEC if !CODECS.contains(&value) => Err(IndexError::illegal_argument(format!(
+            "unknown value for [{CODEC}] must be one of [{}] but was: {value}",
+            CODECS.join(", ")
+        ))),
+        DURABILITY if !["REQUEST", "ASYNC"].contains(&value.to_uppercase().as_str()) => {
+            Err(IndexError::illegal_argument(format!(
+                "No enum constant org.opensearch.index.translog.Translog.Durability.{}",
+                value.to_uppercase()
+            )))
+        }
+        SYNC_INTERVAL => time_at_least(key, value, MIN_SYNC_INTERVAL).map(drop),
+        ROUTING_SHARDS => at_least(key, value, 1).map(drop),
+        PRIORITY => at_least(key, value, 0).map(drop),
+        APPEND_ONLY if boolean(value)? => Err(IndexError::illegal_argument(format!(
+            "[{APPEND_ONLY}] is not supported by Edgewit"
+        ))),
+        _ => Ok(()),
+    }
+}
+
+/// Checks a new index's `number_of_routing_shards` against its shards.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception` when it is below the shards or no multiple of them.
+pub(super) fn check_routing_shards(settings: &IndexSettings) -> Result<(), IndexError> {
+    let Some(routing) = settings.without_effect.get(ROUTING_SHARDS) else {
+        return Ok(());
+    };
+    let shards = settings.number_of_shards;
+    let routing = at_least(ROUTING_SHARDS, routing, 1)?;
+    if routing < shards {
+        return Err(IndexError::illegal_argument(format!(
+            "{ROUTING_SHARDS} [{routing}] must be >= index.number_of_shards [{shards}]"
+        )));
+    }
+    if !routing.is_multiple_of(shards) {
+        return Err(IndexError::illegal_argument(format!(
+            "the number of source shards [{shards}] must be a factor of [{routing}]"
+        )));
+    }
+    Ok(())
+}

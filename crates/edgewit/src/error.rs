@@ -211,6 +211,8 @@ impl OpenSearchError {
             Some(inner) => inner.cause(),
             None => cause.clone(),
         };
+        // As in OpenSearch: only the error itself names its cause.
+        root_cause.remove("caused_by");
         if let Some(reason) = self.detail.and_then(|detail| detail.root_cause) {
             root_cause.insert("reason".into(), reason.into());
         }

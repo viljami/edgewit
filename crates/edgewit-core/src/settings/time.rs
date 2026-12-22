@@ -26,17 +26,30 @@ pub(super) fn time_value(text: &str) -> Option<Duration> {
 
 /// Checks a time setting that may not be negative, with OpenSearch's messages.
 pub(super) fn positive_time(key: &str, value: &str) -> Result<Duration, IndexError> {
+    time_at_least(key, value, Duration::ZERO)
+}
+
+/// Checks a time setting with a lower bound of whole milliseconds, with OpenSearch's messages.
+pub(super) fn time_at_least(key: &str, value: &str, min: Duration) -> Result<Duration, IndexError> {
+    let too_short = || {
+        IndexError::illegal_argument(format!(
+            "failed to parse value [{value}] for setting [{key}], must be >= [{}ms]",
+            min.as_millis()
+        ))
+    };
     if value
         .strip_prefix('-')
         .is_some_and(|rest| rest == "1" || time_value(rest).is_some())
     {
-        return Err(IndexError::illegal_argument(format!(
-            "failed to parse value [{value}] for setting [{key}], must be >= [0ms]"
-        )));
+        return Err(too_short());
     }
-    time_value(value).ok_or_else(|| {
+    let time = time_value(value).ok_or_else(|| {
         IndexError::illegal_argument(format!(
             "failed to parse setting [{key}] with value [{value}] as a time value: unit is missing or unrecognized"
         ))
-    })
+    })?;
+    if time < min {
+        return Err(too_short());
+    }
+    Ok(time)
 }
