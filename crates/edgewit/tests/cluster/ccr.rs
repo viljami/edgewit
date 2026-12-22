@@ -207,3 +207,28 @@ async fn start_refuses_what_the_plugin_refuses() {
         "No replication in progress for index:copy"
     );
 }
+
+/// A leader of three shards on three nodes, reached through the coordinating-only node, which holds none of them:
+/// each shard is read from its primary (ADR 0088).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_leader_spread_over_nodes_is_followed_whole() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(super::LOGS).await;
+    let feed = cluster.get(at, "/_edgewit/logs/_changes").await;
+    assert_eq!(feed["changes"].as_array().map(Vec::len), Some(10), "{feed}");
+    let seed = format!("127.0.0.1:{}", cluster.nodes[at].transport);
+    let settings = json!({"persistent": {"cluster.remote.self.seeds": [seed]}}).to_string();
+    cluster
+        .send(at, Method::PUT, "/_cluster/settings", &settings)
+        .await;
+    let start = r#"{"leader_alias":"self","leader_index":"logs"}"#;
+    cluster
+        .send(at, Method::PUT, "/_plugins/_replication/copy/_start", start)
+        .await;
+    cluster
+        .wait(at, "/_plugins/_replication/copy/_status", |status| {
+            status["status"] == "SYNCING"
+        })
+        .await;
+    cluster.follower_count(at, 10).await;
+}
