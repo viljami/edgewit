@@ -3,7 +3,11 @@
 //! `index.final_pipeline`, as OpenSearch's `IngestService` resolves them. `_none` names no pipeline. Date math in an
 //! `_index` the first pipeline sets is resolved before the final pipeline is looked up (ADR 0043).
 
-use std::{sync::Arc, time::Instant};
+use std::{
+    collections::{BTreeSet, HashMap},
+    sync::Arc,
+    time::Instant,
+};
 
 use edgewit_core::{
     engine::Engine,
@@ -18,6 +22,7 @@ use edgewit_core::{
 use serde_json::{Map, Value};
 
 use super::Ingest;
+use crate::auto_create::AutoCreate;
 
 /// What a write does after its pipelines.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -206,7 +211,43 @@ pub struct Batch {
     pub took: Option<std::time::Duration>,
 }
 
-/// An operation that ends in its pipelines.
+impl Batch {
+    /// Creates the missing indices the operations ask for (ADR 0119). The operations on one that is refused fail,
+    /// deletes included, as in OpenSearch; deletes alone ask for no index.
+    pub(crate) fn create_missing(&mut self, engine: &Engine, auto_create: &AutoCreate) {
+        use edgewit_core::bulk::{Action, Item};
+        let asked: BTreeSet<&str> = self
+            .write
+            .iter()
+            .filter(|(_, operation)| operation.action != Action::Delete)
+            .map(|(_, operation)| operation.index.as_str())
+            .collect();
+        let refused: HashMap<String, IndexError> = asked
+            .into_iter()
+            .filter_map(|name| Some((name.to_owned(), auto_create.ensure(engine, name).err()?)))
+            .collect();
+        if refused.is_empty() {
+            return;
+        }
+        for (position, operation) in std::mem::take(&mut self.write) {
+            match refused.get(&operation.index) {
+                None => self.write.push((position, operation)),
+                Some(error) => self.done.push((
+                    position,
+                    Done::Failed(Item {
+                        action: operation.action,
+                        index: operation.index,
+                        id: operation.id.unwrap_or_default(),
+                        copies: 0,
+                        result: Err(error.clone()),
+                    }),
+                )),
+            }
+        }
+    }
+}
+
+/// An operation that ends in its pipelines, or whose index may not be created.
 #[derive(Debug)]
 pub enum Done {
     Failed(edgewit_core::bulk::Item),

@@ -6,25 +6,34 @@
 //! state) is sent again once a newer state arrives, for up to [`RETRY_FOR`], as OpenSearch retries a write on its
 //! primary's new node.
 
-use std::{collections::BTreeMap, sync::Arc, time::Duration};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+    time::Duration,
+};
 
 use axum::{
     body::{Body, to_bytes},
     extract::Request,
-    http::{Method, StatusCode, request::Parts},
+    http::{HeaderMap, Method, StatusCode, header, request::Parts},
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::{ClusterState, Member, state::ShardState};
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
-use super::route::{Context, forward, percent_decode, routing, run_here};
+use super::route::{Context, forward, metadata, percent_decode, routing, run_here, unavailable};
+use crate::auto_create::wanted;
 
 /// How long operations whose primary moved are sent again: OpenSearch's default bulk `timeout`.
 const RETRY_FOR: Duration = Duration::from_secs(60);
 
 /// How long to wait for a newer cluster state before sending such operations again anyway.
 const RETRY_PAUSE: Duration = Duration::from_secs(1);
+
+/// How long an index another node created may take to reach this node, and how often to look.
+const ARRIVAL: Duration = Duration::from_secs(30);
+const ARRIVAL_PAUSE: Duration = Duration::from_millis(20);
 
 /// The operations of a `_bulk` that go to one node (`None`: this node, for those without a started shard): the
 /// node, the operations' positions in the request, and their lines.
@@ -35,6 +44,8 @@ struct Operation {
     lines: Vec<u8>,
     /// The index uuid and shard number it writes to; `None` runs it here.
     shard: Option<(String, u32)>,
+    /// The missing index it asks for (ADR 0119).
+    creates: Option<String>,
 }
 
 impl Operation {
@@ -60,13 +71,24 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
         .trim_start_matches('/')
         .split_once('/')
         .map(|(index, _)| percent_decode(index));
-    let Some(operations) = split(
-        context,
-        &body,
-        (default_index.as_deref(), routing(&parts.uri)),
-    )
-    .filter(|ops| !ops.is_empty()) else {
+    let target = (default_index.as_deref(), routing(&parts.uri));
+    let Some(operations) =
+        split(context, &body, target.clone()).filter(|operations| !operations.is_empty())
+    else {
         return run_here(context, Request::from_parts(parts, Body::from(body))).await;
+    };
+    let missing = operations
+        .iter()
+        .filter_map(|operation| operation.creates.as_deref());
+    let missing: BTreeSet<&str> = missing.collect();
+    let operations = if missing.is_empty() {
+        operations
+    } else {
+        if let Err(response) = create_missing(context, &parts.headers, missing).await {
+            return response;
+        }
+        // Now with the shards of the new indices.
+        split(context, &body, target).unwrap_or_default()
     };
     let deadline = Instant::now() + RETRY_FOR;
     let mut items: Vec<Value> = vec![Value::Null; operations.len()];
@@ -104,6 +126,76 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
         axum::http::HeaderValue::from_static("application/json; charset=UTF-8"),
     );
     response
+}
+
+/// The cluster state once it says where the shards of index `uuid` are and this node has applied it. The manager has a
+/// new index in its catalog a moment before the state that places it, and another client's write may come in between.
+pub(super) async fn placed(context: &Context, uuid: &str) -> Arc<ClusterState> {
+    let state = context.cluster.state();
+    if state.allocation.contains_key(uuid) {
+        return state;
+    }
+    let mut states = context.cluster.subscribe();
+    let placed = states.wait_for(|state| state.allocation.contains_key(uuid));
+    // Without it in time, the caller finds the shard unassigned.
+    let _ = tokio::time::timeout(ARRIVAL, placed).await;
+    let state = context.cluster.state();
+    context.cluster.wait_synced(state.version).await;
+    state
+}
+
+/// Whether a create request was refused because the index exists.
+async fn already_exists(response: Response) -> bool {
+    if response.status() != StatusCode::BAD_REQUEST {
+        return false;
+    }
+    let Ok(body) = to_bytes(response.into_body(), usize::MAX).await else {
+        return false;
+    };
+    serde_json::from_slice::<Value>(&body)
+        .is_ok_and(|body| body["error"]["type"] == "resource_already_exists_exception")
+}
+
+/// Creates the indices of `names` that a write asks for and that do not exist, on the cluster manager, and waits until
+/// this node has them. Two nodes may ask for one at once: the manager creates it once, and the other finds it there. An
+/// index the manager refuses stays missing, and the write itself reports why.
+///
+/// # Errors
+///
+/// The answer to give when no manager could be asked, or an index did not reach this node in time.
+pub(super) async fn create_missing(
+    context: &Arc<Context>,
+    headers: &HeaderMap,
+    names: impl IntoIterator<Item = &str>,
+) -> Result<(), Response> {
+    for name in names {
+        if !wanted(&context.engine, &context.node.settings, name) {
+            continue;
+        }
+        let Ok(uri) = format!("/{}", crate::sm_jobs::encode(name)).parse() else {
+            continue;
+        };
+        let mut create = Request::new(Body::empty());
+        *create.method_mut() = Method::PUT;
+        *create.uri_mut() = uri;
+        *create.headers_mut() = headers.clone();
+        create.headers_mut().remove(header::CONTENT_LENGTH);
+        let response = metadata(context, create).await;
+        if response.status().is_server_error() {
+            return Err(response);
+        }
+        // The other node's index may still be on its way here.
+        if already_exists(response).await {
+            let deadline = Instant::now() + ARRIVAL;
+            while wanted(&context.engine, &context.node.settings, name) {
+                if Instant::now() >= deadline {
+                    return Err(unavailable("the new index has not reached this node yet"));
+                }
+                tokio::time::sleep(ARRIVAL_PAUSE).await;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Sends the operations at `positions` to their nodes in `state`, all nodes at once. Returns the longest `took` and
@@ -237,6 +329,9 @@ fn split(
             let number = edgewit_core::routing::shard_of(routed, meta.settings.number_of_shards);
             Some((meta.uuid, number))
         });
+        let creates = (kind != "delete" && shard.is_none())
+            .then(|| index.clone())
+            .filter(|index| wanted(&context.engine, &context.node.settings, index));
         let mut lines_out = serde_json::to_vec(&action).ok()?;
         lines_out.push(b'\n');
         if let Some(source) = source {
@@ -246,6 +341,7 @@ fn split(
         operations.push(Operation {
             lines: lines_out,
             shard,
+            creates,
         });
     }
     Some(operations)

@@ -2,8 +2,9 @@
 //! settings that tools and operators commonly set, validates their values as OpenSearch does, and keeps them:
 //! persistent ones in `<data_dir>/cluster_settings.json`, transient ones until the server stops. `search.max_buckets`
 //! limits the buckets of a response, `indices.query.bool.max_clause_count` a `bool`'s clauses and
-//! `indices.breaker.request.limit` the memory of the running searches, and `search.default_search_timeout` the time of
-//! a search without a `timeout`; the others change nothing yet, and are kept so that scripts written for OpenSearch run unchanged.
+//! `indices.breaker.request.limit` the memory of the running searches, `search.default_search_timeout` the time of a
+//! search without a `timeout`, and `action.auto_create_index` says which indices a write may create; the others change
+//! nothing yet, and are kept so that scripts written for OpenSearch run unchanged.
 //! <https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-settings/>
 
 use std::{

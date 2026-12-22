@@ -3,7 +3,7 @@
 use edgewit_cluster::state::disk::Watermark;
 use edgewit_core::units;
 
-use crate::{error::OpenSearchError, memory, search::timeout};
+use crate::{auto_create, error::OpenSearchError, memory, search::timeout};
 
 /// How a setting's value is checked.
 #[derive(Debug, Clone, Copy)]
@@ -15,7 +15,9 @@ pub(super) enum Kind {
     OneOf(&'static [&'static str]),
     /// A time value such as `30s`, or `-1`.
     Time,
-    /// Any text: a byte size, a percentage or a list of patterns.
+    /// `true`, `false` or a list of index patterns (ADR 0119).
+    AutoCreate,
+    /// Any text: a byte size or a percentage.
     Text,
     /// A disk watermark: a percentage, a ratio or a byte size (ADR 0054).
     Watermark,
@@ -31,7 +33,7 @@ pub(super) const REQUEST_LIMIT: &str = "indices.breaker.request.limit";
 
 /// The settings Edgewit accepts, with OpenSearch 3.10.1's defaults.
 pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
-    ("action.auto_create_index", Kind::Text, "true"),
+    (auto_create::SETTING, Kind::AutoCreate, "true"),
     ("action.destructive_requires_name", Kind::Bool, "false"),
     ("cluster.blocks.read_only", Kind::Bool, "false"),
     ("cluster.blocks.read_only_allow_delete", Kind::Bool, "false"),
@@ -113,6 +115,7 @@ pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearch
             "failed to parse setting [{name}] with value [{text}] as a size in bytes: unit is missing or unrecognized"
         )),
         Kind::Time => Ok(units::time_value(name, text).map(|_| ())?),
+        Kind::AutoCreate => auto_create::check(text).or_else(refused),
         _ => Ok(()),
     }
 }

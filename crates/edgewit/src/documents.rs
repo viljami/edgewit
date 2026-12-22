@@ -363,6 +363,7 @@ async fn index_document(
             }
             None => id::document()?,
         };
+        ingest.auto_create.ensure(&engine, &index)?;
         let (mut meta, mut shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         meta.settings.writable(&meta.name)?;
         meta.settings.followed(&meta.name)?;

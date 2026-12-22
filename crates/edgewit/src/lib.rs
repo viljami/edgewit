@@ -3,6 +3,7 @@
 pub mod active_shards;
 pub mod aliases;
 pub mod analyze;
+pub mod auto_create;
 pub mod bulk;
 pub mod cat;
 pub mod ccr;

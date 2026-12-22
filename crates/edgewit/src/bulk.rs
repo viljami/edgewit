@@ -347,7 +347,10 @@ async fn write(
     let refresh = writer.refresh;
     let replay = writer.replay;
     let (entries, took) = blocking(move || {
-        let batch = ingest.operations(&engine, operations, pipeline.as_deref());
+        let mut batch = ingest.operations(&engine, operations, pipeline.as_deref());
+        if !replay {
+            batch.create_missing(&engine, &ingest.auto_create);
+        }
         let (positions, operations): (Vec<usize>, Vec<Operation>) = batch.write.into_iter().unzip();
         let written = bulk::execute(&engine, operations, refresh, &|meta, shard| {
             if !replay {

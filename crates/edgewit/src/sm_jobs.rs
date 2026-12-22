@@ -98,7 +98,7 @@ impl Snapshots for Api<'_> {
 }
 
 /// A path segment, percent-encoded but for unreserved characters and `:`.
-fn encode(segment: &str) -> String {
+pub(crate) fn encode(segment: &str) -> String {
     segment.bytes().fold(String::new(), |mut out, byte| {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~' | b':') {
             out.push(char::from(byte));
