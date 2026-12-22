@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.52.0](https://github.com/viljami/edgewit/compare/v3.51.1...v3.52.0) - 2026-12-22
+
+### Added
+
+- requests wait for a cluster manager, up to cluster_manager_timeout
+- OpenSearch's limits on fields, depth and nested objects
+
 ## [3.51.1](https://github.com/viljami/edgewit/compare/v3.51.0...v3.51.1) - 2026-12-22
 
 ### Changed
