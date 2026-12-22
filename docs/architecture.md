@@ -233,6 +233,9 @@ node's primaries under `Engine::with_snapshot`. In `crates/edgewit`, `snapshots`
 creates an index (here, or through `Peers::create_index` on the manager) and writes a shard file back through the same
 writer as `reindex`. In a cluster `cluster::copy` coordinates the two steps one node does alone: creating `_reindex`'s
 destination, and describing a snapshot after every data node wrote its part (`snapshots::PART`).
+`reindex::remote` (ADR 0136) reads from another cluster instead: `connection` checks the host against the allowlist,
+resolves it once and speaks HTTP/1.1 to that address, `scroll` pages through the documents, and the batches go to the
+same writer. The node that is asked does all of it.
 `cluster::import` moves a single node's indices into the cluster: `prepare` snapshots them into `<data_dir>/import`
 before launch, and `run` restores them once the node holds the cluster state.
 
@@ -439,3 +442,4 @@ One line per file of `docs/adr/`. 0051, 0089, 0091 and 0122 were each given to t
 - [0132](adr/0132-a-full-disk.md) A full disk loses no acknowledged write
 - [0133](adr/0133-settings-that-protect-a-cluster.md) Cluster settings that protect a cluster
 - [0134](adr/0134-no-downgrade.md) An older release refuses newer data
+- [0136](adr/0136-reindex-from-a-remote-cluster.md) Reindex from a remote cluster
