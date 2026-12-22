@@ -28,6 +28,7 @@ pub mod ism;
 pub mod limits;
 pub mod logging;
 pub mod maintenance;
+mod maintenance_routes;
 pub mod manager_timeout;
 pub mod mappings;
 mod memory;
@@ -153,70 +154,6 @@ pub fn app_in_cluster(
     }
 }
 
-/// `_flush`, `_forcemerge`, `_cache/clear`, `_close`, `_open` and component templates.
-fn maintenance_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    router
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(maintenance::flush_all),
-        ))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(maintenance::flush),
-        ))
-        .routes(documented(
-            &[Method::POST],
-            routes!(maintenance::force_merge_all),
-        ))
-        .routes(documented(
-            &[Method::POST],
-            routes!(maintenance::force_merge),
-        ))
-        .routes(documented(
-            &[Method::POST],
-            routes!(maintenance::clear_cache_all),
-        ))
-        .routes(documented(
-            &[Method::POST],
-            routes!(maintenance::clear_cache),
-        ))
-        .routes(documented(&[Method::POST], routes!(open_close::close)))
-        .routes(documented(&[Method::POST], routes!(open_close::open)))
-        .routes(documented(
-            &[
-                Method::PUT,
-                Method::POST,
-                Method::GET,
-                Method::HEAD,
-                Method::DELETE,
-            ],
-            routes!(
-                component_templates::put,
-                component_templates::get,
-                component_templates::head,
-                component_templates::delete
-            ),
-        ))
-        .routes(documented(
-            &[Method::GET],
-            routes!(component_templates::get_all),
-        ))
-        .routes(documented(
-            &[Method::PUT, Method::GET, Method::DELETE],
-            routes!(ingest::put, ingest::get, ingest::delete),
-        ))
-        .routes(documented(&[Method::GET], routes!(ingest::get_all)))
-        .routes(documented(&[Method::GET], routes!(ingest::grok_patterns)))
-        .routes(documented(
-            &[Method::POST, Method::GET],
-            routes!(ingest::simulate::stored),
-        ))
-        .routes(documented(
-            &[Method::POST, Method::GET],
-            routes!(ingest::simulate::inline),
-        ))
-}
-
 /// The routes listed in the `OpenAPI` document (ADR 0004). Each `allowed` list matches its handler's `#[utoipa::path]`.
 fn documented_routes() -> OpenApiRouter<AppState> {
     let base = OpenApiRouter::with_openapi(openapi::ApiDoc::openapi());
@@ -323,7 +260,7 @@ fn documented_routes() -> OpenApiRouter<AppState> {
 
 /// The maintenance and search routes.
 fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    plugin_routes::routes(search_routes::routes(maintenance_routes(router)))
+    plugin_routes::routes(search_routes::routes(maintenance_routes::routes(router)))
 }
 
 /// The APIs that copy or rewrite documents in bulk: by query, `_reindex`, snapshots and their repositories, restore.
