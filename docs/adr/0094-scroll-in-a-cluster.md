@@ -34,4 +34,4 @@ the scroll.
 - Scroll works from any node of a cluster, with the pages a single node gives.
 - A scroll in a cluster costs one context per node holding a searched shard, counted against that node's limit of
   open scrolls.
-- Point in time and `slice` are not in a cluster yet (parts 3b and 3c).
+- Point in time builds on the same parts (ADR 0095); `slice` is not there yet (part 3c).
