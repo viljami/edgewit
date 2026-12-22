@@ -20,6 +20,7 @@ mod reroute;
 mod routing;
 mod secured;
 mod snapshots;
+mod tasks;
 mod tls;
 mod transport;
 

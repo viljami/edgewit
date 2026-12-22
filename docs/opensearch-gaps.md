@@ -32,7 +32,7 @@ Done in 2.11 (ADR 0035): close and open, `_flush`, `_forcemerge`, `_cache/clear`
 | `POST /{index}/_shrink`, `_split`, `_clone` | Rare at the edge |
 | Data streams (`PUT /_data_stream/{name}`, `op_type=create` routing) | Newer log shippers default to data streams |
 | `GET /_cluster/stats`, `level=shards` in health | Monitoring (`_cluster/allocation/explain` and `_cluster/reroute` done in 3.20.0 and 3.21.0) |
-| A `.tasks` index, tasks for requests other than by-query and reindex, `wait_for_completion=false` in a cluster | The tasks API keeps the last 1000 results in memory (ADR 0041) |
+| A `.tasks` index, tasks for requests other than by-query and reindex | The tasks API keeps the last 1000 results in memory (ADR 0041); in a cluster a request runs as a parent task with a child per data node (ADR 0098) |
 | `GET /{index}/_termvectors`, `/_search_shards` | Occasional |
 | `POST /_search/template`, `_render/template`, `_msearch/template` | Mustache templates |
 | ISM actions other than `rollover`, `delete` and `snapshot` (`close`, `open`, `force_merge`, `read_only`, `replica_count`, `shrink`, `notification`) and the change-policy API | Follows the index operations above; `snapshot` done in 3.34.0 (ADR 0073) |

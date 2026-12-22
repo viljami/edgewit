@@ -28,8 +28,10 @@ pub async fn post(
     State(state): State<AppState>,
     Path(index): Path<String>,
     uri: Uri,
+    headers: axum::http::HeaderMap,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    crate::delete_by_query::by_query(state, index, &uri, &query, &body, Rewrite::Update).await
+    let request = (&uri, &headers);
+    crate::delete_by_query::by_query(state, index, request, &query, &body, Rewrite::Update).await
 }

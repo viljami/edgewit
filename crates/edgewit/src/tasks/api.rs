@@ -6,7 +6,7 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use axum::{
     extract::{Path, Query, State},
-    http::{StatusCode, Uri},
+    http::{HeaderMap, StatusCode, Uri},
     response::{IntoResponse, Response},
 };
 use edgewit_core::{
@@ -41,21 +41,26 @@ const CANCEL_PARAMS: &[&str] = &["actions", "nodes", "parent_task_id", "wait_for
 /// The work of a task: given its progress, the status and body of its answer.
 pub type Work = Box<dyn FnOnce(&Progress) -> Result<(StatusCode, Value), IndexError> + Send>;
 
-/// Runs `work` on a blocking thread as a task for `action`, described by `description`. With `wait`, answers what
-/// the work answers and forgets the task; without, answers `{"task": "<node>:<id>"}` at once and keeps the result for
-/// `GET /_tasks/{id}`. The task ends when the work does, even if the client has gone.
+/// Runs `work` on a blocking thread as a task for `action`, described by `description`, a part of the task the
+/// [`super::PARENT`] header names, if any. With `wait`, answers what the work answers and forgets the task; without,
+/// answers `{"task": "<node>:<id>"}` at once and keeps the result for `GET /_tasks/{id}`. The task ends when the work
+/// does, even if the client has gone.
 ///
 /// # Errors
 ///
 /// With `wait`, the work's error.
 pub async fn run(
     tasks: &Arc<Tasks>,
-    wait: bool,
+    (wait, headers): (bool, &HeaderMap),
     (action, description): (&'static str, String),
     pretty: bool,
     work: Work,
 ) -> Result<Response, Response> {
-    let started = tasks.start(action, description, true);
+    let parent = headers
+        .get(super::PARENT)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
+    let started = tasks.start_under(action, description, true, parent);
     let id = started.id;
     let progress = started.progress.unwrap_or_default();
     let handle =
@@ -94,20 +99,24 @@ pub async fn run(
 /// stores, or its error.
 fn outcome(result: Result<(StatusCode, Value), IndexError>) -> Outcome {
     match result {
-        Ok((_, mut body)) => {
-            if let Some(object) = body.as_object_mut()
-                && object.contains_key("throttled_millis")
-            {
-                for counter in ["updated", "created", "deleted"] {
-                    object.entry(counter).or_insert(0.into());
-                }
-                object.insert("throttled".into(), "0s".into());
-                object.insert("throttled_until".into(), "0s".into());
-            }
-            Ok(body)
-        }
+        Ok((_, body)) => Ok(kept(body)),
         Err(err) => Err(OpenSearchError::from(err).body()["error"].take()),
     }
+}
+
+/// A finished task's response as it is kept: with every counter and the human-readable throttle times.
+#[must_use]
+pub fn kept(mut body: Value) -> Value {
+    if let Some(object) = body.as_object_mut()
+        && object.contains_key("throttled_millis")
+    {
+        for counter in ["updated", "created", "deleted"] {
+            object.entry(counter).or_insert(0.into());
+        }
+        object.insert("throttled".into(), "0s".into());
+        object.insert("throttled_until".into(), "0s".into());
+    }
+    body
 }
 
 /// Whether `wait_for_completion` asks to wait: `true` unless it is `false`.
@@ -155,12 +164,47 @@ pub async fn list(
     let wanted = filter(&query, &state.node);
     let running = tasks.running(&wanted, detail);
     tasks.finish(listing.id, None);
-    let body = match group {
-        "nodes" => by_node(&state.node, tasks, running),
-        "parents" => json!({"tasks": keyed(tasks, running)}),
-        _ => json!({"tasks": running.into_values().collect::<Vec<_>>()}),
-    };
+    let body = grouped(by_node(&state.node, tasks, running), group);
     Ok(render::json(&body, pretty))
+}
+
+/// `GET /_tasks`'s answer from the tasks by node, `{"nodes": {<id>: {…, "tasks": {…}}}}`, as `group_by` asks:
+/// unchanged for `nodes`; for `parents`, every task under `tasks` by id, each with its `children` that run on any
+/// node; for `none`, a list.
+#[must_use]
+pub fn grouped(by_node: Value, group: &str) -> Value {
+    if group == "nodes" {
+        return by_node;
+    }
+    let mut all: Map<String, Value> = Map::new();
+    if let Some(nodes) = by_node["nodes"].as_object() {
+        for node in nodes.values() {
+            if let Some(tasks) = node["tasks"].as_object() {
+                all.extend(tasks.clone());
+            }
+        }
+    }
+    if group != "parents" {
+        return json!({"tasks": all.into_values().collect::<Vec<_>>()});
+    }
+    let mut children: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    let mut tops = Map::new();
+    for (id, task) in all.clone() {
+        match task["parent_task_id"].as_str() {
+            Some(parent) if all.contains_key(parent) => {
+                children.entry(parent.to_owned()).or_default().push(task);
+            }
+            _ => {
+                tops.insert(id, task);
+            }
+        }
+    }
+    for (id, task) in &mut tops {
+        if let Some(children) = children.remove(id) {
+            task["children"] = children.into();
+        }
+    }
+    json!({"tasks": tops})
 }
 
 /// Handles `GET /_tasks/{task_id}`: the task, `completed`, and its `response` or `error` once done. With
@@ -310,9 +354,9 @@ fn parse(task_id: &str) -> Result<(&str, Option<u64>), OpenSearchError> {
     Ok((node, number.parse().ok()))
 }
 
-/// Whether a task with an action passes the `actions`, `nodes` and `parent_task_id` parameters. Edgewit's tasks have
-/// no parent, so any `parent_task_id` but `-1` selects none.
-fn filter(query: &[(String, String)], node: &Node) -> impl Fn(&str) -> bool + use<> {
+/// Whether a task with an action and a parent passes the `actions`, `nodes` and `parent_task_id` parameters;
+/// `parent_task_id=-1` selects any.
+fn filter(query: &[(String, String)], node: &Node) -> impl Fn(&str, Option<&str>) -> bool + use<> {
     let actions: Vec<String> = params::last(query, "actions")
         .map(|list| list.split(',').map(str::trim).map(str::to_owned).collect())
         .unwrap_or_default();
@@ -321,9 +365,11 @@ fn filter(query: &[(String, String)], node: &Node) -> impl Fn(&str) -> bool + us
             matches!(entry, "_all" | "_local" | "*") || entry == node.id || entry == node.name
         })
     });
-    let orphans = params::last(query, "parent_task_id").is_none_or(|parent| parent == "-1");
-    move |action| {
-        here && orphans
+    let parent = params::last(query, "parent_task_id")
+        .filter(|parent| *parent != "-1")
+        .map(str::to_owned);
+    move |action, of| {
+        here && parent.as_deref().is_none_or(|parent| of == Some(parent))
             && (actions.is_empty() || actions.iter().any(|pattern| glob_matches(pattern, action)))
     }
 }

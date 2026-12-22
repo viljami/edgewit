@@ -22,7 +22,9 @@ use super::{Cluster, STATE_VERSION};
 use crate::{error::OpenSearchError, node::Node, security::identity};
 
 mod escape;
+mod sum;
 pub use escape::{percent_decode, routing};
+pub use sum::sum_into;
 
 /// The transport path a forwarded request is sent to, followed by its own path.
 pub const FORWARD: &str = "/_cluster_internal/forward";
@@ -73,6 +75,8 @@ pub enum Kind {
     Verify,
     /// A scroll or point in time: on the node holding it, on every node for `_all` (ADR 0094, ADR 0095).
     Held,
+    /// The tasks API: lists and cancels on every node, reads and cancels one task on the node that runs it (ADR 0098).
+    Tasks,
 }
 
 /// What `method path` is.
@@ -101,6 +105,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             Kind::Metadata
         }
         ["_search", "scroll" | "point_in_time", ..] => Kind::Held,
+        ["_tasks", ..] => Kind::Tasks,
         ["_bulk"] | [_, "_bulk"] => Kind::Bulk,
         ["_search" | "_count" | "_msearch"] | [_, "_search" | "_count" | "_msearch"] => {
             Kind::Search
@@ -156,6 +161,8 @@ async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
     request.headers_mut().remove(crate::snapshot_create::PART);
     // Only the cluster manager's replay writes to a follower index (ADR 0087).
     request.headers_mut().remove(crate::ccr::REPLAY);
+    // Only a coordinating node runs a part of its task on another node (ADR 0098).
+    request.headers_mut().remove(crate::tasks::PARENT);
     let kind = classify(request.method(), request.uri().path());
     // Reads of this node's own state (health, `_cat`, `GET /`) answer at once; anything routed by the cluster state
     // waits until this node holds the current one.
@@ -180,6 +187,7 @@ async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
         Kind::NodesStats => super::stats::nodes(context, request).await,
         Kind::Verify => super::verify::run(context, request).await,
         Kind::Held => super::held::route::run(context, request).await,
+        Kind::Tasks => super::running::run(context, request).await,
     }
 }
 
@@ -324,6 +332,9 @@ pub(super) async fn broadcast(context: &Arc<Context>, request: Request) -> Respo
     let Ok(body) = to_bytes(body, usize::MAX).await else {
         return StatusCode::BAD_REQUEST.into_response();
     };
+    if super::background::asked(&parts.uri) {
+        return super::background::run(context, parts, body).await;
+    }
     let rebuild = || {
         let mut request = Request::new(Body::from(body.clone()));
         *request.method_mut() = parts.method.clone();
@@ -376,40 +387,18 @@ pub(super) async fn broadcast(context: &Arc<Context>, request: Request) -> Respo
     response
 }
 
-/// Adds `other`'s counts to `into`: numbers add (`took` keeps the larger), lists concatenate, flags or.
-pub fn sum_into(into: &mut Value, other: Value) {
-    match (into, other) {
-        (Value::Object(into), Value::Object(other)) => {
-            for (key, value) in other {
-                match into.get_mut(&key) {
-                    Some(Value::Number(a)) if key == "took" => {
-                        if let (Some(x), Some(y)) = (a.as_u64(), value.as_u64()) {
-                            *a = x.max(y).into();
-                        }
-                    }
-                    Some(existing) => sum_into(existing, value),
-                    None => {
-                        into.insert(key, value);
-                    }
-                }
-            }
-        }
-        (Value::Number(a), Value::Number(b)) => {
-            if let (Some(x), Some(y)) = (a.as_i64(), b.as_i64())
-                && x >= 0
-                && y >= 0
-            {
-                *a = (x + y).into();
-            }
-        }
-        (Value::Array(a), Value::Array(b)) => a.extend(b),
-        (Value::Bool(a), Value::Bool(b)) => *a |= b,
-        _ => {}
-    }
-}
-
 /// Sends `request` to `member` to run there, with the state version this node holds.
 pub async fn forward(context: &Context, member: &Member, request: Request) -> Response {
+    forward_for(context, member, request, FORWARD_TIMEOUT).await
+}
+
+/// [`forward`], waiting up to `timeout` for the answer.
+pub async fn forward_for(
+    context: &Context,
+    member: &Member,
+    request: Request,
+    timeout: Duration,
+) -> Response {
     let (parts, body) = request.into_parts();
     let Ok(body) = to_bytes(body, usize::MAX).await else {
         return StatusCode::BAD_REQUEST.into_response();
@@ -417,7 +406,14 @@ pub async fn forward(context: &Context, member: &Member, request: Request) -> Re
     let mut headers = HeaderMap::new();
     let part = header::HeaderName::from_static(crate::snapshot_create::PART);
     let replaying = header::HeaderName::from_static(crate::ccr::REPLAY);
-    for name in [header::CONTENT_TYPE, header::ACCEPT, part, replaying] {
+    let parent = header::HeaderName::from_static(crate::tasks::PARENT);
+    for name in [
+        header::CONTENT_TYPE,
+        header::ACCEPT,
+        part,
+        replaying,
+        parent,
+    ] {
         if let Some(value) = parts.headers.get(&name) {
             headers.insert(name, value.clone());
         }
@@ -439,7 +435,7 @@ pub async fn forward(context: &Context, member: &Member, request: Request) -> Re
             &format!("{prefix}{path}"),
             &headers,
             body,
-            FORWARD_TIMEOUT,
+            timeout,
         )
         .await;
     match sent {

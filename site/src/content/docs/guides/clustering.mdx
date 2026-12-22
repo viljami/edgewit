@@ -184,8 +184,8 @@ moves, cancels or allocates copies by hand, with `dry_run` to check first.
 
 Every node answers every request. Index and mapping changes run on the cluster manager, and the answer comes once
 every node has the change. A document request goes to the node holding its shard, `_bulk` and `_mget` are split by
-node, searches and aggregations fan out and are merged exactly as one node merges its own shards, and `_stats` and
-`_nodes/stats` add up the nodes. Index State Management and rollup jobs run on the cluster manager over the whole
+node, searches and aggregations fan out and are merged exactly as one node merges its own shards, `_stats` and
+`_nodes/stats` add up the nodes, and by-query and `_reindex` requests run on every data node, in the background too. Index State Management and rollup jobs run on the cluster manager over the whole
 cluster.
 
 ## Remote clusters
@@ -380,6 +380,23 @@ curl 'localhost:9200/orders/_search?routing=tenant-7'
 
 Reads, updates and deletes of a routed document need its routing too. With `"_routing": {"required": true}` in the
 mappings, a write or read without one is refused, so a missing routing cannot put a document on the wrong shard.
+
+## Long jobs in the background
+
+`_reindex`, `_delete_by_query` and `_update_by_query` with `wait_for_completion=false` (vNEXT) answer a task id at
+once, as in OpenSearch. Every data node runs its part as a child task of that one; any node shows the merged result
+once all parts are done, and cancelling the task stops every part:
+
+```sh
+curl -X POST 'localhost:9200/_reindex?wait_for_completion=false' -H 'content-type: application/json' \
+  -d '{"source": {"index": "logs"}, "dest": {"index": "logs-copy"}}'
+# {"task":"<node id>:12"}
+curl 'localhost:9201/_tasks?actions=*reindex&group_by=parents'
+curl 'localhost:9202/_tasks/<node id>:12?wait_for_completion=true'
+curl -X POST 'localhost:9200/_tasks/<node id>:12/_cancel'
+```
+
+`GET /_tasks` lists the tasks of every node. The result is kept in memory on the node that started the task.
 
 ## What it does not do yet
 

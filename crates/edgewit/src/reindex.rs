@@ -9,7 +9,7 @@ use std::time::Instant;
 use axum::{
     body::Bytes,
     extract::{FromRef, Query, State},
-    http::{StatusCode, Uri},
+    http::{HeaderMap, StatusCode, Uri},
     response::Response,
 };
 use edgewit_core::{
@@ -22,7 +22,7 @@ use edgewit_core::{
 use serde_json::{Map, Value, json};
 
 use crate::{
-    delete_by_query::{CANCELED, IN_A_CLUSTER, answer, failure},
+    delete_by_query::{CANCELED, answer, failure},
     documents::Refresh,
     error::OpenSearchError,
     indices::create_index,
@@ -63,6 +63,7 @@ const PARAMS: &[&str] = &[
 pub async fn post(
     State(state): State<AppState>,
     uri: Uri,
+    headers: HeaderMap,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
@@ -70,9 +71,6 @@ pub async fn post(
     let pretty = render::is_pretty(&query)?;
     let refresh = params::boolean(&query, "refresh")?.unwrap_or(false);
     let wait = tasks::api::waits(&query)?;
-    if !wait && state.cluster.is_some() {
-        return Err(OpenSearchError::illegal_argument(IN_A_CLUSTER).into());
-    }
     let started = Instant::now();
     let request = parse(&query, &body)?;
     let description = format!("reindex from [{}] to [{}]", request.source, request.dest);
@@ -97,7 +95,7 @@ pub async fn post(
         Ok(respond(&done, started))
     });
     let task = ("indices:data/write/reindex", description);
-    tasks::api::run(&state.tasks, wait, task, pretty, work).await
+    tasks::api::run(&state.tasks, (wait, &headers), task, pretty, work).await
 }
 
 /// Writes `operations` through the cluster's `_bulk` when `peers` is set, else through this node's, running their

@@ -25,7 +25,7 @@ fn a_finished_task_keeps_its_result_or_is_forgotten() {
     assert_eq!(found["response"], json!({"total": 1}));
     assert_eq!(found["task"]["node"], "node-a");
     assert!(!tasks.contains(forgotten.id));
-    assert!(tasks.running(|_| true, Detail::Brief).is_empty());
+    assert!(tasks.running(|_, _| true, Detail::Brief).is_empty());
 }
 
 #[test]
@@ -49,7 +49,7 @@ fn a_cancel_reaches_only_running_cancellable_tasks_it_selects() {
     let other = tasks.start("indices:data/write/reindex", String::new(), true);
     let listing = tasks.start("cluster:monitor/tasks/lists", String::new(), false);
 
-    let cancelled = tasks.cancel(None, |action| {
+    let cancelled = tasks.cancel(None, |action, _| {
         action.ends_with("byquery") || action.contains("lists")
     });
 
@@ -58,6 +58,82 @@ fn a_cancel_reaches_only_running_cancellable_tasks_it_selects() {
     assert!(work.progress.expect("progress").is_cancelled());
     assert!(!other.progress.expect("progress").is_cancelled());
     assert_eq!(listing.progress.map(|_| ()), None);
+}
+
+#[test]
+fn a_part_shows_its_parent_and_a_cancel_selects_by_parent() {
+    let tasks = Tasks::new("node-b");
+    let part = tasks.start_under(
+        "indices:data/write/reindex",
+        String::new(),
+        true,
+        Some("node-a:7".to_owned()),
+    );
+    let alone = tasks.start("indices:data/write/reindex", String::new(), true);
+
+    let cancelled = tasks.cancel(None, |_, parent| parent == Some("node-a:7"));
+
+    assert_eq!(cancelled.keys().copied().collect::<Vec<_>>(), [part.id]);
+    assert_eq!(cancelled[&part.id]["parent_task_id"], "node-a:7");
+    assert!(!alone.progress.expect("progress").is_cancelled());
+    let listed = tasks.running(|_, _| true, Detail::Brief);
+    assert_eq!(listed[&alone.id].get("parent_task_id"), None);
+}
+
+#[test]
+fn a_description_can_be_set_once_known() {
+    let tasks = Tasks::new("node-a");
+    let parent = tasks.start("indices:data/write/reindex", String::new(), true);
+
+    tasks.describe(parent.id, "reindex from [a] to [b]".to_owned());
+
+    let found = tasks.get(parent.id).expect("task");
+    assert_eq!(found["task"]["description"], "reindex from [a] to [b]");
+}
+
+/// Tasks by node: a parent on `node-a` with a child on `node-a` and one on `node-b`, and an orphan part on `node-b`.
+fn two_nodes() -> Value {
+    json!({"nodes": {
+        "node-a": {"name": "a", "tasks": {
+            "node-a:1": {"node": "node-a", "id": 1},
+            "node-a:2": {"node": "node-a", "id": 2, "parent_task_id": "node-a:1"},
+        }},
+        "node-b": {"name": "b", "tasks": {
+            "node-b:5": {"node": "node-b", "id": 5, "parent_task_id": "node-a:1"},
+            "node-b:6": {"node": "node-b", "id": 6, "parent_task_id": "node-c:9"},
+        }},
+    }})
+}
+
+#[test]
+fn grouping_by_parents_puts_the_parts_of_every_node_under_their_parent() {
+    let grouped = super::api::grouped(two_nodes(), "parents");
+
+    assert_eq!(
+        grouped,
+        json!({"tasks": {
+            "node-a:1": {"node": "node-a", "id": 1, "children": [
+                {"node": "node-a", "id": 2, "parent_task_id": "node-a:1"},
+                {"node": "node-b", "id": 5, "parent_task_id": "node-a:1"},
+            ]},
+            "node-b:6": {"node": "node-b", "id": 6, "parent_task_id": "node-c:9"},
+        }})
+    );
+}
+
+#[test]
+fn grouping_by_none_lists_every_task_and_by_nodes_changes_nothing() {
+    let none = super::api::grouped(two_nodes(), "none");
+    let nodes = super::api::grouped(two_nodes(), "nodes");
+
+    let ids: Vec<&Value> = none["tasks"]
+        .as_array()
+        .expect("list")
+        .iter()
+        .map(|task| &task["id"])
+        .collect();
+    assert_eq!(ids, [1, 2, 5, 6]);
+    assert_eq!(nodes, two_nodes());
 }
 
 /// A server with index `items` holding three refreshed documents.
