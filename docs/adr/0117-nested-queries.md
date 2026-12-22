@@ -28,7 +28,8 @@ Storage stays as it is, and a `nested` query is answered in two steps (`search::
   statistics over all objects in OpenSearch. Edgewit reads all of them when the shard has at most 10,000 documents and
   their objects are at most 100,000, and then scores the same. On a larger shard text scores with the shard's own
   statistics, in which a document counts once.
-- **`inner_hits`** are still accepted and not shown. They come next, by the same verification.
+- **`inner_hits`** are found again for the documents a response shows, by the same verification, so a search without them
+  pays nothing.
 
 ## Consequences
 
