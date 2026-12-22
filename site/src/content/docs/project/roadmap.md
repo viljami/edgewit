@@ -162,8 +162,8 @@ order of the later items.
   allocation milestones.
 - **Beside clustering, in this order:**
   1. **Answers that differ from OpenSearch's:** `query_string` over every field no longer fails on a word a number
-     cannot hold, and patterns score their best field (3.46.0); then OpenSearch's limits on the number of clauses and
-     terms in one query.
+     cannot hold, and patterns score their best field (3.46.0); OpenSearch's limits on the clauses and terms of one
+     query apply (done, vNEXT).
   2. **`nested` documents:** each object of a `nested` field matched on its own, first in queries, then in
      aggregations and `inner_hits`. Today a `nested` field is stored as an object, so a query can match values of
      different objects.
