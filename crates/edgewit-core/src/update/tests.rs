@@ -20,6 +20,7 @@ fn stored(source: &str) -> StoredDoc {
         source: source.to_owned(),
         version: 1,
         seq_no: 0,
+        routing: None,
     }
 }
 

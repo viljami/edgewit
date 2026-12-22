@@ -17,6 +17,7 @@ mod reads;
 mod remote;
 mod replicas;
 mod reroute;
+mod routing;
 mod secured;
 mod snapshots;
 mod tls;

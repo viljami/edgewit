@@ -57,7 +57,7 @@ impl Runner<'_> {
         let searched = Searched {
             index,
             reader: self.reader,
-            only: None,
+            only: &crate::preference::Only::default(),
         };
         answer(self.engine, &searched, &mut parsed, raw.as_bytes(), None)
             .map_err(|error| self.error(&error))

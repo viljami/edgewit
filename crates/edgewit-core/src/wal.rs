@@ -34,6 +34,9 @@ pub struct Record {
     /// The document as the client sent it (after `_update` merged it); `None` for a delete.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
+    /// The custom `routing` the document was indexed or deleted with (ADR 0097); `None` when its `_id` routes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub routing: Option<String>,
 }
 
 #[derive(Debug)]

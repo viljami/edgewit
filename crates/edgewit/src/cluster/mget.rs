@@ -13,7 +13,7 @@ use axum::{
 use edgewit_cluster::{Member, state::ShardState};
 use serde_json::{Map, Value, json};
 
-use super::route::{Context, forward, percent_decode, run_here};
+use super::route::{Context, forward, percent_decode, routing, run_here};
 
 /// The documents of an `_mget` that go to one node (`None`: this node): the node, the documents' positions in the
 /// request, and the documents.
@@ -27,9 +27,12 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
     };
     let path = parts.uri.path().trim_start_matches('/');
     let default_index = path.split_once('/').map(|(index, _)| percent_decode(index));
-    let Some(docs) =
-        split(context, &body, default_index.as_deref()).filter(|docs| !docs.is_empty())
-    else {
+    let Some(docs) = split(
+        context,
+        &body,
+        (default_index.as_deref(), routing(&parts.uri)),
+    )
+    .filter(|docs| !docs.is_empty()) else {
         return run_here(context, Request::from_parts(parts, Body::from(body))).await;
     };
     let mut groups: BTreeMap<Option<String>, Group> = BTreeMap::new();
@@ -107,7 +110,7 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
 fn split(
     context: &Context,
     body: &[u8],
-    default_index: Option<&str>,
+    (default_index, default_routing): (Option<&str>, Option<String>),
 ) -> Option<Vec<(Value, Option<Member>)>> {
     let Ok(Value::Object(body)) = serde_json::from_slice::<Value>(body) else {
         return None;
@@ -140,13 +143,18 @@ fn split(
             let Some(Value::String(id)) = doc.get("_id") else {
                 return None;
             };
+            let routing = match doc.get("routing") {
+                Some(Value::String(routing)) if !routing.is_empty() => Some(routing.clone()),
+                _ => default_routing.clone(),
+            };
             let node = catalog
                 .write_index(&index)
                 .ok()
                 .and_then(|name| catalog.get(&name))
                 .and_then(|meta| {
+                    let routed = routing.as_deref().unwrap_or(id);
                     let number =
-                        edgewit_core::routing::shard_of(id, meta.settings.number_of_shards);
+                        edgewit_core::routing::shard_of(routed, meta.settings.number_of_shards);
                     match state.shard(&meta.uuid, number) {
                         ShardState::Started(member) => Some(member.clone()),
                         ShardState::Unassigned | ShardState::Initializing(_) => None,

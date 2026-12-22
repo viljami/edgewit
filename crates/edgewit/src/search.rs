@@ -25,7 +25,7 @@ use crate::{
     error::OpenSearchError,
     indices::{blocking, reject_path},
     params,
-    preference::Preference,
+    preference::{Only, Preference},
     render,
     security::{
         Caller,
@@ -40,6 +40,7 @@ const SEARCH_PARAMS: &[&str] = &[
     "from",
     "size",
     "preference",
+    "routing",
     "search_type",
     "q",
     "df",
@@ -53,6 +54,7 @@ const SEARCH_PARAMS: &[&str] = &[
 /// The URL parameters `_count` takes besides the global ones.
 const COUNT_PARAMS: &[&str] = &[
     "preference",
+    "routing",
     "q",
     "df",
     "default_operator",
@@ -333,13 +335,13 @@ async fn run_search(
             )
             .await?
         } else {
-            let only = preference.shards;
+            let only = preference.only();
             let reader = request.reader;
             blocking(move || {
                 let searched = Searched {
                     index: &index,
                     reader: &reader,
-                    only: only.as_deref(),
+                    only: &only,
                 };
                 answer(&engine, &searched, &mut parsed, &raw, size)
             })
@@ -358,7 +360,7 @@ async fn run_search(
 pub(crate) struct Searched<'a> {
     pub index: &'a str,
     pub reader: &'a Reader,
-    pub only: Option<&'a [u32]>,
+    pub only: &'a Only,
 }
 
 /// Runs a parsed search: the `_search` answer without `took`. `raw` is the body as sent, which a rollup index reads
@@ -434,14 +436,11 @@ pub(crate) fn render_result(result: search::SearchResult, size: u64) -> Value {
 }
 
 /// `targets` without the shards a `preference=_shards:…` leaves out.
-fn keep_shards(targets: Vec<search::Target>, only: Option<&[u32]>) -> Vec<search::Target> {
-    match only {
-        Some(only) => targets
-            .into_iter()
-            .filter(|(_, shard)| only.contains(&shard.number()))
-            .collect(),
-        None => targets,
-    }
+fn keep_shards(targets: Vec<search::Target>, only: &Only) -> Vec<search::Target> {
+    targets
+        .into_iter()
+        .filter(|(meta, shard)| only.keeps(meta.settings.number_of_shards, shard.number()))
+        .collect()
 }
 
 async fn run_count(
@@ -470,7 +469,7 @@ async fn run_count(
     }
     let (count, targets) = blocking(move || {
         let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
-        let targets = keep_shards(targets, preference.shards.as_deref());
+        let targets = keep_shards(targets, &preference.only());
         Ok((
             search::count_filtered(&targets, &query, &filters)?,
             targets.len(),

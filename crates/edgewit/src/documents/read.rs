@@ -41,26 +41,36 @@ pub async fn get(
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     reject_path(&Method::GET, uri.path(), &index)?;
-    params::check(&uri, &query, &[])?;
+    params::check(&uri, &query, READ_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let reader = Reader::new(caller.as_deref());
-    let (name, id, found) = lookup(engine, reader, index, id).await?;
-    let Some((version, seq_no, source)) = found else {
+    let routing = routing(&query);
+    let (name, id, found) = lookup(engine, reader, (index, id), routing).await?;
+    let Some(Doc {
+        version,
+        seq_no,
+        routing,
+        source,
+    }) = found
+    else {
         let body = json!({"_index": name, "_id": id, "found": false});
         return Ok(with_status(
             render::json(&body, pretty),
             StatusCode::NOT_FOUND,
         ));
     };
-    let body = json!({
+    let mut body = json!({
         "_index": name,
         "_id": id,
         "_version": version,
         "_seq_no": seq_no,
         "_primary_term": 1,
-        "found": true,
-        "_source": source,
     });
+    if let Some(routing) = routing {
+        body["_routing"] = routing.into();
+    }
+    body["found"] = true.into();
+    body["_source"] = source;
     Ok(render::json(&body, pretty))
 }
 
@@ -83,13 +93,13 @@ pub async fn head(
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     if reject_path(&Method::HEAD, uri.path(), &index).is_err()
-        || params::check(&uri, &query, &[]).is_err()
+        || params::check(&uri, &query, READ_PARAMS).is_err()
         || render::is_pretty(&query).is_err()
     {
         return Err(bodiless(StatusCode::BAD_REQUEST, "application/json"));
     }
     let reader = Reader::new(caller.as_deref());
-    match lookup(engine, reader, index, id).await {
+    match lookup(engine, reader, (index, id), routing(&query)).await {
         Ok((_, _, Some(_))) => Ok(bodiless(StatusCode::OK, "application/json; charset=UTF-8")),
         Ok((_, _, None)) => Err(bodiless(
             StatusCode::NOT_FOUND,
@@ -99,24 +109,48 @@ pub async fn head(
     }
 }
 
-/// The index name, the id, and the document's version, `seq_no` and source when it exists.
-type Found = (String, String, Option<(u64, u64, Value)>);
+/// The parameters of a single-document read besides the global ones: the custom `routing` (ADR 0097).
+const READ_PARAMS: &[&str] = &["routing"];
+
+/// The request's custom `routing`; an empty one is none, as in OpenSearch.
+pub(crate) fn routing(query: &[(String, String)]) -> Option<String> {
+    params::last(query, "routing")
+        .filter(|routing| !routing.is_empty())
+        .map(str::to_owned)
+}
+
+/// A document found, as a read shows it.
+struct Doc {
+    version: u64,
+    seq_no: u64,
+    /// The custom `routing` it was indexed with.
+    routing: Option<String>,
+    source: Value,
+}
+
+/// The index name, the id, and the document when it exists.
+type Found = (String, String, Option<Doc>);
 
 async fn lookup(
     engine: Arc<Engine>,
     reader: Reader,
-    index: String,
-    id: String,
+    (index, id): (String, String),
+    routing: Option<String>,
 ) -> Result<Found, OpenSearchError> {
     blocking(move || {
-        let (meta, shard) = engine.read_index_for(&index, &id)?;
+        let (meta, shard) = engine.read_index_routed(&index, &id, routing.as_deref())?;
         let found = match shard.get(&id)? {
             Some(doc) => {
                 let source: Map<String, Value> =
                     serde_json::from_str(&doc.source).map_err(std::io::Error::other)?;
                 reader
                     .document(&meta, &shard, &id, source)?
-                    .map(|source| (doc.version, doc.seq_no, Value::Object(source)))
+                    .map(|source| Doc {
+                        version: doc.version,
+                        seq_no: doc.seq_no,
+                        routing: doc.routing,
+                        source: Value::Object(source),
+                    })
             }
             None => None,
         };

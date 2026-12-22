@@ -33,11 +33,17 @@ use crate::{
 };
 
 /// The parameters of every write besides the global ones.
-pub(crate) const WRITE_PARAMS: &[&str] = &["refresh", "timeout", "wait_for_active_shards"];
+pub(crate) const WRITE_PARAMS: &[&str] =
+    &["refresh", "timeout", "wait_for_active_shards", "routing"];
 
 /// The parameters of a write that indexes documents: those of every write, and the ingest `pipeline` (ADR 0042).
-pub(crate) const INDEX_PARAMS: &[&str] =
-    &["refresh", "timeout", "wait_for_active_shards", "pipeline"];
+pub(crate) const INDEX_PARAMS: &[&str] = &[
+    "refresh",
+    "timeout",
+    "wait_for_active_shards",
+    "routing",
+    "pipeline",
+];
 
 /// What a write asks for after it is acknowledged (spec §3 D6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -275,12 +281,13 @@ pub async fn delete(
     let pretty = render::is_pretty(&query)?;
     let refresh = Refresh::parse(&query)?;
     let active = ActiveShards::parse(&query)?;
+    let routing = read::routing(&query);
     let (meta, written) = blocking(move || {
         id::check(&id)?;
-        let (meta, shard) = engine.index_for(&index, &id)?;
+        let (meta, shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         meta.settings.followed(&meta.name)?;
         active.wait(&meta, &shard)?;
-        let written = shard.write(&id, |_| Ok(Change::Delete))?;
+        let written = shard.write_routed(&id, routing, |_| Ok(Change::Delete))?;
         refresh.apply(&shard)?;
         Ok((meta, (id, written)))
     })
@@ -321,6 +328,7 @@ async fn index_document(
     let refresh = Refresh::parse(&query)?;
     let active = ActiveShards::parse(&query)?;
     let pipeline = params::last(&query, "pipeline").map(str::to_owned);
+    let routing = read::routing(&query);
     let indexed = blocking(move || {
         if let Some(id) = &id {
             id::check(id)?;
@@ -344,16 +352,16 @@ async fn index_document(
             }
             None => id::document()?,
         };
-        let (mut meta, mut shard) = engine.index_for(&index, &id)?;
+        let (mut meta, mut shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         meta.settings.writable(&meta.name)?;
         meta.settings.followed(&meta.name)?;
         let fields = document::parse(source.as_bytes())?;
         if engine.map_dynamic(&meta, &id, &fields)?.is_some() {
-            (meta, shard) = engine.index_for(&index, &id)?;
+            (meta, shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         }
         document::check(&meta.mappings, &id, &fields)?;
         active.wait(&meta, &shard)?;
-        let written = shard.write(&id, |current| match (mode, current) {
+        let written = shard.write_routed(&id, routing, |current| match (mode, current) {
             (Mode::Create, Some(current)) => Err(IndexError::document_exists(
                 &id,
                 current.version,

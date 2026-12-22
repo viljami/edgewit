@@ -18,7 +18,7 @@ use edgewit_cluster::{ClusterState, Member, state::ShardState};
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
-use super::route::{Context, forward, percent_decode, run_here};
+use super::route::{Context, forward, percent_decode, routing, run_here};
 
 /// How long operations whose primary moved are sent again: OpenSearch's default bulk `timeout`.
 const RETRY_FOR: Duration = Duration::from_secs(60);
@@ -60,9 +60,12 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
         .trim_start_matches('/')
         .split_once('/')
         .map(|(index, _)| percent_decode(index));
-    let Some(operations) =
-        split(context, &body, default_index.as_deref()).filter(|ops| !ops.is_empty())
-    else {
+    let Some(operations) = split(
+        context,
+        &body,
+        (default_index.as_deref(), routing(&parts.uri)),
+    )
+    .filter(|ops| !ops.is_empty()) else {
         return run_here(context, Request::from_parts(parts, Body::from(body))).await;
     };
     let deadline = Instant::now() + RETRY_FOR;
@@ -183,7 +186,12 @@ fn moved(item: &Value) -> bool {
 }
 
 /// The operations of `body` with their shards, or `None` when the body does not parse as `_bulk`.
-fn split(context: &Context, body: &[u8], default_index: Option<&str>) -> Option<Vec<Operation>> {
+/// The operations of `body` with their shards, given the URL's index and `routing`.
+fn split(
+    context: &Context,
+    body: &[u8],
+    (default_index, default_routing): (Option<&str>, Option<String>),
+) -> Option<Vec<Operation>> {
     let mut lines = body
         .split(|byte| *byte == b'\n')
         .filter(|line| !line.iter().all(u8::is_ascii_whitespace));
@@ -219,9 +227,14 @@ fn split(context: &Context, body: &[u8], default_index: Option<&str>) -> Option<
             }
             _ => None,
         };
+        let routing = match meta.get("routing") {
+            Some(Value::String(routing)) if !routing.is_empty() => Some(routing.clone()),
+            _ => default_routing.clone(),
+        };
         let shard = id.and_then(|id| {
             let meta = catalog.get(&catalog.write_index(&index).ok()?)?;
-            let number = edgewit_core::routing::shard_of(&id, meta.settings.number_of_shards);
+            let routed = routing.as_deref().unwrap_or(&id);
+            let number = edgewit_core::routing::shard_of(routed, meta.settings.number_of_shards);
             Some((meta.uuid, number))
         });
         let mut lines_out = serde_json::to_vec(&action).ok()?;

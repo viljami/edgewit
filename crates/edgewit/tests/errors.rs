@@ -41,6 +41,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
             IndexError::document_exists("1", 1, "logs", "uuid")
         }
         ErrorKind::DocumentMissingException => IndexError::document_missing("1", "logs", "uuid"),
+        ErrorKind::RoutingMissingException => IndexError::routing_missing("logs", "1"),
         ErrorKind::ActionRequestValidationException => {
             IndexError::validation("script or doc is missing")
         }
@@ -121,6 +122,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::strict(ErrorKind::StrictDynamicMappingException, StatusCode::BAD_REQUEST)]
 #[case::conflict(ErrorKind::VersionConflictEngineException, StatusCode::CONFLICT)]
 #[case::missing_doc(ErrorKind::DocumentMissingException, StatusCode::NOT_FOUND)]
+#[case::missing_routing(ErrorKind::RoutingMissingException, StatusCode::BAD_REQUEST)]
 #[case::missing_rollup(ErrorKind::StatusException, StatusCode::NOT_FOUND)]
 #[case::validation(ErrorKind::ActionRequestValidationException, StatusCode::BAD_REQUEST)]
 #[case::x_content(ErrorKind::XContentParseException, StatusCode::BAD_REQUEST)]

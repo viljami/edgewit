@@ -236,6 +236,19 @@ impl IndexError {
         )
     }
 
+    /// A write or read of document `id` in `index`, whose `_routing` is required, without a `routing` (ADR 0097).
+    #[must_use]
+    pub fn routing_missing(index: &str, id: &str) -> Self {
+        Self {
+            index: Some(index.to_owned()),
+            index_uuid: Some("_na_".to_owned()),
+            ..Self::of_kind(
+                ErrorKind::RoutingMissingException,
+                format!("routing is required for [{index}]/[{id}]"),
+            )
+        }
+    }
+
     /// OpenSearch's refusal of a new field under `dynamic` `mode` (`strict` or `strict_allow_templates`).
     #[must_use]
     pub fn strict_dynamic_mapping(mode: &str, field: &str, parent: &str) -> Self {

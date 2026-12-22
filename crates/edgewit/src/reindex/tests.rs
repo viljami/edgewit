@@ -12,6 +12,7 @@ fn ndjson_names_the_pipeline_of_an_operation_that_has_one() {
         id: Some("1".into()),
         payload: Payload::Source(r#"{"a":1}"#.into()),
         pipeline: pipeline.map(str::to_owned),
+        routing: None,
     };
     assert_eq!(
         ndjson(&[operation(Some("p")), operation(None)]),

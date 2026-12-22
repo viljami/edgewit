@@ -87,9 +87,12 @@ pub async fn validate(
     body: &[u8],
     all_shards: bool,
 ) -> Result<Vec<Shown>, Response> {
-    let first = [0];
-    let only = (!all_shards).then_some(&first[..]);
-    let plan = plan(cluster, engine, index, only, &Pick::Any).map_err(OpenSearchError::from)?;
+    let only = if all_shards {
+        crate::preference::Only::default()
+    } else {
+        crate::preference::Only::first()
+    };
+    let plan = plan(cluster, engine, index, &only, &Pick::Any).map_err(OpenSearchError::from)?;
     if let Some((name, number)) = plan.failed.first() {
         return Err(OpenSearchError::from(IndexError::shard_unavailable(name, *number)).into());
     }

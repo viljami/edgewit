@@ -67,6 +67,8 @@ pub struct Operation {
     pub payload: Payload,
     /// The ingest pipeline the action line names for an `index` or `create` (ADR 0042).
     pub pipeline: Option<String>,
+    /// The custom `routing` of the action line, else of the request (ADR 0097).
+    pub routing: Option<String>,
 }
 
 /// The metadata of an action line.
@@ -75,12 +77,15 @@ struct Metadata {
     index: Option<String>,
     id: Option<String>,
     pipeline: Option<String>,
+    routing: Option<String>,
 }
 
 /// Turns NDJSON lines into operations, one line at a time.
 #[derive(Debug)]
 pub struct Parser {
     default_index: Option<String>,
+    /// The request's `routing`, for action lines that give none.
+    default_routing: Option<String>,
     line: usize,
     /// An action line waiting for its source line.
     pending: Option<(Action, Metadata)>,
@@ -92,9 +97,17 @@ impl Parser {
     pub fn new(default_index: Option<String>) -> Self {
         Self {
             default_index,
+            default_routing: None,
             line: 0,
             pending: None,
         }
+    }
+
+    /// The parser with the request's `routing` for action lines that give none (ADR 0097).
+    #[must_use]
+    pub fn with_routing(mut self, routing: Option<String>) -> Self {
+        self.default_routing = routing.filter(|routing| !routing.is_empty());
+        self
     }
 
     /// Reads the next line (without its `\n`). Returns the operation it completes, if any.
@@ -166,6 +179,7 @@ impl Parser {
                 "_index" => out.index = Some(text),
                 "_id" => out.id = Some(text),
                 "pipeline" => out.pipeline = Some(text),
+                "routing" => out.routing = Some(text),
                 _ => {
                     return Err(IndexError::illegal_argument(format!(
                         "Action/metadata line [{}] contains an unknown parameter [{key}]",
@@ -187,6 +201,7 @@ impl Parser {
             index,
             id,
             pipeline,
+            routing,
         } = metadata;
         let index = index
             .or_else(|| self.default_index.clone())
@@ -207,6 +222,9 @@ impl Parser {
             id,
             payload,
             pipeline: pipeline.filter(|_| matches!(action, Action::Index | Action::Create)),
+            routing: routing
+                .filter(|routing| !routing.is_empty())
+                .or_else(|| self.default_routing.clone()),
         })
     }
 
@@ -287,7 +305,7 @@ pub fn execute(
         }
         let routed = match target {
             Ok(meta) => engine
-                .shard_for(meta, &id)
+                .shard_routed(meta, &id, operation.routing.as_deref())
                 .map(|shard| (Arc::clone(meta), shard)),
             Err(error) => Err(error.clone()),
         };
@@ -310,6 +328,7 @@ pub fn execute(
                             id: id.clone(),
                             decide,
                             generated: operation.id.is_none(),
+                            routing: operation.routing.clone(),
                         },
                     ));
                 // Filled in once the batch has run.

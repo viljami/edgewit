@@ -1,6 +1,6 @@
 use rstest::rstest;
 
-use super::{hash, routing_num_shards, shard_of};
+use super::{document_shard, hash, routing_num_shards, search_shards, shard_of};
 
 /// The known values of OpenSearch's `Murmur3HashFunctionTests`.
 #[rstest]
@@ -42,4 +42,46 @@ fn every_shard_is_in_range_and_used() {
         seen[usize::try_from(shard).unwrap()] = true;
     }
     assert_eq!(seen, [true; 3]);
+}
+
+#[test]
+fn a_custom_routing_places_a_document_and_empty_is_none() {
+    let mut meta = crate::catalog::IndexMeta::new("logs").unwrap();
+    meta.settings.number_of_shards = 3;
+    assert_eq!(
+        document_shard(&meta, "1", Some("a")).unwrap(),
+        shard_of("a", 3)
+    );
+    assert_eq!(
+        document_shard(&meta, "1", Some("")).unwrap(),
+        shard_of("1", 3)
+    );
+    assert_eq!(document_shard(&meta, "1", None).unwrap(), shard_of("1", 3));
+}
+
+#[test]
+fn a_required_routing_refuses_a_document_without_one() {
+    let mut meta = crate::catalog::IndexMeta::new("logs").unwrap();
+    meta.mappings.routing_required = true;
+    let error = document_shard(&meta, "7", None).unwrap_err();
+    assert_eq!(error.kind, crate::error::ErrorKind::RoutingMissingException);
+    assert_eq!(error.reason, "routing is required for [logs]/[7]");
+    assert_eq!(error.index_uuid.as_deref(), Some("_na_"));
+    assert_eq!(document_shard(&meta, "7", Some("r")).unwrap(), 0);
+}
+
+#[rstest]
+#[case::one("a", vec![shard_of("a", 5)])]
+#[case::several_sorted_once("a,b,a", {
+    let mut shards = vec![shard_of("a", 5), shard_of("b", 5)];
+    shards.sort_unstable();
+    shards.dedup();
+    shards
+})]
+#[case::empty_values_skipped(",,", vec![])]
+fn a_search_routing_reaches_the_shards_of_its_values(
+    #[case] routing: &str,
+    #[case] expected: Vec<u32>,
+) {
+    assert_eq!(search_shards(routing, 5), expected);
 }

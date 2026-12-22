@@ -361,6 +361,7 @@ fn write(
             id: Some(id),
             payload: Payload::Source(source.to_string()),
             pipeline: None,
+            routing: None,
         })
         .collect();
     let items =

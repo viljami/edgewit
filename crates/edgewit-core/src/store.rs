@@ -55,6 +55,8 @@ pub struct StoredDoc {
     pub source: String,
     pub version: u64,
     pub seq_no: u64,
+    /// The custom `routing` it was indexed with (ADR 0097), kept as a second `_source` value.
+    pub routing: Option<String>,
 }
 
 /// The commit payload.
@@ -272,10 +274,12 @@ impl Store {
 
     /// The stored fields of a tantivy document.
     fn stored(&self, doc: &TantivyDocument) -> io::Result<StoredDoc> {
-        let source = doc
-            .get_first(self.source)
-            .and_then(|value| value.as_bytes())
+        let mut sources = doc
+            .get_all(self.source)
+            .filter_map(|value| value.as_bytes())
             .map(|bytes| String::from_utf8_lossy(bytes).into_owned());
+        let source = sources.next();
+        let routing = sources.next();
         let version = doc.get_first(self.version).and_then(|value| value.as_u64());
         let seq_no = doc.get_first(self.seq_no).and_then(|value| value.as_u64());
         match (source, version, seq_no) {
@@ -283,6 +287,7 @@ impl Store {
                 source,
                 version,
                 seq_no,
+                routing,
             }),
             _ => Err(io::Error::other("a document is incomplete in tantivy")),
         }
@@ -318,6 +323,10 @@ impl Store {
         let mut document = TantivyDocument::new();
         document.add_text(self.id, id);
         document.add_bytes(self.source, doc.source.as_bytes());
+        // The schema is fixed per index, so the routing is a second value of `_source` (ADR 0097): no rebuild.
+        if let Some(routing) = &doc.routing {
+            document.add_bytes(self.source, routing.as_bytes());
+        }
         document.add_u64(self.version, doc.version);
         document.add_u64(self.seq_no, doc.seq_no);
         if let Some(object) = fields_value::json_object(values) {

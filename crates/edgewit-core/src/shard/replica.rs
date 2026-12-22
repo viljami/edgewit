@@ -224,6 +224,7 @@ fn index_record(id: String, doc: StoredDoc) -> Record {
         id,
         version: doc.version,
         source: Some(doc.source),
+        routing: doc.routing,
     }
 }
 

@@ -8,6 +8,7 @@ fn record(seq_no: u64, op: Op) -> Record {
         id: format!("d{seq_no}"),
         version: 1,
         source: (op == Op::Index).then(|| "{}".to_owned()),
+        routing: None,
     }
 }
 

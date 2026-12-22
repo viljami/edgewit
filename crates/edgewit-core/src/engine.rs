@@ -143,48 +143,6 @@ impl Engine {
         self.exact(&self.catalog.write_index(name)?)
     }
 
-    /// The index named `name` and the shard document `id` lives in, for a document write.
-    ///
-    /// # Errors
-    ///
-    /// Those of [`Engine::index`], or `i_o_exception` when the shard cannot be opened.
-    pub fn index_for(&self, name: &str, id: &str) -> Result<(IndexMeta, Arc<Shard>), IndexError> {
-        let meta = self.index(name)?;
-        let shard = self.shard_for(&meta, id)?;
-        Ok((meta, shard))
-    }
-
-    /// The index a single-document read of `name` goes to, the index itself or an alias's only index (T-147), and
-    /// the shard document `id` lives in.
-    ///
-    /// # Errors
-    ///
-    /// Those of [`Engine::index_for`], and `illegal_argument_exception` for an alias with more than one index.
-    pub fn read_index_for(
-        &self,
-        name: &str,
-        id: &str,
-    ) -> Result<(IndexMeta, Arc<Shard>), IndexError> {
-        if !self.is_recovered() {
-            return Err(IndexError::recovering());
-        }
-        let meta = self.exact(&self.catalog.single_index(name)?)?;
-        let shard = self.shard_for(&meta, id)?;
-        Ok((meta, shard))
-    }
-
-    /// The shard of `meta` that document `id` lives in (ADR 0019).
-    ///
-    /// # Errors
-    ///
-    /// `i_o_exception` when the shard cannot be opened.
-    pub fn shard_for(&self, meta: &IndexMeta, id: &str) -> Result<Arc<Shard>, IndexError> {
-        self.open_shard(
-            meta,
-            crate::routing::shard_of(id, meta.settings.number_of_shards),
-        )
-    }
-
     fn exact(&self, name: &str) -> Result<IndexMeta, IndexError> {
         self.catalog
             .get(name)
@@ -477,6 +435,7 @@ impl Engine {
 
 mod changes;
 mod cluster;
+mod documents;
 pub mod peers;
 mod shards;
 pub(crate) use cluster::dir_size;

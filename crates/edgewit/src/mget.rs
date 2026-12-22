@@ -33,6 +33,7 @@ const PARAMS: &[&str] = &[
     "realtime",
     "refresh",
     "preference",
+    "routing",
 ];
 
 /// One document to get.
@@ -40,6 +41,8 @@ struct Doc {
     index: String,
     id: String,
     source: SourceFilter,
+    /// The custom `routing` of the entry, else of the URL (ADR 0097).
+    routing: Option<String>,
 }
 
 /// Handles `GET /_mget`: the documents the body names, each with its `_index`.
@@ -145,7 +148,8 @@ async fn answer(
     params::boolean(query, "realtime")?;
     params::boolean(query, "refresh")?;
     let default = url_source(query).map_err(OpenSearchError::from)?;
-    let docs = parse(body, index.as_deref(), &default).map_err(OpenSearchError::from)?;
+    let defaults = (&default, crate::documents::read::routing(query));
+    let docs = parse(body, index.as_deref(), &defaults).map_err(OpenSearchError::from)?;
     let items =
         blocking(move || Ok(docs.iter().map(|doc| item(&engine, &reader, doc)).collect())).await?;
     Ok(render::json(
@@ -181,7 +185,10 @@ pub(crate) fn url_source(query: &[(String, String)]) -> Result<SourceFilter, Ind
 }
 
 /// The documents the body names, in its order.
-fn parse(body: &[u8], index: Option<&str>, default: &SourceFilter) -> Result<Vec<Doc>, IndexError> {
+/// The defaults of every document: the URL's `_source` filter and `routing`.
+type Defaults<'a> = (&'a SourceFilter, Option<String>);
+
+fn parse(body: &[u8], index: Option<&str>, defaults: &Defaults) -> Result<Vec<Doc>, IndexError> {
     if body.iter().all(u8::is_ascii_whitespace) {
         return Err(IndexError::of(
             ErrorKind::ParseException,
@@ -203,7 +210,7 @@ fn parse(body: &[u8], index: Option<&str>, default: &SourceFilter) -> Result<Vec
                     "docs array element should include an object",
                 ));
             };
-            let doc = doc(item, index, default)?;
+            let doc = doc(item, index, defaults)?;
             if doc.index.is_empty() && missing_index.is_none() {
                 missing_index = Some(position);
             }
@@ -216,7 +223,8 @@ fn parse(body: &[u8], index: Option<&str>, default: &SourceFilter) -> Result<Vec
             docs.push(Doc {
                 index: index.unwrap_or_default().to_owned(),
                 id,
-                source: default.clone(),
+                source: defaults.0.clone(),
+                routing: defaults.1.clone(),
             });
             if index.is_none() && missing_index.is_none() {
                 missing_index = Some(docs.len() - 1);
@@ -242,12 +250,13 @@ fn parse(body: &[u8], index: Option<&str>, default: &SourceFilter) -> Result<Vec
 fn doc(
     item: &Map<String, Value>,
     index: Option<&str>,
-    default: &SourceFilter,
+    (default, routing): &Defaults,
 ) -> Result<Doc, IndexError> {
     let mut doc = Doc {
         index: index.unwrap_or_default().to_owned(),
         id: String::new(),
-        source: default.clone(),
+        source: (*default).clone(),
+        routing: routing.clone(),
     };
     for (key, value) in item {
         match key.as_str() {
@@ -259,7 +268,8 @@ fn doc(
             }
             "_id" => doc.id = id_text(value)?,
             "_source" => doc.source = SourceFilter::parse(value)?,
-            other @ ("routing" | "_routing" | "stored_fields" | "version" | "version_type") => {
+            "routing" => doc.routing = Some(id_text(value)?).filter(|routing| !routing.is_empty()),
+            other @ ("stored_fields" | "version" | "version_type") => {
                 return Err(IndexError::illegal_argument(format!(
                     "Edgewit does not support the _mget document key [{other}]"
                 )));
@@ -292,7 +302,8 @@ fn id_text(value: &Value) -> Result<String, IndexError> {
 /// The answer for one document: the document, `found: false`, or the error that kept it from being read.
 fn item(engine: &Engine, reader: &Reader, doc: &Doc) -> Value {
     let read = || -> Result<Value, IndexError> {
-        let (meta, shard) = engine.read_index_for(&doc.index, &doc.id)?;
+        let (meta, shard) =
+            engine.read_index_routed(&doc.index, &doc.id, doc.routing.as_deref())?;
         let not_found = || json!({"_index": meta.name, "_id": doc.id, "found": false});
         let Some(stored) = shard.get(&doc.id)? else {
             return Ok(not_found());
@@ -308,8 +319,11 @@ fn item(engine: &Engine, reader: &Reader, doc: &Doc) -> Value {
             "_version": stored.version,
             "_seq_no": stored.seq_no,
             "_primary_term": 1,
-            "found": true,
         });
+        if let Some(routing) = &stored.routing {
+            out["_routing"] = routing.as_str().into();
+        }
+        out["found"] = true.into();
         if doc.source.enabled {
             out["_source"] = Value::Object(doc.source.apply(source));
         }

@@ -180,7 +180,25 @@ impl Shard {
     where
         F: FnOnce(Option<&StoredDoc>) -> Result<Change, IndexError>,
     {
-        self.write_batch(vec![(id.to_owned(), Box::new(decide))])
+        self.write_routed(id, None, decide)
+    }
+
+    /// [`Shard::write`] of a document with a custom `routing`, which it keeps (ADR 0097).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Shard::write`].
+    pub fn write_routed<F>(
+        &self,
+        id: &str,
+        routing: Option<String>,
+        decide: F,
+    ) -> Result<Written, IndexError>
+    where
+        F: FnOnce(Option<&StoredDoc>) -> Result<Change, IndexError>,
+    {
+        let write = Write::new(id.to_owned(), Box::new(decide)).routed(routing);
+        self.write_all(vec![write])
             .pop()
             .unwrap_or_else(|| Err(io::Error::other("a batch of one wrote nothing").into()))
     }
@@ -348,83 +366,6 @@ impl Shard {
 }
 
 impl Inner {
-    /// Decides one operation of a batch against the state so far and queues its WAL record.
-    /// A generated id is new: no lookup, no tombstone (ADR 0083).
-    fn plan(&mut self, batch: &mut Batch, op: Write<'_>) -> Result<Written, IndexError> {
-        let Write {
-            id,
-            decide,
-            generated,
-        } = op;
-        let current = match batch.docs.get(&id) {
-            Some(doc) => doc.clone(),
-            None if generated => None,
-            None => self.current(&id)?,
-        };
-        let change = decide(current.as_ref())?;
-        let (op, source) = match change {
-            Change::Noop => {
-                let current = current.as_ref();
-                return Ok(Written {
-                    outcome: Outcome::Noop,
-                    version: current.map_or(0, |doc| doc.version),
-                    seq_no: current.map_or(0, |doc| doc.seq_no),
-                    copies: 0,
-                });
-            }
-            Change::Index(source) => (Op::Index, Some(source)),
-            Change::Delete => (Op::Delete, None),
-        };
-        let previous = match &current {
-            Some(doc) => Some(doc.version),
-            None => match batch.deleted.get(&id) {
-                Some(version) => Some(*version),
-                None if generated => None,
-                None => self.tombstone(&id),
-            },
-        };
-        let version = previous.map_or(1, |version| version + 1);
-        let outcome = match (op, &current) {
-            (Op::Index, None) => Outcome::Created,
-            (Op::Index, Some(_)) => Outcome::Updated,
-            (Op::Delete, Some(_)) => Outcome::Deleted,
-            (Op::Delete, None) => Outcome::NotFound,
-        };
-        let seq_no = self.next_seq_no + batch.records.len() as u64;
-        let doc = source.clone().map(|source| StoredDoc {
-            source,
-            version,
-            seq_no,
-        });
-        if doc.is_none() {
-            batch.deleted.insert(id.clone(), version);
-        }
-        let written = Written {
-            outcome,
-            version,
-            seq_no,
-            copies: 1,
-        };
-        if let Some(seen) = batch.seen.as_mut().filter(|_| outcome != Outcome::NotFound) {
-            seen.push(watch::Seen::new(
-                &id,
-                current.as_ref(),
-                source.as_ref(),
-                &written,
-            ));
-        }
-        batch.docs.insert(id.clone(), doc);
-        batch.generated.push(generated);
-        batch.records.push(Record {
-            seq_no,
-            op,
-            id,
-            version,
-            source,
-        });
-        Ok(written)
-    }
-
     fn current(&self, id: &str) -> io::Result<Option<StoredDoc>> {
         match self.live.get(id) {
             Some(doc) => Ok(doc.clone()),
@@ -452,6 +393,7 @@ impl Inner {
                     source: source.clone(),
                     version: record.version,
                     seq_no: record.seq_no,
+                    routing: record.routing.clone(),
                 };
                 let values = fields::extract(&self.mappings, source);
                 if generated {

@@ -393,10 +393,17 @@ fn render_hit(
             Value::Null
         },
     );
-    let raw_source = doc
-        .get_first(source_field)
-        .and_then(|value| value.as_bytes())
-        .unwrap_or_default();
+    let mut sources = doc
+        .get_all(source_field)
+        .filter_map(|value| value.as_bytes());
+    let raw_source = sources.next().unwrap_or_default();
+    // A custom routing is kept as a second `_source` value (ADR 0097).
+    if let Some(routing) = sources.next() {
+        out.insert(
+            "_routing".into(),
+            String::from_utf8_lossy(routing).into_owned().into(),
+        );
+    }
     let bytes = &*crate::restrict::source(meta, raw_source);
     if request.source.enabled {
         let source: Value = serde_json::from_slice(bytes).unwrap_or(Value::Null);

@@ -123,6 +123,8 @@ pub fn run(
                         },
                         index: request.dest.clone(),
                         id: Some(id.clone()),
+                        // OpenSearch's default `dest.routing`, `keep` (ADR 0097).
+                        routing: doc.routing,
                         payload: Payload::Source(doc.source),
                         pipeline: request.pipeline.clone(),
                     });

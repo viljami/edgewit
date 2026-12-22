@@ -118,6 +118,7 @@ fn mapped_values_are_indexed_by_path() {
         source: r#"{"k":["x","y"]}"#.to_owned(),
         version: 1,
         seq_no: 0,
+        routing: None,
     };
 
     store
@@ -151,6 +152,7 @@ fn files_a_crashed_commit_left_behind_do_not_block_the_replay() {
         source: r#"{"k":"a"}"#.to_owned(),
         version: 1,
         seq_no: 0,
+        routing: None,
     };
     store.put("1", &doc, &[]).unwrap();
     store
@@ -210,6 +212,7 @@ fn an_index_written_with_lz4_keeps_reading_after_zstd_segments_join_it() {
         source: source.to_owned(),
         version: 1,
         seq_no: 0,
+        routing: None,
     };
 
     let (mut store, _) = Store::open(&path, MEMORY, &mappings()).unwrap();

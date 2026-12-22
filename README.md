@@ -13,7 +13,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   that subset. CI runs each compatibility test against a real OpenSearch 3.10.1 and against the Edgewit image, on
   amd64 and arm64.
 - **Indices and documents:** explicit mappings (`ip` and `geo_point` included, and dates in Java patterns such as `yyyy/MM/dd HH:mm:ss Z`), dynamic mapping with OpenSearch's `date_detection`, `dynamic_date_formats`, `numeric_detection` and dynamic templates, `_doc`, `_create`, `_update`, `_mget`, streamed `_bulk` with
-  backpressure, `_delete_by_query`, and indices with several shards, routed as OpenSearch routes them.
+  backpressure, `_delete_by_query`, and indices with several shards, routed as OpenSearch routes them, custom `routing` and `_routing.required` included.
 - **Search:** structured and full-text queries (`match`, `match_phrase`, `multi_match`, `prefix`, `wildcard`, `regexp`, `fuzzy`, and `query_string` with `/regular expressions/` and `fuzzy~` terms) scored
   with BM25 as OpenSearch scores them, sorting, `search_after`, scroll and point in time (with `slice`), `collapse`, `_count`,
   `_msearch`, CIDR terms on `ip` fields, and `geo_bounding_box` and `geo_distance`.

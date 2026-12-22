@@ -42,7 +42,11 @@ fn nodes(list: &[&str]) -> Vec<String> {
 fn preferences_parse(#[case] value: &str, #[case] shards: Option<Vec<u32>>, #[case] copy: Pick) {
     assert_eq!(
         Preference::parse(&query(value)).unwrap(),
-        Preference { shards, copy }
+        Preference {
+            shards,
+            copy,
+            routing: None,
+        }
     );
 }
 

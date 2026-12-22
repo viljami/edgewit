@@ -79,6 +79,7 @@ mod reindex;
 mod rollover;
 mod rollup_api;
 mod root;
+mod routing;
 mod scroll;
 mod search;
 mod settings_api;
