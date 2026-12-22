@@ -121,7 +121,8 @@ async fn a_primary_cut_off_from_the_cluster_refuses_writes_soon() {
     let deadline = Instant::now() + SETTLE;
     loop {
         let (status, body) = write(&cluster, primary, "after").await;
-        if status == StatusCode::CREATED {
+        // 200 when the primary kept an earlier try that it had refused for want of a replica.
+        if status.is_success() {
             break;
         }
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
