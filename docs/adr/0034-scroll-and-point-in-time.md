@@ -40,3 +40,8 @@ refresh.
   shards of an expired PIT, names each one.
 - `slice` and permission checks on the PIT's own indices (a `pit` search needs `indices:data/read/search` on `*`) are
   not done yet.
+
+## Amendment: exact totals (vNEXT)
+
+A scroll counts every hit, as in OpenSearch, instead of stopping at 10,000; `track_total_hits` other than `true` is
+OpenSearch's 400. A body without it gets `track_total_hits: true` before it is read, so the nodes of a cluster see it too.
