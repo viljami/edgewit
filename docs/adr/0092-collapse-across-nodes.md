@@ -28,4 +28,4 @@ one search per group.
 
 - Collapsed searches answer from any node of a cluster, with the hits a single node gives.
 - A shard does one search per value, as a single node does; `inner_hits` cost one search per group shown.
-- `top_hits` and `filters` aggregations still need every searched shard on one node (part 2b).
+- `top_hits` and `filters` aggregations still needed every searched shard on one node; ADR 0093 lifts that.
