@@ -47,7 +47,9 @@ impl<'a> Reading<'a> {
 /// Some objects of the documents of a shard, or of the objects of another `nested` field.
 pub struct Objects {
     path: String,
-    objects: Vec<Object>,
+    found: Vec<Object>,
+    /// Gives their memory back when they are dropped.
+    _charge: Charge,
 }
 
 struct Object {
@@ -65,20 +67,25 @@ impl Objects {
         &self.path
     }
 
+    /// The document or object each object is in, in order.
+    pub fn parents(&self) -> impl Iterator<Item = DocId> {
+        self.found.iter().map(|object| object.parent.doc_id)
+    }
+
     pub fn parent(&self, object: DocId) -> DocAddress {
-        self.objects[object as usize].parent
+        self.found[object as usize].parent
     }
 
     pub fn offsets(&self, object: DocId) -> &[usize] {
-        &self.objects[object as usize].offsets
+        &self.found[object as usize].offsets
     }
 
     pub fn id(&self, object: DocId) -> &str {
-        &self.objects[object as usize].id
+        &self.found[object as usize].id
     }
 
     pub fn value(&self, object: DocId) -> &Value {
-        &self.objects[object as usize].value
+        &self.found[object as usize].value
     }
 }
 
@@ -99,9 +106,13 @@ pub fn each(
     visit: &mut dyn FnMut(&Context<'_>, &Objects) -> Result<(), IndexError>,
 ) -> Result<(), IndexError> {
     let weighed = read.scored && candidates::is_weighed(ctx.mappings, &read.query.query);
+    let batch = || {
+        let kept = read.shown.is_some();
+        Batch::new(ctx, &read.query.path, read.fields(), (!read.scored, kept))
+    };
     let few = ctx.nesting.scope.is_some() || ctx.searcher.num_docs() <= WEIGHED_DOCS;
     if weighed && few && ctx.peers.is_empty() {
-        let mut batch = Batch::new(ctx, read)?;
+        let mut batch = batch()?;
         if batch.fill(&everything(ctx)?, WEIGHED_OBJECTS)?.is_empty() {
             return batch.visit(&[], visit);
         }
@@ -125,13 +136,29 @@ pub fn each(
         peers => peers,
     };
     loop {
-        let mut batch = Batch::new(ctx, read)?;
+        let mut batch = batch()?;
         parents = batch.fill(parents, BATCH)?;
         batch.visit(peers, visit)?;
         if parents.is_empty() || stop::now() {
             return Ok(());
         }
     }
+}
+
+/// Every object at `path` of `parents`, documents or objects of `ctx`, with the values of `fields`, and the index of them.
+///
+/// # Errors
+///
+/// The memory limit's.
+pub fn of(
+    ctx: &Context<'_>,
+    path: &str,
+    fields: Vec<&str>,
+    parents: &[DocAddress],
+) -> Result<(Searcher, Objects), IndexError> {
+    let mut batch = Batch::new(ctx, path, Some(fields), (true, false))?;
+    batch.fill(parents, usize::MAX)?;
+    batch.finish()
 }
 
 /// Every document of `ctx`.
@@ -142,7 +169,12 @@ fn everything(ctx: &Context<'_>) -> Result<Vec<DocAddress>, IndexError> {
 /// Objects as they are read.
 struct Batch<'a> {
     ctx: &'a Context<'a>,
-    reading: Reading<'a>,
+    /// The `nested` field of the objects.
+    path: &'a str,
+    /// Whether nobody reads the scores of the queries on them.
+    unscored: bool,
+    /// Whether anything reads their JSON.
+    kept: bool,
     /// The path from each `nested` field to the next, from the scope down to the objects.
     steps: Vec<String>,
     /// The `nested` fields inside the objects, whose objects are not theirs.
@@ -151,13 +183,17 @@ struct Batch<'a> {
     fields: Option<Vec<&'a str>>,
     objects: Vec<Object>,
     index: Memory,
-    /// Gives the memory back when the batch is dropped.
     charge: Charge,
 }
 
 impl<'a> Batch<'a> {
-    fn new(ctx: &'a Context<'a>, reading: &Reading<'a>) -> Result<Self, IndexError> {
-        let path = &reading.query.path;
+    fn new(
+        ctx: &'a Context<'a>,
+        path: &'a str,
+        fields: Option<Vec<&'a str>>,
+        (unscored, kept): (bool, bool),
+    ) -> Result<Self, IndexError> {
+        let deeper = nested_in(ctx.mappings, path);
         let mut at = ctx.nesting.scope.map_or("", Objects::path);
         let mut steps = Vec::new();
         for level in levels(ctx.mappings, at, path) {
@@ -166,10 +202,12 @@ impl<'a> Batch<'a> {
         }
         Ok(Self {
             ctx,
-            reading: *reading,
+            path,
+            unscored,
+            kept: kept || !deeper.is_empty(),
             steps,
-            deeper: nested_in(ctx.mappings, path),
-            fields: reading.fields(),
+            deeper,
+            fields,
             objects: Vec::new(),
             index: Memory::new(ctx.searcher.schema(), ctx.schema)?,
             charge: Charge::new(),
@@ -186,14 +224,14 @@ impl<'a> Batch<'a> {
             if self.objects.len() >= most {
                 return Ok(&parents[place..]);
             }
-            if place % 1024 == 0 {
+            if place % 1024 == 0 || breaker::tripped() {
                 self.charge.check("nested")?;
                 if stop::now() {
                     break;
                 }
             }
             if let Some(outer) = self.ctx.nesting.scope {
-                let object = &outer.objects[parent.doc_id as usize];
+                let object = &outer.found[parent.doc_id as usize];
                 self.read(
                     *parent,
                     &object.id,
@@ -260,7 +298,7 @@ impl<'a> Batch<'a> {
         object: &Value,
         offsets: Vec<usize>,
     ) -> Result<(), IndexError> {
-        let path = &self.reading.query.path;
+        let path = self.path;
         let mut values = fields::of_object(self.ctx.mappings, path, object, &self.deeper);
         let mut named = Some(&**id);
         if let Some(fields) = &self.fields {
@@ -272,12 +310,15 @@ impl<'a> Batch<'a> {
         }
         self.index.add(named, &values)?;
         breaker::grew(2 * breaker::size_of(object) + size_of::<Object>());
-        let read = self.reading.shown.is_some() || !self.deeper.is_empty();
         self.objects.push(Object {
             parent,
             offsets,
             id: Arc::clone(id),
-            value: if read { object.clone() } else { Value::Null },
+            value: if self.kept {
+                object.clone()
+            } else {
+                Value::Null
+            },
         });
         Ok(())
     }
@@ -288,23 +329,32 @@ impl<'a> Batch<'a> {
         peers: &[Searcher],
         visit: &mut dyn FnMut(&Context<'_>, &Objects) -> Result<(), IndexError>,
     ) -> Result<(), IndexError> {
-        self.charge.check("nested")?;
-        let searcher = self.index.searcher()?;
-        let objects = Objects {
-            path: self.reading.query.path.clone(),
-            objects: self.objects,
-        };
+        let unscored = self.unscored;
+        let ctx = self.ctx;
+        let (searcher, objects) = self.finish()?;
         let ctx = Context {
             searcher: &searcher,
             peers,
             nesting: Nesting {
                 scope: Some(&objects),
                 within: &[],
-                unscored: !self.reading.scored,
+                unscored,
             },
-            ..*self.ctx
+            ..*ctx
         };
         visit(&ctx, &objects)
+    }
+
+    /// The objects read, and the index of them.
+    fn finish(self) -> Result<(Searcher, Objects), IndexError> {
+        self.charge.check("nested")?;
+        let searcher = self.index.searcher()?;
+        let objects = Objects {
+            path: self.path.to_owned(),
+            found: self.objects,
+            _charge: self.charge,
+        };
+        Ok((searcher, objects))
     }
 }
 

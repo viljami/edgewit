@@ -17,6 +17,8 @@ pub mod limit;
 pub mod meta;
 pub mod moving;
 pub mod multi_terms;
+pub mod nested;
+pub mod objects;
 pub mod pipeline;
 pub mod plan;
 pub mod reader;

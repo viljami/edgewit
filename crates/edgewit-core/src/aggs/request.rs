@@ -93,6 +93,10 @@ pub enum AggKind {
     Filters(super::filters::Filters),
     /// Buckets keyed by several sources; run as a chain of their aggregations (`composite::expand`).
     Composite(Box<super::composite::Composite>),
+    /// The objects at a `nested` field's path, each a document of its own to the aggregations inside.
+    Nested(String),
+    /// Back from objects to the ones at a path that hold them, or to their documents.
+    ReverseNested(Option<String>),
     /// `derivative`, `cumulative_sum` or `moving_avg` over the buckets of the parent histogram.
     Pipeline(super::pipeline::Pipeline),
 }
@@ -120,6 +124,8 @@ impl AggKind {
             Self::Composite(_) => "composite",
             Self::TopHits(_) => "top_hits",
             Self::Filters(_) => "filters",
+            Self::Nested(_) => "nested",
+            Self::ReverseNested(_) => "reverse_nested",
             Self::Pipeline(pipeline) => pipeline.kind.name(),
         }
     }
@@ -134,6 +140,8 @@ impl AggKind {
                 | Self::DateHistogram { .. }
                 | Self::Range { .. }
                 | Self::Filters(_)
+                | Self::Nested(_)
+                | Self::ReverseNested(_)
                 | Self::Composite(_)
         )
     }
@@ -246,6 +254,8 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
                         super::filters::parse(&entry.name, &part.value)?,
                         Source::default(),
                     )
+                } else if let Some(kind) = super::nested::parse(name, &entry.name, &part.value)? {
+                    (kind, Source::default())
                 } else {
                     body::body(name, &part.value)?
                 };
@@ -269,6 +279,7 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
             ),
         ));
     }
+    super::nested::check_subs(&kind, &subs)?;
     Ok(Agg {
         name: entry.name.clone(),
         kind,
