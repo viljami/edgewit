@@ -24,7 +24,7 @@ part (`ccs_minimize_roundtrips=true`, its default) or reduces every shard's resu
   OpenSearch does. The coordinating node leaves `alias:index` parts out of its own check (no local name holds `:`).
   A remote with security on refuses a search that carries no user, and refuses every search until its security layer
   is loaded.
-- **What is refused:** users whose roles restrict documents or fields (as any search in a cluster refuses them),
+- **What is refused:** users whose roles restrict documents or fields (the remote cluster has its own roles),
   `collapse`, `top_hits` and the `filters` aggregation (which need every hit on one node, as in a cluster search),
   scroll and point in time.
 - **Only in a cluster.** A single node has no transport client; a device that searches others runs as a cluster of

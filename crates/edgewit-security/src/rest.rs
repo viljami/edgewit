@@ -332,6 +332,7 @@ pub fn entries(config: &SecurityConfig, kind: Kind) -> Map<String, Value> {
         Kind::Roles => serde_json::to_value(&config.roles),
         Kind::RolesMapping => serde_json::to_value(&config.roles_mapping),
         Kind::ActionGroups => serde_json::to_value(&config.action_groups),
+        Kind::Tenants => serde_json::to_value(&config.tenants),
     };
     match value {
         Ok(Value::Object(map)) => map,
@@ -359,6 +360,7 @@ fn with_entries(
         Kind::ActionGroups => {
             config.action_groups = serde_json::from_value(value).map_err(invalid)?;
         }
+        Kind::Tenants => config.tenants = serde_json::from_value(value).map_err(invalid)?,
     }
     Ok(config)
 }
@@ -385,6 +387,9 @@ pub fn typed(kind: Kind, name: &str, entry: Value) -> Result<Value, Reply> {
             .and_then(serde_json::to_value),
         Kind::ActionGroups => serde_json::from_value::<crate::model::ActionGroup>(entry)
             .and_then(serde_json::to_value),
+        Kind::Tenants => {
+            serde_json::from_value::<crate::model::Tenant>(entry).and_then(serde_json::to_value)
+        }
     };
     typed.map_err(invalid)
 }

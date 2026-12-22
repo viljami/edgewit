@@ -1,0 +1,12 @@
+# Copied unchanged from opensearch-project/security, src/main/resources/static_config/static_tenants.yml (Apache-2.0).
+# OpenSearch builds this tenant in; so does Edgewit. It is static: the REST API cannot change it.
+---
+_meta:
+  type: "tenants"
+  config_version: 2
+
+global_tenant:
+  reserved: true
+  hidden: false
+  static: true
+  description: "Global tenant"

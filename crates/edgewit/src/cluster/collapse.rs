@@ -9,7 +9,7 @@ use edgewit_core::{engine::Engine, search::request};
 use serde_json::{Map, Value, json};
 
 use super::{Cluster, search::answer};
-use crate::{error::OpenSearchError, preference::Preference};
+use crate::{error::OpenSearchError, preference::Preference, security::restrictions::Reader};
 
 /// Fills each hit of `body` with its group's `inner_hits`, as `raw`'s `collapse` on `field` asks.
 ///
@@ -17,8 +17,7 @@ use crate::{error::OpenSearchError, preference::Preference};
 ///
 /// Those of the groups' searches.
 pub async fn expand(
-    cluster: &Arc<Cluster>,
-    engine: &Arc<Engine>,
+    (cluster, engine, reader): (&Arc<Cluster>, &Arc<Engine>, &Reader),
     index: &str,
     raw: &[u8],
     field: &str,
@@ -42,8 +41,7 @@ pub async fn expand(
             let parsed =
                 request::search(node.as_ref(), None, None).map_err(OpenSearchError::from)?;
             let found = Box::pin(answer(
-                cluster,
-                engine,
+                (cluster, engine, reader),
                 index,
                 parsed,
                 &group,

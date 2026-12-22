@@ -114,6 +114,7 @@ the user may run go through, and the others get a `403` in their place in the an
 | `GET`, `PUT`, `PATCH`, `DELETE /_plugins/_security/api/roles[/{name}]` | Roles |
 | `GET`, `PUT`, `PATCH`, `DELETE /_plugins/_security/api/rolesmapping[/{name}]` | Role mappings |
 | `GET`, `PUT`, `PATCH`, `DELETE /_plugins/_security/api/actiongroups[/{name}]` | Action groups |
+| `GET`, `PUT`, `PATCH`, `DELETE /_plugins/_security/api/tenants[/{name}]` | Dashboards tenants |
 | `GET /_plugins/_security/health` | Open to everyone, for health checks |
 
 The legacy `/_opendistro/_security/` paths work too. Only users with a role in `security.restapi_roles_enabled`
@@ -127,7 +128,7 @@ OpenSearch: give a monitoring user the action group `cluster_monitor` or the rol
 ## Keep the configuration in files
 
 If you would rather keep users and roles in version control, use OpenSearch's YAML files: `internal_users.yml`,
-`roles.yml`, `roles_mapping.yml` and `action_groups.yml` in one directory. A missing file counts as empty.
+`roles.yml`, `roles_mapping.yml`, `action_groups.yml` and `tenants.yml` in one directory. A missing file counts as empty.
 
 ```toml title="edgewit.toml"
 [security]
@@ -236,10 +237,12 @@ A user with this role finds only the tickets whose `owner` is their own name, an
   unmapped: queries on it match nothing, it sorts and aggregates as a missing field, and it is absent from `_source`,
   `fields` and highlights.
 - **Where it applies:** `_search`, `_msearch`, `_count`, `_cat/count`, scrolls, `GET /{index}/_doc/{id}`, `_mget` and
-  `_field_caps`. A get finds a document that has to match a query once it is refreshed, as a search does.
+  `_field_caps`, on a single node and, from vNEXT, in a cluster: the coordinating node sends the user and its roles
+  to the nodes that hold the shards, over the mutual-TLS transport, and each node applies them, as OpenSearch does.
+  Every node needs the same security files. A get finds a document that has to match a query once it is refreshed, as a search does.
 - **Refused for a restricted index**, with a 403, rather than answered in full: `_update` and updates in `_bulk` (as
   OpenSearch refuses them), `_delete_by_query`, `_update_by_query`, point in time, and, for a user with any
-  restriction, `_reindex` and searches in a cluster.
+  restriction, `_reindex`.
 - **Writes stay open**, as in OpenSearch: give a restricted role `read`, not `crud`, unless its users should also write
   documents they cannot read back.
 
@@ -313,6 +316,36 @@ curl -H 'Authorization: ApiKey os_EXAMPLE-not-a-real-key' localhost:9200/_cluste
   most `security.api_tokens.max_tokens` keys, revoked ones included. Only security admins manage keys, and a key cannot
   call the security REST API, so it cannot make more keys.
 - **In a cluster**, keys cannot be created or revoked yet: a key would sign in only on the node that keeps it.
+
+## Dashboards tenants
+
+OpenSearch Dashboards keeps saved objects in tenants: the shared global tenant, a private tenant for each user, and
+tenants you define for teams. Define them in `tenants.yml` or with the REST API, as in OpenSearch:
+
+```bash
+curl -u 'admin:changeme-Correct-Horse-7' -X PUT localhost:9200/_plugins/_security/api/tenants/human_resources \
+  -H 'Content-Type: application/json' -d '{"description": "People and payroll"}'
+```
+
+Then give a role access with `tenant_permissions`: `kibana_all_write` to read and write, `kibana_all_read` to read.
+
+```yaml
+hr_editor:
+  tenant_permissions:
+    - tenant_patterns: [human_resources]
+      allowed_actions: [kibana_all_write]
+    - tenant_patterns: [global_tenant]
+      allowed_actions: [kibana_all_read]
+```
+
+- **Which tenants a user has:** `GET /_plugins/_security/authinfo` and `GET /_plugins/_security/api/account` list
+  them under `tenants`, `true` for read and write and `false` for read only, with the user's private tenant under its
+  own name. `user_requested_tenant` is the `securitytenant` header the request sent. Dashboards reads this to fill its
+  tenant selector.
+- **Patterns** may use `${user.name}` and the other user variables, as index patterns do. `global_tenant` is built in
+  and cannot be changed. As in OpenSearch, `kibana_user` reads and writes the global tenant unless another grant gives
+  it read access there.
+- **Not yet:** saved objects are not separated per tenant yet: every tenant reads and writes `.kibana`. That comes next.
 
 ## Audit logs
 
@@ -503,8 +536,8 @@ cluster, a write is recorded only when its primary shard is on the node that rec
 
 ## Not supported yet
 
-Not available yet: Dashboards tenants, LDAP, OpenID Connect, SAML, JWT and client certificates for users. Tenants are
-planned; see the [roadmap](../../project/roadmap/).
+Not available yet: saved objects kept per Dashboards tenant, LDAP, OpenID Connect, SAML, JWT and client certificates
+for users. Tenant saved objects are planned; see the [roadmap](../../project/roadmap/).
 
 <Aside type="caution" title="Use TLS for traffic that leaves the host">
 Passwords travel in clear text over plain HTTP. Put a reverse proxy with TLS in front of Edgewit for anything that

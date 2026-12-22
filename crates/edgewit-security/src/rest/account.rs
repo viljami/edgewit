@@ -6,9 +6,9 @@ use serde_json::{Value, json};
 use super::{Changed, Reply};
 use crate::{SecurityConfig, Subject, password};
 
-/// `GET /api/account`.
+/// `GET /api/account`, for a request that asked for the tenant `tenant`.
 #[must_use]
-pub fn get(config: &SecurityConfig, subject: &Subject) -> Reply {
+pub fn get(config: &SecurityConfig, subject: &Subject, tenant: Option<&str>) -> Reply {
     let user = &subject.user;
     let internal = config.internal_users.get(&user.name);
     Reply {
@@ -18,10 +18,10 @@ pub fn get(config: &SecurityConfig, subject: &Subject) -> Reply {
             "is_reserved": internal.is_some_and(|internal| internal.reserved),
             "is_hidden": internal.is_some_and(|internal| internal.hidden),
             "is_internal_user": internal.is_some(),
-            "user_requested_tenant": null,
+            "user_requested_tenant": tenant,
             "backend_roles": user.backend_roles,
             "custom_attribute_names": attribute_names(subject),
-            "tenants": {},
+            "tenants": crate::tenants::map(config, subject),
             "roles": subject.roles(),
         }),
     }

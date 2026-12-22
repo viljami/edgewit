@@ -284,13 +284,8 @@ async fn run_search(
         parsed.source = source;
     }
     let scroll = params::last(&request.query, "scroll").map(str::to_owned);
-    if request.reader.restricts() {
-        if pit.is_some() {
-            return Err(unsupported("A point in time search", None).into());
-        }
-        if cluster.is_some() {
-            return Err(unsupported("A search in a cluster", None).into());
-        }
+    if request.reader.restricts() && pit.is_some() {
+        return Err(unsupported("A point in time search", None).into());
     }
     if pit.is_some() || scroll.is_some() {
         scroll::single_node(cluster.as_ref())?;
@@ -303,8 +298,11 @@ async fn run_search(
                     let (targets, _) =
                         restrictions::targets(&engine, &request.reader, &request.index)
                             .map_err(OpenSearchError::from)?;
-                    restrictions::refuse_masked(&targets, &request.body)
-                        .map_err(OpenSearchError::from)?;
+                    restrictions::refuse_masked(
+                        targets.iter().map(|(meta, _)| meta),
+                        &request.body,
+                    )
+                    .map_err(OpenSearchError::from)?;
                 }
                 let owner = (request.user, request.reader);
                 scroll::start(engine, contexts, owner, request.index, parsed, &keep).await?
@@ -329,7 +327,12 @@ async fn run_search(
         let raw = request.body;
         if let Some(cluster) = cluster {
             crate::cluster::search::answer(
-                &cluster, &engine, &index, parsed, &raw, size, preference,
+                (&cluster, &engine, &request.reader),
+                &index,
+                parsed,
+                &raw,
+                size,
+                preference,
             )
             .await?
         } else {
@@ -346,8 +349,7 @@ async fn run_search(
             .await?
         }
     };
-    let took = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-    body["took"] = json!(took);
+    body["took"] = json!(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
     if as_int {
         options::plain_total(&mut body);
     }
@@ -376,7 +378,7 @@ pub(crate) fn answer(
     size: Option<i64>,
 ) -> Result<Value, edgewit_core::error::IndexError> {
     let (targets, filters) = restrictions::targets(engine, searched.reader, searched.index)?;
-    restrictions::refuse_masked(&targets, raw)?;
+    restrictions::refuse_masked(targets.iter().map(|(meta, _)| meta), raw)?;
     let targets = keep_shards(targets, searched.only);
     parsed.filters = filters;
     let jobs: Vec<Job> = if targets.iter().any(|(meta, _)| meta.settings.rollup_index) {
@@ -459,12 +461,13 @@ async fn run_count(
     let index = request.index;
     let reader = request.reader;
     if let Some(cluster) = cluster {
-        if reader.restricts() {
-            return Err(unsupported("A count in a cluster", None).into());
-        }
-        let body =
-            crate::cluster::search::count(&cluster, &engine, &index, &request.body, preference)
-                .await?;
+        let body = crate::cluster::search::count(
+            (&cluster, &engine, &reader),
+            &index,
+            &request.body,
+            preference,
+        )
+        .await?;
         return Ok(render::json(&body, pretty));
     }
     let (count, targets) = blocking(move || {

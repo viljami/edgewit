@@ -51,6 +51,10 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
         *request.method_mut() = Method::POST;
         *request.uri_mut() = format!("/_mget{query}").parse().unwrap_or_default();
         *request.headers_mut() = parts.headers.clone();
+        // Each part runs as the caller, so their document- and field-level security apply (ADR 0040).
+        if let Some(caller) = parts.extensions.get::<crate::security::Caller>() {
+            request.extensions_mut().insert(caller.clone());
+        }
         request
             .headers_mut()
             .remove(axum::http::header::CONTENT_LENGTH);
