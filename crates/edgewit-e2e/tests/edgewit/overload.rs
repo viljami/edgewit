@@ -1,5 +1,6 @@
 //! A node that gets more work than its memory holds refuses some of it and stays up (ADR 0103, ADR 0120): document
-//! writes past `indexing_pressure.memory.limit` get a 429, and so does a search past its memory limit.
+//! writes past `indexing_pressure.memory.limit` get a 429, and so do a search past its memory limit and one past the queue
+//! of searches (ADR 0125).
 
 use std::{fmt::Write as _, sync::Arc, time::Duration};
 
@@ -49,6 +50,20 @@ impl Server {
         }
     }
 
+    /// A single real OpenSearch with `settings`.
+    async fn opensearch(settings: &[&str]) -> Self {
+        let image = format!("opensearchproject/opensearch:{}", opensearch_version());
+        let java = [
+            "-e",
+            "discovery.type=single-node",
+            "-e",
+            "DISABLE_INSTALL_DEMO_CONFIG=true",
+            "-e",
+            "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m",
+        ];
+        Self::start(&image, &[settings, &java].concat()).await
+    }
+
     async fn send(&self, method: Method, path: &str, body: String) -> (StatusCode, Value) {
         let request = self
             .client
@@ -81,18 +96,21 @@ impl Server {
     }
 }
 
+/// `text` without the number after each `label`.
+fn without_number(text: &str, label: &str, radix: u32) -> String {
+    let mut parts = text.split(label);
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        out.push_str(label);
+        out.push_str(part.trim_start_matches(|digit: char| digit.is_digit(radix)));
+    }
+    out
+}
+
 /// `answer` without the size of the refused write: OpenSearch counts its own objects around the source, Edgewit the
 /// body.
 fn without_size(answer: &Value) -> String {
-    const SIZE: &str = "coordinating_operation_bytes=";
-    let text = answer.to_string();
-    let mut parts = text.split(SIZE);
-    let mut out = parts.next().unwrap_or_default().to_owned();
-    for part in parts {
-        out.push_str(SIZE);
-        out.push_str(part.trim_start_matches(|digit: char| digit.is_ascii_digit()));
-    }
-    out
+    without_number(&answer.to_string(), "coordinating_operation_bytes=", 10)
 }
 
 /// The same requests to both servers, each with a limit of 2 KB, get the same answers.
@@ -100,20 +118,7 @@ fn without_size(answer: &Value) -> String {
 async fn a_write_past_the_limit_is_refused_as_opensearch_refuses_it() {
     let limit = ["-e", "indexing_pressure.memory.limit=2kb"];
     let edgewit = Server::start(&edgewit_image(), &limit).await;
-    let image = format!("opensearchproject/opensearch:{}", opensearch_version());
-    let java = [
-        &limit[..],
-        &[
-            "-e",
-            "discovery.type=single-node",
-            "-e",
-            "DISABLE_INSTALL_DEMO_CONFIG=true",
-            "-e",
-            "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m",
-        ],
-    ]
-    .concat();
-    let opensearch = Server::start(&image, &java).await;
+    let opensearch = Server::opensearch(&limit).await;
     for server in [&edgewit, &opensearch] {
         server.ok(Method::PUT, "/small", json!({})).await;
         let small = json!({"text": "x"});
@@ -243,4 +248,104 @@ async fn searches_with_too_many_buckets_leave_the_node_up(#[values("512m", "1g")
 
     let count = server.ok(Method::GET, "/load/_count", Value::Null).await;
     assert_eq!(count["count"], 100_000);
+}
+
+/// A refused search of `index` on `server`, whose pool has one thread and a queue of one: many are sent at once until
+/// one is refused.
+async fn refused(server: &Arc<Server>, path: &'static str, body: &str) -> Value {
+    for _ in 0..20 {
+        let mut searches = JoinSet::new();
+        for _ in 0..40 {
+            let (server, body) = (Arc::clone(server), body.to_owned());
+            searches.spawn(async move { server.send(Method::POST, path, body).await });
+        }
+        for (status, answer) in searches.join_all().await {
+            // `_msearch` answers 200 with an error for each search.
+            let answer = match answer["responses"].get(0) {
+                Some(first) => first.clone(),
+                None => answer,
+            };
+            if answer["error"].is_object() {
+                let whole = status == StatusCode::TOO_MANY_REQUESTS;
+                assert!(whole || path == "/_msearch", "{path}: {status} {answer}");
+                return answer;
+            }
+        }
+    }
+    panic!("{path}: no search was refused");
+}
+
+/// The refusal without what differs from one to the next: Java's object addresses and the pool's counters.
+fn refusal(answer: &Value) -> Value {
+    let reason = |error: &Value| {
+        let mut text = error["reason"].as_str().expect("a reason").to_owned();
+        for counter in ["active threads = ", "queued tasks = ", "completed tasks = "] {
+            text = without_number(&text, counter, 10);
+        }
+        let text = without_number(&text, "@", 16).replace('@', "");
+        json!({"type": error["type"], "reason": text})
+    };
+    let error = &answer["error"];
+    json!({
+        "status": answer["status"],
+        "type": error["type"],
+        "reason": error["reason"],
+        "phase": error["phase"],
+        "grouped": error["grouped"],
+        "root_cause": error["root_cause"].as_array().expect("causes").iter().map(reason).collect::<Vec<_>>(),
+        "caused_by": reason(&error["caused_by"]),
+    })
+}
+
+/// The same searches to both servers, each with one search thread and a queue of one, are refused with the same
+/// answers.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_search_past_the_queue_is_refused_as_opensearch_refuses_it() {
+    let settings = [
+        "-e",
+        "node.name=busy",
+        "-e",
+        "thread_pool.search.size=1",
+        "-e",
+        "thread_pool.search.queue_size=1",
+    ];
+    let edgewit = Arc::new(Server::start(&edgewit_image(), &settings).await);
+    let opensearch = Arc::new(Server::opensearch(&settings).await);
+    let settings = json!({"settings": {"number_of_shards": 1, "number_of_replicas": 0}});
+    let mut lines = String::new();
+    for n in 0..5000 {
+        let _ = write!(lines, "{{\"index\":{{}}}}\n{{\"k\":\"word{n} w{n}\"}}\n");
+    }
+    for server in [&edgewit, &opensearch] {
+        server.ok(Method::PUT, "/one", settings.clone()).await;
+        let (status, answer) = server
+            .send(Method::POST, "/one/_bulk?refresh=true", lines.clone())
+            .await;
+        assert_eq!((status, &answer["errors"]), (StatusCode::OK, &json!(false)));
+    }
+
+    let query = json!({"query": {"wildcard": {"k": "*o*d*1*"}}}).to_string();
+    let several = format!("{{\"index\":\"one\"}}\n{query}\n");
+    for (path, body) in [
+        ("/one/_search", &query),
+        ("/one/_count", &query),
+        ("/_msearch", &several),
+    ] {
+        let ours = refused(&edgewit, path, body).await;
+        let theirs = refused(&opensearch, path, body).await;
+        assert_eq!(refusal(&ours), refusal(&theirs), "{path}: {theirs}");
+    }
+
+    for server in [&edgewit, &opensearch] {
+        let path = "/_nodes/stats/thread_pool";
+        let stats = server.ok(Method::GET, path, Value::Null).await;
+        let node = stats["nodes"]
+            .as_object()
+            .and_then(|nodes| nodes.values().next());
+        let pool = &node.expect("a node")["thread_pool"]["search"];
+        assert!(pool["rejected"].as_u64() >= Some(3), "{pool}");
+        assert_eq!(pool["largest"], 1, "{pool}");
+        let count = server.ok(Method::GET, "/one/_count", Value::Null).await;
+        assert_eq!(count["count"], 5000);
+    }
 }
