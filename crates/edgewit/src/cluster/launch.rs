@@ -83,6 +83,7 @@ pub async fn launch(config: &Config, engine: Arc<Engine>, node: Arc<Node>) -> io
     ));
     tokio::spawn(super::disk::run(Arc::clone(&context)));
     tokio::spawn(crate::ccr::follow::run(Arc::clone(&context)));
+    tokio::spawn(crate::ccr::watch::run(Arc::clone(&context)));
     tokio::spawn(jobs::run_sm(
         Arc::clone(&context),
         route::router(Arc::clone(&context)),

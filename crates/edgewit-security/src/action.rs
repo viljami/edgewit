@@ -259,9 +259,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_plugins", "_ism", rest @ ..] => ism(method, rest),
         ["_plugins", "_rollup", "jobs", rest @ ..] => rollups(method, rest),
         ["_plugins", "_sm", "policies", rest @ ..] => snapshot_management(method, rest),
-        ["_plugins", "_replication", follower, operation] => {
-            index(replication(operation), follower)
-        }
+        ["_plugins", "_replication", rest @ ..] => replication(rest),
         ["_edgewit", target, "_changes"] => index("indices:data/read/changes", target),
         ["_edgewit", ..] => cluster(&["cluster:monitor/main"]),
         _ => cluster(&[UNCLASSIFIED]),
@@ -388,16 +386,23 @@ fn snapshot_management(method: &str, rest: &[&str]) -> Access {
     cluster(&[action])
 }
 
-/// The replication plugin's action for `operation` on a follower index (ADR 0087).
-fn replication(operation: &str) -> &'static str {
-    match operation {
-        "_start" => "indices:admin/plugins/replication/index/start",
-        "_pause" => "indices:admin/plugins/replication/index/pause",
-        "_resume" => "indices:admin/plugins/replication/index/resume",
-        "_stop" => "indices:admin/plugins/replication/index/stop",
-        "_status" => "indices:admin/plugins/replication/index/status_check",
-        _ => UNCLASSIFIED,
-    }
+/// The replication plugin's actions: on a follower index (ADR 0087) and on the auto-follow rules (ADR 0089).
+fn replication(rest: &[&str]) -> Access {
+    let action = match rest {
+        ["_autofollow"] => {
+            return cluster(&["cluster:admin/plugins/replication/autofollow/update"]);
+        }
+        ["autofollow_stats"] => {
+            return cluster(&["indices:admin/plugins/replication/autofollow/stats"]);
+        }
+        [_, "_start"] => "indices:admin/plugins/replication/index/start",
+        [_, "_pause"] => "indices:admin/plugins/replication/index/pause",
+        [_, "_resume"] => "indices:admin/plugins/replication/index/resume",
+        [_, "_stop"] => "indices:admin/plugins/replication/index/stop",
+        [_, "_status"] => "indices:admin/plugins/replication/index/status_check",
+        _ => return cluster(&[UNCLASSIFIED]),
+    };
+    index(action, rest[0])
 }
 
 /// `%XX` escapes decoded; an invalid escape or invalid UTF-8 stays as it was.

@@ -45,6 +45,10 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
         .route(super::feed::PATH, post(super::feed::endpoint))
         .route(crate::ccr::leader::INDEX, post(crate::ccr::leader::index))
         .route(
+            crate::ccr::leader::INDICES,
+            post(crate::ccr::leader::indices),
+        )
+        .route(
             crate::ccr::leader::CHANGES,
             post(crate::ccr::leader::changes),
         )

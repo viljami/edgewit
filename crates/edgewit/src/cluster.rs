@@ -78,6 +78,8 @@ pub struct Cluster {
     pub recoveries: recovery::log::Recoveries,
     /// The tasks waiting for this node to apply them as the manager (ADR 0061).
     pub tasks: tasks::Tasks,
+    /// What the auto-follow rules did while this node was the manager (ADR 0089).
+    pub autofollow: crate::ccr::watch::Stats,
     /// The node's cluster settings, which name the remote clusters (ADR 0085).
     pub settings: Arc<crate::cluster_settings::Store>,
     /// The security layer, once it is built, which checks the users of other clusters' searches (ADR 0086).
@@ -165,6 +167,7 @@ impl Cluster {
             metadata: Mutex::new(()),
             recoveries: recovery::log::Recoveries::default(),
             tasks,
+            autofollow: crate::ccr::watch::Stats::default(),
             settings: Arc::clone(&node.settings),
             security: OnceLock::new(),
             secured: config.security.enabled,
