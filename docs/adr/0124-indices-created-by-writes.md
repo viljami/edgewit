@@ -1,4 +1,4 @@
-# 0119. The first write creates the index
+# 0124. The first write creates the index
 
 Status: accepted. Supersedes Q13 of the spec. Spec §5 ("Missing index").
 
