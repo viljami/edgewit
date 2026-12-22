@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.47.0](https://github.com/viljami/edgewit/compare/v3.46.0...v3.47.0) - 2026-12-22
+
+### Added
+
+- cross-cluster _count and _msearch
+- OpenSearch's limits on the clauses and terms of a query
+
+### Fixed
+
+- a failover no longer loses acknowledged writes on a replica
+- a refresh in the middle of a search no longer returns the wrong documents
+- bulk writes during a primary move no longer answer 500
+
 ## [3.46.0](https://github.com/viljami/edgewit/compare/v3.45.0...v3.46.0) - 2026-12-22
 
 ### Added
