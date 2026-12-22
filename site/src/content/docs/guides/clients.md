@@ -25,6 +25,15 @@ Anything that talks to OpenSearch over its REST API can talk to Edgewit, as long
   `index.priority` and [a few more](../../reference/compatibility/)) are accepted and change nothing, so Data
   Prepper's templates apply as they are (3.49.0). Logstash's ECS templates also set
   `index.mapping.total_fields.limit`, which Edgewit does not have yet: remove that setting.
+- **Keep an index out of wildcards.** With `"index.hidden": true`, `logs-*` and `_all` skip the index (vNEXT). Its
+  name and its aliases still reach it, and so does a request with `expand_wildcards=all`.
+
+  ```bash
+  curl -X PUT "http://<host>:9200/logs-archive/_settings" \
+    -H 'Content-Type: application/json' -d '{"index.hidden": true}'
+  curl "http://<host>:9200/logs-*/_search"                        # skips logs-archive
+  curl "http://<host>:9200/logs-*/_search?expand_wildcards=all"   # searches it too
+  ```
 - **Change a document only if nobody else did.** Read it, then send its `_seq_no` and `_primary_term` back with the
   write (3.50.0). When someone changed it in between, the answer is a `409` and nothing is written: read it again.
 
