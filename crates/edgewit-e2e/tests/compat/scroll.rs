@@ -88,6 +88,25 @@ async fn a_scroll_pages_through_every_hit_in_sort_order_then_is_freed() {
     );
 }
 
+/// A scroll reads every hit, so its total is exact past the 10,000 where a search stops counting.
+#[rstest]
+#[case::by_default("{}")]
+#[case::asked_for(r#"{"track_total_hits":true}"#)]
+#[tokio::test]
+async fn a_scroll_counts_every_hit(#[case] body: &str) {
+    let name = numbered("scroll-total", 1, 0).await;
+    let lines = "{\"index\":{}}\n{\"n\":1}\n".repeat(10_050);
+    ok("POST", &format!("/{name}/_bulk?refresh=true"), Some(&lines)).await;
+
+    let first = ok("POST", &format!("/{name}/_search?scroll=1m"), Some(body)).await;
+    let second = ok("POST", "/_search/scroll", Some(&next(&first["_scroll_id"]))).await;
+
+    delete_index_quietly(&name).await;
+    let total = json!({"value": 10_050, "relation": "eq"});
+    assert_eq!(first["hits"]["total"], total);
+    assert_eq!(second["hits"]["total"], total);
+}
+
 #[tokio::test]
 async fn a_scroll_without_a_sort_pages_by_score_and_shows_no_sort() {
     let name = numbered("scroll-score", 1, 3).await;
@@ -191,6 +210,30 @@ async fn a_next_page_takes_its_id_from_the_url_and_without_a_keep_alive_has_no_i
     400,
     "action_request_validation_exception",
     "Validation Failed: 1: [size] cannot be [0] in a scroll context;"
+)]
+#[case::no_total(
+    "POST",
+    "?scroll=1m",
+    r#"{"track_total_hits":false}"#,
+    400,
+    "action_request_validation_exception",
+    "Validation Failed: 1: disabling [track_total_hits] is not allowed in a scroll context;"
+)]
+#[case::counted_up_to(
+    "POST",
+    "?scroll=1m",
+    r#"{"track_total_hits":5}"#,
+    400,
+    "action_request_validation_exception",
+    "Validation Failed: 1: disabling [track_total_hits] is not allowed in a scroll context;"
+)]
+#[case::no_total_in_the_url(
+    "POST",
+    "?scroll=1m&track_total_hits=false",
+    "{}",
+    400,
+    "action_request_validation_exception",
+    "Validation Failed: 1: disabling [track_total_hits] is not allowed in a scroll context;"
 )]
 #[case::search_after(
     "POST",
