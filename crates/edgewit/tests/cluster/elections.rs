@@ -4,6 +4,7 @@
 use std::time::{Duration, Instant};
 
 use http::{Method, StatusCode};
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use tokio::process::Child;
@@ -197,4 +198,66 @@ async fn a_waiting_request_does_not_hold_up_others() {
 
     assert_eq!((waited, refused), (not_discovered(), not_discovered()));
     assert!(took < Duration::from_secs(4), "held up for {took:?}");
+}
+
+/// A new field needs the cluster manager to map it. Without one the write is not at fault, so the answer is one that
+/// clients try again (issue 302).
+#[rstest]
+#[case::on_a_manager_that_cannot_commit(
+    true,
+    "the cluster did not accept the change: the cluster did not commit the change in time"
+)]
+#[case::on_a_node_without_a_manager(
+    false,
+    "blocked by: [SERVICE_UNAVAILABLE/2/no cluster-manager];"
+)]
+#[tokio::test(flavor = "multi_thread")]
+async fn without_a_majority_a_write_with_a_new_field_can_be_tried_again(
+    #[case] on_the_manager: bool,
+    #[case] reason: &str,
+) {
+    let mut cluster = Cluster::start().await;
+    let manager = cluster.manager(cluster.node("c1")).await;
+    let name = ELIGIBLE
+        .into_iter()
+        .find(|name| (*name == manager) == on_the_manager)
+        .expect("a node to write to");
+    let node = cluster.node(name);
+    // The node holds the shard itself, so its writes need no other node.
+    let index = json!({
+        "settings": {"number_of_replicas": 0, "routing.allocation.require._name": name},
+        "mappings": {"properties": {"n": {"type": "long"}}},
+    });
+    let created = cluster
+        .call(node, Method::PUT, "/logs", Some(&index.to_string()))
+        .await;
+    assert_eq!(created, acknowledged("logs"));
+    for other in ELIGIBLE.into_iter().filter(|other| *other != name) {
+        cluster.stop(cluster.node(other)).await;
+    }
+
+    let blocked = json!({"type": "cluster_block_exception", "reason": reason});
+    let mut error = blocked.clone();
+    error["root_cause"] = json!([blocked]);
+    let refused = cluster
+        .call(
+            node,
+            Method::PUT,
+            "/logs/_doc/1",
+            Some(r#"{"new":"field"}"#),
+        )
+        .await;
+    let body = json!({"error": error, "status": 503});
+    assert_eq!(refused, (StatusCode::SERVICE_UNAVAILABLE, body));
+
+    let bulk = "{\"index\":{\"_id\":\"1\"}}\n{\"new\":\"field\"}\n";
+    let (_, answer) = cluster
+        .call(node, Method::POST, "/logs/_bulk", Some(bulk))
+        .await;
+    let item = &answer["items"][0]["index"];
+    assert_eq!(
+        (&item["status"], &item["error"]),
+        (&json!(503), &blocked),
+        "{answer}"
+    );
 }
