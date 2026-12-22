@@ -88,6 +88,7 @@ async fn nodes_info_ignores_an_unknown_metric() {
 
 #[tokio::test]
 async fn cluster_settings_are_set_shown_and_removed() {
+    let _settings = crate::cluster_settings::lock().await;
     let set = ok(
         "PUT",
         "/_cluster/settings",

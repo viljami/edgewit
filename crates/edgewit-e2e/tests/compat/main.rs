@@ -5,6 +5,8 @@
 
 #[path = "../common/call.rs"]
 mod call;
+#[path = "../common/cluster_settings.rs"]
+mod cluster_settings;
 #[path = "../common/index.rs"]
 mod index;
 #[path = "../common/rejection.rs"]
@@ -18,6 +20,7 @@ mod aggregations;
 mod aliases;
 mod analyze;
 mod analyze_languages;
+mod auto_create;
 mod bulk;
 mod cardinality;
 mod cat;

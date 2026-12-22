@@ -105,6 +105,7 @@ async fn bulk_refuses_malformed_requests() {
 
 #[tokio::test]
 async fn bulk_items_report_bad_documents() {
+    let _settings = crate::cluster_settings::lock().await;
     let mut t = Transcript::create("bulk-items", &strict_index()).await;
     t.send("PUT", "/{index}/_doc/1", Some(r#"{"title":"a"}"#))
         .await;

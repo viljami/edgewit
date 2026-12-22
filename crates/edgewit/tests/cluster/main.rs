@@ -2,6 +2,7 @@
 //! coordinating-only node, formed from seed hosts and `cluster.initial_cluster_manager_nodes`.
 
 mod apis;
+mod auto_create;
 mod awareness;
 mod balance;
 mod by_query;
