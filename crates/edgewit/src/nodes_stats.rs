@@ -1,7 +1,8 @@
 //! `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]`: OpenSearch's nodes stats API for this one node. Edgewit
 //! reports `indices` (its index counters, summed as `_stats` sums them), `os`, `process`, `fs` (the file system of
-//! `data_dir`) and `breaker` (the memory of running searches); the other metrics describe a JVM, thread pools and a transport layer Edgewit does not have and are
-//! accepted and left out, as `_nodes` leaves them out. Metric errors are OpenSearch's.
+//! `data_dir`), `breaker` (the memory of running searches) and `indexing_pressure` (the document writes in flight); the
+//! other metrics describe a JVM, thread pools and a transport layer Edgewit does not have and are accepted and left out,
+//! as `_nodes` leaves them out. Metric errors are OpenSearch's.
 //! <https://docs.opensearch.org/3.10/api-reference/nodes-apis/nodes-stats/>
 
 use std::sync::Arc;
@@ -327,6 +328,9 @@ pub(crate) fn stats(
     }
     if metrics.contains(&"breaker") {
         out["breakers"] = json!({"request": request_breaker()});
+    }
+    if metrics.contains(&"indexing_pressure") {
+        out["indexing_pressure"] = node.pressure.stats();
     }
     Ok(out)
 }

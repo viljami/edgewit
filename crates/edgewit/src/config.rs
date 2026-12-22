@@ -4,6 +4,7 @@ pub mod audit;
 pub mod cluster;
 mod env;
 pub mod plugins;
+pub mod pressure;
 pub mod security;
 #[cfg(test)]
 mod tests;
@@ -22,6 +23,7 @@ const KEYS: &[&str] = &[
     "limits.max_body_bytes",
     "limits.max_concurrent_streams",
     "limits.max_connections",
+    "indexing_pressure.memory.limit",
     "log.level",
     "tls.cert_file",
     "tls.key_file",
@@ -92,6 +94,8 @@ pub struct Config {
     pub writer_memory_mb: u64,
     #[serde(default)]
     pub limits: Limits,
+    #[serde(default)]
+    pub indexing_pressure: pressure::IndexingPressure,
     #[serde(default)]
     pub log: Log,
     #[serde(default)]
@@ -328,6 +332,7 @@ pub fn load(
             )
         })
         .or_else(|| audit::check(&config.security.audit))
+        .or_else(|| config.indexing_pressure.check())
     {
         return Err(invalid(&table, &sources, key, reason));
     }

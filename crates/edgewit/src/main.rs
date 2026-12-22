@@ -115,6 +115,8 @@ async fn serve() -> ExitCode {
     tracing::info!("listening on {}{https}", config.bind);
     spawn_background(&engine, &config, clustered);
     let app = edgewit::wildcards::layer(app);
+    // Outside users and roles, whose checks of a `_bulk`'s items read its body.
+    let app = edgewit::pressure::layer(app, Arc::clone(&node.pressure));
     let app = edgewit::limits::limit_body(app, config.limits.max_body_bytes);
     edgewit::serve_limited(
         listener,

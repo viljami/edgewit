@@ -28,7 +28,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use self::known::{KNOWN, Kind, MAX_CLAUSES, REQUEST_LIMIT, check, default_of};
-use crate::{error::OpenSearchError, memory, node::Node, params, render, search::timeout};
+use crate::{
+    error::OpenSearchError, memory, node::Node, params, pressure, render, search::timeout,
+};
 
 const GET_PARAMS: &[&str] = &[
     "flat_settings",
@@ -187,13 +189,17 @@ pub async fn get(
         "transient": shape(&values.transient, flat),
     });
     if defaults {
-        let all: Map<String, Value> = KNOWN
+        let mut all: Map<String, Value> = KNOWN
             .iter()
             .filter(|(name, ..)| {
                 !values.persistent.contains_key(*name) && !values.transient.contains_key(*name)
             })
             .map(|(name, _, default)| ((*name).to_owned(), json!(default)))
             .collect();
+        all.insert(
+            pressure::SETTING.to_owned(),
+            node.pressure.configured().into(),
+        );
         body["defaults"] = shape(&all, flat);
     }
     Ok(render::json(&body, pretty))
@@ -300,6 +306,13 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
                         crate::remote::check(&name, &value)?
                     },
                 ));
+            }
+            // Read from the configuration when the node starts.
+            if name == pressure::SETTING {
+                return Err(OpenSearchError::from(IndexError::of(
+                    ErrorKind::SettingsException,
+                    format!("{section} setting [{name}], not dynamically updateable"),
+                )));
             }
             let kind = KNOWN
                 .iter()

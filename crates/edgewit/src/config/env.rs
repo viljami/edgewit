@@ -48,6 +48,10 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
     ("transport.host", "transport.host"),
     ("transport.publish_host", "transport.publish_host"),
     ("path.repo", "path.repo"),
+    (
+        "indexing_pressure.memory.limit",
+        "indexing_pressure.memory.limit",
+    ),
     ("plugins.security.audit.type", "security.audit.type"),
     (
         "plugins.security.audit.config.index",

@@ -30,6 +30,8 @@ pub struct Node {
     pub bind: SocketAddr,
     /// `limits.max_body_bytes`, reported as `http.max_content_length_in_bytes`.
     pub max_content_length: u64,
+    /// The document writes in flight (ADR 0120).
+    pub pressure: Arc<crate::pressure::Pressure>,
     /// The cluster settings `PUT /_cluster/settings` keeps.
     pub settings: Arc<crate::cluster_settings::Store>,
     /// The ingest pipelines `PUT /_ingest/pipeline` keeps (ADR 0042).
@@ -62,6 +64,7 @@ impl Default for Node {
             attributes: config_node.attr,
             bind: SocketAddr::from(([127, 0, 0, 1], 9200)),
             max_content_length: 104_857_600,
+            pressure: Arc::default(),
             settings: Arc::default(),
             pipelines: Arc::default(),
             data_dir: PathBuf::from("."),
@@ -88,6 +91,9 @@ impl Node {
             attributes: config.node.attr.clone(),
             bind: config.bind,
             max_content_length: config.limits.max_body_bytes,
+            pressure: Arc::new(crate::pressure::Pressure::new(
+                &config.indexing_pressure.memory.limit,
+            )),
             settings: Arc::new(crate::cluster_settings::Store::load(&config.data_dir)?),
             pipelines: Arc::new(edgewit_core::ingest::store::Pipelines::new(
                 &config.data_dir,
