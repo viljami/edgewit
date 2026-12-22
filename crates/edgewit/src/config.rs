@@ -8,6 +8,7 @@ pub mod pressure;
 pub mod security;
 #[cfg(test)]
 mod tests;
+pub mod thread_pool;
 
 use std::{collections::HashMap, fmt, net::SocketAddr, path::PathBuf};
 
@@ -24,6 +25,8 @@ const KEYS: &[&str] = &[
     "limits.max_concurrent_streams",
     "limits.max_connections",
     "indexing_pressure.memory.limit",
+    "thread_pool.search.size",
+    "thread_pool.search.queue_size",
     "log.level",
     "tls.cert_file",
     "tls.key_file",
@@ -96,6 +99,8 @@ pub struct Config {
     pub limits: Limits,
     #[serde(default)]
     pub indexing_pressure: pressure::IndexingPressure,
+    #[serde(default)]
+    pub thread_pool: thread_pool::ThreadPool,
     #[serde(default)]
     pub log: Log,
     #[serde(default)]
@@ -333,6 +338,7 @@ pub fn load(
         })
         .or_else(|| audit::check(&config.security.audit))
         .or_else(|| config.indexing_pressure.check())
+        .or_else(|| config.thread_pool.check())
     {
         return Err(invalid(&table, &sources, key, reason));
     }

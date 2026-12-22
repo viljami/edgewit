@@ -489,6 +489,7 @@ pub mod all;
 pub mod explain;
 mod options;
 pub mod pit;
+pub mod pool;
 pub mod scroll;
 pub(crate) mod timeout;
 mod url_query;

@@ -46,7 +46,7 @@ const SNAPSHOTS: [&str; 11] = [
 ];
 
 /// The thread pools listed: Edgewit runs requests on async workers and blocking threads, not OpenSearch's pools, and
-/// never queues or rejects work in them, so their counts are zero.
+/// only searches wait and are refused as in OpenSearch (ADR 0125), so the counts of the others are zero.
 const POOLS: [&str; 8] = [
     "force_merge",
     "generic",
@@ -163,7 +163,7 @@ pub async fn pending_tasks(
 /// # Errors
 ///
 /// A 400 for an unrecognized parameter or column.
-#[utoipa::path(get, path = "/_cat/thread_pool", responses((status = 200, description = "The thread pools, with zero counts.")))]
+#[utoipa::path(get, path = "/_cat/thread_pool", responses((status = 200, description = "The thread pools; only `search` counts what it runs, queues and rejects.")))]
 pub async fn thread_pool(
     State(node): State<Arc<Node>>,
     uri: Uri,
@@ -178,6 +178,7 @@ pub async fn thread_pool(
         ]
         .concat(),
     )?;
+    let searches = crate::search::pool::node().stats();
     answer(
         &query,
         "thread_pool",
@@ -187,6 +188,7 @@ pub async fn thread_pool(
             Some(match column {
                 "node_name" => node.name.clone(),
                 "name" => (*pool).to_owned(),
+                count if *pool == "search" => searches[count].to_string(),
                 _ => "0".to_owned(),
             })
         },

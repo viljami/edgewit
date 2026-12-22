@@ -52,6 +52,11 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
         "indexing_pressure.memory.limit",
         "indexing_pressure.memory.limit",
     ),
+    ("thread_pool.search.size", "thread_pool.search.size"),
+    (
+        "thread_pool.search.queue_size",
+        "thread_pool.search.queue_size",
+    ),
     ("plugins.security.audit.type", "security.audit.type"),
     (
         "plugins.security.audit.config.index",
@@ -134,6 +139,8 @@ const TOML_TYPED_KEYS: &[&str] = &[
     "limits.max_body_bytes",
     "limits.max_concurrent_streams",
     "limits.max_connections",
+    "thread_pool.search.size",
+    "thread_pool.search.queue_size",
     "security.enabled",
     "security.password_min_length",
     "security.api_tokens.enabled",

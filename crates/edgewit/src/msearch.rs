@@ -180,6 +180,7 @@ async fn run(
         let body = json!({"took": millis(started), "responses": responses});
         return Ok(render::json(&body, pretty));
     }
+    let count = items.len();
     let responses = searching(move || {
         Ok(items
             .into_iter()
@@ -204,7 +205,9 @@ async fn run(
             })
             .collect::<Vec<Value>>())
     })
-    .await?;
+    .await
+    // The searches run one after another in one place of the pool, so they are refused together.
+    .unwrap_or_else(|refused| vec![refused.body(); count]);
     let body = json!({"took": millis(started), "responses": responses});
     Ok(render::json(&body, pretty))
 }

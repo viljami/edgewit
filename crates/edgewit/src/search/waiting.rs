@@ -1,12 +1,13 @@
 //! Searches off the runtime threads that stop once nobody waits for them (ADR 0115): a client that closes its connection
-//! drops its request's future, and with it the [`Waiting`] of its search.
+//! drops its request's future, and with it the [`Waiting`] of its search. They run in the node's pool (ADR 0125).
 
 use edgewit_core::{
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     stop::{self, Signal},
 };
 use tokio::task::JoinError;
 
+use super::pool::{self, Refused, Slot};
 use crate::error::OpenSearchError;
 
 /// Tells the search to stop when it is dropped.
@@ -18,7 +19,8 @@ impl Drop for Waiting {
     }
 }
 
-/// Runs `search` off the runtime threads for as long as this future is waited for.
+/// Runs `search` off the runtime threads, once the node's [`pool`] has room for it, for as long as this future is
+/// waited for.
 ///
 /// # Errors
 ///
@@ -26,17 +28,36 @@ impl Drop for Waiting {
 pub(crate) async fn listening<T: Send + 'static>(
     search: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, JoinError> {
-    let waiting = Waiting(Signal::default());
-    let signal = waiting.0.clone();
-    tokio::task::spawn_blocking(move || stop::listening(&signal, search)).await
+    run(pool::node().wait().await, search).await
 }
 
-/// [`crate::indices::blocking`] for a search: it stops when its client leaves.
+/// [`crate::indices::blocking`] for a client's search: it stops when its client leaves, and is refused when too many
+/// others wait already.
 pub(crate) async fn searching<T: Send + 'static>(
     search: impl FnOnce() -> Result<T, IndexError> + Send + 'static,
 ) -> Result<T, OpenSearchError> {
-    match listening(crate::security::audit::carried(search)).await {
+    let search = crate::security::audit::carried(search);
+    let slot = pool::node().enter().await.map_err(|Refused(reason)| {
+        OpenSearchError::from(
+            IndexError::of(ErrorKind::RejectedExecutionException, reason).on_no_shard(),
+        )
+    })?;
+    match run(slot, search).await {
         Ok(result) => result.map_err(OpenSearchError::from),
         Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
     }
+}
+
+/// Runs `search` in its `slot`, which it keeps until it has stopped, also when its client leaves first.
+async fn run<T: Send + 'static>(
+    slot: Slot,
+    search: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, JoinError> {
+    let waiting = Waiting(Signal::default());
+    let signal = waiting.0.clone();
+    tokio::task::spawn_blocking(move || {
+        let _slot = slot;
+        stop::listening(&signal, search)
+    })
+    .await
 }

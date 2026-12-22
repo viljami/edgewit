@@ -82,6 +82,12 @@ impl Node {
     /// `node.json` cannot be read, parsed or written.
     pub fn load(config: &crate::config::Config) -> io::Result<Self> {
         let ids = ids(&config.data_dir)?;
+        let searches = &config.thread_pool.search;
+        crate::search::pool::node().configure(
+            &config.node.name,
+            searches.size,
+            searches.queue_size,
+        );
         Ok(Self {
             cluster_name: config.cluster.name.clone(),
             cluster_uuid: ids.cluster_uuid,

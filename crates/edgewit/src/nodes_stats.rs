@@ -1,7 +1,7 @@
 //! `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]`: OpenSearch's nodes stats API for this one node. Edgewit
 //! reports `indices` (its index counters, summed as `_stats` sums them), `os`, `process`, `fs` (the file system of
-//! `data_dir`), `breaker` (the memory of running searches) and `indexing_pressure` (the document writes in flight); the
-//! other metrics describe a JVM, thread pools and a transport layer Edgewit does not have and are accepted and left out,
+//! `data_dir`), `breaker` (the memory of running searches) and `indexing_pressure` (the document writes in flight) and
+//! `thread_pool` (only `search`: the searches that run and wait); the other metrics describe a JVM and a transport layer Edgewit does not have and are accepted and left out,
 //! as `_nodes` leaves them out. Metric errors are OpenSearch's.
 //! <https://docs.opensearch.org/3.10/api-reference/nodes-apis/nodes-stats/>
 
@@ -15,7 +15,7 @@ use axum::{
 use edgewit_core::{breaker, engine::Engine, error::IndexError, index_stats, units::bytes_text};
 use serde_json::{Map, Value, json};
 
-use crate::{node::Node, nodes, rollups::answer};
+use crate::{node::Node, nodes, rollups::answer, search::pool};
 
 pub mod system;
 
@@ -331,6 +331,9 @@ pub(crate) fn stats(
     }
     if metrics.contains(&"indexing_pressure") {
         out["indexing_pressure"] = node.pressure.stats();
+    }
+    if metrics.contains(&"thread_pool") {
+        out["thread_pool"] = json!({"search": pool::node().stats()});
     }
     Ok(out)
 }
