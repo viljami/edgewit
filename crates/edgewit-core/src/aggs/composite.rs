@@ -278,13 +278,14 @@ pub fn collapse(aggs: &[Agg], rendered: &mut Map<String, Value>) -> Result<(), I
         let AggKind::Composite(composite) = &agg.kind else {
             continue;
         };
+        let other = page::other(rendered.get(&agg.name));
         let chain = rendered
             .remove(&format!("{}{CHAIN}", agg.name))
             .unwrap_or(Value::Null);
         let mut rows = Vec::new();
         flatten(composite, &chain, 0, &mut Map::new(), &mut rows);
         if let Some(multi) = &composite.multi {
-            let mut out = super::multi_terms::render(multi, composite.sources.len(), rows);
+            let mut out = super::multi_terms::render(multi, composite.sources.len(), rows, other);
             if let Some(meta) = &agg.meta {
                 out.insert("meta".into(), meta.clone());
             }
@@ -410,6 +411,8 @@ pub fn value_order(a: Option<&Value>, b: Option<&Value>) -> Ordering {
         (Some(a), Some(b)) => a.to_string().cmp(&b.to_string()),
     }
 }
+
+pub mod page;
 
 #[cfg(test)]
 mod tests;

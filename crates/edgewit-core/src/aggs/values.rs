@@ -1,7 +1,7 @@
 //! The values an aggregation reads from a document's `_fields` columns, typed by the field's mapping, and how they
 //! show as text (`key_as_string`, `value_as_string`).
 
-use std::cmp::Ordering;
+use std::{cmp::Ordering, sync::Arc};
 
 use num_traits::AsPrimitive;
 
@@ -208,7 +208,7 @@ impl Val {
         match self {
             Self::Int(n) => Key::Long(*n),
             Self::Float(f) => Key::Double(*f),
-            Self::Text(text) => Key::Text(text.clone()),
+            Self::Text(text) => Key::Text(text.as_str().into()),
         }
     }
 }
@@ -218,7 +218,8 @@ impl Val {
 pub enum Key {
     Long(i64),
     Double(f64),
-    Text(String),
+    /// Shared by the buckets of one value.
+    Text(Arc<str>),
 }
 
 impl Key {

@@ -129,6 +129,26 @@ impl Keyed {
         usize::try_from(position).unwrap_or(usize::MAX)
     }
 
+    /// The buckets in key order, with their keys.
+    pub fn iter(&self) -> impl Iterator<Item = (&Key, &Bucket)> {
+        self.index.iter().filter_map(|(key, place)| {
+            Some((key, self.buckets.get(usize::try_from(*place).ok()?)?))
+        })
+    }
+
+    /// Leaves the buckets that `keep` says yes to.
+    pub fn retain(&mut self, mut keep: impl FnMut(&Key, &mut Bucket) -> bool) {
+        let buckets = &mut self.buckets;
+        self.index.retain(|key, place| {
+            usize::try_from(*place)
+                .ok()
+                .and_then(|place| buckets.get_mut(place))
+                .is_some_and(|bucket| keep(key, bucket))
+        });
+        // A bucket left out stays in the list until the list goes.
+        self.segment = None;
+    }
+
     /// The buckets in key order.
     #[must_use]
     pub fn into_sorted(self) -> Vec<(Key, Bucket)> {
