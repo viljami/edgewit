@@ -132,22 +132,10 @@ fn update_reads_every_form(#[case] body: &str) {
 #[test]
 fn update_changes_only_what_it_names_and_null_resets() {
     let start = IndexSettings {
-        number_of_shards: 1,
         number_of_replicas: 0,
         refresh_interval: Some("5s".to_owned()),
         retention_days: Some(30),
-        timestamp_field: None,
-        rollup_index: false,
-        rollover_alias: None,
-        auto_expand_replicas: None,
-        default_pipeline: None,
-        final_pipeline: None,
-        max_terms_count: None,
-        delayed_timeout: None,
-        read_only_allow_delete: false,
-        routing_allocation: std::collections::BTreeMap::new(),
-        follower_of: None,
-        segment_replication: false,
+        ..IndexSettings::default()
     };
     let lowered = updated(&start, r#"{"index.data.retention":"7"}"#).unwrap();
     assert_eq!(
@@ -376,4 +364,33 @@ fn null_removes_an_allocation_filter() {
         )
         .unwrap();
     assert!(settings.routing_allocation.is_empty());
+}
+
+#[test]
+fn append_only_indices_are_refused_as_not_supported() {
+    let refused = parse(&serde_json::json!({"append_only": {"enabled": true}})).unwrap_err();
+    assert_eq!(
+        refused.kind,
+        crate::error::ErrorKind::IllegalArgumentException
+    );
+    assert_eq!(
+        refused.reason,
+        "[index.append_only.enabled] is not supported by Edgewit"
+    );
+}
+
+/// The catalog of an older release has no such settings, and an index without them is written as before.
+#[test]
+fn settings_without_effect_are_absent_from_the_stored_form_until_set() {
+    let plain = serde_json::to_value(IndexSettings::default()).unwrap();
+    assert_eq!(
+        plain,
+        serde_json::json!({"number_of_shards": 1, "number_of_replicas": 1})
+    );
+    let set = parse(&serde_json::json!({"codec": "zlib", "priority": 3})).unwrap();
+    let stored = serde_json::to_value(&set).unwrap();
+    assert_eq!(
+        serde_json::from_value::<IndexSettings>(stored).unwrap(),
+        set
+    );
 }

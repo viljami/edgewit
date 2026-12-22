@@ -51,6 +51,7 @@ mod grafana;
 mod health;
 mod health_of;
 mod index_names;
+mod index_settings_common;
 mod indices;
 mod ingest;
 mod ingest_parsers;
