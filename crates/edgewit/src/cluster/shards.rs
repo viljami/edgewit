@@ -68,9 +68,13 @@ pub async fn gather(cluster: &Cluster, engine: Arc<Engine>) -> Result<Stats, Res
         .live_members()
         .filter(|member| member.is_data() && member.id != cluster.local.id)
         .map(|member| {
-            cluster
-                .client
-                .post_json::<_, Vec<ShardStat>>(&member.transport, PATH, &(), TIMEOUT)
+            let stats = cluster.client.post_json::<_, Vec<ShardStat>>(
+                &member.transport,
+                PATH,
+                &(),
+                TIMEOUT,
+            );
+            cluster.unless_gone(&member.id, stats)
         });
     let remote = futures_util::future::join_all(remote);
     let id = cluster.local.id.clone();

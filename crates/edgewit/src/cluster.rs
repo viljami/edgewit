@@ -22,6 +22,7 @@ pub mod launch;
 pub mod mget;
 pub mod parts;
 pub mod pit;
+pub mod reach;
 pub mod recovery;
 pub mod replication;
 pub mod route;
@@ -85,6 +86,8 @@ pub struct Cluster {
     synced: watch::Sender<u64>,
     /// Held while the manager changes metadata and publishes it, so publications never overtake each other.
     metadata: Mutex<()>,
+    /// When this node last heard from the cluster (ADR 0122).
+    contact: reach::Contact,
     /// The peer recoveries this node took as a replica (ADR 0053).
     pub recoveries: recovery::log::Recoveries,
     /// The tasks waiting for this node to apply them as the manager (ADR 0061).
@@ -185,6 +188,7 @@ impl Cluster {
             initial_managers: config.cluster.initial_cluster_manager_nodes.clone(),
             synced,
             metadata: Mutex::new(()),
+            contact: reach::Contact::default(),
             recoveries: recovery::log::Recoveries::default(),
             tasks,
             autofollow: crate::ccr::watch::Stats::default(),
