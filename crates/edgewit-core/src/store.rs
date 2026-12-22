@@ -429,12 +429,6 @@ impl Store {
         self.writer.is_some()
     }
 
-    /// Drops the writes since the last commit and ends the writer's threads, so nothing writes to the index's files
-    /// any more.
-    pub fn abandon(&mut self) {
-        self.writer = None;
-    }
-
     fn writer(&mut self) -> io::Result<&mut IndexWriter> {
         if self.writer.is_none() {
             let writer: IndexWriter = self

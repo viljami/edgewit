@@ -112,7 +112,7 @@ impl Shard {
     }
 
     /// Ends this copy, whose files are about to be removed or replaced. A request that opened it before may still hold
-    /// it: reads go on, a refresh has nothing to do, and a write is refused, so nothing is written
+    /// it: reads go on, a refresh has nothing to do, and a write or a copy of it is refused, so nothing is written
     /// into the files of the copy that takes its place.
     pub(crate) fn discard(&self) {
         let mut inner = self.lock();
@@ -184,7 +184,7 @@ impl Shard {
     ///
     /// Any tantivy or I/O failure.
     pub fn snapshot(&self) -> io::Result<(Vec<Record>, u64)> {
-        let mut inner = self.lock();
+        let mut inner = self.lock_kept()?;
         inner.commit()?;
         let mut records: Vec<Record> = inner
             .store
