@@ -213,6 +213,7 @@ impl Inner {
 
     /// Commits a part; with the last one the copy is one of `term` again.
     fn finish(&mut self, term: u64, repair: Option<Repair>) -> io::Result<()> {
+        self.index_lost()?;
         self.store.commit_anyway(self.next_seq_no)?;
         if repair.is_none_or(|repair| repair.last) {
             self.history.set_term(term)?;

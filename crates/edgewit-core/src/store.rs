@@ -84,6 +84,8 @@ pub struct Store {
     first_seq_nos: HashMap<tantivy::index::SegmentId, u64>,
     /// The next `_seq_no` the last commit recorded: the searcher holds every operation below it (ADR 0074).
     committed: u64,
+    /// Whether the writer went away with writes no commit holds ([`Store::lost_writes`]).
+    lost: bool,
 }
 
 impl Store {
@@ -132,7 +134,7 @@ impl Store {
     }
 
     fn open_dir(dir: &Path, memory: usize) -> io::Result<(Self, u64)> {
-        fs::create_dir_all(dir)?;
+        crate::atomic_file::create_dir_all(dir)?;
         let mut schema = Schema::builder();
         // No field norms: `_id` is matched, never scored by length (ADR 0082).
         let id = schema.add_text_field(
@@ -214,6 +216,7 @@ impl Store {
             norms,
             first_seq_nos: HashMap::new(),
             committed: next_seq_no,
+            lost: false,
         };
         Ok((store, next_seq_no))
     }
@@ -402,12 +405,14 @@ impl Store {
         let Some(mut writer) = self.writer.take() else {
             return Ok(());
         };
+        self.lost = true;
         let payload = serde_json::to_string(&Payload { next_seq_no }).map_err(io::Error::other)?;
         let mut prepared = writer.prepare_commit().map_err(io::Error::other)?;
         prepared.set_payload(&payload);
         prepared.commit().map_err(io::Error::other)?;
         writer.wait_merging_threads().map_err(io::Error::other)?;
         self.committed = next_seq_no;
+        self.lost = false;
         self.reader.reload().map_err(io::Error::other)
     }
 
@@ -478,6 +483,7 @@ impl std::fmt::Debug for Store {
 mod export;
 mod feed;
 mod fields_value;
+mod lost;
 pub mod memory;
 mod merge;
 mod order;
