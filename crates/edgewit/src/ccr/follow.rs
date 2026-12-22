@@ -239,7 +239,7 @@ fn apply(follower: &mut Follower, step: Step) {
 }
 
 /// The reason of an error response.
-async fn reason(response: axum::response::Response) -> String {
+pub(super) async fn reason(response: axum::response::Response) -> String {
     let bytes = to_bytes(response.into_body(), usize::MAX)
         .await
         .unwrap_or_default();

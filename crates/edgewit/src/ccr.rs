@@ -3,9 +3,13 @@
 //! cluster (ADR 0085) through the leader's change feed; [`follow`] replays it, [`leader`] answers it.
 //! <https://docs.opensearch.org/3.10/tuning-your-cluster/replication-plugin/api/>
 
+pub mod autofollow;
+pub mod begin;
 pub mod follow;
 pub mod leader;
+pub mod rules;
 pub mod store;
+pub mod watch;
 
 use std::sync::Arc;
 
@@ -16,10 +20,7 @@ use axum::{
     http::{HeaderMap, Method, Uri},
     response::Response,
 };
-use edgewit_core::{
-    catalog::IndexMeta,
-    error::{ErrorKind, IndexError},
-};
+use edgewit_core::error::{ErrorKind, IndexError};
 use serde_json::{Value, json};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
@@ -52,6 +53,11 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(&[Method::POST], routes!(resume)))
         .routes(documented(&[Method::POST], routes!(stop)))
         .routes(documented(&[Method::GET], routes!(status)))
+        .routes(documented(
+            &[Method::POST, Method::DELETE],
+            routes!(autofollow::add, autofollow::remove),
+        ))
+        .routes(documented(&[Method::GET], routes!(autofollow::stats)))
 }
 
 /// Handles `PUT /_plugins/_replication/{index}/_start`: makes `index` a follower of `leader_alias:leader_index`.
@@ -82,79 +88,17 @@ pub async fn start(
     let pretty = render::is_pretty(&query)?;
     let cluster = in_cluster(state.cluster.as_ref())?;
     let (alias, leader_index) = parse_start(&body)?;
-    edgewit_core::name::validate(&index).map_err(OpenSearchError::from)?;
     let Some(remote) = remote::configured(&cluster.settings.flat()).remove(&alias) else {
         return Err(no_such_remote(&alias));
     };
     let user = caller.map(|caller| RemoteUser::of(&caller.0.0.user));
-    let ask = leader::Ask {
-        index: leader_index.clone(),
-        since: None,
-        size: 0,
-        user: user.clone(),
+    let start = begin::Start {
+        index,
+        leader_index,
+        user,
     };
-    let leader = match leader::ask(cluster, &remote, leader::INDEX, &ask).await {
-        Ok(leader::Answer::Index(text)) => serde_json::from_str::<IndexMeta>(&text)
-            .map_err(|err| OpenSearchError::from(IndexError::from(std::io::Error::other(err))))?,
-        Ok(_) => return Err(leader::failed(500, "the leader answered something else")),
-        Err(response) if response.status().as_u16() == 404 => {
-            return Err(OpenSearchError::from(IndexError::not_found(&format!(
-                "{alias}:{leader_index}"
-            )))
-            .into());
-        }
-        Err(response) => return Err(response),
-    };
-    if leader.settings.follower_of.is_some() {
-        return Err(illegal(format!(
-            "Cannot Replicate a Replicated Index {leader_index}"
-        )));
-    }
-    let engine = Arc::clone(&state.engine);
-    let dir = state.node.data_dir.clone();
-    blocking(move || {
-        if engine.catalog().contains(&index) {
-            return Err(IndexError::illegal_argument(format!(
-                "Cant use same index again for replication. Delete the index:{index}"
-            )));
-        }
-        let mut meta = engine.new_index(&index, &follower_body(&leader))?;
-        meta.settings.follower_of = Some(leader.name.clone());
-        engine.create_index(&meta)?;
-        let mut followers = store::load(&dir)?;
-        let generation = followers.get(&index).map_or(0, |old| old.generation) + 1;
-        followers.insert(
-            index,
-            Follower {
-                leader_alias: alias,
-                leader_index,
-                status: Status::Bootstrapping,
-                reason: USER_INITIATED.to_owned(),
-                cursor: None,
-                leader_visible: 0,
-                user,
-                generation,
-            },
-        );
-        Ok(store::save(&dir, &followers)?)
-    })
-    .await?;
+    begin::begin(cluster, &state.engine, &state.node.data_dir, &remote, start).await?;
     Ok(render::json(&json!({"acknowledged": true}), pretty))
-}
-
-/// The create body of a follower of `leader`: its shards, replicas, refresh interval and mappings.
-fn follower_body(leader: &IndexMeta) -> Vec<u8> {
-    let mut settings = json!({
-        "index.number_of_shards": leader.settings.number_of_shards,
-        "index.number_of_replicas": leader.settings.number_of_replicas,
-    });
-    if let Some(interval) = &leader.settings.refresh_interval {
-        settings["index.refresh_interval"] = json!(interval);
-    }
-    let mappings = edgewit_core::render::index(leader)["mappings"].clone();
-    json!({"settings": settings, "mappings": mappings})
-        .to_string()
-        .into_bytes()
 }
 
 /// `leader_alias` and `leader_index` of a `_start` body, with the plugin's refusal when either is missing.
@@ -391,7 +335,7 @@ async fn change(
 }
 
 /// The cluster, or the refusal outside one.
-fn in_cluster(cluster: Option<&Arc<Cluster>>) -> Result<&Arc<Cluster>, OpenSearchError> {
+pub(crate) fn in_cluster(cluster: Option<&Arc<Cluster>>) -> Result<&Arc<Cluster>, OpenSearchError> {
     cluster.ok_or_else(|| {
         OpenSearchError::illegal_argument(
             "cross-cluster replication needs cluster mode (ADR 0087): run this node as a cluster of one",
@@ -403,12 +347,8 @@ fn not_replicating(index: &str) -> IndexError {
     IndexError::illegal_argument(format!("No replication in progress for index:{index}"))
 }
 
-fn illegal(reason: String) -> Response {
-    OpenSearchError::illegal_argument(reason).into()
-}
-
 /// OpenSearch's `no_such_remote_cluster_exception` (404).
-fn no_such_remote(alias: &str) -> Response {
+pub(crate) fn no_such_remote(alias: &str) -> Response {
     let reason = format!("no such remote cluster: [{alias}]");
     let cause = json!({"type": "no_such_remote_cluster_exception", "reason": reason});
     leader::failed(

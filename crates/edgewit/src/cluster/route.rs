@@ -78,7 +78,12 @@ pub fn classify(method: &Method, path: &str) -> Kind {
     match segments.as_slice() {
         ["_cluster", "settings"] if method == Method::PUT => Kind::Metadata,
         ["_cluster", "reroute"] if method == Method::POST => Kind::Metadata,
-        ["_cluster" | "_cat", "pending_tasks"] if method == Method::GET => Kind::Manager,
+        ["_cluster" | "_cat", "pending_tasks"]
+        | ["_plugins", "_replication", "autofollow_stats"]
+            if method == Method::GET =>
+        {
+            Kind::Manager
+        }
         ["_cluster", "voting_config_exclusions"] | ["_snapshot", _] if write => Kind::Metadata,
         ["_ingest", "pipeline", _] if matches!(*method, Method::PUT | Method::DELETE) => {
             Kind::Metadata

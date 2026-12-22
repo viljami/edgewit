@@ -65,7 +65,7 @@ Still missing:
 | More SQL and PPL functions; PPL's other commands | `_plugins/_sql` beyond `SELECT` with expression columns, `GROUP BY` and the catalog (ADR 0046, ADR 0047, ADR 0050), `_plugins/_ppl` beyond `where`, `fields`, `sort`, `head`, `rename`, `stats`, `eval`, `dedup`, `top` and `rare` (ADR 0048, ADR 0050), `_plugins/_ppl`, `_plugins/_query` | Dashboards' Query Workbench, PPL in Discover |
 | Alerting and notifications | `_plugins/_alerting`, `_plugins/_notifications` | Grafana alerting already works against Edgewit |
 | Anomaly detection, k-NN, neural search, ML Commons, learning to rank | | Heavy for a Pi |
-| Cross-cluster `_count` and `_msearch`, auto-follow and replication stats | | `alias:index` in `_search` and follower indices are done (vNEXT); the rest is next in the clustering plan (milestones C12 and C13) |
+| Cross-cluster `_count` and `_msearch`, `leader_stats` and `follower_stats` | | `alias:index` in `_search`, follower indices, auto-follow and `autofollow_stats` are done (vNEXT); the rest is next in the clustering plan (milestones C12 and C13) |
 | Observability, reporting, index transforms, async search | `_plugins/_transform`, `_plugins/_asynchronous_search` | Transforms overlap rollups |
 
 ## 6. Security (after M19)

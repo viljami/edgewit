@@ -29,6 +29,9 @@ pub const INDEX: &str = "/_cluster_internal/ccr/index";
 /// The transport path of a page of the leader index's changes.
 pub const CHANGES: &str = "/_cluster_internal/ccr/changes";
 
+/// The transport path of the leader indices a pattern matches, for the auto-follow rules (ADR 0089).
+pub const INDICES: &str = "/_cluster_internal/ccr/indices";
+
 /// The permission the leader checks, as the plugin names it; `indices:data/read/*` grants it.
 pub const ACTION: &str = "indices:data/read/plugins/replication/changes";
 
@@ -38,7 +41,7 @@ const TIMEOUT: Duration = Duration::from_secs(60);
 /// What a follower cluster asks a leader node.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Ask {
-    /// The leader index.
+    /// The leader index; for [`INDICES`], a pattern of them.
     pub index: String,
     /// The change feed cursor to read from; `None` from the start.
     pub since: Option<String>,
@@ -59,6 +62,8 @@ pub struct Change {
 pub enum Answer {
     /// The index's metadata, as JSON text: it holds mappings `postcard` cannot read back.
     Index(String),
+    /// The leader indices a pattern matches that the user may replicate.
+    Indices(Vec<String>),
     /// A page of the change feed, the cursor after it and the shards' next visible `_seq_no`s, summed.
     Changes {
         changes: Vec<Change>,
@@ -91,19 +96,32 @@ pub async fn ask(
 
 /// The transport endpoint of [`INDEX`].
 pub async fn index(State(context): State<Arc<Context>>, body: Bytes) -> Response {
-    endpoint(&context, &body, false).await
+    endpoint(&context, &body, What::Index).await
 }
 
 /// The transport endpoint of [`CHANGES`].
 pub async fn changes(State(context): State<Arc<Context>>, body: Bytes) -> Response {
-    endpoint(&context, &body, true).await
+    endpoint(&context, &body, What::Changes).await
 }
 
-async fn endpoint(context: &Arc<Context>, body: &[u8], changes: bool) -> Response {
+/// The transport endpoint of [`INDICES`].
+pub async fn indices(State(context): State<Arc<Context>>, body: Bytes) -> Response {
+    endpoint(&context, &body, What::Indices).await
+}
+
+/// What a follower cluster asks for.
+#[derive(Debug, Clone, Copy)]
+enum What {
+    Index,
+    Changes,
+    Indices,
+}
+
+async fn endpoint(context: &Arc<Context>, body: &[u8], what: What) -> Response {
     let Ok(ask) = postcard::from_bytes::<Ask>(body) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let answer = match run(context, ask, changes).await {
+    let answer = match run(context, ask, what).await {
         Ok(answer) => answer,
         Err(response) => {
             let status = response.status().as_u16();
@@ -122,7 +140,10 @@ async fn endpoint(context: &Arc<Context>, body: &[u8], changes: bool) -> Respons
     }
 }
 
-async fn run(context: &Arc<Context>, ask: Ask, changes: bool) -> Result<Answer, Response> {
+async fn run(context: &Arc<Context>, ask: Ask, what: What) -> Result<Answer, Response> {
+    if let What::Indices = what {
+        return Ok(Answer::Indices(matching(context, &ask)));
+    }
     authorize_user(
         context,
         ask.user.as_ref(),
@@ -130,11 +151,26 @@ async fn run(context: &Arc<Context>, ask: Ask, changes: bool) -> Result<Answer, 
         &ask.index,
         "Cross-cluster replication",
     )?;
-    if changes {
+    if let What::Changes = what {
         return read_changes(context, &ask).await;
     }
     let engine = Arc::clone(&context.engine);
     Ok(blocking(move || read_index(&engine, &ask.index)).await?)
+}
+
+/// The indices `ask.index` matches that `ask.user` may replicate.
+fn matching(context: &Context, ask: &Ask) -> Vec<String> {
+    let names = context
+        .engine
+        .catalog()
+        .resolve(&ask.index)
+        .unwrap_or_default();
+    names
+        .into_iter()
+        .filter(|name| {
+            authorize_user(context, ask.user.as_ref(), ACTION, name, "Auto-follow").is_ok()
+        })
+        .collect()
 }
 
 fn read_index(engine: &Engine, name: &str) -> Result<Answer, IndexError> {
