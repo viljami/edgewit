@@ -2,7 +2,7 @@
 
 use rstest::rstest;
 
-use super::{Analyzer, Token};
+use super::{Analyzer, Token, language::Language};
 
 fn texts(tokens: &[Token]) -> Vec<&str> {
     tokens.iter().map(|token| token.text.as_str()).collect()
@@ -35,10 +35,36 @@ fn standard_splits_words_over_255_chars() {
 #[case::whitespace(Analyzer::Whitespace, "Keep CASE\tand-punct.", &["Keep", "CASE", "and-punct."])]
 #[case::keyword(Analyzer::Keyword, "One Whole Value", &["One Whole Value"])]
 #[case::stop(Analyzer::Stop, "The fox AND the dog", &["fox", "dog"])]
-#[case::english(Analyzer::English, "The dog's Running", &["dog", "run"])]
-#[case::finnish(Analyzer::Finnish, "Taloissamme ja 2000", &["talo", "2000"])]
+#[case::english(Analyzer::Language(Language::English), "The dog's Running", &["dog", "run"])]
+#[case::finnish(Analyzer::Language(Language::Finnish), "Taloissamme ja 2000", &["talo", "2000"])]
 fn other_analyzers(#[case] analyzer: Analyzer, #[case] text: &str, #[case] expected: &[&str]) {
     assert_eq!(texts(&analyzer.analyze(text)), expected);
+}
+
+/// The filters that only one language has, and the words its stemmer treats alone.
+#[rstest]
+#[case::dutch_given_stems(Language::Dutch, "Kind kinderen ei fiets fietsen", &["kinder", "kinder", "eier", "fiets", "fiets"])]
+#[case::irish_prefixes(Language::Irish, "nAthair n-athair d'Éireann B’fhéidir t-uisce h-ard", &["athair", "athair", "éireann", "féidir", "uisce", "ard"])]
+#[case::norwegian_ers(Language::Norwegian, "ders tvers kommers ers", &["der", "tver", "komm", "ers"])]
+#[case::romanian_cedillas(Language::Romanian, "Şcoală școală ţară țară", &["școal", "școal", "țar", "țar"])]
+#[case::turkish_letters(Language::Turkish, "IRMAK İzmir'de I\u{307}ZM\u{323}I\u{323}\u{307}R Ankara’nın", &["ırmak", "izmir", "izm\u{323}i\u{323}r", "ankar"])]
+fn language_filters(#[case] language: Language, #[case] text: &str, #[case] expected: &[&str]) {
+    assert_eq!(texts(&Analyzer::Language(language).analyze(text)), expected);
+}
+
+/// What `query_string` compares a pattern's letters with.
+#[rstest]
+#[case(Analyzer::Language(Language::Turkish), "IRM'A", "ırm'a")]
+#[case(Analyzer::Language(Language::Irish), "d'nAth", "n-ath")]
+#[case(Analyzer::Language(Language::Romanian), "\u{15e}co", "\u{219}co")]
+#[case(Analyzer::Language(Language::English), "The's", "the's")]
+#[case(Analyzer::Standard, "Ab", "ab")]
+fn patterns_are_normalized(
+    #[case] analyzer: Analyzer,
+    #[case] pattern: &str,
+    #[case] expected: &str,
+) {
+    assert_eq!(analyzer.normalize(pattern), expected);
 }
 
 #[test]
@@ -55,8 +81,8 @@ fn stop_words_leave_position_gaps() {
 #[rstest]
 #[case("standard", Some(Analyzer::Standard))]
 #[case("stop", Some(Analyzer::Stop))]
-#[case("english", Some(Analyzer::English))]
-#[case("finnish", Some(Analyzer::Finnish))]
+#[case("english", Some(Analyzer::Language(Language::English)))]
+#[case("finnish", Some(Analyzer::Language(Language::Finnish)))]
 #[case("german", None)]
 fn analyzers_by_name(#[case] name: &str, #[case] expected: Option<Analyzer>) {
     assert_eq!(Analyzer::named(name), expected);
@@ -75,6 +101,6 @@ fn opensearch_only_names_are_not_edgewit_analyzers() {
 
 #[test]
 fn lists_of_stop_words_are_sorted() {
-    assert!(super::stop_words::FINNISH.is_sorted());
+    assert!(super::stop_words::ALL.iter().all(|words| words.is_sorted()));
     assert!(super::filter::ENGLISH_STOP_WORDS.is_sorted());
 }
