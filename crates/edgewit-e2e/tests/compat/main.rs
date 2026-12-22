@@ -19,6 +19,7 @@ mod transcript;
 mod aggregations;
 mod aliases;
 mod analyze;
+mod analyze_cjk;
 mod analyze_languages;
 mod auto_create;
 mod bulk;

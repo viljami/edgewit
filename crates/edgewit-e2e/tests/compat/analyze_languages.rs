@@ -184,6 +184,21 @@ async fn tokens(analyzer: &str, text: &str) -> Vec<(String, usize, usize, usize)
     include_str!("words/sorani.txt"),
     include_str!("words/sorani.stems.txt")
 )]
+#[case::brazilian(
+    "brazilian",
+    include_str!("words/brazilian.txt"),
+    include_str!("words/brazilian.stems.txt")
+)]
+#[case::galician(
+    "galician",
+    include_str!("words/galician.txt"),
+    include_str!("words/galician.stems.txt")
+)]
+#[case::greek(
+    "greek",
+    include_str!("words/greek.txt"),
+    include_str!("words/greek.stems.txt")
+)]
 #[tokio::test]
 async fn every_word_has_opensearchs_token(
     #[case] analyzer: &str,
