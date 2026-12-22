@@ -236,7 +236,7 @@ fn term(body: &Node) -> Result<Query, IndexError> {
                     "value" => value = Some(param.value.to_value()),
                     "boost" => boost_value = boost("term", &param.value)?,
                     "case_insensitive" => {
-                        case_insensitive = super::full_text::text(&param.value) == "true";
+                        case_insensitive = super::full_text::flag(&param.value)?;
                     }
                     "_name" => {}
                     _ => return Err(unsupported("term", param)),

@@ -288,6 +288,17 @@ pub(super) fn text(node: &Node) -> String {
     }
 }
 
+/// `true` or `false`, as a boolean or a string.
+pub(super) fn flag(node: &Node) -> Result<bool, IndexError> {
+    match text(node).as_str() {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        other => Err(IndexError::illegal_argument(format!(
+            "Failed to parse value [{other}] as only [true] or [false] are allowed."
+        ))),
+    }
+}
+
 pub(super) fn operator(node: &Node) -> Result<Operator, IndexError> {
     let name = text(node);
     match name.to_ascii_lowercase().as_str() {

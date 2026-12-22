@@ -22,7 +22,7 @@ use tantivy::{
 use super::{
     column::{self, Columns, Ords, Test},
     compile::{Compiled, Context, shard_error},
-    full_text::{one_field, text},
+    full_text::{flag, one_field, text},
     limits, lucene_regex,
     query::{Query, boost, unsupported},
 };
@@ -88,7 +88,7 @@ pub fn parse(kind: Kind, body: &Node) -> Result<Query, IndexError> {
                     }
                     ("boost", _) => parsed.boost = boost(name, node)?,
                     ("case_insensitive", _) => {
-                        parsed.case_insensitive = node.to_value() == Value::Bool(true);
+                        parsed.case_insensitive = flag(node)?;
                     }
                     ("rewrite", _) => rewrite(name, node)?,
                     ("flags", Kind::Regexp(_)) => {
@@ -139,11 +139,21 @@ pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, Index
         None => return Ok(Box::new(EmptyQuery)),
         Some(FieldType::Keyword) => ctx.schema.fields,
         Some(FieldType::Text(_)) => ctx.schema.text,
-        // The value of another field has no case.
-        Some(_) if query.kind == Kind::Term => {
+        Some(FieldType::Object(_)) if query.kind == Kind::Term => return Ok(Box::new(EmptyQuery)),
+        Some(FieldType::Boolean) if query.kind == Kind::Term => {
             let value = Value::String(query.value.clone());
             let term = super::compile::term(ctx, &query.field, &value, 1.0)?;
             return Ok(Box::new(ConstScoreQuery::new(term, query.boost)));
+        }
+        Some(other) if query.kind == Kind::Term => {
+            return Err(shard_error(
+                ctx,
+                format!(
+                    "[{}] field which is of type [{}], does not support case insensitive term queries",
+                    query.field,
+                    other.name()
+                ),
+            ));
         }
         Some(other) => {
             return Err(shard_error(
