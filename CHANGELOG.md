@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.52.1](https://github.com/viljami/edgewit/compare/v3.52.0...v3.52.1) - 2026-12-22
+
+### Fixed
+
+- ignore_above, index: false and doc_values: false work as in OpenSearch
+
 ## [3.52.0](https://github.com/viljami/edgewit/compare/v3.51.1...v3.52.0) - 2026-12-22
 
 ### Added
