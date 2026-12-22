@@ -16,6 +16,38 @@ pub struct Preference {
     /// `_shards:<n>[,<n>…]`: the only shards searched.
     pub shards: Option<Vec<u32>>,
     pub copy: Pick,
+    /// The search's custom `routing` values, comma-separated: only their shards are searched (ADR 0097).
+    pub routing: Option<String>,
+}
+
+/// The shards of each index a search reads: those `preference=_shards:` names, and of those the ones its custom
+/// `routing` values reach (ADR 0097), which depend on the index's shard count.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Only {
+    pub numbers: Option<Vec<u32>>,
+    pub routing: Option<String>,
+}
+
+impl Only {
+    /// Whether shard `number` of an index of `shards` shards is read.
+    #[must_use]
+    pub fn keeps(&self, shards: u32, number: u32) -> bool {
+        self.numbers
+            .as_ref()
+            .is_none_or(|numbers| numbers.contains(&number))
+            && self.routing.as_ref().is_none_or(|routing| {
+                edgewit_core::routing::search_shards(routing, shards).contains(&number)
+            })
+    }
+
+    /// Only the first shard of each index.
+    #[must_use]
+    pub fn first() -> Self {
+        Self {
+            numbers: Some(vec![0]),
+            routing: None,
+        }
+    }
 }
 
 /// Which copy of a shard a search reads.
@@ -53,8 +85,14 @@ impl Preference {
     ///
     /// OpenSearch's `illegal_argument_exception` for a shard number that is not one, or an unknown `_` preference.
     pub fn parse(query: &[(String, String)]) -> Result<Self, OpenSearchError> {
+        let routing = params::last(query, "routing")
+            .filter(|routing| !routing.is_empty())
+            .map(str::to_owned);
         let Some(value) = params::last(query, "preference") else {
-            return Ok(Self::default());
+            return Ok(Self {
+                routing,
+                ..Self::default()
+            });
         };
         let (shards, rest) = match value.strip_prefix("_shards:") {
             Some(list) => {
@@ -66,7 +104,17 @@ impl Preference {
         Ok(Self {
             shards,
             copy: Pick::parse(rest)?,
+            routing,
         })
+    }
+
+    /// The shards the search reads.
+    #[must_use]
+    pub fn only(&self) -> Only {
+        Only {
+            numbers: self.shards.clone(),
+            routing: self.routing.clone(),
+        }
     }
 
     /// A number that picks the copies of one search without a preference: each search starts at the next copy.

@@ -35,7 +35,7 @@ use super::{Cluster, route::Context};
 use crate::{
     error::OpenSearchError,
     indices::blocking,
-    preference::{Candidate, Pick, Preference},
+    preference::{Candidate, Only, Pick, Preference},
     security::{identity::Identity, restrictions::Reader},
 };
 
@@ -91,7 +91,7 @@ pub async fn gather(
     cluster: &Arc<Cluster>,
     engine: &Arc<Engine>,
     request: &ShardSearch,
-    only: Option<&[u32]>,
+    only: &Only,
     pick: &Pick,
 ) -> Result<Gathered, Response> {
     let plan = plan(cluster, engine, &request.index, only, pick).map_err(OpenSearchError::from)?;
@@ -135,7 +135,7 @@ pub(crate) fn plan(
     cluster: &Cluster,
     engine: &Engine,
     index: &str,
-    only: Option<&[u32]>,
+    only: &Only,
     pick: &Pick,
 ) -> Result<Plan, IndexError> {
     if !engine.is_recovered() {
@@ -152,8 +152,8 @@ pub(crate) fn plan(
         replicas: false,
     };
     for meta in names.iter().filter_map(|name| engine.catalog().get(name)) {
-        for number in
-            (0..meta.settings.number_of_shards).filter(|n| only.is_none_or(|only| only.contains(n)))
+        for number in (0..meta.settings.number_of_shards)
+            .filter(|n| only.keeps(meta.settings.number_of_shards, *n))
         {
             let candidates: Vec<Candidate<'_>> = state
                 .copies(&meta.uuid, number)
@@ -211,7 +211,7 @@ pub async fn answer(
     preference: Preference,
 ) -> Result<Value, Response> {
     crate::search::pit::no_slice(&parsed, index).map_err(OpenSearchError::from)?;
-    let only = preference.shards;
+    let only = preference.only();
     // Rollups run on one node, over its primaries.
     let one_node = engine
         .catalog()
@@ -225,8 +225,7 @@ pub async fn answer(
     } else {
         preference.copy
     };
-    let mut plan =
-        plan(cluster, engine, index, only.as_deref(), &pick).map_err(OpenSearchError::from)?;
+    let mut plan = plan(cluster, engine, index, &only, &pick).map_err(OpenSearchError::from)?;
     secured::prepare(&mut plan, reader, raw)?;
     let request = ShardSearch {
         index: index.to_owned(),
@@ -252,7 +251,7 @@ pub async fn answer(
             let searched = crate::search::Searched {
                 index: &index,
                 reader: &reader,
-                only: only.as_deref(),
+                only: &only,
             };
             crate::search::answer(&engine, &searched, &mut parsed, &raw, size)
         })
@@ -301,14 +300,8 @@ pub async fn count(
     raw: &[u8],
     preference: Preference,
 ) -> Result<Value, Response> {
-    let mut plan = plan(
-        cluster,
-        engine,
-        index,
-        preference.shards.as_deref(),
-        &preference.copy,
-    )
-    .map_err(OpenSearchError::from)?;
+    let mut plan = plan(cluster, engine, index, &preference.only(), &preference.copy)
+        .map_err(OpenSearchError::from)?;
     secured::prepare(&mut plan, reader, b"{}")?;
     let request = ShardSearch {
         index: index.to_owned(),

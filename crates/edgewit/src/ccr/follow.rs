@@ -156,7 +156,11 @@ async fn replay(context: &Arc<Context>, name: &str, changes: &[Change]) -> Resul
         } else {
             "delete"
         };
-        lines.push_str(&json!({action: {"_index": name, "_id": change.id}}).to_string());
+        let mut metadata = json!({"_index": name, "_id": change.id});
+        if let Some(routing) = &change.routing {
+            metadata["routing"] = routing.as_str().into();
+        }
+        lines.push_str(&json!({action: metadata}).to_string());
         lines.push('\n');
         if let Some(source) = &change.source {
             lines.push_str(source);

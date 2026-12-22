@@ -33,7 +33,14 @@ pub async fn create(
     index: &str,
     keep: Duration,
 ) -> Result<Value, Response> {
-    let plan = plan(cluster, engine, index, None, &Pick::Any).map_err(OpenSearchError::from)?;
+    let plan = plan(
+        cluster,
+        engine,
+        index,
+        &crate::preference::Only::default(),
+        &Pick::Any,
+    )
+    .map_err(OpenSearchError::from)?;
     let opened: usize = plan.by_node.values().map(|(_, shards)| shards.len()).sum();
     let opening = Opening {
         search: ShardSearch {

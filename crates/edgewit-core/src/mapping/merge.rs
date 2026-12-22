@@ -14,6 +14,7 @@ impl Mappings {
     /// `illegal_argument_exception` with OpenSearch's message when a field changes type or date format, or an object
     /// meets a non-object.
     pub fn merge(&mut self, update: &MappingUpdate) -> Result<(), IndexError> {
+        super::routing::merge(self.routing_required, update.routing_required)?;
         if let Some(dynamic) = update.dynamic {
             self.dynamic = dynamic;
             self.dynamic_set = true;

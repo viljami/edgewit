@@ -79,6 +79,9 @@ pub struct Mappings {
     /// How `dynamic: true` types a new string ([`Detection`]).
     #[serde(default, skip_serializing_if = "Detection::is_default")]
     pub detection: Detection,
+    /// `_routing.required` ([`routing`], ADR 0097).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub routing_required: bool,
 }
 
 impl Default for Mappings {
@@ -91,6 +94,7 @@ impl Default for Mappings {
             meta: None,
             options: Options::new(),
             detection: Detection::default(),
+            routing_required: false,
         }
     }
 }
@@ -108,6 +112,7 @@ pub struct MappingUpdate {
     pub meta: Option<Value>,
     pub options: Options,
     pub detection: Detection,
+    pub routing_required: Option<bool>,
 }
 
 impl MappingUpdate {
@@ -145,6 +150,7 @@ impl MappingUpdate {
                     update.properties = parse_properties(value, "", &mut update.options)?;
                 }
                 "_meta" if value.is_object() => update.meta = Some(value.clone()),
+                "_routing" => update.routing_required = Some(routing::parse(value)?),
                 key if update.detection.set(key, value)? => {}
                 _ => unsupported.push(format!("{key} : {value}")),
             }
@@ -168,6 +174,7 @@ impl MappingUpdate {
         if let Some(meta) = &self.meta {
             out.insert("_meta".to_owned(), meta.clone());
         }
+        routing::render(self.routing_required == Some(true), &mut out);
         self.detection.render(&mut out);
         out.insert(
             "properties".to_owned(),
@@ -256,6 +263,7 @@ impl Mappings {
             meta: update.meta,
             options: update.options,
             detection: update.detection,
+            routing_required: update.routing_required.unwrap_or(false),
         })
     }
 
@@ -271,6 +279,7 @@ impl Mappings {
             out["_meta"] = meta.clone();
         }
         if let Some(root) = out.as_object_mut() {
+            routing::render(self.routing_required, root);
             self.detection.render(root);
         }
         if !self.properties.is_empty() {
@@ -468,6 +477,7 @@ mod dynamic;
 mod merge;
 mod options;
 mod root;
+pub mod routing;
 mod templates;
 #[cfg(test)]
 mod tests;

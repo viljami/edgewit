@@ -189,7 +189,8 @@ async fn run(
         active,
         replay,
     };
-    let (entries, ingest_took) = read(&writer, Parser::new(index), body).await?;
+    let parser = Parser::new(index).with_routing(crate::documents::read::routing(query));
+    let (entries, ingest_took) = read(&writer, parser, body).await?;
     let errors = entries
         .iter()
         .any(|entry| matches!(entry, Entry::Item(item) if item.result.is_err()));

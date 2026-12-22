@@ -33,7 +33,14 @@ pub async fn open(
     mut parsed: SearchRequest,
     keep: Duration,
 ) -> Result<Value, Response> {
-    let mut plan = plan(cluster, engine, index, None, &Pick::Any).map_err(OpenSearchError::from)?;
+    let mut plan = plan(
+        cluster,
+        engine,
+        index,
+        &crate::preference::Only::default(),
+        &Pick::Any,
+    )
+    .map_err(OpenSearchError::from)?;
     secured::prepare(&mut plan, reader, raw)?;
     let opening = Opening {
         search: search(index, raw, parsed.size, parsed.dfs),

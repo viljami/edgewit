@@ -55,6 +55,8 @@ pub struct Ask {
 pub struct Change {
     pub id: String,
     pub source: Option<String>,
+    /// The document's custom `routing` (ADR 0097).
+    pub routing: Option<String>,
 }
 
 /// A leader node's answer, in `postcard`.
@@ -200,6 +202,7 @@ async fn read_changes(context: &Context, ask: &Ask) -> Result<Answer, Response> 
         .into_iter()
         .map(|change| Change {
             id: change.record.id,
+            routing: change.record.routing,
             source: match change.record.op {
                 Op::Index => change.record.source,
                 Op::Delete => None,

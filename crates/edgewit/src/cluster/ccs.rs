@@ -28,7 +28,7 @@ use super::{
 };
 use crate::{
     error::OpenSearchError,
-    preference::{Pick, Preference},
+    preference::{Only, Pick, Preference},
     remote::{Remote, configured},
     security::restrictions,
 };
@@ -194,7 +194,8 @@ pub async fn search(
             index: split.local.join(","),
             ..request.clone()
         };
-        let mut gathered = gather(cluster, engine, &local, None, &Pick::default()).await?;
+        let mut gathered =
+            gather(cluster, engine, &local, &Only::default(), &Pick::default()).await?;
         all.partials.append(&mut gathered.partials);
         all.metas.append(&mut gathered.metas);
         all.failed.append(&mut gathered.failed);
@@ -361,7 +362,7 @@ async fn run(context: &Arc<Context>, ask: &RemoteSearch) -> Result<Gathered, Res
         &context.cluster,
         &context.engine,
         &ask.search,
-        None,
+        &Only::default(),
         &Preference::default().copy,
     )
     .await

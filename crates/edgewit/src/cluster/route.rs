@@ -22,7 +22,7 @@ use super::{Cluster, STATE_VERSION};
 use crate::{error::OpenSearchError, node::Node, security::identity};
 
 mod escape;
-pub use escape::percent_decode;
+pub use escape::{percent_decode, routing};
 
 /// The transport path a forwarded request is sent to, followed by its own path.
 pub const FORWARD: &str = "/_cluster_internal/forward";
@@ -283,7 +283,9 @@ async fn document(context: &Arc<Context>, request: Request, index: &str, id: &st
         // The node itself reports the missing index or alias as OpenSearch does.
         return run_here(context, request).await;
     };
-    let number = edgewit_core::routing::shard_of(id, meta.settings.number_of_shards);
+    let routing = routing(request.uri());
+    let routed = routing.as_deref().unwrap_or(id);
+    let number = edgewit_core::routing::shard_of(routed, meta.settings.number_of_shards);
     let state = context.cluster.state();
     match state.shard(&meta.uuid, number) {
         ShardState::Started(member) if member.id == context.cluster.local.id => {

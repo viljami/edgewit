@@ -289,6 +289,7 @@ fn write(
                 id: Some(record.id),
                 payload: Payload::Source(record.source?),
                 pipeline: None,
+                routing: record.routing,
             })
         })
         .collect();

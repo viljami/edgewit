@@ -61,6 +61,7 @@ pub async fn update(
     let filter = crate::mget::url_source(&query).map_err(OpenSearchError::from)?;
     let refresh = Refresh::parse(&query)?;
     let active = ActiveShards::parse(&query)?;
+    let routing = crate::documents::read::routing(&query);
     let (meta, written) = blocking(move || {
         id::check(&id)?;
         let body = std::str::from_utf8(&body).map_err(|err| {
@@ -70,18 +71,18 @@ pub async fn update(
             )
         })?;
         let request = UpdateRequest::parse(body)?;
-        let (mut meta, mut shard) = engine.index_for(&index, &id)?;
+        let (mut meta, mut shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         meta.settings.writable(&meta.name)?;
         meta.settings.followed(&meta.name)?;
         let mut mapped = false;
         for document in request.doc.iter().chain(&request.upsert) {
             mapped |= engine.map_dynamic(&meta, &id, document)?.is_some();
             if mapped {
-                (meta, shard) = engine.index_for(&index, &id)?;
+                (meta, shard) = engine.index_routed(&index, &id, routing.as_deref())?;
             }
         }
         active.wait(&meta, &shard)?;
-        let written = shard.write(&id, |current| {
+        let written = shard.write_routed(&id, routing, |current| {
             request.change(&meta.mappings, &id, current, &meta.name, &meta.uuid)
         })?;
         if written.outcome != Outcome::Noop {

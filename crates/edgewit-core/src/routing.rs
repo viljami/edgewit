@@ -20,6 +20,41 @@ pub fn shard_of(routing: &str, shards: u32) -> u32 {
     u32::try_from(slot).unwrap_or(0) / factor
 }
 
+/// The shard of `meta` that document `id` with custom `routing` lives in: the routing's when there is one, else the
+/// id's (ADR 0097). An empty routing is none, as in OpenSearch.
+///
+/// # Errors
+///
+/// `routing_missing_exception` when the index's `_routing` is required and no routing is given.
+pub fn document_shard(
+    meta: &crate::catalog::IndexMeta,
+    id: &str,
+    routing: Option<&str>,
+) -> Result<u32, crate::error::IndexError> {
+    let shards = meta.settings.number_of_shards;
+    match routing.filter(|routing| !routing.is_empty()) {
+        Some(routing) => Ok(shard_of(routing, shards)),
+        None if meta.mappings.routing_required => {
+            Err(crate::error::IndexError::routing_missing(&meta.name, id))
+        }
+        None => Ok(shard_of(id, shards)),
+    }
+}
+
+/// The shards of an index with `shards` shards that a search's `routing` (comma-separated values) reaches, sorted
+/// and without repeats (ADR 0097).
+#[must_use]
+pub fn search_shards(routing: &str, shards: u32) -> Vec<u32> {
+    let mut numbers: Vec<u32> = routing
+        .split(',')
+        .filter(|value| !value.is_empty())
+        .map(|value| shard_of(value, shards))
+        .collect();
+    numbers.sort_unstable();
+    numbers.dedup();
+    numbers
+}
+
 /// OpenSearch's default `index.number_of_routing_shards`: the largest `shards * 2^n` up to 1024, with `n` at
 /// least 1, so the index could be split once.
 #[must_use]

@@ -36,7 +36,7 @@ const PARAMS: &[&str] = &[
     "ccs_minimize_roundtrips",
 ];
 
-/// The header keys OpenSearch accepts; only `index` changes anything here.
+/// The header keys OpenSearch accepts; only `index` and `routing` (ADR 0097) change anything here.
 const HEADER_KEYS: &[&str] = &[
     "index",
     "indices",
@@ -59,10 +59,13 @@ struct Item {
     index: String,
     parsed: search::request::SearchRequest,
     raw: Vec<u8>,
+    /// The header's custom `routing`: only its shards are searched.
+    routing: Option<String>,
 }
 
-/// The header's indices: a name, an expression, or an array of them; `default` when it names none.
-fn header_index(line: &str, default: &str) -> Result<String, IndexError> {
+/// The header's indices (a name, an expression, or an array of them; `default` when it names none) and its custom
+/// `routing`.
+fn header_index(line: &str, default: &str) -> Result<(String, Option<String>), IndexError> {
     let header: Value = if line.trim().is_empty() {
         json!({})
     } else {
@@ -80,8 +83,13 @@ fn header_index(line: &str, default: &str) -> Result<String, IndexError> {
             "key [{key}] is not supported in the metadata section"
         )));
     }
+    let routing = header
+        .get("routing")
+        .and_then(Value::as_str)
+        .filter(|routing| !routing.is_empty())
+        .map(str::to_owned);
     let given = header.get("index").or_else(|| header.get("indices"));
-    Ok(match given {
+    let index = match given {
         Some(Value::String(name)) => name.clone(),
         Some(Value::Array(list)) => list
             .iter()
@@ -89,7 +97,8 @@ fn header_index(line: &str, default: &str) -> Result<String, IndexError> {
             .collect::<Vec<_>>()
             .join(","),
         _ => default.to_owned(),
-    })
+    };
+    Ok((index, routing))
 }
 
 /// Splits the body into header and body pairs; a header without a body is dropped, as OpenSearch does.
@@ -109,13 +118,14 @@ fn items(body: &[u8], default: &str) -> Result<Vec<Item>, IndexError> {
     lines
         .chunks_exact(2)
         .map(|pair| {
-            let index = header_index(pair[0], default)?;
+            let (index, routing) = header_index(pair[0], default)?;
             let node = search::request::body(pair[1].as_bytes())?;
             let parsed = search::request::search(node.as_ref(), None, None)?;
             Ok(Item {
                 index,
                 parsed,
                 raw: pair[1].as_bytes().to_vec(),
+                routing,
             })
         })
         .collect()
@@ -144,7 +154,10 @@ async fn run(
                 item.parsed,
                 &item.raw,
                 None,
-                crate::preference::Preference::default(),
+                crate::preference::Preference {
+                    routing: item.routing,
+                    ..crate::preference::Preference::default()
+                },
             )
             .await;
             responses.push(match answer {
@@ -167,7 +180,10 @@ async fn run(
                 let searched = Searched {
                     index: &item.index,
                     reader: &reader,
-                    only: None,
+                    only: &crate::preference::Only {
+                        numbers: None,
+                        routing: item.routing.clone(),
+                    },
                 };
                 match answer(&engine, &searched, &mut item.parsed, &item.raw, None) {
                     Ok(mut answer) => {

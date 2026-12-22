@@ -48,6 +48,7 @@ struct Change {
     id: String,
     version: u64,
     source: Option<String>,
+    routing: Option<String>,
 }
 
 /// A node's answer, in `postcard`.
@@ -167,6 +168,7 @@ fn record(change: Change) -> Record {
         id: change.id,
         version: change.version,
         source: change.source,
+        routing: change.routing,
     }
 }
 
@@ -200,6 +202,7 @@ pub async fn endpoint(State(context): State<Arc<Context>>, body: Bytes) -> Respo
                     id: record.id,
                     version: record.version,
                     source: record.source,
+                    routing: record.routing,
                 })
                 .collect(),
             more: read.more,

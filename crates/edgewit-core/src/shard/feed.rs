@@ -91,6 +91,7 @@ impl Shard {
                         id,
                         version: doc.version,
                         source: Some(doc.source),
+                        routing: doc.routing,
                     })
                 }
             })

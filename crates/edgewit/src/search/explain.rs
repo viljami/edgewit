@@ -32,6 +32,7 @@ const PARAMS: &[&str] = &[
     "analyze_wildcard",
     "lenient",
     "preference",
+    "routing",
 ];
 
 type Params = Query<Vec<(String, String)>>;
@@ -104,8 +105,9 @@ async fn answer(
     };
     let parsed = parse(&body).map_err(OpenSearchError::from)?;
     let engine = state.engine;
+    let routing = crate::documents::read::routing(query);
     let (name, explained) = blocking(move || {
-        let (meta, shard) = engine.read_index_for(&index, &id)?;
+        let (meta, shard) = engine.read_index_routed(&index, &id, routing.as_deref())?;
         let (_, filters) = restrictions::targets(&engine, &reader, &index)?;
         let explained = search::explain::explain(&meta, &shard, &parsed, &filters, &id)?;
         Ok(((meta.name, id), explained))
