@@ -3,7 +3,7 @@ use rstest::rstest;
 use super::*;
 
 fn keys(range: std::ops::Range<i64>) -> impl Iterator<Item = Key> {
-    range.map(|n| Key::Text(format!("value-{n}")))
+    range.map(|n| Key::Text(format!("value-{n}").into()))
 }
 
 fn counted(range: std::ops::Range<i64>, precision: u32) -> Distinct {
