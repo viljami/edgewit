@@ -138,7 +138,7 @@ parses and compiles `multi_match` (with `dis_max`), `search::term_pattern` does 
 phrases with `slop`); `search::boolean` combines clauses
 with Lucene's sums and rewrites; `search::hit_count` applies Lucene's `exists` count shortcut.
 `search::query_string` (ADR 0026) parses Lucene's classic syntax (`query_string::syntax`, tree in
-`query_string::ast`) and expands it per shard into those same queries; `crates/edgewit` `search::url_query` turns
+`query_string::ast`), and `simple_query_string::syntax` the simple one into the same tree, and expands it per shard into those same queries; `crates/edgewit` `search::url_query` turns
 the `q` URL parameter into a `query_string` body before `_search` or `_count` reads it.
 
 ## Data retention (ADR 0012)
