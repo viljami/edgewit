@@ -1,9 +1,9 @@
 //! `highlight` on `_search`: marks the words a query matched in each hit's `_source` values.
-//! Edgewit marks whole words of the source text, the way the default `unified` highlighter does for the standard
-//! analyzer; fragments are cut at word boundaries rather than sentences.
+//! Edgewit marks whole words of a `text` value, the way the default `unified` highlighter does for the standard
+//! analyzer, with fragments cut at word boundaries rather than sentences, and a `keyword` value as a whole.
 //! <https://docs.opensearch.org/3.10/search-plugins/searching-data/highlight/>
 
-use std::collections::HashSet;
+use std::{borrow::Cow, collections::HashSet};
 
 use serde_json::{Map, Value};
 
@@ -18,7 +18,7 @@ use crate::{
 pub mod terms;
 
 use super::query::Query;
-use terms::Matcher;
+use terms::{Matcher, Matchers};
 
 const DEFAULT_FRAGMENT_SIZE: usize = 100;
 const DEFAULT_FRAGMENTS: usize = 5;
@@ -183,30 +183,44 @@ pub fn render(
     mappings: &Mappings,
 ) -> Option<Map<String, Value>> {
     let matchers = terms::of(query);
-    if matchers.is_empty() {
-        return None;
-    }
     let mut values = Vec::new();
     flatten("", source, &mut values);
     let mut out = Map::new();
     for (path, text) in values {
-        let Some(options) = highlight
-            .fields
-            .iter()
-            .find(|options| glob_matches(&options.pattern, &path))
-        else {
+        let Some(field) = fields::lookup(mappings, &path) else {
             continue;
         };
-        let on: Vec<&Matcher> = matchers
-            .iter()
-            .filter(|matcher| !highlight.require_field_match || matcher.on(&path))
-            .collect();
-        let spans = match fields::lookup(mappings, &path) {
-            Some(FieldType::Text(field)) if field.stems() => stemmed_spans(text, &on, field),
-            _ => spans(text, &on),
-        };
-        let fragments = mark(highlight, options, &on, text, &spans);
-        if !fragments.is_empty() {
+        let mut fields = vec![(path.clone(), field)];
+        // The fields in a `text` field have its values too.
+        if let FieldType::Text(outer) = field {
+            let inner = outer.fields.iter();
+            fields.extend(inner.map(|(name, field)| (format!("{path}.{name}"), field)));
+        }
+        for (path, field) in fields {
+            let options = highlight
+                .fields
+                .iter()
+                .find(|options| glob_matches(&options.pattern, &path));
+            let Some(options) = options.filter(|_| mappings.is_indexed(&path)) else {
+                continue;
+            };
+            let on = Marking {
+                highlight,
+                options,
+                matchers: &matchers,
+                path: &path,
+            };
+            let entry = out.get(&path).and_then(Value::as_array);
+            let fragments = match field {
+                FieldType::Text(field) => on.words(&text, field),
+                FieldType::Keyword if !mappings.ignores(&path, &text) => {
+                    on.value(&text, entry.map_or(0, Vec::len))
+                }
+                _ => Vec::new(),
+            };
+            if fragments.is_empty() {
+                continue;
+            }
             let entry = out.entry(path).or_insert_with(|| Value::Array(Vec::new()));
             if let Value::Array(items) = entry {
                 items.extend(fragments.into_iter().map(Value::String));
@@ -216,8 +230,8 @@ pub fn render(
     (!out.is_empty()).then_some(out)
 }
 
-/// The string values of `value` by dotted path, arrays flattened.
-fn flatten<'a>(prefix: &str, value: &'a Value, out: &mut Vec<(String, &'a str)>) {
+/// The strings, numbers and booleans of `value` by dotted path, arrays flattened.
+fn flatten<'a>(prefix: &str, value: &'a Value, out: &mut Vec<(String, Cow<'a, str>)>) {
     match value {
         Value::Object(object) => {
             for (key, value) in object {
@@ -230,66 +244,99 @@ fn flatten<'a>(prefix: &str, value: &'a Value, out: &mut Vec<(String, &'a str)>)
             }
         }
         Value::Array(items) => items.iter().for_each(|item| flatten(prefix, item, out)),
-        Value::String(text) => out.push((prefix.to_owned(), text)),
-        _ => {}
+        Value::String(text) => out.push((prefix.to_owned(), text.into())),
+        Value::Number(_) | Value::Bool(_) => {
+            out.push((prefix.to_owned(), value.to_string().into()));
+        }
+        Value::Null => {}
     }
 }
 
-/// The marked fragments of one value; none when no word matched.
-fn mark(
-    highlight: &Highlight,
-    options: &FieldOptions,
-    on: &[&Matcher],
-    text: &str,
-    spans: &[(usize, usize)],
-) -> Vec<String> {
-    let pre = highlight.pre_tags.first().map_or("<em>", String::as_str);
-    let post = highlight.post_tags.first().map_or("</em>", String::as_str);
-    let escape = |piece: &str| {
-        if highlight.html {
+/// How one field of a hit is marked.
+struct Marking<'a> {
+    highlight: &'a Highlight,
+    options: &'a FieldOptions,
+    matchers: &'a Matchers,
+    path: &'a str,
+}
+
+impl Marking<'_> {
+    /// Those of `matchers` that count on the field.
+    fn on<'m>(&self, matchers: &'m [Matcher]) -> Vec<&'m Matcher> {
+        matchers
+            .iter()
+            .filter(|matcher| !self.highlight.require_field_match || matcher.on(self.path))
+            .collect()
+    }
+
+    fn escape(&self, piece: &str) -> String {
+        if self.highlight.html {
             html(piece)
         } else {
             piece.to_owned()
         }
-    };
-    if on
-        .iter()
-        .any(|matcher| matcher.whole.as_deref() == Some(text))
-    {
-        return vec![format!("{pre}{}{post}", escape(text))];
     }
-    if spans.is_empty() {
-        return Vec::new();
+
+    fn tagged(&self, piece: &str) -> String {
+        let tag = |tags: &[String], default: &str| {
+            tags.first()
+                .map_or_else(|| default.to_owned(), Clone::clone)
+        };
+        let pre = tag(&self.highlight.pre_tags, "<em>");
+        let post = tag(&self.highlight.post_tags, "</em>");
+        format!("{pre}{}{post}", self.escape(piece))
     }
-    let render = |start: usize, end: usize| {
-        let mut out = String::new();
-        let mut at = start;
-        for &(from, to) in spans
-            .iter()
-            .filter(|(from, to)| *from >= start && *to <= end)
-        {
-            out.push_str(&escape(&text[at..from]));
-            out.push_str(pre);
-            out.push_str(&escape(&text[from..to]));
-            out.push_str(post);
-            at = to;
+
+    /// A `keyword` value: marked whole when it matches, unless the field has its number of fragments, `shown`.
+    fn value(&self, text: &str, shown: usize) -> Vec<String> {
+        let most = self.options.number_of_fragments;
+        let full = most > 0 && shown >= most;
+        let matches = || {
+            let matchers = self.on(&self.matchers.values);
+            matchers.iter().any(|matcher| matcher.marks(text))
+        };
+        if full || !matches() {
+            return Vec::new();
         }
-        out.push_str(&escape(&text[at..end]));
-        out
-    };
-    if options.number_of_fragments == 0 || text.chars().count() <= options.fragment_size {
-        return vec![render(0, text.len())];
+        vec![self.tagged(text)]
     }
-    let mut fragments = Vec::new();
-    for (start, end) in chunks(text, options.fragment_size) {
-        if spans.iter().any(|(from, to)| *from >= start && *to <= end) {
-            fragments.push(render(start, end));
-            if fragments.len() == options.number_of_fragments {
-                break;
+
+    /// The marked fragments of a `text` value; none when no word matched.
+    fn words(&self, text: &str, field: &TextField) -> Vec<String> {
+        let on = self.on(&self.matchers.words);
+        let spans = if field.stems() {
+            stemmed_spans(text, &on, field)
+        } else {
+            spans(text, &on)
+        };
+        if spans.is_empty() {
+            return Vec::new();
+        }
+        let render = |start: usize, end: usize| {
+            let mut out = String::new();
+            let mut at = start;
+            for &(from, to) in spans
+                .iter()
+                .filter(|(from, to)| *from >= start && *to <= end)
+            {
+                out.push_str(&self.escape(&text[at..from]));
+                out.push_str(&self.tagged(&text[from..to]));
+                at = to;
             }
+            out.push_str(&self.escape(&text[at..end]));
+            out
+        };
+        let (size, most) = (self.options.fragment_size, self.options.number_of_fragments);
+        if most == 0 || text.chars().count() <= size {
+            return vec![render(0, text.len())];
         }
+        chunks(text, size)
+            .into_iter()
+            .filter(|(start, end)| spans.iter().any(|(from, to)| from >= start && to <= end))
+            .take(most)
+            .map(|(start, end)| render(start, end))
+            .collect()
     }
-    fragments
 }
 
 /// The byte ranges of the words some matcher marks.

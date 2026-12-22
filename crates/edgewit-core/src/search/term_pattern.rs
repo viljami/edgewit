@@ -174,7 +174,7 @@ enum Piece {
 
 /// What a term's text must look like.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Matcher {
+pub struct Matcher {
     pieces: Vec<Piece>,
     /// A regular expression, which takes the place of the pieces.
     regex: Option<Regex>,
@@ -198,7 +198,7 @@ impl Matcher {
     /// # Errors
     ///
     /// Lucene's reason a regular expression does not parse.
-    fn new(query: &TermPattern) -> Result<Self, String> {
+    pub fn new(query: &TermPattern) -> Result<Self, String> {
         let fold = |c: char| {
             if query.case_insensitive {
                 c.to_lowercase().next().unwrap_or(c)
@@ -268,7 +268,8 @@ impl Matcher {
 
     /// Whether `text` matches the regular expression, or else by the greedy glob walk that backs up to the last `*`: no allocation, so the scan of
     /// a large term dictionary costs a few comparisons per term.
-    fn matches(&self, text: &str) -> bool {
+    #[must_use]
+    pub fn matches(&self, text: &str) -> bool {
         if let Some(regex) = &self.regex {
             return regex.is_match(text);
         }
