@@ -1,4 +1,4 @@
-//! The objects a `nested` query reads count towards `indices.breaker.request.limit`. The limit is the node's, so this
+//! The objects a `nested` query or aggregation reads count towards `indices.breaker.request.limit`. The limit is the node's, so this
 //! file runs alone in its own process.
 
 mod common;
@@ -8,7 +8,7 @@ use common::server;
 use serde_json::{Value, json};
 
 #[tokio::test]
-async fn a_nested_query_that_reads_too_much_is_refused_and_the_node_goes_on() {
+async fn nested_searches_that_read_too_much_are_refused_and_the_node_goes_on() {
     let server = server();
     server
         .put("/orders")
@@ -54,6 +54,16 @@ async fn a_nested_query_that_reads_too_much_is_refused_and_the_node_goes_on() {
         reason.starts_with("[request] Data too large, data for [nested] would be ["),
         "{error}"
     );
+
+    let aggs = json!({"in": {"nested": {"path": "items"}, "aggs": {"k": {"terms": {"field": "items.k"}}}}});
+    let refused = server
+        .post("/orders/_search")
+        .json(&json!({"size": 0, "aggs": aggs}))
+        .await;
+    refused.assert_status(StatusCode::TOO_MANY_REQUESTS);
+    let error = refused.json::<Value>();
+    let cause = &error["error"]["root_cause"][0];
+    assert_eq!(cause["type"], "circuit_breaking_exception", "{error}");
 
     let answer = search(json!({"term": {"items.k": "k1"}})).await;
     answer.assert_status_ok();

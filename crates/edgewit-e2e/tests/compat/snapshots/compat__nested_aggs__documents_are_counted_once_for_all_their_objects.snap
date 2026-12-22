@@ -1,0 +1,717 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_aggs.rs
+expression: results
+---
+[
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "out": {
+            "aggs": {
+              "n": {
+                "terms": {
+                  "field": "n"
+                }
+              },
+              "sum": {
+                "sum": {
+                  "field": "n"
+                }
+              }
+            },
+            "reverse_nested": {}
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "doc_count": 109,
+        "out": {
+          "doc_count": 7,
+          "n": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": 0
+              },
+              {
+                "doc_count": 1,
+                "key": 1
+              },
+              {
+                "doc_count": 1,
+                "key": 2
+              },
+              {
+                "doc_count": 1,
+                "key": 5
+              },
+              {
+                "doc_count": 1,
+                "key": 6
+              },
+              {
+                "doc_count": 1,
+                "key": 7
+              },
+              {
+                "doc_count": 1,
+                "key": 8
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "sum": {
+            "value": 29.0
+          }
+        }
+      }
+    }
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "k": {
+            "aggs": {
+              "out": {
+                "aggs": {
+                  "n": {
+                    "terms": {
+                      "field": "n"
+                    }
+                  },
+                  "sum": {
+                    "sum": {
+                      "field": "n"
+                    }
+                  }
+                },
+                "reverse_nested": {}
+              }
+            },
+            "terms": {
+              "field": "items.k"
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "doc_count": 109,
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 104,
+              "key": "a",
+              "out": {
+                "doc_count": 5,
+                "n": {
+                  "buckets": [
+                    {
+                      "doc_count": 1,
+                      "key": 0
+                    },
+                    {
+                      "doc_count": 1,
+                      "key": 1
+                    },
+                    {
+                      "doc_count": 1,
+                      "key": 2
+                    },
+                    {
+                      "doc_count": 1,
+                      "key": 7
+                    },
+                    {
+                      "doc_count": 1,
+                      "key": 8
+                    }
+                  ],
+                  "doc_count_error_upper_bound": 0,
+                  "sum_other_doc_count": 0
+                },
+                "sum": {
+                  "value": 18.0
+                }
+              }
+            },
+            {
+              "doc_count": 3,
+              "key": "b",
+              "out": {
+                "doc_count": 2,
+                "n": {
+                  "buckets": [
+                    {
+                      "doc_count": 1,
+                      "key": 0
+                    },
+                    {
+                      "doc_count": 1,
+                      "key": 8
+                    }
+                  ],
+                  "doc_count_error_upper_bound": 0,
+                  "sum_other_doc_count": 0
+                },
+                "sum": {
+                  "value": 8.0
+                }
+              }
+            },
+            {
+              "doc_count": 1,
+              "key": "c",
+              "out": {
+                "doc_count": 1,
+                "n": {
+                  "buckets": [
+                    {
+                      "doc_count": 1,
+                      "key": 6
+                    }
+                  ],
+                  "doc_count_error_upper_bound": 0,
+                  "sum_other_doc_count": 0
+                },
+                "sum": {
+                  "value": 6.0
+                }
+              }
+            },
+            {
+              "doc_count": 1,
+              "key": "d",
+              "out": {
+                "doc_count": 1,
+                "n": {
+                  "buckets": [
+                    {
+                      "doc_count": 1,
+                      "key": 6
+                    }
+                  ],
+                  "doc_count_error_upper_bound": 0,
+                  "sum_other_doc_count": 0
+                },
+                "sum": {
+                  "value": 6.0
+                }
+              }
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    }
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "h": {
+            "aggs": {
+              "out": {
+                "aggs": {},
+                "reverse_nested": {}
+              }
+            },
+            "histogram": {
+              "field": "items.p",
+              "interval": 25
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "doc_count": 109,
+        "h": {
+          "buckets": [
+            {
+              "doc_count": 31,
+              "key": 0.0,
+              "out": {
+                "doc_count": 5
+              }
+            },
+            {
+              "doc_count": 25,
+              "key": 25.0,
+              "out": {
+                "doc_count": 1
+              }
+            },
+            {
+              "doc_count": 25,
+              "key": 50.0,
+              "out": {
+                "doc_count": 1
+              }
+            },
+            {
+              "doc_count": 25,
+              "key": 75.0,
+              "out": {
+                "doc_count": 1
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "r": {
+            "aggs": {
+              "out": {
+                "aggs": {},
+                "reverse_nested": {}
+              }
+            },
+            "range": {
+              "field": "items.p",
+              "ranges": [
+                {
+                  "to": 50
+                },
+                {
+                  "from": 5
+                }
+              ]
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "doc_count": 109,
+        "r": {
+          "buckets": [
+            {
+              "doc_count": 56,
+              "key": "*-50.0",
+              "out": {
+                "doc_count": 5
+              },
+              "to": 50.0
+            },
+            {
+              "doc_count": 98,
+              "from": 5.0,
+              "key": "5.0-*",
+              "out": {
+                "doc_count": 4
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "u": {
+            "aggs": {
+              "out": {
+                "aggs": {
+                  "k": {
+                    "terms": {
+                      "field": "items.k"
+                    }
+                  }
+                },
+                "reverse_nested": {
+                  "path": "items"
+                }
+              }
+            },
+            "terms": {
+              "field": "items.parts.u"
+            }
+          }
+        },
+        "nested": {
+          "path": "items.parts"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "doc_count": 104,
+        "u": {
+          "buckets": [
+            {
+              "doc_count": 102,
+              "key": "q",
+              "out": {
+                "doc_count": 102,
+                "k": {
+                  "buckets": [
+                    {
+                      "doc_count": 100,
+                      "key": "a"
+                    },
+                    {
+                      "doc_count": 1,
+                      "key": "c"
+                    },
+                    {
+                      "doc_count": 1,
+                      "key": "d"
+                    }
+                  ],
+                  "doc_count_error_upper_bound": 0,
+                  "sum_other_doc_count": 0
+                }
+              }
+            },
+            {
+              "doc_count": 2,
+              "key": "w",
+              "out": {
+                "doc_count": 2,
+                "k": {
+                  "buckets": [
+                    {
+                      "doc_count": 1,
+                      "key": "a"
+                    },
+                    {
+                      "doc_count": 1,
+                      "key": "b"
+                    },
+                    {
+                      "doc_count": 1,
+                      "key": "c"
+                    }
+                  ],
+                  "doc_count_error_upper_bound": 0,
+                  "sum_other_doc_count": 0
+                }
+              }
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    }
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "u": {
+            "aggs": {
+              "out": {
+                "aggs": {
+                  "n": {
+                    "terms": {
+                      "field": "n"
+                    }
+                  },
+                  "sum": {
+                    "sum": {
+                      "field": "n"
+                    }
+                  }
+                },
+                "reverse_nested": {}
+              }
+            },
+            "terms": {
+              "field": "items.parts.u"
+            }
+          }
+        },
+        "nested": {
+          "path": "items.parts"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "doc_count": 104,
+        "u": {
+          "buckets": [
+            {
+              "doc_count": 102,
+              "key": "q",
+              "out": {
+                "doc_count": 2,
+                "n": {
+                  "buckets": [
+                    {
+                      "doc_count": 1,
+                      "key": 6
+                    },
+                    {
+                      "doc_count": 1,
+                      "key": 7
+                    }
+                  ],
+                  "doc_count_error_upper_bound": 0,
+                  "sum_other_doc_count": 0
+                },
+                "sum": {
+                  "value": 13.0
+                }
+              }
+            },
+            {
+              "doc_count": 2,
+              "key": "w",
+              "out": {
+                "doc_count": 2,
+                "n": {
+                  "buckets": [
+                    {
+                      "doc_count": 1,
+                      "key": 6
+                    },
+                    {
+                      "doc_count": 1,
+                      "key": 8
+                    }
+                  ],
+                  "doc_count_error_upper_bound": 0,
+                  "sum_other_doc_count": 0
+                },
+                "sum": {
+                  "value": 14.0
+                }
+              }
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    }
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "k": {
+            "aggs": {
+              "in": {
+                "aggs": {
+                  "out": {
+                    "aggs": {
+                      "p": {
+                        "max": {
+                          "field": "items.p"
+                        }
+                      }
+                    },
+                    "reverse_nested": {
+                      "path": "items"
+                    }
+                  }
+                },
+                "nested": {
+                  "path": "items.parts"
+                }
+              }
+            },
+            "terms": {
+              "field": "items.k"
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "doc_count": 109,
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 104,
+              "in": {
+                "doc_count": 101,
+                "out": {
+                  "doc_count": 101,
+                  "p": {
+                    "value": 99.0
+                  }
+                }
+              },
+              "key": "a"
+            },
+            {
+              "doc_count": 3,
+              "in": {
+                "doc_count": 1,
+                "out": {
+                  "doc_count": 1,
+                  "p": {
+                    "value": 6.0
+                  }
+                }
+              },
+              "key": "b"
+            },
+            {
+              "doc_count": 1,
+              "in": {
+                "doc_count": 2,
+                "out": {
+                  "doc_count": 1,
+                  "p": {
+                    "value": null
+                  }
+                }
+              },
+              "key": "c"
+            },
+            {
+              "doc_count": 1,
+              "in": {
+                "doc_count": 1,
+                "out": {
+                  "doc_count": 1,
+                  "p": {
+                    "value": null
+                  }
+                }
+              },
+              "key": "d"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    }
+  },
+  {
+    "aggs": {
+      "in": {
+        "aggs": {
+          "k": {
+            "aggs": {
+              "out": {
+                "aggs": {
+                  "in": {
+                    "aggs": {
+                      "p": {
+                        "sum": {
+                          "field": "items.p"
+                        }
+                      }
+                    },
+                    "nested": {
+                      "path": "items"
+                    }
+                  }
+                },
+                "reverse_nested": {}
+              }
+            },
+            "terms": {
+              "field": "items.k"
+            }
+          }
+        },
+        "nested": {
+          "path": "items"
+        }
+      }
+    },
+    "result": {
+      "in": {
+        "doc_count": 109,
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 104,
+              "key": "a",
+              "out": {
+                "doc_count": 5,
+                "in": {
+                  "doc_count": 106,
+                  "p": {
+                    "value": 4974.0
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 3,
+              "key": "b",
+              "out": {
+                "doc_count": 2,
+                "in": {
+                  "doc_count": 4,
+                  "p": {
+                    "value": 18.0
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 1,
+              "key": "c",
+              "out": {
+                "doc_count": 1,
+                "in": {
+                  "doc_count": 2,
+                  "p": {
+                    "value": 0.0
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 1,
+              "key": "d",
+              "out": {
+                "doc_count": 1,
+                "in": {
+                  "doc_count": 2,
+                  "p": {
+                    "value": 0.0
+                  }
+                }
+              }
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    }
+  }
+]
