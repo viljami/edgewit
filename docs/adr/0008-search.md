@@ -58,3 +58,14 @@ Status: accepted (M5). Spec §5 search (v1 queries, paging and sorting), `_count
 - Column scans cost a pass over the field's column per segment and query. If that shows up in profiles, numeric
   `range` and `term` can move to tantivy's range queries on the same fast fields without a schema change.
 - Aggregations (M6) read the same `_fields` columns.
+
+## Amendment: how large a query may be (vNEXT)
+
+OpenSearch refuses a `bool` of more than `indices.query.bool.max_clause_count` clauses (1024), a `match` or a query
+string of more words, and a `terms` query of more than `index.max_terms_count` values (65,536). Edgewit accepted them.
+It now refuses them with OpenSearch's reasons, and both settings can be changed.
+
+- The clauses are counted per `bool`, as Lucene's `BooleanQuery.Builder` counts them. Lucene also counts the clauses of
+  the whole rewritten query. Edgewit does not: the count depends on how Lucene rewrites each query, and a count that is
+  only close would refuse queries OpenSearch runs.
+- A client that sends more than the limits gets a 400 where it got an answer before; raising the setting restores it.
