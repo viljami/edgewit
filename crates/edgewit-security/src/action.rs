@@ -196,6 +196,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_template", ..] => templates(method, "template"),
         ["_index_template", ..] => templates(method, "index_template"),
         ["_component_template", ..] => templates(method, "component_template"),
+        ["_data_stream", rest @ ..] => data_streams(method, rest),
         ["_mapping"] => index("indices:admin/mappings/get", "*"),
         ["_field_caps"] => index("indices:data/read/field_caps", "*"),
         ["_analyze"] => index("indices:admin/analyze", "*"),
@@ -313,6 +314,18 @@ fn templates(method: &str, kind: &str) -> Access {
         _ => "indices:admin/index_template/put",
     };
     cluster(&[action])
+}
+
+/// `/_data_stream[/{name}][/_stats]`: permissions on the streams' names.
+fn data_streams(method: &str, rest: &[&str]) -> Access {
+    match (method, rest) {
+        (_, ["_stats"]) => index("indices:monitor/data_stream/stats", "*"),
+        (_, [name, "_stats"]) => index("indices:monitor/data_stream/stats", name),
+        ("PUT", [name]) => index("indices:admin/data_stream/create", name),
+        ("DELETE", [name]) => index("indices:admin/data_stream/delete", name),
+        (_, [name]) => index("indices:admin/data_stream/get", name),
+        _ => index("indices:admin/data_stream/get", "*"),
+    }
 }
 
 fn snapshots(method: &str, rest: &[&str]) -> Access {

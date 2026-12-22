@@ -5,10 +5,11 @@
 
 pub mod body;
 pub mod component;
+mod data_stream;
 pub mod hidden;
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     io,
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard},
@@ -49,6 +50,9 @@ pub struct IndexTemplate {
     /// The component templates whose settings, mappings and aliases go under this one's, in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub composed_of: Vec<String>,
+    /// The timestamp field of the data streams this template makes (ADR 0130); `None` makes indices.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_stream: Option<String>,
 }
 
 impl IndexTemplate {
@@ -83,6 +87,12 @@ impl IndexTemplate {
         }
         if let Some(meta) = &self.meta {
             out.insert("_meta".into(), meta.clone());
+        }
+        if let Some(field) = &self.data_stream {
+            out.insert(
+                "data_stream".into(),
+                json!({"timestamp_field": {"name": field}}),
+            );
         }
         Value::Object(out)
     }
@@ -149,6 +159,17 @@ impl Templates {
         template: IndexTemplate,
         create_only: bool,
     ) -> Result<(), IndexError> {
+        self.put_for(name, template, create_only, &BTreeSet::new())
+    }
+
+    /// [`Templates::put`], unless one of the data streams `streams` would then have no template.
+    pub(crate) fn put_for(
+        &self,
+        name: &str,
+        template: IndexTemplate,
+        create_only: bool,
+        streams: &BTreeSet<String>,
+    ) -> Result<(), IndexError> {
         self.change(|map| {
             if create_only && map.contains_key(name) {
                 return Err(IndexError::illegal_argument(format!(
@@ -180,8 +201,9 @@ impl Templates {
                     patterns.join(","),
                 )));
             }
+            let refused = template.leaves_streams(name);
             map.insert(name.to_owned(), template);
-            Ok(())
+            data_stream::check_streams(map, streams, &refused)
         })
     }
 
@@ -218,7 +240,17 @@ impl Templates {
     ///
     /// 404 `index_template_missing_exception`; `i_o_exception`.
     pub fn delete(&self, name: &str) -> Result<(), IndexError> {
+        self.delete_for(name, &BTreeSet::new())
+    }
+
+    /// [`Templates::delete`], unless one of the data streams `streams` uses the template.
+    pub(crate) fn delete_for(
+        &self,
+        name: &str,
+        streams: &BTreeSet<String>,
+    ) -> Result<(), IndexError> {
         self.change(|map| {
+            data_stream::check_unused(map, streams, name)?;
             map.remove(name).map(|_| ()).ok_or_else(|| {
                 IndexError::of(
                     ErrorKind::IndexTemplateMissingException,
@@ -228,20 +260,20 @@ impl Templates {
         })
     }
 
-    /// The template a new index named `index` gets: the matching one with the highest priority. An index created
+    /// The template a new index named `index` gets, and its name: the matching one with the highest priority. An index created
     /// `hidden` gets none that matches every index.
     ///
     /// # Errors
     ///
     /// `i_o_exception` when the templates cannot be read.
-    pub fn matching(&self, index: &str, hidden: bool) -> Result<Option<IndexTemplate>, IndexError> {
+    pub fn matching(
+        &self,
+        index: &str,
+        hidden: bool,
+    ) -> Result<Option<(String, IndexTemplate)>, IndexError> {
         let mut guard = self.lock();
         let map = self.loaded(&mut guard)?;
-        Ok(map
-            .values()
-            .filter(|template| template.matches(index) && !(hidden && template.is_global()))
-            .max_by_key(|template| template.priority.unwrap_or(0))
-            .cloned())
+        Ok(best(map, index, hidden).map(|(name, template)| (name.clone(), template.clone())))
     }
 
     fn change(
@@ -287,6 +319,17 @@ impl Templates {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
+}
+
+/// Of the templates in `map` that match `index`, the one with the highest priority.
+fn best<'a>(
+    map: &'a BTreeMap<String, IndexTemplate>,
+    index: &str,
+    hidden: bool,
+) -> Option<(&'a String, &'a IndexTemplate)> {
+    map.iter()
+        .filter(|(_, template)| template.matches(index) && !(hidden && template.is_global()))
+        .max_by_key(|(_, template)| template.priority.unwrap_or(0))
 }
 
 #[cfg(test)]

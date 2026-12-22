@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use super::{IndexMeta, Indices, glob_matches};
-use crate::{alias, error::IndexError};
+use crate::{alias, data_stream, error::IndexError};
 
 /// In a wildcard, two stars match what one does, and reach hidden indices too. [`with_hidden`] writes them.
 const HIDDEN_TOO: &str = "**";
@@ -51,6 +51,14 @@ pub fn asks_for_hidden(states: &str) -> Result<bool, IndexError> {
 }
 
 impl IndexMeta {
+    /// The data stream this is a backing index of.
+    #[must_use]
+    pub fn stream(&self) -> Option<&str> {
+        self.data_stream
+            .as_ref()
+            .map(|backing| backing.stream.as_str())
+    }
+
     /// Whether the wildcard `pattern` reaches this index by its name. It reaches a hidden index when both start with a
     /// dot, or when the pattern is [`with_hidden`].
     #[must_use]
@@ -67,13 +75,23 @@ fn is_glob(part: &str) -> bool {
     part == "_all" || part.contains('*')
 }
 
-/// [`Catalog::resolve`] over `indices`, for callers that already hold the lock. With `aliases`, a name or glob also
-/// matches aliases, standing for their indices.
+/// What a name or glob can match besides indices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Reach {
+    Indices,
+    /// Aliases too, standing for their indices.
+    Aliases,
+    /// Aliases and data streams, standing for their backing indices.
+    Streams,
+}
+
+/// [`Catalog::resolve`] over `indices`, for callers that already hold the lock.
 pub(crate) fn resolve_in(
     indices: &Indices,
     expr: &str,
-    aliases: bool,
+    reach: Reach,
 ) -> Result<Vec<String>, IndexError> {
+    let aliases = reach >= Reach::Aliases;
     let mut names = BTreeSet::new();
     let is_list = expr.contains(',');
     for part in expr.split(',') {
@@ -95,11 +113,25 @@ pub(crate) fn resolve_in(
                         .map(|meta| meta.name.clone()),
                 );
             }
+            if reach == Reach::Streams {
+                names.extend(
+                    indices
+                        .values()
+                        .filter(|meta| meta.stream().is_some_and(|name| glob_matches(part, name)))
+                        .map(|meta| meta.name.clone()),
+                );
+            }
         } else if indices.contains_key(part) {
             names.insert(part.to_owned());
         } else if aliases && alias::exists(indices, part) {
             names.extend(
                 alias::members(indices, part)
+                    .into_iter()
+                    .map(|meta| meta.name.clone()),
+            );
+        } else if reach == Reach::Streams && data_stream::exists(indices, part) {
+            names.extend(
+                data_stream::members(indices, part)
                     .into_iter()
                     .map(|meta| meta.name.clone()),
             );

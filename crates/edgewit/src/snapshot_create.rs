@@ -14,7 +14,7 @@ use axum::{
 };
 use edgewit_core::snapshot::store::Store;
 use edgewit_core::{
-    catalog::IndexMeta,
+    catalog::{IndexMeta, glob_matches},
     engine::Engine,
     error::{ErrorKind, IndexError},
     snapshot::{self, layout},
@@ -166,13 +166,7 @@ fn start(
         uuid: edgewit_core::id::generate()?,
         indices: indices
             .iter()
-            .map(|meta| {
-                let index = layout::Index {
-                    body: snapshot::create_body(meta),
-                    shards: meta.settings.number_of_shards,
-                };
-                (meta.name.clone(), index)
-            })
+            .map(|meta| (meta.name.clone(), layout::Index::of(meta)))
             .collect(),
         include_global_state,
         metadata,
@@ -279,7 +273,18 @@ fn selected(engine: &Engine, body: &Value) -> Result<Vec<IndexMeta>, IndexError>
     }
     names.sort();
     names.dedup();
-    Ok(names.iter().filter_map(|name| catalog.get(name)).collect())
+    // As in OpenSearch, a stream is in the snapshot only when it is selected by its own name.
+    let by_stream = |meta: &IndexMeta| {
+        meta.stream()
+            .is_some_and(|stream| expr.split(',').any(|part| glob_matches(part, stream)))
+    };
+    let metas = names.iter().filter_map(|name| catalog.get(name));
+    Ok(metas
+        .map(|meta| IndexMeta {
+            data_stream: meta.data_stream.clone().filter(|_| by_stream(&meta)),
+            ..meta
+        })
+        .collect())
 }
 
 /// The boolean `name` of a snapshot request body, `true` or `false` either as a boolean or as a string, as OpenSearch

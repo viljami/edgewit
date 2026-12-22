@@ -9,6 +9,9 @@ use crate::{
     settings::HIDDEN,
 };
 
+/// The create body of a hidden index.
+pub(crate) const HIDE: &[u8] = br#"{"settings":{"index.hidden":true}}"#;
+
 pub(super) const GLOBAL: &str =
     "global composable templates may not specify the setting index.hidden";
 

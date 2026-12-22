@@ -8,6 +8,7 @@ use serde::{
 use serde_json::{Map, Value, value::RawValue};
 
 use crate::{
+    data_stream::{self, Op},
     document::{self, Rules},
     error::{ErrorKind, IndexError},
     if_match::{self, IfMatch},
@@ -173,6 +174,7 @@ impl UpdateRequest {
     /// # Errors
     ///
     /// `document_missing_exception` (naming `index` and `index_uuid`) when there is no document and no upsert, or
+    /// `illegal_argument_exception` for an upsert into a data stream's backing index, or
     /// the errors of [`document::check`] for the document that would be stored.
     pub fn change(
         &self,
@@ -189,6 +191,9 @@ impl UpdateRequest {
                 (None, true) => doc,
                 (None, false) => return Err(IndexError::document_missing(id, index, index_uuid)),
             };
+            if let Some(backing) = rules.data_stream {
+                data_stream::check_backing(&backing.stream, Op::Create)?;
+            }
             document::check(rules, id, &inserted)?;
             return Ok(Change::Index(Value::Object(inserted).to_string()));
         };

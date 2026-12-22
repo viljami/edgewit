@@ -19,7 +19,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Aggregations:** `terms`, histograms, ranges, `composite`, `multi_terms`, `nested`, percentiles, `cardinality`,
   `top_hits` and pipelines. `terms` counts are exact on any number of shards.
 - **Ingest:** streamed `_bulk`, dynamic mappings and templates, pipelines with 31 processors such as `grok`.
-- **Index management:** aliases, templates, rollover, Index State Management, rollups and data retention.
+- **Index management:** aliases, templates, data streams (vNEXT), rollover, Index State Management, rollups and data retention.
 - **Clusters:** an elected manager (Raft), replicas with failover, disk watermarks, zones, rolling upgrades, and search
   and replication across clusters.
 - **Backups:** incremental snapshots to a directory, S3, Azure or Google Cloud, on a schedule.

@@ -20,6 +20,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::{ClusterState, Member, state::ShardState};
+use edgewit_core::engine::Engine;
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
@@ -213,7 +214,7 @@ pub(super) async fn create_missing(
         if !wanted(&context.engine, &context.node.settings, name) {
             continue;
         }
-        let Ok(uri) = format!("/{}", crate::sm_jobs::encode(name)).parse() else {
+        let Ok(uri) = creation_path(&context.engine, name).parse() else {
             continue;
         };
         let mut create = Request::new(Body::empty());
@@ -237,6 +238,16 @@ pub(super) async fn create_missing(
         }
     }
     Ok(())
+}
+
+/// The path that creates the index or, when its template says so, the data stream `name`.
+pub(super) fn creation_path(engine: &Engine, name: &str) -> String {
+    let encoded = crate::sm_jobs::encode(name);
+    if engine.streams_by_template(name).unwrap_or(false) {
+        format!("/_data_stream/{encoded}")
+    } else {
+        format!("/{encoded}")
+    }
 }
 
 /// Sends the operations at `positions` to their nodes in `state`, all nodes at once. Returns the longest `took` and

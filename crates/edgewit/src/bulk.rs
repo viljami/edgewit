@@ -385,7 +385,9 @@ async fn write(
 pub(crate) fn render_item(item: Item, refresh: Refresh) -> Value {
     let mut fields = Map::new();
     fields.insert("_index".into(), item.index.into());
-    fields.insert("_id".into(), item.id.into());
+    // An operation refused before it got an id has none, as in OpenSearch.
+    let id = Some(item.id).filter(|id| !id.is_empty());
+    fields.insert("_id".into(), id.into());
     let status = match item.result {
         Ok(written) => {
             fields.insert("_version".into(), written.version.into());

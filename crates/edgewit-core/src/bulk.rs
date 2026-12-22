@@ -10,6 +10,7 @@ pub use parser::{Parser, token};
 
 use crate::{
     catalog::IndexMeta,
+    data_stream::{self, Op},
     document::{self, Rules},
     engine::Engine,
     error::{ErrorKind, IndexError},
@@ -105,11 +106,19 @@ pub fn execute(
     // Shared, not copied, by every operation on the index: its mappings can be large.
     let mut targets: HashMap<String, Result<Arc<IndexMeta>, IndexError>> = HashMap::new();
     let mut items = Vec::with_capacity(operations.len());
+    let mut streams: HashMap<String, String> = HashMap::new();
     let mut batches: HashMap<(String, u32), Batch> = HashMap::new();
     for mut operation in operations {
         let target = targets
             .entry(operation.index.clone())
             .or_insert_with(|| resolve(engine, &operation.index).map(Arc::new));
+        if let Ok(meta) = target
+            && let Err(error) = enter(meta, &mut operation, &mut streams)
+        {
+            let id = operation.id.clone().unwrap_or_default();
+            items.push(item(&operation, id, 0, Err(error)));
+            continue;
+        }
         let id = match operation.id.clone().map_or_else(id::document, Ok) {
             Ok(id) => id,
             Err(err) => {
@@ -255,6 +264,39 @@ fn resolve(engine: &Engine, name: &str) -> Result<IndexMeta, IndexError> {
             |()| error,
         )
     })
+}
+
+/// Points `operation` at `meta`, the index its name resolves to, when a data stream lets it. `streams` holds the
+/// backing index of each stream that took an operation before: OpenSearch names it in later refusals too.
+fn enter(
+    meta: &IndexMeta,
+    operation: &mut Operation,
+    streams: &mut HashMap<String, String>,
+) -> Result<(), IndexError> {
+    let name = &operation.index;
+    let checked = data_stream::check_write(meta, name, op_of(operation));
+    if checked.is_ok() && meta.stream() == Some(name) {
+        streams.insert(name.clone(), meta.name.clone());
+    }
+    let index = match &checked {
+        Ok(()) => Some(&meta.name),
+        Err(_) => streams.get(name),
+    };
+    if let Some(index) = index.cloned() {
+        operation.index = index;
+    }
+    checked
+}
+
+/// What `operation` is to a data stream.
+fn op_of(operation: &Operation) -> Op {
+    match operation.action {
+        Action::Index => Op::Index {
+            conditional: operation.if_match.is_conditional(),
+        },
+        Action::Create => Op::Create,
+        Action::Update | Action::Delete => Op::Change,
+    }
 }
 
 fn item(

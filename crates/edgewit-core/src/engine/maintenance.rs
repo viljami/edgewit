@@ -34,11 +34,11 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// Those of [`crate::catalog::Catalog::resolve`], or a tantivy, WAL or catalog failure.
+    /// Those of [`crate::catalog::Catalog::resolve_to_close`], or a tantivy, WAL or catalog failure.
     pub fn close(&self, expr: &str) -> Result<Vec<String>, IndexError> {
         let names: Vec<String> = self
             .catalog
-            .resolve(expr)?
+            .resolve_to_close(expr)?
             .into_iter()
             .filter(|name| self.catalog.get(name).is_some_and(|meta| !meta.closed))
             .collect();

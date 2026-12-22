@@ -3,6 +3,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/snapshots/index/>
 
 use std::{
+    collections::BTreeSet,
     sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -303,12 +304,17 @@ pub(crate) fn describe(info: &layout::Info) -> Value {
             i64::try_from(millis).unwrap_or(i64::MAX),
         )
     };
+    let streams: BTreeSet<&str> = info
+        .indices
+        .values()
+        .filter_map(|index| Some(index.data_stream.as_ref()?.stream.as_str()))
+        .collect();
     let mut described = json!({
         "snapshot": info.snapshot,
         "uuid": info.uuid,
         "version": info::OPENSEARCH_VERSION,
         "indices": info.indices.keys().collect::<Vec<_>>(),
-        "data_streams": [],
+        "data_streams": streams,
         "include_global_state": info.include_global_state,
         "state": info.state(),
         "start_time": time(info.start_time_in_millis),

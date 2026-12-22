@@ -5,7 +5,7 @@
 //! the manager, which publishes it.
 //! <https://docs.opensearch.org/3.10/api-reference/snapshots/restore-snapshot/>
 
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 use axum::{
     body::Bytes,
@@ -16,7 +16,9 @@ use axum::{
 use edgewit_core::snapshot::store::Store;
 use edgewit_core::{
     bulk::{Action, Operation, Payload},
+    catalog::glob_matches,
     create_body::raise_limits,
+    data_stream::{self, Backing},
     engine::Engine,
     error::{ErrorKind, IndexError},
     if_match::IfMatch,
@@ -83,7 +85,7 @@ pub async fn post(
             ));
         }
         let plan = plan(&info, &body, rename.as_ref(), &repository)?;
-        for (_, target) in &plan {
+        for Step { target, .. } in &plan {
             if engine.catalog().get(target).is_some() {
                 return Err(IndexError::of(
                     ErrorKind::SnapshotRestoreException,
@@ -110,11 +112,16 @@ pub async fn post(
         }
         let include_aliases = body["include_aliases"].as_bool().unwrap_or(true);
         let mut shards = 0;
-        for (source, target) in &plan {
+        for Step { source, target, .. } in &plan {
             let index_body = index_body(&info.indices[source].body, &body, include_aliases);
             shards += restore_index(&engine, &location, &info, source, target, &index_body)?;
         }
-        Ok((plan.into_iter().map(|(_, target)| target).collect::<Vec<_>>(), shards))
+        let restored = plan
+            .iter()
+            .filter(|step| step.of_stream)
+            .map(|step| (&step.source, step.target.as_str()));
+        adopt_streams(&engine, &info, restored)?;
+        Ok((plan.into_iter().map(|step| step.target).collect::<Vec<_>>(), shards))
     })
     .await?;
     let answer = if wait {
@@ -125,6 +132,40 @@ pub async fn post(
         json!({"accepted": true})
     };
     Ok(render::json(&answer, pretty))
+}
+
+/// Makes data streams again of the restored backing indices of `info`, each given with the name it has now. One whose
+/// new name is no longer a backing index's stays an index.
+///
+/// # Errors
+///
+/// Those of [`crate::data_streams::adopt`].
+pub(crate) fn adopt_streams<'a>(
+    engine: &Engine,
+    info: &Info,
+    restored: impl Iterator<Item = (&'a String, &'a str)>,
+) -> Result<(), IndexError> {
+    let mut streams: BTreeMap<String, (Backing, Vec<String>)> = BTreeMap::new();
+    for (source, target) in restored {
+        let Some(backing) = &info.indices[source].data_stream else {
+            continue;
+        };
+        let Some(stream) = data_stream::stream_of(target) else {
+            continue;
+        };
+        let backing = Backing {
+            stream: stream.to_owned(),
+            ..backing.clone()
+        };
+        let (_, names) = streams
+            .entry(stream.to_owned())
+            .or_insert_with(|| (backing, Vec::new()));
+        names.push(target.to_owned());
+    }
+    for (backing, names) in streams.into_values() {
+        crate::data_streams::adopt(engine, backing, names)?;
+    }
+    Ok(())
 }
 
 /// Restores the snapshot index `source` as `target`: creates it from `body` unless it exists, then writes every
@@ -183,13 +224,21 @@ fn rename(body: &Value) -> Result<Option<(Regex, String)>, OpenSearchError> {
     Ok(Some((regex, replacement.to_owned())))
 }
 
+/// One index of a restore.
+struct Step {
+    source: String,
+    target: String,
+    /// Whether the request selects its data stream, which is then restored with it.
+    of_stream: bool,
+}
+
 /// Each snapshot index to restore and the name it gets.
 fn plan(
     info: &Info,
     body: &Value,
     rename: Option<&(Regex, String)>,
     repository: &str,
-) -> Result<Vec<(String, String)>, IndexError> {
+) -> Result<Vec<Step>, IndexError> {
     let patterns: Vec<String> = match &body["indices"] {
         Value::String(list) if !list.is_empty() => list.split(',').map(str::to_owned).collect(),
         Value::Array(list) if !list.is_empty() => list
@@ -200,17 +249,22 @@ fn plan(
         _ => vec!["*".to_owned()],
     };
     let ignore_unavailable = body["ignore_unavailable"].as_bool().unwrap_or(false);
-    let mut plan: Vec<(String, String)> = Vec::new();
+    let mut plan: Vec<Step> = Vec::new();
     for pattern in &patterns {
         let pattern = if pattern == "_all" {
             "*"
         } else {
             pattern.as_str()
         };
-        let matching: Vec<&String> = info
+        let by_stream = |index: &layout::Index| {
+            let backing = index.data_stream.as_ref();
+            backing.is_some_and(|backing| glob_matches(pattern, &backing.stream))
+        };
+        let matching: Vec<(&String, bool)> = info
             .indices
-            .keys()
-            .filter(|name| edgewit_core::catalog::glob_matches(pattern, name))
+            .iter()
+            .map(|(name, index)| (name, by_stream(index)))
+            .filter(|(name, of_stream)| *of_stream || glob_matches(pattern, name))
             .collect();
         if matching.is_empty() && !pattern.contains('*') && !ignore_unavailable {
             return Err(IndexError::of(
@@ -221,17 +275,31 @@ fn plan(
                 ),
             ));
         }
-        for name in matching {
-            let target = rename.map_or_else(
-                || name.clone(),
-                |(regex, replacement)| regex.replace_all(name, replacement.as_str()).into_owned(),
-            );
-            if !plan.iter().any(|(source, _)| source == name) {
-                plan.push((name.clone(), target));
+        for (name, of_stream) in matching {
+            if plan.iter().any(|step| step.source == *name) {
+                continue;
             }
+            let target =
+                rename.map_or_else(|| name.clone(), |rename| renamed(name, of_stream, rename));
+            plan.push(Step {
+                source: name.clone(),
+                target,
+                of_stream,
+            });
         }
     }
     Ok(plan)
+}
+
+/// The name `name` gets from `rename`. As in OpenSearch, the backing index of a restored stream keeps its `.ds-`, so
+/// the stream is renamed.
+fn renamed(name: &str, of_stream: bool, (regex, replacement): &(Regex, String)) -> String {
+    let (prefix, name) = match name.strip_prefix(data_stream::PREFIX) {
+        Some(rest) if of_stream => (data_stream::PREFIX, rest),
+        _ => ("", name),
+    };
+    let renamed = regex.replace_all(name, replacement.as_str());
+    format!("{prefix}{renamed}")
 }
 
 /// A snapshot index's create body with the request's `index_settings` over it, `ignore_index_settings` removed,

@@ -17,6 +17,8 @@ use edgewit_core::{
 use serde_json::{Value, json};
 
 use crate::{
+    cluster::Cluster,
+    data_streams::check_nodes,
     error::OpenSearchError,
     indices::{blocking, bodiless},
     params, render,
@@ -43,6 +45,7 @@ type Params = Query<Vec<(String, String)>>;
 )]
 pub async fn put(
     State(engine): State<Arc<Engine>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     Path(name): Path<String>,
     uri: Uri,
     Query(query): Params,
@@ -53,6 +56,9 @@ pub async fn put(
     let create = params::boolean(&query, "create")?.unwrap_or(false);
     let parsed = template::parse(&name, &body).map_err(OpenSearchError::from)?;
     blocking(move || {
+        if parsed.data_stream.is_some() {
+            check_nodes(cluster.as_deref())?;
+        }
         let missing = engine.component_templates().missing(&parsed.composed_of)?;
         if !missing.is_empty() {
             return Err(IndexError::of(
@@ -68,7 +74,7 @@ pub async fn put(
         engine
             .component_templates()
             .check_composed(&name, &parsed)?;
-        engine.templates().put(&name, parsed, create)
+        engine.put_template(&name, parsed, create)
     })
     .await?;
     Ok(render::json(&json!({"acknowledged": true}), pretty))
@@ -87,12 +93,13 @@ pub async fn put(
 )]
 pub async fn post(
     state: State<Arc<Engine>>,
+    cluster: State<Option<Arc<Cluster>>>,
     path: Path<String>,
     uri: Uri,
     query: Params,
     body: Bytes,
 ) -> Result<Response, Response> {
-    put(state, path, uri, query, body).await
+    put(state, cluster, path, uri, query, body).await
 }
 
 /// Handles `GET /_index_template/{name}`: `name` is a comma list of names and `*` globs.
@@ -210,6 +217,6 @@ pub async fn delete(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, DELETE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
-    blocking(move || engine.templates().delete(&name)).await?;
+    blocking(move || engine.delete_template(&name)).await?;
     Ok(render::json(&json!({"acknowledged": true}), pretty))
 }

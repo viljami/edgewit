@@ -47,13 +47,7 @@ pub fn prepare(engine: &Engine, data_dir: &Path) -> io::Result<bool> {
         uuid: edgewit_core::id::generate()?,
         indices: indices
             .iter()
-            .map(|meta| {
-                let index = layout::Index {
-                    body: snapshot::create_body(meta),
-                    shards: meta.settings.number_of_shards,
-                };
-                (meta.name.clone(), index)
-            })
+            .map(|meta| (meta.name.clone(), layout::Index::of(meta)))
             .collect(),
         include_global_state: false,
         metadata: None,
@@ -138,6 +132,8 @@ fn restore(engine: &Engine, dir: &Path) -> Result<Vec<String>, IndexError> {
         plan.remove(position);
         write_entries(dir, &plan)?;
     }
+    let restored = info.indices.keys().filter(|name| !kept.contains(name));
+    crate::restore::adopt_streams(engine, &info, restored.map(|name| (name, name.as_str())))?;
     Ok(kept)
 }
 
