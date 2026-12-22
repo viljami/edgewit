@@ -1,0 +1,40 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: recorder.finish().await
+---
+PUT /_index_template/ID-t {"index_patterns":["ID-*"],"data_stream":{},"priority":500,"template":{"settings":{"number_of_replicas":0},"mappings":{"properties":{"n":{"type":"long"}}}}}
+  200 {"acknowledged":true}
+GET /_index_template/ID-t
+  200 {"index_templates":[{"index_template":{"composed_of":[],"data_stream":{"timestamp_field":{"name":"@timestamp"}},"index_patterns":["ID-*"],"priority":500,"template":{"mappings":{"properties":{"n":{"type":"long"}}},"settings":{"index":{"number_of_replicas":"0"}}}},"name":"ID-t"}]}
+GET /_data_stream/$S
+  404 {"error":{"index":"ID-a","index_uuid":"_na_","reason":"no such index [ID-a]","resource.id":"ID-a","resource.type":"index_or_alias","root_cause":[{"index":"ID-a","index_uuid":"_na_","reason":"no such index [ID-a]","resource.id":"ID-a","resource.type":"index_or_alias","type":"index_not_found_exception"}],"type":"index_not_found_exception"},"status":404}
+GET /_data_stream/ID-*
+  200 {"data_streams":[]}
+PUT /$S/_create/1 {"@timestamp":"2026-01-01T00:00:00Z","n":1}
+  201 {"_id":"1","_index":".ds-ID-a-000001","_primary_term":1,"_seq_no":0,"_shards":{"failed":0,"successful":1,"total":1},"_version":1,"result":"created"}
+GET /_data_stream/$S
+  200 {"data_streams":[{"generation":1,"indices":[{"index_name":".ds-ID-a-000001","index_uuid":"[uuid]"}],"name":"ID-a","status":"GREEN","template":"ID-t","timestamp_field":{"name":"@timestamp"}}]}
+GET /$S
+  200 {".ds-ID-a-000001":{"aliases":{},"data_stream":"ID-a","mappings":{"_data_stream_timestamp":{"enabled":true},"properties":{"@timestamp":{"type":"date"},"n":{"type":"long"}}},"settings":{"index":{"creation_date":"[creation_date]","hidden":"true","number_of_replicas":"0","number_of_shards":"1","provided_name":".ds-ID-a-000001","replication":{"type":"DOCUMENT"},"uuid":"[uuid]","version":{"created":"[created]"}}}}}
+GET /$S/_mapping
+  200 {".ds-ID-a-000001":{"mappings":{"_data_stream_timestamp":{"enabled":true},"properties":{"@timestamp":{"type":"date"},"n":{"type":"long"}}}}}
+GET /$S/_settings
+  200 {".ds-ID-a-000001":{"settings":{"index":{"creation_date":"[creation_date]","hidden":"true","number_of_replicas":"0","number_of_shards":"1","provided_name":".ds-ID-a-000001","replication":{"type":"DOCUMENT"},"uuid":"[uuid]","version":{"created":"[created]"}}}}}
+PUT /_data_stream/$S
+  400 {"error":{"reason":"data_stream [ID-a] already exists","root_cause":[{"reason":"data_stream [ID-a] already exists","type":"resource_already_exists_exception"}],"type":"resource_already_exists_exception"},"status":400}
+PUT /_data_stream/ID-b
+  200 {"acknowledged":true}
+GET /_data_stream/ID-*
+  200 {"data_streams":[{"generation":1,"indices":[{"index_name":".ds-ID-a-000001","index_uuid":"[uuid]"}],"name":"ID-a","status":"GREEN","template":"ID-t","timestamp_field":{"name":"@timestamp"}},{"generation":1,"indices":[{"index_name":".ds-ID-b-000001","index_uuid":"[uuid]"}],"name":"ID-b","status":"GREEN","template":"ID-t","timestamp_field":{"name":"@timestamp"}}]}
+GET /_data_stream/$S,ID-b
+  200 {"data_streams":[{"generation":1,"indices":[{"index_name":".ds-ID-a-000001","index_uuid":"[uuid]"}],"name":"ID-a","status":"GREEN","template":"ID-t","timestamp_field":{"name":"@timestamp"}},{"generation":1,"indices":[{"index_name":".ds-ID-b-000001","index_uuid":"[uuid]"}],"name":"ID-b","status":"GREEN","template":"ID-t","timestamp_field":{"name":"@timestamp"}}]}
+GET /_data_stream/$S,ID-none
+  404 {"error":{"index":"ID-none","index_uuid":"_na_","reason":"no such index [ID-none]","resource.id":"ID-none","resource.type":"index_or_alias","root_cause":[{"index":"ID-none","index_uuid":"_na_","reason":"no such index [ID-none]","resource.id":"ID-none","resource.type":"index_or_alias","type":"index_not_found_exception"}],"type":"index_not_found_exception"},"status":404}
+GET /_data_stream/$B
+  200 {"data_streams":[]}
+POST /_bulk?refresh=true {"create":{"_index":"ID-c","_id":"1"}}\n{"@timestamp":1}\n{"index":{"_index":"ID-d","_id":"1"}}\n{"@timestamp":1}\n
+  200 {"errors":true,"items":[{"create":{"_id":"1","_index":".ds-ID-c-000001","_primary_term":1,"_seq_no":0,"_shards":{"failed":0,"successful":1,"total":1},"_version":1,"forced_refresh":true,"result":"created","status":201}},{"index":{"_id":"1","_index":"ID-d","error":{"reason":"only write ops with an op_type of create are allowed in data streams","type":"illegal_argument_exception"},"status":400}}],"took":"[took]"}
+GET /_data_stream/ID-c
+  200 {"data_streams":[{"generation":1,"indices":[{"index_name":".ds-ID-c-000001","index_uuid":"[uuid]"}],"name":"ID-c","status":"GREEN","template":"ID-t","timestamp_field":{"name":"@timestamp"}}]}
+GET /_data_stream/ID-d
+  200 {"data_streams":[{"generation":1,"indices":[{"index_name":".ds-ID-d-000001","index_uuid":"[uuid]"}],"name":"ID-d","status":"GREEN","template":"ID-t","timestamp_field":{"name":"@timestamp"}}]}

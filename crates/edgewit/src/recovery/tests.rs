@@ -20,6 +20,7 @@ fn member(id: &str) -> Member {
 
 fn index(created: u64, shards: u32) -> IndexMeta {
     IndexMeta {
+        data_stream: None,
         name: "logs".to_owned(),
         uuid: "uuid-logs".to_owned(),
         creation_date: created,

@@ -1,0 +1,12 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+PUT /_index_template/ID-u {"index_patterns":["ID-u*"],"data_stream":{},"priority":600,"template":{"settings":{"number_of_replicas":0,"index.hidden":false},"mappings":{"properties":{"@timestamp":{"type":"date","format":"epoch_second"}}}}}
+  200 {"acknowledged":true}
+PUT /ID-u/_create/1 {"@timestamp":100}
+  201 {"_id":"1","_index":".ds-ID-u-000001","_primary_term":1,"_seq_no":0,"_shards":{"failed":0,"successful":1,"total":1},"_version":1,"result":"created"}
+PUT /ID-u/_create/2 {"@timestamp":"2026-01-01"}
+  400 {"error":{"reason":"failed to parse field [@timestamp] of type [date] in document with id '2'. Preview of field's value: '2026-01-01'","root_cause":[{"reason":"failed to parse field [@timestamp] of type [date] in document with id '2'. Preview of field's value: '2026-01-01'","type":"mapper_parsing_exception"}],"type":"mapper_parsing_exception"},"status":400}
+GET /ID-u
+  200 {".ds-ID-u-000001":{"aliases":{},"data_stream":"ID-u","mappings":{"_data_stream_timestamp":{"enabled":true},"properties":{"@timestamp":{"format":"epoch_second","type":"date"}}},"settings":{"index":{"creation_date":"[creation_date]","hidden":"true","number_of_replicas":"0","number_of_shards":"1","provided_name":".ds-ID-u-000001","replication":{"type":"DOCUMENT"},"uuid":"[uuid]","version":{"created":"[created]"}}}}}

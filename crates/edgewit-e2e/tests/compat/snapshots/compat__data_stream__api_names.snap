@@ -1,0 +1,20 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+PUT /_data_stream/other-ID
+  400 {"error":{"reason":"no matching index template found for data stream [other-ID]","root_cause":[{"reason":"no matching index template found for data stream [other-ID]","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+PUT /_data_stream/ID-B
+  400 {"error":{"reason":"data_stream [ID-B] must be lowercase","root_cause":[{"reason":"data_stream [ID-B] must be lowercase","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+PUT /_data_stream/.ID-b
+  400 {"error":{"reason":"data_stream [.ID-b] must not start with '.'","root_cause":[{"reason":"data_stream [.ID-b] must not start with '.'","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+PUT /_data_stream/_ID-b
+  400 {"error":{"reason":"data_stream [_ID-b] must not start with '_', '-', or '+'","root_cause":[{"reason":"data_stream [_ID-b] must not start with '_', '-', or '+'","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+PUT /_data_stream/ID-%23
+  400 {"error":{"reason":"data_stream [ID-#] must not contain '#'","root_cause":[{"reason":"data_stream [ID-#] must not contain '#'","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+PUT /_data_stream/ID-b%2Cc
+  400 {"error":{"reason":"data_stream [ID-b,c] must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?]","root_cause":[{"reason":"data_stream [ID-b,c] must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?]","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+PUT /ID-b {}
+  400 {"error":{"reason":"cannot create index with name [ID-b], because it matches with template [ID-t] that creates data streams only, use create data stream api instead","root_cause":[{"reason":"cannot create index with name [ID-b], because it matches with template [ID-t] that creates data streams only, use create data stream api instead","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+PUT /$S {}
+  400 {"error":{"reason":"cannot create index with name [ID-a], because it matches with template [ID-t] that creates data streams only, use create data stream api instead","root_cause":[{"reason":"cannot create index with name [ID-a], because it matches with template [ID-t] that creates data streams only, use create data stream api instead","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}

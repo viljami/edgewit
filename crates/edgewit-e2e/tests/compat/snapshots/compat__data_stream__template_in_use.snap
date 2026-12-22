@@ -1,0 +1,22 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+DELETE /_index_template/ID-t
+  400 {"error":{"reason":"unable to remove composable templates [ID-t] as they are in use by a data streams [ID-a]","root_cause":[{"reason":"unable to remove composable templates [ID-t] as they are in use by a data streams [ID-a]","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+PUT /_index_template/ID-t {"index_patterns":["ID-*"],"priority":500}
+  400 {"error":{"reason":"composable template [ID-t] with index patterns [ID-*], priority [500] and no data stream configuration would cause data streams [ID-a] to no longer match a data stream template","root_cause":[{"reason":"composable template [ID-t] with index patterns [ID-*], priority [500] and no data stream configuration would cause data streams [ID-a] to no longer match a data stream template","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+PUT /_index_template/ID-t {"index_patterns":["zz-ID-*"],"data_stream":{},"priority":500}
+  400 {"error":{"reason":"composable template [ID-t] with index patterns [zz-ID-*], priority [500] would cause data streams [ID-a] to no longer match a data stream template","root_cause":[{"reason":"composable template [ID-t] with index patterns [zz-ID-*], priority [500] would cause data streams [ID-a] to no longer match a data stream template","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+PUT /_index_template/ID-t2 {"index_patterns":["ID-a*"],"priority":600}
+  400 {"error":{"reason":"composable template [ID-t2] with index patterns [ID-a*], priority [600] and no data stream configuration would cause data streams [ID-a] to no longer match a data stream template","root_cause":[{"reason":"composable template [ID-t2] with index patterns [ID-a*], priority [600] and no data stream configuration would cause data streams [ID-a] to no longer match a data stream template","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+PUT /_index_template/ID-t2 {"index_patterns":["ID-a*"]}
+  200 {"acknowledged":true}
+PUT /_index_template/ID-t3 {"index_patterns":["ID-a*"],"priority":601,"data_stream":{}}
+  200 {"acknowledged":true}
+GET /_data_stream/$S
+  200 {"data_streams":[{"generation":1,"indices":[{"index_name":".ds-ID-a-000001","index_uuid":"[uuid]"}],"name":"ID-a","status":"GREEN","template":"ID-t3","timestamp_field":{"name":"@timestamp"}}]}
+DELETE /_index_template/ID-t
+  200 {"acknowledged":true}
+GET /_index_template/ID-t
+  404 {"error":{"reason":"index template matching [ID-t] not found","root_cause":[{"reason":"index template matching [ID-t] not found","type":"resource_not_found_exception"}],"type":"resource_not_found_exception"},"status":404}

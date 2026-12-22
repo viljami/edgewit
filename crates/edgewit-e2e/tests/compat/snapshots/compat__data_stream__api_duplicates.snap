@@ -1,0 +1,18 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+PUT /other-ID {}
+  200 {"acknowledged":true,"index":"other-ID","shards_acknowledged":true}
+PUT /other-ID/_alias/$S
+  500 {"error":{"reason":"index, alias, and data stream names need to be unique, but the following duplicates were found [ID-a (alias of [other-ID/uuid]) conflicts with data stream]","root_cause":[{"reason":"index, alias, and data stream names need to be unique, but the following duplicates were found [ID-a (alias of [other-ID/uuid]) conflicts with data stream]","type":"illegal_state_exception"}],"type":"illegal_state_exception"},"status":500}
+PUT /other-ID/_alias/ID-w
+  200 {"acknowledged":true}
+PUT /_data_stream/ID-w
+  500 {"error":{"reason":"index, alias, and data stream names need to be unique, but the following duplicates were found [ID-w (alias of [other-ID/uuid]) conflicts with data stream]","root_cause":[{"reason":"index, alias, and data stream names need to be unique, but the following duplicates were found [ID-w (alias of [other-ID/uuid]) conflicts with data stream]","type":"illegal_state_exception"}],"type":"illegal_state_exception"},"status":500}
+PUT /.ds-ID-q-000001 {}
+  200 {"acknowledged":true,"index":".ds-ID-q-000001","shards_acknowledged":true}
+PUT /_data_stream/ID-q
+  400 {"error":{"caused_by":{"index":".ds-ID-q-000001","index_uuid":"[uuid]","reason":"index [.ds-ID-q-000001/uuid] already exists","type":"resource_already_exists_exception"},"reason":"data stream could not be created because backing index [.ds-ID-q-000001] already exists","root_cause":[{"index":".ds-ID-q-000001","index_uuid":"[uuid]","reason":"index [.ds-ID-q-000001/uuid] already exists","type":"resource_already_exists_exception"}],"type":"status_exception"},"status":400}
+DELETE /other-ID
+  200 {"acknowledged":true}

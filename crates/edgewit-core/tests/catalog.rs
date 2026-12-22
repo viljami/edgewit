@@ -20,6 +20,7 @@ fn data_dir() -> TempDir {
 /// compare what it stored with what a reopened catalog returns.
 fn meta(name: &str, uuid: &str, creation_date: u32) -> IndexMeta {
     IndexMeta {
+        data_stream: None,
         name: name.into(),
         uuid: uuid.into(),
         creation_date: creation_date.into(),

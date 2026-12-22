@@ -22,6 +22,9 @@ const ROLES: &str = r#"own_documents:
       fls: ['~ssn']
       masked_fields: [note]
       allowed_actions: [read]
+    - index_patterns: ["notes-*"]
+      dls: '{"term": {"owner": "${user.name}"}}'
+      allowed_actions: [read, "indices:admin/data_stream/get"]
 forwards:
   cluster_permissions: ["cluster:admin/edgewit/forward/*"]
   index_permissions:
@@ -218,4 +221,43 @@ async fn a_forwarding_rule_sends_only_what_its_user_may_read() {
         .call(at, Method::PUT, path, Some(&rule("logs-*")))
         .await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{refused}");
+}
+
+/// A role that names a data stream covers its backing indices, restrictions included, by either name.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_role_on_a_data_stream_covers_its_backing_indices() {
+    let mut cluster = Cluster::start_as(secured, Some(login("admin"))).await;
+    let coordinator = cluster.node("c1");
+    let template = r#"{"index_patterns":["notes-*","other-*"],"data_stream":{},"template":{
+        "mappings":{"properties":{"owner":{"type":"keyword"}}}}}"#;
+    cluster
+        .call(0, Method::PUT, "/_index_template/notes", Some(template))
+        .await;
+    for (stream, id, owner) in [
+        ("notes-a", 1, "kirk"),
+        ("notes-a", 2, "spock"),
+        ("other-a", 1, "kirk"),
+    ] {
+        let path = format!("/{stream}/_create/{id}?refresh=true");
+        let document = json!({"@timestamp": 1, "owner": owner}).to_string();
+        let (status, answer) = cluster.call(0, Method::PUT, &path, Some(&document)).await;
+        assert_eq!(status, StatusCode::CREATED, "{answer}");
+    }
+
+    cluster.auth = Some(login("kirk"));
+    for name in ["notes-a", "notes-*", ".ds-notes-a-000001"] {
+        let found = cluster.get(coordinator, &format!("/{name}/_search")).await;
+        assert_eq!(ids(&found["hits"]["hits"]), ["1"], "{name}: {found}");
+    }
+    let shown = cluster.get(coordinator, "/_data_stream/notes-a").await;
+    assert_eq!(shown["data_streams"][0]["name"], "notes-a");
+    for (method, path) in [
+        (Method::GET, "/other-a/_search"),
+        (Method::GET, "/.ds-other-a-000001/_search"),
+        (Method::GET, "/_data_stream/other-a"),
+        (Method::DELETE, "/_data_stream/notes-a"),
+    ] {
+        let (status, answer) = cluster.call(coordinator, method, path, None).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{path}: {answer}");
+    }
 }

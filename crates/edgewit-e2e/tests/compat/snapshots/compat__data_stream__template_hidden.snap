@@ -1,0 +1,12 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+PUT /_index_template/ID-u {"index_patterns":["ID-u*"],"data_stream":{"hidden":true},"priority":600,"template":{"settings":{"number_of_replicas":0}}}
+  200 {"acknowledged":true}
+GET /_index_template/ID-u
+  200 {"index_templates":[{"index_template":{"composed_of":[],"data_stream":{"timestamp_field":{"name":"@timestamp"}},"index_patterns":["ID-u*"],"priority":600,"template":{"settings":{"index":{"number_of_replicas":"0"}}}},"name":"ID-u"}]}
+PUT /ID-u/_create/1 {"@timestamp":1}
+  201 {"_id":"1","_index":".ds-ID-u-000001","_primary_term":1,"_seq_no":0,"_shards":{"failed":0,"successful":1,"total":1},"_version":1,"result":"created"}
+GET /_data_stream/ID-u
+  200 {"data_streams":[{"generation":1,"indices":[{"index_name":".ds-ID-u-000001","index_uuid":"[uuid]"}],"name":"ID-u","status":"GREEN","template":"ID-u","timestamp_field":{"name":"@timestamp"}}]}

@@ -392,6 +392,7 @@ async fn a_running_snapshot_is_listed_and_cannot_be_restored_or_cloned() {
         indices: [(
             "logs".to_owned(),
             layout::Index {
+                data_stream: None,
                 body: json!({}),
                 shards: 2,
             },

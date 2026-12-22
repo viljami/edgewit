@@ -1,0 +1,14 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+POST /$S/_update_by_query?refresh=true {"query":{"term":{"n":1}}}
+  200 {"batches":1,"deleted":0,"failures":[],"noops":0,"requests_per_second":-1.0,"retries":{"bulk":0,"search":0},"throttled_millis":0,"throttled_until_millis":0,"timed_out":false,"took":"[took]","total":1,"updated":1,"version_conflicts":0}
+POST /$S/_delete_by_query?refresh=true {"query":{"term":{"n":2}}}
+  200 {"batches":1,"deleted":1,"failures":[],"noops":0,"requests_per_second":-1.0,"retries":{"bulk":0,"search":0},"throttled_millis":0,"throttled_until_millis":0,"timed_out":false,"took":"[took]","total":1,"version_conflicts":0}
+POST /_reindex?refresh=true {"source":{"index":"$S"},"dest":{"index":"ID-b"}}
+  400 {"batches":1,"created":0,"deleted":0,"failures":[{"cause":{"reason":"only write ops with an op_type of create are allowed in data streams","type":"illegal_argument_exception"},"id":"1","index":"ID-b","status":400}],"noops":0,"requests_per_second":-1.0,"retries":{"bulk":0,"search":0},"throttled_millis":0,"throttled_until_millis":0,"timed_out":false,"took":"[took]","total":1,"updated":0,"version_conflicts":0}
+POST /_reindex?refresh=true {"source":{"index":"$S"},"dest":{"index":"ID-b","op_type":"create"}}
+  200 {"batches":1,"created":1,"deleted":0,"failures":[],"noops":0,"requests_per_second":-1.0,"retries":{"bulk":0,"search":0},"throttled_millis":0,"throttled_until_millis":0,"timed_out":false,"took":"[took]","total":1,"updated":0,"version_conflicts":0}
+GET /ID-b/_search
+  200 {"_shards":{"failed":0,"skipped":0,"successful":1,"total":1},"hits":{"hits":[{"_id":"1","_index":".ds-ID-b-000001","_score":1.0,"_source":{"@timestamp":"2026-01-01T00:00:00Z","n":1}}],"max_score":1.0,"total":{"relation":"eq","value":1}},"timed_out":false,"took":"[took]"}

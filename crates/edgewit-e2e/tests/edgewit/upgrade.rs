@@ -3,6 +3,7 @@
 //! the previous release stored is read by both releases while they run side by side.
 
 mod stored;
+mod streams;
 
 use std::time::Duration;
 
@@ -39,4 +40,8 @@ async fn a_loaded_cluster_is_upgraded_node_by_node() {
         written::check(&api, &record).await;
         stored.check(&api, at).await;
     }
+    streams::create(&api).await;
+    cluster.crash(1).await;
+    cluster.wait_until_green().await;
+    streams::check(&api).await;
 }

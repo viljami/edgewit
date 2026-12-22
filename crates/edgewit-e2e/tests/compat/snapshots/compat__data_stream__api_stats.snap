@@ -1,0 +1,12 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+GET /_data_stream/$S/_stats
+  200 {"_shards":{"failed":0,"successful":1,"total":1},"backing_indices":1,"data_stream_count":1,"data_streams":[{"backing_indices":1,"data_stream":"ID-a","maximum_timestamp":1767312000000,"store_size_bytes":"[store_size_bytes]"}],"total_store_size_bytes":"[total_store_size_bytes]"}
+GET /_data_stream/ID-*/_stats?human=true
+  200 {"_shards":{"failed":0,"successful":1,"total":1},"backing_indices":1,"data_stream_count":1,"data_streams":[{"backing_indices":1,"data_stream":"ID-a","maximum_timestamp":1767312000000,"store_size":"[store_size]","store_size_bytes":"[store_size_bytes]"}],"total_store_size":"[total_store_size]","total_store_size_bytes":"[total_store_size_bytes]"}
+GET /_data_stream/ID-none/_stats
+  404 {"error":{"index":"ID-none","index_uuid":"_na_","reason":"no such index [ID-none]","resource.id":"ID-none","resource.type":"index_or_alias","root_cause":[{"index":"ID-none","index_uuid":"_na_","reason":"no such index [ID-none]","resource.id":"ID-none","resource.type":"index_or_alias","type":"index_not_found_exception"}],"type":"index_not_found_exception"},"status":404}
+GET /_data_stream/ID-none*/_stats
+  200 {"_shards":{"failed":0,"successful":0,"total":0},"backing_indices":0,"data_stream_count":0,"data_streams":[],"total_store_size_bytes":"[total_store_size_bytes]"}

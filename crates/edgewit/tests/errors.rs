@@ -54,7 +54,9 @@ fn index_error(kind: ErrorKind) -> IndexError {
         }
         ErrorKind::ClusterBlockException => IndexError::recovering(),
         ErrorKind::UnavailableShardsException => IndexError::shard_unavailable("logs", 1),
-        ErrorKind::StatusException => IndexError::of(kind, "Rollup not found"),
+        ErrorKind::StatusException | ErrorKind::RefusedStatusException => {
+            IndexError::of(kind, "Rollup not found")
+        }
         ErrorKind::ParsingException => IndexError::parsing("unknown query [nope]", AT),
         ErrorKind::NumberFormatException => IndexError::number_format("abc"),
         ErrorKind::AggregationExecutionException
@@ -132,6 +134,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::missing_doc(ErrorKind::DocumentMissingException, StatusCode::NOT_FOUND)]
 #[case::missing_routing(ErrorKind::RoutingMissingException, StatusCode::BAD_REQUEST)]
 #[case::missing_rollup(ErrorKind::StatusException, StatusCode::NOT_FOUND)]
+#[case::refused_status(ErrorKind::RefusedStatusException, StatusCode::BAD_REQUEST)]
 #[case::validation(ErrorKind::ActionRequestValidationException, StatusCode::BAD_REQUEST)]
 #[case::shard_limit(ErrorKind::ValidationException, StatusCode::BAD_REQUEST)]
 #[case::x_content(ErrorKind::XContentParseException, StatusCode::BAD_REQUEST)]

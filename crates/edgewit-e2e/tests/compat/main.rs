@@ -33,6 +33,7 @@ mod composite;
 mod create_body;
 mod dashboards;
 mod dashboards_objects;
+mod data_stream;
 mod date_formats;
 mod debugging;
 mod delete;

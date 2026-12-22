@@ -91,6 +91,7 @@ fn a_snapshot_keeps_its_shards_and_description() {
             layout::Index {
                 body: json!({}),
                 shards: 1,
+                data_stream: None,
             },
         )]
         .into(),

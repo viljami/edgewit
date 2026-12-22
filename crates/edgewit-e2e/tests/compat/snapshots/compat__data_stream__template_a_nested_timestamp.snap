@@ -1,0 +1,14 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+PUT /_index_template/ID-u {"index_patterns":["ID-u*"],"data_stream":{"timestamp_field":{"name":"event.at"}},"priority":600,"template":{"settings":{"number_of_replicas":0}}}
+  200 {"acknowledged":true}
+PUT /ID-u/_create/1 {"event":{"at":1}}
+  201 {"_id":"1","_index":".ds-ID-u-000001","_primary_term":1,"_seq_no":0,"_shards":{"failed":0,"successful":1,"total":1},"_version":1,"result":"created"}
+PUT /ID-u/_create/2 {"event.at":1}
+  201 {"_id":"2","_index":".ds-ID-u-000001","_primary_term":1,"_seq_no":1,"_shards":{"failed":0,"successful":1,"total":1},"_version":1,"result":"created"}
+PUT /ID-u/_create/3 {"event":{}}
+  400 {"error":{"caused_by":{"reason":"documents must contain a single-valued timestamp field 'event.at' of date type","type":"illegal_argument_exception"},"reason":"failed to parse","root_cause":[{"reason":"failed to parse","type":"mapper_parsing_exception"}],"type":"mapper_parsing_exception"},"status":400}
+GET /ID-u/_mapping
+  200 {".ds-ID-u-000001":{"mappings":{"_data_stream_timestamp":{"enabled":true,"timestamp_field":{"name":"event.at"}},"properties":{"event":{"properties":{"at":{"type":"date"}}}}}}}
