@@ -30,6 +30,11 @@ Storage stays as it is, and a `nested` query is answered in two steps (`search::
   statistics, in which a document counts once.
 - **`inner_hits`** are found again for the documents a response shows, by the same verification, so a search without them
   pays nothing.
+- **Aggregations.** `nested` and `reverse_nested` run as the documents are collected, a block of 1,024 at a time: the
+  block's objects are read into an index in memory, with only the fields the aggregations inside read, and those collect
+  the objects as they collect documents. `reverse_nested` collects each bucket's objects of a block at once, so that it
+  counts a document once however many of its objects are there. A shard's state of either is that of a `range` with one
+  bucket, so what nodes send each other does not change.
 
 ## Consequences
 
