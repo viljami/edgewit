@@ -1,5 +1,5 @@
-//! Scroll over the nodes of a cluster (ADR 0094): each node holds a context over its own shards, and any node can
-//! continue or free a scroll. The coordinating node `c1` holds no shards of `logs`.
+//! Scroll and point in time over the nodes of a cluster (ADR 0094, ADR 0095): each node holds a context over its own
+//! shards, and any node can use or free one. The coordinating node `c1` holds no shards of `logs`.
 
 use http::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -105,4 +105,89 @@ async fn a_scroll_pages_every_node_through_any_node() {
         .await;
     assert_eq!(status, StatusCode::OK, "{freed}");
     assert_eq!(freed["num_freed"], 3, "{freed}");
+}
+
+/// A search of `pit` through `node`, with `more` in the body.
+async fn in_pit(cluster: &Cluster, node: usize, pit: &str, more: &Value) -> Value {
+    let mut body = json!({"size": 4, "pit": {"id": pit, "keep_alive": "1m"},
+        "sort": [{"n": "desc"}, {"_shard_doc": "asc"}]});
+    if let (Value::Object(body), Value::Object(more)) = (&mut body, more) {
+        body.extend(more.clone());
+    }
+    let (status, found) = cluster
+        .call(node, Method::POST, "/_search", Some(&body.to_string()))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{found}");
+    found
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_point_in_time_searches_every_node_as_it_was() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(LOGS).await;
+    let (status, opened) = cluster
+        .call(
+            at,
+            Method::POST,
+            "/logs/_search/point_in_time?keep_alive=1m",
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{opened}");
+    assert_eq!(opened["_shards"]["total"], 3, "{opened}");
+    let pit = opened["pit_id"].as_str().expect("a pit id").to_owned();
+    let (status, written) = cluster
+        .call(
+            at,
+            Method::PUT,
+            "/logs/_doc/10?refresh=true",
+            Some(r#"{"n":10,"tag":"t1"}"#),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{written}");
+
+    let first = in_pit(&cluster, cluster.node("n1"), &pit, &json!({})).await;
+    assert_eq!(ids(&first), ["9", "8", "7", "6"]);
+    assert_eq!(first["hits"]["total"]["value"], 10, "{first}");
+    assert_eq!(first["pit_id"], json!(pit));
+    let after = json!({"search_after": first["hits"]["hits"][3]["sort"]});
+    let second = in_pit(&cluster, cluster.node("n2"), &pit, &after).await;
+    assert_eq!(ids(&second), ["5", "4", "3", "2"]);
+
+    let (status, listed) = cluster
+        .call(
+            cluster.node("n3"),
+            Method::GET,
+            "/_search/point_in_time/_all",
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{listed}");
+    let pits: Vec<&Value> = listed["pits"]
+        .as_array()
+        .expect("pits")
+        .iter()
+        .map(|pit| &pit["pit_id"])
+        .collect();
+    assert_eq!(pits, [&json!(pit)]);
+
+    let body = json!({"pit_id": [pit]}).to_string();
+    let (status, freed) = cluster
+        .call(
+            cluster.node("n2"),
+            Method::DELETE,
+            "/_search/point_in_time",
+            Some(&body),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{freed}");
+    assert_eq!(
+        freed,
+        json!({"pits": [{"successful": true, "pit_id": pit}]})
+    );
+    let body = json!({"pit": {"id": pit}}).to_string();
+    let (status, gone) = cluster
+        .call(cluster.node("n1"), Method::POST, "/_search", Some(&body))
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{gone}");
 }
