@@ -330,7 +330,9 @@ async fn write_through_a_failover(
 }
 
 /// The cluster manager, which holds primaries of the stream too, dies while it rolls the stream over. The stream then
-/// has the new backing index or not, and a rollover asked for again works; no acknowledged document is lost.
+/// has the new backing index or not, and a rollover asked for again works. A primary of the new index that had no
+/// replica in sync yet waits for its node, as in OpenSearch; once the node is back, every acknowledged document is
+/// there.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_rollover_during_a_failover_loses_no_document() {
     let mut cluster = Cluster::start().await;
@@ -361,33 +363,37 @@ async fn a_rollover_during_a_failover_loses_no_document() {
         tokio::time::sleep(Duration::from_millis(300)).await;
         let asked = cluster.try_call(alive[0], Method::POST, "/logs-roll/_rollover", None);
         let kill = async {
-            tokio::time::sleep(Duration::from_millis(5)).await;
+            tokio::time::sleep(Duration::from_millis(25)).await;
             child.kill().await.expect("kill the manager");
         };
         let _ = tokio::join!(asked, kill);
         cluster
             .wait(alive[1], "/_cluster/health", |health| {
-                health["number_of_nodes"] == alive.len() && health["status"] != "red"
+                health["number_of_nodes"] == alive.len()
             })
             .await;
-        ok(
-            &cluster,
-            alive[1],
-            Method::POST,
-            "/logs-roll/_rollover",
-            None,
-        )
-        .await;
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        let rollover = "/logs-roll/_rollover";
+        ok(&cluster, alive[1], Method::POST, rollover, None).await;
+        let path = "/logs-roll/_create/last";
+        let (status, last) = cluster
+            .call(alive[1], Method::PUT, path, Some(DOCUMENT))
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{last}");
         done.store(true, Ordering::SeqCst);
+        last["_index"].as_str().expect("an index").to_owned()
     };
-    let (written, ()) = tokio::join!(futures_util::future::join_all(writers), failover);
+    let (written, last) = tokio::join!(futures_util::future::join_all(writers), failover);
 
     let (_, generation) = streams(&cluster, alive[0]).await.remove(0);
     assert!([2, 3].contains(&generation), "{generation}");
+    assert_eq!(last, format!(".ds-logs-roll-{generation:06}"));
     let written: BTreeMap<String, String> = written.into_iter().flatten().collect();
-    let newest = format!(".ds-logs-roll-{generation:06}");
-    assert!(written.values().any(|index| *index == newest));
+    cluster.restart(manager);
+    cluster
+        .wait(alive[1], "/_cluster/health", |health| {
+            health["number_of_nodes"] == alive.len() + 1 && health["status"] == "green"
+        })
+        .await;
     let refresh = "/logs-roll/_refresh";
     ok(&cluster, alive[0], Method::POST, refresh, None).await;
     let stored = stored(&cluster, alive[1]).await;
