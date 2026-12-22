@@ -44,6 +44,10 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
             super::recovery::catch_up::CHECKPOINT,
             post(super::recovery::catch_up::checkpoint),
         )
+        .route(
+            super::recovery::catch_up::WRITTEN,
+            post(super::recovery::catch_up::written),
+        )
         .route(super::disk::PATH, post(super::disk::endpoint))
         .route(super::ccs::PATH, post(super::ccs::endpoint))
         .route(super::feed::PATH, post(super::feed::endpoint))

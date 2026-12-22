@@ -139,6 +139,7 @@ impl Replica<'_> {
                 } else {
                     Vec::new()
                 },
+                back: source.back.filter(|_| number == 0),
             };
             message.records = records.to_vec();
             let path = part(&mut message, &mut repair, number == 0);
@@ -220,8 +221,8 @@ pub async fn recover_more(
     take_part(&context, message, false).await
 }
 
-/// Refuses the first part of a repair of a copy that counts as in sync here: it was sent for an earlier repair and
-/// arrived late, and would replace the copy, or have it take no writes.
+/// Refuses a primary's message that only a copy under repair may take, when the copy here counts as in sync: it was
+/// sent for an earlier repair and arrived late, and would replace the copy, or have it take no writes.
 fn refuse_in_sync(cluster: &Cluster, message: &Records) -> Result<(), IndexError> {
     let state = cluster.state();
     let in_sync = state
