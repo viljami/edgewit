@@ -77,6 +77,14 @@ edgewit-3 dimr      -
 The `*` marks the elected cluster manager. A majority of the cluster-manager-eligible nodes must be up for the
 cluster to have one, so run three of them (or five) to survive the loss of one (or two).
 
+A change such as `PUT /logs` that arrives before a manager is elected waits for one (vNEXT), so a script can start the
+nodes and create its indices right away. It waits up to 30 seconds, or as long as `cluster_manager_timeout` says, and
+then answers `503 cluster_manager_not_discovered_exception`, as OpenSearch does:
+
+```sh
+curl -s -XPUT 'localhost:9200/logs?cluster_manager_timeout=2m'
+```
+
 ### Roles
 
 `node.roles` works as in OpenSearch. A node with `data` holds shards, a node with `cluster_manager` can be elected,
