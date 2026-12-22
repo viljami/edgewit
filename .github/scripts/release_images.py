@@ -14,6 +14,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from datetime import datetime, timedelta, timezone
 
 # Releases before this one carry a ci.yml that would move `latest` back to them.
@@ -21,6 +22,10 @@ FIRST = (4, 0, 0)
 # Older releases are left alone: GitHub deletes old runs, so a missing run says nothing about them.
 MAX_AGE = timedelta(days=7)
 MAX_ATTEMPTS = 4
+# GitHub lists a started run up to about a minute late. Ending before that let the next run of this script start a second
+# one, so this waits for it: at most CHECKS times PAUSE seconds.
+CHECKS = 30
+PAUSE = 10
 
 
 def action(run: dict | None) -> str:
@@ -58,9 +63,24 @@ def report(tag: str, run: dict) -> None:
     api("issues", "-f", f"title={title}", "-f", f"body={body}")
 
 
-def ensure(tag: str) -> str:
+def newest_run(tag: str) -> dict | None:
     runs = api(f"actions/workflows/ci.yml/runs?branch={tag}&per_page=1")["workflow_runs"]
-    run = runs[0] if runs else None
+    return runs[0] if runs else None
+
+
+def wait_until_listed(tag: str, before: dict | None) -> None:
+    def seen(run: dict | None):
+        return run and (run["id"], run["run_attempt"])
+
+    for _ in range(CHECKS):
+        if seen(newest_run(tag)) != seen(before):
+            return
+        time.sleep(PAUSE)
+    raise RuntimeError("the CI run just started is not listed yet")
+
+
+def ensure(tag: str) -> str:
+    run = newest_run(tag)
     todo = action(run)
     if todo == "start":
         api("actions/workflows/ci.yml/dispatches", "-f", f"ref={tag}")
@@ -68,6 +88,8 @@ def ensure(tag: str) -> str:
         api(f"actions/runs/{run['id']}/rerun-failed-jobs", "-X", "POST")
     elif todo == "give-up":
         report(tag, run)
+    if todo in ("start", "retry"):
+        wait_until_listed(tag, run)
     return todo
 
 
