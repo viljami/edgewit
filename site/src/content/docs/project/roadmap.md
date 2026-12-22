@@ -145,6 +145,8 @@ order of the later items.
 - **Document- and field-level security in a cluster (3.45.0):** a restricted user's searches, counts, gets and `_mget`
   work on any node of a cluster; each node applies the user's `dls`, `fls` and `masked_fields` to its own shards, as
   OpenSearch does. See [Document- and field-level security](../../guides/users-and-roles/#document--and-field-level-security).
+- **Edgewit 4.0: OpenSearch clients work without setup.** The first write creates its index. See
+  [Edgewit 4.0](../../blog/edgewit-4/) and [Upgrading to 4.0](../upgrading-to-4/).
 
 ## Next
 
