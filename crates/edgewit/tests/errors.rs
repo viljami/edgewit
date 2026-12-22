@@ -81,6 +81,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::SnapshotRestoreException => IndexError::of(kind, "[repo:snap] problem"),
         ErrorKind::TooManyBucketsException => IndexError::too_many_buckets(65_535, 65_536),
         ErrorKind::CircuitBreakingException => IndexError::of(kind, "[request] Data too large"),
+        ErrorKind::TaskCancelledException => IndexError::of(kind, "The search was cancelled"),
         ErrorKind::SearchContextMissingException => {
             IndexError::of(kind, "No search context found for id [1]")
         }
@@ -152,6 +153,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::snapshot_restore(ErrorKind::SnapshotRestoreException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::too_many_buckets(ErrorKind::TooManyBucketsException, StatusCode::SERVICE_UNAVAILABLE)]
 #[case::circuit_breaking(ErrorKind::CircuitBreakingException, StatusCode::TOO_MANY_REQUESTS)]
+#[case::cancelled(ErrorKind::TaskCancelledException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::context_missing(ErrorKind::SearchContextMissingException, StatusCode::NOT_FOUND)]
 #[case::search(ErrorKind::SearchException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::closed(ErrorKind::IndexClosedException, StatusCode::BAD_REQUEST)]
