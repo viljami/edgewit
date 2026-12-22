@@ -4,17 +4,16 @@ description: Move a running Edgewit cluster to a new release one node at a time,
 ---
 
 A cluster can move to the next release while it is in use. You replace one node at a time, and the others answer in
-the meantime. CI does exactly this for every change to Edgewit (3.51.1): it upgrades three loaded nodes from the last release
-and checks that no acknowledged write is missing from any copy.
+the meantime. CI does this for every change to Edgewit: it upgrades three loaded nodes from the last release and checks
+that no acknowledged write is missing from any copy.
 
 ## Before you start
 
 - **Go one release at a time.** That is the step CI tests. Read the
-  [release notes](https://github.com/viljami/edgewit/releases) of each release in between; a new major version has its
-  own upgrade page.
+  [releases](../../project/releases/) in between; each new major version has its own upgrade page.
 - **Have a replica of every index you need during the upgrade.** An index with `number_of_replicas: 0` cannot be read
   or written while its node restarts. Nothing is lost, but clients get errors until the node is back.
-- **Take a [snapshot](../clustering/#backups-snapshots).** An older release is not tested on data a newer one has
+- **Take a [snapshot](../backups/).** An older release is not tested on data a newer one has
   written, so a snapshot is the way back.
 - **Give clients more than one node,** or a load balancer in front of all of them, and let them retry. A request to the
   node you are replacing fails, and writes to a shard wait or answer `503` until a replica has taken over.

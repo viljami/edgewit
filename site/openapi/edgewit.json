@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "3.40.1"
+    "version": "4.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -582,7 +582,7 @@
         "operationId": "thread_pool",
         "responses": {
           "200": {
-            "description": "The thread pools, with zero counts."
+            "description": "The thread pools; only `search` counts what it runs, queues and rejects."
           }
         },
         "summary": "Handles `GET /_cat/thread_pool`."
@@ -1003,6 +1003,64 @@
           }
         },
         "summary": "Handles `GET /_edgewit/openapi.json`."
+      }
+    },
+    "/_edgewit/{index}/_changes": {
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter or cursor, 404 for a missing index, 410 when the shard no longer keeps the deletes the\ncursor needs (read again from `since=0`), 503 during recovery.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The index, or an alias of exactly one index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The cursor: one `_seq_no` per shard, comma-separated, as the last answer's `next` gives it. Left out: from the start.",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The most changes to answer, 1 to 10000 (default 1000).",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Whether index changes carry their `_source` (default true).",
+            "in": "query",
+            "name": "_source",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`_index`, `changes` and `next`."
+          },
+          "410": {
+            "description": "The cursor needs deletes the shard no longer keeps."
+          }
+        },
+        "summary": "Handles `GET /_edgewit/{index}/_changes`: each document last written since the cursor `since` and each delete\nsince, in `(_seq_no, _shard)` order, as the last refresh left the index, and `next`, the cursor to read from next."
       }
     },
     "/_field_caps": {
@@ -1878,6 +1936,179 @@
         "summary": "Handles `POST /_plugins/_ppl`."
       }
     },
+    "/_plugins/_replication/_autofollow": {
+      "delete": {
+        "description": "# Errors\n\n400 outside a cluster or for a body the plugin refuses.",
+        "operationId": "remove",
+        "responses": {
+          "200": {
+            "description": "`acknowledged`, also for a rule that does not exist."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_replication/_autofollow`: removes a rule; the followers it started go on."
+      },
+      "post": {
+        "description": "# Errors\n\n400 outside a cluster, for a body the plugin refuses or a rule that exists; 404 for a missing remote cluster.",
+        "operationId": "add",
+        "responses": {
+          "200": {
+            "description": "`acknowledged`."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_replication/_autofollow`: adds a rule."
+      }
+    },
+    "/_plugins/_replication/autofollow_stats": {
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter.",
+        "operationId": "stats",
+        "responses": {
+          "200": {
+            "description": "The rules' totals, then each rule's `autofollow_stats`."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_replication/autofollow_stats`, on the cluster manager."
+      }
+    },
+    "/_plugins/_replication/follower_stats": {
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter.",
+        "operationId": "follower_stats",
+        "responses": {
+          "200": {
+            "description": "The followers by state, then the syncing ones' counts, summed and in `index_stats`."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_replication/follower_stats`, on the cluster manager."
+      }
+    },
+    "/_plugins/_replication/leader_stats": {
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter; a node that does not answer is left out.",
+        "operationId": "leader_stats",
+        "responses": {
+          "200": {
+            "description": "`num_replicated_indices`, the leader indices' counts, summed and in `index_stats`."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_replication/leader_stats`: every live node's counts, summed."
+      }
+    },
+    "/_plugins/_replication/{index}/_pause": {
+      "post": {
+        "description": "# Errors\n\n400 for an index that is not replicating or is paused; 500 while it bootstraps.",
+        "operationId": "pause",
+        "parameters": [
+          {
+            "description": "The follower index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`acknowledged`."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_replication/{index}/_pause`, with an optional `reason`."
+      }
+    },
+    "/_plugins/_replication/{index}/_resume": {
+      "post": {
+        "description": "# Errors\n\n400 for an index that is not replicating or is running.",
+        "operationId": "resume",
+        "parameters": [
+          {
+            "description": "The follower index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`acknowledged`."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_replication/{index}/_resume`."
+      }
+    },
+    "/_plugins/_replication/{index}/_start": {
+      "put": {
+        "description": "# Errors\n\n400 outside a cluster, for a missing field, a follower index that exists or a replicated leader; 404 for a\nmissing remote cluster or leader index; the leader's 403; 500 for a leader that does not answer.",
+        "operationId": "start",
+        "parameters": [
+          {
+            "description": "The follower index to create.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`acknowledged`."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_replication/{index}/_start`: makes `index` a follower of `leader_alias:leader_index`."
+      }
+    },
+    "/_plugins/_replication/{index}/_status": {
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter.",
+        "operationId": "status",
+        "parameters": [
+          {
+            "description": "The follower index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`status`, `reason`, the leader and, while syncing, `syncing_details`."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_replication/{index}/_status`."
+      }
+    },
+    "/_plugins/_replication/{index}/_stop": {
+      "post": {
+        "description": "# Errors\n\n400 for an index that is not replicating.",
+        "operationId": "stop",
+        "parameters": [
+          {
+            "description": "The follower index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`acknowledged`."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_replication/{index}/_stop`: the follower becomes an ordinary index."
+      }
+    },
     "/_plugins/_rollup/jobs": {
       "get": {
         "description": "# Errors\n\n400 for an unknown parameter.",
@@ -2356,6 +2587,21 @@
           }
         },
         "summary": "Handles `POST /_reindex`. A missing `dest` index is created first, with its matching template and the source's\nmappings; in a cluster the coordinating node has created it already."
+      }
+    },
+    "/_remote/info": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter.",
+        "operationId": "info",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Each remote cluster and whether it answers."
+          }
+        },
+        "summary": "Handles `GET /_remote/info`."
       }
     },
     "/_resolve/index/{name}": {
@@ -4456,7 +4702,7 @@
     },
     "/{index}/_settings": {
       "get": {
-        "description": "# Errors\n\nA 400 for an unrecognized parameter or a non-boolean `flat_settings` or `?pretty`; a 404 when a concrete name\ndoes not exist.",
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or a non-boolean `flat_settings`, `include_defaults` or `?pretty`; a 404 when a\nconcrete name does not exist.",
         "operationId": "get",
         "parameters": [
           {
@@ -4477,7 +4723,7 @@
             "description": "Each index's settings."
           }
         },
-        "summary": "Handles `GET /{index}/_settings`: each resolved index's settings, as `GET /{index}` shows them."
+        "summary": "Handles `GET /{index}/_settings`: each resolved index's settings, as `GET /{index}` shows them, and with\n`include_defaults=true` the defaults of the settings it was not given."
       },
       "put": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter, a non-boolean `?pretty`, a refused body, an unknown setting or one fixed at\ncreation; a 404 when a concrete name does not exist; a 500 when the commit fails.",

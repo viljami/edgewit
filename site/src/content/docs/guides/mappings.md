@@ -7,9 +7,9 @@ Edgewit reads mappings as OpenSearch does: the same field types, parameters, err
 output. This page covers the choices that shape what you get when you index data you did not describe first. The
 [compatibility page](../../reference/compatibility/) lists every supported type and parameter.
 
-## Exact types or quick starts
+## What a new field becomes
 
-Edgewit keeps OpenSearch's defaults, which lean towards exact types:
+The defaults are OpenSearch's:
 
 - `dynamic: true`: a field you did not declare is added on first use. A JSON number becomes `long` or `float`, a
   boolean `boolean`, an object `object`, and a string `text` with a `keyword` subfield.
@@ -17,8 +17,8 @@ Edgewit keeps OpenSearch's defaults, which lean towards exact types:
   are `strict_date_optional_time` (`2025-05-26`, `2025-05-26T13:04:05Z`) and `yyyy/MM/dd HH:mm:ss` or `yyyy/MM/dd`.
 - `numeric_detection: false`: a number sent as a string (`"42"`) stays text.
 
-When you want exactness, declare the fields, or set `dynamic: strict` so a field you did not declare is refused. When
-you want a quick start with data that sends numbers as strings, turn numeric detection on.
+To refuse fields you did not declare, set `dynamic: strict`. To take numbers that arrive as strings, turn numeric
+detection on.
 
 ## Numeric detection for every new index
 
@@ -119,22 +119,27 @@ Use them to accept only the fields you planned for, with the types you chose, wi
 
 ## Searching in your language
 
-A language analyzer reduces words to their stem, so a search finds a word's other forms. Edgewit has `english` and
-`finnish` (3.54.0), `danish`, `dutch`, `hungarian`, `irish`, `norwegian`, `romanian`, `russian` and `turkish` (3.57.0),
-`armenian`, `basque`, `catalan`, `estonian` and `lithuanian` (3.58.0), `french`, `german`, `italian`, `portuguese`,
-`spanish` and `swedish` (4.0.0), and `arabic`, `bengali`, `bulgarian`, `czech`, `hindi`, `indonesian`, `latvian`,
-`persian` and `sorani` (4.1.0):
+A language analyzer reduces words to their stem, so a search for `talo` finds `taloissamme`. Edgewit has 30 of
+OpenSearch's 35:
+
+| Since | Analyzers |
+|---|---|
+| 4.1.0 | `arabic`, `bengali`, `bulgarian`, `czech`, `hindi`, `indonesian`, `latvian`, `persian`, `sorani` |
+| 4.0.0 | `french`, `german`, `italian`, `portuguese`, `spanish`, `swedish` |
+| 3.58.0 | `armenian`, `basque`, `catalan`, `estonian`, `lithuanian` |
+| 3.57.0 | `danish`, `dutch`, `hungarian`, `irish`, `norwegian`, `romanian`, `russian`, `turkish` |
+| 3.54.0 | `english`, `finnish` |
 
 ```sh
-curl -X PUT localhost:9200/articles -H 'content-type: application/json' -d '{
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/articles -H 'content-type: application/json' -d '{
   "mappings": {"properties": {
     "title": {"type": "text", "analyzer": "finnish"},
     "summary": {"type": "text", "analyzer": "english"}
   }}
 }'
-curl -X POST 'localhost:9200/articles/_doc?refresh=true' -H 'content-type: application/json' \
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/articles/_doc?refresh=true' -H 'content-type: application/json' \
   -d '{"title": "Kissoja taloissamme", "summary": "Running with cats"}'
-curl -X POST localhost:9200/articles/_search -H 'content-type: application/json' \
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/articles/_search -H 'content-type: application/json' \
   -d '{"query": {"match": {"title": "talo"}}, "highlight": {"fields": {"title": {}}}}'
 ```
 
@@ -184,9 +189,10 @@ GET /orders/_search
 This finds orders with one red item under 20, not those with a red item for 50 and a blue one for 10. `inner_hits` shows
 which items they were, and `score_mode` how their scores make the order's (`avg`, `sum`, `min`, `max` or `none`).
 
-Edgewit first finds the documents that may match, then reads their objects from `_source`. So a search is fast when its
-conditions are rare, and slow when most of a large index may match: `must_not` alone inside `nested` reads every document. A
-`filter` beside the `nested` query, such as a time range, makes that quick again.
+Edgewit first finds the documents that may match, then reads their objects from `_source`. So its time grows with
+the documents that may match: on a million documents of five objects each, a query for a rare item takes 9 ms, one that
+matches 226,084 documents 6 s, and one that a `filter` beside it narrows to 1,000 documents 18 ms. `must_not` alone inside
+`nested` reads every document.
 
 To count objects instead of documents, aggregate inside a `nested` aggregation, and go back to the orders with
 `reverse_nested` (vNEXT):

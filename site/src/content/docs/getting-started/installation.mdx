@@ -10,8 +10,7 @@ Edgewit runs on Linux, on `amd64` and `arm64` (including the Raspberry Pi 4 and 
 
 ## Container image
 
-The image is published to GitHub Container Registry as one multi-architecture tag, so the same name works on a laptop
-and on a Pi:
+One multi-architecture image covers both, so the same name works on a laptop and on a Pi:
 
 ```sh
 docker pull ghcr.io/viljami/edgewit:latest
@@ -20,7 +19,7 @@ docker pull ghcr.io/viljami/edgewit:latest
 | Tag | What it is |
 |---|---|
 | `latest` | The newest release |
-| `3.45.0`, `3.45` | A release, and the newest patch of a minor version. Each is in the [changelog](https://github.com/viljami/edgewit/blob/main/CHANGELOG.md) |
+| `4.1.0`, `4.1` | A release, and the newest patch of a minor version. [Releases](../../project/releases/) says what each brought |
 | `main` | The newest build of `main` that passed every gate, released or not |
 | `sha-<commit>` | One exact commit |
 
@@ -105,6 +104,8 @@ curl -s -u "admin:$EDGEWIT_PASSWORD" localhost:9200/_cluster/health
 ```
 
 `status` is `red` while recovery replays the write-ahead log after a start, and `green` once it is done. Document APIs
-answer `503` until then. An index with `number_of_replicas` above 0 (OpenSearch's default is 1) makes it `yellow`, as
-on a one-node OpenSearch: one node has nowhere to put a replica. Create indices with `"number_of_replicas": 0` for
-`green`, or [run a cluster](../../guides/clustering/).
+answer `503` until then.
+
+Your first index turns it `yellow`, as on a one-node OpenSearch: an index asks for one replica unless you say otherwise,
+and one node has nowhere to put it. Create indices with `"number_of_replicas": 0` for `green`, or
+[run a cluster](../../guides/clustering/).

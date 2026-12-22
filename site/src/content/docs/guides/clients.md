@@ -3,17 +3,17 @@ title: Using OpenSearch clients and tools
 description: Point OpenSearch clients, log shippers and dashboards at Edgewit.
 ---
 
-Anything that talks to OpenSearch over its REST API can talk to Edgewit, as long as it sticks to the
-[endpoints Edgewit implements](../../reference/compatibility/). Point it at `http://<host>:9200`.
+A tool that talks to OpenSearch over its REST API talks to Edgewit too, as long as it uses the
+[endpoints Edgewit implements](../../reference/compatibility/). Point it at `http://<host>:9200`, or `https://` when
+Edgewit [serves TLS](../configuration/#settings), with a user's name and password.
+
+The examples below leave out `-u "admin:$EDGEWIT_PASSWORD"` to stay short; add it while security is on.
 
 ## Things to set
 
-- **No TLS.** Use `http://`, or put a TLS proxy in front. Turn certificate verification off only for a proxy with a
-  self-signed certificate, never as a habit.
-- **Credentials.** Security is on by default, as in OpenSearch: use Basic with an internal user's name and password
-  (see [Authentication](../authentication/)).
-- **The first write creates the index** (4.0.0), from its [index template](../../reference/compatibility/) when one
-  matches, as in OpenSearch. To have a mistyped name refused instead, say which names a write may create; the first
+- **A user of its own.** Give each tool a user with only the access it needs, or an
+  [API key](../users-and-roles/#api-keys). The built-in role `logstash` suits a log shipper, `readall` a dashboard.
+- **The first write creates the index,** from its index template when one matches. To have a mistyped name refused instead, say which names a write may create; the first
   pattern that matches decides, and `false` allows none:
 
   ```bash
@@ -22,17 +22,13 @@ Anything that talks to OpenSearch over its REST API can talk to Edgewit, as long
   ```
 
   A refused write is a `404` `index_not_found_exception` that names the pattern.
-- **Explicit mappings.** Map every field a shipper sends, create the index (or its template) with `"dynamic": true`
-  to map new fields as OpenSearch does, or with `"dynamic": false` to keep unmapped fields in `_source` without
-  indexing them.
-- **Composable templates and ISM only.** Edgewit has composable index templates (`_index_template`), Index State
-  Management (`_plugins/_ism`) and component templates (`_component_template`), but no legacy `_template`, ILM or ingest pipelines. Turn off a
-  shipper's options that manage those; transform documents in the shipper instead.
-- **Templates of log shippers.** The storage settings they send (`index.codec`, `index.translog.*`,
-  `index.priority` and [a few more](../../reference/compatibility/)) are accepted and change nothing, so Data
-  Prepper's templates apply as they are (3.49.0). Logstash's ECS templates also set
-  `index.mapping.total_fields.limit`, which Edgewit does not have yet: remove that setting.
-- **Keep an index out of wildcards.** With `"index.hidden": true`, `logs-*` and `_all` skip the index (3.56.0). Its
+- **Fields nobody mapped** get a type from their first value. Give the index or its template `"dynamic": false` to keep
+  them in `_source` without indexing them, or `"strict"` to refuse them. See [Mappings](../mappings/).
+- **Templates must be composable:** `_index_template` and `_component_template`. The legacy `PUT /_template` is refused, so
+  turn off a shipper's option that writes one. Storage settings that change nothing in Edgewit, such as `index.codec`, are
+  accepted.
+- **Index lifecycle** is ISM (`_plugins/_ism`), as in OpenSearch, not Elasticsearch's ILM. Turn ILM off in the shipper.
+- **Keep an index out of wildcards.** With `"index.hidden": true`, `logs-*` and `_all` skip the index. Its
   name and its aliases still reach it, and so does a request with `expand_wildcards=all`.
 
   ```bash
@@ -42,7 +38,7 @@ Anything that talks to OpenSearch over its REST API can talk to Edgewit, as long
   curl "http://<host>:9200/logs-*/_search?expand_wildcards=all"   # searches it too
   ```
 - **Change a document only if nobody else did.** Read it, then send its `_seq_no` and `_primary_term` back with the
-  write (3.50.0). When someone changed it in between, the answer is a `409` and nothing is written: read it again.
+  write. When someone changed it in between, the answer is a `409` and nothing is written: read it again.
 
   ```bash
   curl "http://<host>:9200/stock/_doc/1"   # "_seq_no": 7, "_primary_term": 1
@@ -55,12 +51,12 @@ Anything that talks to OpenSearch over its REST API can talk to Edgewit, as long
 | Tool | Notes | Example |
 |---|---|---|
 | `curl` | Works | [Quick start](../../getting-started/quick-start/) |
-| `opensearch-py` 3.2 | Works unchanged | [Search from Python](../../blog/example-python-client/) |
-| `@opensearch-project/opensearch` 3.10 (JavaScript) | Works unchanged | |
-| Fluent Bit 4.1 (`opensearch` output) | Works, with `Suppress_Type_Name On` | |
+| `opensearch-py` 3.2 | Works unchanged; in CI | [Search from Python](../../blog/example-python-client/) |
+| `@opensearch-project/opensearch` 3.10 (JavaScript) | Works unchanged; in CI | |
+| Fluent Bit 4.1 (`opensearch` output) | Works, with `Suppress_Type_Name On`; in CI | |
 | Vector 0.64 (`elasticsearch` sink) | Works | [Ship logs with Vector](../../blog/example-vector-logs/) |
-| Grafana 13.4 with the OpenSearch data source 2.34 | Dashboards, Explore and alerting; Lucene queries (not PPL) | [Grafana](#grafana) |
-| OpenSearch Dashboards 3.10 | Discover, visualizations, TSVB, Timeline, dashboards and saved objects; without the security, SQL and PPL plugins | [OpenSearch Dashboards](#opensearch-dashboards) |
+| Grafana 13.4 with the OpenSearch data source 2.34 | Dashboards, Explore and alerting with Lucene queries; in CI | [Grafana](#grafana) |
+| OpenSearch Dashboards 3.10 | Discover, visualizations, TSVB, Timeline, dashboards and saved objects; in CI, without Dashboards' security plugin | [OpenSearch Dashboards](#opensearch-dashboards) |
 
 Edgewit refuses query parameters it does not implement, so a tool that always sends an extra parameter fails until
 Edgewit accepts it. Other tools (Logstash, Data Prepper) should work for the APIs above but are not tested yet. If you try one, please
@@ -68,8 +64,9 @@ Edgewit accepts it. Other tools (Logstash, Data Prepper) should work for the API
 
 ## OpenSearch Dashboards
 
-Run [OpenSearch Dashboards](https://docs.opensearch.org/3.10/dashboards/) 3.10 with its security plugin off and
-point it at Edgewit:
+[OpenSearch Dashboards](https://docs.opensearch.org/3.10/dashboards/) 3.10 runs on Edgewit. This is the setup CI tests:
+Dashboards without its security plugin, on an Edgewit started with `DISABLE_SECURITY_PLUGIN=true` on a network nothing
+else reaches:
 
 ```bash
 docker run -d --name dashboards -p 5601:5601 \
@@ -84,8 +81,8 @@ Management**, with your date field as its time field, and Discover lists, filter
 Visualizations (area, bar, line, pie, metric, gauge, table, tag cloud and the others built on aggregations), TSVB,
 Timeline and dashboards work, and every saved object lives in Edgewit.
 
-Discover's **Query Workbench** (SQL and PPL),
-alerting, anomaly detection and the other plugins need their OpenSearch plugins, which Edgewit does not have.
+Edgewit answers `_plugins/_sql` and `_plugins/_ppl` on a single node, but **Query Workbench** is not tested. Alerting,
+anomaly detection and the other plugins need OpenSearch plugins that Edgewit does not have.
 
 A test in Edgewit's CI starts this Dashboards in Docker, waits until it is green, saves and loads index patterns,
 visualizations and a dashboard, and runs Discover's search, a visualization's aggregation and a Timeline expression
@@ -96,8 +93,8 @@ through it.
 Install the [OpenSearch data source](https://grafana.com/grafana/plugins/grafana-opensearch-datasource/) and add a
 data source with these settings:
 
-- **URL:** `http://<host>:9200`. With auth on, turn on **Basic auth** with the user `edgewit` and the token as the
-  password.
+- **URL:** `http://<host>:9200`.
+- **Basic auth:** on, with a user of Edgewit that may read the indices, such as one with the role `readall_and_monitor`.
 - **Index name:** an index, an alias or a pattern such as `logs-*`; **Time field name:** your date field, such as
   `@timestamp`.
 - **Version:** leave it to **Get Version and Save**: Edgewit reports OpenSearch 3.10.1, and the data source builds
@@ -106,7 +103,7 @@ data source with these settings:
 
 **Save & test** should answer "Index OK. Time field name OK." Lucene queries work in dashboards, Explore and alert
 rules, with every metric and bucket type the data source offers except `geohash_grid` and `nested`, which need field
-types Edgewit does not have. Turn off **PPL**: Edgewit has no PPL endpoint. Scripts in **Moving Function** and
+types Edgewit does not have. Use Lucene queries: CI does not test the data source's **PPL** mode. Scripts in **Moving Function** and
 **Bucket Script** may use arithmetic on their variables and `MovingFunctions`, which covers the data source's own
 defaults.
 
