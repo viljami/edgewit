@@ -47,7 +47,7 @@ Still missing:
 |---|---|
 | `geo_shape`, `nested` as hidden documents, `flat_object`, `scaled_float`, `half_float`, `unsigned_long`, `date_nanos`, `binary`, `alias`, `match_only_text`, `wildcard`, `knn_vector` | |
 | Date `format` names beyond the five built-ins, zone ids and localized offsets in patterns, `locale` | Java patterns are read since 3.35.0 (ADR 0075) |
-| Custom analyzers, 25 of the 35 language analyzers, normalizers | Refused with a 400 today |
+| Custom analyzers, 20 of the 35 language analyzers, normalizers | Refused with a 400 today |
 | Queries: `terms_set`, `function_score`, `script_score`, `more_like_this`, `geo_shape`, `geo_polygon`, `span_*`, `intervals`, `distance_feature`, `rank_feature`, `hybrid`, `neural`, `knn` | |
 | Aggregations: `significant_terms`, `rare_terms`, `auto_date_histogram`, `variable_width_histogram`, `ip_range`, `geo_*`, `nested`, `reverse_nested`, `children`, `sampler`, `diversified_sampler`, `percentile_ranks`, `median_absolute_deviation`, `weighted_avg`, `scripted_metric`, `adjacency_matrix`, `bucket_selector`, `bucket_sort`, `serial_diff`, `stats_bucket` family | `composite` with `missing_bucket` leaves documents without a value out |
 | `routing` on `_delete_by_query`, `_update_by_query` and point in time, `dest.routing` other than `keep`, `routing_partition_size`, queries on `_routing` | Custom `routing` for documents, `_bulk`, `_mget` and searches is done (3.45.0, ADR 0097) |
