@@ -68,7 +68,8 @@ curl -X PUT localhost:9200/_edgewit/_forward/logs-up -H 'Content-Type: applicati
 | `on_error` | `stop` | What to do with a document the target refuses: `stop` or `skip` |
 
 The rule first sends what the index holds, then what changes. Mappings, settings and templates stay behind: put an
-index template at the target first, or let OpenSearch map the fields itself.
+index template at the target first, or let OpenSearch map the fields itself. A [data stream](../ingestion/#data-streams)
+arrives as its backing indices, each a plain index.
 
 ## See how it is doing
 

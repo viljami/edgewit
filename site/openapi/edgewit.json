@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "4.1.0"
+    "version": "5.2.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -973,6 +973,136 @@
           }
         },
         "summary": "Handles `POST /_count`."
+      }
+    },
+    "/_data_stream": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "get_all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`data_streams`: every data stream."
+          }
+        },
+        "summary": "Handles `GET /_data_stream`: every data stream."
+      }
+    },
+    "/_data_stream/_stats": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The data streams' sizes and latest timestamps."
+          }
+        },
+        "summary": "Handles `GET /_data_stream/_stats`: every data stream."
+      }
+    },
+    "/_data_stream/{name}": {
+      "delete": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "Data stream names or `*` globs.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The data streams were deleted."
+          }
+        },
+        "summary": "Handles `DELETE /_data_stream/{name}`: deletes the data streams that `name`, a comma list of names and `*` globs,\nmatches, with their backing indices. A name that matches none is no error, as in OpenSearch."
+      },
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter, 404 for a missing name.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "Data stream names or `*` globs.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`data_streams`: the matching data streams."
+          }
+        },
+        "summary": "Handles `GET /_data_stream/{name}`: `name` is a comma list of names and `*` globs."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a name OpenSearch refuses, an existing data stream, or no matching template with `data_stream`; 500 when an\nindex or alias has the name.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "The data stream's name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The data stream was created."
+          }
+        },
+        "summary": "Handles `PUT /_data_stream/{name}`: creates the data stream and its first backing index, as the index template\nthat matches its name describes it."
+      }
+    },
+    "/_data_stream/{name}/_stats": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter, 404 for a missing name.",
+        "operationId": "some",
+        "parameters": [
+          {
+            "description": "Data stream names or `*` globs.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The data streams' sizes and latest timestamps."
+          }
+        },
+        "summary": "Handles `GET /_data_stream/{name}/_stats`: `name` is a comma list of names and `*` globs."
       }
     },
     "/_edgewit/_forward": {
@@ -2744,7 +2874,7 @@
     },
     "/_resolve/index/{name}": {
       "get": {
-        "description": "# Errors\n\nA 400 for an unrecognized parameter. A name that is neither an index nor an alias is left out, as OpenSearch\ndoes, and `_all` is a name like any other.",
+        "description": "# Errors\n\nA 400 for an unrecognized parameter. A name that is neither an index, an alias nor a data stream is left out, as OpenSearch\ndoes, and `_all` is a name like any other.",
         "operationId": "get",
         "parameters": [
           {
@@ -3577,7 +3707,7 @@
             "description": "A concrete name does not exist; nothing was deleted."
           }
         },
-        "summary": "Handles `DELETE /{index}`: every resolved index goes in one catalog commit, and the 200 is sent only after it;\ntheir documents go after it (ADR 0006).\nA wildcard or `_all` may delete every index, as with OpenSearch's default `action.destructive_requires_name: false`."
+        "summary": "Handles `DELETE /{index}`: every resolved index goes in one catalog commit, and the 200 is sent only after it;\ntheir documents go after it (ADR 0006).\nA wildcard or `_all` may delete every index, unless `action.destructive_requires_name` is on ([`crate::guards`])."
       },
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter or a non-boolean `?pretty`; a 404 when a concrete name does not exist.",

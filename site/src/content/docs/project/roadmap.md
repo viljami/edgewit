@@ -14,7 +14,8 @@ on the [releases page](../releases/).
 2. **The same limit for searches between nodes.** A search past a queue of 1000 gets a 429 today, from the node its
    client asks. The parts of a search that nodes send each other will count too, as writes do since 5.1.0.
 3. **`_reindex` from a remote OpenSearch.** Copy an index into Edgewit without an export.
-4. **Data streams.** Create, write, search and roll over together, as newer log shippers expect.
+4. **Data streams that roll over.** [Creating, writing and searching them](../../guides/ingestion/#data-streams) works since
+   vNEXT. Next, `_rollover` and Index State Management start a new backing index and delete old ones.
 5. **Custom analyzers, and the last 5 of OpenSearch's 35 language analyzers.** [30 languages](../../guides/mappings/#searching-in-your-language)
    work today.
 
