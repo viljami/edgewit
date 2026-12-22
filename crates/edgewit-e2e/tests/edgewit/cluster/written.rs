@@ -37,6 +37,9 @@ pub async fn create(api: &Api, indices: &[&str]) {
 /// Every copy of every index written to holds exactly what the writers were told, read through every node.
 pub async fn check(api: &Api, record: &Record) {
     let record = record.lock().unwrap().clone();
+    for at in 0..NAMES.len() {
+        every_copy_is_in_sync(api, at).await;
+    }
     api.ok(0, Method::POST, "/_refresh", None).await;
     for (index, told) in &record {
         let copies: &[&str] = if index == "journal" {
@@ -52,6 +55,15 @@ pub async fn check(api: &Api, record: &Record) {
             }
         }
     }
+}
+
+/// Waits until node `at` knows a copy of every shard on every node that should hold one. A cluster that was green while
+/// it was written to may have taken a replica out of sync since, such as after a pause of a busy machine.
+async fn every_copy_is_in_sync(api: &Api, at: usize) {
+    let path =
+        "/_cluster/health?wait_for_status=green&wait_for_no_relocating_shards=true&timeout=60s";
+    let health = api.ok(at, Method::GET, path, None).await;
+    assert_eq!(health["timed_out"], false, "{health}");
 }
 
 /// Fails naming the documents that `held` and `told` do not agree on, not all of both.
