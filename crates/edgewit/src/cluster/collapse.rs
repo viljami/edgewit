@@ -1,0 +1,106 @@
+//! `collapse` over the nodes of a cluster (ADR 0092): each shard collapses its own documents and the coordinating
+//! node keeps the best hit of each value ([`edgewit_core::search::collapse::shard_phase`]). Then, as OpenSearch's
+//! expand phase does, it runs each `inner_hits` as a search of the group over the cluster.
+
+use std::sync::Arc;
+
+use axum::response::Response;
+use edgewit_core::{
+    engine::Engine,
+    search::{collapse::Collapse, request},
+};
+use serde_json::{Map, Value, json};
+
+use super::{Cluster, search::answer};
+use crate::{error::OpenSearchError, preference::Preference, security::restrictions::Reader};
+
+/// Fills each hit of `body` with its group's `inner_hits`, when `raw` collapses with some.
+///
+/// # Errors
+///
+/// Those of the groups' searches.
+pub async fn expand(
+    (cluster, engine, reader): (&Arc<Cluster>, &Arc<Engine>, &Reader),
+    (index, raw): (&str, &[u8]),
+    collapse: Option<Collapse>,
+    body: &mut Value,
+) -> Result<(), Response> {
+    let Some(collapse) = collapse.filter(|collapse| !collapse.inner_hits.is_empty()) else {
+        return Ok(());
+    };
+    let field = collapse.field.as_str();
+    let raw: Value = serde_json::from_slice(raw).unwrap_or_else(|_| json!({}));
+    let query = raw
+        .get("query")
+        .cloned()
+        .unwrap_or_else(|| json!({"match_all": {}}));
+    let options = inner_hits(&raw["collapse"]["inner_hits"], field);
+    let Some(hits) = body["hits"]["hits"].as_array_mut() else {
+        return Ok(());
+    };
+    for hit in hits {
+        let value = hit["fields"][field][0].clone();
+        let mut inner = Map::new();
+        for (name, options) in &options {
+            let group = group(options, &query, field, &value);
+            let node = request::body(&group).map_err(OpenSearchError::from)?;
+            let parsed =
+                request::search(node.as_ref(), None, None).map_err(OpenSearchError::from)?;
+            let found = Box::pin(answer(
+                (cluster, engine, reader),
+                index,
+                parsed,
+                &group,
+                None,
+                Preference::default(),
+            ))
+            .await?;
+            let hits = &found["hits"];
+            inner.insert(
+                name.clone(),
+                json!({"hits": {"total": hits["total"], "max_score": hits["max_score"], "hits": hits["hits"]}}),
+            );
+        }
+        if let Value::Object(hit) = hit {
+            hit.insert("inner_hits".to_owned(), Value::Object(inner));
+        }
+    }
+    Ok(())
+}
+
+/// Each `inner_hits` of a `collapse` by name (the field's by default), with its options: `from`, `size` (3 by
+/// default), `sort` and `_source`.
+fn inner_hits(given: &Value, field: &str) -> Vec<(String, Map<String, Value>)> {
+    let items = match given {
+        Value::Array(items) => items.clone(),
+        Value::Object(_) => vec![given.clone()],
+        _ => Vec::new(),
+    };
+    items
+        .into_iter()
+        .filter_map(|item| match item {
+            Value::Object(mut options) => {
+                let name = match options.remove("name") {
+                    Some(Value::String(name)) => name,
+                    _ => field.to_owned(),
+                };
+                options.entry("size").or_insert(json!(3));
+                Some((name, options))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The search body of the group of `value`: the request's query, filtered to the group, with `options`.
+fn group(options: &Map<String, Value>, query: &Value, field: &str, value: &Value) -> Vec<u8> {
+    let mut body = options.clone();
+    body.insert(
+        "query".to_owned(),
+        json!({"bool": {"must": [query], "filter": [{"term": {field: value}}]}}),
+    );
+    Value::Object(body).to_string().into_bytes()
+}
+
+#[cfg(test)]
+mod tests;

@@ -136,6 +136,80 @@ pub fn search(
     collapse: &Collapse,
 ) -> Result<SearchResult, IndexError> {
     let field = &collapse.field;
+    let (total, heads) = heads(targets, request, collapse)?;
+    let mut result = super::search(targets, &narrowed(request, &heads))?;
+    result.total = total;
+    for hit in &mut result.hits {
+        let key = (text(&hit["_index"]), text(&hit["_id"]));
+        let Some(value) = heads.get(&key).cloned() else {
+            continue;
+        };
+        let Value::Object(object) = hit else {
+            continue;
+        };
+        let mut shown = Map::new();
+        shown.insert(field.clone(), json!([value]));
+        object.insert("fields".to_owned(), Value::Object(shown));
+        if !collapse.inner_hits.is_empty() {
+            let inner = inner_hits_of(targets, request, collapse, &value)?;
+            object.insert("inner_hits".to_owned(), Value::Object(inner));
+        }
+    }
+    Ok(result)
+}
+
+/// The query phase of a collapsed search on each of `targets` alone, for a search over the nodes of a cluster (ADR
+/// 0092): each shard's best document of each of its values, with the value in `fields`, and the shard's total. The
+/// coordinating node keeps the best hit of each value over all shards; `inner_hits` are its own searches.
+///
+/// # Errors
+///
+/// Those of [`search`].
+pub fn shard_phase(
+    targets: &[Target],
+    request: &SearchRequest,
+    collapse: &Collapse,
+) -> Result<Vec<super::partial::ShardPartial>, IndexError> {
+    let mut partials = Vec::new();
+    for target in targets {
+        let one = std::slice::from_ref(target);
+        let (total, heads) = heads(one, request, collapse)?;
+        for mut partial in super::partial::shard_phase(one, &narrowed(request, &heads))? {
+            partial.total = total.map_or(0, |(value, _)| value);
+            for hit in &mut partial.hits {
+                let mut rendered: Value =
+                    serde_json::from_str(&hit.rendered).unwrap_or(Value::Null);
+                let key = (text(&rendered["_index"]), text(&rendered["_id"]));
+                if let (Some(value), Value::Object(object)) = (heads.get(&key), &mut rendered) {
+                    object.insert("fields".to_owned(), json!({ &collapse.field: [value] }));
+                }
+                hit.rendered = rendered.to_string();
+            }
+            partials.push(partial);
+        }
+    }
+    Ok(partials)
+}
+
+/// `request` over the best documents `heads` names, without collapsing or aggregations.
+fn narrowed(request: &SearchRequest, heads: &Heads) -> SearchRequest {
+    let ids = Query::Ids {
+        values: heads.keys().map(|(_, id)| id.clone()).collect(),
+        boost: 1.0,
+    };
+    sub(request, with_filter(&request.query, ids))
+}
+
+/// The best document of each value, by index and id.
+type Heads = BTreeMap<(String, String), Value>;
+
+/// The request's total, and the best document of each value of `collapse.field` on `targets`.
+fn heads(
+    targets: &[Target],
+    request: &SearchRequest,
+    collapse: &Collapse,
+) -> Result<(Option<(u64, bool)>, Heads), IndexError> {
+    let field = &collapse.field;
     check_field(targets, field)?;
     if request.search_after.is_some() {
         return Err(IndexError::illegal_argument(
@@ -189,30 +263,7 @@ pub fn search(
             heads.insert((text(&hit["_index"]), text(&hit["_id"])), value.clone());
         }
     }
-    // The request over the best documents.
-    let ids = Query::Ids {
-        values: heads.keys().map(|(_, id)| id.clone()).collect(),
-        boost: 1.0,
-    };
-    let mut result = super::search(targets, &sub(request, with_filter(&request.query, ids)))?;
-    result.total = grouped.total;
-    for hit in &mut result.hits {
-        let key = (text(&hit["_index"]), text(&hit["_id"]));
-        let Some(value) = heads.get(&key).cloned() else {
-            continue;
-        };
-        let Value::Object(object) = hit else {
-            continue;
-        };
-        let mut shown = Map::new();
-        shown.insert(field.clone(), json!([value]));
-        object.insert("fields".to_owned(), Value::Object(shown));
-        if !collapse.inner_hits.is_empty() {
-            let inner = inner_hits_of(targets, request, collapse, &value)?;
-            object.insert("inner_hits".to_owned(), Value::Object(inner));
-        }
-    }
-    Ok(result)
+    Ok((grouped.total, heads))
 }
 
 /// Refuses a collapse on a field a target does not map as a `keyword` or a number, with OpenSearch's reasons.

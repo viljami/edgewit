@@ -211,7 +211,7 @@ pub async fn answer(
     preference: Preference,
 ) -> Result<Value, Response> {
     let only = preference.shards;
-    // Collapse, top_hits, filters and rollups run on one node, over its primaries.
+    // Top_hits, filters and rollups run on one node, over its primaries.
     let one_node = partial::needs_one_node(&parsed)
         || engine
             .catalog()
@@ -241,7 +241,7 @@ pub async fn answer(
     if all_here && plan.failed.is_empty() || one_node {
         if !all_here || !plan.failed.is_empty() {
             return Err(OpenSearchError::illegal_argument(
-                "collapse, top_hits, filters and rollup searches need every searched shard on the coordinating node in this \
+                "top_hits, filters and rollup searches need every searched shard on the coordinating node in this \
                  version (ADR 0022)",
             )
             .into());
@@ -259,11 +259,11 @@ pub async fn answer(
         .await
         .map_err(Response::from);
     }
-    reduce(
-        gather_planned(cluster, engine, plan, &request, reader).await?,
-        parsed,
-    )
-    .await
+    let collapse = parsed.collapse.clone();
+    let gathered = gather_planned(cluster, engine, plan, &request, reader).await?;
+    let mut body = reduce(gathered, parsed).await?;
+    super::collapse::expand((cluster, engine, reader), (index, raw), collapse, &mut body).await?;
+    Ok(body)
 }
 
 /// The `_search` answer of the partials `gathered`, without `took`.
