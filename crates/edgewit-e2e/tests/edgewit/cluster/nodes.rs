@@ -1,5 +1,6 @@
-//! Three nodes in containers on a network and data volumes of their own, security and transport TLS on, each of which
-//! can be replaced by a node of another image on the same data.
+//! Three nodes in containers on data volumes of their own, security and transport TLS on, each of which can be replaced
+//! by a node of another image on the same data, killed, or cut off from the others. The nodes talk to each other on one
+//! network and to clients on another, so a node cut off from the cluster still answers its clients.
 
 use std::{
     os::unix::fs::PermissionsExt,
@@ -9,10 +10,11 @@ use std::{
 };
 
 use rcgen::{BasicConstraints, CertificateParams, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair};
-use reqwest::{Client, Method, StatusCode};
-use serde_json::Value;
+use reqwest::{Client, Method, RequestBuilder, StatusCode};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
+use super::faults::Faults;
 use crate::container::Container;
 
 pub const NAMES: [&str; 3] = ["n1", "n2", "n3"];
@@ -35,7 +37,10 @@ fn docker(args: &[&str]) {
     );
 }
 
-/// The network and the volumes, removed once the containers are gone.
+/// One cluster at a time, however many tests run at once: each keeps several cores busy.
+static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// The networks and the volumes, removed once the containers are gone.
 struct Resources {
     prefix: String,
 }
@@ -43,6 +48,11 @@ struct Resources {
 impl Resources {
     fn volume(&self, name: &str) -> String {
         format!("{}-{name}", self.prefix)
+    }
+
+    /// The networks: between the nodes, and to their clients.
+    fn networks(&self) -> [String; 2] {
+        ["nodes", "clients"].map(|name| format!("{}-{name}", self.prefix))
     }
 }
 
@@ -53,9 +63,11 @@ impl Drop for Resources {
                 .args(["volume", "rm", "-f", &self.volume(name)])
                 .output();
         }
-        let _ = Command::new("docker")
-            .args(["network", "rm", &self.prefix])
-            .output();
+        for network in self.networks() {
+            let _ = Command::new("docker")
+                .args(["network", "rm", &network])
+                .output();
+        }
     }
 }
 
@@ -66,7 +78,19 @@ pub struct Api {
     bases: Arc<RwLock<Vec<Option<String>>>>,
 }
 
+fn client(timeout: Duration) -> Client {
+    Client::builder().timeout(timeout).build().unwrap()
+}
+
 impl Api {
+    /// The same nodes, waiting up to `timeout` for each answer.
+    pub fn waiting(&self, timeout: Duration) -> Self {
+        Self {
+            client: client(timeout),
+            bases: Arc::clone(&self.bases),
+        }
+    }
+
     /// One request to node `at` as `user`: the status and the JSON answer (`null` when there is none), or why the
     /// node did not answer, which is also what a node that is down gives.
     pub async fn send_as(
@@ -77,16 +101,38 @@ impl Api {
         path: &str,
         body: Option<&Value>,
     ) -> Result<(StatusCode, Value), String> {
-        let base = self.bases.read().unwrap()[at % NAMES.len()]
-            .clone()
-            .ok_or("the node is down")?;
         let mut request = self
-            .client
-            .request(method, format!("{base}{path}"))
+            .request(at, method, path)?
             .basic_auth(user, Some(password));
         if let Some(body) = body {
             request = request.json(body);
         }
+        Self::answer(request).await
+    }
+
+    /// `POST path` with NDJSON `lines`.
+    pub async fn send_lines(
+        &self,
+        at: usize,
+        path: &str,
+        lines: String,
+    ) -> Result<(StatusCode, Value), String> {
+        let request = self
+            .request(at, Method::POST, path)?
+            .basic_auth(ADMIN.0, Some(ADMIN.1))
+            .header("content-type", "application/x-ndjson")
+            .body(lines);
+        Self::answer(request).await
+    }
+
+    fn request(&self, at: usize, method: Method, path: &str) -> Result<RequestBuilder, String> {
+        let base = self.bases.read().unwrap()[at % NAMES.len()]
+            .clone()
+            .ok_or("the node is down")?;
+        Ok(self.client.request(method, format!("{base}{path}")))
+    }
+
+    async fn answer(request: RequestBuilder) -> Result<(StatusCode, Value), String> {
         let response = request.send().await.map_err(|err| err.to_string())?;
         let status = response.status();
         let answer = response.bytes().await.map_err(|err| err.to_string())?;
@@ -125,22 +171,32 @@ pub struct Cluster {
     pub api: Api,
     nodes: Vec<Option<Container>>,
     certificates: TempDir,
+    faults: Option<Faults>,
     resources: Resources,
+    _serial: tokio::sync::MutexGuard<'static, ()>,
 }
 
 impl Cluster {
     /// Three nodes of `image`, once the cluster they form is green.
     pub async fn start(image: &str) -> Self {
+        Self::start_with(image, None).await
+    }
+
+    /// As [`Cluster::start`], each node with `faults` under it.
+    pub async fn start_with(image: &str, faults: Option<Faults>) -> Self {
+        let serial = SERIAL.lock().await;
         let certificates = certificates();
         let id = certificates
             .path()
             .file_name()
-            .map(|name| name.to_string_lossy().replace('.', ""))
+            .map(|name| name.to_string_lossy().replace('.', "").to_lowercase())
             .expect("a temp dir name");
         let resources = Resources {
-            prefix: format!("edgewit-upgrade-{id}"),
+            prefix: format!("edgewit-cluster-{id}"),
         };
-        docker(&["network", "create", &resources.prefix]);
+        for network in resources.networks() {
+            docker(&["network", "create", &network]);
+        }
         let backups = format!("{}:/backups", resources.volume("backups"));
         docker(&[
             "run",
@@ -153,18 +209,16 @@ impl Cluster {
             "edgewit:edgewit",
             "/backups",
         ]);
-        let client = Client::builder()
-            .timeout(Duration::from_secs(20))
-            .build()
-            .unwrap();
         let mut cluster = Self {
             api: Api {
-                client,
+                client: client(Duration::from_secs(10)),
                 bases: Arc::new(RwLock::new(vec![None; NAMES.len()])),
             },
             nodes: NAMES.iter().map(|_| None).collect(),
             certificates,
+            faults,
             resources,
+            _serial: serial,
         };
         for at in 0..NAMES.len() {
             cluster.run(at, image).await;
@@ -173,6 +227,11 @@ impl Cluster {
             cluster.answers(at).await;
         }
         cluster.wait_until_green().await;
+        // The machine the tests run on may be short of disk, which is not what they are about.
+        let settings =
+            json!({"persistent": {"cluster.routing.allocation.disk.threshold_enabled": false}});
+        let path = "/_cluster/settings";
+        cluster.api.ok(0, Method::PUT, path, Some(&settings)).await;
         cluster
     }
 
@@ -188,6 +247,57 @@ impl Cluster {
         drop(node);
         self.run(at, image).await;
         self.answers(at).await;
+    }
+
+    /// `kill -9`, then the same node again.
+    pub async fn crash(&self, at: usize) {
+        self.api.bases.write().unwrap()[at] = None;
+        self.node(at).docker("kill", &["--signal", "KILL"]).await;
+        self.node(at).docker("start", &[]).await;
+        self.answers(at).await;
+    }
+
+    /// Cuts node `at` off from the other nodes, not from its clients.
+    pub async fn isolate(&self, at: usize) {
+        let [network, _] = self.resources.networks();
+        self.node(at)
+            .docker("network", &["disconnect", &network])
+            .await;
+        self.answers(at).await;
+    }
+
+    /// Ends what [`Cluster::isolate`] did.
+    pub async fn reconnect(&self, at: usize) {
+        let [network, _] = self.resources.networks();
+        let connect = ["connect", "--alias", NAMES[at], &network];
+        self.node(at).docker("network", &connect).await;
+        self.answers(at).await;
+    }
+
+    /// The faults given to [`Cluster::start_with`].
+    pub fn faults(&self) -> &Faults {
+        self.faults.as_ref().expect("a cluster with faults")
+    }
+
+    /// The elected cluster manager, as node `at` sees it.
+    pub async fn manager(&self, at: usize) -> usize {
+        self.manager_seen_by(at)
+            .await
+            .expect("an elected cluster manager")
+    }
+
+    async fn manager_seen_by(&self, at: usize) -> Option<usize> {
+        let path = "/_cat/nodes?format=json&h=name,cluster_manager";
+        let (_, rows) = self.api.send(at, Method::GET, path, None).await.ok()?;
+        let elected = rows
+            .as_array()?
+            .iter()
+            .find(|row| row["cluster_manager"] == "*")?;
+        NAMES.iter().position(|name| elected["name"] == *name)
+    }
+
+    fn node(&self, at: usize) -> &Container {
+        self.nodes[at].as_ref().expect("a running node")
     }
 
     async fn run(&mut self, at: usize, image: &str) {
@@ -208,8 +318,11 @@ impl Cluster {
             "EDGEWIT_TRANSPORT__TLS__KEY_FILE=/certs/node-key.pem".to_owned(),
             "EDGEWIT_TRANSPORT__TLS__CA_FILE=/certs/ca.pem".to_owned(),
         ];
-        let network = &self.resources.prefix;
-        let mut args = vec!["--network", network, "--network-alias", name];
+        let [network, clients] = self.resources.networks();
+        let network = format!("name={network},alias={name}");
+        let faults = self.faults.as_ref().map(|faults| faults.docker_args(at));
+        let mut args = vec!["--network", &network, "--network", &clients];
+        args.extend(faults.iter().flatten().map(String::as_str));
         args.extend(["-p", "127.0.0.1::9200"]);
         for mount in [&data, &backups, &certificates] {
             args.extend(["-v", mount]);
@@ -222,34 +335,36 @@ impl Cluster {
 
     /// Waits until node `at` answers, and lets requests go to it.
     async fn answers(&self, at: usize) {
-        let node = self.nodes[at].as_ref().expect("a running node");
+        let node = self.node(at);
         node.wait_for_root(9200).await;
         let base = format!("http://127.0.0.1:{}", node.host_port(9200).await);
         self.api.bases.write().unwrap()[at] = Some(base);
     }
 
-    /// Waits until every node sees three nodes and every copy of every shard in sync.
+    /// Waits until every node sees three nodes, the same cluster manager, and every copy of every shard in sync. A node
+    /// that was cut off sees the cluster as it was until it has met the manager the others elected.
     pub async fn wait_until_green(&self) {
         let started = Instant::now();
-        for (at, name) in NAMES.iter().enumerate() {
-            loop {
-                let health = self
-                    .api
-                    .send(at, Method::GET, "/_cluster/health", None)
-                    .await;
-                if let Ok((StatusCode::OK, health)) = &health
-                    && health["status"] == "green"
-                    && health["number_of_nodes"] == NAMES.len()
-                {
-                    break;
-                }
-                assert!(
-                    started.elapsed() < SETTLE,
-                    "{name} is not in a green cluster of three after {SETTLE:?}: {health:?}\n{}",
-                    self.logs().await
-                );
-                tokio::time::sleep(Duration::from_millis(200)).await;
+        loop {
+            let mut seen = Vec::new();
+            for at in 0..NAMES.len() {
+                let path = "/_cluster/health";
+                let health = self.api.send(at, Method::GET, path, None).await;
+                let green = health.as_ref().is_ok_and(|(_, health)| {
+                    health["status"] == "green" && health["number_of_nodes"] == NAMES.len()
+                });
+                seen.push((green, self.manager_seen_by(at).await, health));
             }
+            let elected = seen[0].1;
+            if elected.is_some() && seen.iter().all(|(green, by, _)| *green && *by == elected) {
+                return;
+            }
+            assert!(
+                started.elapsed() < SETTLE,
+                "no green cluster of three after {SETTLE:?}: {seen:?}\n{}",
+                self.logs().await
+            );
+            tokio::time::sleep(Duration::from_millis(200)).await;
         }
     }
 
