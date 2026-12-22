@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.51.0](https://github.com/viljami/edgewit/compare/v3.50.0...v3.51.0) - 2026-12-22
+
+### Added
+
+- regular expressions are limited to index.max_regex_length
+
 ## [3.50.0](https://github.com/viljami/edgewit/compare/v3.49.0...v3.50.0) - 2026-12-22
 
 ### Added
