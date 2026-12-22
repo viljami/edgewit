@@ -99,7 +99,7 @@ impl Engine {
     ///
     /// The first index that cannot be opened, named in the message.
     pub fn recover(&self) -> io::Result<()> {
-        fs::create_dir_all(&self.indices_dir)?;
+        crate::atomic_file::create_dir_all(&self.indices_dir)?;
         let known: Vec<IndexMeta> = self.catalog.list();
         for entry in fs::read_dir(&self.indices_dir)? {
             let entry = entry?;

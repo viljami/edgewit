@@ -65,7 +65,7 @@ impl StateMachine {
     ///
     /// `dir` cannot be created, or a file in it cannot be read or parsed.
     pub fn open(dir: &Path) -> io::Result<Self> {
-        std::fs::create_dir_all(dir)?;
+        edgewit_core::atomic_file::create_dir_all(dir)?;
         let stored = read::<Stored>(&dir.join(STATE_FILE))?.unwrap_or_default();
         let snapshot = read::<StoredSnapshot>(&dir.join(SNAPSHOT_FILE))?;
         let (published, _) = watch::channel(Arc::new(stored.state.clone()));

@@ -8,6 +8,7 @@ mod batch;
 pub mod counters;
 mod feed;
 mod history;
+mod lost;
 pub mod maintenance;
 mod outcome;
 mod repair;
@@ -441,16 +442,18 @@ impl Inner {
                     routing: record.routing.clone(),
                 };
                 let values = fields::indexed(&self.mappings, source);
-                if generated {
-                    self.store.add(&record.id, &doc, &values)?;
+                let indexed = if generated {
+                    self.store.add(&record.id, &doc, &values)
                 } else {
-                    self.store.put(&record.id, &doc, &values)?;
-                }
+                    self.store.put(&record.id, &doc, &values)
+                };
+                self.or_index_later(indexed);
                 self.tombstones.remove(&record.id);
                 self.live.insert(record.id.clone(), Some(doc));
             }
             (Op::Delete, _) => {
-                self.store.remove(&record.id)?;
+                let removed = self.store.remove(&record.id);
+                self.or_index_later(removed);
                 self.history.record(record);
                 self.tombstones
                     .insert(record.id.clone(), (record.version, Instant::now()));
@@ -474,6 +477,7 @@ impl Inner {
             return Ok(());
         }
         self.settle()?;
+        self.index_lost()?;
         self.store.commit(self.next_seq_no)?;
         self.history.save()?;
         self.live.clear();

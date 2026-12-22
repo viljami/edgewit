@@ -155,7 +155,7 @@ impl Store {
 ///
 /// The directory or the file cannot be written.
 pub fn write_private(dir: &Path, file: &str, bytes: &[u8]) -> io::Result<()> {
-    fs::create_dir_all(dir)?;
+    edgewit_core::atomic_file::create_dir_all(dir)?;
     // The hashes are for this process only: no other local user may read them.
     fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
     atomic_file::write(dir, file, bytes)

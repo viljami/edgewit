@@ -58,7 +58,7 @@ impl LogStore {
     ///
     /// `dir` cannot be created, or a file in it cannot be read or parsed.
     pub fn open(dir: &Path) -> io::Result<Self> {
-        std::fs::create_dir_all(dir)?;
+        edgewit_core::atomic_file::create_dir_all(dir)?;
         let vote = read::<Vote>(&dir.join(VOTE_FILE))?;
         let file = read::<LogFile>(&dir.join(LOG_FILE))?.unwrap_or_default();
         Ok(Self {

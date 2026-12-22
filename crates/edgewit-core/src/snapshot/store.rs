@@ -193,7 +193,7 @@ impl Store for FsStore {
         let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "an empty key"));
         };
-        std::fs::create_dir_all(dir)?;
+        crate::atomic_file::create_dir_all(dir)?;
         crate::atomic_file::write(dir, &name.to_string_lossy(), bytes)
     }
 
