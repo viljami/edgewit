@@ -51,6 +51,7 @@ mod geo_point;
 mod grafana;
 mod health;
 mod health_of;
+mod hidden;
 mod index_names;
 mod index_settings_common;
 mod indices;

@@ -75,7 +75,10 @@ pub fn fixture_with_tokens(
     if let Some(auditor) = audit(audit_config) {
         layer = layer.with_auditor(auditor);
     }
-    let server = TestServer::new(protect(crate::app(engine), Arc::new(layer)));
+    let server = TestServer::new(crate::wildcards::layer(protect(
+        crate::app(engine),
+        Arc::new(layer),
+    )));
     Fixture {
         server,
         dirs: (config_dir, data_dir),
