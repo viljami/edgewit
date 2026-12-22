@@ -164,7 +164,8 @@ order of the later items.
   2. **No query can take a node down:** searches count the memory of their aggregations and hits and fail with
      OpenSearch's 429 `circuit_breaking_exception` before the node runs out, and `search.max_buckets` counts every
      returned bucket (done, 3.48.0); regular expressions are limited to `index.max_regex_length` characters (done,
-     3.51.0). Next: searches that stop on `timeout` or when the client leaves, OpenSearch's mapping limits (fields, depth, nested objects), the clause limit over the
+     3.51.0), and OpenSearch's mapping limits (fields, depth, nested objects) keep one document from filling a node
+     with fields (done, vNEXT). Next: searches that stop on `timeout` or when the client leaves, the clause limit over the
      whole query, and 429s when a node has more work than it can take.
   3. **Answers that differ from OpenSearch's:** `query_string` over every field no longer fails on a word a number
      cannot hold, and patterns score their best field (3.46.0); OpenSearch's limits on the clauses and terms of one

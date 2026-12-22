@@ -42,7 +42,9 @@ The file name is the index name. The body is exactly what `PUT /logs` would take
 | exists, and the file changes a field's type | refuses to start: `mapper [level] cannot be changed from type [keyword] to [long]` |
 | exists, and the file's `settings` differ | keeps the index's settings and logs a warning; settings apply only when an index is created |
 
-The mapping rules are the same as for `PUT /{index}/_mapping`: fields may be added, never changed.
+The mapping rules are the same as for `PUT /{index}/_mapping`: fields may be added, never changed. That
+includes the [mapping limits](../mappings/#how-large-mappings-may-grow): if the file's new fields pass a limit of the
+index, Edgewit refuses to start, so raise the limit with `PUT /{index}/_settings` before you add them to the file.
 
 ## Protected from deletion
 
