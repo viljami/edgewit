@@ -186,7 +186,8 @@ fn read_index(engine: &Engine, name: &str) -> Result<Answer, IndexError> {
 
 /// A page of the leader index's changes, each shard read from its primary (ADR 0088).
 async fn read_changes(context: &Context, ask: &Ask) -> Result<Answer, Response> {
-    let (_, page) = crate::cluster::feed::changes(
+    let started = std::time::Instant::now();
+    let (meta, page) = crate::cluster::feed::changes(
         &context.cluster,
         &context.engine,
         &ask.index,
@@ -204,7 +205,17 @@ async fn read_changes(context: &Context, ask: &Ask) -> Result<Answer, Response> 
                 Op::Delete => None,
             },
         })
-        .collect();
+        .collect::<Vec<Change>>();
+    let bytes = changes
+        .iter()
+        .map(|change| change.source.as_ref().map_or(0, String::len) as u64)
+        .sum();
+    let lead = crate::ccr::stats::Lead {
+        read: changes.len() as u64,
+        bytes,
+        millis: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+    };
+    context.cluster.replication.lead(&meta.name, lead);
     Ok(Answer::Changes {
         changes,
         next: page.next.to_string(),

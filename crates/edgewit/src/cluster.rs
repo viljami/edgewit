@@ -80,6 +80,8 @@ pub struct Cluster {
     pub tasks: tasks::Tasks,
     /// What the auto-follow rules did while this node was the manager (ADR 0089).
     pub autofollow: crate::ccr::watch::Stats,
+    /// What cross-cluster replication read and wrote here (ADR 0090).
+    pub replication: crate::ccr::stats::Stats,
     /// The node's cluster settings, which name the remote clusters (ADR 0085).
     pub settings: Arc<crate::cluster_settings::Store>,
     /// The security layer, once it is built, which checks the users of other clusters' searches (ADR 0086).
@@ -168,6 +170,7 @@ impl Cluster {
             recoveries: recovery::log::Recoveries::default(),
             tasks,
             autofollow: crate::ccr::watch::Stats::default(),
+            replication: crate::ccr::stats::Stats::default(),
             settings: Arc::clone(&node.settings),
             security: OnceLock::new(),
             secured: config.security.enabled,

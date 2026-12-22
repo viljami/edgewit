@@ -28,7 +28,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   `_cluster/allocation/explain` and `_cluster/reroute`; cross-cluster search: `edge-*:logs-*` searches remote
   clusters, each checking the user with its own roles; and cross-cluster replication: read-only follower indices
   that replay a site's index (`_plugins/_replication`), started by hand or by auto-follow rules for every index a
-  pattern matches.
+  pattern matches, with the plugin's follower, leader and auto-follow stats.
 - **Backups:** incremental snapshots to `fs`, `s3`, `azure` and `gcs` repositories, with the global state, `_clone`,
   `_status` and `_verify`, and scheduled snapshots with retention (`_plugins/_sm/policies` and ISM's `snapshot`
   action).

@@ -7,7 +7,9 @@ pub mod autofollow;
 pub mod begin;
 pub mod follow;
 pub mod leader;
+pub mod report;
 pub mod rules;
+pub mod stats;
 pub mod store;
 pub mod watch;
 
@@ -58,6 +60,8 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             routes!(autofollow::add, autofollow::remove),
         ))
         .routes(documented(&[Method::GET], routes!(autofollow::stats)))
+        .routes(documented(&[Method::GET], routes!(report::follower_stats)))
+        .routes(documented(&[Method::GET], routes!(report::leader_stats)))
 }
 
 /// Handles `PUT /_plugins/_replication/{index}/_start`: makes `index` a follower of `leader_alias:leader_index`.
