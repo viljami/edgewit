@@ -124,7 +124,9 @@ pub(crate) fn write(
         },
     };
     let (positions, operations): (Vec<usize>, Vec<Operation>) = batch.write.into_iter().unzip();
-    let written = bulk::execute(engine, operations, refresh, &|_, _| Ok(()))?;
+    let written = bulk::execute(engine, operations, refresh, &|meta, _| {
+        meta.settings.followed(&meta.name)
+    })?;
     let mut items: Vec<(usize, Value)> = positions
         .into_iter()
         .zip(written)

@@ -85,7 +85,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         }
         ["_index_template" | "_component_template", ..]
         | ["_aliases"]
-        | ["_plugins", "_ism" | "_rollup" | "_sm", ..]
+        | ["_plugins", "_ism" | "_rollup" | "_sm" | "_replication", ..]
             if write =>
         {
             Kind::Metadata
@@ -141,6 +141,8 @@ pub fn router(context: Arc<Context>) -> Router {
 async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
     // Only a coordinating node says which part of a snapshot a node does.
     request.headers_mut().remove(crate::snapshot_create::PART);
+    // Only the cluster manager's replay writes to a follower index (ADR 0087).
+    request.headers_mut().remove(crate::ccr::REPLAY);
     let kind = classify(request.method(), request.uri().path());
     // Reads of this node's own state (health, `_cat`, `GET /`) answer at once; anything routed by the cluster state
     // waits until this node holds the current one.
@@ -399,7 +401,8 @@ pub async fn forward(context: &Context, member: &Member, request: Request) -> Re
     };
     let mut headers = HeaderMap::new();
     let part = header::HeaderName::from_static(crate::snapshot_create::PART);
-    for name in [header::CONTENT_TYPE, header::ACCEPT, part] {
+    let replaying = header::HeaderName::from_static(crate::ccr::REPLAY);
+    for name in [header::CONTENT_TYPE, header::ACCEPT, part, replaying] {
         if let Some(value) = parts.headers.get(&name) {
             headers.insert(name, value.clone());
         }

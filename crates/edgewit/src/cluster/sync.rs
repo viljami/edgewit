@@ -36,6 +36,7 @@ pub const FILES: &[&str] = &[
     edgewit_core::sm::store::FILE,
     edgewit_core::snapshot::FILE,
     edgewit_core::ingest::store::FILE,
+    crate::ccr::store::FILE,
 ];
 
 /// The metadata as it is on this node's disk.

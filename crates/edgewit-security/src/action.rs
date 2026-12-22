@@ -259,6 +259,9 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_plugins", "_ism", rest @ ..] => ism(method, rest),
         ["_plugins", "_rollup", "jobs", rest @ ..] => rollups(method, rest),
         ["_plugins", "_sm", "policies", rest @ ..] => snapshot_management(method, rest),
+        ["_plugins", "_replication", follower, operation] => {
+            index(replication(operation), follower)
+        }
         ["_edgewit", target, "_changes"] => index("indices:data/read/changes", target),
         ["_edgewit", ..] => cluster(&["cluster:monitor/main"]),
         _ => cluster(&[UNCLASSIFIED]),
@@ -383,6 +386,18 @@ fn snapshot_management(method: &str, rest: &[&str]) -> Access {
         _ => UNCLASSIFIED,
     };
     cluster(&[action])
+}
+
+/// The replication plugin's action for `operation` on a follower index (ADR 0087).
+fn replication(operation: &str) -> &'static str {
+    match operation {
+        "_start" => "indices:admin/plugins/replication/index/start",
+        "_pause" => "indices:admin/plugins/replication/index/pause",
+        "_resume" => "indices:admin/plugins/replication/index/resume",
+        "_stop" => "indices:admin/plugins/replication/index/stop",
+        "_status" => "indices:admin/plugins/replication/index/status_check",
+        _ => UNCLASSIFIED,
+    }
 }
 
 /// `%XX` escapes decoded; an invalid escape or invalid UTF-8 stays as it was.

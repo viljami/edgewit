@@ -392,6 +392,17 @@ impl IndexError {
         )
     }
 
+    /// OpenSearch's `cluster_block_exception` (403) for a write to the follower index `index` (ADR 0087).
+    #[must_use]
+    pub fn replication_blocked(index: &str) -> Self {
+        Self::of_kind(
+            ErrorKind::ClusterBlockException,
+            format!(
+                "index [{index}] blocked by: [FORBIDDEN/1000/index read-only(cross-cluster-replication)];"
+            ),
+        )
+    }
+
     /// A change feed read of shard `number` of `index` that needs deletes before `oldest`, the oldest one the shard
     /// still keeps (ADR 0074).
     #[must_use]

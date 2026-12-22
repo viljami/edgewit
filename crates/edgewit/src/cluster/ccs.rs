@@ -51,11 +51,22 @@ pub struct RemoteSearch {
     pub user: Option<RemoteUser>,
 }
 
-/// The user of a search from another cluster: the remote cluster maps its own roles to it.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// The user of a request from another cluster: the remote cluster maps its own roles to it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RemoteUser {
     pub name: String,
     pub backend_roles: Vec<String>,
+}
+
+impl RemoteUser {
+    /// The signed-in `user`, as another cluster sees it.
+    #[must_use]
+    pub fn of(user: &User) -> Self {
+        Self {
+            name: user.name.clone(),
+            backend_roles: user.backend_roles.clone(),
+        }
+    }
 }
 
 /// A remote cluster's answer, in `postcard`; the index metadata as JSON text, since it holds mappings `postcard`
@@ -188,10 +199,7 @@ pub async fn search(
         all.metas.append(&mut gathered.metas);
         all.failed.append(&mut gathered.failed);
     }
-    let user = user.map(|user| RemoteUser {
-        name: user.name.clone(),
-        backend_roles: user.backend_roles.clone(),
-    });
+    let user = user.map(RemoteUser::of);
     let (mut successful, mut skipped) = (usize::from(!split.local.is_empty()), 0);
     for (alias, indices) in &split.remote {
         let remote = &remotes[alias];
@@ -249,6 +257,34 @@ async fn ask_remote(
     ask: &RemoteSearch,
 ) -> Result<Gathered, Response> {
     let body = postcard::to_allocvec(ask).map_err(|err| failed(500, err.to_string()))?;
+    let reply = send(cluster, remote, PATH, body, TIMEOUT).await?;
+    match postcard::from_bytes::<RemoteAnswer>(&reply) {
+        Ok(RemoteAnswer::Search {
+            partials,
+            metas,
+            failed: missing,
+        }) => Ok(Gathered {
+            partials,
+            metas: serde_json::from_str(&metas).map_err(|err| failed(500, err.to_string()))?,
+            failed: missing,
+        }),
+        Ok(RemoteAnswer::Failed { status, body }) => Err(failed(status, body)),
+        Err(err) => Err(failed(500, err.to_string())),
+    }
+}
+
+/// Sends `body` to `path` on the nodes of `remote` in turn, until one answers with success: its answer.
+///
+/// # Errors
+///
+/// OpenSearch's `connect_transport_exception` (500) when no node answers.
+pub(crate) async fn send(
+    cluster: &Cluster,
+    remote: &Remote,
+    path: &str,
+    body: Vec<u8>,
+    timeout: Duration,
+) -> Result<Bytes, Response> {
     let mut last = format!("no address for remote cluster [{}]", remote.alias);
     for addr in remote.addresses() {
         let reply = cluster
@@ -256,36 +292,17 @@ async fn ask_remote(
             .send(
                 &addr,
                 Method::POST,
-                PATH,
+                path,
                 &HeaderMap::new(),
                 Bytes::from(body.clone()),
-                TIMEOUT,
+                timeout,
             )
             .await;
-        let reply = match reply {
-            Ok(reply) if reply.status.is_success() => reply,
-            Ok(reply) => {
-                last = String::from_utf8_lossy(&reply.body).into_owned();
-                continue;
-            }
-            Err(err) => {
-                last = err.to_string();
-                continue;
-            }
-        };
-        return match postcard::from_bytes::<RemoteAnswer>(&reply.body) {
-            Ok(RemoteAnswer::Search {
-                partials,
-                metas,
-                failed: missing,
-            }) => Ok(Gathered {
-                partials,
-                metas: serde_json::from_str(&metas).map_err(|err| failed(500, err.to_string()))?,
-                failed: missing,
-            }),
-            Ok(RemoteAnswer::Failed { status, body }) => Err(failed(status, body)),
-            Err(err) => Err(failed(500, err.to_string())),
-        };
+        match reply {
+            Ok(reply) if reply.status.is_success() => return Ok(reply.body),
+            Ok(reply) => last = String::from_utf8_lossy(&reply.body).into_owned(),
+            Err(err) => last = err.to_string(),
+        }
     }
     Err(unreachable(&format!(
         "unable to reach remote cluster [{}]: {last}",
@@ -353,17 +370,40 @@ async fn run(context: &Arc<Context>, ask: &RemoteSearch) -> Result<Gathered, Res
 /// With security on here, the search needs a user whose roles here allow it, without document- or field-level
 /// restrictions, which a search across clusters does not apply.
 fn authorize(context: &Context, ask: &RemoteSearch) -> Result<(), OpenSearchError> {
+    authorize_user(
+        context,
+        ask.user.as_ref(),
+        SEARCH,
+        &ask.search.index,
+        "A search across clusters",
+    )
+}
+
+/// With security on here, a request from another cluster needs a `user` whose roles here allow `action` on `index`,
+/// without document- or field-level restrictions, which no request across clusters applies (ADR 0086, ADR 0087).
+/// `what` names the request in the refusal.
+///
+/// # Errors
+///
+/// 403 without a user while security is on, for missing permissions, or for restrictions.
+pub(crate) fn authorize_user(
+    context: &Context,
+    user: Option<&RemoteUser>,
+    action: &'static str,
+    index: &str,
+    what: &str,
+) -> Result<(), OpenSearchError> {
     let Some(layer) = context.cluster.security.get() else {
         if context.cluster.secured {
             return Err(OpenSearchError::security(
-                "security is not ready for searches from other clusters",
+                "security is not ready for requests from other clusters",
             ));
         }
         return Ok(());
     };
-    let Some(user) = &ask.user else {
+    let Some(user) = user else {
         return Err(OpenSearchError::security(
-            "a search from another cluster needs a user when security is on",
+            "a request from another cluster needs a user when security is on",
         ));
     };
     let user = User {
@@ -374,12 +414,12 @@ fn authorize(context: &Context, ask: &RemoteSearch) -> Result<(), OpenSearchErro
     };
     let subject = edgewit_security::Security::subject(&layer.security.config(), user, None);
     let required = edgewit_security::action::Required {
-        indices: vec![(SEARCH, ask.search.index.clone())],
+        indices: vec![(action, index.to_owned())],
         ..edgewit_security::action::Required::default()
     };
     layer.check(&subject, &required)?;
     if subject.privileges.restricts() {
-        return Err(restrictions::unsupported("A search across clusters", None));
+        return Err(restrictions::unsupported(what, None));
     }
     Ok(())
 }

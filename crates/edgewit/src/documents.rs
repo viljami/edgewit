@@ -278,6 +278,7 @@ pub async fn delete(
     let (meta, written) = blocking(move || {
         id::check(&id)?;
         let (meta, shard) = engine.index_for(&index, &id)?;
+        meta.settings.followed(&meta.name)?;
         active.wait(&meta, &shard)?;
         let written = shard.write(&id, |_| Ok(Change::Delete))?;
         refresh.apply(&shard)?;
@@ -345,6 +346,7 @@ async fn index_document(
         };
         let (mut meta, mut shard) = engine.index_for(&index, &id)?;
         meta.settings.writable(&meta.name)?;
+        meta.settings.followed(&meta.name)?;
         let fields = document::parse(source.as_bytes())?;
         if engine.map_dynamic(&meta, &id, &fields)?.is_some() {
             (meta, shard) = engine.index_for(&index, &id)?;
