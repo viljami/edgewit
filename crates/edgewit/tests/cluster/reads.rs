@@ -113,3 +113,48 @@ async fn collapse_keeps_the_best_hit_of_each_value_over_every_node() {
         .collect();
     assert_eq!(inner, [&json!("9"), &json!("6")]);
 }
+
+/// `top_hits` and `filters` over shards on three nodes run as searches of each bucket over the cluster (ADR 0093).
+#[tokio::test(flavor = "multi_thread")]
+async fn top_hits_and_filters_search_every_node() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(LOGS).await;
+    let best = r#"{"top_hits":{"size":1,"sort":[{"n":"desc"}],"_source":false}}"#;
+    let body = format!(
+        r#"{{"size":0,"aggs":{{
+            "tags":{{"terms":{{"field":"tag"}},"aggs":{{"best":{best}}}}},
+            "parts":{{"filters":{{"filters":{{"high":{{"range":{{"n":{{"gte":5}}}}}},
+                "low":{{"range":{{"n":{{"lt":5}}}}}}}}}},"aggs":{{"best":{best}}}}}}}}}"#
+    );
+    let (status, found) = cluster
+        .call(at, Method::POST, "/logs/_search", Some(&body))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{found}");
+    let tags: Vec<(&Value, &Value, &Value)> = found["aggregations"]["tags"]["buckets"]
+        .as_array()
+        .expect("buckets")
+        .iter()
+        .map(|bucket| {
+            let best = &bucket["best"]["hits"];
+            (
+                &bucket["key"],
+                &best["total"]["value"],
+                &best["hits"][0]["_id"],
+            )
+        })
+        .collect();
+    assert_eq!(
+        tags,
+        [
+            (&json!("t0"), &json!(4), &json!("9")),
+            (&json!("t1"), &json!(3), &json!("7")),
+            (&json!("t2"), &json!(3), &json!("8"))
+        ],
+        "{found}"
+    );
+    let parts = &found["aggregations"]["parts"]["buckets"];
+    for (key, count, id) in [("high", 5, "9"), ("low", 5, "4")] {
+        assert_eq!(parts[key]["doc_count"], count, "{found}");
+        assert_eq!(parts[key]["best"]["hits"]["hits"][0]["_id"], id, "{found}");
+    }
+}
