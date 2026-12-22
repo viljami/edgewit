@@ -117,6 +117,24 @@ fn an_in_sync_replica_takes_over_from_a_gone_primary() {
 }
 
 #[test]
+fn the_other_replicas_are_brought_in_line_with_a_new_primary() {
+    let mut state = cluster(&["a", "b", "c"], 1, 2);
+    let primary = state.allocation["u1"][0].primary.clone().unwrap();
+    let replicas = state.allocation["u1"][0].replicas.clone();
+    in_sync(&mut state, 0, &replicas[0], 11);
+    in_sync(&mut state, 0, &replicas[1], 12);
+    let others = ["a", "b", "c"].into_iter().filter(|id| *id != primary);
+    live(&mut state, &others.collect::<Vec<_>>(), 13);
+    let copies = &state.allocation["u1"][0];
+    let promoted = copies.primary.clone().unwrap();
+    assert!(replicas.contains(&promoted));
+    assert_eq!(copies.term, 2);
+    // It may have missed the old primary's last writes, which the new primary's own reuse their `_seq_no`s.
+    assert!(copies.in_sync.is_empty(), "{copies:?}");
+    assert!(!copies.replicas.contains(&promoted), "{copies:?}");
+}
+
+#[test]
 fn a_replica_not_in_sync_does_not_take_over() {
     let mut state = cluster(&["a", "b"], 1, 1);
     let primary = state.allocation["u1"][0].primary.clone().unwrap();

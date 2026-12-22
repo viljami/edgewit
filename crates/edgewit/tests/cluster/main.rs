@@ -8,6 +8,7 @@ mod by_query;
 mod ccr;
 mod disk;
 mod dynamic;
+mod failover;
 mod filters;
 mod forming;
 mod held;
