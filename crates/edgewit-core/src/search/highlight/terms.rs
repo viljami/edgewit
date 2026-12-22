@@ -1,23 +1,27 @@
-//! The terms a query looks for, by field, to mark in a hit's `highlight` ([`super`]).
+//! What a query looks for, by field, to mark in a hit's `highlight` ([`super`]): words of a `text` value, and whole
+//! `keyword` values.
+
+use std::ops::{Bound, RangeBounds};
 
 use serde_json::Value;
 
 use super::super::{
     fuzzy::{self, Rule, edits},
     lucene_regex::{self, Regex},
-    query::Query,
+    query::{Query, Range},
     query_string::{
         ast::unescape,
         syntax::{self, Node, Occur},
     },
-    term_pattern::Kind,
+    term_pattern::{self, Kind, TermPattern},
 };
 use crate::catalog::glob_matches;
 
-/// What a word of a field's value must be to be marked.
+/// What a word, or a whole `keyword` value, must be to be marked. Words are compared lowercased, whole values as they
+/// are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Word {
-    /// A lowercased word.
+    /// This text.
     Exact(String),
     /// Query text a field's analyzer cuts into words, and its lowercased words.
     Text(String, Vec<String>),
@@ -27,8 +31,38 @@ pub enum Word {
     Glob(String),
     /// A regular expression, which must match the whole word.
     Regex(Box<Regex>),
-    /// A lowercased term and how many edits away a word may be.
+    /// A term and how many edits away a word may be.
     Fuzzy(String, Rule),
+    /// A pattern, by the rules of the query it comes from.
+    Pattern(term_pattern::Matcher),
+    /// Between two texts.
+    Range(Bound<String>, Bound<String>),
+}
+
+/// What a query marks.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Matchers {
+    /// In `text` values.
+    pub words: Vec<Matcher>,
+    /// Whole `keyword` values.
+    pub values: Vec<Matcher>,
+}
+
+impl Matchers {
+    fn word(&mut self, fields: Option<Vec<String>>, word: Word) {
+        self.words.push(Matcher { fields, word });
+    }
+
+    fn value(&mut self, fields: Option<Vec<String>>, word: Word) {
+        self.values.push(Matcher { fields, word });
+    }
+
+    /// A pattern on whole values; one that does not parse marks nothing.
+    fn pattern(&mut self, fields: Option<Vec<String>>, pattern: &TermPattern) {
+        if let Ok(matcher) = term_pattern::Matcher::new(pattern) {
+            self.value(fields, Word::Pattern(matcher));
+        }
+    }
 }
 
 /// A word to mark and the fields it counts on (`None`: every field).
@@ -36,8 +70,6 @@ pub enum Word {
 pub struct Matcher {
     pub fields: Option<Vec<String>>,
     pub word: Word,
-    /// A whole value given verbatim (`term` on a keyword), marked as one piece.
-    pub whole: Option<String>,
 }
 
 impl Matcher {
@@ -60,7 +92,7 @@ impl Matcher {
         }
     }
 
-    /// Whether `word` (lowercased) is one this matcher marks.
+    /// Whether `word` (lowercased, unless it is a whole value) is one this matcher marks.
     #[must_use]
     pub fn marks(&self, word: &str) -> bool {
         match &self.word {
@@ -77,14 +109,20 @@ impl Matcher {
                     && word.len() >= prefix
                     && edits(&term[prefix..], &word[prefix..], *rule).is_some()
             }
+            Word::Pattern(pattern) => pattern.matches(word),
+            Word::Range(low, high) => {
+                let low = low.as_ref().map(String::as_str);
+                let high = high.as_ref().map(String::as_str);
+                RangeBounds::<str>::contains(&(low, high), word)
+            }
         }
     }
 }
 
-/// The matcher of a fuzzy term: its words within the edits it allows.
+/// A fuzzy term: the words within the edits it allows.
 fn fuzzy_word(value: &str, options: &fuzzy::Options) -> Word {
     Word::Fuzzy(
-        value.to_lowercase(),
+        value.to_owned(),
         Rule {
             max_edits: options.fuzziness.distance(value),
             prefix_length: usize::try_from(options.prefix_length).unwrap_or(0),
@@ -95,17 +133,19 @@ fn fuzzy_word(value: &str, options: &fuzzy::Options) -> Word {
 
 /// The matchers of every positive clause of `query`; `must_not` clauses mark nothing.
 #[must_use]
-pub fn of(query: &Query) -> Vec<Matcher> {
-    let mut out = Vec::new();
+pub fn of(query: &Query) -> Matchers {
+    let mut out = Matchers::default();
     collect(query, &mut out);
     out
 }
 
-fn collect(query: &Query, out: &mut Vec<Matcher>) {
+fn collect(query: &Query, out: &mut Matchers) {
     match query {
-        Query::Term { field, value, .. } => out.push(term(field, value)),
+        Query::Term { field, value, .. } => term(field, value, out),
         Query::Terms { field, values, .. } => {
-            out.extend(values.iter().map(|value| term(field, value)));
+            for value in values {
+                term(field, value, out);
+            }
         }
         Query::Bool(bool) => {
             for clause in bool.must.iter().chain(&bool.should).chain(&bool.filter) {
@@ -114,43 +154,34 @@ fn collect(query: &Query, out: &mut Vec<Matcher>) {
         }
         Query::Match(query) => {
             let fields = Some(vec![query.field.clone()]);
-            let mut split = split_words(&text(&query.query));
-            let last = split.pop_if(|_| query.last_is_prefix);
-            near_words(fields.clone(), split, query.fuzzy.as_ref(), out);
-            out.extend(last.map(|last| matcher(fields, Word::Prefix(last))));
+            let text = text(&query.query);
+            if query.last_is_prefix {
+                started(fields, &text, query.fuzzy.as_ref(), out);
+            } else {
+                near(fields, &text, query.fuzzy.as_ref(), out);
+            }
         }
         Query::MatchPhrase(query) => {
-            words(
-                Some(std::slice::from_ref(&query.field)),
+            words(Some(vec![query.field.clone()]), &text(&query.query), out);
+        }
+        Query::PhrasePrefix(query) => {
+            started(Some(vec![query.field.clone()]), &query.query, None, out);
+        }
+        Query::MultiMatch(query) => {
+            near(
+                names(&query.fields),
                 &text(&query.query),
+                query.fuzzy.as_ref(),
                 out,
             );
         }
-        Query::PhrasePrefix(query) => {
-            let fields = Some(vec![query.field.clone()]);
-            let mut split = split_words(&query.query);
-            let last = split.pop();
-            near_words(fields.clone(), split, None, out);
-            if let Some(last) = last {
-                out.push(matcher(fields, Word::Prefix(last)));
-            }
-        }
-        Query::MultiMatch(query) => {
-            let split = split_words(&text(&query.query));
-            near_words(names(&query.fields), split, query.fuzzy.as_ref(), out);
-        }
         Query::Fuzzy(query) => {
-            let fields = query
-                .fields
-                .iter()
-                .map(|(field, _)| field.clone())
-                .collect();
-            out.push(matcher(
-                Some(fields),
-                fuzzy_word(&query.value, &query.options),
-            ));
+            let fields = names(&query.fields);
+            fuzzy_term(fields, &query.value, &query.options, out);
         }
         Query::TermPattern(pattern) => {
+            let fields = Some(vec![pattern.field.clone()]);
+            out.pattern(fields.clone(), pattern);
             let value = pattern.value.to_lowercase();
             let word = match pattern.kind {
                 Kind::Prefix => Word::Prefix(value),
@@ -162,7 +193,7 @@ fn collect(query: &Query, out: &mut Vec<Matcher>) {
                     }
                 }
             };
-            out.push(matcher(Some(vec![pattern.field.clone()]), word));
+            out.word(fields, word);
         }
         Query::QueryString(query) => {
             let rules = super::super::query_string::rules(query);
@@ -180,15 +211,15 @@ fn collect(query: &Query, out: &mut Vec<Matcher>) {
         }
         Query::ConstantScore { filter, .. } => collect(filter, out),
         Query::Nested(nested) => collect(&nested.query, out),
-        Query::MatchAll { .. }
-        | Query::Range(_)
-        | Query::Exists { .. }
-        | Query::Ids { .. }
-        | Query::Geo { .. } => {}
+        Query::Range(range) => {
+            let (low, high) = bounds(range);
+            out.value(Some(vec![range.field.clone()]), Word::Range(low, high));
+        }
+        Query::MatchAll { .. } | Query::Exists { .. } | Query::Ids { .. } | Query::Geo { .. } => {}
     }
 }
 
-fn syntax_node(occur: Occur, node: &Node, fields: Option<&Vec<String>>, out: &mut Vec<Matcher>) {
+fn syntax_node(occur: Occur, node: &Node, fields: Option<&Vec<String>>, out: &mut Matchers) {
     if occur == Occur::MustNot {
         return;
     }
@@ -198,11 +229,18 @@ fn syntax_node(occur: Occur, node: &Node, fields: Option<&Vec<String>>, out: &mu
             .map(|field| vec![field])
             .or_else(|| fields.cloned())
     };
+    let pattern = |kind, value: &str| TermPattern {
+        kind,
+        field: String::new(),
+        value: value.to_owned(),
+        case_insensitive: false,
+        boost: 1.0,
+    };
     match node {
         Node::Term { field, text, .. } | Node::Phrase { field, text, .. } => {
-            words(on(field).as_deref(), &unescape(text), out);
+            words(on(field), text, out);
         }
-        Node::Words { words: run } => words(fields.map(Vec::as_slice), &run.join(" "), out),
+        Node::Words { words: run } => words(fields.cloned(), &run.join(" "), out),
         Node::Fuzzy {
             field,
             text,
@@ -213,16 +251,26 @@ fn syntax_node(occur: Occur, node: &Node, fields: Option<&Vec<String>>, out: &mu
             if let Some(edits) = similarity {
                 options.fuzziness = fuzzy::Fuzziness::Edits(*edits);
             }
-            out.push(matcher(on(field), fuzzy_word(text, &options)));
+            fuzzy_term(on(field), text, &options, out);
         }
-        Node::Regex { field, pattern, .. } => {
-            if let Ok(regex) = Regex::new(&pattern.to_lowercase(), lucene_regex::ALL, false) {
-                out.push(matcher(on(field), Word::Regex(Box::new(regex))));
+        Node::Regex {
+            field,
+            pattern: regex,
+            ..
+        } => {
+            out.pattern(on(field), &pattern(Kind::Regexp(lucene_regex::ALL), regex));
+            if let Ok(regex) = Regex::new(&regex.to_lowercase(), lucene_regex::ALL, false) {
+                out.word(on(field), Word::Regex(Box::new(regex)));
             }
         }
-        Node::Pattern { field, pattern, .. } => {
-            let pattern = unescape(pattern).to_lowercase().replace('?', "*");
-            out.push(matcher(on(field), Word::Glob(pattern)));
+        Node::Pattern {
+            field,
+            pattern: glob,
+            ..
+        } => {
+            out.pattern(on(field), &pattern(Kind::Wildcard, glob));
+            let glob = unescape(glob).to_lowercase().replace('?', "*");
+            out.word(on(field), Word::Glob(glob));
         }
         Node::Group { field, clauses, .. } => {
             let inner = on(field);
@@ -230,51 +278,103 @@ fn syntax_node(occur: Occur, node: &Node, fields: Option<&Vec<String>>, out: &mu
                 syntax_node(*occur, node, inner.as_ref(), out);
             }
         }
-        Node::Range { .. } | Node::Exists { .. } | Node::All => {}
+        Node::Range {
+            field,
+            lower,
+            upper,
+            include_lower,
+            include_upper,
+            ..
+        } => {
+            let word = Word::Range(
+                bound(lower.clone(), *include_lower),
+                bound(upper.clone(), *include_upper),
+            );
+            out.value(on(field), word);
+        }
+        Node::Exists { .. } | Node::All => {}
     }
 }
 
-/// `term` and `terms`: the value as a word, and verbatim as a whole value.
-fn term(field: &str, value: &Value) -> Matcher {
+fn bounds(range: &Range) -> (Bound<String>, Bound<String>) {
+    let bound = |included: &Option<Value>, excluded: &Option<Value>| match excluded {
+        Some(_) => self::bound(excluded.as_ref().map(text), false),
+        None => self::bound(included.as_ref().map(text), true),
+    };
+    (bound(&range.gte, &range.gt), bound(&range.lte, &range.lt))
+}
+
+fn bound(text: Option<String>, included: bool) -> Bound<String> {
+    match text {
+        Some(text) if included => Bound::Included(text),
+        Some(text) => Bound::Excluded(text),
+        None => Bound::Unbounded,
+    }
+}
+
+/// `term` and `terms`: the value.
+fn term(field: &str, value: &Value, out: &mut Matchers) {
+    let fields = Some(vec![field.to_owned()]);
     let text = text(value);
-    Matcher {
-        fields: Some(vec![field.to_owned()]),
-        word: Word::Exact(text.to_lowercase()),
-        whole: Some(text),
-    }
+    out.word(fields.clone(), Word::Exact(text.to_lowercase()));
+    out.value(fields, Word::Exact(text));
 }
 
-fn words(fields: Option<&[String]>, text: &str, out: &mut Vec<Matcher>) {
-    out.push(matcher(
-        fields.map(<[String]>::to_vec),
+/// The words of `text`, or all of it.
+fn words(fields: Option<Vec<String>>, text: &str, out: &mut Matchers) {
+    out.word(
+        fields.clone(),
         Word::Text(text.to_owned(), split_words(text)),
-    ));
+    );
+    out.value(fields, Word::Exact(text.to_owned()));
 }
 
-/// The words `split` of `text`, or with `fuzzy` the words near them.
-fn near_words(
+/// The words of `text`, or with `fuzzy` the words near them, or all of it.
+fn near(
     fields: Option<Vec<String>>,
-    split: Vec<String>,
+    text: &str,
     fuzzy: Option<&fuzzy::Options>,
-    out: &mut Vec<Matcher>,
+    out: &mut Matchers,
 ) {
-    match fuzzy {
-        Some(options) => out.extend(
-            split
-                .iter()
-                .map(|word| matcher(fields.clone(), fuzzy_word(word, options))),
-        ),
-        None if split.is_empty() => {}
-        None => out.push(matcher(fields, Word::Text(split.join(" "), split))),
+    let Some(options) = fuzzy else {
+        return words(fields, text, out);
+    };
+    for word in split_words(text) {
+        out.word(fields.clone(), fuzzy_word(&word, options));
     }
+    out.value(fields, fuzzy_word(text, options));
 }
 
-fn matcher(fields: Option<Vec<String>>, word: Word) -> Matcher {
-    Matcher {
-        fields,
-        word,
-        whole: None,
+/// As [`near`], where the last word is the start of one, or `text` the start of a value.
+fn started(
+    fields: Option<Vec<String>>,
+    text: &str,
+    fuzzy: Option<&fuzzy::Options>,
+    out: &mut Matchers,
+) {
+    let mut split = split_words(text);
+    let last = split.pop();
+    for word in split {
+        let word = match fuzzy {
+            Some(options) => fuzzy_word(&word, options),
+            None => Word::Text(word.clone(), vec![word]),
+        };
+        out.word(fields.clone(), word);
     }
+    if let Some(last) = last {
+        out.word(fields.clone(), Word::Prefix(last));
+    }
+    out.value(fields, Word::Prefix(text.to_owned()));
+}
+
+fn fuzzy_term(
+    fields: Option<Vec<String>>,
+    text: &str,
+    options: &fuzzy::Options,
+    out: &mut Matchers,
+) {
+    out.word(fields.clone(), fuzzy_word(&text.to_lowercase(), options));
+    out.value(fields, fuzzy_word(text, options));
 }
 
 /// Field names without their boosts; none means every field.
