@@ -38,9 +38,7 @@ impl Engine {
         document::check(&rules, id, document)?;
         mapped.check_mapping_limits()?;
         if let Some(peers) = self.peers() {
-            peers
-                .put_mapping(&meta.name, update.render().to_string().into_bytes())
-                .map_err(IndexError::illegal_argument)?;
+            peers.put_mapping(&meta.name, update.render().to_string().into_bytes())?;
         } else {
             self.catalog()
                 .update(std::slice::from_ref(&meta.name), |meta| {
