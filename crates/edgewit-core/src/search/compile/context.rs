@@ -1,0 +1,42 @@
+//! What a query is compiled with.
+
+use tantivy::Searcher;
+
+use crate::{mapping::Mappings, search::nested::Nesting, settings::Limits, store::SchemaFields};
+
+/// What a query needs to know about the shard it runs on.
+pub struct Context<'a> {
+    pub mappings: &'a Mappings,
+    pub searcher: &'a Searcher,
+    pub schema: SchemaFields,
+    /// Epoch milliseconds for `now` in date math.
+    pub now: i64,
+    pub index: &'a str,
+    pub uuid: &'a str,
+    /// The index's limits on a query's size.
+    pub limits: &'a Limits,
+    /// With `dfs_query_then_fetch` (ADR 0019): every shard the search runs on, whose term and collection statistics
+    /// score text together. Empty: this shard's own statistics, as `query_then_fetch` scores.
+    pub peers: &'a [Searcher],
+    /// What its `nested` queries run on, and the objects of them.
+    pub nesting: Nesting<'a>,
+}
+
+impl Context<'_> {
+    /// For a query nobody reads the scores of.
+    pub(in crate::search) fn unscored(&self) -> Context<'_> {
+        Context {
+            nesting: self.nesting.unscored(),
+            ..*self
+        }
+    }
+
+    /// What scores text: this shard, or with `dfs_query_then_fetch` every shard.
+    pub(in crate::search) fn weighed_by(&self) -> &[Searcher] {
+        if self.peers.is_empty() {
+            std::slice::from_ref(self.searcher)
+        } else {
+            self.peers
+        }
+    }
+}

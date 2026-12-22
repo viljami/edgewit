@@ -4,7 +4,9 @@
 use super::{
     Filters, Target, compile,
     describe::{describe, expanded},
-    filtered, now,
+    filtered,
+    nested::Nesting,
+    now,
 };
 use crate::error::IndexError;
 
@@ -27,6 +29,11 @@ pub fn validate(
     all_shards: bool,
 ) -> Vec<Checked> {
     let now = now();
+    // The query is only built, so there is no document to look for.
+    let none = [super::query::Query::Ids {
+        values: Vec::new(),
+        boost: 1.0,
+    }];
     let mut checked: Vec<Checked> = Vec::new();
     for (meta, shard) in targets {
         if !all_shards && checked.iter().any(|done| done.index == meta.name) {
@@ -43,6 +50,7 @@ pub fn validate(
             uuid: &meta.uuid,
             limits: &meta.settings.limits,
             peers: &[],
+            nesting: Nesting::default().within(&none),
         };
         let result =
             compile::compile(query, &ctx).map(|_| describe(&expanded(query, &ctx), &meta.mappings));

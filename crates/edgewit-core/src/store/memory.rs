@@ -1,0 +1,87 @@
+//! Documents in an index that lives in memory for one search (ADR 0117).
+
+use std::io;
+
+use tantivy::{
+    Index, IndexReader, IndexSettings, ReloadPolicy, Searcher, TantivyDocument,
+    directory::RamDirectory, indexer::SingleSegmentIndexWriter, schema::Schema, store::Compressor,
+};
+
+use super::{SchemaFields, fields_value, text};
+use crate::fields::Indexed;
+
+/// The least memory tantivy's writer takes.
+const WRITER: usize = 15_000_000;
+
+/// Adds `values` to `document`, as every index of Edgewit holds them.
+pub(super) fn add_values(
+    document: &mut TantivyDocument,
+    schema: &SchemaFields,
+    values: &[(String, Indexed)],
+) {
+    if let Some(object) = fields_value::json_object(values) {
+        document.add_field_value(schema.fields, &object);
+    }
+    if let Some((text, norms)) = text::json_objects(values) {
+        document.add_field_value(schema.text, &text);
+        document.add_field_value(schema.norms, &norms);
+    }
+}
+
+/// An index in memory, of one segment.
+pub struct Memory {
+    writer: SingleSegmentIndexWriter,
+    schema: SchemaFields,
+}
+
+impl Memory {
+    /// An empty index with the `schema` of a shard, whose fields are `fields`.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn new(schema: &Schema, fields: SchemaFields) -> io::Result<Self> {
+        let writer = Index::builder()
+            .schema(schema.clone())
+            .settings(IndexSettings {
+                docstore_compression: Compressor::None,
+                ..IndexSettings::default()
+            })
+            .tokenizers(text::tokenizers())
+            .single_segment_index_writer(RamDirectory::create(), WRITER)
+            .map_err(io::Error::other)?;
+        Ok(Self {
+            writer,
+            schema: fields,
+        })
+    }
+
+    /// Adds a document after the others, with its `_id` when a query asks for it.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn add(&mut self, id: Option<&str>, values: &[(String, Indexed)]) -> io::Result<()> {
+        let mut document = TantivyDocument::new();
+        if let Some(id) = id {
+            document.add_text(self.schema.id, id);
+        }
+        add_values(&mut document, &self.schema, values);
+        self.writer.add_document(document).map_err(io::Error::other)
+    }
+
+    /// The documents added, their doc ids in the order they came.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn searcher(self) -> io::Result<Searcher> {
+        let index = self.writer.finalize().map_err(io::Error::other)?;
+        let reader: IndexReader = index
+            .reader_builder()
+            .reload_policy(ReloadPolicy::Manual)
+            .try_into()
+            .map_err(io::Error::other)?;
+        Ok(reader.searcher())
+    }
+}
