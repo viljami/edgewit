@@ -16,7 +16,9 @@ use tantivy::DocAddress;
 use super::{
     Plan, SearchResult, Target,
     collect::{Hit, best},
-    collect_target, now, render_hit,
+    collect_target,
+    nested::inner_hits,
+    now, render_hit,
     request::SearchRequest,
     sort::{Key, SortField, score_value},
     sort_specs,
@@ -163,11 +165,16 @@ fn placed(
         let (collected, shard_aggs) = result.map_err(|err| err.on_shard(&meta.name))?;
         let mut hits = collected.hits;
         best(&fields, &mut hits, keep);
+        let mut shown = hits
+            .iter()
+            .map(|hit| render_hit(targets, request, &fields, hit, field_sorted))
+            .collect::<Result<Vec<_>, IndexError>>()?;
+        inner_hits::add(targets, &request.query, &hits, now, &mut shown)?;
         let hits = hits
             .iter()
-            .map(|hit| {
-                let rendered =
-                    render_hit(targets, request, &fields, hit, field_sorted)?.to_string();
+            .zip(shown)
+            .map(|(hit, shown)| {
+                let rendered = shown.to_string();
                 breaker::grew(rendered.len());
                 charge
                     .check("hits")
