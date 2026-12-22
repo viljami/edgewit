@@ -17,7 +17,12 @@ async fn others(cluster: &Cluster) -> Vec<usize> {
 
 async fn count(cluster: &Cluster, index: &str) -> Value {
     let refresh = format!("/{index}/_refresh");
-    cluster.call(0, Method::POST, &refresh, None).await;
+    let (status, refreshed) = cluster.call(0, Method::POST, &refresh, None).await;
+    assert_eq!(
+        (status, &refreshed["_shards"]["failed"]),
+        (StatusCode::OK, &json!(0)),
+        "{refreshed}"
+    );
     cluster.get(0, &format!("/{index}/_count")).await["count"].clone()
 }
 

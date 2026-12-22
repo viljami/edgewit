@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::super::{Change, Shard};
+use super::super::{Change, Checkpoint, Shard};
 use crate::wal::{Op, Record};
 
 const MEMORY: usize = 15 << 20;
@@ -205,6 +205,37 @@ fn a_refresh_asked_for_waits_for_replicas_that_copy_segments(
     primary.refresh_asked().unwrap();
 
     assert_eq!(*replicas.0.lock().unwrap(), asked);
+}
+
+/// A primary that commits while it sends a write: the replica gets the write in a segment before its record.
+#[test]
+fn deletes_that_came_in_a_segment_are_not_taken_as_known() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let primary = open(a.path());
+    let replica = follower(b.path());
+    let mut records = vec![index(&primary, "a", "{}"), index(&primary, "b", "{}")];
+    replica.apply_replicated(&records, 1).unwrap();
+    let written = primary.write("a", |_| Ok(Change::Delete)).unwrap();
+    records.push(Record {
+        seq_no: written.seq_no,
+        op: Op::Delete,
+        version: written.version,
+        source: None,
+        ..records[0].clone()
+    });
+    primary.refresh().unwrap();
+    copy(&primary, &replica);
+    let held = |next_seq_no| Checkpoint {
+        term: 1,
+        next_seq_no,
+        known: true,
+    };
+
+    assert_eq!(replica.checkpoint(), held(3));
+    assert_eq!(replica.lacks(&held(2)).unwrap(), None);
+    replica.apply_replicated(&records[2..], 1).unwrap();
+    let missed = replica.lacks(&held(2)).unwrap().expect("a catch-up");
+    assert_eq!(missed.records, records[2..]);
 }
 
 #[test]

@@ -161,15 +161,6 @@ async fn replicas_wait_for_a_node_that_left_and_it_gets_them_back() {
         .filter(|copy| copy.ends_with(&lost_name))
         .count();
     assert!(held > 0, "{before:?}");
-    let shards = cluster
-        .get(coordinator, "/_cat/shards/logs?format=json")
-        .await;
-    let held_replicas = shards
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|row| row["prirep"] == "r" && row["node"] == lost_name.as_str())
-        .count();
 
     cluster.stop(lost).await;
     let health = cluster
@@ -222,9 +213,8 @@ async fn replicas_wait_for_a_node_that_left_and_it_gets_them_back() {
             .await["count"],
         10
     );
-    // The replicas the node held are caught up; a primary it held handed over, so its copy is of an older term and is
-    // copied whole.
-    assert_eq!(catch_ups(&cluster) - caught_up_before, held_replicas);
+    // Every copy is caught up, also the one of a primary the node held, which handed over (ADR 0128).
+    assert_eq!(catch_ups(&cluster) - caught_up_before, held);
     assert_eq!(
         recovered_from_peers(&cluster, coordinator, &lost_name).await,
         held
