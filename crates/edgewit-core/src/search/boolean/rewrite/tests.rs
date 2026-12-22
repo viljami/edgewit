@@ -47,10 +47,10 @@ fn boosted(word: &str, boost: f32) -> Compiled {
 /// A pure disjunction of single words, as `boolean` builds it.
 fn disjunction(words: &[&str]) -> Item {
     Item {
-        whole: text(
+        whole: Some(text(
             &words.iter().map(|&word| (word, 1.0)).collect::<Vec<_>>(),
             1,
-        ),
+        )),
         parts: Some(words.iter().map(|&one| word(one)).collect()),
     }
 }
@@ -75,7 +75,10 @@ fn show(query: &Compiled) -> String {
 }
 
 fn shown(items: &[Item]) -> Vec<String> {
-    items.iter().map(|item| show(&item.whole)).collect()
+    items
+        .iter()
+        .filter_map(|item| item.whole.as_ref().map(show))
+        .collect()
 }
 
 fn showns(queries: &[Compiled]) -> Vec<String> {

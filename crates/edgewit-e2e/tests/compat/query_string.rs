@@ -147,6 +147,28 @@ async fn query_string_refuses_malformed_syntax(#[case] text: &str) {
     assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
 }
 
+/// A group that needs all of its clauses around one that needs any, and so on: each level is work once, not twice.
+#[tokio::test]
+async fn deep_groups_of_and_and_or_are_answered() {
+    let index = index_with_text("qs-deep").await;
+    let query = (0..60).fold("fox".to_owned(), |inner, level| {
+        if level % 2 == 0 {
+            format!("(nothing OR {inner})")
+        } else {
+            format!("(quick AND {inner})")
+        }
+    });
+    let body = json!({"query": {"query_string": {"query": query, "fields": ["title", "body"]}}});
+    let answer = ok(
+        "POST",
+        &format!("/{index}/_search"),
+        Some(&body.to_string()),
+    )
+    .await;
+    assert_eq!(hit_ids(&answer), ["1", "4"]);
+    delete_index_quietly(&index).await;
+}
+
 /// Groups nest at most 200 deep in `query_string` (`search.query.max_query_nesting_depth`) and 1000 deep in
 /// `simple_query_string`; a deeper text fails the search instead of overflowing the parser's stack.
 #[rstest]
