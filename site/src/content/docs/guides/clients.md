@@ -25,6 +25,14 @@ Anything that talks to OpenSearch over its REST API can talk to Edgewit, as long
   `index.priority` and [a few more](../../reference/compatibility/)) are accepted and change nothing, so Data
   Prepper's templates apply as they are (3.49.0). Logstash's ECS templates also set
   `index.mapping.total_fields.limit`, which Edgewit does not have yet: remove that setting.
+- **Change a document only if nobody else did.** Read it, then send its `_seq_no` and `_primary_term` back with the
+  write (vNEXT). When someone changed it in between, the answer is a `409` and nothing is written: read it again.
+
+  ```bash
+  curl "http://<host>:9200/stock/_doc/1"   # "_seq_no": 7, "_primary_term": 1
+  curl -X PUT "http://<host>:9200/stock/_doc/1?if_seq_no=7&if_primary_term=1" \
+    -H 'Content-Type: application/json' -d '{"left": 4}'
+  ```
 
 ## Tested with
 
