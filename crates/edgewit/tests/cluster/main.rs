@@ -9,6 +9,7 @@ mod ccr;
 mod conditions;
 mod disk;
 mod dynamic;
+mod elections;
 mod failover;
 mod filters;
 mod forming;
