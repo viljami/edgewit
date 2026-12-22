@@ -275,6 +275,7 @@ them with a hyper-util client; `plugins::layer` sits inside `security::protect` 
 | Segment replication (ADR 0100) | `shard` | `cluster::segments` |
 | Limits on searches and writes (ADR 0103, 0115, 0120, 0125) | `breaker`, `stop` | `pressure`, `search::pool` |
 | Creating the index a write names (ADR 0124) | | `auto_create` |
+| Data streams (ADR 0130) | `data_stream`, `catalog::streams`, `engine::data_streams`, `template::data_stream` | `data_streams` |
 | Prometheus metrics (ADR 0081) | | `prometheus` |
 
 ## Request path
@@ -433,6 +434,7 @@ One line per file of `docs/adr/`. 0051, 0089, 0091 and 0122 were each given to t
 - [0127](adr/0127-silent-nodes.md) Giving up on silent nodes
 - [0128](adr/0128-resync-after-a-failover.md) Resync after a failover
 - [0129](adr/0129-forwarding-to-opensearch.md) Forwarding an index to a central OpenSearch
+- [0130](adr/0130-data-streams.md) Data streams, derived from their backing indices
 - [0131](adr/0131-indexing-pressure-in-a-cluster.md) The memory limit for writes between nodes
 - [0132](adr/0132-a-full-disk.md) A full disk loses no acknowledged write
 - [0133](adr/0133-settings-that-protect-a-cluster.md) Cluster settings that protect a cluster
