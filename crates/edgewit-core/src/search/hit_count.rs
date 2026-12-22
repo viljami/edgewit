@@ -5,7 +5,9 @@
 
 use tantivy::{Searcher, collector::Count};
 
-use super::{Filters, Target, bm25, clauses, compile::Context, filtered, now, query::Query};
+use super::{
+    Filters, Target, bm25, clauses, compile::Context, filtered, nested::Nesting, now, query::Query,
+};
 use crate::{
     error::IndexError,
     fields::lookup,
@@ -80,6 +82,7 @@ pub fn count_filtered(
             uuid: &meta.uuid,
             limits: &meta.settings.limits,
             peers: &[],
+            nesting: Nesting::default(),
         };
         let compiled = clauses::compile(query, &ctx).map_err(|err| err.on_shard(&meta.name))?;
         let found = searcher

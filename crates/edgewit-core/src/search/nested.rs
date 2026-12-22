@@ -1,18 +1,86 @@
-//! `nested` (OpenSearch Dashboards' saved-object reference search). Edgewit stores a `nested` field as an object
-//! (spec §5 limitations), so the inner query runs on the whole document: clauses on one nested object may match
-//! values of different objects of the same document.
+//! `nested` (ADR 0117): documents with an object of a `nested` field that matches the whole inner query by itself.
+//!
+//! A shard indexes an object's values as its document's. So the inner query without its negations first finds the
+//! documents that may match ([`candidates`]); their objects are read from `_source` into an index in memory, one
+//! document each ([`objects`]), and the inner query runs there.
 //! <https://docs.opensearch.org/3.10/query-dsl/joining/nested/>
 
-use super::query::{self, Bool, Query, boost, unsupported};
-use crate::{error::IndexError, json_tree::Node};
+use tantivy::{DocId, Score, query::EnableScoring};
 
-/// Parses `{"nested": {"path": "p", "query": {…}}}` with `score_mode`, `ignore_unmapped`, `inner_hits` and `boost`
+use super::{
+    boolean::scores,
+    compile::{Compiled, Context, shard_error},
+    full_text::text,
+    query::{self, Query, boost, unsupported},
+};
+use crate::{
+    error::IndexError,
+    fields,
+    json_tree::Node,
+    mapping::{FieldType, Mappings},
+};
+use joined::Joined;
+use objects::Objects;
+
+pub mod candidates;
+mod joined;
+mod objects;
+
+/// A parsed `nested` query.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Nested {
+    pub path: String,
+    pub query: Box<Query>,
+    pub score_mode: ScoreMode,
+    pub ignore_unmapped: bool,
+    pub boost: f32,
+}
+
+/// How the scores of a document's objects make its score.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScoreMode {
+    Avg,
+    Sum,
+    Min,
+    Max,
+    None,
+}
+
+/// What a query inside or beside a `nested` query runs on.
+#[derive(Clone, Copy, Default)]
+pub struct Nesting<'a> {
+    /// The objects it runs on; `None` for the documents of a shard.
+    scope: Option<&'a Objects>,
+    /// Queries that every document the search takes matches, so that objects of others need not be read.
+    within: &'a [Query],
+    /// Whether nobody reads its scores.
+    unscored: bool,
+}
+
+impl<'a> Nesting<'a> {
+    /// For queries whose documents all match `within`.
+    #[must_use]
+    pub fn within(self, within: &'a [Query]) -> Self {
+        Self { within, ..self }
+    }
+
+    /// For queries nobody reads the scores of.
+    #[must_use]
+    pub fn unscored(self) -> Self {
+        Self {
+            unscored: true,
+            ..self
+        }
+    }
+}
+
+/// Parses `{"nested": {"path": "p", "query": {…}}}` with `score_mode`, `ignore_unmapped` and `boost`; `inner_hits` is
 /// accepted.
 ///
 /// # Errors
 ///
 /// OpenSearch's `parsing_exception` for an unknown parameter, `illegal_argument_exception` for a missing `path` or
-/// `query`.
+/// `query` or an unknown `score_mode`, and those of the inner query.
 pub fn parse(body: &Node) -> Result<Query, IndexError> {
     let Some(params) = body.fields() else {
         return Err(IndexError::parsing(
@@ -20,26 +88,124 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             body.pos,
         ));
     };
-    let (mut path, mut inner, mut weight) = (false, None, 1.0);
+    let (mut path, mut inner) = (None, None);
+    let (mut weight, mut score_mode, mut ignore_unmapped) = (1.0, ScoreMode::Avg, false);
     for param in params {
         match param.name.as_str() {
-            "path" => path = true,
+            "path" => path = Some(text(&param.value)),
             "query" => inner = Some(query::parse(&param.value)?),
             "boost" => weight = boost("nested", &param.value)?,
-            "score_mode" | "ignore_unmapped" | "inner_hits" | "_name" => {}
+            "score_mode" => score_mode = ScoreMode::parse(&text(&param.value))?,
+            "ignore_unmapped" => ignore_unmapped = text(&param.value) == "true",
+            "inner_hits" | "_name" => {}
             _ => return Err(unsupported("nested", param)),
         }
     }
-    if !path {
-        return Err(IndexError::illegal_argument(
-            "[nested] requires 'path' field",
-        ));
-    }
-    let inner =
-        inner.ok_or_else(|| IndexError::illegal_argument("[nested] requires 'query' field"))?;
-    Ok(Query::Bool(Bool {
-        must: vec![inner],
+    let missing = |what| IndexError::illegal_argument(format!("[nested] requires '{what}' field"));
+    Ok(Query::Nested(Nested {
+        path: path.ok_or_else(|| missing("path"))?,
+        query: Box::new(inner.ok_or_else(|| missing("query"))?),
+        score_mode,
+        ignore_unmapped,
         boost: weight,
-        ..Bool::default()
     }))
 }
+
+impl ScoreMode {
+    fn parse(name: &str) -> Result<Self, IndexError> {
+        Ok(match name {
+            "avg" => Self::Avg,
+            "sum" => Self::Sum,
+            "min" => Self::Min,
+            "max" => Self::Max,
+            "none" => Self::None,
+            _ => {
+                return Err(IndexError::illegal_argument(format!(
+                    "No score mode for child query [{name}] found"
+                )));
+            }
+        })
+    }
+}
+
+/// The documents of `query` on a shard, or its objects inside another `nested` query's.
+///
+/// # Errors
+///
+/// OpenSearch's `query_shard_exception` for a path that is no `nested` field, those of the inner query, and the
+/// memory limit's.
+pub fn compile(ctx: &Context<'_>, query: &Nested) -> Result<Compiled, IndexError> {
+    let mut joined = Joined::new(ctx.searcher, query.score_mode, query.boost);
+    if is_mapped(ctx, query)? {
+        if let Some(told) = candidates::told(ctx, query) {
+            return super::compile::compile(&told, ctx);
+        }
+        let scored = !ctx.nesting.unscored && query.score_mode != ScoreMode::None;
+        let read = objects::Reading { query, scored };
+        objects::each(ctx, read, &mut |ctx, objects| {
+            joined.add(objects, &matches(ctx, &query.query)?);
+            Ok(())
+        })?;
+    }
+    Ok(Box::new(joined))
+}
+
+/// Whether the index has the `nested` field of `query`; not having it is an error unless it is `ignore_unmapped`.
+fn is_mapped(ctx: &Context<'_>, query: &Nested) -> Result<bool, IndexError> {
+    let path = &query.path;
+    let refused = |why: String| shard_error(ctx, format!("failed to create query: [nested] {why}"));
+    match fields::lookup(ctx.mappings, path) {
+        Some(FieldType::Object(_)) if ctx.mappings.is_nested(path) => {}
+        Some(FieldType::Object(_)) => {
+            return Err(refused(format!(
+                "nested object under path [{path}] is not of nested type"
+            )));
+        }
+        _ if query.ignore_unmapped => return Ok(false),
+        _ => {
+            return Err(refused(format!(
+                "failed to find nested object under path [{path}]"
+            )));
+        }
+    }
+    match ctx.nesting.scope {
+        Some(outer) if !is_under(path, outer.path()) => Err(refused(format!(
+            "path [{path}] is not inside [{}], whose objects the query runs on",
+            outer.path()
+        ))),
+        _ => Ok(true),
+    }
+}
+
+/// Whether the field at `path` is inside the object at `outer`; the root holds every field.
+fn is_under(path: &str, outer: &str) -> bool {
+    outer.is_empty()
+        || path
+            .strip_prefix(outer)
+            .is_some_and(|rest| rest.starts_with('.'))
+}
+
+/// The `nested` fields from `outer`, which is not one of them, down to `path`.
+fn levels<'a>(mappings: &Mappings, outer: &str, path: &'a str) -> Vec<&'a str> {
+    let ends = path.match_indices('.').map(|(dot, _)| dot);
+    ends.chain([path.len()])
+        .map(|end| &path[..end])
+        .filter(|at| is_under(at, outer) && mappings.is_nested(at))
+        .collect()
+}
+
+/// The objects of `ctx` that `query` matches, with their scores.
+fn matches(ctx: &Context<'_>, query: &Query) -> Result<Vec<(DocId, Score)>, IndexError> {
+    let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
+    let weight = super::compile::compile(query, ctx)?
+        .weight(EnableScoring::enabled_from_searcher(ctx.searcher))
+        .map_err(io)?;
+    // The objects are one segment, or none.
+    match ctx.searcher.segment_readers() {
+        [segment, ..] => scores(weight.as_ref(), segment, 1.0).map_err(io),
+        [] => Ok(Vec::new()),
+    }
+}
+
+#[cfg(test)]
+mod tests;

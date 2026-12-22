@@ -94,6 +94,13 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
         Query::MultiMatch(_) => "multi_match".to_owned(),
         Query::QueryString(query) => format!("query_string({})", query.query),
         Query::PhrasePrefix(query) => format!("{}:\"{}*\"", query.field, query.query),
+        Query::Nested(query) => boosted(
+            format!(
+                "ToParentBlockJoinQuery ({})",
+                describe(&query.query, mappings)
+            ),
+            query.boost,
+        ),
         Query::Geo { field, .. } => format!("geo({field})"),
     }
 }

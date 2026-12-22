@@ -181,6 +181,7 @@ fn collect(query: &Query, out: &mut Vec<Matcher>) {
             }
         }
         Query::ConstantScore { filter, .. } => collect(filter, out),
+        Query::Nested(nested) => collect(&nested.query, out),
         Query::MatchAll { .. }
         | Query::Range(_)
         | Query::Exists { .. }
