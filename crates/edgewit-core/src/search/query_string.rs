@@ -197,6 +197,9 @@ pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexErro
     } else if limits::too_many(widest) {
         return Err(failed("too many boolean clauses".to_owned()));
     }
+    for regex in ast::regexes(&clauses) {
+        limits::check_regex(ctx, regex, "[query_string]")?;
+    }
     let expander = Expander { ctx, query };
     let mut top = expander
         .group(&clauses, None, query.boost)

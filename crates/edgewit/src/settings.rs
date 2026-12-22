@@ -12,7 +12,7 @@ use axum::{
 };
 use edgewit_core::{
     catalog::{Catalog, glob_matches},
-    settings::Update,
+    settings::{Update, defaults::missing_from},
 };
 use serde_json::{Map, json};
 
@@ -24,14 +24,15 @@ use crate::{
 };
 
 /// The parameters `GET /{index}/_settings` accepts.
-const GET_PARAMS: &[&str] = &["flat_settings"];
+const GET_PARAMS: &[&str] = &["flat_settings", "include_defaults"];
 
-/// Handles `GET /{index}/_settings`: each resolved index's settings, as `GET /{index}` shows them.
+/// Handles `GET /{index}/_settings`: each resolved index's settings, as `GET /{index}` shows them, and with
+/// `include_defaults=true` the defaults of the settings it was not given.
 ///
 /// # Errors
 ///
-/// A 400 for an unrecognized parameter or a non-boolean `flat_settings` or `?pretty`; a 404 when a concrete name
-/// does not exist.
+/// A 400 for an unrecognized parameter or a non-boolean `flat_settings`, `include_defaults` or `?pretty`; a 404 when a
+/// concrete name does not exist.
 #[utoipa::path(
     get,
     path = "/{index}/_settings",
@@ -83,6 +84,7 @@ async fn settings(
     params::check(uri, query, GET_PARAMS)?;
     let pretty = render::is_pretty(query)?;
     let flat = params::boolean(query, "flat_settings")?.unwrap_or(false);
+    let with_defaults = params::boolean(query, "include_defaults")?.unwrap_or(false);
     let indices = blocking(move || {
         let names = catalog.resolve(&index)?;
         Ok(names
@@ -97,13 +99,20 @@ async fn settings(
     for meta in &indices {
         let mut all = Map::new();
         flatten("", &edgewit_core::render::index(meta)["settings"], &mut all);
+        let mut defaults = missing_from(&all);
         if let Some(patterns) = &patterns {
-            all.retain(|key, _| patterns.iter().any(|pattern| glob_matches(pattern, key)));
-            if all.is_empty() {
+            for settings in [&mut all, &mut defaults] {
+                settings.retain(|key, _| patterns.iter().any(|pattern| glob_matches(pattern, key)));
+            }
+            if all.is_empty() && !with_defaults {
                 continue;
             }
         }
-        body.insert(meta.name.clone(), json!({ "settings": shape(&all, flat) }));
+        let mut shown = json!({ "settings": shape(&all, flat) });
+        if with_defaults {
+            shown["defaults"] = shape(&defaults, flat);
+        }
+        body.insert(meta.name.clone(), shown);
     }
     Ok(render::json(&body.into(), pretty))
 }

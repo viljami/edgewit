@@ -1,0 +1,31 @@
+//! What `GET /{index}/_settings?include_defaults=true` shows for the settings an index was not given: OpenSearch's
+//! defaults of the OpenSearch settings Edgewit has.
+
+use serde_json::{Map, Value};
+
+/// The settings and their defaults, by their `index.` names.
+const DEFAULTS: &[(&str, &str)] = &[
+    ("index.append_only.enabled", "false"),
+    ("index.auto_expand_replicas", "false"),
+    ("index.blocks.read_only_allow_delete", "false"),
+    ("index.codec", "default"),
+    ("index.default_pipeline", "_none"),
+    ("index.final_pipeline", "_none"),
+    ("index.max_regex_length", "1000"),
+    ("index.max_terms_count", "65536"),
+    ("index.priority", "1"),
+    ("index.refresh_interval", "1s"),
+    ("index.translog.durability", "REQUEST"),
+    ("index.translog.sync_interval", "5s"),
+    ("index.unassigned.node_left.delayed_timeout", "1m"),
+];
+
+/// The defaults of the settings that are not in `given`, an index's own settings by their `index.` names.
+#[must_use]
+pub fn missing_from(given: &Map<String, Value>) -> Map<String, Value> {
+    DEFAULTS
+        .iter()
+        .filter(|(name, _)| !given.contains_key(*name))
+        .map(|(name, default)| ((*name).to_owned(), (*default).into()))
+        .collect()
+}
