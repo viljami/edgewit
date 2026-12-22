@@ -5,7 +5,7 @@
 //! An operation whose node no longer holds its primary (the primary moved, or this node routed with an older cluster
 //! state) is sent again once a newer state arrives, for up to [`RETRY_FOR`], as OpenSearch retries a write on its
 //! primary's new node. A node that is working on as many bytes of writes as it takes refuses its operations: a client
-//! gets a 429 for each of them, and Edgewit's own writes, which no client sends again, are sent again here (ADR 0126).
+//! gets a 429 for each of them, and Edgewit's own writes, which no client sends again, are sent again here (ADR 0131).
 
 use std::{
     collections::{BTreeMap, BTreeSet},

@@ -6,7 +6,7 @@
 //! A body without a length (chunked) counts as it arrives.
 //!
 //! In a cluster a write counts on the node its client asked (`coordinating`) and again on the node that holds its
-//! shard's primary, when that is another one (`primary`, ADR 0126). A replica never refuses what its primary accepted.
+//! shard's primary, when that is another one (`primary`, ADR 0131). A replica never refuses what its primary accepted.
 //! <https://docs.opensearch.org/3.10/install-and-configure/configuring-opensearch/index-settings/>
 
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
