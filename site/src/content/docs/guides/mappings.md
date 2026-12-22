@@ -163,6 +163,32 @@ indices follow them, and so do the ones you reindex or restore from a snapshot. 
 create a new one with the same mappings and copy the documents with `_reindex`. To keep long strings searchable in a new
 index, give the field a higher `ignore_above`, or map it without one.
 
+## Lists of objects
+
+Values of an `object` field are the document's own, so a search cannot tell which of them were together. Map a list whose
+objects matter one by one as `nested`, and search it with a `nested` query (vNEXT):
+
+```json
+PUT /orders
+{ "mappings": { "properties": { "items": { "type": "nested", "properties": {
+  "color": { "type": "keyword" }, "price": { "type": "long" } } } } } }
+
+GET /orders/_search
+{ "query": { "nested": {
+  "path": "items",
+  "query": { "bool": { "must": [ { "term": { "items.color": "red" } }, { "range": { "items.price": { "lt": 20 } } } ] } } } } }
+```
+
+This finds orders with one red item under 20, not those with a red item for 50 and a blue one for 10. `score_mode` says
+how their scores make the order's (`avg`, `sum`, `min`, `max` or `none`).
+
+Edgewit first finds the documents that may match, then reads their objects from `_source`. So a search is fast when its
+conditions are rare, and slow when most of a large index may match: `must_not` alone inside `nested` reads every document. A
+`filter` beside the `nested` query, such as a time range, makes that quick again.
+
+**Upgrading:** before vNEXT the conditions could hold on different objects of a document, so a search may now find fewer
+documents. Nothing has to be reindexed.
+
 ## How large mappings may grow
 
 A client that puts values into field names (`{"user_4711": true}`) would add fields forever, and every field costs
