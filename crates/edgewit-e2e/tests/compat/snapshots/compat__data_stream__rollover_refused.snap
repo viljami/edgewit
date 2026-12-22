@@ -1,0 +1,20 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+POST /$S/_rollover/other
+  400 {"error":{"reason":"new index name may not be specified when rolling over a data stream","root_cause":[{"reason":"new index name may not be specified when rolling over a data stream","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /$S/_rollover {"settings":{"number_of_shards":2}}
+  400 {"error":{"reason":"aliases, mappings, and index settings may not be specified when rolling over a data stream","root_cause":[{"reason":"aliases, mappings, and index settings may not be specified when rolling over a data stream","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /$S/_rollover {"mappings":{"properties":{"z":{"type":"long"}}}}
+  400 {"error":{"reason":"aliases, mappings, and index settings may not be specified when rolling over a data stream","root_cause":[{"reason":"aliases, mappings, and index settings may not be specified when rolling over a data stream","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /$S/_rollover {"aliases":{"zz":{}}}
+  400 {"error":{"reason":"aliases, mappings, and index settings may not be specified when rolling over a data stream","root_cause":[{"reason":"aliases, mappings, and index settings may not be specified when rolling over a data stream","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /$S/_rollover {"settings":{},"aliases":{}}
+  200 {"acknowledged":true,"conditions":{},"dry_run":false,"new_index":".ds-ID-a-000002","old_index":".ds-ID-a-000001","rolled_over":true,"shards_acknowledged":true}
+POST /$B/_rollover
+  400 {"error":{"reason":"rollover target is a [concrete index] but one of [alias,data_stream] was expected","root_cause":[{"reason":"rollover target is a [concrete index] but one of [alias,data_stream] was expected","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /ID-*/_rollover
+  400 {"error":{"reason":"rollover target [ID-*] does not exist","root_cause":[{"reason":"rollover target [ID-*] does not exist","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /ID-none/_rollover
+  400 {"error":{"reason":"rollover target [ID-none] does not exist","root_cause":[{"reason":"rollover target [ID-none] does not exist","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}

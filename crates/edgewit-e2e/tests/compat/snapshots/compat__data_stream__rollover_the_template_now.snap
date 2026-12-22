@@ -1,0 +1,12 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+PUT /_index_template/ID-t {"index_patterns":["ID-*"],"data_stream":{},"priority":500,"template":{"settings":{"number_of_replicas":0,"number_of_shards":2},"mappings":{"properties":{"m":{"type":"keyword"}}}}}
+  200 {"acknowledged":true}
+POST /$S/_rollover
+  200 {"acknowledged":true,"conditions":{},"dry_run":false,"new_index":".ds-ID-a-000002","old_index":".ds-ID-a-000001","rolled_over":true,"shards_acknowledged":true}
+GET /.ds-ID-a-000002/_settings/index.number_of_shards
+  200 {".ds-ID-a-000002":{"settings":{"index":{"number_of_shards":"2"}}}}
+GET /.ds-ID-a-000002/_mapping
+  200 {".ds-ID-a-000002":{"mappings":{"_data_stream_timestamp":{"enabled":true},"properties":{"@timestamp":{"type":"date"},"m":{"type":"keyword"}}}}}

@@ -1,0 +1,36 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+POST /$S/_rollover
+  200 {"acknowledged":true,"conditions":{},"dry_run":false,"new_index":".ds-ID-a-000002","old_index":".ds-ID-a-000001","rolled_over":true,"shards_acknowledged":true}
+PUT /$S/_create/1?refresh=true {"@timestamp":3}
+  201 {"_id":"1","_index":".ds-ID-a-000002","_primary_term":1,"_seq_no":0,"_shards":{"failed":0,"successful":1,"total":1},"_version":1,"forced_refresh":true,"result":"created"}
+PUT /$B/_doc/1?if_seq_no=0&if_primary_term=1&refresh=true {"@timestamp":4}
+  200 {"_id":"1","_index":".ds-ID-a-000001","_primary_term":1,"_seq_no":2,"_shards":{"failed":0,"successful":1,"total":1},"_version":2,"forced_refresh":true,"result":"updated"}
+POST /$S/_rollover
+  200 {"acknowledged":true,"conditions":{},"dry_run":false,"new_index":".ds-ID-a-000003","old_index":".ds-ID-a-000002","rolled_over":true,"shards_acknowledged":true}
+POST /_bulk?refresh=true {"create":{"_index":"$S","_id":"9"}}\n{"@timestamp":5}\n
+  200 {"errors":false,"items":[{"create":{"_id":"9","_index":".ds-ID-a-000003","_primary_term":1,"_seq_no":0,"_shards":{"failed":0,"successful":1,"total":1},"_version":1,"forced_refresh":true,"result":"created","status":201}}],"took":"[took]"}
+GET /_data_stream/$S
+  200 {"data_streams":[{"generation":3,"indices":[{"index_name":".ds-ID-a-000001","index_uuid":"[uuid]"},{"index_name":".ds-ID-a-000002","index_uuid":"[uuid]"},{"index_name":".ds-ID-a-000003","index_uuid":"[uuid]"}],"name":"ID-a","status":"GREEN","template":"ID-t","timestamp_field":{"name":"@timestamp"}}]}
+GET /_data_stream/$S/_stats
+  200 {"_shards":{"failed":0,"successful":3,"total":3},"backing_indices":3,"data_stream_count":1,"data_streams":[{"backing_indices":3,"data_stream":"ID-a","maximum_timestamp":1767312000000,"store_size_bytes":"[store_size_bytes]"}],"total_store_size_bytes":"[total_store_size_bytes]"}
+POST /$S/_search {"sort":"@timestamp"}
+  200 {"_shards":{"failed":0,"skipped":0,"successful":3,"total":3},"hits":{"hits":[{"_id":"1","_index":".ds-ID-a-000002","_score":null,"_source":{"@timestamp":3},"sort":[3]},{"_id":"1","_index":".ds-ID-a-000001","_score":null,"_source":{"@timestamp":4},"sort":[4]},{"_id":"9","_index":".ds-ID-a-000003","_score":null,"_source":{"@timestamp":5},"sort":[5]},{"_id":"2","_index":".ds-ID-a-000001","_score":null,"_source":{"@timestamp":"2026-01-02T00:00:00Z","n":2},"sort":[1767312000000]}],"max_score":null,"total":{"relation":"eq","value":4}},"timed_out":false,"took":"[took]"}
+GET /$S/_doc/9
+  404 {"error":{"excluded_ds":"true","reason":"no such index [null]","resource.id":"ID-a","resource.type":"index_expression","root_cause":[{"excluded_ds":"true","reason":"no such index [null]","resource.id":"ID-a","resource.type":"index_expression","type":"index_not_found_exception"}],"type":"index_not_found_exception"},"status":404}
+DELETE /.ds-ID-a-000003
+  400 {"error":{"reason":"index [.ds-ID-a-000003] is the write index for data stream [ID-a] and cannot be deleted","root_cause":[{"reason":"index [.ds-ID-a-000003] is the write index for data stream [ID-a] and cannot be deleted","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /.ds-ID-a-000003/_close
+  400 {"error":{"reason":"cannot close the following data stream write indices [.ds-ID-a-000003]","root_cause":[{"reason":"cannot close the following data stream write indices [.ds-ID-a-000003]","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+DELETE /$B
+  200 {"acknowledged":true}
+GET /_data_stream/$S
+  200 {"data_streams":[{"generation":3,"indices":[{"index_name":".ds-ID-a-000002","index_uuid":"[uuid]"},{"index_name":".ds-ID-a-000003","index_uuid":"[uuid]"}],"name":"ID-a","status":"GREEN","template":"ID-t","timestamp_field":{"name":"@timestamp"}}]}
+GET /$S/_count
+  200 {"_shards":{"failed":0,"skipped":0,"successful":2,"total":2},"count":2}
+DELETE /_data_stream/$S
+  200 {"acknowledged":true}
+GET /.ds-ID-a-000002
+  404 {"error":{"index":".ds-ID-a-000002","index_uuid":"_na_","reason":"no such index [.ds-ID-a-000002]","resource.id":".ds-ID-a-000002","resource.type":"index_or_alias","root_cause":[{"index":".ds-ID-a-000002","index_uuid":"_na_","reason":"no such index [.ds-ID-a-000002]","resource.id":".ds-ID-a-000002","resource.type":"index_or_alias","type":"index_not_found_exception"}],"type":"index_not_found_exception"},"status":404}

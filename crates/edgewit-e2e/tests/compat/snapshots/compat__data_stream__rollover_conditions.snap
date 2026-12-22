@@ -1,0 +1,18 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+POST /$S/_rollover?dry_run=true
+  200 {"acknowledged":false,"conditions":{},"dry_run":true,"new_index":".ds-ID-a-000002","old_index":".ds-ID-a-000001","rolled_over":false,"shards_acknowledged":false}
+POST /$S/_rollover {"conditions":{"max_docs":5}}
+  200 {"acknowledged":false,"conditions":{"[max_docs: 5]":false},"dry_run":false,"new_index":".ds-ID-a-000002","old_index":".ds-ID-a-000001","rolled_over":false,"shards_acknowledged":false}
+POST /$S/_rollover {"conditions":{"max_docs":5,"max_age":"1d","max_size":"1gb"}}
+  200 {"acknowledged":false,"conditions":{"[max_age: 1d]":false,"[max_docs: 5]":false,"[max_size: 1gb]":false},"dry_run":false,"new_index":".ds-ID-a-000002","old_index":".ds-ID-a-000001","rolled_over":false,"shards_acknowledged":false}
+POST /$S/_rollover?dry_run=true {"conditions":{"max_docs":1,"max_age":"1d"}}
+  200 {"acknowledged":false,"conditions":{"[max_age: 1d]":false,"[max_docs: 1]":true},"dry_run":true,"new_index":".ds-ID-a-000002","old_index":".ds-ID-a-000001","rolled_over":false,"shards_acknowledged":false}
+GET /_data_stream/$S
+  200 {"data_streams":[{"generation":1,"indices":[{"index_name":".ds-ID-a-000001","index_uuid":"[uuid]"}],"name":"ID-a","status":"GREEN","template":"ID-t","timestamp_field":{"name":"@timestamp"}}]}
+POST /$S/_rollover {"conditions":{"max_docs":1,"max_age":"1d"}}
+  200 {"acknowledged":true,"conditions":{"[max_age: 1d]":false,"[max_docs: 1]":true},"dry_run":false,"new_index":".ds-ID-a-000002","old_index":".ds-ID-a-000001","rolled_over":true,"shards_acknowledged":true}
+GET /_data_stream/$S
+  200 {"data_streams":[{"generation":2,"indices":[{"index_name":".ds-ID-a-000001","index_uuid":"[uuid]"},{"index_name":".ds-ID-a-000002","index_uuid":"[uuid]"}],"name":"ID-a","status":"GREEN","template":"ID-t","timestamp_field":{"name":"@timestamp"}}]}
