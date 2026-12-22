@@ -23,16 +23,17 @@ use super::{
     column::{self, Columns, Ords, Test},
     compile::{Compiled, Context, shard_error},
     full_text::{one_field, text},
-    limits,
-    lucene_regex::{self, Regex},
+    limits, lucene_regex,
     query::{Query, boost, unsupported},
 };
 use crate::stop::Pace;
 use crate::{error::IndexError, fields, json_tree::Node, mapping::FieldType};
 
-/// Which of the three queries; a regular expression has its syntax flags ([`lucene_regex`]).
+/// Which query; a regular expression has its syntax flags ([`lucene_regex`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
+    /// A `term` with `case_insensitive`.
+    Term,
     Prefix,
     Wildcard,
     Regexp(u32),
@@ -41,6 +42,7 @@ pub enum Kind {
 impl Kind {
     fn name(self) -> &'static str {
         match self {
+            Self::Term => "term",
             Self::Prefix => "prefix",
             Self::Wildcard => "wildcard",
             Self::Regexp(_) => "regexp",
@@ -48,12 +50,12 @@ impl Kind {
     }
 }
 
-/// A `prefix` or `wildcard` query.
+/// A `prefix`, `wildcard` or `regexp` query, or a `term` that ignores case.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TermPattern {
     pub kind: Kind,
     pub field: String,
-    /// The prefix, or the pattern: `*` any run of characters, `?` one, `\` makes the next one literal.
+    /// The term, the prefix, or the pattern: `*` any run of characters, `?` one, `\` makes the next one literal.
     pub value: String,
     pub case_insensitive: bool,
     pub boost: f32,
@@ -137,6 +139,12 @@ pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, Index
         None => return Ok(Box::new(EmptyQuery)),
         Some(FieldType::Keyword) => ctx.schema.fields,
         Some(FieldType::Text(_)) => ctx.schema.text,
+        // The value of another field has no case.
+        Some(_) if query.kind == Kind::Term => {
+            let value = Value::String(query.value.clone());
+            let term = super::compile::term(ctx, &query.field, &value, 1.0)?;
+            return Ok(Box::new(ConstScoreQuery::new(term, query.boost)));
+        }
         Some(other) => {
             return Err(shard_error(
                 ctx,
@@ -162,182 +170,6 @@ pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, Index
         column: (field == ctx.schema.fields).then(|| query.field.clone()),
     };
     Ok(Box::new(ConstScoreQuery::new(Box::new(scan), query.boost)))
-}
-
-/// One element of a wildcard pattern.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Piece {
-    Char(char),
-    One,
-    Any,
-}
-
-/// What a term's text must look like.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Matcher {
-    pieces: Vec<Piece>,
-    /// A regular expression, which takes the place of the pieces.
-    regex: Option<Regex>,
-    case_insensitive: bool,
-    /// The literal the pattern reduces to, when it is `*literal`, `*literal*` or `literal`, matched case-sensitively
-    /// on bytes without the glob walk.
-    shape: Option<(Shape, String)>,
-}
-
-/// A pattern simple enough for a byte comparison.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Shape {
-    Exact,
-    Suffix,
-    Contains,
-}
-
-impl Matcher {
-    /// A prefix is a pattern that ends in `*`.
-    ///
-    /// # Errors
-    ///
-    /// Lucene's reason a regular expression does not parse.
-    pub fn new(query: &TermPattern) -> Result<Self, String> {
-        let fold = |c: char| {
-            if query.case_insensitive {
-                c.to_lowercase().next().unwrap_or(c)
-            } else {
-                c
-            }
-        };
-        let mut pieces = Vec::new();
-        let mut regex = None;
-        match query.kind {
-            Kind::Regexp(flags) => {
-                regex = Some(Regex::new(&query.value, flags, query.case_insensitive)?);
-            }
-            Kind::Prefix => {
-                pieces.extend(query.value.chars().map(|c| Piece::Char(fold(c))));
-                pieces.push(Piece::Any);
-            }
-            Kind::Wildcard => {
-                let mut chars = query.value.chars();
-                while let Some(c) = chars.next() {
-                    pieces.push(match c {
-                        '*' => Piece::Any,
-                        '?' => Piece::One,
-                        '\\' => Piece::Char(fold(chars.next().unwrap_or('\\'))),
-                        c => Piece::Char(fold(c)),
-                    });
-                }
-            }
-        }
-        let shape = (!query.case_insensitive && regex.is_none())
-            .then(|| shape(&pieces))
-            .flatten();
-        Ok(Self {
-            pieces,
-            regex,
-            case_insensitive: query.case_insensitive,
-            shape,
-        })
-    }
-
-    /// The literal text every matching term starts with, to narrow the scan; none when case does not matter.
-    fn literal_prefix(&self) -> String {
-        if self.case_insensitive || self.regex.is_some() {
-            return String::new();
-        }
-        self.pieces
-            .iter()
-            .map_while(|piece| match piece {
-                Piece::Char(c) => Some(*c),
-                _ => None,
-            })
-            .collect()
-    }
-
-    /// Whether the term `bytes` matches.
-    fn matches_bytes(&self, bytes: &[u8]) -> bool {
-        match &self.shape {
-            Some((Shape::Exact, literal)) => bytes == literal.as_bytes(),
-            Some((Shape::Suffix, literal)) => bytes.ends_with(literal.as_bytes()),
-            Some((Shape::Contains, literal)) => {
-                let literal = literal.as_bytes();
-                literal.is_empty() || bytes.windows(literal.len()).any(|window| window == literal)
-            }
-            None => self.matches(&String::from_utf8_lossy(bytes)),
-        }
-    }
-
-    /// Whether `text` matches the regular expression, or else by the greedy glob walk that backs up to the last `*`: no allocation, so the scan of
-    /// a large term dictionary costs a few comparisons per term.
-    #[must_use]
-    pub fn matches(&self, text: &str) -> bool {
-        if let Some(regex) = &self.regex {
-            return regex.is_match(text);
-        }
-        let fold = |c: char| {
-            if self.case_insensitive {
-                c.to_lowercase().next().unwrap_or(c)
-            } else {
-                c
-            }
-        };
-        let next = |at: usize| text.get(at..).and_then(|rest| rest.chars().next());
-        let (mut piece, mut at) = (0, 0);
-        // After a `*`: the piece after it, and where in the text it is tried next.
-        let mut star: Option<(usize, usize)> = None;
-        loop {
-            match self.pieces.get(piece) {
-                Some(Piece::Any) => {
-                    piece += 1;
-                    star = Some((piece, at));
-                    continue;
-                }
-                Some(Piece::One) => {
-                    if let Some(c) = next(at) {
-                        piece += 1;
-                        at += c.len_utf8();
-                        continue;
-                    }
-                }
-                Some(Piece::Char(want)) => {
-                    if let Some(c) = next(at).filter(|c| fold(*c) == *want) {
-                        piece += 1;
-                        at += c.len_utf8();
-                        continue;
-                    }
-                }
-                None if at == text.len() => return true,
-                None => {}
-            }
-            // A mismatch: the last `*` takes one more character, or nothing can match.
-            let Some((after, from)) = star else {
-                return false;
-            };
-            let Some(c) = next(from) else {
-                return false;
-            };
-            star = Some((after, from + c.len_utf8()));
-            piece = after;
-            at = from + c.len_utf8();
-        }
-    }
-}
-
-/// The literal of a pattern that is `literal`, `*literal` or `*literal*`.
-fn shape(pieces: &[Piece]) -> Option<(Shape, String)> {
-    let literal = |pieces: &[Piece]| -> Option<String> {
-        pieces
-            .iter()
-            .map(|piece| match piece {
-                Piece::Char(c) => Some(*c),
-                _ => None,
-            })
-            .collect()
-    };
-    match pieces {
-        [Piece::Any, inner @ .., Piece::Any] => Some((Shape::Contains, literal(inner)?)),
-        [Piece::Any, rest @ ..] => Some((Shape::Suffix, literal(rest)?)),
-        all => Some((Shape::Exact, literal(all)?)),
-    }
 }
 
 /// The documents holding a term of `field` under `base` (a JSON path and the string type) that `matcher` accepts.
@@ -483,6 +315,10 @@ impl Weight for TermScan {
         Ok(Explanation::new("term pattern", 1.0))
     }
 }
+
+mod matcher;
+
+pub use matcher::Matcher;
 
 #[cfg(test)]
 mod tests;

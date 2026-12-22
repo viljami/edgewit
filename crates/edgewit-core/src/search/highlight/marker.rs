@@ -1,0 +1,314 @@
+//! Marks what a query matched in the hits of one index, as `highlight` asks ([`super`]).
+
+use std::{borrow::Cow, collections::HashMap};
+
+use serde_json::{Map, Value};
+
+use super::{
+    super::{query::Query, request::SearchRequest},
+    FieldOptions, Highlight,
+    terms::{self, Matcher},
+};
+use crate::{
+    catalog::glob_matches,
+    fields,
+    mapping::{FieldType, Mappings, TextField},
+};
+
+/// The positions between two values of a `text` field, as the index has them.
+const POSITION_GAP: usize = 100;
+
+/// What `highlight` marks in the hits of an index.
+#[derive(Debug, Clone)]
+pub struct Marker<'a> {
+    highlight: &'a Highlight,
+    mappings: &'a Mappings,
+    matchers: Vec<Matcher>,
+}
+
+/// The markers of a search, one for each target with a hit, made once.
+pub struct Markers<'a> {
+    request: &'a SearchRequest,
+    found: HashMap<usize, Marker<'a>>,
+}
+
+impl<'a> Markers<'a> {
+    #[must_use]
+    pub fn of(request: &'a SearchRequest) -> Self {
+        Self {
+            request,
+            found: HashMap::new(),
+        }
+    }
+
+    /// The marker of the target with the number `target`; `None` for a search without `highlight`.
+    pub fn on(&mut self, target: usize, mappings: &'a Mappings) -> Option<&Marker<'a>> {
+        let (highlight, query) = (self.request.highlight.as_ref()?, &self.request.query);
+        let new = || Marker::new(highlight, query, mappings);
+        Some(self.found.entry(target).or_insert_with(new))
+    }
+}
+
+/// A token of a field, and where it stands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Token<'a> {
+    pub text: Cow<'a, str>,
+    pub position: usize,
+    /// Which of the field's values it is in, and where.
+    value: usize,
+    start: usize,
+    end: usize,
+}
+
+impl<'a> Marker<'a> {
+    #[must_use]
+    pub fn new(highlight: &'a Highlight, query: &Query, mappings: &'a Mappings) -> Self {
+        Self {
+            highlight,
+            mappings,
+            matchers: terms::of(query, mappings),
+        }
+    }
+
+    /// The `highlight` object of a hit: each field with a marked word, with its fragments.
+    #[must_use]
+    pub fn render(&self, source: &Value) -> Option<Map<String, Value>> {
+        let mut found = Vec::new();
+        flatten("", source, &mut found);
+        // Each path with all its values: a phrase may go from one to the next.
+        let mut paths: Vec<(String, Vec<Cow<'_, str>>)> = Vec::new();
+        let mut places = HashMap::new();
+        for (path, value) in found {
+            let place = *places.entry(path).or_insert_with_key(|path| {
+                paths.push((path.clone(), Vec::new()));
+                paths.len() - 1
+            });
+            paths[place].1.push(value);
+        }
+        let mut out = Map::new();
+        for (path, values) in &paths {
+            let Some(field) = fields::lookup(self.mappings, path) else {
+                continue;
+            };
+            self.field(path, field, values, &mut out);
+            // The fields in a `text` field have its values too.
+            if let FieldType::Text(outer) = field {
+                for (name, field) in &outer.fields {
+                    self.field(&format!("{path}.{name}"), field, values, &mut out);
+                }
+            }
+        }
+        (!out.is_empty()).then_some(out)
+    }
+
+    /// Adds the fragments of the field at `path` to `out`, if it has any.
+    fn field(
+        &self,
+        path: &str,
+        field: &FieldType,
+        values: &[Cow<'_, str>],
+        out: &mut Map<String, Value>,
+    ) {
+        let options = self
+            .highlight
+            .fields
+            .iter()
+            .find(|options| glob_matches(&options.pattern, path));
+        let Some(options) = options.filter(|_| self.mappings.is_indexed(path)) else {
+            return;
+        };
+        let matchers: Vec<&Matcher> = self
+            .matchers
+            .iter()
+            .filter(|matcher| !self.highlight.require_field_match || matcher.field == path)
+            .collect();
+        if matchers.is_empty() {
+            return;
+        }
+        let tokens = match field {
+            FieldType::Text(field) => words(values, field),
+            FieldType::Keyword => whole(values, |value| !self.mappings.ignores(path, value)),
+            _ => return,
+        };
+        let mut marked = vec![false; tokens.len()];
+        for matcher in matchers {
+            matcher.mark(&tokens, &mut marked);
+        }
+        let mut spans = vec![Vec::new(); values.len()];
+        for (token, _) in tokens.iter().zip(marked).filter(|(_, marked)| *marked) {
+            spans[token.value].push((token.start, token.end));
+        }
+        let hit = values
+            .iter()
+            .zip(&spans)
+            .filter(|(_, spans)| !spans.is_empty());
+        let fragments: Vec<Value> = if matches!(field, FieldType::Keyword) {
+            let most = match options.number_of_fragments {
+                0 => usize::MAX,
+                most => most,
+            };
+            hit.take(most)
+                .map(|(value, _)| self.tagged(value).into())
+                .collect()
+        } else {
+            hit.flat_map(|(value, spans)| self.fragments(options, value, spans))
+                .map(Value::String)
+                .collect()
+        };
+        if !fragments.is_empty() {
+            out.insert(path.to_owned(), fragments.into());
+        }
+    }
+
+    fn escape(&self, piece: &str) -> String {
+        if self.highlight.html {
+            html(piece)
+        } else {
+            piece.to_owned()
+        }
+    }
+
+    fn tagged(&self, piece: &str) -> String {
+        let tag = |tags: &[String], default: &str| {
+            tags.first()
+                .map_or_else(|| default.to_owned(), Clone::clone)
+        };
+        let pre = tag(&self.highlight.pre_tags, "<em>");
+        let post = tag(&self.highlight.post_tags, "</em>");
+        format!("{pre}{}{post}", self.escape(piece))
+    }
+
+    /// The fragments of a `text` value with a word in them that `spans` marks.
+    fn fragments(
+        &self,
+        options: &FieldOptions,
+        text: &str,
+        spans: &[(usize, usize)],
+    ) -> Vec<String> {
+        let render = |start: usize, end: usize| {
+            let mut out = String::new();
+            let mut at = start;
+            for &(from, to) in spans
+                .iter()
+                .filter(|(from, to)| *from >= start && *to <= end)
+            {
+                out.push_str(&self.escape(&text[at..from]));
+                out.push_str(&self.tagged(&text[from..to]));
+                at = to;
+            }
+            out.push_str(&self.escape(&text[at..end]));
+            out
+        };
+        let (size, most) = (options.fragment_size, options.number_of_fragments);
+        if most == 0 || text.chars().count() <= size {
+            return vec![render(0, text.len())];
+        }
+        chunks(text, size)
+            .into_iter()
+            .filter(|(start, end)| spans.iter().any(|(from, to)| from >= start && to <= end))
+            .take(most)
+            .map(|(start, end)| render(start, end))
+            .collect()
+    }
+}
+
+/// The tokens of a `text` field, at the positions the index has them.
+fn words<'a>(values: &[Cow<'a, str>], field: &TextField) -> Vec<Token<'a>> {
+    let analyzer = field.index_analyzer();
+    let mut tokens: Vec<Token<'a>> = Vec::new();
+    let mut next = 0;
+    for (value, text) in values.iter().enumerate() {
+        if value > 0 {
+            next += POSITION_GAP;
+        }
+        let first = next;
+        for token in analyzer.analyze(text) {
+            let position = first + usize::try_from(token.position).unwrap_or(usize::MAX - first);
+            next = position + 1;
+            tokens.push(Token {
+                text: token.text.into(),
+                position,
+                value,
+                start: token.start,
+                end: token.end,
+            });
+        }
+    }
+    tokens
+}
+
+/// The values of a `keyword` field that `keep` accepts, each one token.
+fn whole<'a>(values: &'a [Cow<'_, str>], keep: impl Fn(&str) -> bool) -> Vec<Token<'a>> {
+    let kept = values.iter().enumerate().filter(|(_, text)| keep(text));
+    kept.enumerate()
+        .map(|(position, (value, text))| Token {
+            text: Cow::Borrowed(text),
+            position,
+            value,
+            start: 0,
+            end: text.len(),
+        })
+        .collect()
+}
+
+/// The strings, numbers and booleans of `value` by dotted path, arrays flattened.
+fn flatten<'a>(prefix: &str, value: &'a Value, out: &mut Vec<(String, Cow<'a, str>)>) {
+    match value {
+        Value::Object(object) => {
+            for (key, value) in object {
+                let path = if prefix.is_empty() {
+                    key.clone()
+                } else {
+                    format!("{prefix}.{key}")
+                };
+                flatten(&path, value, out);
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|item| flatten(prefix, item, out)),
+        Value::String(text) => out.push((prefix.to_owned(), text.into())),
+        Value::Number(_) | Value::Bool(_) => {
+            out.push((prefix.to_owned(), value.to_string().into()));
+        }
+        Value::Null => {}
+    }
+}
+
+/// `text` cut between words into pieces of at most `size` characters (a longer word is a piece of its own).
+fn chunks(text: &str, size: usize) -> Vec<(usize, usize)> {
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    for (start, end) in runs(text, |c| !c.is_whitespace()) {
+        match out.last_mut() {
+            Some(last) if text[last.0..end].chars().count() <= size => last.1 = end,
+            _ => out.push((start, end)),
+        }
+    }
+    out
+}
+
+/// The byte ranges of the longest runs of characters that pass `keep`.
+fn runs(text: &str, keep: impl Fn(char) -> bool) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut start = None;
+    for (at, c) in text.char_indices() {
+        match (keep(c), start) {
+            (true, None) => start = Some(at),
+            (false, Some(from)) => {
+                out.push((from, at));
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(from) = start {
+        out.push((from, text.len()));
+    }
+    out
+}
+
+fn html(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#x27;")
+}

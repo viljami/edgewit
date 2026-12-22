@@ -1,0 +1,126 @@
+//! The words of a phrase to mark: those that stand together as the phrase asks, found as Lucene's highlighter finds
+//! them, with a span query (`SpanNearQuery`) in place of the phrase.
+
+use super::{marker::Token, terms::Word};
+
+/// Words near each other.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Phrase {
+    pub words: Vec<Word>,
+    /// The positions there may be between them.
+    pub slop: usize,
+    /// Whether they stand in this order.
+    pub ordered: bool,
+}
+
+impl Phrase {
+    /// Sets in `marked` the tokens of every place the phrase is at.
+    pub fn mark(&self, tokens: &[Token<'_>], marked: &mut [bool]) {
+        let places: Vec<Vec<usize>> = self
+            .words
+            .iter()
+            .map(|word| {
+                let found = tokens.iter().enumerate();
+                found
+                    .filter(|(_, token)| word.is(&token.text))
+                    .map(|(at, _)| at)
+                    .collect()
+            })
+            .collect();
+        if places.iter().any(Vec::is_empty) {
+            return;
+        }
+        if self.ordered {
+            self.in_order(tokens, &places, marked);
+        } else {
+            self.in_any_order(tokens, &places, marked);
+        }
+    }
+
+    /// From each place of the first word, the nearest place of each next one (`NearSpansOrdered`).
+    fn in_order(&self, tokens: &[Token<'_>], places: &[Vec<usize>], marked: &mut [bool]) {
+        let (first, rest) = (&places[0], &places[1..]);
+        for &start in first {
+            let mut found = vec![start];
+            let mut end = tokens[start].position + 1;
+            let mut between = 0;
+            for word in rest {
+                let next = word.partition_point(|&at| tokens[at].position < end);
+                let Some(&next) = word.get(next) else {
+                    return;
+                };
+                between += tokens[next].position - end;
+                end = tokens[next].position + 1;
+                found.push(next);
+            }
+            if between <= self.slop {
+                for at in found {
+                    marked[at] = true;
+                }
+            }
+        }
+    }
+
+    /// A window over one place of each word, whose first word moves on (`NearSpansUnordered`).
+    fn in_any_order(&self, tokens: &[Token<'_>], places: &[Vec<usize>], marked: &mut [bool]) {
+        let position = |word: usize, at: usize| places[word].get(at).map(|&at| tokens[at].position);
+        let mut window = vec![0; places.len()];
+        let mut queue = Queue::default();
+        for word in 0..places.len() {
+            queue.add(position(word, 0).unwrap_or(0), word);
+        }
+        let mut last = queue.0.iter().map(|(at, _)| *at).max().unwrap_or(0);
+        while let Some(&(first, word)) = queue.0.first() {
+            if last < first + places.len() + self.slop {
+                for (word, &at) in places.iter().zip(&window) {
+                    marked[word[at]] = true;
+                }
+            }
+            window[word] += 1;
+            let Some(next) = position(word, window[word]) else {
+                return;
+            };
+            last = last.max(next);
+            queue.move_first(next);
+        }
+    }
+}
+
+/// Words by position, the first one first, as a binary heap. Which of two words at one position comes first decides
+/// what is marked, so it is Lucene's `PriorityQueue` step by step.
+#[derive(Default)]
+struct Queue(Vec<(usize, usize)>);
+
+impl Queue {
+    fn before(&self, a: usize, b: usize) -> bool {
+        self.0[a].0 < self.0[b].0
+    }
+
+    fn add(&mut self, position: usize, word: usize) {
+        let mut at = self.0.len();
+        self.0.push((position, word));
+        while at > 0 && self.before(at, (at - 1) / 2) {
+            self.0.swap(at, (at - 1) / 2);
+            at = (at - 1) / 2;
+        }
+    }
+
+    /// The first word is at `position` now.
+    fn move_first(&mut self, position: usize) {
+        self.0[0].0 = position;
+        let mut at = 0;
+        loop {
+            let (left, right) = (2 * at + 1, 2 * at + 2);
+            let next = if right < self.0.len() && self.before(right, left) {
+                right
+            } else {
+                left
+            };
+            if next >= self.0.len() || !self.before(next, at) {
+                return;
+            }
+            self.0.swap(at, next);
+            at = next;
+        }
+    }
+}
