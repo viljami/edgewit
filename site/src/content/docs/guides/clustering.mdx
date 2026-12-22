@@ -123,6 +123,22 @@ curl -s 'localhost:9200/logs/_search?preference=session-42' -H 'content-type: ap
 Each copy refreshes on its own `refresh_interval`, so two searches in a row may differ by a second's writes.
 `?refresh=true` on a write and `POST /{index}/_refresh` refresh the replicas too.
 
+## Segment replication
+
+By default each replica indexes every write again, as OpenSearch's document replication does. Create an index with
+segment replication (vNEXT) and only the primary indexes; its replicas copy the segment files it writes:
+
+```sh
+curl -X PUT localhost:9200/logs -H 'content-type: application/json' -d '
+{"settings": {"number_of_shards": 3, "number_of_replicas": 1, "replication": {"type": "SEGMENT"}}}'
+```
+
+Every write still reaches each replica's write-ahead log before it is acknowledged, so a replica that takes over loses
+nothing: it indexes the writes it held and goes on as the primary. After each refresh of the primary, its replicas copy
+the new segments (only those they lack) and search them; `?refresh=true` waits for that copy. On small boards this
+spares each replica the CPU of indexing, at the cost of sending new and merged segments over the network. The setting
+is fixed at creation, as in OpenSearch.
+
 ## Adding a node
 
 Start a new data node with the same `cluster.name` and seed hosts, and it joins. Once every copy is in sync, Edgewit
