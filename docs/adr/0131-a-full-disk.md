@@ -1,4 +1,4 @@
-# 0126. A full disk loses no acknowledged write
+# 0131. A full disk loses no acknowledged write
 
 Status: accepted. Spec §3 (D1, D2, D5). Changes ADR 0006 (write path, refresh, recovery).
 
