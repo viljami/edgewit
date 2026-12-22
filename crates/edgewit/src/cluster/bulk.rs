@@ -90,6 +90,13 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
         // Now with the shards of the new indices.
         split(context, &body, target).unwrap_or_default()
     };
+    let shards = operations
+        .iter()
+        .filter_map(|operation| operation.shard.as_ref());
+    // Another client's write may have just created the index: its node must know it before it gets the operations.
+    for uuid in shards.map(|(uuid, _)| uuid).collect::<BTreeSet<_>>() {
+        placed(context, uuid).await;
+    }
     let deadline = Instant::now() + RETRY_FOR;
     let mut items: Vec<Value> = vec![Value::Null; operations.len()];
     let mut pending: Vec<usize> = (0..operations.len()).collect();
