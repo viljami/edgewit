@@ -11,6 +11,10 @@ use super::Token;
 /// `max_token_length`.
 pub const MAX_TOKEN_LENGTH: usize = 255;
 
+const NON_JOINER: char = '\u{200C}';
+/// As many bytes as [`NON_JOINER`], so that the offsets stay.
+const SPACES: &str = "   ";
+
 const WORD: &str = "word";
 const ALPHANUM: &str = "<ALPHANUM>";
 const NUM: &str = "<NUM>";
@@ -25,6 +29,8 @@ const EMOJI: &str = "<EMOJI>";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tokenizer {
     Standard(usize),
+    /// `standard` after Lucene's `PersianCharFilter`, for which a zero width non-joiner is a space.
+    Persian,
     Whitespace(usize),
     Letter,
     Lowercase,
@@ -48,7 +54,7 @@ impl Tokenizer {
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
-            Self::Standard(_) => "standard",
+            Self::Standard(_) | Self::Persian => "standard",
             Self::Whitespace(_) => "whitespace",
             Self::Letter => "letter",
             Self::Lowercase => "lowercase",
@@ -61,6 +67,7 @@ impl Tokenizer {
     pub fn tokenize(self, text: &str) -> Vec<Token> {
         let spans = match self {
             Self::Standard(max) => standard(text, max),
+            Self::Persian => standard(&text.replace(NON_JOINER, SPACES), MAX_TOKEN_LENGTH),
             Self::Whitespace(max) => runs(text, |c| !c.is_whitespace(), max),
             Self::Letter | Self::Lowercase => runs(text, is_letter, MAX_TOKEN_LENGTH),
             Self::Keyword => vec![(0, text.len(), WORD)],

@@ -7,6 +7,9 @@ use std::{borrow::Cow, sync::LazyLock};
 use fancy_regex::{Captures, Regex};
 
 use super::{Token, stemmer::Stemmer};
+use normalization::Normalization;
+
+pub mod normalization;
 
 /// Lucene's `EnglishAnalyzer.ENGLISH_STOP_WORDS_SET`, the `stop` filter's default (`_english_`).
 pub const ENGLISH_STOP_WORDS: [&str; 33] = [
@@ -37,10 +40,7 @@ pub enum Filter {
     IrishLowercase,
     /// Lucene's `TurkishLowerCaseFilter`.
     TurkishLowercase,
-    /// Lucene's `RomanianNormalizationFilter`: `ş` and `ţ` with a cedilla become `ș` and `ț` with a comma.
-    RomanianNormalization,
-    /// Lucene's `GermanNormalizationFilter`: `ä` and `ae` become `a`, and so on; `ß` becomes `ss`.
-    GermanNormalization,
+    Normalize(Normalization),
     Stem(Stemmer),
 }
 
@@ -85,8 +85,7 @@ impl Filter {
             Self::Apostrophe => "apostrophe",
             Self::IrishLowercase => "irish_lowercase",
             Self::TurkishLowercase => "turkish_lowercase",
-            Self::RomanianNormalization => "romanian_normalization",
-            Self::GermanNormalization => "german_normalization",
+            Self::Normalize(normalization) => normalization.name(),
             Self::Stem(_) => "stemmer",
         }
     }
@@ -135,15 +134,7 @@ impl Filter {
                 .to_owned(),
             Self::IrishLowercase => irish_lowercase(word),
             Self::TurkishLowercase => turkish_lowercase(word),
-            Self::RomanianNormalization => word
-                .chars()
-                .map(|c| match c {
-                    'ş' => 'ș',
-                    'ţ' => 'ț',
-                    _ => c,
-                })
-                .collect(),
-            Self::GermanNormalization => german_normalization(word),
+            Self::Normalize(normalization) => normalization.normalize(word),
             Self::Stem(stemmer) => stemmer.stem(word),
             Self::Stop { .. } | Self::StopWords(_) => word.to_owned(),
         }
@@ -175,40 +166,6 @@ fn without_article(word: &str, articles: &[&str]) -> String {
         .filter(|(article, _)| articles.contains(&lowercase(article).as_str()))
         .map_or(word, |(_, rest)| rest)
         .to_owned()
-}
-
-/// `word` with one spelling of the umlauts: `ä`, `ö`, `ü`, `ae`, `oe` and `ue` become `a`, `o` and `u`. An `ue` stays after
-/// a vowel or a `q`, as in `Bauer` and `Quelle`.
-fn german_normalization(word: &str) -> String {
-    #[derive(PartialEq)]
-    enum After {
-        Vowel,
-        /// `a`, `o`, or a `u` that an `e` may follow as part of an umlaut.
-        Umlaut,
-        Other,
-    }
-    let mut out = String::with_capacity(word.len());
-    let mut after = After::Other;
-    for c in word.chars() {
-        if c == 'e' && after == After::Umlaut {
-            after = After::Vowel;
-            continue;
-        }
-        after = match c {
-            'a' | 'o' => After::Umlaut,
-            'u' if after == After::Other => After::Umlaut,
-            'u' | 'e' | 'i' | 'q' | 'y' | 'ä' | 'ö' | 'ü' => After::Vowel,
-            _ => After::Other,
-        };
-        match c {
-            'ä' => out.push('a'),
-            'ö' => out.push('o'),
-            'ü' => out.push('u'),
-            'ß' => out.push_str("ss"),
-            _ => out.push(c),
-        }
-    }
-    out
 }
 
 /// Lower case, with a hyphen after the `n` or `t` that Irish puts before a capital vowel: `nAthair` is `n-athair`.
