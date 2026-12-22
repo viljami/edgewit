@@ -417,3 +417,43 @@ fn a_copy_given_away_is_not_opened_again_while_its_files_go() {
             .exists()
     );
 }
+
+#[test]
+fn a_request_that_opened_a_copy_before_it_was_replaced_refreshes_it_and_writes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    engine.recover().unwrap();
+    let meta = create(&engine, "copied");
+    put(&engine, "copied", "old", r#"{"n":1}"#);
+    let (_, opened_before) = engine.index_for("copied", "old").unwrap();
+
+    engine
+        .restore_replica(&meta.uuid, 0, &[record("new")], 1, (1, None))
+        .unwrap();
+
+    opened_before.refresh().unwrap();
+    assert_eq!(opened_before.force_merge(1).unwrap(), 0);
+    let refused = opened_before
+        .write("late", |_| Ok(Change::Index("{}".to_owned())))
+        .unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::UnavailableShardsException);
+    assert!(opened_before.snapshot().is_err());
+    assert!(opened_before.lacks(&opened_before.checkpoint()).is_err());
+    assert!(opened_before.get("old").unwrap().is_some());
+
+    engine.refresh("copied").unwrap();
+    let sources = ["old", "late", "new"].map(|id| source(&engine, "copied", id));
+    assert_eq!(sources, [None, None, Some(r#"{"n":2}"#.to_owned())]);
+}
+
+/// A write of document `id`, as a primary sends it.
+fn record(id: &str) -> crate::wal::Record {
+    crate::wal::Record {
+        seq_no: 0,
+        version: 1,
+        op: crate::wal::Op::Index,
+        id: id.to_owned(),
+        source: Some(r#"{"n":2}"#.to_owned()),
+        routing: None,
+    }
+}
