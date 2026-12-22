@@ -31,7 +31,7 @@ impl Terms {
 #[derive(Debug, Clone, Default)]
 pub(super) struct Term {
     terms: Terms,
-    uuid: String,
+    pub(super) uuid: String,
 }
 
 impl Shard {

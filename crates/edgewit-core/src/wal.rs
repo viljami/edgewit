@@ -13,6 +13,8 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
+use crate::atomic_file::{create_dir_all, sync_dir};
+
 const SUFFIX: &str = ".wal";
 const HEADER: usize = 8;
 
@@ -44,6 +46,10 @@ pub struct Wal {
     dir: PathBuf,
     generation: u64,
     file: File,
+    /// Bytes of whole records in the current segment.
+    len: u64,
+    /// Whether the current segment may hold more than its `len` bytes: a failed append's.
+    torn: bool,
     /// Bytes in every segment, the current one included.
     total: u64,
 }
@@ -56,7 +62,7 @@ impl Wal {
     ///
     /// Any I/O failure, or a record whose CRC matches but whose payload is not a [`Record`].
     pub fn open(dir: &Path) -> io::Result<(Self, Vec<Record>)> {
-        fs::create_dir_all(dir)?;
+        create_dir_all(dir)?;
         let generations = generations(dir)?;
         let mut records = Vec::new();
         let mut total = 0;
@@ -70,6 +76,8 @@ impl Wal {
             dir: dir.to_owned(),
             generation: next,
             file,
+            len: 0,
+            torn: false,
             total,
         };
         Ok((wal, records))
@@ -79,16 +87,42 @@ impl Wal {
     ///
     /// # Errors
     ///
-    /// When a record cannot be encoded, written or synced. The segment may then hold a partial record, which the
-    /// next [`Wal::open`] discards.
+    /// When a record cannot be encoded, written or synced, such as on a full disk. What was written of `records` is cut
+    /// off again, at the latest by the next append, which fails when it cannot: reading stops at a torn record, so
+    /// nothing may be acknowledged after one.
     pub fn append(&mut self, records: &[Record]) -> io::Result<()> {
         let mut bytes = Vec::new();
         for record in records {
             encode(record, &mut bytes)?;
         }
-        self.file.write_all(&bytes)?;
-        self.file.sync_data()?;
+        if self.torn {
+            self.cut()?;
+        }
+        if let Err(err) = self.write(&bytes) {
+            self.torn = true;
+            if let Err(err) = self.cut() {
+                tracing::warn!(
+                    "cannot cut a failed append off {}: {err}",
+                    self.dir.display()
+                );
+            }
+            return Err(err);
+        }
+        self.len += bytes.len() as u64;
         self.total += bytes.len() as u64;
+        Ok(())
+    }
+
+    fn write(&mut self, bytes: &[u8]) -> io::Result<()> {
+        self.file.write_all(bytes)?;
+        self.file.sync_data()
+    }
+
+    /// Cuts the current segment back to its whole records.
+    fn cut(&mut self) -> io::Result<()> {
+        self.file.set_len(self.len)?;
+        self.file.sync_all()?;
+        self.torn = false;
         Ok(())
     }
 
@@ -108,6 +142,8 @@ impl Wal {
         let next = self.generation + 1;
         self.file = create_segment(&self.dir, next)?;
         self.generation = next;
+        self.len = 0;
+        self.torn = false;
         for generation in generations(&self.dir)? {
             if generation < next {
                 fs::remove_file(segment_path(&self.dir, generation))?;
@@ -219,10 +255,6 @@ fn create_segment(dir: &Path, generation: u64) -> io::Result<File> {
         .open(segment_path(dir, generation))?;
     sync_dir(dir)?;
     Ok(file)
-}
-
-fn sync_dir(dir: &Path) -> io::Result<()> {
-    File::open(dir)?.sync_all()
 }
 
 #[cfg(test)]

@@ -16,6 +16,10 @@ Edgewit keeps what OpenSearch keeps with its default `index.translog.durability:
   document APIs answer `503`.
 - **Torn writes are safe.** Every WAL record carries a CRC. A partial record at the tail was never acknowledged, so it
   is logged and dropped.
+- **A full disk loses nothing acknowledged.** Writes and refreshes fail with a `500` until there is space again. The
+  documents acknowledged before stay in the WAL, and the first refresh that succeeds makes them searchable. Before
+  5.1.0, a full disk could lose documents: [update](../../getting-started/installation/) if yours has ever run out of
+  space.
 - **Clean shutdown replays nothing.** On `SIGTERM` or `SIGINT`, Edgewit stops accepting connections, lets requests in
   flight finish for up to five seconds, commits every changed index and deletes the WAL segments the commit covers.
 - **In a cluster,** a write is acknowledged once the primary and every in-sync replica have it in their logs.
@@ -42,6 +46,11 @@ Searchability follows OpenSearch:
   bulks and sets clocks an hour wrong. After each fault every copy must hold every acknowledged write.
 - **An upgrade:** CI replaces a loaded cluster's nodes [one at a time](../../guides/upgrading-a-cluster/) with the new
   release, with the same check.
+
+A killed process leaves its written data in the kernel's cache, so that test cannot tell a synced write from an
+unsynced one. A second test can: it records every write, sync, rename and removal the server asks of the disk. When a
+response arrives, nothing the request wrote may still be unsynced, and a WAL segment may be deleted only after the
+commit that covers it is on disk. The same test fills the disk, frees it, kills the server and counts the documents.
 
 ## Tips
 

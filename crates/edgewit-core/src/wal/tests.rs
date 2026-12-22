@@ -148,3 +148,74 @@ fn has_records_reports_any_non_empty_segment() {
     wal.truncate().unwrap();
     assert!(!has_records(&wal_dir).unwrap(), "truncated");
 }
+
+/// `wal` with a segment that refuses writes, as a full disk does, while `f` runs; then `torn` is at its end, as what a
+/// full disk took of the record.
+fn on_a_full_disk(wal: &mut Wal, torn: &[u8], f: impl FnOnce(&mut Wal)) {
+    let path = segment_path(&wal.dir, wal.generation);
+    let read_only = File::open(&path).unwrap();
+    let file = std::mem::replace(&mut wal.file, read_only);
+    f(wal);
+    wal.file = file;
+    let mut segment = OpenOptions::new().append(true).open(path).unwrap();
+    segment.write_all(torn).unwrap();
+}
+
+#[test]
+fn records_after_a_failed_append_survive_a_reopen() {
+    let dir = tempfile::tempdir().unwrap();
+    let kept = [
+        record(0, Op::Index, Some("{}")),
+        record(1, Op::Index, Some(r#"{"after":true}"#)),
+    ];
+    let mut torn = Vec::new();
+    encode(&record(1, Op::Index, Some(r#"{"full":true}"#)), &mut torn).unwrap();
+    torn.truncate(torn.len() / 2);
+    let (mut wal, _) = Wal::open(dir.path()).unwrap();
+    wal.append(&kept[..1]).unwrap();
+
+    on_a_full_disk(&mut wal, &torn, |wal| {
+        wal.append(&[record(1, Op::Index, Some(r#"{"full":true}"#))])
+            .unwrap_err();
+    });
+    wal.append(&kept[1..]).unwrap();
+    let total = wal.total_bytes();
+    drop(wal);
+
+    let (wal, found) = Wal::open(dir.path()).unwrap();
+    assert_eq!(found, kept);
+    assert_eq!(wal.total_bytes(), total);
+}
+
+/// Reading stops at a torn record, so a record behind one would be lost: it is refused instead.
+#[test]
+fn nothing_is_appended_behind_a_torn_record_that_cannot_be_cut_off() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut wal, _) = Wal::open(dir.path()).unwrap();
+    on_a_full_disk(&mut wal, b"torn", |wal| {
+        for _ in 0..2 {
+            wal.append(&[record(0, Op::Index, Some("{}"))]).unwrap_err();
+        }
+        assert!(wal.torn);
+    });
+}
+
+#[test]
+fn truncate_leaves_a_failed_append_behind() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut wal, _) = Wal::open(dir.path()).unwrap();
+    wal.append(&[record(0, Op::Index, Some("{}"))]).unwrap();
+    on_a_full_disk(&mut wal, b"torn", |wal| {
+        wal.append(&[record(1, Op::Index, Some("{}"))]).unwrap_err();
+    });
+    wal.truncate().unwrap();
+    let after = [
+        record(2, Op::Index, Some("{}")),
+        record(3, Op::Delete, None),
+    ];
+    wal.append(&after[..1]).unwrap();
+    wal.append(&after[1..]).unwrap();
+    drop(wal);
+
+    assert_eq!(Wal::open(dir.path()).unwrap().1, after);
+}

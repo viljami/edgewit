@@ -4,7 +4,8 @@
 //!
 //! An operation whose node no longer holds its primary (the primary moved, or this node routed with an older cluster
 //! state) is sent again once a newer state arrives, for up to [`RETRY_FOR`], as OpenSearch retries a write on its
-//! primary's new node.
+//! primary's new node. A node that is working on as many bytes of writes as it takes refuses its operations: a client
+//! gets a 429 for each of them, and Edgewit's own writes, which no client sends again, are sent again here (ADR 0126).
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -13,7 +14,7 @@ use std::{
 };
 
 use axum::{
-    body::{Body, to_bytes},
+    body::{Body, Bytes, to_bytes},
     extract::Request,
     http::{HeaderMap, Method, StatusCode, header, request::Parts},
     response::{IntoResponse, Response},
@@ -23,7 +24,7 @@ use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
 use super::route::{Context, forward, metadata, percent_decode, routing, run_here, unavailable};
-use crate::auto_create::wanted;
+use crate::{auto_create::wanted, pressure::FromClient};
 
 /// How long operations whose primary moved are sent again: OpenSearch's default bulk `timeout`.
 const RETRY_FOR: Duration = Duration::from_secs(60);
@@ -36,12 +37,14 @@ const ARRIVAL: Duration = Duration::from_secs(30);
 const ARRIVAL_PAUSE: Duration = Duration::from_millis(20);
 
 /// The operations of a `_bulk` that go to one node (`None`: this node, for those without a started shard): the
-/// node, the operations' positions in the request, and their lines.
-type Group = (Option<Member>, Vec<usize>, Vec<u8>);
+/// node, and the operations' positions in the request.
+type Group = (Option<Member>, Vec<usize>);
 
-/// One operation: its lines, as they go on to its node.
+/// One operation. A bulk is held until every node has answered, so its lines share memory: with the request's body at
+/// first, and from the first send on with what was sent.
 struct Operation {
-    lines: Vec<u8>,
+    /// Its action line, and its source line when it has one.
+    lines: [Bytes; 2],
     /// The index uuid and shard number it writes to; `None` runs it here.
     shard: Option<(String, u32)>,
     /// The missing index it asks for (ADR 0124).
@@ -57,6 +60,34 @@ impl Operation {
             ShardState::Unassigned | ShardState::Initializing(_) => None,
         }
     }
+}
+
+/// The body with the lines of the operations at `positions`, which from now on are parts of it.
+fn gather(operations: &mut [Operation], positions: &[usize]) -> Bytes {
+    let size = positions
+        .iter()
+        .flat_map(|&position| &operations[position].lines)
+        .map(|line| line.len() + 1)
+        .sum();
+    let mut body = Vec::with_capacity(size);
+    let mut ends = Vec::with_capacity(positions.len());
+    for &position in positions {
+        for line in &operations[position].lines {
+            body.extend_from_slice(line);
+            // The lines of an operation sent before end with their newline.
+            if !line.is_empty() && !line.ends_with(b"\n") {
+                body.push(b'\n');
+            }
+        }
+        ends.push(body.len());
+    }
+    let body = Bytes::from(body);
+    let mut start = 0;
+    for (&position, end) in positions.iter().zip(ends) {
+        operations[position].lines = [body.slice(start..end), Bytes::new()];
+        start = end;
+    }
+    body
 }
 
 /// Runs a `_bulk` request over the nodes.
@@ -81,7 +112,7 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
         .iter()
         .filter_map(|operation| operation.creates.as_deref());
     let missing: BTreeSet<&str> = missing.collect();
-    let operations = if missing.is_empty() {
+    let mut operations = if missing.is_empty() {
         operations
     } else {
         if let Err(response) = create_missing(context, &parts.headers, missing).await {
@@ -97,21 +128,27 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
     for uuid in shards.map(|(uuid, _)| uuid).collect::<BTreeSet<_>>() {
         placed(context, uuid).await;
     }
+    drop(body);
+    let from_client = parts.extensions.get::<FromClient>().is_some();
+    let again = |item: &Value| moved(item) || !from_client && refused(item);
     let deadline = Instant::now() + RETRY_FOR;
     let mut items: Vec<Value> = vec![Value::Null; operations.len()];
     let mut pending: Vec<usize> = (0..operations.len()).collect();
     let mut took = 0;
     loop {
         let state = context.cluster.state();
-        let answered = match send(context, &parts, &operations, &pending, &state).await {
+        let answered = match send(context, &parts, &mut operations, &pending, &state).await {
             Ok(answered) => answered,
             Err(response) => return response,
         };
         took = took.max(answered.0);
         for (position, item) in answered.1 {
+            if !again(&item) {
+                operations[position].lines = [Bytes::new(), Bytes::new()];
+            }
             items[position] = item;
         }
-        pending.retain(|position| moved(&items[*position]));
+        pending.retain(|position| again(&items[*position]));
         if pending.is_empty() || Instant::now() >= deadline {
             break;
         }
@@ -207,7 +244,7 @@ pub(super) async fn create_missing(
 async fn send(
     context: &Arc<Context>,
     parts: &Parts,
-    operations: &[Operation],
+    operations: &mut [Operation],
     positions: &[usize],
     state: &ClusterState,
 ) -> Result<(u64, Vec<(usize, Value)>), Response> {
@@ -216,19 +253,23 @@ async fn send(
         let operation = &operations[position];
         let node = operation.node(state);
         let key = node.as_ref().map(|member| member.id.clone());
-        let group = groups
-            .entry(key)
-            .or_insert_with(|| (node, Vec::new(), Vec::new()));
+        let group = groups.entry(key).or_insert_with(|| (node, Vec::new()));
         group.1.push(position);
-        group.2.extend_from_slice(&operation.lines);
     }
     let query = parts
         .uri
         .query()
         .map(|query| format!("?{query}"))
         .unwrap_or_default();
-    let sends = groups.into_values().map(|(node, positions, lines)| {
-        let mut request = Request::new(Body::from(lines));
+    let groups: Vec<_> = groups
+        .into_values()
+        .map(|(node, positions)| {
+            let body = gather(operations, &positions);
+            (node, positions, body)
+        })
+        .collect();
+    let sends = groups.into_iter().map(|(node, positions, body)| {
+        let mut request = Request::new(Body::from(body));
         *request.method_mut() = Method::POST;
         *request.uri_mut() = format!("/_bulk{query}").parse().unwrap_or_default();
         *request.headers_mut() = parts.headers.clone();
@@ -245,15 +286,27 @@ async fn send(
     let mut items = Vec::new();
     let mut took = 0;
     for (positions, response) in futures_util::future::join_all(sends).await {
-        if !response.status().is_success() {
+        let status = response.status();
+        if !status.is_success() && status != StatusCode::TOO_MANY_REQUESTS {
             return Err(response);
         }
-        let Ok(bytes) = to_bytes(response.into_body(), usize::MAX).await else {
+        let (head, body) = response.into_parts();
+        let Ok(bytes) = to_bytes(body, usize::MAX).await else {
             return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
         };
         let Ok(Value::Object(answer)) = serde_json::from_slice::<Value>(&bytes) else {
             return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
         };
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            if !nothing_written(&answer) {
+                return Err(Response::from_parts(head, Body::from(bytes)));
+            }
+            items.extend(positions.into_iter().map(|position| {
+                let item = refusal(&operations[position], &answer);
+                (position, item)
+            }));
+            continue;
+        }
         took = took.max(answer.get("took").and_then(Value::as_u64).unwrap_or(0));
         let answered = answer
             .get("items")
@@ -263,6 +316,43 @@ async fn send(
         items.extend(positions.into_iter().zip(answered));
     }
     Ok((took, items))
+}
+
+/// The item of `operation`, whose node refused all it was sent with the error `answer`.
+fn refusal(operation: &Operation, answer: &Map<String, Value>) -> Value {
+    let action = operation.lines[0].split(|byte| *byte == b'\n').next();
+    let action: Map<String, Value> = action
+        .and_then(|line| serde_json::from_slice(line).ok())
+        .unwrap_or_default();
+    let error = answer.get("error").unwrap_or(&Value::Null);
+    action
+        .into_iter()
+        .map(|(kind, meta)| {
+            let item = json!({
+                "_index": meta["_index"],
+                "_id": meta["_id"],
+                "status": StatusCode::TOO_MANY_REQUESTS.as_u16(),
+                "error": {"type": error["type"], "reason": error["reason"]},
+            });
+            (kind, item)
+        })
+        .collect()
+}
+
+/// Whether the 429 `answer`, or a 429 item, is that of a node with too many writes in flight, which refuses before it
+/// writes anything. Others, such as a cluster block's, are not.
+fn nothing_written(answer: &Map<String, Value>) -> bool {
+    answer.get("status") == Some(&StatusCode::TOO_MANY_REQUESTS.as_u16().into())
+        && answer
+            .get("error")
+            .is_some_and(|error| error["type"] == "rejected_execution_exception")
+}
+
+/// Whether `item` was refused by a node with too many writes in flight.
+fn refused(item: &Value) -> bool {
+    item.as_object()
+        .and_then(|item| item.values().next()?.as_object())
+        .is_some_and(nothing_written)
 }
 
 /// Whether `item` failed because its node does not hold the shard's primary (any more): it goes to the new one.
@@ -281,11 +371,11 @@ fn moved(item: &Value) -> bool {
         })
 }
 
-/// The operations of `body` with their shards, or `None` when the body does not parse as `_bulk`.
-/// The operations of `body` with their shards, given the URL's index and `routing`.
+/// The operations of `body` with their shards, given the URL's index and `routing`, or `None` when the body does not
+/// parse as `_bulk`.
 fn split(
     context: &Context,
-    body: &[u8],
+    body: &Bytes,
     (default_index, default_routing): (Option<&str>, Option<String>),
 ) -> Option<Vec<Operation>> {
     let mut lines = body
@@ -336,17 +426,18 @@ fn split(
         let creates = (kind != "delete" && shard.is_none())
             .then(|| index.clone())
             .filter(|index| wanted(&context.engine, &context.node.settings, index));
-        let mut lines_out = serde_json::to_vec(&action).ok()?;
-        lines_out.push(b'\n');
-        if let Some(source) = source {
-            lines_out.extend_from_slice(source);
-            lines_out.push(b'\n');
-        }
+        let action = serde_json::to_vec(&action).ok()?;
         operations.push(Operation {
-            lines: lines_out,
+            lines: [
+                action.into(),
+                source.map_or_else(Bytes::new, |source| body.slice_ref(source)),
+            ],
             shard,
             creates,
         });
     }
     Some(operations)
 }
+
+#[cfg(test)]
+mod tests;

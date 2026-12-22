@@ -172,7 +172,7 @@ index, give the field a higher `ignore_above`, or map it without one.
 ## Lists of objects
 
 Values of an `object` field are the document's own, so a search cannot tell which of them were together. Map a list whose
-objects matter one by one as `nested`, and search it with a `nested` query (vNEXT):
+objects matter one by one as `nested`, and search it with a `nested` query (5.0.0):
 
 ```json
 PUT /orders
@@ -195,7 +195,7 @@ matches 226,084 documents 6 s, and one that a `filter` beside it narrows to 1,00
 `nested` reads every document.
 
 To count objects instead of documents, aggregate inside a `nested` aggregation, and go back to the orders with
-`reverse_nested` (vNEXT):
+`reverse_nested` (5.0.0):
 
 ```json
 GET /orders/_search
@@ -207,7 +207,7 @@ GET /orders/_search
 
 Each color shows how many items have it, their average price, and in how many orders they are.
 
-**Upgrading:** before vNEXT the conditions could hold on different objects of a document, so a search may now find fewer
+**Upgrading:** before 5.0.0 the conditions could hold on different objects of a document, so a search may now find fewer
 documents. Nothing has to be reindexed.
 
 ## How large mappings may grow

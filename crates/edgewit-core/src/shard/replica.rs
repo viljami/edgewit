@@ -10,7 +10,7 @@ use crate::{
     wal::{Op, Record},
 };
 
-use super::Shard;
+use super::{Inner, Shard};
 
 /// Sends a primary's writes to the shard's replicas. Implemented by the cluster; a single node has none.
 pub trait Replicator: Send + Sync + std::fmt::Debug {
@@ -111,6 +111,24 @@ impl Shard {
         f()
     }
 
+    /// Ends this copy, whose files are about to be removed or replaced. A request that opened it before may still hold
+    /// it: reads go on, a refresh has nothing to do, and a write or a copy of it is refused, so nothing is written
+    /// into the files of the copy that takes its place.
+    pub(crate) fn discard(&self) {
+        let mut inner = self.lock();
+        inner.discarded = true;
+        inner.store.abandon();
+    }
+
+    /// This copy, to change it, unless it was discarded.
+    pub(super) fn lock_kept(&self) -> io::Result<std::sync::MutexGuard<'_, Inner>> {
+        let inner = self.lock();
+        if inner.discarded {
+            return Err(io::Error::other("this copy of the shard was replaced"));
+        }
+        Ok(inner)
+    }
+
     /// Appends and applies records the primary of `term` wrote, skipping those this copy already has. Returns the
     /// next `_seq_no`. Records that would leave a gap are refused, so a copy always holds every operation below its
     /// next `_seq_no` and can be caught up from there (ADR 0052), and so are those of another primary term than this
@@ -121,7 +139,7 @@ impl Shard {
     /// The records start past this copy's next `_seq_no`, come from another primary term, or the WAL or tantivy
     /// fails.
     pub fn apply_replicated(&self, records: &[Record], term: u64) -> io::Result<u64> {
-        let mut inner = self.lock();
+        let mut inner = self.lock_kept()?;
         if !inner.is_of(term) {
             return Err(io::Error::other(format!(
                 "this copy holds the documents of primary term {}, not {term}: it must be recovered first",
@@ -166,7 +184,7 @@ impl Shard {
     ///
     /// Any tantivy or I/O failure.
     pub fn snapshot(&self) -> io::Result<(Vec<Record>, u64)> {
-        let mut inner = self.lock();
+        let mut inner = self.lock_kept()?;
         inner.commit()?;
         let mut records: Vec<Record> = inner
             .store

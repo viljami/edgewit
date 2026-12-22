@@ -121,7 +121,7 @@ slows a disk, kills each node during bulks and sets clocks an hour wrong. After 
 acknowledged write and the cluster must be `green` again.
 
 A node whose network goes silent, rather than its process ending, counts as gone after 5 seconds. Requests that wait for
-it end then (vNEXT), so a write to one of its shards takes about that long and later ones none of it. A node that is
+it end then (5.0.0), so a write to one of its shards takes about that long and later ones none of it. A node that is
 itself cut off refuses writes with a 503; send them to another node. After such a 503 the write may still have been
 made, as after any timeout, so give documents your own `_id`: sending the write again then cannot store it twice.
 

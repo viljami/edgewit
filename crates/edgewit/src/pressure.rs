@@ -4,6 +4,9 @@
 //!
 //! A write counts from its headers (its `Content-Length`) until its answer, so one that is refused has written nothing.
 //! A body without a length (chunked) counts as it arrives.
+//!
+//! In a cluster a write counts on the node its client asked (`coordinating`) and again on the node that holds its
+//! shard's primary, when that is another one (`primary`, ADR 0126). A replica never refuses what its primary accepted.
 //! <https://docs.opensearch.org/3.10/install-and-configure/configuring-opensearch/index-settings/>
 
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -20,7 +23,7 @@ use edgewit_core::error::{ErrorKind, IndexError};
 use futures_util::{StreamExt, stream};
 use serde_json::{Value, json};
 
-use crate::{error::OpenSearchError, memory};
+use crate::{cluster::STATE_VERSION, error::OpenSearchError, memory};
 
 /// The setting's name, as in OpenSearch.
 pub const SETTING: &str = "indexing_pressure.memory.limit";
@@ -28,13 +31,56 @@ pub const SETTING: &str = "indexing_pressure.memory.limit";
 /// OpenSearch's default: a tenth of the node's memory.
 pub const DEFAULT: &str = "10%";
 
-/// The document writes this node is working on for its clients.
+/// Which part of a write a node counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stage {
+    /// A client sent it to this node.
+    Coordinating,
+    /// Another node sent it, because this one holds the primary.
+    Primary,
+}
+
+impl Stage {
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Coordinating => "coordinating",
+            Self::Primary => "primary",
+        }
+    }
+}
+
+/// On a request that counts as `coordinating`: its client gets the 429 of a node that refuses a part of it. Edgewit's
+/// own writes have no client to send them again, and are not marked.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct FromClient;
+
+/// The document writes this node is working on.
 #[derive(Debug)]
 pub struct Pressure {
     /// The limit as the configuration gives it.
     configured: String,
     limit: u64,
-    counts: Mutex<Counts>,
+    counts: Mutex<Both>,
+}
+
+/// The counts of each [`Stage`].
+#[derive(Debug, Default, Clone, Copy)]
+struct Both {
+    coordinating: Counts,
+    primary: Counts,
+}
+
+impl Both {
+    const fn of(&mut self, stage: Stage) -> &mut Counts {
+        match stage {
+            Stage::Coordinating => &mut self.coordinating,
+            Stage::Primary => &mut self.primary,
+        }
+    }
+
+    const fn current(&self) -> u64 {
+        self.coordinating.current + self.primary.current
+    }
 }
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -75,29 +121,33 @@ impl Pressure {
         &self.configured
     }
 
-    fn counts(&self) -> std::sync::MutexGuard<'_, Counts> {
+    fn counts(&self) -> std::sync::MutexGuard<'_, Both> {
         self.counts.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// What `_nodes/stats` shows. Only the node a client asked counts a write, so nothing is `primary` or `replica`.
+    /// What `_nodes/stats` shows. What a node writes as a replica is not counted.
     #[must_use]
     pub fn stats(&self) -> Value {
-        let counts = *self.counts();
-        let shown = |bytes: u64| {
+        let Both {
+            coordinating,
+            primary,
+        } = *self.counts();
+        let shown = |coordinating: u64, primary: u64| {
+            let both = coordinating.saturating_add(primary);
             json!({
-                "combined_coordinating_and_primary_in_bytes": bytes,
-                "coordinating_in_bytes": bytes,
-                "primary_in_bytes": 0,
+                "combined_coordinating_and_primary_in_bytes": both,
+                "coordinating_in_bytes": coordinating,
+                "primary_in_bytes": primary,
                 "replica_in_bytes": 0,
-                "all_in_bytes": bytes,
+                "all_in_bytes": both,
             })
         };
-        let mut total = shown(counts.total);
-        total["coordinating_rejections"] = counts.rejections.into();
-        total["primary_rejections"] = 0.into();
+        let mut total = shown(coordinating.total, primary.total);
+        total["coordinating_rejections"] = coordinating.rejections.into();
+        total["primary_rejections"] = primary.rejections.into();
         total["replica_rejections"] = 0.into();
         json!({"memory": {
-            "current": shown(counts.current),
+            "current": shown(coordinating.current, primary.current),
             "total": total,
             "limit_in_bytes": self.limit,
         }})
@@ -107,18 +157,22 @@ impl Pressure {
 /// The bytes one write counts for, given back when it is dropped.
 struct Held {
     pressure: Arc<Pressure>,
+    stage: Stage,
     bytes: Mutex<u64>,
 }
 
 impl Held {
-    fn new(pressure: Arc<Pressure>) -> Self {
+    fn new(pressure: Arc<Pressure>, stage: Stage) -> Self {
         Self {
             pressure,
+            stage,
             bytes: Mutex::default(),
         }
     }
 
-    /// Counts `bytes` more.
+    /// Counts `bytes` more. A write of another node that is larger than the limit on its own is let in when this node
+    /// works on no other: its client's part of the limit was checked before, and Edgewit's own writes could otherwise
+    /// never end.
     ///
     /// # Errors
     ///
@@ -127,18 +181,21 @@ impl Held {
     fn add(&self, bytes: u64) -> Result<(), IndexError> {
         let limit = self.pressure.limit;
         let mut counts = self.pressure.counts();
-        let before = counts.current;
-        if before.saturating_add(bytes) > limit {
-            counts.rejections += 1;
+        let before = counts.current();
+        let alone = self.stage == Stage::Primary && before == 0;
+        if before.saturating_add(bytes) > limit && !alone {
+            counts.of(self.stage).rejections += 1;
+            let stage = self.stage.name();
             return Err(IndexError::of(
                 ErrorKind::RejectedExecutionException,
                 format!(
-                    "rejected execution of coordinating operation [coordinating_and_primary_bytes={before}, \
-                     replica_bytes=0, all_bytes={before}, coordinating_operation_bytes={bytes}, \
+                    "rejected execution of {stage} operation [coordinating_and_primary_bytes={before}, \
+                     replica_bytes=0, all_bytes={before}, {stage}_operation_bytes={bytes}, \
                      max_coordinating_and_primary_bytes={limit}]"
                 ),
             ));
         }
+        let counts = counts.of(self.stage);
         counts.current += bytes;
         counts.total = counts.total.saturating_add(bytes);
         *self.bytes.lock().unwrap_or_else(PoisonError::into_inner) += bytes;
@@ -149,20 +206,41 @@ impl Held {
 impl Drop for Held {
     fn drop(&mut self) {
         let bytes = *self.bytes.lock().unwrap_or_else(PoisonError::into_inner);
-        self.pressure.counts().current -= bytes;
+        self.pressure.counts().of(self.stage).current -= bytes;
     }
 }
 
-/// `router` refusing document writes past the limit of `pressure`.
+/// `router`, which clients call, refusing document writes past the limit of `pressure`.
 pub fn layer(router: Router, pressure: Arc<Pressure>) -> Router {
-    router.layer(middleware::from_fn_with_state(pressure, limit))
+    router.layer(middleware::from_fn_with_state(
+        pressure,
+        |State(pressure): State<Arc<Pressure>>, mut request: Request, next: Next| async move {
+            request.extensions_mut().insert(FromClient);
+            limit(Held::new(pressure, Stage::Coordinating), request, next).await
+        },
+    ))
 }
 
-async fn limit(State(pressure): State<Arc<Pressure>>, request: Request, next: Next) -> Response {
+/// `router`, a node's own API in a cluster, refusing document writes that other nodes send past the limit of
+/// `pressure`.
+pub fn primary_layer(router: Router, pressure: Arc<Pressure>) -> Router {
+    router.layer(middleware::from_fn_with_state(
+        pressure,
+        |State(pressure): State<Arc<Pressure>>, request: Request, next: Next| async move {
+            // Only a request of another node carries its cluster state's version.
+            if !request.headers().contains_key(STATE_VERSION) {
+                return next.run(request).await;
+            }
+            limit(Held::new(pressure, Stage::Primary), request, next).await
+        },
+    ))
+}
+
+async fn limit(held: Held, request: Request, next: Next) -> Response {
     if !is_write(request.method(), request.uri().path()) {
         return next.run(request).await;
     }
-    let held = Arc::new(Held::new(pressure));
+    let held = Arc::new(held);
     let declared = request
         .headers()
         .get(header::CONTENT_LENGTH)

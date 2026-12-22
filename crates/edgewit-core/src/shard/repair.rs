@@ -69,7 +69,7 @@ impl Shard {
     ///
     /// This copy is not the primary, or any tantivy or I/O failure.
     pub fn whole(&self) -> Result<Source, IndexError> {
-        let term = self.lead(&mut self.lock())?;
+        let term = self.lead(&mut *self.lock_kept()?)?;
         let (records, next_seq_no) = self.snapshot()?;
         Ok(Source {
             term,
@@ -86,7 +86,7 @@ impl Shard {
     ///
     /// This copy is not the primary, or any tantivy or I/O failure.
     pub fn lacks(&self, held: &Checkpoint) -> Result<Option<Source>, IndexError> {
-        let mut inner = self.lock();
+        let mut inner = self.lock_kept()?;
         let term = self.lead(&mut inner)?;
         if held.term != term || held.next_seq_no > inner.next_seq_no {
             return Ok(None);
@@ -129,7 +129,7 @@ impl Shard {
         term: u64,
         repair: Option<Repair>,
     ) -> io::Result<()> {
-        let mut inner = self.lock();
+        let mut inner = self.lock_kept()?;
         if let Some(repair) = &repair {
             inner.under(repair)?;
         }
@@ -153,7 +153,7 @@ impl Shard {
         term: u64,
         repair: Option<Repair>,
     ) -> io::Result<()> {
-        let mut inner = self.lock();
+        let mut inner = self.lock_kept()?;
         let next = inner.next_seq_no;
         if let Some(repair) = &repair {
             if let Some(from) = &repair.from {
@@ -213,6 +213,7 @@ impl Inner {
 
     /// Commits a part; with the last one the copy is one of `term` again.
     fn finish(&mut self, term: u64, repair: Option<Repair>) -> io::Result<()> {
+        self.index_lost()?;
         self.store.commit_anyway(self.next_seq_no)?;
         if repair.is_none_or(|repair| repair.last) {
             self.history.set_term(term)?;
