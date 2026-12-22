@@ -51,16 +51,18 @@ const TIMEOUT: Duration = Duration::from_secs(120);
 /// What a coordinating node asks of a node's contexts.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Ask {
-    /// Opens a context over this node's `search.shards`, each at its place in `places`, owned by `owner`, and runs
-    /// the first page.
+    /// Opens a context over this node's `search.shards`, each at its place in `places`, owned by `owner`: a scroll,
+    /// whose first page it runs, or a point in time.
     Open {
         search: ShardSearch,
         places: Vec<usize>,
         identity: Option<Identity>,
         owner: Option<String>,
         keep_ms: u64,
+        scroll: bool,
     },
-    /// Runs `search` in context `number` after the sort values `after` (JSON), renewing its keep-alive.
+    /// Runs `search` in context `number`, renewing its keep-alive: a scroll's page after the sort values `after`
+    /// (JSON), or a search of a point in time.
     Page {
         number: u64,
         search: ShardSearch,
@@ -160,6 +162,7 @@ fn run(
             identity,
             owner,
             keep_ms,
+            scroll,
         } => {
             let reader = match (identity, layer) {
                 (None, _) => Ok(Reader::default()),
@@ -170,14 +173,8 @@ fn run(
                 )),
             };
             reader.and_then(|reader| {
-                open(
-                    engine,
-                    contexts,
-                    (&reader, owner),
-                    &search,
-                    &places,
-                    keep_ms,
-                )
+                let held = (&search, places.as_slice(), keep_ms, scroll);
+                open(engine, contexts, (&reader, owner), held)
             })
         }
         Ask::Page {
@@ -207,9 +204,7 @@ fn open(
     engine: &Engine,
     contexts: &Contexts,
     (reader, owner): (&Reader, Option<String>),
-    search: &ShardSearch,
-    places: &[usize],
-    keep_ms: u64,
+    (search, places, keep_ms, scroll): (&ShardSearch, &[usize], u64, bool),
 ) -> Result<Answer, IndexError> {
     let wanted: HashSet<(String, u32)> = search.shards.iter().cloned().collect();
     let (targets, filters) = engine.copy_targets(&search.index, &wanted)?;
@@ -226,21 +221,22 @@ fn open(
                 .unwrap_or(0)
         })
         .collect();
-    let scroll = Scroll {
+    let scroll = scroll.then(|| Scroll {
         request: SearchRequest::default(),
         after: None,
         sorted: false,
-    };
-    let mut context = Context::open(
-        targets,
-        filters,
-        Duration::from_millis(keep_ms),
-        Some(scroll),
-    );
+    });
+    let mut context = Context::open(targets, filters, Duration::from_millis(keep_ms), scroll);
     context.places = places;
+    context.part = true;
     context.owner = owner;
-    let partials = phase(&context, search, None)?;
-    let number = contexts::scroll_id(&contexts.insert(context)?)?;
+    let partials = if context.scroll.is_some() {
+        phase(&context, search, None)?
+    } else {
+        Vec::new()
+    };
+    let id = contexts.insert(context)?;
+    let number = contexts::scroll_id(&id).or_else(|_| contexts::pit_id(&id))?;
     Ok(Answer::Opened { number, partials })
 }
 
@@ -258,7 +254,7 @@ fn page(
     phase(&context, search, after)
 }
 
-/// The query phase of `search` in `context`, as a scroll page: with the tie-breaker, after `after`.
+/// The query phase of `search` in `context`: for a scroll page, with the tie-breaker and after `after`.
 fn phase(
     context: &Context,
     search: &ShardSearch,
@@ -267,7 +263,9 @@ fn phase(
     let body = request::body(&search.body)?;
     let mut parsed = request::search(body.as_ref(), search.from, search.size)?;
     parsed.filters.clone_from(&context.filters);
-    crate::search::scroll::tie_break(&mut parsed);
+    if context.scroll.is_some() {
+        crate::search::scroll::tie_break(&mut parsed);
+    }
     if after.is_some() {
         parsed.search_after = after;
         parsed.aggs = None;

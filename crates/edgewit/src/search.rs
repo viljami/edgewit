@@ -288,10 +288,16 @@ async fn run_search(
         return Err(unsupported("A point in time search", None).into());
     }
     if pit.is_some() || scroll.is_some() {
-        scroll::single_node(cluster.as_ref().filter(|_| pit.is_some()))?;
         let mut body = match pit {
             Some(_) if !request.indexless => return Err(pit::on_index_path().into()),
-            Some((_, id, keep)) => pit::search_in(contexts, id, keep, parsed).await?,
+            Some((_, id, keep)) => {
+                let held = scroll::Holders {
+                    contexts,
+                    engine,
+                    cluster,
+                };
+                pit::search_in(held, (id, keep), parsed, &request.body).await?
+            }
             None => {
                 let keep = scroll.unwrap_or_default();
                 let owner = (request.user, request.reader);

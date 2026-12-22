@@ -67,16 +67,6 @@ pub(super) fn keep_alive(
     Ok(duration)
 }
 
-/// Refuses scroll and point in time in a cluster: their searchers live on one node.
-pub(super) fn single_node(cluster: Option<&Arc<Cluster>>) -> Result<(), OpenSearchError> {
-    if cluster.is_some() {
-        return Err(OpenSearchError::illegal_argument(
-            "scroll and point in time are not available in a cluster yet",
-        ));
-    }
-    Ok(())
-}
-
 /// Opens a scroll for `parsed` over `index`, owned by `owner` when security is on and restricted as `reader` may
 /// read, and answers its first page with `_scroll_id`. Later pages search the same restricted shards.
 pub(super) async fn start(
@@ -471,7 +461,7 @@ async fn free(
     for context in removed {
         freed += context.targets.len();
         if let (Some(cluster), Some(held)) = (cluster, &context.held) {
-            freed += crate::cluster::scroll::free(cluster, engine, held).await;
+            freed += crate::cluster::parts::free(cluster, engine, held).await;
         }
     }
     Ok(render::json(

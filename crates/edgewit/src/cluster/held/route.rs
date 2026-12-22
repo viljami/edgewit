@@ -1,5 +1,5 @@
-//! Requests on a scroll go to the node that opened it (ADR 0094): its id names that node, so a client may continue
-//! or free a scroll through any node, as with OpenSearch. Freeing `_all` frees every node's scrolls.
+//! Requests on a scroll or point in time go to the node that opened it (ADR 0094, ADR 0095): its id names that node,
+//! so a client may use or free it through any node, as with OpenSearch. Listing or freeing `_all` runs on every node.
 
 use std::sync::Arc;
 
@@ -18,31 +18,39 @@ use crate::{
     error::OpenSearchError,
 };
 
-/// Runs a request on scrolls where they are.
+/// A `_search`: on the node of its point in time, if it searches one, else here.
+pub async fn search(context: &Arc<Context>, request: Request) -> Response {
+    let (parts, body) = request.into_parts();
+    let Ok(body) = to_bytes(body, usize::MAX).await else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let parsed: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+    match parsed["pit"]["id"].as_str() {
+        Some(id) => one(context, &parts, body.clone(), id).await,
+        None => run_here(context, rebuild(&parts, body)).await,
+    }
+}
+
+/// Runs a request on scrolls or points in time where they are.
 pub async fn run(context: &Arc<Context>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let Ok(body) = to_bytes(body, usize::MAX).await else {
         return StatusCode::BAD_REQUEST.into_response();
     };
     let ids = ids_of(&parts, &body);
-    if parts.method != Method::DELETE {
-        let node = ids.first().and_then(|id| contexts::node_of(id));
-        let Some(node) = node.filter(|node| *node != context.cluster.local.id) else {
-            return run_here(context, rebuild(&parts, body)).await;
+    let all = ids.iter().any(|id| id == "_all");
+    if parts.method != Method::DELETE && !all {
+        return match ids.first() {
+            Some(id) => one(context, &parts, body.clone(), id).await,
+            None => run_here(context, rebuild(&parts, body)).await,
         };
-        if let Some(member) = member(context, &node) {
-            return forward(context, &member, rebuild(&parts, body)).await;
-        }
-        // A scroll on a node that left is gone.
-        let number = ids.first().and_then(|id| contexts::scroll_id(id).ok());
-        return OpenSearchError::from(contexts::missing(number.unwrap_or(0))).into_response();
     }
-    if ids.iter().any(|id| id == "_all") {
+    if all {
         let state = context.cluster.state();
         let members: Vec<Member> = state.live_members().cloned().collect();
         let sends = members
             .iter()
-            .map(|member| send(context, member, rebuild(&parts, body.clone())));
+            .map(|member| send(context, Some(member), rebuild(&parts, body.clone())));
         return merged(futures_util::future::join_all(sends).await).await;
     }
     let mut groups: Vec<(Option<Member>, Vec<String>)> = Vec::new();
@@ -51,7 +59,7 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
         let member = match node {
             Some(node) => match member(context, &node) {
                 Some(member) => Some(member),
-                // A scroll on a node that left is gone.
+                // A context on a node that left is gone.
                 None => continue,
             },
             None => None,
@@ -68,23 +76,37 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
     if groups.iter().all(|(member, _)| member.is_none()) {
         return run_here(context, rebuild(&parts, body)).await;
     }
+    let (key, path) = if parts.uri.path().contains("point_in_time") {
+        ("pit_id", "/_search/point_in_time")
+    } else {
+        ("scroll_id", "/_search/scroll")
+    };
     let sends = groups.into_iter().map(|(member, ids)| {
-        let mut request = rebuild(&parts, Bytes::from(json!({ "scroll_id": ids }).to_string()));
-        *request.uri_mut() = "/_search/scroll".parse().unwrap_or_default();
-        async move {
-            match member {
-                Some(member) => forward(context, &member, request).await,
-                None => run_here(context, request).await,
-            }
-        }
+        let mut request = rebuild(&parts, Bytes::from(json!({ key: ids }).to_string()));
+        *request.uri_mut() = path.parse().unwrap_or_default();
+        async move { send(context, member.as_ref(), request).await }
     });
     merged(futures_util::future::join_all(sends).await).await
 }
 
-/// The ids a scroll request names: in the body, else in the path, else in the `scroll_id` parameter.
+/// Runs a request on the context `id` names: on its node.
+async fn one(context: &Arc<Context>, parts: &Parts, body: Bytes, id: &str) -> Response {
+    let node = contexts::node_of(id).filter(|node| *node != context.cluster.local.id);
+    let Some(node) = node else {
+        return run_here(context, rebuild(parts, body)).await;
+    };
+    if let Some(member) = member(context, &node) {
+        return forward(context, &member, rebuild(parts, body)).await;
+    }
+    // A context on a node that left is gone.
+    let number = contexts::scroll_id(id).or_else(|_| contexts::pit_id(id));
+    OpenSearchError::from(contexts::missing(number.unwrap_or(0))).into_response()
+}
+
+/// The ids a request names: in the body, else in the path, else in the `scroll_id` parameter.
 pub(super) fn ids_of(parts: &Parts, body: &[u8]) -> Vec<String> {
     let parsed: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
-    match parsed.get("scroll_id") {
+    match parsed.get("scroll_id").or_else(|| parsed.get("pit_id")) {
         Some(Value::String(id)) => return vec![id.clone()],
         Some(Value::Array(ids)) => {
             return ids
@@ -96,7 +118,10 @@ pub(super) fn ids_of(parts: &Parts, body: &[u8]) -> Vec<String> {
         _ => {}
     }
     let path = parts.uri.path().trim_start_matches('/');
-    if let Some(ids) = path.strip_prefix("_search/scroll/") {
+    if let Some(ids) = path
+        .strip_prefix("_search/scroll/")
+        .or_else(|| path.strip_prefix("_search/point_in_time/"))
+    {
         return ids.split(',').map(percent_decode).collect();
     }
     let query = parts.uri.query().unwrap_or_default();
@@ -116,11 +141,13 @@ fn member(context: &Context, node: &str) -> Option<Member> {
         .cloned()
 }
 
-async fn send(context: &Arc<Context>, member: &Member, request: Request) -> Response {
-    if member.id == context.cluster.local.id {
-        run_here(context, request).await
-    } else {
-        forward(context, member, request).await
+/// Runs `request` on `member`, or here.
+async fn send(context: &Arc<Context>, member: Option<&Member>, request: Request) -> Response {
+    match member {
+        Some(member) if member.id != context.cluster.local.id => {
+            forward(context, member, request).await
+        }
+        _ => run_here(context, request).await,
     }
 }
 
@@ -133,9 +160,9 @@ fn rebuild(parts: &Parts, body: Bytes) -> Request {
     request
 }
 
-/// The nodes' answers to a free as one: the freed counts added, or the first failure.
+/// The nodes' answers as one: counts added and lists joined, or the first failure.
 async fn merged(answers: Vec<Response>) -> Response {
-    let mut merged = json!({"succeeded": true, "num_freed": 0});
+    let mut merged = Value::Null;
     for answer in answers {
         if !answer.status().is_success() {
             return answer;
@@ -143,9 +170,12 @@ async fn merged(answers: Vec<Response>) -> Response {
         let Ok(bytes) = to_bytes(answer.into_body(), usize::MAX).await else {
             continue;
         };
-        if let Ok(Value::Object(mut other)) = serde_json::from_slice::<Value>(&bytes) {
-            other.remove("succeeded");
-            sum_into(&mut merged, Value::Object(other));
+        if let Ok(other) = serde_json::from_slice::<Value>(&bytes) {
+            if merged.is_null() {
+                merged = other;
+            } else {
+                sum_into(&mut merged, other);
+            }
         }
     }
     (
