@@ -44,7 +44,7 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `GET`, `POST /_plugins/_sql` | SQL `SELECT` of fields, `*`, expressions (arithmetic, string, number and condition functions) or aggregates (`count`, `sum`, `avg`, `min`, `max`) with `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET`; `SHOW TABLES` and `DESCRIBE`; answered in `jdbc`, `csv` or `raw`, and paged with `fetch_size` and a cursor |
 | `POST /_plugins/_sql/close` | Frees a cursor that `fetch_size` opened |
 | `POST /_plugins/_ppl` | PPL `source=` with `where`, `fields`, `sort`, `head`, `rename`, `stats ... by`, `eval`, `dedup`, `top` and `rare`, answered in `jdbc`, `csv` or `raw` |
-| `GET`, `POST [/{index}]/_validate/query` | Whether a query is valid; with `explain`, each index's query as Lucene shows it. In a cluster too, on the shards' nodes (3.45.0) |
+| `GET`, `POST [/{index}]/_validate/query` | Whether a query is valid; with `explain`, each index's query as Lucene shows it, without the `dls` filter of the user's roles (vNEXT). In a cluster too, on the shards' nodes (3.45.0) |
 | `GET`, `POST /{index}/_explain/{id}` | Whether a document matches, and the explanation of its score (BM25 for text queries). In a cluster too, on the document's node (3.45.0) |
 | `GET`, `POST [/{index}]/_analyze` | The tokens of a text: the built-in analyzers, a field's analyzer, or a `tokenizer` with `filter`s, with offsets, types, positions and `explain` |
 | `GET`, `POST [/{index}]/_field_caps` | Field capabilities: type, `searchable` and `aggregatable` per field, with `fields` patterns, `include_unmapped` and `ignore_unavailable` |
