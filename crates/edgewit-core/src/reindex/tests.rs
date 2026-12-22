@@ -27,6 +27,7 @@ fn engine(dir: &Path) -> Engine {
             id: Some(n.to_string()),
             payload: Payload::Source(format!(r#"{{"n":{n}}}"#)),
             pipeline: None,
+            if_match: IfMatch::default(),
             routing: None,
         })
         .collect();
