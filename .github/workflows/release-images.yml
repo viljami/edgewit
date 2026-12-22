@@ -1,0 +1,37 @@
+# Every release gets its image, whatever happens to one CI run (#355).
+#
+# release.yml pushes the tag with GITHUB_TOKEN, which starts no workflow. This starts CI on the tag instead (a manual
+# run, which GITHUB_TOKEN may start), so the release has a CI run of its own that no later merge cancels. If that run
+# fails, its failed jobs run again; if it keeps failing, an issue says so (.github/scripts/release_images.py).
+name: Release images
+
+on:
+  # Right after a release is tagged ...
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  # ... and regularly, to run failed jobs again.
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-images
+  cancel-in-progress: false
+
+jobs:
+  ensure:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/release_images.py

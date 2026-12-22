@@ -1,7 +1,7 @@
 # Edgewit CI. Human-owned: agents may not modify anything under .github/.
 #
 # Gates (see docs/workflow.md):
-#   secrets    gitleaks: no secrets in any commit (full history on manual runs)
+#   secrets    gitleaks: no secrets in any commit (a PR's commits; elsewhere the full history)
 #   roles      agent commits stay inside their role's paths
 #   (The red check, that new tests fail before their implementation, runs in the conductor: red_gate.py.)
 #   lint       fmt, clippy pedantic (tests included), 500-line limit, no lint suppressions
@@ -11,16 +11,17 @@
 #
 # Path filtering: the `changes` job decides whether the Rust/image jobs run. Jobs skipped by `if:`
 # report "skipped", which satisfies required status checks. A site or docs PR skips them, and so does the release
-# PR: on a PR, a Cargo.toml/Cargo.lock change that is only the workspace version does not count. On main it does:
-# that push is a release, and its image is built and published under the new version.
+# PR: on a PR, a Cargo.toml/Cargo.lock change that is only the workspace version does not count. On main it does,
+# so that the `main` image reports the new version.
 # When unsure, it runs everything: ci.yml itself, manual runs and release tags always build.
 #   scripts    unit tests of .github/scripts, when they change
 #   test       unit + integration tests on native amd64 AND arm64
 #   oracle     OpenSearch-compat e2e tests pass against real OpenSearch (proves the tests are right)
 #   image      per-arch native image build, smoke + e2e against the image, size report / gate
 #   push       per-arch image pushed by digest, in a job of its own with the write token (never on PRs)
-#   publish    multi-arch manifest to ghcr.io, only after every gate passed (never on PRs); the version, X.Y and
-#              `latest` tags only when the push is a release (the release PR merged, docs/workflow.md "Versions")
+#   publish    multi-arch manifest to ghcr.io, only after every gate passed (never on PRs). A run on main publishes
+#              `main`; a run on a release tag publishes the version, X.Y and `latest`. release-images.yml starts
+#              the run on the tag and sees it through (docs/workflow.md "Versions")
 name: CI
 
 on:
@@ -34,7 +35,9 @@ on:
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Only a pull request's run is replaced by a newer one. On main, merges often come faster than a run ends, and
+  # cancelling would leave main without a finished run, and so without an image, for as long as they do.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -56,21 +59,35 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     outputs:
       rust: ${{ steps.decide.outputs.rust }}
       scripts: ${{ steps.filter.outputs.scripts == 'true' || github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      # A push to main can replace a waiting run or follow a failed one. Comparing with the last commit that passed
+      # keeps what those runs did not build from being skipped.
+      - name: Last commit on main that passed
+        id: passed
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // empty') || sha=
+          echo "sha=$sha" | tee -a "$GITHUB_OUTPUT"
       - id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         with:
-          # Push: compare with the commit before the push on this branch (not the default branch).
+          # Push: compare with the last commit that passed, else with the commit before the push on this branch.
           # Pull request: compares with the PR base automatically (this input is ignored).
-          base: ${{ github.ref_name }}
+          base: ${{ steps.passed.outputs.sha || github.ref_name }}
           # rust: code, toolchain and build inputs, this workflow, and the scripts the Rust jobs run.
           # manifests: the root Cargo.toml and Cargo.lock. On a PR they count only when more than the workspace
           #   version changed (the `decide` step below), so the release PR skips the build. On main they always
-          #   count: a version change there is a release, and its image must be built.
+          #   count.
           # scripts: CI's Python and shell scripts, tested by the `scripts` job.
           filters: |
             rust:
@@ -93,28 +110,18 @@ jobs:
               - 'Cargo.lock'
             scripts:
               - '.github/scripts/**'
-      - name: Fetch the base commit of a manifest-only change
-        id: base
-        if: >-
-          github.event_name == 'pull_request'
-          && steps.filter.outputs.rust != 'true' && steps.filter.outputs.manifests == 'true'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if git fetch --quiet --depth=1 origin "$BASE_SHA"; then echo "sha=$BASE_SHA" >>"$GITHUB_OUTPUT"; fi
       - name: Decide whether the Rust jobs run
         id: decide
         env:
           RUST: ${{ steps.filter.outputs.rust == 'true' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') }}
           PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
           MANIFESTS: ${{ steps.filter.outputs.manifests }}
-          BASE_SHA: ${{ steps.base.outputs.sha }}
         run: |
           rust=$RUST
           if [ "$rust" != true ] && [ "$MANIFESTS" = true ]; then
-            # On a PR a bare version bump does not change what the Rust jobs test. On main it is a release.
-            # Unsure (no base commit): run them.
-            if [ "$PULL_REQUEST" = true ] && [ -n "$BASE_SHA" ] && [ "$(python3 .github/scripts/version_bump_only.py "$BASE_SHA" HEAD)" = true ]; then
+            # On a PR a bare version bump does not change what the Rust jobs test. HEAD is
+            # the PR merged into main, and HEAD^1 is that main.
+            if [ "$PULL_REQUEST" = true ] && [ "$(python3 .github/scripts/version_bump_only.py HEAD^1 HEAD)" = true ]; then
               echo "Cargo.toml and Cargo.lock changed only by the workspace version: Rust jobs skipped."
             else
               rust=true
@@ -133,18 +140,12 @@ jobs:
 
   secrets:
     runs-on: ubuntu-latest
-    # gitleaks-action lists the PR's commits through the API; private repos need the explicit grant.
-    permissions:
-      contents: read
-      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_ENABLE_COMMENTS: "false"
+      # A PR: its own commits. Everything else: the whole history, because a run on main can stand in for others.
+      - run: .github/scripts/secret-scan.sh "${{ github.event_name == 'pull_request' && 'HEAD^1..HEAD^2' || 'HEAD' }}"
 
   # PRs never bump the workspace version: only release-plz's release PR does (release.yml), so open PRs do not all
   # conflict on the same line of Cargo.toml and Cargo.lock. The semver class comes from a `Semver:` commit trailer
@@ -157,12 +158,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 2
       - name: The PR leaves the workspace version alone
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        # HEAD is the PR merged into main, and HEAD^1 is that main. The event's base.sha can be older: after a
+        # release, it made this check blame the PR for the release's version.
         run: |
-          base=$(git show "$BASE_SHA:Cargo.toml" | grep -m1 '^version = ' | cut -d '"' -f2)
+          base=$(git show HEAD^1:Cargo.toml | grep -m1 '^version = ' | cut -d '"' -f2)
           head=$(grep -m1 '^version = ' Cargo.toml | cut -d '"' -f2)
           if [ "$base" != "$head" ]; then
             echo "::error file=Cargo.toml::The workspace version changed ($base -> $head). Do not bump it in a PR: the" \
@@ -239,7 +240,14 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           cache-on-failure: true
-      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
+      - id: insta
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
+        continue-on-error: true
+        with:
+          tool: cargo-insta
+      - name: Install cargo-insta again after a failed download
+        if: steps.insta.outcome == 'failure'
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
         with:
           tool: cargo-insta
       - run: cargo fetch --locked
@@ -332,7 +340,14 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           cache-on-failure: true
-      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
+      - id: insta
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
+        continue-on-error: true
+        with:
+          tool: cargo-insta
+      - name: Install cargo-insta again after a failed download
+        if: steps.insta.outcome == 'failure'
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
         with:
           tool: cargo-insta
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
@@ -452,18 +467,6 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-      # A push to main is a release when it changed the workspace version: the release PR merged
-      # (docs/workflow.md, "Versions"). Only then does the image get the version, X.Y and `latest` tags.
-      - name: Cargo version
-        id: cargo-version
-        run: |
-          version=$(grep -m1 '^version = ' Cargo.toml | cut -d '"' -f2)
-          before=$(git show HEAD^:Cargo.toml 2>/dev/null | grep -m1 '^version = ' | cut -d '"' -f2 || true)
-          release=false
-          if [ "$GITHUB_REF" = refs/heads/main ] && [ "$version" != "$before" ]; then release=true; fi
-          { echo "version=$version"; echo "major_minor=${version%.*}"; echo "release=$release"; } | tee -a "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: /tmp/digests
@@ -475,24 +478,14 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=ref,event=branch
-            type=sha
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=${{ steps.cargo-version.outputs.version }},enable=${{ steps.cargo-version.outputs.release }}
-            type=raw,value=${{ steps.cargo-version.outputs.major_minor }},enable=${{ steps.cargo-version.outputs.release }}
-            type=raw,value=latest,enable=${{ steps.cargo-version.outputs.release }}
       - name: Create and push multi-arch manifest
-        working-directory: /tmp/digests
         run: |
-          docker buildx imagetools create \
-            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<<"$DOCKER_METADATA_OUTPUT_JSON") \
-            $(printf "${REGISTRY}/${IMAGE_NAME}@sha256:%s " *)
+          image=${REGISTRY}/${IMAGE_NAME}
+          git ls-remote --tags origin >/tmp/remote-tags
+          python3 .github/scripts/image_tags.py "$GITHUB_REF" "$GITHUB_SHA" </tmp/remote-tags | tee /tmp/image-tags
+          mapfile -t tags < <(sed "s|^|--tag=$image:|" /tmp/image-tags)
+          cd /tmp/digests
+          docker buildx imagetools create "${tags[@]}" $(printf "$image@sha256:%s " *)
 
   # The single required status check. It always runs and fails if any gate failed or was cancelled;
   # gates skipped by the path filter count as passed. Branch protection requires only this check.
