@@ -213,6 +213,13 @@ a copy of each shard among a `Candidate` list; `cluster::search` plans with it a
 (`cluster::replication::REFRESH`), and `active_shards` implements `wait_for_active_shards` with
 `Replicator::active_copies`.
 
+## Forwarding to OpenSearch (ADR 0129)
+
+`crates/edgewit::forward` holds the API of the rules; `store` their file `forward.json`, with each index's position;
+`target` the HTTP client of one configured cluster; `bulk` the lines of a `_bulk` and what its answer means; and `run`
+the job, which reads pages of the change feed on the cluster manager or the single node. `security::on_behalf` checks
+the user a rule keeps.
+
 ## Copying documents: by query, reindex, snapshots (ADR 0025)
 
 `edgewit-core::delete_by_query` rewrites (`Rewrite::Delete` or `Rewrite::Update`) what a query matches on this node's
