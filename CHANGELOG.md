@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.1.0](https://github.com/viljami/edgewit/compare/v5.0.0...v5.1.0) - 2026-12-22
+
+### Added
+
+- a node refuses writes other nodes send past its memory limit
+
+### Fixed
+
+- a full disk no longer loses acknowledged documents
+- only a full node's 429 is sent again
+- a replaced copy's merges end before its files are removed
+- a replaced copy's index writer ends before its files are removed
+- a refresh no longer fails while a replica is copied again
+
 ## [5.0.0](https://github.com/viljami/edgewit/compare/v4.1.0...v5.0.0) - 2026-12-22
 
 ### Added
