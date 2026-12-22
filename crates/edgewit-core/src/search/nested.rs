@@ -5,7 +5,7 @@
 //! document each ([`objects`]), and the inner query runs there.
 //! <https://docs.opensearch.org/3.10/query-dsl/joining/nested/>
 
-use tantivy::{DocId, Score, query::EnableScoring};
+use tantivy::{DocAddress, DocId, Score, query::EnableScoring};
 
 use super::{
     boolean::scores,
@@ -19,10 +19,12 @@ use crate::{
     json_tree::Node,
     mapping::{FieldType, Mappings},
 };
+use inner_hits::InnerHits;
 use joined::Joined;
 use objects::Objects;
 
 pub mod candidates;
+pub mod inner_hits;
 mod joined;
 mod objects;
 
@@ -33,6 +35,7 @@ pub struct Nested {
     pub query: Box<Query>,
     pub score_mode: ScoreMode,
     pub ignore_unmapped: bool,
+    pub inner_hits: Option<Box<InnerHits>>,
     pub boost: f32,
 }
 
@@ -74,13 +77,12 @@ impl<'a> Nesting<'a> {
     }
 }
 
-/// Parses `{"nested": {"path": "p", "query": {…}}}` with `score_mode`, `ignore_unmapped` and `boost`; `inner_hits` is
-/// accepted.
+/// Parses `{"nested": {"path": "p", "query": {…}}}` with `score_mode`, `ignore_unmapped`, `inner_hits` and `boost`.
 ///
 /// # Errors
 ///
 /// OpenSearch's `parsing_exception` for an unknown parameter, `illegal_argument_exception` for a missing `path` or
-/// `query` or an unknown `score_mode`, and those of the inner query.
+/// `query` or an unknown `score_mode`, and those of the inner query and of `inner_hits`.
 pub fn parse(body: &Node) -> Result<Query, IndexError> {
     let Some(params) = body.fields() else {
         return Err(IndexError::parsing(
@@ -88,7 +90,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             body.pos,
         ));
     };
-    let (mut path, mut inner) = (None, None);
+    let (mut path, mut inner, mut inner_hits) = (None, None, None);
     let (mut weight, mut score_mode, mut ignore_unmapped) = (1.0, ScoreMode::Avg, false);
     for param in params {
         match param.name.as_str() {
@@ -97,7 +99,8 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             "boost" => weight = boost("nested", &param.value)?,
             "score_mode" => score_mode = ScoreMode::parse(&text(&param.value))?,
             "ignore_unmapped" => ignore_unmapped = text(&param.value) == "true",
-            "inner_hits" | "_name" => {}
+            "inner_hits" => inner_hits = Some(Box::new(inner_hits::parse(&param.value)?)),
+            "_name" => {}
             _ => return Err(unsupported("nested", param)),
         }
     }
@@ -107,6 +110,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         query: Box::new(inner.ok_or_else(|| missing("query"))?),
         score_mode,
         ignore_unmapped,
+        inner_hits,
         boost: weight,
     }))
 }
@@ -141,8 +145,12 @@ pub fn compile(ctx: &Context<'_>, query: &Nested) -> Result<Compiled, IndexError
             return super::compile::compile(&told, ctx);
         }
         let scored = !ctx.nesting.unscored && query.score_mode != ScoreMode::None;
-        let read = objects::Reading { query, scored };
-        objects::each(ctx, read, &mut |ctx, objects| {
+        let read = objects::Reading {
+            query,
+            scored,
+            shown: None,
+        };
+        objects::each(ctx, &read, None, &mut |ctx, objects| {
             joined.add(objects, &matches(ctx, &query.query)?);
             Ok(())
         })?;
@@ -205,6 +213,11 @@ fn matches(ctx: &Context<'_>, query: &Query) -> Result<Vec<(DocId, Score)>, Inde
         [segment, ..] => scores(weight.as_ref(), segment, 1.0).map_err(io),
         [] => Ok(Vec::new()),
     }
+}
+
+/// The place of an object among those of its scope.
+fn address(object: DocId) -> DocAddress {
+    DocAddress::new(0, object)
 }
 
 #[cfg(test)]

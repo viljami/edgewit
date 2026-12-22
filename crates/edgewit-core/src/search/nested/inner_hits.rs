@@ -1,0 +1,393 @@
+//! `inner_hits`: the objects that made a document a hit of a `nested` query, best first, found again for the
+//! documents a response shows.
+//! <https://docs.opensearch.org/3.10/search-plugins/searching-data/inner-hits/>
+
+use std::collections::BTreeMap;
+
+use serde_json::{Map, Value, json};
+use tantivy::{DocAddress, DocId, Score};
+
+use super::{Nested, Objects, address, is_mapped, levels, matches, objects};
+use crate::{
+    breaker,
+    catalog::IndexMeta,
+    error::IndexError,
+    json_tree::{Kind, Node},
+    restrict,
+    search::{
+        Target,
+        collect::{Hit, best},
+        compile::Context,
+        fetch_fields, highlight,
+        query::Query,
+        request::{self, SearchRequest},
+        sort::{SegmentKeys, SortField, SortKind, score_value},
+    },
+};
+
+/// OpenSearch's default `size` for inner hits.
+const DEFAULT_SIZE: i64 = 3;
+/// OpenSearch's `index.max_inner_result_window` default.
+const MAX_WINDOW: u64 = 100;
+/// The keys of a search body that inner hits take.
+const KEYS: &[&str] = &[
+    "from",
+    "size",
+    "sort",
+    "_source",
+    "docvalue_fields",
+    "fields",
+    "stored_fields",
+    "highlight",
+    "track_scores",
+];
+/// Keys that OpenSearch takes and Edgewit does not, unless they ask for nothing.
+const UNSUPPORTED: &[&str] = &[
+    "version",
+    "seq_no_primary_term",
+    "explain",
+    "script_fields",
+    "collapse",
+];
+
+/// Which of the objects to show, and how.
+#[derive(Debug, Clone, PartialEq)]
+pub struct InnerHits {
+    /// The path without one.
+    name: Option<String>,
+    request: SearchRequest,
+}
+
+/// Parses `inner_hits`.
+///
+/// # Errors
+///
+/// OpenSearch's `x_content_parse_exception` for an unknown key, Edgewit's `illegal_argument_exception` for one it does
+/// not support, and those of a search body for the others.
+pub fn parse(node: &Node) -> Result<InnerHits, IndexError> {
+    let mut name = None;
+    let mut body = Vec::new();
+    for field in node.fields().unwrap_or_default() {
+        match field.name.as_str() {
+            "name" => name = field.value.as_str().map(str::to_owned),
+            // The query's own parameter decides.
+            "ignore_unmapped" => {}
+            key if KEYS.contains(&key) => body.push(field.clone()),
+            key if UNSUPPORTED.contains(&key) => {
+                if !matches!(&field.value.kind, Kind::Bool(false)) {
+                    return Err(IndexError::illegal_argument(format!(
+                        "[inner_hits] [{key}] is not supported by Edgewit"
+                    )));
+                }
+            }
+            key => {
+                let what = format!("unknown field [{key}]");
+                return Err(IndexError::x_content(field.pos, "inner_hits", &what, None));
+            }
+        }
+    }
+    let size = body.iter().all(|field| field.name != "size");
+    let body = Node {
+        kind: Kind::Object(body),
+        ..node.clone()
+    };
+    Ok(InnerHits {
+        name,
+        request: request::search(Some(&body), None, size.then_some(DEFAULT_SIZE))?,
+    })
+}
+
+/// The `nested` queries in `query` whose inner hits show with its documents, by name. Those of a `must_not` never do.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception` for a name used twice, or too many hits.
+pub fn named(query: &Query) -> Result<BTreeMap<&str, (&Nested, &InnerHits)>, IndexError> {
+    let mut found = BTreeMap::new();
+    name(query, &mut found)?;
+    Ok(found)
+}
+
+fn name<'q>(
+    query: &'q Query,
+    found: &mut BTreeMap<&'q str, (&'q Nested, &'q InnerHits)>,
+) -> Result<(), IndexError> {
+    match query {
+        Query::Bool(bool) => {
+            let clauses = [&bool.filter, &bool.must, &bool.should];
+            for clause in clauses.into_iter().flatten() {
+                name(clause, found)?;
+            }
+        }
+        Query::ConstantScore { filter, .. } => name(filter, found)?,
+        Query::Nested(nested) => {
+            let Some(inner) = &nested.inner_hits else {
+                return Ok(());
+            };
+            let window = inner.request.from.saturating_add(inner.request.size);
+            if window > MAX_WINDOW {
+                let name = inner.name.as_deref().unwrap_or("null");
+                return Err(IndexError::illegal_argument(format!(
+                    "Inner result window is too large, the inner hit definition's [{name}]'s from + size must be less \
+                     than or equal to: [{MAX_WINDOW}] but was [{window}]. This limit can be set by changing the \
+                     [index.max_inner_result_window] index level setting."
+                )));
+            }
+            let name = inner.name.as_ref().unwrap_or(&nested.path);
+            if found.insert(name, (nested, inner)).is_some() {
+                return Err(IndexError::illegal_argument(format!(
+                    "[inner_hits] already contains an entry for key [{name}]"
+                )));
+            }
+            named(&nested.query)?;
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Adds the inner hits of `query` to `shown`, the documents at `hits` as a response shows them.
+///
+/// # Errors
+///
+/// Those of [`super::compile`], and of what the inner hits show.
+pub fn add(
+    targets: &[Target],
+    query: &Query,
+    hits: &[Hit],
+    now: i64,
+    shown: &mut [Value],
+) -> Result<(), IndexError> {
+    if hits.is_empty() || named(query)?.is_empty() {
+        return Ok(());
+    }
+    for (target, (meta, shard)) in targets.iter().enumerate() {
+        let of_target = || (0..).zip(hits).filter(|(_, hit)| hit.target == target);
+        let mut places: Vec<(DocAddress, usize)> = of_target()
+            .map(|(place, hit)| (hit.address, place))
+            .collect();
+        places.sort_unstable();
+        let addresses: Vec<DocAddress> = places.iter().map(|(address, _)| *address).collect();
+        let searcher = shard.searcher();
+        let ctx = Context {
+            mappings: &meta.mappings,
+            searcher: &searcher,
+            schema: shard.schema_fields(),
+            now,
+            index: &meta.name,
+            uuid: &meta.uuid,
+            limits: &meta.settings.limits,
+            peers: &[],
+            nesting: super::Nesting::default(),
+        };
+        let inner = of(&ctx, meta, query, &addresses).map_err(|err| err.on_shard(&meta.name))?;
+        for ((_, place), inner) in places.iter().zip(inner) {
+            shown[*place]["inner_hits"] = inner.into();
+        }
+    }
+    Ok(())
+}
+
+/// The inner hits of `query` in each of `parents`, which are in order.
+fn of(
+    ctx: &Context<'_>,
+    meta: &IndexMeta,
+    query: &Query,
+    parents: &[DocAddress],
+) -> Result<Vec<Map<String, Value>>, IndexError> {
+    let mut all = vec![Map::new(); parents.len()];
+    if parents.is_empty() {
+        return Ok(all);
+    }
+    for (name, (nested, inner)) in named(query)? {
+        for shown in &mut all {
+            shown.insert(name.to_owned(), response(&inner.request, &[], &[]));
+        }
+        if !is_mapped(ctx, nested)? {
+            continue;
+        }
+        let read = objects::Reading {
+            query: nested,
+            scored: true,
+            shown: Some(&inner.request),
+        };
+        objects::each(ctx, &read, Some(parents), &mut |ctx, objects| {
+            let found = matches(ctx, &nested.query)?;
+            for of_one in found.chunk_by(|a, b| objects.parent(a.0) == objects.parent(b.0)) {
+                if let Ok(place) = parents.binary_search(&objects.parent(of_one[0].0)) {
+                    let page = Page {
+                        ctx,
+                        meta,
+                        nested,
+                        request: &inner.request,
+                        objects,
+                    };
+                    let shown = response(&inner.request, of_one, &page.show(of_one)?);
+                    breaker::grew(breaker::size_of(&shown));
+                    all[place].insert(name.to_owned(), shown);
+                }
+            }
+            Ok(())
+        })?;
+    }
+    Ok(all)
+}
+
+/// The object an `inner_hits` name stands for: `hits`, the page of the objects `found`.
+fn response(request: &SearchRequest, found: &[(DocId, Score)], hits: &[Value]) -> Value {
+    let best = found.iter().map(|(_, score)| *score).reduce(f32::max);
+    let max_score = match best {
+        Some(_) if request.size == 0 => None,
+        // As OpenSearch answers.
+        Some(_) if is_field_sorted(request) => request.track_scores.then_some(0.0),
+        best => best,
+    };
+    json!({"hits": {
+        "total": {"value": found.len(), "relation": "eq"},
+        "max_score": max_score.map(score_value),
+        "hits": hits,
+    }})
+}
+
+fn is_field_sorted(request: &SearchRequest) -> bool {
+    !request.sort.is_empty() && request.sort.iter().all(|spec| spec.field != "_score")
+}
+
+/// The inner hits of one document.
+struct Page<'a> {
+    ctx: &'a Context<'a>,
+    meta: &'a IndexMeta,
+    nested: &'a Nested,
+    request: &'a SearchRequest,
+    objects: &'a Objects,
+}
+
+impl Page<'_> {
+    /// The hits of the page among the objects `found`, as the response shows them.
+    fn show(&self, found: &[(DocId, Score)]) -> Result<Vec<Value>, IndexError> {
+        let (ctx, meta) = (self.ctx, self.meta);
+        let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
+        let mut sort = self.request.sort.clone();
+        if sort.is_empty() {
+            sort.push(request::SortSpec {
+                field: "_score".to_owned(),
+                descending: true,
+                missing_first: false,
+            });
+        }
+        let fields = SortField::resolve(&sort, ctx.mappings, ctx.index, ctx.uuid)?;
+        let [segment, ..] = ctx.searcher.segment_readers() else {
+            return Ok(Vec::new());
+        };
+        let keys = SegmentKeys::open(&fields, segment).map_err(io)?;
+        let mut hits: Vec<Hit> = found
+            .iter()
+            .map(|&(object, score)| Hit {
+                keys: keys.keys(&fields, object, object.into(), score, ctx.index),
+                score,
+                address: address(object),
+                global: object.into(),
+                target: 0,
+            })
+            .collect();
+        let size = |n: u64| usize::try_from(n).unwrap_or(usize::MAX);
+        let from = size(self.request.from);
+        best(
+            &fields,
+            &mut hits,
+            from.saturating_add(size(self.request.size)),
+        );
+        hits.drain(..from.min(hits.len()));
+        let mut parents: Vec<DocAddress> = hits.iter().map(|hit| hit.address).collect();
+        parents.sort_unstable();
+        let inner = of(ctx, meta, &self.nested.query, &parents)?;
+        hits.iter()
+            .map(|hit| {
+                let mut shown = self.hit(hit, &fields)?;
+                let place = parents.binary_search(&hit.address);
+                if let Some(inner) = place.ok().and_then(|place| inner.get(place))
+                    && !inner.is_empty()
+                {
+                    shown.insert("inner_hits".to_owned(), inner.clone().into());
+                }
+                Ok(shown.into())
+            })
+            .collect()
+    }
+
+    fn hit(&self, hit: &Hit, fields: &[SortField]) -> Result<Map<String, Value>, IndexError> {
+        let (request, meta) = (self.request, self.meta);
+        let object = hit.address.doc_id;
+        let mut out = Map::new();
+        out.insert("_index".into(), meta.name.clone().into());
+        out.insert("_id".into(), self.objects.id(object).into());
+        out.insert("_nested".into(), self.place(object));
+        let score = (!is_field_sorted(request)).then(|| score_value(hit.score));
+        out.insert("_score".into(), score.into());
+        // As the document would show it with nothing else in it, which is what the paths of filters are for.
+        let path = &self.nested.path;
+        let alone = path.rsplit('.').fold(
+            self.objects.value(object).clone(),
+            |value, name| json!({ name: value }),
+        );
+        let source = restrict::source(meta, alone.to_string().as_bytes()).into_owned();
+        let alone: Value = serde_json::from_slice(&source).unwrap_or_default();
+        if request.source.enabled {
+            let filtered = match &alone {
+                Value::Object(fields) if !request.source.is_identity() => {
+                    request.source.apply(fields.clone()).into()
+                }
+                other => other.clone(),
+            };
+            let pointer = format!("/{}", path.replace('.', "/"));
+            let object = filtered.pointer(&pointer).cloned();
+            out.insert("_source".into(), object.unwrap_or_else(|| json!({})));
+        }
+        if !(request.fields.is_empty() && request.docvalue_fields.is_empty()) {
+            let shown = fetch_fields::render(
+                &meta.mappings,
+                &String::from_utf8_lossy(&source),
+                &request.fields,
+                &request.docvalue_fields,
+            )?;
+            if !shown.is_empty() {
+                out.insert("fields".into(), shown.into());
+            }
+        }
+        if let Some(marked) = request.highlight.as_ref().and_then(|wanted| {
+            highlight::render(wanted, &self.nested.query, &alone, &meta.mappings)
+        }) {
+            out.insert("highlight".into(), marked.into());
+        }
+        if !request.sort.is_empty() && !matches!(fields, [only] if only.kind == SortKind::Score) {
+            let sort = fields.iter().zip(&hit.keys);
+            out.insert(
+                "sort".into(),
+                sort.map(|(field, key)| field.render(key)).collect(),
+            );
+        }
+        Ok(out)
+    }
+
+    /// The `_nested` of `object`: its field and place, and inside it those of the fields below.
+    fn place(&self, object: DocId) -> Value {
+        let path = &self.nested.path;
+        let levels = levels(self.ctx.mappings, "", path);
+        let mut at = "";
+        let mut steps = Vec::new();
+        for (level, offset) in levels.into_iter().zip(self.objects.offsets(object)) {
+            steps.push((level[at.len()..].trim_start_matches('.'), offset));
+            at = level;
+        }
+        steps
+            .into_iter()
+            .rev()
+            .fold(Value::Null, |inside, (field, offset)| {
+                let mut place = json!({"field": field, "offset": offset});
+                if !inside.is_null() {
+                    place["_nested"] = inside;
+                }
+                place
+            })
+    }
+}
