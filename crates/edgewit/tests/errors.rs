@@ -99,6 +99,12 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::PatternParse
         | ErrorKind::KeyParse
         | ErrorKind::FindMatch => IndexError::of(kind, "bad document"),
+        ErrorKind::RemoteStatusException(_)
+        | ErrorKind::ResponseException
+        | ErrorKind::HttpHostConnectException
+        | ErrorKind::UnknownHostException
+        | ErrorKind::SocketTimeoutException
+        | ErrorKind::SslException => IndexError::of(kind, "the remote is away"),
         ErrorKind::RejectedExecutionException => {
             IndexError::of(kind, "Trying to create too many scroll contexts.")
         }
@@ -174,6 +180,11 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::pattern_parse(ErrorKind::PatternParse, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::key_parse(ErrorKind::KeyParse, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::find_match(ErrorKind::FindMatch, StatusCode::INTERNAL_SERVER_ERROR)]
+#[case::remote_status(ErrorKind::RemoteStatusException(401), StatusCode::UNAUTHORIZED)]
+#[case::remote_refused(ErrorKind::HttpHostConnectException, StatusCode::INTERNAL_SERVER_ERROR)]
+#[case::remote_unknown(ErrorKind::UnknownHostException, StatusCode::INTERNAL_SERVER_ERROR)]
+#[case::remote_slow(ErrorKind::SocketTimeoutException, StatusCode::INTERNAL_SERVER_ERROR)]
+#[case::remote_tls(ErrorKind::SslException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::rejected(ErrorKind::RejectedExecutionException, StatusCode::TOO_MANY_REQUESTS)]
 #[case::changes_expired(ErrorKind::ChangesExpiredException, StatusCode::GONE)]
 #[case::security(ErrorKind::SecurityException, StatusCode::FORBIDDEN)]
