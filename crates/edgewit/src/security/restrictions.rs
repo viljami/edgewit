@@ -205,6 +205,26 @@ pub fn targets(
     Ok(restrict::apply(targets, filters, &restrictions))
 }
 
+/// [`targets`] for an answer that shows its query: the hidden fields stay hidden, but the `dls` queries are left out,
+/// as they may name what the user is not to know. Nothing that reads documents may use these.
+///
+/// # Errors
+///
+/// Those of [`targets`].
+pub fn targets_to_show(
+    engine: &Engine,
+    reader: &Reader,
+    expression: &str,
+) -> Result<(Vec<Target>, Filters), IndexError> {
+    let (targets, filters) = engine.search_targets(expression)?;
+    let mut restrictions = reader.restrictions(targets.iter().map(|(meta, _)| meta))?;
+    refuse_rollups(targets.iter().map(|(meta, _)| meta), &restrictions)?;
+    for restriction in restrictions.values_mut() {
+        restriction.query = None;
+    }
+    Ok(restrict::apply(targets, filters, &restrictions))
+}
+
 /// Refuses a search of a rollup index among `metas` that `restrictions` restrict: rollups cannot apply them.
 ///
 /// # Errors
