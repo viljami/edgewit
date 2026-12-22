@@ -148,18 +148,24 @@ async fn run(
         let mut responses = Vec::with_capacity(items.len());
         for item in items {
             let one = Instant::now();
-            let answer = crate::cluster::search::answer(
-                (&cluster, &engine, &reader),
-                &item.index,
-                item.parsed,
-                &item.raw,
-                None,
-                crate::preference::Preference {
-                    routing: item.routing,
-                    ..crate::preference::Preference::default()
-                },
-            )
-            .await;
+            let answer = if crate::cluster::ccs::names_remote(&cluster, &item.index) {
+                let ask = crate::cluster::ccs::ask(&item.index, &item.raw, None, None, false);
+                crate::cluster::ccs::search(&cluster, &engine, ask, item.parsed, reader.user())
+                    .await
+            } else {
+                crate::cluster::search::answer(
+                    (&cluster, &engine, &reader),
+                    &item.index,
+                    item.parsed,
+                    &item.raw,
+                    None,
+                    crate::preference::Preference {
+                        routing: item.routing,
+                        ..crate::preference::Preference::default()
+                    },
+                )
+                .await
+            };
             responses.push(match answer {
                 Ok(mut answer) => {
                     answer["took"] = json!(millis(one));

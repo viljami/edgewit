@@ -61,7 +61,6 @@ Still missing:
 | Alerting and notifications | `_plugins/_alerting`, `_plugins/_notifications` | Grafana alerting already works against Edgewit |
 | Anomaly detection, k-NN, neural search, ML Commons, learning to rank | | Heavy for a Pi |
 | Segment replication stats | `_cat/segment_replication`, `_plugins/_segment_replication`, `cluster.indices.replication.strategy` | Segment replication itself is done (3.46.0, ADR 0100) |
-| Cross-cluster `_count` and `_msearch` | | `alias:index` in `_search` and cross-cluster replication with auto-follow and stats are done (3.45.0); the rest is next in the clustering plan (milestone C12) |
 | Observability, reporting, index transforms, async search | `_plugins/_transform`, `_plugins/_asynchronous_search` | Transforms overlap rollups |
 
 ## 6. Security (after M19)

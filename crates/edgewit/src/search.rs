@@ -458,13 +458,12 @@ async fn run_count(
     let index = request.index;
     let reader = request.reader;
     if let Some(cluster) = cluster {
-        let body = crate::cluster::search::count(
-            (&cluster, &engine, &reader),
-            &index,
-            &request.body,
-            preference,
-        )
-        .await?;
+        let body = if ccs::names_remote(&cluster, &index) {
+            ccs::count(&cluster, &engine, &index, &request.body, reader.user()).await?
+        } else {
+            let at = (&cluster, &engine, &reader);
+            crate::cluster::search::count(at, &index, &request.body, preference).await?
+        };
         return Ok(render::json(&body, pretty));
     }
     let (count, targets) = blocking(move || {

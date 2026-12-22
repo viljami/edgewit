@@ -425,5 +425,9 @@ pub(crate) fn authorize_user(
     Ok(())
 }
 
+mod count;
+
+pub use count::count;
+
 #[cfg(test)]
 mod tests;
