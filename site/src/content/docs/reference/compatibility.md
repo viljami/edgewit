@@ -90,7 +90,7 @@ Edgewit adds a few endpoints of its own under `/_edgewit/`, a prefix OpenSearch 
 ## Shards and the cluster
 
 An index has `number_of_shards` from 1 to 1024. Documents go to the shard OpenSearch's routing puts them on (murmur3
-of the `_id`), so `_cat/shards` and `preference=_shards:…` match OpenSearch. On one node, replicas are stored and
+of the `_id`, or of a custom `routing` value, vNEXT), so `_cat/shards` and `preference=_shards:…` match OpenSearch. On one node, replicas are stored and
 reported unassigned, so an index with replicas is `yellow`, as on a one-node OpenSearch. In a cluster, primaries and
 replicas are spread over the data nodes, an in-sync replica takes over from a lost primary, and every node answers the
 whole API; see [Running a cluster](../../guides/clustering/). A node that leaves keeps its replicas for
@@ -167,7 +167,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Transport | OpenSearch's binary protocol on 9300 | HTTP on 9300, mutual TLS with `transport.tls.*`; nodes talk only to Edgewit nodes |
 | Reindex destination | created with dynamic mappings | created with its template and the first source index's mappings |
 | Snapshots | incremental copies of Lucene segment files; restored documents keep their versions | incremental copies of the documents in chunks shared between snapshots, restored through indexing, so `_version` starts again at 1; OpenSearch's snapshots cannot be restored into Edgewit, nor Edgewit's into OpenSearch; ISM policies and rollup jobs are not part of the global state; repository credentials come from environment variables, not from client settings or a keystore; in a cluster an `fs` repository must be a directory every node sees at the same path |
-| Routing | `_id` or a custom `routing` value | `_id` only; `routing` is refused |
+| Routing | `_id` or a custom `routing` value | the same, with `_routing.required` (vNEXT); `routing` on `_delete_by_query`, `_update_by_query` and point in time, `routing_partition_size` and queries on `_routing` are not supported yet |
 | Cluster settings | change the cluster's behavior | a common subset is validated and kept; of the `cluster.routing.*` settings the disk watermarks, allocation filters and awareness apply, the rest change nothing |
 | Failed `_bulk` | refuses all of it | keeps the batches written before the failure (a batch is 1000 operations or 4 MiB), because bodies are streamed |
 | `cardinality` past `precision_threshold` | HyperLogLog++ with bias tables | a sketch of the same size read with Ertl's estimator: the same accuracy, a slightly different number |
@@ -188,7 +188,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 ## Not supported yet
 
 Refused with a 400: `fuzziness` on `match` and `multi_match`, custom and language analyzers, `multi_match` types `cross_fields`,
-`phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix`, `wildcard` and `regexp`, suggesters, `level=shards` in health, `_cluster/stats`, custom `routing`, cross-cluster search and replication, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
+`phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix`, `wildcard` and `regexp`, suggesters, `level=shards` in health, `_cluster/stats`, cross-cluster search and replication, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
 `_update_by_query` too), SQL and PPL date functions and expressions in `WHERE`, `GROUP BY` and `ORDER BY`, SQL and PPL in a cluster, PPL's commands other than those listed above, remote reindex, the ingest processors not listed above (such as `geoip` and `user_agent`), data streams, snapshot repository types other than `fs`, `s3`, `azure` and `gcs`, searchable snapshots, `wait_for_completion=false` for `_reindex`, `_delete_by_query` and `_update_by_query` in a cluster, ISM actions other than `rollover`, `delete` and `snapshot`, char filters, normalizers and the tokenizers and filters `_analyze` does not list above; and the `geo_shape` type and other geo queries and aggregations. See the [roadmap](../../project/roadmap/).
 
 OpenSearch's security plugin is implemented for internal users, roles, role mappings and action groups (see
