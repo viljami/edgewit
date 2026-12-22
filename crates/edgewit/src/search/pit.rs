@@ -23,7 +23,9 @@ use crate::{
     contexts::{self, Context, Contexts},
     error::OpenSearchError,
     indices::blocking,
-    params, render,
+    params,
+    preference::Preference,
+    render,
 };
 
 /// The parameters of `POST /{index}/_search/point_in_time`.
@@ -64,12 +66,15 @@ pub async fn create(
         );
     };
     let keep_alive = super::scroll::keep_alive(keep, "keep_alive", SETTING, |error| error)?;
+    let preference = Preference::parse(&query)?;
     if let Some(cluster) = cluster {
-        let body = crate::cluster::pit::create((&cluster, &engine), &index, keep_alive).await?;
+        let at = (&cluster, &engine);
+        let body = crate::cluster::pit::create(at, &index, keep_alive, &preference).await?;
         return Ok(render::json(&body, pretty));
     }
     let body = blocking(move || {
         let (targets, filters) = engine.search_targets(&index)?;
+        let targets = preference.only().keep(targets);
         let context = Context::open(targets, filters, keep_alive, None);
         let shards = context.targets.len();
         let created = context.created;

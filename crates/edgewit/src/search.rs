@@ -294,21 +294,19 @@ async fn run_search(
         return Err(unsupported("A point in time search", None).into());
     }
     if pit.is_some() || scroll.is_some() {
+        let held = scroll::Holders {
+            contexts,
+            engine,
+            cluster,
+        };
         let mut body = match pit {
             Some(_) if !request.indexless => return Err(pit::on_index_path().into()),
-            Some((_, id, keep)) => {
-                let held = scroll::Holders {
-                    contexts,
-                    engine,
-                    cluster,
-                };
-                pit::search_in(held, (id, keep), parsed, &request.body).await?
-            }
+            Some((_, id, keep)) => pit::search_in(held, (id, keep), parsed, &request.body).await?,
             None => {
                 let keep = scroll.unwrap_or_default();
                 let owner = (request.user, request.reader);
                 let opened = (request.index, request.body);
-                scroll::start((engine, contexts, cluster), owner, opened, parsed, &keep).await?
+                scroll::start(held, owner, opened, parsed, (&keep, preference)).await?
             }
         };
         body["took"] = json!(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
@@ -383,7 +381,7 @@ pub(crate) fn answer(
     pit::no_slice(parsed, searched.index)?;
     let (targets, filters) = restrictions::targets(engine, searched.reader, searched.index)?;
     restrictions::refuse_masked(targets.iter().map(|(meta, _)| meta), raw)?;
-    let targets = keep_shards(targets, searched.only);
+    let targets = searched.only.keep(targets);
     parsed.filters = filters;
     let jobs: Vec<Job> = if targets.iter().any(|(meta, _)| meta.settings.rollup_index) {
         engine
@@ -439,14 +437,6 @@ pub(crate) fn render_result(result: search::SearchResult, size: u64) -> Value {
     body
 }
 
-/// `targets` without the shards a `preference=_shards:…` leaves out.
-fn keep_shards(targets: Vec<search::Target>, only: &Only) -> Vec<search::Target> {
-    targets
-        .into_iter()
-        .filter(|(meta, shard)| only.keeps(meta.settings.number_of_shards, shard.number()))
-        .collect()
-}
-
 async fn run_count(
     engine: Arc<Engine>,
     cluster: Option<Arc<Cluster>>,
@@ -472,7 +462,7 @@ async fn run_count(
     }
     let (count, targets) = searching(move || {
         let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
-        let targets = keep_shards(targets, &preference.only());
+        let targets = preference.only().keep(targets);
         Ok((
             search::count_filtered(&targets, &query, &filters)?,
             targets.len(),

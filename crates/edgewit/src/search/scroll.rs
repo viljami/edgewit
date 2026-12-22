@@ -23,7 +23,9 @@ use crate::{
     cluster::Cluster,
     contexts::{self, Context, Contexts, Scroll},
     error::OpenSearchError,
-    params, render,
+    params,
+    preference::{Only, Preference},
+    render,
     security::{
         Caller,
         restrictions::{self, Reader},
@@ -69,11 +71,15 @@ pub(super) fn keep_alive(
 /// Opens a scroll for `parsed` over `index`, owned by `owner` when security is on and restricted as `reader` may
 /// read, and answers its first page with `_scroll_id`. Later pages search the same restricted shards.
 pub(super) async fn start(
-    (engine, contexts, cluster): (Arc<Engine>, Arc<Contexts>, Option<Arc<Cluster>>),
+    Holders {
+        contexts,
+        engine,
+        cluster,
+    }: Holders,
     (owner, reader): (Option<String>, Reader),
     (index, raw): (String, Bytes),
     mut parsed: SearchRequest,
-    keep: &str,
+    (keep, preference): (&str, Preference),
 ) -> Result<Value, Response> {
     let refused = if parsed.track_total_hits != Some(u64::MAX) {
         Some(IndexError::validation(
@@ -114,6 +120,7 @@ pub(super) async fn start(
             opened,
             parsed,
             keep_alive,
+            &preference,
         )
         .await;
     }
@@ -128,7 +135,7 @@ pub(super) async fn start(
             &engine,
             &contexts,
             (owner, &reader),
-            &index,
+            (&index, &preference.only()),
             parsed,
             keep_alive,
         )
@@ -137,8 +144,8 @@ pub(super) async fn start(
     .map_err(Response::from)
 }
 
-/// Opens a scroll for `parsed` over `index` as `reader` may read it, owned by `owner`, and answers its first page
-/// with `_scroll_id`: what `?scroll=` and SQL's cursors (ADR 0049) share.
+/// Opens a scroll for `parsed` over the shards of `index` that `only` keeps, as `reader` may read them, owned by
+/// `owner`, and answers its first page with `_scroll_id`: what `?scroll=` and SQL's cursors (ADR 0049) share.
 ///
 /// # Errors
 ///
@@ -147,11 +154,12 @@ pub(crate) fn open(
     engine: &Engine,
     contexts: &Contexts,
     (owner, reader): (Option<String>, &Reader),
-    index: &str,
+    (index, only): (&str, &Only),
     mut parsed: SearchRequest,
     keep_alive: std::time::Duration,
 ) -> Result<Value, IndexError> {
     let (targets, filters) = restrictions::targets(engine, reader, index)?;
+    let targets = only.keep(targets);
     parsed.filters.clone_from(&filters);
     let sorted = tie_break(&mut parsed);
     let mut context = Context::open(targets, filters, keep_alive, None);

@@ -8,6 +8,8 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
+use edgewit_core::search::Target;
+
 use crate::{error::OpenSearchError, params};
 
 /// What a search's `preference` asks for.
@@ -38,6 +40,13 @@ impl Only {
             && self.routing.as_ref().is_none_or(|routing| {
                 edgewit_core::routing::search_shards(routing, shards).contains(&number)
             })
+    }
+
+    /// `targets` without the shards this leaves out.
+    #[must_use]
+    pub fn keep(&self, mut targets: Vec<Target>) -> Vec<Target> {
+        targets.retain(|(meta, shard)| self.keeps(meta.settings.number_of_shards, shard.number()));
+        targets
     }
 
     /// Only the first shard of each index.

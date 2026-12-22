@@ -20,10 +20,10 @@ use super::{
 use crate::{
     contexts::{self, Context},
     error::OpenSearchError,
-    preference::Pick,
+    preference::Preference,
 };
 
-/// Opens a point in time over `index`, answering `pit_id`, `_shards` and `creation_time`.
+/// Opens a point in time over the shards and copies of `index` that `preference` asks for, answering `pit_id`, `_shards` and `creation_time`.
 ///
 /// # Errors
 ///
@@ -32,15 +32,10 @@ pub async fn create(
     (cluster, engine): (&Arc<Cluster>, &Arc<Engine>),
     index: &str,
     keep: Duration,
+    preference: &Preference,
 ) -> Result<Value, Response> {
-    let plan = plan(
-        cluster,
-        engine,
-        index,
-        &crate::preference::Only::default(),
-        &Pick::Any,
-    )
-    .map_err(OpenSearchError::from)?;
+    let plan = plan(cluster, engine, index, &preference.only(), &preference.copy)
+        .map_err(OpenSearchError::from)?;
     let opened: usize = plan.by_node.values().map(|(_, shards)| shards.len()).sum();
     let opening = Opening {
         search: ShardSearch {
