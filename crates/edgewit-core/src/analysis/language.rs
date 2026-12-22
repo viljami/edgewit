@@ -1,4 +1,4 @@
-//! The languages Edgewit has an analyzer for, each built from the filters Lucene builds it from (ADRs 0113 and 0118).
+//! The languages Edgewit has an analyzer for, each built from the filters Lucene builds it from (ADRs 0113, 0118 and 0119).
 
 use waken_snowball::Algorithm;
 
@@ -10,12 +10,17 @@ use super::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Language {
+    Armenian,
+    Basque,
+    Catalan,
     Danish,
     Dutch,
     English,
+    Estonian,
     Finnish,
     Hungarian,
     Irish,
+    Lithuanian,
     Norwegian,
     Romanian,
     Russian,
@@ -23,13 +28,18 @@ pub enum Language {
 }
 
 impl Language {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 15] = [
+        Self::Armenian,
+        Self::Basque,
+        Self::Catalan,
         Self::Danish,
         Self::Dutch,
         Self::English,
+        Self::Estonian,
         Self::Finnish,
         Self::Hungarian,
         Self::Irish,
+        Self::Lithuanian,
         Self::Norwegian,
         Self::Romanian,
         Self::Russian,
@@ -40,12 +50,17 @@ impl Language {
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
+            Self::Armenian => "armenian",
+            Self::Basque => "basque",
+            Self::Catalan => "catalan",
             Self::Danish => "danish",
             Self::Dutch => "dutch",
             Self::English => "english",
+            Self::Estonian => "estonian",
             Self::Finnish => "finnish",
             Self::Hungarian => "hungarian",
             Self::Irish => "irish",
+            Self::Lithuanian => "lithuanian",
             Self::Norwegian => "norwegian",
             Self::Romanian => "romanian",
             Self::Russian => "russian",
@@ -58,6 +73,22 @@ impl Language {
     pub fn filters(self) -> Vec<Filter> {
         let snowball = |algorithm| Filter::Stem(Stemmer::Snowball(algorithm));
         match self {
+            Self::Armenian => vec![
+                Filter::Lowercase,
+                Filter::StopWords(&stop_words::ARMENIAN),
+                snowball(Algorithm::Armenian),
+            ],
+            Self::Basque => vec![
+                Filter::Lowercase,
+                Filter::StopWords(&stop_words::BASQUE),
+                snowball(Algorithm::Basque),
+            ],
+            Self::Catalan => vec![
+                Filter::Elision(&["d", "l", "m", "n", "s", "t"]),
+                Filter::Lowercase,
+                Filter::StopWords(&stop_words::CATALAN),
+                snowball(Algorithm::Catalan),
+            ],
             Self::Danish => vec![
                 Filter::Lowercase,
                 Filter::StopWords(&stop_words::DANISH),
@@ -73,6 +104,11 @@ impl Language {
                 Filter::Lowercase,
                 Filter::StopWords(&ENGLISH_STOP_WORDS),
                 Filter::Stem(Stemmer::Porter),
+            ],
+            Self::Estonian => vec![
+                Filter::Lowercase,
+                Filter::StopWords(&stop_words::ESTONIAN),
+                snowball(Algorithm::Estonian),
             ],
             Self::Finnish => vec![
                 Filter::Lowercase,
@@ -91,6 +127,11 @@ impl Language {
                 Filter::IrishLowercase,
                 Filter::StopWords(&stop_words::IRISH),
                 snowball(Algorithm::Irish),
+            ],
+            Self::Lithuanian => vec![
+                Filter::Lowercase,
+                Filter::StopWords(&stop_words::LITHUANIAN),
+                snowball(Algorithm::Lithuanian),
             ],
             Self::Norwegian => vec![
                 Filter::Lowercase,

@@ -17,19 +17,15 @@ use tokenizer::Tokenizer;
 
 /// OpenSearch's other built-in analyzers, which Edgewit does not have.
 /// <https://docs.opensearch.org/3.10/analyzers/supported-analyzers/index/>
-const OPENSEARCH_ONLY: [&str; 27] = [
+const OPENSEARCH_ONLY: [&str; 22] = [
     "pattern",
     "fingerprint",
     "arabic",
-    "armenian",
-    "basque",
     "bengali",
     "brazilian",
     "bulgarian",
-    "catalan",
     "cjk",
     "czech",
-    "estonian",
     "french",
     "galician",
     "german",
@@ -38,7 +34,6 @@ const OPENSEARCH_ONLY: [&str; 27] = [
     "indonesian",
     "italian",
     "latvian",
-    "lithuanian",
     "persian",
     "portuguese",
     "sorani",
