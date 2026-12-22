@@ -16,7 +16,7 @@ pub use super::audit::{Audit, AuditType, Secret};
 #[serde(default, deny_unknown_fields)]
 pub struct Security {
     pub enabled: bool,
-    /// The directory of `internal_users.yml`, `roles.yml`, `roles_mapping.yml` and `action_groups.yml`, as
+    /// The directory of `internal_users.yml`, `roles.yml`, `roles_mapping.yml`, `action_groups.yml` and `tenants.yml`, as
     /// OpenSearch's `config/opensearch-security`.
     pub config_dir: Option<PathBuf>,
     pub source: Source,

@@ -1,5 +1,5 @@
-//! The four kinds of security configuration, in the shape OpenSearch's security plugin gives them (`config_version:
-//! 2`): internal users, roles, role mappings and action groups. Field names and defaults are the plugin's, so its YAML
+//! The five kinds of security configuration, in the shape OpenSearch's security plugin gives them (`config_version:
+//! 2`): internal users, roles, role mappings, action groups and Dashboards tenants. Field names and defaults are the plugin's, so its YAML
 //! files and its REST API's JSON read and write unchanged.
 //! <https://docs.opensearch.org/latest/security/configuration/yaml/>
 
@@ -38,7 +38,7 @@ pub struct Role {
     /// Cluster actions, action groups or patterns.
     pub cluster_permissions: Vec<String>,
     pub index_permissions: Vec<IndexPermission>,
-    /// Kept and shown, but without effect: Edgewit has no Dashboards tenants.
+    /// The Dashboards tenants the role's users may read or write ([`crate::tenants`]).
     pub tenant_permissions: Vec<TenantPermission>,
 }
 
@@ -102,7 +102,19 @@ pub struct ActionGroup {
     pub description: Option<String>,
 }
 
-/// The whole security configuration: every user, role, mapping and action group, built-in ones included.
+/// A Dashboards tenant (`tenants.yml`): a named space of saved objects that roles' `tenant_permissions` share.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Tenant {
+    pub reserved: bool,
+    pub hidden: bool,
+    #[serde(rename = "static")]
+    pub is_static: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+/// The whole security configuration: every user, role, mapping, action group and tenant, built-in ones included.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SecurityConfig {
@@ -113,10 +125,11 @@ pub struct SecurityConfig {
     pub roles_mapping: BTreeMap<String, RoleMapping>,
     #[serde(rename = "actiongroups")]
     pub action_groups: BTreeMap<String, ActionGroup>,
+    pub tenants: BTreeMap<String, Tenant>,
 }
 
 impl SecurityConfig {
-    /// This configuration without the built-in (static) roles and action groups: what is stored, since the built-in
+    /// This configuration without the built-in (static) roles, action groups and tenants: what is stored, since the built-in
     /// ones come with each version.
     #[must_use]
     pub fn without_static(&self) -> Self {
@@ -125,6 +138,7 @@ impl SecurityConfig {
             roles: keep(&self.roles, |role| !role.is_static),
             roles_mapping: self.roles_mapping.clone(),
             action_groups: keep(&self.action_groups, |group| !group.is_static),
+            tenants: keep(&self.tenants, |tenant| !tenant.is_static),
         }
     }
 }
@@ -143,14 +157,16 @@ pub enum Kind {
     Roles,
     RolesMapping,
     ActionGroups,
+    Tenants,
 }
 
 impl Kind {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::InternalUsers,
         Self::Roles,
         Self::RolesMapping,
         Self::ActionGroups,
+        Self::Tenants,
     ];
 
     /// The file in the security configuration directory, as OpenSearch names it.
@@ -161,6 +177,7 @@ impl Kind {
             Self::Roles => "roles.yml",
             Self::RolesMapping => "roles_mapping.yml",
             Self::ActionGroups => "action_groups.yml",
+            Self::Tenants => "tenants.yml",
         }
     }
 
@@ -172,6 +189,7 @@ impl Kind {
             Self::Roles => "roles",
             Self::RolesMapping => "rolesmapping",
             Self::ActionGroups => "actiongroups",
+            Self::Tenants => "tenants",
         }
     }
 
@@ -183,6 +201,7 @@ impl Kind {
             Self::Roles => "role",
             Self::RolesMapping => "rolesmapping",
             Self::ActionGroups => "actiongroup",
+            Self::Tenants => "tenant",
         }
     }
 

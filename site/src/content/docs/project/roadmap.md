@@ -137,6 +137,9 @@ order of the later items.
 - **API keys (vNEXT):** OpenSearch 3.7's `_plugins/_security/api/apitokens`, so scripts and pipelines sign in with
   `Authorization: ApiKey` and a key's own scoped permissions instead of a user's password, and keys can be revoked
   at once. See [API keys](../../guides/users-and-roles/#api-keys).
+- **Dashboards tenants (vNEXT):** `tenants.yml`, `_plugins/_security/api/tenants` and roles' `tenant_permissions`, so
+  Dashboards' tenant selector lists the tenants each user may read or write. See
+  [Dashboards tenants](../../guides/users-and-roles/#dashboards-tenants).
 - **Document- and field-level security in a cluster (vNEXT):** a restricted user's searches, counts, gets and `_mget`
   work on any node of a cluster; each node applies the user's `dls`, `fls` and `masked_fields` to its own shards, as
   OpenSearch does. See [Document- and field-level security](../../guides/users-and-roles/#document--and-field-level-security).
@@ -161,8 +164,8 @@ order of the later items.
   Balancing by shard size, `total_shards_per_node`, `_cluster/stats` and `level=shards` in health also remain from the
   allocation milestones.
 - **The rest of OpenSearch's security plugin,** one release each: the rest of the compliance audit (security
-  changes, settings changes, webhook and remote sinks), field masking, API keys and document- and field-level security
-  in a cluster are done; Dashboards tenants follow.
+  changes, settings changes, webhook and remote sinks), field masking, API keys, document- and field-level security
+  in a cluster and Dashboards tenants are done; saved objects kept per tenant follow.
 - **The change feed, continued.** Cheap polls (an indexed `_seq_no`, so a read skips unchanged documents), long
   polling (a read that waits for the next change), and document- and field-level security applied to the feed (reads
   from any node of a cluster are done, vNEXT).
