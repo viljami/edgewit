@@ -4,6 +4,8 @@ use rstest::{fixture, rstest};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+mod stopping;
+
 use super::*;
 use crate::{
     catalog::Catalog, engine::Engine, error::ErrorKind, json_tree, mapping::Mappings,

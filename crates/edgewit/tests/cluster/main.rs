@@ -21,9 +21,12 @@ mod remote;
 mod replicas;
 mod reroute;
 mod routing;
+mod search_timeout;
 mod secured;
 mod segments;
 mod shared_security;
+#[path = "../common/slow.rs"]
+mod slow;
 mod snapshots;
 mod tasks;
 mod tls;

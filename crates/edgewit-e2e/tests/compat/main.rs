@@ -90,6 +90,7 @@ mod root;
 mod routing;
 mod scroll;
 mod search;
+mod search_timeout;
 mod settings_api;
 mod settings_defaults;
 mod shards;

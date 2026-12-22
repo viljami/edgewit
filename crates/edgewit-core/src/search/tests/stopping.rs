@@ -1,0 +1,97 @@
+//! Searches that stop at their `timeout` (ADR 0115): what they found by then is right, and nothing more is claimed.
+
+use std::fmt::Write as _;
+
+use super::*;
+use crate::stop::{Signal, listening};
+
+/// More than a search reads between two looks at the clock.
+const DOCS: usize = 3000;
+
+/// Index `many`, of three shards, with [`DOCS`] documents: `k` = `v0`, `v1`, ... and `n`.
+fn many() -> Items {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = open(dir.path());
+    let mut meta = IndexMeta::new("items").unwrap();
+    meta.mappings = Mappings::parse(&json!({"properties": {
+        "k": {"type": "keyword"}, "n": {"type": "long"}, "t": {"type": "text"}
+    }}))
+    .unwrap();
+    engine.catalog().create(meta).unwrap();
+    let items = Items { dir, engine };
+    for n in 0..DOCS {
+        let mut text = "every one".to_owned();
+        write!(text, " word{n}").unwrap();
+        items.put(
+            &n.to_string(),
+            &json!({"k": format!("v{n}"), "n": n, "t": text}),
+        );
+    }
+    items.engine.refresh("items").unwrap();
+    items
+}
+
+/// `body` with no time at all.
+fn at_once(mut body: Value) -> Value {
+    body["timeout"] = json!("0ms");
+    body
+}
+
+#[rstest]
+#[case::by_score(json!({"query": {"match": {"t": "every"}}}))]
+#[case::by_both_terms(json!({"query": {"match": {"t": {"query": "every one", "operator": "and"}}}}))]
+#[case::phrase(json!({"query": {"match_phrase": {"t": "every one"}}}))]
+#[case::by_number(json!({"sort": [{"n": "desc"}]}))]
+#[case::by_keyword(json!({"sort": [{"k": "desc"}]}))]
+#[case::no_hits_kept(json!({"size": 0, "aggs": {"m": {"max": {"field": "n"}}}}))]
+#[case::hits_and_aggs(json!({"size": 5, "aggs": {"m": {"max": {"field": "n"}}}}))]
+#[case::regexp(json!({"query": {"regexp": {"k": "v.*"}}}))]
+#[case::wildcard(json!({"query": {"wildcard": {"k": "v*1*"}}}))]
+#[case::fuzzy(json!({"query": {"fuzzy": {"k": {"value": "v10", "max_expansions": 5000}}}}))]
+fn a_search_without_time_stops_early_and_says_so(#[case] mut body: Value) {
+    let items = many();
+    body["track_total_hits"] = json!(true);
+    let whole = items.search(&body).unwrap();
+    assert!(!whole.timed_out);
+
+    let late = items.search(&at_once(body)).unwrap();
+    assert!(late.timed_out);
+    assert!(late.total.unwrap().0 < whole.total.unwrap().0);
+    assert_eq!(late.aggregations.is_some(), whole.aggregations.is_some());
+}
+
+#[test]
+fn a_search_that_stopped_inside_must_not_takes_no_wrong_hit() {
+    let items = many();
+    // Every document but one is excluded, by an expansion that has no time to end.
+    let body = json!({"size": 100, "query": {"bool": {
+        "must": {"match_all": {}},
+        "must_not": {"regexp": {"k": "v(.*[1-9]|.+)"}},
+    }}});
+    let late = items.search(&at_once(body)).unwrap();
+    assert!(late.timed_out);
+    assert_eq!(late.hits, Vec::<Value>::new());
+}
+
+#[test]
+fn a_search_shorter_than_one_look_at_the_clock_is_never_late() {
+    let result = items().search(&at_once(json!({}))).unwrap();
+    assert!(!result.timed_out);
+    assert_eq!(result.total, Some((5, true)));
+}
+
+#[test]
+fn a_search_nobody_waits_for_fails_as_a_cancelled_task() {
+    let items = many();
+    let signal = Signal::default();
+    signal.stop();
+    let bodies = [
+        json!({"sort": [{"n": "asc"}]}),
+        json!({"size": 0, "aggs": {"m": {"max": {"field": "n"}}}}),
+    ];
+    for body in bodies {
+        let error = listening(&signal, || items.search(&body)).unwrap_err();
+        let cause = error.detail.unwrap().cause.unwrap();
+        assert_eq!(cause.kind, ErrorKind::TaskCancelledException);
+    }
+}
