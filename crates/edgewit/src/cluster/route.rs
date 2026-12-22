@@ -254,7 +254,7 @@ async fn document(context: &Arc<Context>, request: Request, index: &str, id: &st
     }
 }
 
-/// Whether `request`, on one document, may create its index (ADR 0119): a write, but no delete.
+/// Whether `request`, on one document, may create its index (ADR 0124): a write, but no delete.
 fn creates(request: &Request) -> bool {
     matches!(*request.method(), Method::PUT | Method::POST)
         && !request.uri().path().contains("/_explain/")

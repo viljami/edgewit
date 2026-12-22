@@ -33,7 +33,7 @@ pub struct Ingest {
     pub pipelines: Arc<Pipelines>,
     /// In a cluster a document is routed before its pipelines run, so a pipeline may not move it (ADR 0042).
     pub clustered: bool,
-    /// Creates the index a document goes to when it is missing (ADR 0119).
+    /// Creates the index a document goes to when it is missing (ADR 0124).
     pub(crate) auto_create: AutoCreate,
 }
 

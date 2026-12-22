@@ -15,7 +15,7 @@ pub(super) enum Kind {
     OneOf(&'static [&'static str]),
     /// A time value such as `30s`, or `-1`.
     Time,
-    /// `true`, `false` or a list of index patterns (ADR 0119).
+    /// `true`, `false` or a list of index patterns (ADR 0124).
     AutoCreate,
     /// Any text: a byte size or a percentage.
     Text,

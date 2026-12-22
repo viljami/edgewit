@@ -212,7 +212,7 @@ pub struct Batch {
 }
 
 impl Batch {
-    /// Creates the missing indices the operations ask for (ADR 0119). The operations on one that is refused fail,
+    /// Creates the missing indices the operations ask for (ADR 0124). The operations on one that is refused fail,
     /// deletes included, as in OpenSearch; deletes alone ask for no index.
     pub(crate) fn create_missing(&mut self, engine: &Engine, auto_create: &AutoCreate) {
         use edgewit_core::bulk::{Action, Item};
