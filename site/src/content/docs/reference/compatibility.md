@@ -84,8 +84,10 @@ Index paths take comma lists, `*` wildcards and `_all`, as in OpenSearch. The fu
 is in the [API reference](../../api/).
 
 Edgewit adds a few endpoints of its own under `/_edgewit/`, a prefix OpenSearch never uses: the OpenAPI document
-(`/_edgewit/openapi.json`), the API reference (`/_edgewit/docs`), and the change feed
-(`GET /_edgewit/{index}/_changes`, see [Following an index](../../guides/change-feed/)).
+(`/_edgewit/openapi.json`), the API reference (`/_edgewit/docs`), the change feed
+(`GET /_edgewit/{index}/_changes`, see [Following an index](../../guides/change-feed/)), and the rules that copy an
+index to an OpenSearch cluster (`/_edgewit/_forward`, vNEXT, see
+[Forwarding to OpenSearch](../../guides/forwarding/)).
 
 ## Shards and the cluster
 

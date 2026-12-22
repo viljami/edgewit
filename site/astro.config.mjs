@@ -63,6 +63,7 @@ export default defineConfig({
 						{ label: 'Index definition files', slug: 'guides/index-definitions' },
 						{ label: 'Streaming data in', slug: 'guides/ingestion' },
 						{ label: 'Following an index', slug: 'guides/change-feed' },
+						{ label: 'Forwarding to OpenSearch', slug: 'guides/forwarding' },
 						{ label: 'Plugins', slug: 'guides/plugins' },
 						{ label: 'Running a cluster', slug: 'guides/clustering' },
 						{ label: 'Upgrading a cluster', slug: 'guides/upgrading-a-cluster' },
