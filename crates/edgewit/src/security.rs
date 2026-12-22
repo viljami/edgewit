@@ -102,6 +102,8 @@ pub struct Layer {
     pub tokens: tokens::Tokens,
     /// Dashboards multitenancy (ADR 0091).
     pub dashboards: edgewit_security::tenancy::Dashboards,
+    /// The cluster this node is in, whose nodes share the stored security files (ADR 0099).
+    pub cluster: std::sync::OnceLock<Arc<crate::cluster::route::Context>>,
 }
 
 impl Layer {
@@ -124,6 +126,43 @@ impl Layer {
             auditor: Arc::new(audit::Auditor::off()),
             tokens: tokens::Tokens::off(),
             dashboards: settings.dashboards.settings(),
+            cluster: std::sync::OnceLock::new(),
+        }
+    }
+
+    /// Saves `bytes` as the stored security file `file`: with `local` on a single node, through the cluster state on
+    /// every node of a cluster (ADR 0099). Then every node puts it in force.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be written, or the cluster does not take it.
+    pub async fn persist(
+        &self,
+        file: &str,
+        bytes: Vec<u8>,
+        local: impl FnOnce(&[u8]) -> std::io::Result<()>,
+    ) -> std::io::Result<()> {
+        match self.cluster.get() {
+            Some(context) => crate::cluster::shared::send(context, file, bytes).await,
+            None => local(&bytes),
+        }
+    }
+
+    /// Puts the stored security files in force again, once the cluster changed them (ADR 0099). A file that cannot be
+    /// read leaves the configuration as it was.
+    pub fn reload(&self) {
+        match self.store.stored() {
+            Ok(Some(config)) => self.security.replace(config),
+            Ok(None) => {}
+            Err(err) => tracing::error!("cannot reload the security configuration: {err}"),
+        }
+        match self.store.stored_audit() {
+            Ok(Some(config)) => self.auditor.replace(config),
+            Ok(None) => {}
+            Err(err) => tracing::error!("cannot reload the audit configuration: {err}"),
+        }
+        if let Err(err) = self.tokens.reload() {
+            tracing::error!("cannot reload the API keys: {err}");
         }
     }
 

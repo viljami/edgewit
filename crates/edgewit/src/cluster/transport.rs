@@ -63,6 +63,7 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
             post(crate::ccr::leader::changes),
         )
         .route(super::global::PATH, post(super::global::endpoint))
+        .route(super::shared::PATH, post(super::shared::endpoint))
         .route(
             super::recovery::log::PATH,
             post(super::recovery::log::endpoint),

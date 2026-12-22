@@ -15,6 +15,8 @@ pub struct Launched {
     /// The HTTP API, coordinating over the cluster.
     pub api: Router,
     pub cluster: Arc<Cluster>,
+    /// What the node coordinates with.
+    pub context: Arc<route::Context>,
     /// Where the transport listens.
     pub transport: SocketAddr,
 }
@@ -115,7 +117,8 @@ pub async fn launch(config: &Config, engine: Arc<Engine>, node: Arc<Node>) -> io
         cluster.local.transport
     );
     Ok(Launched {
-        api: route::router(context),
+        api: route::router(Arc::clone(&context)),
+        context,
         cluster,
         transport: transport_addr,
     })

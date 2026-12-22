@@ -1,8 +1,7 @@
 //! API keys (ADR 0089): the tokens of `/_plugins/_security/api/apitokens`, kept in `<data_dir>/_security/
 //! api_tokens.json` as their hashes, never the tokens. The rules are `edgewit_security::apitoken`'s.
 //!
-//! In a cluster a token would sign in only on the node that keeps it, so creating and revoking are refused there for
-//! now; listing works.
+//! In a cluster the file is the same on every node: a change is published through the cluster state (ADR 0099).
 
 use std::{
     fs, io,
@@ -32,7 +31,7 @@ const FILE: &str = "api_tokens.json";
 #[derive(Debug)]
 pub struct Tokens {
     settings: Settings,
-    /// Where they are saved; `None` where they cannot be changed (in a cluster).
+    /// Where they are saved; `None` when API keys are off.
     dir: Option<PathBuf>,
     list: RwLock<Vec<ApiToken>>,
 }
@@ -54,24 +53,31 @@ impl Tokens {
         }
     }
 
-    /// The keys kept in `dir` (`<data_dir>/_security`), with `settings`; `writable` unless in a cluster.
+    /// The keys kept in `dir` (`<data_dir>/_security`), with `settings`.
     ///
     /// # Errors
     ///
     /// The file exists but cannot be read or parsed.
-    pub fn load(dir: &Path, settings: Settings, writable: bool) -> Result<Self, String> {
-        let path = dir.join(FILE);
-        let list = match fs::read(&path) {
-            Ok(bytes) => serde_json::from_slice(&bytes)
-                .map_err(|err| format!("cannot parse {}: {err}", path.display()))?,
-            Err(err) if err.kind() == io::ErrorKind::NotFound => Vec::new(),
-            Err(err) => return Err(format!("cannot read {}: {err}", path.display())),
-        };
+    pub fn load(dir: &Path, settings: Settings) -> Result<Self, String> {
         Ok(Self {
             settings,
-            dir: writable.then(|| dir.to_owned()),
-            list: RwLock::new(list),
+            dir: Some(dir.to_owned()),
+            list: RwLock::new(read(dir)?),
         })
+    }
+
+    /// Reads the keys again, as another node of the cluster wrote them (ADR 0099).
+    ///
+    /// # Errors
+    ///
+    /// The file exists but cannot be read or parsed.
+    pub fn reload(&self) -> Result<(), String> {
+        let Some(dir) = &self.dir else {
+            return Ok(());
+        };
+        let list = read(dir)?;
+        *self.list.write().unwrap_or_else(PoisonError::into_inner) = list;
+        Ok(())
     }
 
     /// The subject a request with the API key `token` signs in as, if API keys are on and the key is live.
@@ -85,11 +91,28 @@ impl Tokens {
         Some(layer.security.token_subject(found))
     }
 
-    fn save(&self, list: &[ApiToken]) -> io::Result<()> {
+    /// Saves `list`, here or on every node of the cluster, and puts it in force.
+    async fn save(&self, layer: &Layer, list: Vec<ApiToken>) -> io::Result<()> {
         let Some(dir) = &self.dir else {
-            return Err(io::Error::other("not in a cluster"));
+            return Err(io::Error::other("API keys are off"));
         };
-        store::write_private(dir, FILE, &serde_json::to_vec_pretty(list)?)
+        let bytes = serde_json::to_vec_pretty(&list)?;
+        layer
+            .persist(FILE, bytes, |bytes| store::write_private(dir, FILE, bytes))
+            .await?;
+        *self.list.write().unwrap_or_else(PoisonError::into_inner) = list;
+        Ok(())
+    }
+}
+
+/// The keys kept in `dir`.
+fn read(dir: &Path) -> Result<Vec<ApiToken>, String> {
+    let path = dir.join(FILE);
+    match fs::read(&path) {
+        Ok(bytes) => serde_json::from_slice(&bytes)
+            .map_err(|err| format!("cannot parse {}: {err}", path.display())),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(err) => Err(format!("cannot read {}: {err}", path.display())),
     }
 }
 
@@ -112,16 +135,6 @@ pub async fn handle(
         return api::reply(&Reply::forbidden("API tokens are not enabled."));
     }
     let method = request.method().clone();
-    let changes = matches!(
-        (&method, id),
-        (&Method::POST, None) | (&Method::DELETE, Some(_))
-    );
-    if changes && tokens.dir.is_none() {
-        return error_reply(
-            400,
-            "API keys cannot be created or revoked in a cluster yet: a key would sign in on one node only",
-        );
-    }
     match (&method, id) {
         (&Method::GET, None) => {
             let list = tokens.list.read().unwrap_or_else(PoisonError::into_inner);
@@ -134,17 +147,18 @@ pub async fn handle(
                 Err(refused) => return refused,
             };
             let _one_at_a_time = layer.writes.lock().await;
-            create(tokens, &body, &subject.user.name)
+            create(layer, &body, &subject.user.name).await
         }
         (&Method::DELETE, Some(id)) => {
             let _one_at_a_time = layer.writes.lock().await;
-            revoke(tokens, id)
+            revoke(layer, id).await
         }
         _ => error::no_handler_sync(&method, request.uri()).into_response(),
     }
 }
 
-fn create(tokens: &Tokens, body: &Value, by: &str) -> Response {
+async fn create(layer: &Layer, body: &Value, by: &str) -> Response {
+    let tokens = &layer.tokens;
     let made = CreateRequest::parse(body).and_then(|request| {
         let list = tokens.list.read().unwrap_or_else(PoisonError::into_inner);
         apitoken::create(&list, request, tokens.settings, now(), Some(by.to_owned()))
@@ -153,14 +167,16 @@ fn create(tokens: &Tokens, body: &Value, by: &str) -> Response {
         Ok(made) => made,
         Err((status, message)) => return error_reply(status, &message),
     };
-    let mut list = tokens.list.write().unwrap_or_else(PoisonError::into_inner);
-    let mut changed = list.clone();
+    let mut changed = tokens
+        .list
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
     changed.push(made.stored.clone());
-    if let Err(err) = tokens.save(&changed) {
+    if let Err(err) = tokens.save(layer, changed).await {
         tracing::error!("cannot save the API keys: {err}");
         return error_reply(500, &format!("Failed to create token: {err}"));
     }
-    *list = changed;
     audit::compliance::api_token_written(
         &json!({"action": "created", "token_name": made.stored.name}).to_string(),
     );
@@ -168,17 +184,20 @@ fn create(tokens: &Tokens, body: &Value, by: &str) -> Response {
     (StatusCode::OK, render::json(&body, false)).into_response()
 }
 
-fn revoke(tokens: &Tokens, id: &str) -> Response {
-    let mut list = tokens.list.write().unwrap_or_else(PoisonError::into_inner);
-    let mut changed = list.clone();
+async fn revoke(layer: &Layer, id: &str) -> Response {
+    let tokens = &layer.tokens;
+    let mut changed = tokens
+        .list
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
     if let Err((status, message)) = apitoken::revoke(&mut changed, id, now()) {
         return error_reply(status, &message);
     }
-    if let Err(err) = tokens.save(&changed) {
+    if let Err(err) = tokens.save(layer, changed).await {
         tracing::error!("cannot save the API keys: {err}");
         return error_reply(500, &format!("Failed to delete token: {err}"));
     }
-    *list = changed;
     audit::compliance::api_token_written(&json!({"action": "revoked", "token_id": id}).to_string());
     let body = json!({"message": format!("Token {id} revoked successfully.")});
     (StatusCode::OK, render::json(&body, false)).into_response()

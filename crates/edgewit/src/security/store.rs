@@ -37,6 +37,14 @@ pub const DIR: &str = "_security";
 
 const FILE: &str = "config.json";
 
+/// The stored security files under `data_dir`, which a cluster keeps the same on every node (ADR 0099): the
+/// configuration, the audit configuration and the API keys.
+pub const SHARED: &[&str] = &[
+    "_security/config.json",
+    "_security/audit.json",
+    "_security/api_tokens.json",
+];
+
 /// The user the initial admin password creates, and its backend role.
 const ADMIN: &str = "admin";
 
@@ -59,7 +67,16 @@ impl Store {
     ///
     /// The store is read-only, or the file cannot be written.
     pub fn save(&self, config: &SecurityConfig) -> io::Result<()> {
-        self.write(FILE, &serde_json::to_vec_pretty(&config.without_static())?)
+        self.write(FILE, &Self::config_bytes(config)?)
+    }
+
+    /// The stored form of `config`: without its built-in entries.
+    ///
+    /// # Errors
+    ///
+    /// It cannot be serialized.
+    pub fn config_bytes(config: &SecurityConfig) -> io::Result<Vec<u8>> {
+        Ok(serde_json::to_vec_pretty(&config.without_static())?)
     }
 
     /// Saves the audit configuration (ADR 0076).
@@ -71,7 +88,58 @@ impl Store {
         self.write(AUDIT_FILE, &serde_json::to_vec_pretty(config)?)
     }
 
-    fn write(&self, file: &str, bytes: &[u8]) -> io::Result<()> {
+    /// The file names [`Store::save`] and [`Store::save_audit`] write.
+    pub const FILES: (&str, &str) = (FILE, AUDIT_FILE);
+
+    /// The stored configuration, with its built-in entries, as another node of the cluster wrote it; `None` when
+    /// nothing is stored here.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be read, or holds an invalid configuration.
+    pub fn stored(&self) -> Result<Option<SecurityConfig>, String> {
+        let Some(bytes) = self.read(FILE)? else {
+            return Ok(None);
+        };
+        let mut config: SecurityConfig =
+            serde_json::from_slice(&bytes).map_err(|err| err.to_string())?;
+        statics::add(&mut config).map_err(|err| err.to_string())?;
+        validate::config(&config).map_err(|err| err.to_string())?;
+        Ok(Some(config))
+    }
+
+    /// The stored audit configuration, as [`Store::stored`] reads the configuration.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be read, or holds an invalid configuration.
+    pub fn stored_audit(&self) -> Result<Option<AuditConfig>, String> {
+        let Some(bytes) = self.read(AUDIT_FILE)? else {
+            return Ok(None);
+        };
+        serde_json::from_slice::<serde_json::Value>(&bytes)
+            .map_err(|err| err.to_string())
+            .and_then(audit_config::from_value)
+            .map(Some)
+    }
+
+    fn read(&self, file: &str) -> Result<Option<Vec<u8>>, String> {
+        let Some(dir) = &self.dir else {
+            return Ok(None);
+        };
+        match fs::read(dir.join(file)) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(err) => Err(err.to_string()),
+        }
+    }
+
+    /// Writes `bytes` as `file` of the store.
+    ///
+    /// # Errors
+    ///
+    /// The store is read-only, or the file cannot be written.
+    pub fn write(&self, file: &str, bytes: &[u8]) -> io::Result<()> {
         let Some(dir) = &self.dir else {
             return Err(io::Error::other(
                 "security.source is \"files\": change the files and restart",

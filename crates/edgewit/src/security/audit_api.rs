@@ -71,7 +71,17 @@ where
         Ok(changed) => changed,
         Err(refused) => return reply(&refused),
     };
-    if let Err(err) = layer.store.save_audit(&config) {
+    let saved = match serde_json::to_vec_pretty(&config) {
+        Ok(bytes) => {
+            let (_, file) = super::store::Store::FILES;
+            let store = &layer.store;
+            layer
+                .persist(file, bytes, |bytes| store.write(file, bytes))
+                .await
+        }
+        Err(err) => Err(err.into()),
+    };
+    if let Err(err) = saved {
         tracing::error!("cannot save the audit configuration: {err}");
         return reply(&Reply::internal(&format!("Error {err}")));
     }

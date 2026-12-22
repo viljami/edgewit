@@ -97,7 +97,7 @@ async fn serve() -> ExitCode {
     } else {
         (single_node_api(&engine, Arc::clone(&node), &config), None)
     };
-    let app = match protect(api, &config, &engine, &node, cluster.as_deref()) {
+    let app = match protect(api, &config, &engine, &node, cluster.as_ref()) {
         Ok(app) => app,
         Err(err) => {
             eprintln!("edgewit: {err}");
@@ -171,11 +171,11 @@ async fn cluster_api(
     config: &edgewit::config::Config,
     engine: &Arc<Engine>,
     node: &Arc<edgewit::node::Node>,
-) -> Result<(axum::Router, Arc<edgewit::cluster::Cluster>), String> {
+) -> Result<(axum::Router, Arc<edgewit::cluster::route::Context>), String> {
     let launched = edgewit::cluster::launch::launch(config, Arc::clone(engine), Arc::clone(node))
         .await
         .map_err(|err| format!("cannot join the cluster: {err}"))?;
-    Ok((launched.api, launched.cluster))
+    Ok((launched.api, launched.context))
 }
 
 /// The TLS acceptor, if `tls.*` is set, after logging the warnings for an API other machines can reach without
@@ -235,7 +235,7 @@ fn protect(
     config: &edgewit::config::Config,
     engine: &Arc<Engine>,
     node: &edgewit::node::Node,
-    cluster: Option<&edgewit::cluster::Cluster>,
+    cluster: Option<&Arc<edgewit::cluster::route::Context>>,
 ) -> Result<axum::Router, String> {
     let inner = api.clone();
     let (api, plugins) = with_sidecars(api, edgewit::plugins::Sidecars::new(&config.plugins)?);
@@ -245,8 +245,10 @@ fn protect(
     let layer = security_layer(config, engine, plugins, |audit| {
         edgewit::security::audit::start(&config.security.audit, audit, node, &inner)
     })?;
-    if let Some(cluster) = cluster {
-        let _ = cluster.security.set(Arc::clone(&layer));
+    if let Some(context) = cluster {
+        let _ = context.cluster.security.set(Arc::clone(&layer));
+        // The stored security files are the cluster's (ADR 0099).
+        let _ = layer.cluster.set(Arc::clone(context));
     }
     Ok(edgewit::security::protect(api, layer))
 }
@@ -293,7 +295,6 @@ fn security_layer(
                 edgewit::security::tokens::Tokens::load(
                     &config.data_dir.join(edgewit::security::store::DIR),
                     config.security.api_tokens.settings(),
-                    !config.discovery.is_cluster(),
                 )
                 .map_err(|err| format!("security.api_tokens: {err}"))?,
             )
