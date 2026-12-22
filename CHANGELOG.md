@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.46.0](https://github.com/viljami/edgewit/compare/v3.45.0...v3.46.0) - 2026-12-22
+
+### Added
+
+- segment replication
+
+### Fixed
+
+- query_string is lenient over every field and scores the best field
+
 ## [3.45.0](https://github.com/viljami/edgewit/compare/v3.44.0...v3.45.0) - 2026-12-22
 
 ### Added
