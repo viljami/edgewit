@@ -60,6 +60,8 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST \
 - **The global state** (cluster settings, templates and ingest pipelines) is part of a snapshot. It is restored only with
   `include_global_state: true`. ISM policies and rollup jobs are not in it.
 - **An existing index is never replaced.** Delete it first, or restore under another name as above.
+- **A damaged file fails the restore.** Every file of documents is named by its SHA-256 and checked against it when it is
+  read (since vNEXT). The error names the file, and no index comes back with documents silently missing.
 - **Restored documents** start again at `_version` 1.
 - **Deleting a snapshot** removes only the data no other snapshot needs.
 - **In a cluster** each data node writes its own primaries, so the slowest node sets the pace.
