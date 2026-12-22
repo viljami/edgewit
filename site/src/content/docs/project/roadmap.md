@@ -168,8 +168,9 @@ order of the later items.
      3.51.0); OpenSearch's mapping limits (fields, depth, nested objects) keep one document from filling a node with
      fields (done, 3.52.0); searches stop at their `timeout`, or `search.default_search_timeout`, with what they found,
      and as soon as their client leaves, on every node (done, 3.53.0); the clause limit holds for the whole query (done,
-     3.54.0); document writes that would hold more than a tenth of a node's memory get OpenSearch's 429 (3.58.0). Next:
-     a limit on the searches that wait, and the memory of the writes that the nodes of a cluster send each other.
+     3.54.0); document writes that would hold more than a tenth of a node's memory get OpenSearch's 429 (3.58.0), and
+     so do searches past a queue of 1000 (vNEXT). Next: the same two limits on what the nodes of a cluster send each
+     other.
   3. **Answers that differ from OpenSearch's:** `query_string` over every field no longer fails on a word a number
      cannot hold, and patterns score their best field (3.46.0); OpenSearch's limits on the clauses and terms of one
      query apply (3.47.0). `ignore_above`,
