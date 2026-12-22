@@ -38,6 +38,9 @@ COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certifi
 # The ingestion sidecar (crates/edgewit-sidecar, ADR 0030) is disabled: an example, not built into this image.
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 ENV EDGEWIT_DATA_DIR=/data
+# The allocator gives freed memory back after 10 ms, not a second: under many large writes a node with little memory
+# would otherwise be killed for memory it no longer uses (ADR 0126).
+ENV MIMALLOC_PURGE_DELAY=10
 # OpenSearch's default port, so existing clients work unchanged.
 EXPOSE 9200
 VOLUME ["/data"]

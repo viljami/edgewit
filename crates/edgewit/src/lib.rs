@@ -133,6 +133,7 @@ pub fn app_in_cluster(
         || Arc::new(tasks::Tasks::new(&node.id)),
         |cluster| Arc::clone(&cluster.running),
     );
+    let pressure = Arc::clone(&node.pressure);
     let router = Router::from(documented_routes())
         .route(
             "/_edgewit/docs/{*file}",
@@ -152,7 +153,7 @@ pub fn app_in_cluster(
     if standalone {
         filter_path::layer(manager_timeout::layer(router))
     } else {
-        router
+        pressure::primary_layer(router, pressure)
     }
 }
 

@@ -59,6 +59,18 @@ pub struct Records {
     pub repair: Option<Repair>,
 }
 
+/// [`Records`] as a primary sends them, without a copy of the documents.
+#[derive(Serialize)]
+struct Sent<'a> {
+    uuid: &'a str,
+    shard: u32,
+    term: u64,
+    primary: &'a str,
+    state_version: u64,
+    records: &'a [Record],
+    next_seq_no: Option<u64>,
+}
+
 /// A shard of an index, by the index's uuid.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ShardOf {
@@ -82,15 +94,14 @@ impl Replicator for Replicas {
         if copies.primary.as_deref() != Some(cluster.local.id.as_str()) {
             return Err(not_primary(uuid, shard));
         }
-        let message = Records {
-            uuid: uuid.to_owned(),
+        let message = Sent {
+            uuid,
             shard,
             term: copies.term,
-            primary: cluster.local.id.clone(),
+            primary: &cluster.local.id,
             state_version: cluster.synced(),
-            records: records.to_vec(),
+            records,
             next_seq_no: None,
-            repair: None,
         };
         // A replica whose node is away is waited for (ADR 0051), not written to: it is caught up when it returns.
         let sends = copies.replicas.iter().filter_map(|node| {
