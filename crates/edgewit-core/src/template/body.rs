@@ -108,7 +108,8 @@ fn unknown(field: &Field) -> IndexError {
     )
 }
 
-/// Reads `template`'s settings, mappings and aliases, and checks them as a create body.
+/// Reads `template`'s settings, mappings and aliases, and checks them as a create body; [`check_limits`] checks how
+/// large the mappings are, once the template is complete.
 pub(super) fn set_template(template: &mut IndexTemplate, node: &Node) -> Result<(), IndexError> {
     let Kind::Object(fields) = &node.kind else {
         return Err(IndexError::parse("[template] must be an object"));
@@ -129,14 +130,22 @@ pub(super) fn set_template(template: &mut IndexTemplate, node: &Node) -> Result<
             }
         }
     }
-    CreateBody::parse(
-        &serde_json::to_vec(&create_body(template, &Map::new())).unwrap_or_default(),
-    )?;
+    CreateBody::read(&serde_json::to_vec(&create_body(template, &Map::new())).unwrap_or_default())?;
     Ok(())
 }
 
+/// Refuses a composed template whose mappings are larger than its settings allow a new index's to be.
+///
+/// # Errors
+///
+/// Those of [`Mappings::check_limits`](crate::mapping::Mappings::check_limits).
+pub(super) fn check_limits(composed: &IndexTemplate) -> Result<(), IndexError> {
+    let body = create_body(composed, &Map::new());
+    CreateBody::parse(&serde_json::to_vec(&body).unwrap_or_default()).map(|_| ())
+}
+
 /// Settings as flat `index.`-prefixed keys with string values, as OpenSearch normalizes them.
-pub(super) fn flatten(settings: &Value) -> BTreeMap<String, Value> {
+pub(crate) fn flatten(settings: &Value) -> BTreeMap<String, Value> {
     fn walk(prefix: &str, value: &Value, out: &mut BTreeMap<String, Value>) {
         match value {
             Value::Object(fields) => {

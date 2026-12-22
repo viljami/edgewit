@@ -150,6 +150,16 @@ impl Mappings {
             .unwrap_or(true)
     }
 
+    /// Whether the object at `path` is mapped as `nested`.
+    #[must_use]
+    pub fn is_nested(&self, path: &str) -> bool {
+        self.options
+            .get(path)
+            .and_then(|options| options.get("type"))
+            .and_then(Value::as_str)
+            == Some(NESTED)
+    }
+
     /// Whether any object takes new fields (`dynamic: true`, or a dynamic template under `*_allow_templates`), so a
     /// document may add to the mappings.
     #[must_use]

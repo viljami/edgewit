@@ -8,10 +8,9 @@ use serde::{
 use serde_json::{Map, Value, value::RawValue};
 
 use crate::{
-    document,
+    document::{self, Rules},
     error::{ErrorKind, IndexError},
     if_match::{self, IfMatch},
-    mapping::Mappings,
     shard::Change,
     store::StoredDoc,
 };
@@ -169,7 +168,7 @@ impl UpdateRequest {
         Err(IndexError::validations(&failures))
     }
 
-    /// The change this update makes to document `id`, currently `current`, checked against `mappings`.
+    /// The change this update makes to document `id`, currently `current`, checked against `rules`.
     ///
     /// # Errors
     ///
@@ -177,7 +176,7 @@ impl UpdateRequest {
     /// the errors of [`document::check`] for the document that would be stored.
     pub fn change(
         &self,
-        mappings: &Mappings,
+        rules: &Rules<'_>,
         id: &str,
         current: Option<&StoredDoc>,
         index: &str,
@@ -190,13 +189,13 @@ impl UpdateRequest {
                 (None, true) => doc,
                 (None, false) => return Err(IndexError::document_missing(id, index, index_uuid)),
             };
-            document::check(mappings, id, &inserted)?;
+            document::check(rules, id, &inserted)?;
             return Ok(Change::Index(Value::Object(inserted).to_string()));
         };
         let original = document::parse(current.source.as_bytes())?;
         let mut merged = original.clone();
         merge(&mut merged, doc);
-        document::check(mappings, id, &merged)?;
+        document::check(rules, id, &merged)?;
         if self.detect_noop && merged == original {
             return Ok(Change::Noop);
         }

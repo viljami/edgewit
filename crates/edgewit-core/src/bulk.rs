@@ -10,7 +10,7 @@ pub use parser::{Parser, token};
 
 use crate::{
     catalog::IndexMeta,
-    document,
+    document::{self, Rules},
     engine::Engine,
     error::{ErrorKind, IndexError},
     id,
@@ -277,7 +277,7 @@ fn decider(meta: Arc<IndexMeta>, id: String, action: Action, payload: Payload) -
     Box::new(move |current| match (action, payload) {
         (Action::Delete, _) => Ok(Change::Delete),
         (Action::Update, Payload::Update(request)) => {
-            request.change(&meta.mappings, &id, current, &meta.name, &meta.uuid)
+            request.change(&Rules::of(&meta), &id, current, &meta.name, &meta.uuid)
         }
         (Action::Index | Action::Create, Payload::Source(source)) => {
             if source.trim().is_empty() {
@@ -286,7 +286,7 @@ fn decider(meta: Arc<IndexMeta>, id: String, action: Action, payload: Payload) -
                 ));
             }
             let fields = document::parse(source.as_bytes())?;
-            document::check(&meta.mappings, &id, &fields)?;
+            document::check(&Rules::of(&meta), &id, &fields)?;
             match (action, current) {
                 (Action::Create, Some(current)) => Err(IndexError::document_exists(
                     &id,

@@ -21,7 +21,19 @@ pub struct CreateBody {
 }
 
 impl CreateBody {
-    /// Parses a create body. An empty body is the defaults.
+    /// Parses a create body for a new index: [`CreateBody::read`], within the limits of its own settings.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`CreateBody::read`] and [`Mappings::check_limits`].
+    pub fn parse(body: &[u8]) -> Result<Self, IndexError> {
+        let parsed = Self::read(body)?;
+        parsed.mappings.check_limits(&parsed.settings.limits)?;
+        Ok(parsed)
+    }
+
+    /// Parses a create body whatever the size of its mappings, as for an index that may exist already. An empty body
+    /// is the defaults.
     ///
     /// # Errors
     ///
@@ -29,7 +41,7 @@ impl CreateBody {
     /// [`alias::parse_map`], `illegal_argument_exception` for retention without its timestamp field (ADR 0012), the errors of
     /// [`IndexSettings::parse`], and those of [`Mappings::parse`] wrapped as OpenSearch wraps them (`Failed to parse
     /// mapping [_doc]: ...`, the mapper's message as the root cause).
-    pub fn parse(body: &[u8]) -> Result<Self, IndexError> {
+    pub fn read(body: &[u8]) -> Result<Self, IndexError> {
         if body.iter().all(u8::is_ascii_whitespace) {
             return Ok(Self::default());
         }
@@ -57,6 +69,26 @@ impl CreateBody {
         parsed.settings.check_mappings(&parsed.mappings)?;
         Ok(parsed)
     }
+}
+
+/// Raises the mapping limits of the create body `body` to what its mappings need. For an index that exists elsewhere
+/// (in a snapshot or on another cluster) and was made without limits: it is created as it is, and takes no field more.
+///
+/// # Errors
+///
+/// Those of [`CreateBody::read`].
+pub fn raise_limits(body: &mut Value) -> Result<(), IndexError> {
+    let parsed = CreateBody::read(body.to_string().as_bytes())?;
+    let raised = parsed.mappings.raised_limits(&parsed.settings.limits);
+    if raised.is_empty() {
+        return Ok(());
+    }
+    let mut settings = crate::template::body::flatten(&body["settings"]);
+    for (name, limit) in raised {
+        settings.insert(name.to_owned(), limit.to_string().into());
+    }
+    body["settings"] = Value::Object(settings.into_iter().collect());
+    Ok(())
 }
 
 #[cfg(test)]

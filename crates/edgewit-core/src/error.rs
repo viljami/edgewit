@@ -4,28 +4,7 @@
 use crate::json_tree::Pos;
 
 pub use kind::ErrorKind;
-
-/// OpenSearch's `resource.type` for a missing index.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ResourceType {
-    /// Index APIs.
-    IndexOrAlias,
-    /// Document APIs.
-    IndexExpression,
-    /// Missing aliases: `resource.id` lists them, and there is no `index`.
-    Aliases,
-}
-
-impl ResourceType {
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::IndexOrAlias => "index_or_alias",
-            Self::IndexExpression => "index_expression",
-            Self::Aliases => "aliases",
-        }
-    }
-}
+pub use resource::ResourceType;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IndexError {
@@ -389,6 +368,13 @@ impl IndexError {
         self
     }
 
+    /// This error, caused by `cause`, which OpenSearch also shows as the root cause.
+    #[must_use]
+    pub fn rooted_in(mut self, cause: Self) -> Self {
+        self.detail.get_or_insert_with(Box::default).cause = Some(cause.clone());
+        self.with_caused_by(cause)
+    }
+
     /// The extra fields OpenSearch adds to this error.
     #[must_use]
     pub fn metadata(&self) -> &[(&'static str, String)] {
@@ -493,3 +479,4 @@ impl From<std::io::Error> for IndexError {
 }
 
 mod kind;
+mod resource;

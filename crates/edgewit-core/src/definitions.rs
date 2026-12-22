@@ -86,7 +86,7 @@ fn read_file(path: &Path) -> Result<Definition, DefinitionError> {
         .to_owned();
     crate::name::validate(&name).map_err(|err| DefinitionError::at(path, err.reason))?;
     let bytes = fs::read(path).map_err(|err| DefinitionError::at(path, err))?;
-    let body = CreateBody::parse(&bytes).map_err(|err| DefinitionError::at(path, err.reason))?;
+    let body = CreateBody::read(&bytes).map_err(|err| DefinitionError::at(path, err.reason))?;
     Ok(Definition {
         name,
         path: path.to_owned(),
@@ -99,7 +99,8 @@ fn read_file(path: &Path) -> Result<Definition, DefinitionError> {
 ///
 /// # Errors
 ///
-/// A mapping change the `PUT /{index}/_mapping` rules refuse (a changed type or date format), or a failed commit.
+/// A mapping change the `PUT /{index}/_mapping` rules refuse (a changed type or date format, more fields than
+/// `index.mapping.total_fields.limit`), or a failed commit.
 pub fn apply(
     catalog: &Catalog,
     definitions: &[Definition],
@@ -123,6 +124,7 @@ fn apply_one(catalog: &Catalog, definition: &Definition) -> Result<Applied, Inde
     } = &definition.body;
     let name = definition.name.clone();
     let Some(existing) = catalog.get(&name) else {
+        mappings.check_limits(&settings.limits)?;
         catalog.create(IndexMeta {
             settings: settings.clone(),
             mappings: mappings.clone(),
@@ -149,7 +151,7 @@ fn apply_one(catalog: &Catalog, definition: &Definition) -> Result<Applied, Inde
         Outcome::Unchanged
     } else {
         catalog.update(std::slice::from_ref(&name), |meta| {
-            meta.mappings.merge(&update)
+            meta.merge_mappings(&update)
         })?;
         Outcome::Updated
     };

@@ -4,7 +4,11 @@
 use serde_json::{Map, Value};
 
 use super::Engine;
-use crate::{catalog::IndexMeta, document, error::IndexError};
+use crate::{
+    catalog::IndexMeta,
+    document::{self, Rules},
+    error::IndexError,
+};
 
 impl Engine {
     /// Maps the fields `document` (with id `id`) adds to `meta` under `dynamic: true`, and returns the index as it
@@ -24,9 +28,15 @@ impl Engine {
         let Some(update) = meta.mappings.dynamic_fields(document)? else {
             return Ok(None);
         };
-        let mut mapped = meta.mappings.clone();
-        mapped.merge(&update)?;
-        document::check(&mapped, id, document)?;
+        let mut mapped = meta.clone();
+        // A document's own refusal comes before the mappings', as in OpenSearch.
+        mapped.mappings.merge(&update)?;
+        let rules = Rules {
+            mappings: &mapped.mappings,
+            ..Rules::of(meta)
+        };
+        document::check(&rules, id, document)?;
+        mapped.check_mapping_limits()?;
         if let Some(peers) = self.peers() {
             peers
                 .put_mapping(&meta.name, update.render().to_string().into_bytes())
@@ -34,7 +44,7 @@ impl Engine {
         } else {
             self.catalog()
                 .update(std::slice::from_ref(&meta.name), |meta| {
-                    meta.mappings.merge(&update)
+                    meta.merge_mappings(&update)
                 })?;
         }
         self.index(&meta.name).map(Some)

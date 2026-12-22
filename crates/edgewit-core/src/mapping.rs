@@ -474,6 +474,7 @@ fn render_properties(properties: &Properties, prefix: &str, options: &Options) -
 }
 
 mod dynamic;
+mod limits;
 mod merge;
 mod options;
 mod root;

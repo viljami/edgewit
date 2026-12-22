@@ -1,7 +1,7 @@
 //! The create body's `settings` (spec §4, ADR 0005, T-52).
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/>
 
-use std::time::Duration;
+use std::{fmt::Display, str::FromStr, time::Duration};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -89,7 +89,7 @@ pub struct IndexSettings {
     /// [`REPLICATION_TYPE`] `SEGMENT`: replicas copy the primary's segments instead of indexing (ADR 0100).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub segment_replication: bool,
-    /// How large one query may be ([`Limits`]).
+    /// How large a query, the mappings and a document may be ([`Limits`]).
     #[serde(flatten)]
     pub limits: Limits,
     /// The settings kept only to be shown again, by their `index.` key ([`without_effect`], ADR 0104).
@@ -422,13 +422,22 @@ fn retention_days(value: &str) -> Result<u16, IndexError> {
 
 /// An integer setting with OpenSearch's lower bound and its messages.
 fn at_least(key: &str, value: &str, min: u32) -> Result<u32, IndexError> {
-    let parsed: i32 = value.parse().map_err(|_| {
+    whole::<i32, u32>(key, value, min)
+}
+
+/// `value` read as a Java number `J`, of at least `min`.
+fn whole<J: FromStr, N: TryFrom<J> + Display + PartialOrd + Copy>(
+    key: &str,
+    value: &str,
+    min: N,
+) -> Result<N, IndexError> {
+    let parsed: J = value.parse().map_err(|_| {
         IndexError::illegal_argument(format!(
             "Failed to parse value [{value}] for setting [{key}]"
         ))
         .with_caused_by(IndexError::number_format(value))
     })?;
-    u32::try_from(parsed)
+    N::try_from(parsed)
         .ok()
         .filter(|parsed| *parsed >= min)
         .ok_or_else(|| {

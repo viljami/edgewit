@@ -13,7 +13,7 @@ use axum::{
 };
 use edgewit_core::{
     catalog::IndexMeta,
-    document,
+    document::{self, Rules},
     engine::Engine,
     error::IndexError,
     id,
@@ -370,7 +370,7 @@ async fn index_document(
         if engine.map_dynamic(&meta, &id, &fields)?.is_some() {
             (meta, shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         }
-        document::check(&meta.mappings, &id, &fields)?;
+        document::check(&Rules::of(&meta), &id, &fields)?;
         active.wait(&meta, &shard)?;
         let index = |current: Option<&StoredDoc>| match (mode, current) {
             (Mode::Create, Some(current)) => Err(IndexError::document_exists(

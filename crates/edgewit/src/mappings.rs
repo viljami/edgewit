@@ -113,6 +113,6 @@ pub async fn put(
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
     let update = MappingUpdate::from_body(&body).map_err(OpenSearchError::from)?;
-    blocking(move || catalog.update_resolved(&index, |meta| meta.mappings.merge(&update))).await?;
+    blocking(move || catalog.update_resolved(&index, |meta| meta.merge_mappings(&update))).await?;
     Ok(render::json(&json!({ "acknowledged": true }), pretty))
 }
