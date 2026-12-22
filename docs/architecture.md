@@ -427,8 +427,12 @@ One line per file of `docs/adr/`. 0051, 0089, 0091 and 0122 were each given to t
 - [0120](adr/0120-indexing-pressure.md) A memory limit for document writes
 - [0121](adr/0121-light-stemmers.md) French, German, Italian, Portuguese, Spanish and Swedish analyzers
 - [0122](adr/0122-normalizing-languages.md) Nine languages with Lucene's own stemmers and normalization
-- [0122](adr/0122-silent-nodes.md) Giving up on silent nodes
 - [0123](adr/0123-faster-nested-buckets.md) Faster nested buckets
 - [0124](adr/0124-indices-created-by-writes.md) The first write creates the index
 - [0125](adr/0125-search-queue.md) A bounded queue for searches
+- [0127](adr/0127-silent-nodes.md) Giving up on silent nodes
+- [0128](adr/0128-resync-after-a-failover.md) Resync after a failover
+- [0129](adr/0129-forwarding-to-opensearch.md) Forwarding an index to a central OpenSearch
+- [0131](adr/0131-indexing-pressure-in-a-cluster.md) The memory limit for writes between nodes
+- [0132](adr/0132-a-full-disk.md) A full disk loses no acknowledged write
 - [0133](adr/0133-settings-that-protect-a-cluster.md) Cluster settings that protect a cluster
