@@ -193,7 +193,7 @@ ignored. See [OpenSearch compatibility](../../reference/compatibility/).
   `GET /_nodes/stats/indexing_pressure` shows the bytes in flight and how many writes were refused. In a cluster this
   covers the node a client writes to, not yet what the nodes send each other.
 - **Neither can many searches at once:** `thread_pool.search.size` of them run and 1000 more wait for their turn
-  (vNEXT). A search past that gets a 429 `search_phase_execution_exception`, as in OpenSearch, and can be sent again.
+  (4.1.0). A search past that gets a 429 `search_phase_execution_exception`, as in OpenSearch, and can be sent again.
   Change the queue's size on a running node with the cluster setting `thread_pool.search.queue_size`.
   `GET /_nodes/stats/thread_pool` and `GET /_cat/thread_pool` show how many searches run, wait and were refused. In a
   cluster, the parts of a search that other nodes ask for wait too, but are not refused yet.

@@ -123,7 +123,7 @@ A language analyzer reduces words to their stem, so a search finds a word's othe
 `finnish` (3.54.0), `danish`, `dutch`, `hungarian`, `irish`, `norwegian`, `romanian`, `russian` and `turkish` (3.57.0),
 `armenian`, `basque`, `catalan`, `estonian` and `lithuanian` (3.58.0), `french`, `german`, `italian`, `portuguese`,
 `spanish` and `swedish` (4.0.0), and `arabic`, `bengali`, `bulgarian`, `czech`, `hindi`, `indonesian`, `latvian`,
-`persian` and `sorani` (vNEXT):
+`persian` and `sorani` (4.1.0):
 
 ```sh
 curl -X PUT localhost:9200/articles -H 'content-type: application/json' -d '{
