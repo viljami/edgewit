@@ -65,6 +65,7 @@ order of the later items.
 - **Document- and field-level security (3.1.0):** a role's `dls` query and `fls` fields limit what its users read, in
   searches, counts, scrolls, gets and `_field_caps`, as in OpenSearch. See
   [Users and roles](../../guides/users-and-roles/#document--and-field-level-security).
+  `_validate/query` no longer shows a restricted user the `dls` filter of their role (vNEXT).
 - **The tasks API (3.2.0):** `_reindex`, `_delete_by_query` and `_update_by_query` can run in the background with
   `wait_for_completion=false`, and `_tasks` follows and cancels them, as in OpenSearch.
 - **Ingest pipelines (3.3.0):** stored pipelines, `_simulate`, `?pipeline=` on writes and `_bulk`, default and final
