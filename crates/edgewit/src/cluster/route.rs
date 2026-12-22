@@ -126,9 +126,9 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         [index, "_doc"] if method == Method::POST => Kind::AutoId {
             index: (*index).to_owned(),
         },
-        [index, "_doc" | "_create" | "_update" | "_explain", id] if !index.starts_with('_') => {
+        [ix, "_doc" | "_create" | "_update" | "_explain", id] if !ix.starts_with('_') => {
             Kind::Document {
-                index: (*index).to_owned(),
+                index: (*ix).to_owned(),
                 id: (*id).to_owned(),
             }
         }
@@ -231,8 +231,7 @@ async fn manager_read(context: &Arc<Context>, request: Request) -> Response {
     }
 }
 
-/// Makes a metadata change as the manager, as one task of its queue: on its own catalog first, then published to the
-/// cluster.
+/// Makes a metadata change as the manager, as one task of its queue: on its own catalog, then published.
 async fn as_manager(context: &Context, request: Request) -> Response {
     let (priority, source) =
         super::tasks::of_request(request.method().as_str(), request.uri().path());
@@ -309,8 +308,7 @@ async fn auto_id(context: &Arc<Context>, request: Request, index: &str) -> Respo
     document(context, Request::from_parts(parts, body), index, &id).await
 }
 
-/// `_refresh`, `_delete_by_query`, `_update_by_query`, `_reindex` and `_stats`: here, then on every other live data
-/// node; counts are summed.
+/// `_refresh`, `_delete_by_query`, `_update_by_query`, `_reindex`, `_stats`: here, then on each other data node.
 pub(super) async fn broadcast(context: &Arc<Context>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let Ok(body) = to_bytes(body, usize::MAX).await else {
