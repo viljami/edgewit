@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.54.0](https://github.com/viljami/edgewit/compare/v3.53.0...v3.54.0) - 2026-12-22
+
+### Added
+
+- the clause limit holds for the whole query, and limits fail with OpenSearch's errors
+- the english and finnish analyzers
+
 ## [3.53.0](https://github.com/viljami/edgewit/compare/v3.52.1...v3.53.0) - 2026-12-22
 
 ### Added
