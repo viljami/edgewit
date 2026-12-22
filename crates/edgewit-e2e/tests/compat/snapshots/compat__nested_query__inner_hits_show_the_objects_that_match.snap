@@ -1,0 +1,2155 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_query.rs
+expression: "inner(\"nested-inner-hits\", bodies).await"
+---
+[
+  {
+    "hits": [
+      {
+        "_id": "7",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 3
+                  },
+                  "_score": 0.010109251,
+                  "_source": {
+                    "k": "a",
+                    "p": 3,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 3
+                      }
+                    ],
+                    "x": "fox fox fox fox"
+                  }
+                },
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 7
+                  },
+                  "_score": 0.010109251,
+                  "_source": {
+                    "k": "a",
+                    "p": 7,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 7
+                      }
+                    ],
+                    "x": "fox fox fox fox"
+                  }
+                },
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 11
+                  },
+                  "_score": 0.010109251,
+                  "_source": {
+                    "k": "a",
+                    "p": 11,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 11
+                      }
+                    ],
+                    "x": "fox fox fox fox"
+                  }
+                }
+              ],
+              "max_score": 0.010109251,
+              "total": {
+                "relation": "eq",
+                "value": 100
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "1",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.00874076,
+                  "_source": {
+                    "f": true,
+                    "k": "a",
+                    "p": 5,
+                    "x": "fox"
+                  }
+                }
+              ],
+              "max_score": 0.00874076,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "0",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.007177139,
+                  "_source": {
+                    "k": "a",
+                    "p": 1,
+                    "x": "quick fox"
+                  }
+                }
+              ],
+              "max_score": 0.007177139,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {},
+        "path": "items",
+        "query": {
+          "match": {
+            "items.x": "fox"
+          }
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "7",
+        "inner_hits": {
+          "best": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 3
+                  },
+                  "_score": 0.010109251,
+                  "_source": {
+                    "k": "a",
+                    "p": 3,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 3
+                      }
+                    ],
+                    "x": "fox fox fox fox"
+                  }
+                }
+              ],
+              "max_score": 0.010109251,
+              "total": {
+                "relation": "eq",
+                "value": 100
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "1",
+        "inner_hits": {
+          "best": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.00874076,
+                  "_source": {
+                    "f": true,
+                    "k": "a",
+                    "p": 5,
+                    "x": "fox"
+                  }
+                }
+              ],
+              "max_score": 0.00874076,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "0",
+        "inner_hits": {
+          "best": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.007177139,
+                  "_source": {
+                    "k": "a",
+                    "p": 1,
+                    "x": "quick fox"
+                  }
+                }
+              ],
+              "max_score": 0.007177139,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "name": "best",
+          "size": 1
+        },
+        "path": "items",
+        "query": {
+          "match": {
+            "items.x": "fox"
+          }
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "7",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 7
+                  },
+                  "_score": 0.010109251,
+                  "_source": {
+                    "k": "a",
+                    "p": 7,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 7
+                      }
+                    ],
+                    "x": "fox fox fox fox"
+                  }
+                },
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 11
+                  },
+                  "_score": 0.010109251,
+                  "_source": {
+                    "k": "a",
+                    "p": 11,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 11
+                      }
+                    ],
+                    "x": "fox fox fox fox"
+                  }
+                }
+              ],
+              "max_score": 0.010109251,
+              "total": {
+                "relation": "eq",
+                "value": 100
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "1",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [],
+              "max_score": 0.00874076,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "0",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [],
+              "max_score": 0.007177139,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "from": 1,
+          "size": 2
+        },
+        "path": "items",
+        "query": {
+          "match": {
+            "items.x": "fox"
+          }
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "7",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 100
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "1",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "0",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "size": 0
+        },
+        "path": "items",
+        "query": {
+          "match": {
+            "items.x": "fox"
+          }
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "7",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 99
+                  },
+                  "_score": null,
+                  "_source": {
+                    "k": "a",
+                    "p": 99,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 99
+                      }
+                    ],
+                    "x": "fox fox fox fox"
+                  },
+                  "sort": [
+                    99
+                  ]
+                },
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 98
+                  },
+                  "_score": null,
+                  "_source": {
+                    "k": "a",
+                    "p": 98,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 98
+                      }
+                    ],
+                    "x": "fox fox fox"
+                  },
+                  "sort": [
+                    98
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 100
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "1",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": null,
+                  "_source": {
+                    "f": true,
+                    "k": "a",
+                    "p": 5,
+                    "x": "fox"
+                  },
+                  "sort": [
+                    5
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "0",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": null,
+                  "_source": {
+                    "k": "a",
+                    "p": 1,
+                    "x": "quick fox"
+                  },
+                  "sort": [
+                    1
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "size": 2,
+          "sort": [
+            {
+              "items.p": "desc"
+            }
+          ]
+        },
+        "path": "items",
+        "query": {
+          "match": {
+            "items.x": "fox"
+          }
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "7",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": null,
+                  "_source": {
+                    "k": "a",
+                    "p": 0,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 0
+                      }
+                    ],
+                    "x": "fox"
+                  },
+                  "sort": [
+                    "a",
+                    0
+                  ]
+                },
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 1
+                  },
+                  "_score": null,
+                  "_source": {
+                    "k": "a",
+                    "p": 1,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 1
+                      }
+                    ],
+                    "x": "fox fox"
+                  },
+                  "sort": [
+                    "a",
+                    1
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 100
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "1",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": null,
+                  "_source": {
+                    "f": true,
+                    "k": "a",
+                    "p": 5,
+                    "x": "fox"
+                  },
+                  "sort": [
+                    "a",
+                    5
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "0",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": null,
+                  "_source": {
+                    "k": "a",
+                    "p": 1,
+                    "x": "quick fox"
+                  },
+                  "sort": [
+                    "a",
+                    1
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "size": 2,
+          "sort": [
+            "items.k",
+            {
+              "items.p": {
+                "order": "asc"
+              }
+            }
+          ]
+        },
+        "path": "items",
+        "query": {
+          "match": {
+            "items.x": "fox"
+          }
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "7",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 3
+                  },
+                  "_score": 0.010109251
+                }
+              ],
+              "max_score": 0.010109251,
+              "total": {
+                "relation": "eq",
+                "value": 100
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "1",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.00874076
+                }
+              ],
+              "max_score": 0.00874076,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "0",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.007177139
+                }
+              ],
+              "max_score": 0.007177139,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "_source": false,
+          "size": 1
+        },
+        "path": "items",
+        "query": {
+          "match": {
+            "items.x": "fox"
+          }
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "7",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 3
+                  },
+                  "_score": 0.010109251,
+                  "_source": {
+                    "k": "a"
+                  }
+                }
+              ],
+              "max_score": 0.010109251,
+              "total": {
+                "relation": "eq",
+                "value": 100
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "1",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.00874076,
+                  "_source": {
+                    "k": "a"
+                  }
+                }
+              ],
+              "max_score": 0.00874076,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "0",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.007177139,
+                  "_source": {
+                    "k": "a"
+                  }
+                }
+              ],
+              "max_score": 0.007177139,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "_source": [
+            "items.k",
+            "items.o"
+          ],
+          "size": 1
+        },
+        "path": "items",
+        "query": {
+          "match": {
+            "items.x": "fox"
+          }
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "7",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 3
+                  },
+                  "_score": 0.010109251,
+                  "_source": {
+                    "k": "a",
+                    "p": 3,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 3
+                      }
+                    ]
+                  }
+                }
+              ],
+              "max_score": 0.010109251,
+              "total": {
+                "relation": "eq",
+                "value": 100
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "1",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.00874076,
+                  "_source": {
+                    "f": true,
+                    "k": "a",
+                    "p": 5
+                  }
+                }
+              ],
+              "max_score": 0.00874076,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "0",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.007177139,
+                  "_source": {
+                    "k": "a",
+                    "p": 1
+                  }
+                }
+              ],
+              "max_score": 0.007177139,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "_source": {
+            "excludes": [
+              "items.x"
+            ]
+          },
+          "size": 1
+        },
+        "path": "items",
+        "query": {
+          "match": {
+            "items.x": "fox"
+          }
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "7",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 3
+                  },
+                  "_score": 0.010109251,
+                  "_source": {}
+                }
+              ],
+              "max_score": 0.010109251,
+              "total": {
+                "relation": "eq",
+                "value": 100
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "1",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.00874076,
+                  "_source": {}
+                }
+              ],
+              "max_score": 0.00874076,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "0",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.007177139,
+                  "_source": {}
+                }
+              ],
+              "max_score": 0.007177139,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "_source": "k",
+          "size": 1
+        },
+        "path": "items",
+        "query": {
+          "match": {
+            "items.x": "fox"
+          }
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "7",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 3
+                  },
+                  "_score": 0.010109251,
+                  "_source": {
+                    "k": "a",
+                    "p": 3,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 3
+                      }
+                    ],
+                    "x": "fox fox fox fox"
+                  },
+                  "fields": {
+                    "items.p": [
+                      3
+                    ]
+                  },
+                  "highlight": {
+                    "items.x": [
+                      "<em>fox</em> <em>fox</em> <em>fox</em> <em>fox</em>"
+                    ]
+                  }
+                }
+              ],
+              "max_score": 0.010109251,
+              "total": {
+                "relation": "eq",
+                "value": 100
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "1",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.00874076,
+                  "_source": {
+                    "f": true,
+                    "k": "a",
+                    "p": 5,
+                    "x": "fox"
+                  },
+                  "fields": {
+                    "items.p": [
+                      5
+                    ]
+                  },
+                  "highlight": {
+                    "items.x": [
+                      "<em>fox</em>"
+                    ]
+                  }
+                }
+              ],
+              "max_score": 0.00874076,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "0",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.007177139,
+                  "_source": {
+                    "k": "a",
+                    "p": 1,
+                    "x": "quick fox"
+                  },
+                  "fields": {
+                    "items.p": [
+                      1
+                    ]
+                  },
+                  "highlight": {
+                    "items.x": [
+                      "quick <em>fox</em>"
+                    ]
+                  }
+                }
+              ],
+              "max_score": 0.007177139,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "docvalue_fields": [
+            "items.p"
+          ],
+          "highlight": {
+            "fields": {
+              "items.x": {}
+            }
+          },
+          "size": 1
+        },
+        "path": "items",
+        "query": {
+          "match": {
+            "items.x": "fox"
+          }
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "0",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.0,
+                  "_source": {
+                    "k": "a",
+                    "p": 1,
+                    "x": "quick fox"
+                  }
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "1",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.0,
+                  "_source": {
+                    "f": true,
+                    "k": "a",
+                    "p": 5,
+                    "x": "fox"
+                  }
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "2",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "2",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.0,
+                  "_source": {
+                    "f": false,
+                    "k": "a",
+                    "o": {
+                      "k": "z"
+                    },
+                    "p": 1
+                  }
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "7",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.0,
+                  "_source": {
+                    "k": "a",
+                    "p": 0,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 0
+                      }
+                    ],
+                    "x": "fox"
+                  }
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 100
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "8",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "8",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 1
+                  },
+                  "_score": 0.0,
+                  "_source": {
+                    "k": [
+                      "a",
+                      "b"
+                    ],
+                    "p": [
+                      5,
+                      6
+                    ],
+                    "parts": {
+                      "u": "w",
+                      "v": 3
+                    }
+                  }
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "size": 1
+        },
+        "path": "items",
+        "query": {
+          "bool": {
+            "filter": [
+              {
+                "term": {
+                  "items.k": "a"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "0",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 1.0,
+                  "_source": {
+                    "k": "a",
+                    "p": 1,
+                    "x": "quick fox"
+                  }
+                }
+              ],
+              "max_score": 1.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "1",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 1.0,
+                  "_source": {
+                    "f": true,
+                    "k": "a",
+                    "p": 5,
+                    "x": "fox"
+                  }
+                }
+              ],
+              "max_score": 1.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "2",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "2",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 1.0,
+                  "_source": {
+                    "f": false,
+                    "k": "a",
+                    "o": {
+                      "k": "z"
+                    },
+                    "p": 1
+                  }
+                }
+              ],
+              "max_score": 1.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "7",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 1.0,
+                  "_source": {
+                    "k": "a",
+                    "p": 0,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 0
+                      }
+                    ],
+                    "x": "fox"
+                  }
+                }
+              ],
+              "max_score": 1.0,
+              "total": {
+                "relation": "eq",
+                "value": 100
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "8",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "8",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 1
+                  },
+                  "_score": 1.0,
+                  "_source": {
+                    "k": [
+                      "a",
+                      "b"
+                    ],
+                    "p": [
+                      5,
+                      6
+                    ],
+                    "parts": {
+                      "u": "w",
+                      "v": 3
+                    }
+                  }
+                }
+              ],
+              "max_score": 1.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "size": 1
+        },
+        "path": "items",
+        "query": {
+          "term": {
+            "items.k": "a"
+          }
+        },
+        "score_mode": "none"
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "0",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.0,
+                  "_source": {
+                    "k": "a",
+                    "p": 1,
+                    "x": "quick fox"
+                  }
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "2",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "2",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.0,
+                  "_source": {
+                    "f": false,
+                    "k": "a",
+                    "o": {
+                      "k": "z"
+                    },
+                    "p": 1
+                  }
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "5",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "5",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.0,
+                  "_source": {}
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "6",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "6",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.0,
+                  "_source": {
+                    "k": "c",
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 1,
+                        "w": "red bolt"
+                      },
+                      {
+                        "u": "w",
+                        "v": 2
+                      }
+                    ]
+                  }
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 2
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "7",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.0,
+                  "_source": {
+                    "k": "a",
+                    "p": 0,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 0
+                      }
+                    ],
+                    "x": "fox"
+                  }
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 99
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "8",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "8",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.0,
+                  "_source": {
+                    "k": "b",
+                    "p": 1
+                  }
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "size": 1
+        },
+        "path": "items",
+        "query": {
+          "bool": {
+            "must_not": [
+              {
+                "term": {
+                  "items.p": 5
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "0",
+        "inner_hits": {
+          "b": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 1
+                  },
+                  "_score": 1.0,
+                  "_source": {
+                    "k": "b",
+                    "p": 5,
+                    "x": "lazy dog dog"
+                  }
+                }
+              ],
+              "max_score": 1.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          },
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.007177139,
+                  "_source": {
+                    "k": "a",
+                    "p": 1,
+                    "x": "quick fox"
+                  }
+                }
+              ],
+              "max_score": 0.007177139,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "8",
+        "inner_hits": {
+          "b": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "8",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 1.0,
+                  "_source": {
+                    "k": "b",
+                    "p": 1
+                  }
+                }
+              ],
+              "max_score": 1.0,
+              "total": {
+                "relation": "eq",
+                "value": 2
+              }
+            }
+          },
+          "items": {
+            "hits": {
+              "hits": [],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 0
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "7",
+        "inner_hits": {
+          "b": {
+            "hits": {
+              "hits": [],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 0
+              }
+            }
+          },
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 3
+                  },
+                  "_score": 0.010109251,
+                  "_source": {
+                    "k": "a",
+                    "p": 3,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 3
+                      }
+                    ],
+                    "x": "fox fox fox fox"
+                  }
+                }
+              ],
+              "max_score": 0.010109251,
+              "total": {
+                "relation": "eq",
+                "value": 100
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "1",
+        "inner_hits": {
+          "b": {
+            "hits": {
+              "hits": [],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 0
+              }
+            }
+          },
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 0.00874076,
+                  "_source": {
+                    "f": true,
+                    "k": "a",
+                    "p": 5,
+                    "x": "fox"
+                  }
+                }
+              ],
+              "max_score": 0.00874076,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "bool": {
+        "should": [
+          {
+            "nested": {
+              "inner_hits": {
+                "size": 1
+              },
+              "path": "items",
+              "query": {
+                "match": {
+                  "items.x": "fox"
+                }
+              }
+            }
+          },
+          {
+            "nested": {
+              "inner_hits": {
+                "name": "b",
+                "size": 1
+              },
+              "path": "items",
+              "query": {
+                "term": {
+                  "items.k": "b"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "6",
+        "inner_hits": null
+      }
+    ],
+    "query": {
+      "bool": {
+        "must": [
+          {
+            "term": {
+              "n": 6
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "nested": {
+              "inner_hits": {},
+              "path": "items",
+              "query": {
+                "match": {
+                  "items.x": "fox"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+]

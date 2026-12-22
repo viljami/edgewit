@@ -1,0 +1,507 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_query.rs
+expression: "inner(\"nested-inner-hits-deep\", bodies).await"
+---
+[
+  {
+    "hits": [
+      {
+        "_id": "6",
+        "inner_hits": {
+          "items.parts": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "6",
+                  "_index": "[index]",
+                  "_nested": {
+                    "_nested": {
+                      "field": "parts",
+                      "offset": 0
+                    },
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 1.0,
+                  "_source": {
+                    "u": "q",
+                    "v": 1,
+                    "w": "red bolt"
+                  }
+                },
+                {
+                  "_id": "6",
+                  "_index": "[index]",
+                  "_nested": {
+                    "_nested": {
+                      "field": "parts",
+                      "offset": 0
+                    },
+                    "field": "items",
+                    "offset": 1
+                  },
+                  "_score": 1.0,
+                  "_source": {
+                    "u": "q",
+                    "v": 2,
+                    "w": "bolt"
+                  }
+                }
+              ],
+              "max_score": 1.0,
+              "total": {
+                "relation": "eq",
+                "value": 2
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "7",
+        "inner_hits": {
+          "items.parts": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "_nested": {
+                      "field": "parts",
+                      "offset": 0
+                    },
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 1.0,
+                  "_source": {
+                    "u": "q",
+                    "v": 0
+                  }
+                },
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "_nested": {
+                      "field": "parts",
+                      "offset": 0
+                    },
+                    "field": "items",
+                    "offset": 1
+                  },
+                  "_score": 1.0,
+                  "_source": {
+                    "u": "q",
+                    "v": 1
+                  }
+                }
+              ],
+              "max_score": 1.0,
+              "total": {
+                "relation": "eq",
+                "value": 100
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "size": 2
+        },
+        "path": "items.parts",
+        "query": {
+          "term": {
+            "items.parts.u": "q"
+          }
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "6",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "6",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 1.0,
+                  "_source": {
+                    "k": "c",
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 1,
+                        "w": "red bolt"
+                      },
+                      {
+                        "u": "w",
+                        "v": 2
+                      }
+                    ]
+                  },
+                  "inner_hits": {
+                    "items.parts": {
+                      "hits": {
+                        "hits": [
+                          {
+                            "_id": "6",
+                            "_index": "[index]",
+                            "_nested": {
+                              "_nested": {
+                                "field": "parts",
+                                "offset": 0
+                              },
+                              "field": "items",
+                              "offset": 0
+                            },
+                            "_score": 1.0,
+                            "_source": {
+                              "u": "q",
+                              "v": 1,
+                              "w": "red bolt"
+                            }
+                          }
+                        ],
+                        "max_score": 1.0,
+                        "total": {
+                          "relation": "eq",
+                          "value": 1
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "_id": "6",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 1
+                  },
+                  "_score": 1.0,
+                  "_source": {
+                    "k": "d",
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 2,
+                        "w": "bolt"
+                      }
+                    ]
+                  },
+                  "inner_hits": {
+                    "items.parts": {
+                      "hits": {
+                        "hits": [
+                          {
+                            "_id": "6",
+                            "_index": "[index]",
+                            "_nested": {
+                              "_nested": {
+                                "field": "parts",
+                                "offset": 0
+                              },
+                              "field": "items",
+                              "offset": 1
+                            },
+                            "_score": 1.0,
+                            "_source": {
+                              "u": "q",
+                              "v": 2,
+                              "w": "bolt"
+                            }
+                          }
+                        ],
+                        "max_score": 1.0,
+                        "total": {
+                          "relation": "eq",
+                          "value": 1
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "max_score": 1.0,
+              "total": {
+                "relation": "eq",
+                "value": 2
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "7",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 1.0,
+                  "_source": {
+                    "k": "a",
+                    "p": 0,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 0
+                      }
+                    ],
+                    "x": "fox"
+                  },
+                  "inner_hits": {
+                    "items.parts": {
+                      "hits": {
+                        "hits": [
+                          {
+                            "_id": "7",
+                            "_index": "[index]",
+                            "_nested": {
+                              "_nested": {
+                                "field": "parts",
+                                "offset": 0
+                              },
+                              "field": "items",
+                              "offset": 0
+                            },
+                            "_score": 1.0,
+                            "_source": {
+                              "u": "q",
+                              "v": 0
+                            }
+                          }
+                        ],
+                        "max_score": 1.0,
+                        "total": {
+                          "relation": "eq",
+                          "value": 1
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 1
+                  },
+                  "_score": 1.0,
+                  "_source": {
+                    "k": "a",
+                    "p": 1,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 1
+                      }
+                    ],
+                    "x": "fox fox"
+                  },
+                  "inner_hits": {
+                    "items.parts": {
+                      "hits": {
+                        "hits": [
+                          {
+                            "_id": "7",
+                            "_index": "[index]",
+                            "_nested": {
+                              "_nested": {
+                                "field": "parts",
+                                "offset": 0
+                              },
+                              "field": "items",
+                              "offset": 1
+                            },
+                            "_score": 1.0,
+                            "_source": {
+                              "u": "q",
+                              "v": 1
+                            }
+                          }
+                        ],
+                        "max_score": 1.0,
+                        "total": {
+                          "relation": "eq",
+                          "value": 1
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "max_score": 1.0,
+              "total": {
+                "relation": "eq",
+                "value": 100
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "size": 2
+        },
+        "path": "items",
+        "query": {
+          "nested": {
+            "inner_hits": {
+              "size": 1
+            },
+            "path": "items.parts",
+            "query": {
+              "term": {
+                "items.parts.u": "q"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "6",
+        "inner_hits": null
+      }
+    ],
+    "query": {
+      "nested": {
+        "path": "items",
+        "query": {
+          "nested": {
+            "inner_hits": {},
+            "path": "items.parts",
+            "query": {
+              "term": {
+                "items.parts.u": "q"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "6",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "6",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 1.0,
+                  "_source": {
+                    "k": "c",
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 1,
+                        "w": "red bolt"
+                      },
+                      {
+                        "u": "w",
+                        "v": 2
+                      }
+                    ]
+                  }
+                }
+              ],
+              "max_score": 1.0,
+              "total": {
+                "relation": "eq",
+                "value": 2
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "7",
+        "inner_hits": {
+          "items": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_index": "[index]",
+                  "_nested": {
+                    "field": "items",
+                    "offset": 0
+                  },
+                  "_score": 1.0,
+                  "_source": {
+                    "k": "a",
+                    "p": 0,
+                    "parts": [
+                      {
+                        "u": "q",
+                        "v": 0
+                      }
+                    ],
+                    "x": "fox"
+                  }
+                }
+              ],
+              "max_score": 1.0,
+              "total": {
+                "relation": "eq",
+                "value": 100
+              }
+            }
+          }
+        }
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "size": 1
+        },
+        "path": "items",
+        "query": {
+          "nested": {
+            "path": "items.parts",
+            "query": {
+              "term": {
+                "items.parts.u": "q"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+]
