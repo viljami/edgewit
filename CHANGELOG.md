@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.51.1](https://github.com/viljami/edgewit/compare/v3.51.0...v3.51.1) - 2026-12-22
+
+### Changed
+
+- search counts, shard choice, range buckets and time values have their own files
+
 ## [3.51.0](https://github.com/viljami/edgewit/compare/v3.50.0...v3.51.0) - 2026-12-22
 
 ### Added
