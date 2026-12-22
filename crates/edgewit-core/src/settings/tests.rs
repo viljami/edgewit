@@ -145,6 +145,7 @@ fn update_changes_only_what_it_names_and_null_resets() {
         delayed_timeout: None,
         read_only_allow_delete: false,
         routing_allocation: std::collections::BTreeMap::new(),
+        follower_of: None,
     };
     let lowered = updated(&start, r#"{"index.data.retention":"7"}"#).unwrap();
     assert_eq!(

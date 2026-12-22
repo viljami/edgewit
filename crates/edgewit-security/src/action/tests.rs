@@ -85,6 +85,16 @@ fn index(action: &'static str, expression: &str, creates: bool) -> Access {
 #[case::sm_list("GET", "/_plugins/_sm/policies", cluster(&["cluster:admin/opensearch/snapshot_management/policy/search"]))]
 #[case::sm_create("POST", "/_plugins/_sm/policies/p", cluster(&["cluster:admin/opensearch/snapshot_management/policy/write"]))]
 #[case::sm_explain("GET", "/_plugins/_sm/policies/p/_explain", cluster(&["cluster:admin/opensearch/snapshot_management/policy/explain"]))]
+#[case::replication_start(
+    "PUT",
+    "/_plugins/_replication/copy/_start",
+    index("indices:admin/plugins/replication/index/start", "copy", false)
+)]
+#[case::replication_status(
+    "GET",
+    "/_plugins/_replication/copy/_status",
+    index("indices:admin/plugins/replication/index/status_check", "copy", false)
+)]
 #[case::rollup_start("POST", "/_plugins/_rollup/jobs/r/_start", cluster(&["cluster:admin/opendistro/rollup/start"]))]
 #[case::sql_close("POST", "/_plugins/_sql/close", cluster(&["cluster:admin/opensearch/ql/sql/query"]))]
 #[case::scroll("POST", "/_search/scroll", cluster(&["indices:data/read/scroll"]))]
