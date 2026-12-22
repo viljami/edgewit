@@ -83,6 +83,7 @@ mod scroll;
 mod search;
 mod settings_api;
 mod shards;
+mod slice;
 mod sql;
 mod sql_cursor;
 mod sql_grouped;
