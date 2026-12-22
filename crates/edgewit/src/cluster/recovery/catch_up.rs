@@ -1,4 +1,4 @@
-//! Catching a replica up (ADR 0052): a replica that agrees with the primary on every operation below some
+//! Catching a replica up (ADR 0052, ADR 0128): a replica that agrees with the primary on every operation below some
 //! `_seq_no` gets only the documents written since and the deletes since, instead of a whole copy. The primary asks
 //! the replica what it holds ([`CHECKPOINT`]), then sends the changes in parts ([`CATCH_UP`]) while no write reaches
 //! the shard. A replica the primary cannot be certain about is copied whole.
@@ -101,8 +101,15 @@ pub async fn catch_up(
     }
     let (uuid, shard) = (message.uuid.clone(), message.shard);
     let (ops, bytes) = super::received(&message.records);
-    let engine = Arc::clone(&context.engine);
+    let (cluster, engine) = (Arc::clone(&context.cluster), Arc::clone(&context.engine));
     let applied = tokio::task::spawn_blocking(move || {
+        if message
+            .repair
+            .as_ref()
+            .is_some_and(|repair| repair.from.is_some())
+        {
+            super::refuse_in_sync(&cluster, &message)?;
+        }
         engine.catch_up_replica(
             &message.uuid,
             message.shard,

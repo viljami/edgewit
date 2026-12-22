@@ -82,6 +82,8 @@ pub struct Store {
     norms: Field,
     /// The `_seq_no` of each segment's first document, read once per segment (#134).
     first_seq_nos: HashMap<tantivy::index::SegmentId, u64>,
+    /// The highest `_seq_no` in each segment [`Store::docs_since`] read.
+    newest_seq_nos: HashMap<tantivy::index::SegmentId, u64>,
     /// The next `_seq_no` the last commit recorded: the searcher holds every operation below it (ADR 0074).
     committed: u64,
     /// Whether the writer went away with writes no commit holds ([`Store::lost_writes`]).
@@ -215,6 +217,7 @@ impl Store {
             text,
             norms,
             first_seq_nos: HashMap::new(),
+            newest_seq_nos: HashMap::new(),
             committed: next_seq_no,
             lost: false,
         };

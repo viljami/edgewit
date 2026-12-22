@@ -146,11 +146,13 @@ impl Shard {
                 inner.history.term()
             )));
         }
-        let new: Vec<Record> = records
+        let (known, new): (Vec<&Record>, Vec<&Record>) = records
             .iter()
-            .filter(|record| record.seq_no >= inner.next_seq_no)
-            .cloned()
-            .collect();
+            .partition(|record| record.seq_no < inner.next_seq_no);
+        for record in known {
+            inner.history.arrived(record);
+        }
+        let new: Vec<Record> = new.into_iter().cloned().collect();
         if let Some(first) = new.first()
             && first.seq_no > inner.next_seq_no
         {
@@ -162,7 +164,7 @@ impl Shard {
         }
         if !new.is_empty() {
             if inner.is_new() {
-                inner.history.set_term(term)?;
+                inner.history.begin(term)?;
             }
             inner.wal.append(&new)?;
         }

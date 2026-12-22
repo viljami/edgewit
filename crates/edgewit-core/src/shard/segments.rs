@@ -92,7 +92,7 @@ impl Shard {
 
     /// Makes `point`, a commit of the primary of `term` whose files are all here, this copy's: searches see it, and the
     /// WAL keeps only the writes it does not hold. Does nothing when this copy no longer follows, already holds as
-    /// much, or must be repaired by that primary first (ADR 0052).
+    /// much, or must be repaired by that primary first (ADR 0128).
     ///
     /// # Errors
     ///
@@ -103,12 +103,17 @@ impl Shard {
             return Ok(());
         }
         if inner.is_new() {
-            inner.history.set_term(term)?;
+            inner.history.begin(term)?;
         }
+        if point.seq_no > inner.next_seq_no {
+            let from = inner.next_seq_no;
+            inner.history.awaits(from, point.seq_no);
+        }
+        // Before the commit: after a crash between the two, the deletes this copy does not know are not taken as known.
+        inner.history.save()?;
         inner.store.install(point)?;
         inner.pending.retain(|record| record.seq_no >= point.seq_no);
         inner.next_seq_no = inner.next_seq_no.max(point.seq_no);
-        inner.history.save()?;
         inner.wal.truncate()?;
         let pending = inner.pending.clone();
         if !pending.is_empty() {
