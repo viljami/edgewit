@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.2.0](https://github.com/viljami/edgewit/compare/v6.1.0...v6.2.0) - 2026-12-22
+
+### Added
+
+- reindex from a remote cluster
+- a replica that holds more than its new primary is taken back
+
+### Fixed
+
+- an index that lost a primary can be rolled over
+- a nested group of a bool is compiled once
+
 ## [6.1.0](https://github.com/viljami/edgewit/compare/v6.0.1...v6.1.0) - 2026-12-22
 
 ### Added
