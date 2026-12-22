@@ -92,4 +92,4 @@ These are validated, kept and shown, and change nothing. A client that relies on
 ## 8. Order
 
 The order of the open work is on the [roadmap](../site/src/content/docs/project/roadmap.md), and what each release brought
-on the [releases page](../site/src/content/docs/project/releases.md).
+on the [releases page](../site/src/content/docs/project/releases.mdx).
