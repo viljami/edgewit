@@ -1,0 +1,166 @@
+---
+source: crates/edgewit-e2e/tests/compat/match_fuzziness.rs
+expression: "errors(\"bool-prefix-errors\", queries).await"
+---
+[
+  {
+    "error": {
+      "reason": "[match_bool_prefix] requires fieldName",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "match_bool_prefix": {}
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "col": 31,
+      "line": 1,
+      "reason": "[match_bool_prefix] query malformed, no start_object after query name",
+      "type": "parsing_exception"
+    },
+    "query": {
+      "match_bool_prefix": "fox"
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "[match_bool_prefix] requires query value",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "match_bool_prefix": {
+        "body": {}
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "col": 48,
+      "line": 1,
+      "reason": "[match_bool_prefix] unknown token [VALUE_NULL] after [query]",
+      "type": "parsing_exception"
+    },
+    "query": {
+      "match_bool_prefix": {
+        "body": {
+          "query": null
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "col": 51,
+      "line": 1,
+      "reason": "[match_bool_prefix] query doesn't support multiple fields, found [body] and [title]",
+      "type": "parsing_exception"
+    },
+    "query": {
+      "match_bool_prefix": {
+        "body": "x",
+        "title": "y"
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "col": 50,
+      "line": 1,
+      "reason": "[match_bool_prefix] query does not support [lenient]",
+      "type": "parsing_exception"
+    },
+    "query": {
+      "match_bool_prefix": {
+        "body": {
+          "lenient": true,
+          "query": "x"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "col": 59,
+      "line": 1,
+      "reason": "[match_bool_prefix] query does not support [slop]",
+      "type": "parsing_exception"
+    },
+    "query": {
+      "match_bool_prefix": {
+        "body": {
+          "query": "x",
+          "slop": 1
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "[match_bool_prefix] requires prefix length to be non-negative.",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "match_bool_prefix": {
+        "body": {
+          "prefix_length": -1,
+          "query": "x"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "[match_bool_prefix] requires maxExpansions to be positive.",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "match_bool_prefix": {
+        "body": {
+          "max_expansions": 0,
+          "query": "x"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "index": "[index]",
+      "index_uuid": "[index_uuid]",
+      "reason": "[match_bool_prefix] analyzer [nope] not found",
+      "type": "query_shard_exception"
+    },
+    "query": {
+      "match_bool_prefix": {
+        "body": {
+          "analyzer": "nope",
+          "query": "x"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "index": "[index]",
+      "index_uuid": "[index_uuid]",
+      "reason": "failed to create query: For input string: \"x\"",
+      "type": "query_shard_exception"
+    },
+    "query": {
+      "match_bool_prefix": {
+        "n": "x"
+      }
+    },
+    "status": 400
+  }
+]

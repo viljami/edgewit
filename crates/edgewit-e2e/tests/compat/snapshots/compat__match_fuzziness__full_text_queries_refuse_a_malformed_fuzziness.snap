@@ -1,0 +1,336 @@
+---
+source: crates/edgewit-e2e/tests/compat/match_fuzziness.rs
+expression: "errors(\"fuzziness-errors\", queries).await"
+---
+[
+  {
+    "error": {
+      "reason": "fuzziness wrongly configured, must be: lowDistance > 0, highDistance > 0 and lowDistance <= highDistance ",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "match": {
+        "body": {
+          "fuzziness": "AUTO:5,3",
+          "query": "fox"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "fuzziness wrongly configured, must be: lowDistance > 0, highDistance > 0 and lowDistance <= highDistance ",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "match": {
+        "body": {
+          "fuzziness": "AUTO:-1,3",
+          "query": "fox"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "failed to find low and high distance values",
+      "type": "parse_exception"
+    },
+    "query": {
+      "match": {
+        "body": {
+          "fuzziness": "AUTO:3",
+          "query": "fox"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "failed to parse [AUTO:3,x] as a \"auto:int,int\"",
+      "type": "parse_exception"
+    },
+    "query": {
+      "match": {
+        "body": {
+          "fuzziness": "AUTO:3,x",
+          "query": "fox"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "Invalid fuzziness value: x",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "match": {
+        "body": {
+          "fuzziness": "x",
+          "query": "fox"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "Invalid fuzziness value: NaN",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "match": {
+        "body": {
+          "fuzziness": "NaN",
+          "query": "fox"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "Invalid fuzziness value: -1",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "match": {
+        "body": {
+          "fuzziness": -1,
+          "query": "fox"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "Can't parse fuzziness on token: [VALUE_BOOLEAN]",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "match": {
+        "body": {
+          "fuzziness": true,
+          "query": "fox"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "col": 40,
+      "line": 1,
+      "reason": "[match] unknown token [VALUE_NULL] after [fuzziness]",
+      "type": "parsing_exception"
+    },
+    "query": {
+      "match": {
+        "body": {
+          "fuzziness": null,
+          "query": "fox"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "col": 40,
+      "line": 1,
+      "reason": "[match] unknown token [START_ARRAY] after [fuzziness]",
+      "type": "parsing_exception"
+    },
+    "query": {
+      "match": {
+        "body": {
+          "fuzziness": [
+            1
+          ],
+          "query": "fox"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "[match] requires prefix length to be non-negative.",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "match": {
+        "body": {
+          "prefix_length": -1,
+          "query": "fox"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "For input string: \"x\"",
+      "type": "number_format_exception"
+    },
+    "query": {
+      "match": {
+        "body": {
+          "prefix_length": "x",
+          "query": "fox"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "[match] requires maxExpansions to be positive.",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "match": {
+        "body": {
+          "max_expansions": 0,
+          "query": "fox"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "match": {
+        "body": {
+          "fuzzy_transpositions": "x",
+          "query": "fox"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "index": "[index]",
+      "index_uuid": "[index_uuid]",
+      "reason": "failed to create query: Can only use fuzzy queries on keyword and text fields - not on [n] which is of type [long]",
+      "type": "query_shard_exception"
+    },
+    "query": {
+      "match": {
+        "n": {
+          "fuzziness": 1,
+          "query": 1
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "fuzziness wrongly configured, must be: lowDistance > 0, highDistance > 0 and lowDistance <= highDistance ",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "fuzzy": {
+        "body": {
+          "fuzziness": "AUTO:5,3",
+          "value": "fox"
+        }
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "Invalid fuzziness value: x",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "multi_match": {
+        "fields": [
+          "body"
+        ],
+        "fuzziness": "x",
+        "query": "fox"
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "No negative prefix length allowed.",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "multi_match": {
+        "fields": [
+          "body"
+        ],
+        "prefix_length": -1,
+        "query": "fox"
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "Max expansions must be strictly great than zero.",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "multi_match": {
+        "fields": [
+          "body"
+        ],
+        "max_expansions": 0,
+        "query": "fox"
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "col": 87,
+      "line": 1,
+      "reason": "Fuzziness not allowed for type [phrase]",
+      "type": "parsing_exception"
+    },
+    "query": {
+      "multi_match": {
+        "fields": [
+          "body"
+        ],
+        "fuzziness": 1,
+        "query": "fox",
+        "type": "phrase"
+      }
+    },
+    "status": 400
+  },
+  {
+    "error": {
+      "reason": "fuzziness wrongly configured, must be: lowDistance > 0, highDistance > 0 and lowDistance <= highDistance ",
+      "type": "illegal_argument_exception"
+    },
+    "query": {
+      "match_bool_prefix": {
+        "body": {
+          "fuzziness": "AUTO:5,3",
+          "query": "fox"
+        }
+      }
+    },
+    "status": 400
+  }
+]
