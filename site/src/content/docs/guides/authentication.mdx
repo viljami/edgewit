@@ -1,13 +1,12 @@
 ---
 title: Authentication
-description: How clients sign in to Edgewit 3.0, the way they sign in to OpenSearch, and the startup warnings that guard an open node.
+description: How clients sign in to Edgewit with a user name and password or an API key, and the startup warnings that guard an open node.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Edgewit authenticates the way OpenSearch's security plugin does: every request carries the HTTP Basic credentials of an
-internal user, and the user's roles decide what it may do. Security is on by default, as in OpenSearch. Creating users
-and roles is covered in [Users and roles](../users-and-roles/).
+Every request carries credentials, and the user's roles decide what it may do. Security is on by default, as in
+OpenSearch. This page is about signing in; [Users and roles](../users-and-roles/) is about who may do what.
 
 <Aside type="note" title="Coming from 2.x?">
 The single token (`auth.*`, `EDGEWIT_AUTH_TOKEN`) was removed in 3.0. A node that still sets it stops at startup with
@@ -24,8 +23,8 @@ docker run -d -p 9200:9200 -v edgewit-data:/data \
   ghcr.io/viljami/edgewit:latest
 ```
 
-Pick your own long password and keep it out of version control. Without any user and without this variable, Edgewit
-refuses to start rather than run open.
+Pick your own strong password ([the rules](../users-and-roles/#password-rules)) and keep it out of version control.
+Without any user and without this variable, Edgewit refuses to start.
 
 ## Send credentials
 
@@ -35,7 +34,14 @@ Every OpenSearch client has user name and password fields, and they work unchang
 curl -u "admin:$EDGEWIT_PASSWORD" localhost:9200/logs/_search
 ```
 
-Grafana, Fluent Bit, Vector, Logstash, the OpenSearch clients and the example sidecar all send HTTP Basic. A missing
+Scripts and pipelines can send an [API key](../users-and-roles/#api-keys) instead, with its own permissions and end
+date:
+
+```sh
+curl -H "Authorization: ApiKey $EDGEWIT_API_KEY" localhost:9200/logs/_search
+```
+
+A missing
 or wrong password gets a `401` with `WWW-Authenticate: Basic realm="OpenSearch Security"`; a user without the
 permission gets a `403` `security_exception`.
 
@@ -52,8 +58,8 @@ credentials do not count.
 
 <Aside type="caution" title="Use TLS for traffic that leaves the host">
 Basic credentials travel in clear text over plain HTTP. Turn on HTTPS with `tls.cert_file` and `tls.key_file` (see
-[Configuration](../configuration/)), or put a reverse proxy (Caddy, nginx, Traefik) with TLS in front of Edgewit, for
-anything that crosses a network you do not trust.
+[Configuration](../configuration/)) for anything that crosses a network you do not trust. A reverse proxy with TLS in
+front of Edgewit works too.
 </Aside>
 
 ## Running without security

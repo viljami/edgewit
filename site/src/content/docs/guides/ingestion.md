@@ -63,7 +63,8 @@ keep the order of a stream, send one request at a time per stream or partition, 
 | Any other item 4xx, such as `strict_dynamic_mapping_exception` or `mapper_parsing_exception` | The document itself is wrong | Do not retry; log it, or route it to a dead-letter store |
 | Request 400 or 413 | The request was refused as a whole: a line that is not JSON, or a body over the limit | Split the request to find the document at fault |
 | Request 429 `rejected_execution_exception` | The node is working on as many bytes of writes as it takes at once | Send the same request again later; if it is larger than the limit on its own, split it |
-| Request 401 or 403 | Missing or wrong token | Fix the token; the data stays valid |
+| Request 401 | Missing or wrong credentials | Fix them; the data stays valid |
+| Request or item 403 | The user may not write to that index | Give its role the permission |
 | Request 503 | Edgewit is recovering after a restart | Retry later |
 | No answer: connection refused or reset, timeout | Unknown; some batches may be written | Retry the same request |
 
@@ -74,7 +75,7 @@ Retry with exponential backoff, and keep retrying: while you wait, your broker o
 Edgewit reads a `_bulk` body as it arrives and reads the next part only after the previous batch is written, so a
 busy Edgewit slows the sender down through TCP flow control. When all clients together have more than
 `indexing_pressure.memory.limit` in flight, 10% of the node's memory by default, further writes get a 429, as in
-OpenSearch (3.58.0). Nothing of a refused request is written, unless it was sent without a `Content-Length`. Waiting for
+OpenSearch. Nothing of a refused request is written, unless it was sent without a `Content-Length`. Waiting for
 each answer before sending the next request, and waiting longer after a 429, is all the flow control a producer needs.
 
 ## An example: the sidecar
@@ -106,7 +107,7 @@ A pipeline changes each document on its way in, as in OpenSearch. Store one, the
 action, or in the index setting `index.default_pipeline`:
 
 ```sh
-curl -u admin:changeme -X PUT localhost:9200/_ingest/pipeline/logs -H 'content-type: application/json' -d '{
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_ingest/pipeline/logs -H 'content-type: application/json' -d '{
   "description": "Clean up log lines",
   "processors": [
     { "date": { "field": "ts", "formats": ["ISO8601"] } },
@@ -114,19 +115,30 @@ curl -u admin:changeme -X PUT localhost:9200/_ingest/pipeline/logs -H 'content-t
     { "remove": { "field": "ts" } }
   ]
 }'
-curl -u admin:changeme -X POST 'localhost:9200/logs/_doc?pipeline=logs' -H 'content-type: application/json' \
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/logs/_doc?pipeline=logs' -H 'content-type: application/json' \
   -d '{"ts": "2026-12-19T08:00:00Z", "level": "WARN", "message": "disk 91% full"}'
 ```
 
 Try a pipeline on sample documents first with `POST /_ingest/pipeline/logs/_simulate` (add `?verbose=true` to see
 each processor's output). `index.final_pipeline` runs after the others and may not move a document to another index.
 
-Edgewit runs `set`, `append`, `remove`, `remove_by_pattern`, `rename`, `copy`, `dot_expander`, `lowercase`,
-`uppercase`, `trim`, `urldecode`, `convert`, `bytes`, `split`, `join`, `sort`, `gsub`, `json`, `date`, `drop`, `fail`,
-`pipeline` and `foreach`, with `ignore_missing`, `ignore_failure`, `on_failure` and Mustache templates. It has no
-Painless, so a `script` processor or an `if` condition is refused when the pipeline is stored, and so is any other
-processor. In a cluster a pipeline may not change `_index` or `_id`. See
-[ADR 0042](https://github.com/viljami/edgewit/blob/main/docs/adr/0042-ingest-pipelines.md).
+Edgewit runs 31 processors:
+
+| For | Processors |
+|---|---|
+| Fields | `set`, `append`, `remove`, `remove_by_pattern`, `rename`, `copy`, `dot_expander` |
+| Values | `lowercase`, `uppercase`, `trim`, `urldecode`, `convert`, `bytes`, `split`, `join`, `sort`, `gsub`, `date`, `html_strip` |
+| Parsing | `grok`, `dissect`, `kv`, `csv`, `json` |
+| Ids and routing | `fingerprint`, `community_id`, `date_index_name` |
+| Flow | `pipeline`, `foreach`, `drop`, `fail` |
+
+Each takes `ignore_failure` and `on_failure`, most take `ignore_missing`, and values may be Mustache templates. These are
+refused when the pipeline is stored:
+
+- `script` processors and `if` conditions, since Edgewit has no Painless;
+- processors that are not in the table, such as `geoip` and `user_agent`.
+
+In a cluster a pipeline may not change `_index` or `_id`, so `date_index_name` works on a single node only.
 
 ### Parsing log lines
 
@@ -134,7 +146,7 @@ processor. In a cluster a pipeline may not change `_index` or `_id`. See
 (`GET /_ingest/processor/grok` lists them) and takes your own in `pattern_definitions`:
 
 ```sh
-curl -u admin:changeme -X PUT localhost:9200/_ingest/pipeline/access -H 'content-type: application/json' -d '{
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_ingest/pipeline/access -H 'content-type: application/json' -d '{
   "processors": [
     { "grok": { "field": "message", "patterns": ["%{IP:client} %{WORD:method} %{URIPATHPARAM:path} %{NUMBER:bytes:int}"] } },
     { "kv": { "field": "path", "field_split": "&", "value_split": "=", "target_field": "query", "ignore_missing": true } },
@@ -145,6 +157,6 @@ curl -u admin:changeme -X PUT localhost:9200/_ingest/pipeline/access -H 'content
 
 `dissect` is faster than `grok` when the line has fixed delimiters (`%{ts} %{level} %{msg}`). `fingerprint` hashes
 fields into a stable id, and `community_id` gives a network flow the id Zeek and Suricata use. `date_index_name` sends
-each document to a dated index such as `logs-2026-12-01`, which the first document creates (4.0.0). `_reindex` runs a pipeline on stored documents with `"dest": {"index": "...", "pipeline": "..."}`.
-Grok runs on Rust's `fancy-regex`, so rare Oniguruma syntax may match differently. See
-[ADR 0043](https://github.com/viljami/edgewit/blob/main/docs/adr/0043-ingest-parsing-processors.md).
+each document to a dated index such as `logs-2026-12-01`. `_reindex` runs a pipeline on stored documents with
+`"dest": {"index": "...", "pipeline": "..."}`. Grok runs on Rust's `fancy-regex`, so rare Oniguruma syntax may match
+differently.

@@ -1,6 +1,6 @@
 ---
 title: Configuration
-description: Every Edgewit setting, its environment variable and its default.
+description: The settings of a node, its indices and its cluster, with defaults, environment variables and the limits that protect a small machine.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -11,7 +11,8 @@ Edgewit reads one TOML file and the environment. Later sources win:
 2. the file given with `--config <path>` or `EDGEWIT_CONFIG`,
 3. `EDGEWIT_*` environment variables.
 
-Only `data_dir` is required. Everything else may be left out.
+Only `data_dir` is required. Settings of one index or of a running cluster are not in this file: see
+[Index settings](#index-settings) and [Cluster settings](#cluster-settings).
 
 ## A complete file
 
@@ -106,26 +107,22 @@ edgewit --config edgewit.toml
 | `plugins.sidecars` | `EDGEWIT_PLUGINS__SIDECARS` (comma list) | empty | `<name>=http://<host>:<port>` per [sidecar plugin](../plugins/) |
 | `plugins.timeout_secs` | `EDGEWIT_PLUGINS__TIMEOUT_SECS` | `60` | How long a sidecar plugin has to start its answer; then 504 |
 
-Two more variables are not keys: `EDGEWIT_CONFIG` names the config file, and `EDGEWIT_INITIAL_ADMIN_PASSWORD` (or
-OpenSearch's `OPENSEARCH_INITIAL_ADMIN_PASSWORD`) creates the user `admin` on the first start. See
-[Authentication](../authentication/).
+### Variable names
 
-Snapshot repositories in object storage take their credentials only from the environment, set the same on every
-node, and refuse them as repository settings: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`
-for `s3`, `AZURE_STORAGE_ACCOUNT` and `AZURE_STORAGE_KEY` for `azure`, and `GOOGLE_APPLICATION_CREDENTIALS` (the path
-of a service account key file) for `gcs`. The 2.x token (`[auth]`, `EDGEWIT_AUTH_TOKEN`, `EDGEWIT_AUTH__*`) was removed
-in 3.0 and stops startup; see [Upgrading to 3.0](../../project/upgrading-to-3/).
-
-The environment variable for a key is `EDGEWIT_` and the key in upper case, with `__` (two underscores) for each
-level of nesting: `log.level` is `EDGEWIT_LOG__LEVEL`.
-
-The `cluster.*`, `node.*` and `discovery.*` keys are also read from the variables the OpenSearch Docker image uses
-(`cluster.name`, `node.name`, `node.roles`, `node.attr.<name>`, `discovery.type`, `discovery.seed_hosts`,
-`cluster.initial_cluster_manager_nodes` and its old name `cluster.initial_master_nodes`, `transport.port`,
-`transport.host`, `transport.publish_host`), so an OpenSearch
-`environment:` block works unchanged. So are its security switches: `DISABLE_SECURITY_PLUGIN=true` turns
-`security.enabled` off, `plugins.security.disabled` sets its opposite, and `OPENSEARCH_INITIAL_ADMIN_PASSWORD` sets
-the first admin's password like `EDGEWIT_INITIAL_ADMIN_PASSWORD`. An `EDGEWIT_*` variable for the same key wins.
+- **A key's variable** is `EDGEWIT_` and the key in upper case, with two underscores for each level: `log.level` is
+  `EDGEWIT_LOG__LEVEL`.
+- **OpenSearch's variables work too,** so the `environment:` block of an OpenSearch compose file carries over:
+  `cluster.name`, `node.name`, `node.roles`, `node.attr.<name>`, `discovery.type`, `discovery.seed_hosts`,
+  `cluster.initial_cluster_manager_nodes` (and its old name `cluster.initial_master_nodes`), `transport.port`,
+  `transport.host`, `transport.publish_host`, `path.repo`, `indexing_pressure.memory.limit`, `thread_pool.search.*` and
+  the [`plugins.security.*` settings](../users-and-roles/#settings) of audit logs and field masking. An `EDGEWIT_*`
+  variable for the same key wins.
+- **`EDGEWIT_CONFIG`** names the config file.
+- **`OPENSEARCH_INITIAL_ADMIN_PASSWORD`** (or `EDGEWIT_INITIAL_ADMIN_PASSWORD`) creates the user `admin` on the first
+  start. See [Authentication](../authentication/).
+- **Snapshot repositories in object storage** take their credentials from the environment only, the same on every node:
+  `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN` for `s3`, `AZURE_STORAGE_ACCOUNT` and
+  `AZURE_STORAGE_KEY` for `azure`, `GOOGLE_APPLICATION_CREDENTIALS` (the path of a service account key file) for `gcs`.
 
 ## Fail fast
 
@@ -134,6 +131,8 @@ Edgewit refuses to start, with exit code 1 and a message that names the culprit,
 - the file has a key that is not in the table above, or an `EDGEWIT_*` variable is not one of the names above;
 - a value has the wrong type or is out of range;
 - `data_dir` is set nowhere;
+- a setting of the 2.x token is still there (`[auth]`, `EDGEWIT_AUTH_TOKEN`, `EDGEWIT_AUTH__*`; see
+  [Upgrading to 3.0](../../project/upgrading-to-3/));
 - the config file cannot be read or parsed.
 
 A typo never turns into a silently ignored setting:
@@ -155,78 +154,102 @@ Because unknown `EDGEWIT_*` variables are errors, do not reuse the prefix for yo
 
 ## Index settings
 
-Per-index settings live in the create-index body, as in OpenSearch, not in this file. Edgewit accepts:
+An index gets its settings from the body that creates it, from a matching index template, or later from
+`PUT /{index}/_settings`. They have OpenSearch's names and defaults. `GET /{index}/_settings?include_defaults=true` shows
+the ones in force.
 
-- `number_of_shards`: 1 to 1024 (default 1), fixed when the index is created;
-- `number_of_replicas`: 0 or more (default 1, as in OpenSearch). In a cluster each replica goes to another data node;
-  on one node replicas are stored and reported unassigned and the index is `yellow`, as on a one-node OpenSearch.
-  Set it to 0 for `green` on one node;
-- `refresh_interval` (default `1s`);
-- `data.retention`: delete documents older than this many days (1 to 3650), with `timestamp_field` naming the `date`
-  field that gives their age (default `@timestamp`);
-- `plugins.index_state_management.rollover_alias`: the alias an ISM `rollover` action rolls over.
+| Setting (`index.` in front) | Default | Change later | What it does |
+|---|---|---|---|
+| `number_of_shards` | `1` | no | 1 to 1024 |
+| `number_of_replicas` | `1` | yes | Copies of each shard on other data nodes. On one node they stay unassigned and the index is `yellow`; set 0 for `green` |
+| `auto_expand_replicas` | `false` | yes | Accepted for clients that set it, such as Dashboards. `0-1` and `0-all` give the lower bound, 0 replicas, on any number of nodes; set `number_of_replicas` instead |
+| `replication.type` | `DOCUMENT` | no | `SEGMENT`: replicas copy the primary's segments instead of indexing. See [Running a cluster](../clustering/) |
+| `refresh_interval` | `1s` | yes | How soon a write shows up in searches |
+| `default_pipeline`, `final_pipeline` | `_none` | yes | The [ingest pipelines](../ingestion/#ingest-pipelines) of its writes |
+| `hidden` | `false` | yes | Wildcards such as `logs-*` skip the index |
+| `blocks.read_only_allow_delete` | `false` | yes | Refuses writes with a 429 and lets deletes through. Set by the flood-stage disk watermark |
+| `unassigned.node_left.delayed_timeout` | `1m` | yes | How long a cluster waits for a node that left before it copies the node's replicas elsewhere |
+| `routing.allocation.require.*`, `include.*`, `exclude.*` | none | yes | Which nodes may hold the index, by name, address or attribute |
+| `max_terms_count` | `65536` | yes | The most values in one `terms` query |
+| `max_regex_length` | `1000` | yes | The longest regular expression in a query |
+| `mapping.total_fields.limit`, `mapping.depth.limit`, `mapping.nested_fields.limit`, `mapping.nested_objects.limit`, `mapping.field_name_length.limit` | `1000`, `20`, `50`, `10000`, `50000` | yes | [Mapping limits](../mappings/) |
+| `plugins.index_state_management.rollover_alias` | none | yes | The alias an ISM `rollover` action rolls over |
+| `data.retention` | none | yes | Deletes documents older than this many days, 1 to 3650. Edgewit's own; open-source OpenSearch has no such setting |
+| `timestamp_field` | `@timestamp` | no | The `date` field that gives a document's age for `data.retention` |
 
-`number_of_replicas`, `refresh_interval`, `data.retention` and the rollover alias can be changed later with
-`PUT /{index}/_settings`. Any other setting is refused with OpenSearch's `settings_exception`, so nothing is silently
-ignored. See [OpenSearch compatibility](../../reference/compatibility/).
+`codec`, `number_of_routing_shards`, `translog.durability`, `translog.sync_interval`, `priority` and
+`append_only.enabled: false` are accepted, checked and shown, and change nothing: templates written for OpenSearch
+apply as they are. Any other setting is refused with OpenSearch's `settings_exception`.
 
-## Sizing for small devices
+## Cluster settings
 
-- **Memory:** resident memory grows with the data loaded and the searches run. In the
-  [benchmark](../../reference/benchmarks/), 2.7M web server log documents took under 500 MiB in every run, and
-  [1M synthetic documents](https://github.com/viljami/edgewit/blob/main/docs/benchmarks.md) about 335 MiB.
-- **Searches cannot use it all:** the searches running at one time may keep at most 60% of the node's memory for
-  their aggregations and hits. A search that would pass that fails with a 429 `circuit_breaking_exception`, as in
-  OpenSearch, and the node goes on. The node's memory is the machine's, or the memory limit of its container or
-  systemd unit when that is less. Change the share with OpenSearch's cluster setting, as a percentage or a size:
+`PUT /_cluster/settings` changes these on a running node or cluster, `persistent` or `transient`, without a restart:
 
-  ```sh
-  curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' \
-    -d '{"persistent": {"indices.breaker.request.limit": "40%"}}'
-  ```
+| Setting | Default | What it does |
+|---|---|---|
+| `action.auto_create_index` | `true` | Which missing indices a write may create: `true`, `false`, or patterns such as `+logs-*,-*` |
+| `indices.breaker.request.limit` | `60%` | The memory the running searches may keep together |
+| `indices.query.bool.max_clause_count` | `1024` | The most clauses in one query |
+| `search.max_buckets` | `65535` | The most buckets in one answer |
+| `search.default_search_timeout` | `-1` (none) | The `timeout` of searches that give none |
+| `thread_pool.search.queue_size` | `1000` | Searches that wait for their turn |
+| `cluster.routing.allocation.disk.watermark.low`, `high`, `flood_stage` | `85%`, `90%`, `95%` | When a disk gets no new copies, gives copies away, and turns its indices read-only |
+| `cluster.routing.allocation.disk.threshold_enabled` | `true` | Whether the watermarks apply |
+| `cluster.info.update.interval` | `30s` | How often disks are measured |
+| `cluster.routing.allocation.require.*`, `include.*`, `exclude.*` | none | Which nodes may hold copies; `exclude` drains a node |
+| `cluster.routing.allocation.awareness.*` | none | Spreads copies over zones |
+| `cluster.remote.<alias>.*` | none | Remote clusters for [cross-cluster search and replication](../remote-clusters/) |
 
-  `GET /_nodes/stats/breaker` shows the limit, what the running searches keep, and how many searches were refused.
-- **Writes cannot either:** the bodies of the document writes in flight may hold at most 10% of the node's memory
-  (`indexing_pressure.memory.limit`, 3.58.0). A write past that gets a 429 `rejected_execution_exception`, as in
-  OpenSearch, and can be sent again. A single `_bulk` larger than the limit is always refused, so with 512 MB send
-  less than 51 MB at once, or raise the limit; it is read when the node starts.
-  `GET /_nodes/stats/indexing_pressure` shows the bytes in flight and how many writes were refused. In a cluster this
-  covers the node a client writes to, not yet what the nodes send each other.
-- **Neither can many searches at once:** `thread_pool.search.size` of them run and 1000 more wait for their turn
-  (4.1.0). A search past that gets a 429 `search_phase_execution_exception`, as in OpenSearch, and can be sent again.
-  Change the queue's size on a running node with the cluster setting `thread_pool.search.queue_size`.
-  `GET /_nodes/stats/thread_pool` and `GET /_cat/thread_pool` show how many searches run, wait and were refused. In a
-  cluster, the parts of a search that other nodes ask for wait too, but are not refused yet.
-- **Long regular expressions are refused:** a `regexp` query or a `/regular expression/` in a query string may have
-  1000 characters, as in OpenSearch (3.51.0). Raise the limit of the indices that need more with
-  `index.max_regex_length`; `GET /{index}/_settings?include_defaults=true` shows it.
+<Aside type="caution" title="Accepted without effect">
+These are checked, kept and shown for clients that send them, and **do not change what Edgewit does**:
+`action.destructive_requires_name` (`DELETE /logs-*` always works), `cluster.blocks.read_only`,
+`cluster.blocks.read_only_allow_delete`, `cluster.max_shards_per_node`, `cluster.routing.allocation.enable`,
+`cluster.routing.rebalance.enable` and `indices.recovery.max_bytes_per_sec`. To stop a user from deleting indices, leave
+`indices:admin/delete` out of its role.
+</Aside>
 
-  ```sh
-  curl -X PUT localhost:9200/logs/_settings -H 'content-type: application/json' \
-    -d '{"index.max_regex_length": 2000}'
-  ```
-- **Very large queries are refused:** a query may have 1024 clauses, those of all its `bool`s together, as in OpenSearch
-  (3.54.0). A number, date or address counts as two. The 400's `caused_by` is `too_many_clauses` or
-  `too_many_nested_clauses`. Put many values of one field into one `terms` query, which is one clause and may have
-  65,536 values, before you raise the limit:
+A setting in neither list is refused with a 400.
 
-  ```sh
-  curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' \
-    -d '{"persistent": {"indices.query.bool.max_clause_count": 4096}}'
-  ```
-- **Searches cannot run forever:** a search with a `timeout`, in its body or URL, stops looking at that time and answers
-  what it found, with `"timed_out": true`. Give every search that sets none a limit with OpenSearch's cluster setting
-  (`-1`, the default, is no limit):
+## Limits that protect a node
 
-  ```sh
-  curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' \
-    -d '{"persistent": {"search.default_search_timeout": "10s"}}'
-  ```
+One search or one client cannot take the node down. Past a limit the request fails with OpenSearch's error and the rest
+goes on:
 
-  Check `timed_out` before you trust a total or an aggregation: after a timeout they cover only the documents seen.
-  A search also stops when its client closes the connection, so a request that was given up costs nothing more.
-  Scrolls and `_count` always run to their end.
-- **`writer_memory_mb`:** lower it toward 15 on very small devices to cap the indexing buffer per index; raise it
-  when bulk loading speed matters more than memory.
-- **Disk:** the write-ahead log is fsync'd on every acknowledged write. Prefer an SSD or a good SD card; group many
-  documents into each `_bulk` request so they share one fsync.
+| What is limited | Default | Past it | Change it with |
+|---|---|---|---|
+| Memory of the running searches | 60% of the node's memory | 429 `circuit_breaking_exception` | `indices.breaker.request.limit` (cluster) |
+| Bodies of the document writes in flight | 10% of the node's memory | 429 `rejected_execution_exception` | `indexing_pressure.memory.limit` (config, at start) |
+| Searches running, and waiting | 1.5 per core plus 1, and 1000 | 429 `search_phase_execution_exception` | `thread_pool.search.size` (config), `thread_pool.search.queue_size` (cluster) |
+| Clauses in one query, all its `bool`s together | 1024 | 400 `too_many_clauses` or `too_many_nested_clauses` | `indices.query.bool.max_clause_count` (cluster) |
+| Values in one `terms` query | 65,536 | 400 | `index.max_terms_count` (index) |
+| Characters in a regular expression | 1000 | 400 | `index.max_regex_length` (index) |
+| Buckets in an answer | 65,535 | 503 `too_many_buckets_exception` inside | `search.max_buckets` (cluster) |
+| Size of a request body | 100 MiB | 413 | `limits.max_body_bytes` (config) |
+| Time of a search | none | 200 with `"timed_out": true` and what was found | `timeout` in the request, `search.default_search_timeout` (cluster) |
+
+- **The node's memory** is the machine's, or the limit of its container or systemd unit when that is lower. With 512 MB,
+  document writes in flight may hold 51 MB together, and a single larger `_bulk` is always refused.
+- **A 429 is safe to send again** after a pause.
+- **`timed_out: true`** means the total and the aggregations cover only the documents seen so far. Scrolls and `_count`
+  ignore `search.default_search_timeout`.
+- **A search stops** when its client closes the connection.
+- **In a cluster,** the write and queue limits refuse requests on the node a client talks to, not yet the work that
+  nodes send each other.
+
+`GET /_nodes/stats/breaker`, `/_nodes/stats/indexing_pressure` and `/_nodes/stats/thread_pool` show each limit, what is
+in use and how many requests were refused. For example, searches limited to 40% of the memory and 10 seconds:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' \
+  -d '{"persistent": {"indices.breaker.request.limit": "40%", "search.default_search_timeout": "10s"}}'
+```
+
+## Sizing a small device
+
+- **Memory** grows with the data and the searches. In the [benchmark](../../reference/benchmarks/), 2.7 million web
+  server log lines took under 500 MiB in every run;
+  [a million synthetic documents](https://github.com/viljami/edgewit/blob/main/docs/benchmarks.md) took 335 MiB.
+- **`writer_memory_mb`** caps the indexing buffer of each index. Lower it toward 15 when memory is short; raise it for
+  bulk loads.
+- **Disk:** each acknowledged write waits for an fsync, and all documents of a `_bulk` request share it. Use an SSD or a
+  good SD card, and [batches of about 1000 documents](../ingestion/).

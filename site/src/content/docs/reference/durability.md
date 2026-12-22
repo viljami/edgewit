@@ -3,7 +3,7 @@ title: Durability
 description: When a write is acknowledged, what survives a crash, and when documents become searchable.
 ---
 
-Durability is Edgewit's core promise. It matches OpenSearch's default `index.translog.durability: request`.
+Edgewit keeps what OpenSearch keeps with its default `index.translog.durability: request`: every write it said yes to.
 
 ## The contract
 
@@ -18,6 +18,7 @@ Durability is Edgewit's core promise. It matches OpenSearch's default `index.tra
   is logged and dropped.
 - **Clean shutdown replays nothing.** On `SIGTERM` or `SIGINT`, Edgewit stops accepting connections, lets requests in
   flight finish for up to five seconds, commits every changed index and deletes the WAL segments the commit covers.
+- **In a cluster,** a write is acknowledged once the primary and every in-sync replica have it in their logs.
 - **Index metadata is durable too.** An acknowledged create, delete or mapping change survives a crash, and an
   interrupted one never leaves a half-created index.
 
@@ -35,11 +36,15 @@ Searchability follows OpenSearch:
 
 ## How it is proven
 
-CI runs a crash test against the release image: it streams writes, `kill -9`s the container at random points over
-many iterations, restarts it, and checks that every acknowledged `_id` is present with its last acknowledged
-`_source`.
+- **One node:** four writers stream documents into the release image while CI kills it with `kill -9` at 20 random
+  points. After each restart every acknowledged `_id` must be there with its last acknowledged `_source`.
+- **A cluster:** on three nodes under constant writes, CI cuts the cluster manager off, slows a disk, kills nodes during
+  bulks and sets clocks an hour wrong. After each fault every copy must hold every acknowledged write.
+- **An upgrade:** CI replaces a loaded cluster's nodes [one at a time](../../guides/upgrading-a-cluster/) with the new
+  release, with the same check.
 
 ## Tips
 
-- Batch writes into `_bulk` requests of a few thousand documents: they share fsyncs, which matters on SD cards.
+- Send [`_bulk` requests of up to 1000 documents and 4 MiB](../../guides/ingestion/#batch-size): each is one fsync per
+  index, where 1000 single writes sent one after another are 1000.
 - `?refresh=true` on every request makes many small segments. Use it in tests, not in production loads.

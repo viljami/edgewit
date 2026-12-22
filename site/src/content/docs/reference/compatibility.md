@@ -8,8 +8,8 @@ endpoint it implements: request format, response fields, status codes and error 
 `3.10.1` with `distribution: "opensearch"`, because clients such as Grafana's OpenSearch data source pick their query
 format from it.
 
-Compatibility is tested, not assumed. CI runs each compatibility test against a real OpenSearch 3.10.1 container and
-against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSearch is treated as a wrong test.
+CI runs each compatibility test against a real OpenSearch 3.10.1 and against the Edgewit image, on amd64 and arm64. A
+test that fails on OpenSearch is a wrong test. A version in parentheses is the release that added something.
 
 ## Endpoints
 
@@ -78,7 +78,7 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `/_plugins/_ism/…` | Index State Management: `rollover`, `delete` and `snapshot` actions |
 | `/_plugins/_sm/policies/…` | Snapshot management policies: snapshots on a cron schedule or interval, deleted by `max_age`, `max_count` and `min_count` |
 | `/_plugins/<name>/…` | Forwarded to a [sidecar plugin](../../guides/plugins/) configured under that name |
-| `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `api/account`, `api/permissionsinfo`, and users, roles, role mappings and action groups with `GET`, `PUT`, `PATCH` and `DELETE`. See [Users and roles](../../guides/users-and-roles/) |
+| `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`; users, roles, role mappings, action groups and tenants with `GET`, `PUT`, `PATCH` and `DELETE`; `api/apitokens`; `api/audit`; `GET api/tenancy/config`. See [Users and roles](../../guides/users-and-roles/) and [Audit logs](../../guides/audit-logs/) |
 
 Index paths take comma lists, `*` wildcards and `_all`, as in OpenSearch. The full, generated list with parameters
 is in the [API reference](../../api/).
@@ -114,9 +114,10 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
 
 - **Structured:** `match_all`, `term`, `terms`, `range` (`gt`, `gte`, `lt`, `lte`, date math such as `now-7d`,
   `format`), `exists`, `ids` and `bool` (`must`, `should`, `must_not`, `filter`). CIDR blocks in `term` on `ip` fields.
+- **Compound:** `constant_score`, and [`nested`](../../guides/mappings/#lists-of-objects) with `score_mode` and `inner_hits`.
 - **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` fields.
 - **Full text:** `match`, `match_phrase`, `multi_match`, `match_bool_prefix` (3.55.0), `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), BM25-scored as OpenSearch scores
-  them, with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers, and those of 30 languages (see
+  them, `simple_query_string`, `match_phrase_prefix`, with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers, and those of 30 languages (see
   [Mappings](../../guides/mappings/#searching-in-your-language)). `fuzziness`, `prefix_length`,
   `max_expansions` and `fuzzy_transpositions` find misspelled words in `match`, `multi_match` and `match_bool_prefix` (3.55.0).
 - **Query string:** `query_string` and the `q` URL parameter, in Lucene's syntax: `field:value`, `"phrases"~2`,
@@ -171,6 +172,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | `index: false`, `doc_values: false`, `ignore_above` | a field with `index: false` is searched through its doc values, and not at all without those; `doc_values: false` refuses sorts and aggregations; `ignore_above` skips long values | the same, errors included (3.52.1), in every index created from 3.52.1 on; an older index keeps every value searchable until you reindex it (see [Mappings](../../guides/mappings/#fields-you-do-not-search)). `store` and `norms` are kept and shown and change nothing |
 | Language analyzers | 35 languages, most of them tuned with `stopwords` and `stem_exclusion` | `english` and `finnish` (3.54.0), `danish`, `dutch`, `hungarian`, `irish`, `norwegian`, `romanian`, `russian` and `turkish` (3.57.0), `armenian`, `basque`, `catalan`, `estonian` and `lithuanian` (3.58.0), `french`, `german`, `italian`, `portuguese`, `spanish` and `swedish` (4.0.0), and `arabic`, `bengali`, `bulgarian`, `czech`, `hindi`, `indonesian`, `latvian`, `persian` and `sorani` (4.1.0), with OpenSearch's own stop words. CI compares over 6,000 words of each with OpenSearch 3.10.1: every token, offset and position is the same. In a Turkish field, a pattern with a capital `I` finds the document, but the highlight does not mark it. OpenSearch splits a word at an Armenian hyphen (`֊`); Edgewit keeps it whole, with the `standard` analyzer too. A vowel sign with no letter before it is a token in Edgewit only. The others, `stopwords` and `stem_exclusion` are refused with a 400 |
 | Highlighting | the `unified` highlighter cuts fragments at sentences | marks the same whole words in `_source` values, cuts fragments at word boundaries; a value shorter than `fragment_size` is one fragment, as in OpenSearch |
+| `explain` in a search body | an `_explanation` in each hit | accepted, and changes nothing; ask `_explain` for one document |
 | `script_fields` | Painless | only an empty `script_fields` is accepted |
 | Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned, written synchronously and searched like primaries (round robin, no adaptive replica selection) |
 | Shard balance | rebalanced by count, shard size, disk and awareness | rebalanced by copy count, one move at a time; disk watermarks, allocation filters and awareness decide where copies may go, but shard sizes are not weighed; no `total_shards_per_node` |
@@ -178,7 +180,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Reindex destination | created with dynamic mappings | created with its template and the first source index's mappings |
 | Snapshots | incremental copies of Lucene segment files; restored documents keep their versions | incremental copies of the documents in chunks shared between snapshots, restored through indexing, so `_version` starts again at 1; OpenSearch's snapshots cannot be restored into Edgewit, nor Edgewit's into OpenSearch; ISM policies and rollup jobs are not part of the global state; repository credentials come from environment variables, not from client settings or a keystore; in a cluster an `fs` repository must be a directory every node sees at the same path |
 | Routing | `_id` or a custom `routing` value | the same, with `_routing.required` (3.45.0); `routing` on `_delete_by_query`, `_update_by_query` and point in time, `routing_partition_size` and queries on `_routing` are not supported yet |
-| Cluster settings | change the cluster's behavior | a common subset is validated and kept; of the `cluster.routing.*` settings the disk watermarks, allocation filters and awareness apply, the rest change nothing |
+| Cluster settings | change the cluster's behavior | a common subset is validated and kept; of the `cluster.routing.*` settings the disk watermarks, allocation filters and awareness apply, the rest change nothing. `action.destructive_requires_name`, `cluster.blocks.read_only`, `cluster.blocks.read_only_allow_delete`, `cluster.max_shards_per_node`, `cluster.routing.allocation.enable`, `cluster.routing.rebalance.enable` and `indices.recovery.max_bytes_per_sec` are kept and shown, and **do not protect anything** |
 | Hidden indices | `index.hidden` makes wildcards skip an index; `expand_wildcards` picks open, closed and hidden indices | the same (3.56.0), except that `closed`, `hidden` or `none` without `open` match what `open` does |
 | Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.number_of_routing_shards`, `index.priority` and `index.append_only.enabled` tune storage and recovery | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0) |
 | Query size | at most 1024 clauses (`indices.query.bool.max_clause_count`) in one `bool` and in the whole query, and 65,536 values in one `terms` (`index.max_terms_count`) | the same limits, settings and errors (3.47.0), counted over the whole query (3.54.0); clauses that OpenSearch drops because of a shard's values count, and the last word of a `match_phrase_prefix` counts as one instead of as the terms it expands to |
@@ -212,13 +214,22 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 
 ## Not supported yet
 
-Refused with a 400: custom analyzers, the other language analyzers, `multi_match` types `cross_fields`,
-`phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix`, `wildcard` and `regexp`, suggesters, `level=shards` in health, `_cluster/stats`, cross-cluster search and replication, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
-`_update_by_query` too), SQL and PPL date functions and expressions in `WHERE`, `GROUP BY` and `ORDER BY`, SQL and PPL in a cluster, PPL's commands other than those listed above, remote reindex, the ingest processors not listed above (such as `geoip` and `user_agent`), data streams, snapshot repository types other than `fs`, `s3`, `azure` and `gcs`, searchable snapshots, ISM actions other than `rollover`, `delete` and `snapshot`, char filters, normalizers and the tokenizers and filters `_analyze` does not list above; and the `geo_shape` type and other geo queries and aggregations. See the [roadmap](../../project/roadmap/).
+Each of these gets an error (400, or 403 where noted), never a different answer. The [roadmap](../../project/roadmap/)
+says what comes next.
 
-OpenSearch's security plugin is implemented for internal users, roles, role mappings and action groups (see
-[Users and roles](../../guides/users-and-roles/)), document- and field-level security and field masking included, in a cluster too (aggregations and sorts on a masked field are refused, where OpenSearch answers them with masked values), and
-its audit log with the audit API and the compliance events of watched documents (see
-[Audit logs](../../guides/users-and-roles/#audit-logs)). The compliance events of the security configuration and of settings changes are recorded too, and events go to this cluster, another cluster or a webhook, as with the plugin's `internal_opensearch`, `external_opensearch` and `webhook` types. API keys (`_plugins/_security/api/apitokens` and `Authorization: ApiKey`, see [API keys](../../guides/users-and-roles/#api-keys)) are in too, in a cluster as well (3.45.0). Dashboards tenants (`tenants.yml`, `api/tenants` and `tenant_permissions`, shown in `authinfo`, see
-[Dashboards tenants](../../guides/users-and-roles/#dashboards-tenants)) are in too, with each tenant's saved objects in its own `.kibana_<hash>_<name>` index, as the plugin keeps them.
-`COMPLIANCE_EXTERNAL_CONFIG` is not yet.
+| Area | Missing |
+|---|---|
+| Queries | `match_none`, `boosting`, `dis_max`, `function_score`, `script_score`, `terms_set`, `more_like_this`, `intervals`, `span_*`, `geo_polygon`, `geo_shape`, k-NN and neural queries; `multi_match` types `cross_fields`, `phrase_prefix` and `bool_prefix`; a scoring `rewrite` |
+| Search body | `post_filter`, `rescore`, `suggest`, `min_score`, `terminate_after`, `indices_boost`, `profile`, `ext` |
+| Bucket aggregations | `filter`, `global`, `missing`, `ip_range`, `geohash_grid`, `significant_terms`, `rare_terms`, `sampler`, `adjacency_matrix`, `auto_date_histogram`, `variable_width_histogram`; `include` and `exclude` in `terms` |
+| Metric and pipeline aggregations | `percentile_ranks`, `weighted_avg`, `median_absolute_deviation`, `geo_bounds`, `scripted_metric`; `bucket_sort`, `bucket_selector`, `serial_diff`, `min_bucket`, `max_bucket`, `avg_bucket`, `sum_bucket`, `stats_bucket` |
+| Field types | `geo_shape`, `flat_object`, `scaled_float`, `half_float`, `unsigned_long`, `date_nanos`, `binary`, `alias`, `match_only_text`, `wildcard`, `knn_vector` |
+| Analysis | custom analyzers, normalizers, char filters, 5 of the 35 language analyzers |
+| Index APIs | data streams, legacy `_template`, `_shrink`, `_split`, `_clone`, `_segments`, `_search_shards`, `_termvectors`, `/{index}/_source/{id}` |
+| Cluster APIs | `_cluster/stats`, `level=shards` in health, `_cat/fielddata`, `_cat/nodeattrs` |
+| Scripts | Painless everywhere, `_scripts`, search templates; `moving_fn` and `bucket_script` take arithmetic |
+| Copying data | `_reindex` from a remote; repositories other than `fs`, `s3`, `azure` and `gcs`; searchable snapshots |
+| ISM | actions other than `rollover`, `delete` and `snapshot` |
+| SQL and PPL | both in a cluster; date functions; expressions in `WHERE`, `GROUP BY` and `ORDER BY`; PPL commands not listed above |
+| Security | LDAP, OIDC, SAML, JWT and client certificates; `api/securityconfig`, `allowlist`, `nodesdn`, `ssl`, `cache`; aggregations and sorts on a masked field (403); the `COMPLIANCE_EXTERNAL_CONFIG` event |
+| Other plugins | alerting, notifications, anomaly detection, k-NN, ML Commons, transforms, asynchronous search |

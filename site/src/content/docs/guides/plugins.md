@@ -36,7 +36,7 @@ Every request to `/_plugins/_alerting` or a path under it now goes to the sideca
 `/_plugins/...` paths, stay with Edgewit.
 
 A name is `_` followed by lowercase letters, digits, `_` or `-`. The names Edgewit serves itself (`_security`,
-`_sql`, `_ppl`, `_ism`, `_rollup`) are refused. The URL is plain HTTP with a host and an optional port: run the sidecar
+`_sql`, `_ppl`, `_ism`, `_sm`, `_rollup`) are refused. The URL is plain HTTP with a host and an optional port: run the sidecar
 on the same machine or a private container network. HTTPS to a sidecar is not supported yet.
 
 ## Permissions
@@ -95,8 +95,7 @@ OpenSearch has neither answer, since its plugins run inside the node.
 Sidecars suit whole features that run once per request or on a schedule. They do not suit work that runs once per
 document, token or bucket, because each call is a local HTTP round trip. That kind of extension (custom ingest
 processors, scoring scripts, tokenizers) would use an embedded WebAssembly runtime later. Its modules would load at
-runtime too, but the runtime itself is compiled into Edgewit, so it would be a build option the edge image can leave
-out.
+runtime too, but the runtime itself is compiled into Edgewit, so it would be a build option.
 
 | | Sidecar | WebAssembly module (later) |
 | --- | --- | --- |
@@ -105,6 +104,3 @@ out.
 | Good for | Alerting, notifications, anomaly detection, ML, bridges to other systems | Ingest processors, scripts, analyzers |
 | Language | Any | Any that compiles to WebAssembly |
 | Cost in Edgewit | A forwarding layer, already in every image | A runtime of about 2 MB or more, as a build option |
-
-The rule of thumb: **once per request or on a schedule, write a sidecar; once per document, token or bucket, it is a
-job for WebAssembly.**

@@ -37,13 +37,9 @@ CI does both before every build, so a deployed site always matches the commit it
 
 ## Publishing
 
-Nothing is published on push. The `Pages` workflow builds the site on pull requests that touch it; to publish, run
-the workflow by hand on `main` from the Actions tab. The repository's Settings > Pages > Source must be "GitHub
-Actions".
+The `Pages` workflow builds the site and checks its links on every pull request that touches it, and publishes on every
+push to `main` that changes `site/`, `crates/edgewit/`, `docs/benchmarks.md` or `bench/compare/results/`. The repository's
+Settings > Pages > Source must be "GitHub Actions". The site links to GitHub Discussions and private vulnerability
+reporting, so keep both on.
 
-Before a release:
-
-- Set the release post's date (`src/content/docs/blog/introducing-edgewit.mdx`) to the release day.
-- Run a fresh benchmark with ingest (`edgewit-bench compare` without `--skip-ingest`), so memory and ingest numbers
-  come from the released version, then `npm run bench`. The 2.0.0 site's ingest numbers are from 2.0.0-alpha.34.
-- Keep GitHub Discussions and private vulnerability reporting on; the site links to both.
+Name a version that is not released yet `vNEXT`; the release pull request replaces it.

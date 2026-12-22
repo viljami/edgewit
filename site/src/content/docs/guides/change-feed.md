@@ -8,7 +8,7 @@ change feed: read everything once, then only what changed, deletes included. No 
 writes and deletes are never missed.
 
 ```sh
-curl 'localhost:9200/_edgewit/logs/_changes?size=1000'
+curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/_edgewit/logs/_changes?size=1000'
 ```
 
 ```json
@@ -25,7 +25,7 @@ curl 'localhost:9200/_edgewit/logs/_changes?size=1000'
 Store `next` together with what you applied, and send it back as `since` on the next read:
 
 ```sh
-curl 'localhost:9200/_edgewit/logs/_changes?since=43'
+curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/_edgewit/logs/_changes?since=43'
 ```
 
 The feed is an Edgewit-only endpoint. OpenSearch has no REST API for it: its cross-cluster replication reads the same
@@ -70,13 +70,12 @@ The feed is the index action `indices:data/read/changes`. OpenSearch's `read` ac
 can search an index can follow it. A user whose roles restrict the index with document- or field-level security is
 refused with 403 for now.
 
-In a cluster any node answers: it reads each shard from the node holding its primary (3.45.0).
+In a cluster any node answers: it reads each shard from the node holding its primary.
 
 ## Limits today
 
 - Expiry by `index.data.retention` takes no `_seq_no` and is not in the feed: apply your own retention.
-- Each read scans the shard's stored documents, so prefer a long `size` and a poll every few seconds over constant
-  polling of large shards.
+- Each read scans the shard's stored documents. Read up to 10,000 changes at a time and poll every few seconds, not in a
+  loop.
 
-The next steps, cheap polls, long polling and document-level security on the feed, are on the
-[roadmap](../../project/roadmap/).
+Cheaper polls, long polling and document-level security on the feed are on the [roadmap](../../project/roadmap/).
