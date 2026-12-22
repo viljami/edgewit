@@ -113,7 +113,7 @@ async fn serve() -> ExitCode {
     };
     let https = if tls.is_some() { " (https)" } else { "" };
     tracing::info!("listening on {}{https}", config.bind);
-    spawn_background(&engine, &config, clustered);
+    spawn_background(&engine, &node, &config, clustered);
     let app = edgewit::wildcards::layer(app);
     // Outside users and roles, whose checks of a `_bulk`'s items read its body.
     let app = edgewit::pressure::layer(app, Arc::clone(&node.pressure));
@@ -140,7 +140,12 @@ async fn serve() -> ExitCode {
 /// Allows `path.repo`, opens object store repositories with the environment's credentials, and starts recovery and
 /// the schedulers. In a cluster the manager runs rollups and ISM
 /// ([`edgewit::cluster::jobs`]).
-fn spawn_background(engine: &Arc<Engine>, config: &edgewit::config::Config, clustered: bool) {
+fn spawn_background(
+    engine: &Arc<Engine>,
+    node: &Arc<edgewit::node::Node>,
+    config: &edgewit::config::Config,
+    clustered: bool,
+) {
     engine.repositories().allow(config.path.repo.clone());
     engine
         .repositories()
@@ -148,10 +153,11 @@ fn spawn_background(engine: &Arc<Engine>, config: &edgewit::config::Config, clus
     tokio::spawn(recover(Arc::clone(engine)));
     tokio::spawn(refresh_scheduler(Arc::clone(engine)));
     if !clustered {
-        tokio::spawn(rollup_scheduler(Arc::clone(engine)));
+        tokio::spawn(rollup_scheduler(Arc::clone(engine), Arc::clone(node)));
     }
     tokio::spawn(retention_scheduler(
         Arc::clone(engine),
+        Arc::clone(node),
         Duration::from_secs(config.retention.check_interval_secs),
     ));
 }
@@ -163,9 +169,14 @@ fn single_node_api(
     config: &edgewit::config::Config,
 ) -> axum::Router {
     let ism_every = Duration::from_secs(config.ism.job_interval_secs);
-    let api = edgewit::app_with(Arc::clone(engine), node);
+    let api = edgewit::app_with(Arc::clone(engine), Arc::clone(&node));
     tokio::spawn(edgewit::sm_jobs::scheduler(Arc::clone(engine), api.clone()));
-    tokio::spawn(ism_scheduler(Arc::clone(engine), api.clone(), ism_every));
+    tokio::spawn(ism_scheduler(
+        Arc::clone(engine),
+        node,
+        api.clone(),
+        ism_every,
+    ));
     api
 }
 
@@ -352,12 +363,16 @@ async fn refresh_scheduler(engine: Arc<Engine>) {
     }
 }
 
-/// Deletes expired documents of indices with `index.data.retention` every `every` (ADR 0012).
-async fn retention_scheduler(engine: Arc<Engine>, every: Duration) {
+/// Deletes expired documents of indices with `index.data.retention` every `every` (ADR 0012), but not from a
+/// read-only node (ADR 0133).
+async fn retention_scheduler(engine: Arc<Engine>, node: Arc<edgewit::node::Node>, every: Duration) {
     let mut tick = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tick.tick().await;
+        if node.settings.guards().read_only {
+            continue;
+        }
         let engine = Arc::clone(&engine);
         let now_ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -375,12 +390,20 @@ async fn retention_scheduler(engine: Arc<Engine>, every: Duration) {
     }
 }
 
-/// Steps the indices ISM policies manage every `every` (ADR 0016).
-async fn ism_scheduler(engine: Arc<Engine>, api: axum::Router, every: Duration) {
+/// Steps the indices ISM policies manage every `every` (ADR 0016), while the node is not read-only.
+async fn ism_scheduler(
+    engine: Arc<Engine>,
+    node: Arc<edgewit::node::Node>,
+    api: axum::Router,
+    every: Duration,
+) {
     let mut tick = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tick.tick().await;
+        if node.settings.guards().blocked() {
+            continue;
+        }
         let (engine, api) = (Arc::clone(&engine), api.clone());
         let now_ms = edgewit_core::search::now();
         match tokio::task::spawn_blocking(move || edgewit::sm_jobs::ism_tick(&engine, &api, now_ms))
@@ -396,12 +419,16 @@ async fn ism_scheduler(engine: Arc<Engine>, api: axum::Router, every: Duration) 
     }
 }
 
-/// Runs rollup jobs as their schedules come due (ADR 0013), checking every second.
-async fn rollup_scheduler(engine: Arc<Engine>) {
+/// Runs rollup jobs as their schedules come due (ADR 0013), checking every second
+/// while the node is not read-only.
+async fn rollup_scheduler(engine: Arc<Engine>, node: Arc<edgewit::node::Node>) {
     let mut tick = tokio::time::interval(Duration::from_secs(1));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tick.tick().await;
+        if node.settings.guards().blocked() {
+            continue;
+        }
         let engine = Arc::clone(&engine);
         let now_ms = edgewit_core::search::now();
         if let Err(panicked) = tokio::task::spawn_blocking(move || engine.run_rollups(now_ms)).await

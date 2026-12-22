@@ -18,7 +18,9 @@ use edgewit_cluster::{
         awareness::Awareness,
         diff::{self, MetadataDiff},
         disk::Thresholds,
+        enable::{self, Enable},
         filter::Filters,
+        transient::Transient,
     },
 };
 use edgewit_core::engine::Engine;
@@ -110,6 +112,8 @@ pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
         disk,
         filters,
         awareness,
+        enable: Enable::from_settings(|name| node.settings.get(name)),
+        transient: Transient::of(node.settings.transient()),
     })
 }
 
@@ -121,8 +125,13 @@ pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
 /// The files cannot be read, or the cluster does not commit them; then the node's own metadata is put back to the
 /// cluster's ([`restore`]).
 pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<u64, String> {
-    let metadata = collect(engine, node).map_err(|err| err.to_string())?;
+    let mut metadata = collect(engine, node).map_err(|err| err.to_string())?;
     let state = cluster.state();
+    // An older member would drop them, and miss them once upgraded.
+    if !state.all_have(enable::SINCE) {
+        metadata.enable = Enable::default();
+        metadata.transient = Transient::default();
+    }
     let diff = MetadataDiff::between(&state.metadata, &metadata);
     if diff.is_empty() {
         return Ok(state.version);
@@ -152,6 +161,15 @@ pub fn restore(cluster: &Cluster, engine: &Engine, node: &Node, state: &ClusterS
         Err(err) => tracing::error!("cannot restore the cluster metadata: {err}"),
     }
     reload(engine, node);
+    follow_transient(node, state);
+}
+
+/// Puts the transient settings `state` holds in effect.
+fn follow_transient(node: &Node, state: &ClusterState) {
+    let transient = &state.metadata.transient;
+    if transient.published {
+        node.settings.set_transient(&transient.settings);
+    }
 }
 
 /// Puts the stored security files in force when `changed` names one of them.
@@ -167,6 +185,7 @@ fn reload_security(cluster: &Cluster, changed: &[&str]) {
 
 /// Brings this node's catalog and shards to `state`.
 pub fn apply(cluster: &Cluster, engine: &Engine, node: &Node, state: &ClusterState) {
+    follow_transient(node, state);
     if !state.metadata.files.is_empty() {
         let before: BTreeSet<String> = engine
             .catalog()

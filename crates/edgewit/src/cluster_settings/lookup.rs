@@ -2,9 +2,13 @@
 
 use std::sync::PoisonError;
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
-use super::Store;
+use super::{Store, known::default_of};
+use crate::guards::{self, Guards};
+
+/// The setting that limits the shards of the open indices.
+pub(super) const MAX_SHARDS: &str = "cluster.max_shards_per_node";
 
 /// A setting's value as text, as it was set.
 pub(super) fn text(value: &Value) -> String {
@@ -20,6 +24,42 @@ impl Store {
     pub fn get(&self, name: &str) -> Option<String> {
         let values = self.values.lock().unwrap_or_else(PoisonError::into_inner);
         values.get(name).map(text)
+    }
+
+    /// The blocks and guards in effect (ADR 0133).
+    #[must_use]
+    pub fn guards(&self) -> Guards {
+        let values = self.values.lock().unwrap_or_else(PoisonError::into_inner);
+        let on = |name| values.get(name).is_some_and(|value| text(value) == "true");
+        Guards {
+            requires_name: on(guards::REQUIRES_NAME),
+            read_only: on(guards::READ_ONLY),
+            allow_delete: on(guards::ALLOW_DELETE),
+        }
+    }
+
+    /// `cluster.max_shards_per_node`: how many shard copies the open indices may have for each data node.
+    #[must_use]
+    pub fn max_shards_per_node(&self) -> u64 {
+        self.get(MAX_SHARDS)
+            .and_then(|text| text.parse().ok())
+            .or_else(|| default_of(MAX_SHARDS).parse().ok())
+            .unwrap_or(u64::MAX)
+    }
+
+    /// The transient settings, flat.
+    #[must_use]
+    pub fn transient(&self) -> Map<String, Value> {
+        self.values().transient
+    }
+
+    /// Puts the transient settings the cluster manager published in effect (ADR 0133).
+    pub fn set_transient(&self, transient: &Map<String, Value>) {
+        let mut values = self.values.lock().unwrap_or_else(PoisonError::into_inner);
+        if values.transient != *transient {
+            values.transient.clone_from(transient);
+            values.take_effect();
+        }
     }
 
     /// Every setting whose name starts with `prefix`, with its value as text, the transient one over the persistent

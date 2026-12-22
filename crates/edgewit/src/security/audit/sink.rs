@@ -235,6 +235,7 @@ async fn call(
         .method(method)
         .uri(path)
         .header(header::CONTENT_TYPE, content_type)
+        .extension(crate::guards::Exempt)
         .body(Body::from(body))
         .map_err(|err| err.to_string())?;
     let response = match api.clone().oneshot(request).await {

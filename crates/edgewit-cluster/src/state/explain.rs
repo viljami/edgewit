@@ -7,6 +7,7 @@ use super::{
     ClusterState, Copies,
     awareness::{Placing, Spread},
     disk::{Level, Watermark},
+    enable::Copy,
 };
 
 /// The version that applies allocation filters (ADR 0057).
@@ -55,6 +56,7 @@ pub struct Deciders<'a> {
     levels: BTreeMap<String, Level>,
     data: usize,
     spread: Spread,
+    manual: bool,
 }
 
 impl<'a> Deciders<'a> {
@@ -80,6 +82,16 @@ impl<'a> Deciders<'a> {
             levels,
             data: data.len(),
             spread,
+            manual: false,
+        }
+    }
+
+    /// The deciders for a `_cluster/reroute` command, which `cluster.routing.allocation.enable` does not stop.
+    #[must_use]
+    pub fn manual(state: &'a ClusterState) -> Self {
+        Self {
+            manual: true,
+            ..Self::new(state)
         }
     }
 
@@ -105,7 +117,8 @@ impl<'a> Deciders<'a> {
                 "primary shard for this replica is already active",
             ));
         }
-        if !matches!(ask, Ask::Remain) {
+        if let Some(copy) = placed(copies, ask) {
+            deciders.push(self.enable(copy));
             deciders.push(self.same_shard(uuid, shard, copies, node));
         }
         deciders.push(self.filter(uuid, node));
@@ -117,6 +130,23 @@ impl<'a> Deciders<'a> {
         };
         deciders.push(self.awareness(uuid, copies, node, placing));
         deciders
+    }
+
+    fn enable(&self, copy: Copy) -> Decider {
+        if self.manual {
+            return Decider::new(
+                "enable",
+                None,
+                "explicitly ignoring any disabling of allocation due to manual allocation commands via the reroute \
+                 API",
+            );
+        }
+        let enable = self.state.enable();
+        Decider {
+            name: "enable",
+            yes: enable.allocates(copy),
+            explanation: enable.explain(copy).to_owned(),
+        }
     }
 
     fn same_shard(&self, uuid: &String, shard: usize, copies: &Copies, node: &String) -> Decider {
@@ -265,6 +295,21 @@ impl<'a> Deciders<'a> {
             yes,
         )
     }
+}
+
+/// Which kind of copy `ask` would put on the node; none when it only stays there.
+fn placed(copies: &Copies, ask: Ask<'_>) -> Option<Copy> {
+    let primary = match ask {
+        Ask::Remain => return None,
+        Ask::Allocate { primary: true } if copies.term == 0 => return Some(Copy::NewPrimary),
+        Ask::Allocate { primary } => primary,
+        Ask::Move { from } => copies.primary.as_ref() == Some(from),
+    };
+    Some(if primary {
+        Copy::Primary
+    } else {
+        Copy::Replica
+    })
 }
 
 /// A share in parts per million, shown as a percentage with up to one decimal.

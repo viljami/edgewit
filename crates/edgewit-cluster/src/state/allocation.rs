@@ -24,6 +24,9 @@
 //!   that no longer does, as a copy on a full disk does (ADR 0057).
 //! - With awareness attributes set, a copy goes only to a node that has them, and no value of an attribute holds
 //!   more than its share of a shard's copies; a copy past its value's share moves off (ADR 0058).
+//! - `cluster.routing.allocation.enable` says which copies may be put on a node at all, and
+//!   `cluster.routing.rebalance.enable` which may move only to even out counts (ADR 0133). While no replica may be
+//!   allocated, one on a node that left waits for it however long it is away: no other node could take it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -31,6 +34,7 @@ use super::{
     ClusterState, Copies, Move,
     awareness::{Placing, Spread},
     disk::Level,
+    enable::{Copy, Enable},
 };
 
 /// The disk level of each live data node that has one, by node id.
@@ -76,6 +80,7 @@ fn allowed(state: &ClusterState, load: &BTreeMap<String, usize>) -> Fits {
 
 /// Brings the allocation in line with the members, the live set and the metadata.
 pub fn allocate(state: &mut ClusterState) {
+    let enable = state.enable();
     let indices = &state.metadata.indices;
     state
         .allocation
@@ -91,9 +96,9 @@ pub fn allocate(state: &mut ClusterState) {
     for (uuid, index) in indices {
         let waits = |node: &String| {
             members.contains_key(node)
-                && left
-                    .get(node)
-                    .is_some_and(|at| clock < at.saturating_add(index.delayed_ms))
+                && left.get(node).is_some_and(|at| {
+                    clock < at.saturating_add(index.delayed_ms) || !enable.allocates(Copy::Replica)
+                })
         };
         let shards = state.allocation.entry(uuid.clone()).or_default();
         shards.resize(
@@ -142,6 +147,7 @@ pub fn allocate(state: &mut ClusterState) {
         };
         for copies in shards.iter_mut() {
             if copies.primary.is_none()
+                && enable.allocates(new_or_lost(copies))
                 && let Some(node) = least_loaded(&mut load, copies, takes(Level::High))
             {
                 copies.primary = Some(node);
@@ -161,7 +167,7 @@ pub fn allocate(state: &mut ClusterState) {
                 let node = copies.replicas.remove(position);
                 copies.in_sync.remove(&node);
             }
-            while copies.replicas.len() < wanted {
+            while copies.replicas.len() < wanted && enable.allocates(Copy::Replica) {
                 let Some(node) = least_loaded(&mut load, copies, takes(Level::Low)) else {
                     break;
                 };
@@ -170,7 +176,16 @@ pub fn allocate(state: &mut ClusterState) {
         }
     }
     if !evacuate::evacuate(state, &load, &levels, &fit, &spread) {
-        rebalance(state, &load, &below(Level::Low), &fit, &spread);
+        rebalance(state, &load, &below(Level::Low), &fit, &spread, enable);
+    }
+}
+
+/// What an unassigned primary is: a new one, or one whose node was removed.
+fn new_or_lost(copies: &Copies) -> Copy {
+    if copies.term == 0 {
+        Copy::NewPrimary
+    } else {
+        Copy::Primary
     }
 }
 
@@ -220,6 +235,7 @@ fn rebalance(
     takes: &impl Fn(&String) -> bool,
     allowed: &Fits,
     spread: &Spread,
+    enable: Enable,
 ) {
     let indices = &state.metadata.indices;
     let settled = state.allocation.iter().all(|(uuid, shards)| {
@@ -285,8 +301,14 @@ fn rebalance(
             Some((position, *from))
         })
     };
-    let Some((position, from)) = find(&|copies, from| copies.replicas.contains(from))
-        .or_else(|| find(&|copies, from| copies.primary.as_ref() == Some(from)))
+    let Some((position, from)) =
+        find(&|copies, from| enable.rebalances(false) && copies.replicas.contains(from)).or_else(
+            || {
+                find(&|copies, from| {
+                    enable.rebalances(true) && copies.primary.as_ref() == Some(from)
+                })
+            },
+        )
     else {
         return;
     };

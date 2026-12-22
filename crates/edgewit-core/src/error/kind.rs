@@ -16,6 +16,8 @@ pub enum ErrorKind {
     /// A write or read of an index whose `_routing` is required, without a `routing` (400, ADR 0097).
     RoutingMissingException,
     ActionRequestValidationException,
+    /// Edgewit's or OpenSearch's own check of a change, such as the shard limit (ADR 0133).
+    ValidationException,
     XContentParseException,
     JsonParseException,
     /// Document APIs before recovery ends (spec §3 D3).
@@ -116,6 +118,7 @@ impl ErrorKind {
             Self::DocumentMissingException => "document_missing_exception",
             Self::RoutingMissingException => "routing_missing_exception",
             Self::ActionRequestValidationException => "action_request_validation_exception",
+            Self::ValidationException => "validation_exception",
             Self::XContentParseException => "x_content_parse_exception",
             Self::JsonParseException => "json_parse_exception",
             Self::ClusterBlockException => "cluster_block_exception",

@@ -1,11 +1,13 @@
 //! `GET` and `PUT /_cluster/settings`: OpenSearch's cluster settings API (ADR 0019). Edgewit accepts the cluster
 //! settings that tools and operators commonly set, validates their values as OpenSearch does, and keeps them:
-//! persistent ones in `<data_dir>/cluster_settings.json`, transient ones until the server stops. `search.max_buckets`
+//! persistent ones in `<data_dir>/cluster_settings.json`, transient ones until the server stops, or as long as the
+//! cluster does (ADR 0133). `search.max_buckets`
 //! limits the buckets of a response, `indices.query.bool.max_clause_count` a `bool`'s clauses and
 //! `indices.breaker.request.limit` the memory of the running searches, `search.default_search_timeout` the time of a
 //! search without a `timeout`, `thread_pool.search.queue_size` the searches that wait, and `action.auto_create_index`
-//! says which indices a write may create; the others change nothing yet, and are kept so that scripts written for
-//! OpenSearch run unchanged.
+//! says which indices a write may create. The blocks and `action.destructive_requires_name` refuse requests
+//! ([`crate::guards`]), `cluster.max_shards_per_node` an index too many, and the `cluster.routing.*` settings say where
+//! a cluster puts its shards.
 //! <https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-settings/>
 
 use std::{
@@ -29,7 +31,7 @@ use edgewit_core::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use self::known::{KNOWN, Kind, MAX_CLAUSES, REQUEST_LIMIT, check, default_of};
+use self::known::{KNOWN, Kind, MAX_CLAUSES, RECOVERY_RATE, REQUEST_LIMIT, check, default_of};
 use crate::{
     error::OpenSearchError,
     memory,
@@ -55,6 +57,10 @@ const PUT_PARAMS: &[&str] = &[
 
 /// The file under `data_dir` that keeps the persistent settings.
 const FILE: &str = "cluster_settings.json";
+
+/// Why [`RECOVERY_RATE`] is refused.
+const NOT_THROTTLED: &str = "a shard's writes wait while its last changes are copied to another node, so a slower \
+                             copy would make them wait longer";
 
 /// The persistent and transient settings, each a flat map from a setting's name to its value as text.
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -93,7 +99,7 @@ impl Values {
 
     /// Makes the settings that change what the node does take effect: `search.max_buckets`, the most buckets an
     /// aggregation may return, [`MAX_CLAUSES`], [`REQUEST_LIMIT`], [`timeout::DEFAULT`] and
-    /// [`pool::QUEUE_SIZE`]. The others are kept only.
+    /// [`pool::QUEUE_SIZE`]. The others are read where they apply.
     fn take_effect(&self) {
         let max_buckets = self.number("search.max_buckets");
         aggs::set_max_buckets(max_buckets.unwrap_or(aggs::render::fill::MAX_BUCKETS));
@@ -123,11 +129,15 @@ impl Store {
     ///
     /// The file cannot be read or parsed.
     pub fn load(dir: &Path) -> io::Result<Self> {
-        let persistent = match std::fs::read(dir.join(FILE)) {
+        let mut persistent: Map<String, Value> = match std::fs::read(dir.join(FILE)) {
             Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other)?,
             Err(err) if err.kind() == io::ErrorKind::NotFound => Map::new(),
             Err(err) => return Err(err),
         };
+        // Releases before 6.0 kept it, though it changed nothing.
+        if persistent.remove(RECOVERY_RATE).is_some() {
+            tracing::warn!("ignoring the cluster setting [{RECOVERY_RATE}]: {NOT_THROTTLED}");
+        }
         let values = Values {
             persistent,
             transient: Map::new(),
@@ -326,6 +336,15 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
                 return Err(OpenSearchError::from(IndexError::of(
                     ErrorKind::SettingsException,
                     format!("{section} setting [{name}], not dynamically updateable"),
+                )));
+            }
+            if name == RECOVERY_RATE {
+                if value.is_null() {
+                    return Ok((name, Value::Null));
+                }
+                return Err(OpenSearchError::from(IndexError::of(
+                    ErrorKind::SettingsException,
+                    format!("{section} setting [{name}], not supported: {NOT_THROTTLED}"),
                 )));
             }
             let kind = KNOWN
