@@ -23,6 +23,7 @@ use crate::{
     error::{ErrorKind, IndexError},
     fields::{self, Indexed},
     mapping::{FieldType, Mappings, Properties},
+    settings::Limits,
     store::{FIELDS, NORMS, SchemaFields},
 };
 
@@ -35,8 +36,8 @@ pub struct Context<'a> {
     pub now: i64,
     pub index: &'a str,
     pub uuid: &'a str,
-    /// The index's `max_terms_count`.
-    pub max_terms: usize,
+    /// The index's limits on a query's size.
+    pub limits: &'a Limits,
     /// With `dfs_query_then_fetch` (ADR 0019): every shard the search runs on, whose term and collection statistics
     /// score text together. Empty: this shard's own statistics, as `query_then_fetch` scores.
     pub peers: &'a [Searcher],

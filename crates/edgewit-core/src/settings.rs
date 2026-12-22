@@ -18,9 +18,6 @@ const REFRESH_INTERVAL: &str = "index.refresh_interval";
 const AUTO_EXPAND_REPLICAS: &str = "index.auto_expand_replicas";
 const DEFAULT_PIPELINE: &str = "index.default_pipeline";
 const FINAL_PIPELINE: &str = "index.final_pipeline";
-/// The most values one `terms` query may have.
-const MAX_TERMS_COUNT: &str = "index.max_terms_count";
-const DEFAULT_MAX_TERMS: u32 = 65_536;
 /// How long a cluster waits for a node that left before it copies the node's replicas elsewhere (ADR 0051).
 const DELAYED_TIMEOUT: &str = "index.unassigned.node_left.delayed_timeout";
 /// OpenSearch's default for [`DELAYED_TIMEOUT`].
@@ -92,9 +89,9 @@ pub struct IndexSettings {
     /// [`REPLICATION_TYPE`] `SEGMENT`: replicas copy the primary's segments instead of indexing (ADR 0100).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub segment_replication: bool,
-    /// `index.max_terms_count`: the most values one `terms` query may have, 65,536 when unset.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub max_terms_count: Option<u32>,
+    /// How large one query may be ([`Limits`]).
+    #[serde(flatten)]
+    pub limits: Limits,
     /// The settings kept only to be shown again, by their `index.` key ([`without_effect`], ADR 0104).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub without_effect: std::collections::BTreeMap<String, String>,
@@ -119,7 +116,7 @@ impl Default for IndexSettings {
             routing_allocation: std::collections::BTreeMap::new(),
             follower_of: None,
             segment_replication: false,
-            max_terms_count: None,
+            limits: Limits::default(),
             without_effect: std::collections::BTreeMap::new(),
         }
     }
@@ -132,13 +129,6 @@ impl IndexSettings {
         self.timestamp_field
             .as_deref()
             .unwrap_or(DEFAULT_TIMESTAMP_FIELD)
-    }
-
-    /// The most values one `terms` query may have.
-    #[must_use]
-    pub fn max_terms(&self) -> usize {
-        let count = self.max_terms_count.unwrap_or(DEFAULT_MAX_TERMS);
-        usize::try_from(count).unwrap_or(usize::MAX)
     }
 
     /// Checks that retention, when set, has a `date` field to read ages from in `mappings`.
@@ -269,11 +259,6 @@ impl IndexSettings {
             (ROLLOVER_ALIAS, value) => self.rollover_alias = value.map(str::to_owned),
             (DEFAULT_PIPELINE, value) => self.default_pipeline = value.map(str::to_owned),
             (FINAL_PIPELINE, value) => self.final_pipeline = value.map(str::to_owned),
-            (MAX_TERMS_COUNT, value) => {
-                self.max_terms_count = value
-                    .map(|value| at_least(MAX_TERMS_COUNT, value, 1))
-                    .transpose()?;
-            }
             (DELAYED_TIMEOUT, value) => {
                 if let Some(value) = value {
                     positive_time(DELAYED_TIMEOUT, value)?;
@@ -303,6 +288,7 @@ impl IndexSettings {
                 }
                 None => _ = self.without_effect.remove(key),
             },
+            (key, value) if self.limits.set(key, value)? => {}
             _ => return Err(unknown(key)),
         }
         Ok(())
@@ -463,11 +449,14 @@ fn boolean(value: &str) -> Result<bool, IndexError> {
     }
 }
 
+pub mod defaults;
 mod follower;
+mod limits;
 mod replicas;
 mod time;
 mod without_effect;
 
+pub use limits::Limits;
 pub use replicas::REPLICATION_TYPE;
 use replicas::auto_expand_bounds;
 

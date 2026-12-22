@@ -23,6 +23,7 @@ use super::{
     column::{self, Columns, Ords, Test},
     compile::{Compiled, Context, shard_error},
     full_text::{one_field, text},
+    limits,
     lucene_regex::{self, Regex},
     query::{Query, boost, unsupported},
 };
@@ -125,8 +126,12 @@ fn rewrite(query: &str, node: &Node) -> Result<(), IndexError> {
 ///
 /// # Errors
 ///
-/// OpenSearch's `query_shard_exception` on a field that is neither `keyword` nor `text`.
+/// OpenSearch's `query_shard_exception` on a field that is neither `keyword` nor `text`, and for a regular expression
+/// that is too long.
 pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, IndexError> {
+    if let Kind::Regexp(_) = query.kind {
+        limits::check_regex(ctx, &query.value, "Regexp Query request")?;
+    }
     let field = match fields::lookup(ctx.mappings, &query.field) {
         None => return Ok(Box::new(EmptyQuery)),
         Some(FieldType::Keyword) => ctx.schema.fields,

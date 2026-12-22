@@ -200,3 +200,16 @@ pub fn widest(clauses: &[(Occur, Node)]) -> usize {
         })
         .fold(clauses.len(), usize::max)
 }
+
+/// The regular expressions in `clauses` and their groups.
+#[must_use]
+pub fn regexes(clauses: &[(Occur, Node)]) -> Vec<&str> {
+    clauses
+        .iter()
+        .flat_map(|(_, node)| match node {
+            Node::Regex { pattern, .. } => vec![pattern.as_str()],
+            Node::Group { clauses, .. } => regexes(clauses),
+            _ => Vec::new(),
+        })
+        .collect()
+}

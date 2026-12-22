@@ -1,5 +1,6 @@
 //! How large one query may be, as OpenSearch 3 limits it: the clauses of one `bool`
-//! (`indices.query.bool.max_clause_count`, 1024) and the values of one `terms` query (`index.max_terms_count`, 65,536).
+//! (`indices.query.bool.max_clause_count`, 1024), the values of one `terms` query (`index.max_terms_count`, 65,536)
+//! and the length of a regular expression (`index.max_regex_length`, 1000).
 //! <https://docs.opensearch.org/3.10/install-and-configure/configuring-opensearch/search-settings/>
 
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -46,7 +47,7 @@ pub fn check_clauses(ctx: &Context<'_>, clauses: usize) -> Result<(), IndexError
 ///
 /// OpenSearch's `query_shard_exception`.
 pub fn check_terms(ctx: &Context<'_>, values: usize) -> Result<(), IndexError> {
-    let limit = ctx.max_terms;
+    let limit = ctx.limits.max_terms();
     if values > limit {
         return Err(shard_error(
             ctx,
@@ -54,6 +55,29 @@ pub fn check_terms(ctx: &Context<'_>, values: usize) -> Result<(), IndexError> {
                 "failed to create query: The number of terms [{values}] used in the Terms Query request has \
                  exceeded the allowed maximum of [{limit}]. This maximum can be set by changing the \
                  [index.max_terms_count] index level setting."
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// Refuses a regular expression longer than the index's `max_regex_length`, before anything reads it. `used_in` is
+/// where OpenSearch says it was: `Regexp Query request` or `[query_string]`.
+///
+/// # Errors
+///
+/// OpenSearch's `query_shard_exception`.
+pub fn check_regex(ctx: &Context<'_>, regex: &str, used_in: &str) -> Result<(), IndexError> {
+    let limit = ctx.limits.max_regex();
+    // Java counts a character outside the basic plane, such as an emoji, as two.
+    let length = regex.encode_utf16().count();
+    if length > limit {
+        return Err(shard_error(
+            ctx,
+            format!(
+                "failed to create query: The length of regex [{length}] used in the {used_in} has exceeded the allowed \
+                 maximum of [{limit}]. This maximum can be set by changing the [index.max_regex_length] index level \
+                 setting."
             ),
         ));
     }

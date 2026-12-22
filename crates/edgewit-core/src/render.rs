@@ -47,9 +47,7 @@ pub fn index(meta: &IndexMeta) -> Value {
     if let Some(timeout) = &meta.settings.delayed_timeout {
         settings["unassigned"] = json!({ "node_left": { "delayed_timeout": timeout } });
     }
-    if let Some(count) = meta.settings.max_terms_count {
-        settings["max_terms_count"] = count.to_string().into();
-    }
+    meta.settings.limits.render(&mut settings);
     if let Some(interval) = &meta.settings.refresh_interval {
         settings["refresh_interval"] = interval.as_str().into();
     }
