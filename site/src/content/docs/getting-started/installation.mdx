@@ -97,6 +97,9 @@ built and crashes on the Pi 5, is banned from the dependency tree. See
 [Allocators and Edgewit](../../blog/allocators-and-edgewit/).
 </Aside>
 
+With less than 1 GB of memory and without the image, also set `MIMALLOC_PURGE_DELAY=10`, as the image does: freed
+memory then goes back to the system after 10 ms instead of a second.
+
 ## Checking it runs
 
 ```sh
