@@ -5,6 +5,7 @@
 //! fan out to every node holding a searched shard. Nodes talk over the transport ([`transport`]), HTTP/1.1 on
 //! `transport.port`.
 
+pub mod background;
 pub mod bulk;
 pub mod ccs;
 pub mod collapse;
@@ -24,6 +25,7 @@ pub mod pit;
 pub mod recovery;
 pub mod replication;
 pub mod route;
+pub mod running;
 pub mod scroll;
 pub mod search;
 pub mod shards;
@@ -97,6 +99,9 @@ pub struct Cluster {
     pub secured: bool,
     /// The open scrolls and points in time of this node (ADR 0094).
     pub contexts: Arc<crate::contexts::Contexts>,
+    /// The `_reindex` and by-query tasks of this node (ADR 0041), shared by the API and the coordination of a task
+    /// over the cluster (ADR 0098).
+    pub running: Arc<crate::tasks::Tasks>,
 }
 
 impl std::fmt::Debug for Cluster {
@@ -167,6 +172,7 @@ impl Cluster {
         let (tasks, batches) = tasks::Tasks::new();
         tokio::spawn(tasks::run(raft.clone(), batches));
         let contexts = Arc::new(crate::contexts::Contexts::on_node(&local.id));
+        let running = Arc::new(crate::tasks::Tasks::new(&local.id));
         Ok(Arc::new(Self {
             raft,
             machine,
@@ -185,6 +191,7 @@ impl Cluster {
             security: OnceLock::new(),
             secured: config.security.enabled,
             contexts,
+            running,
         }))
     }
 

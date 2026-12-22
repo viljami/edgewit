@@ -2,7 +2,8 @@
 //! `GET /_tasks` lists while it runs and `POST /_tasks/{id}/_cancel` stops before its next batch. With
 //! `wait_for_completion=false` the request answers `{"task": "<node>:<id>"}` at once, and `GET /_tasks/{id}` shows the
 //! task's counters, then its response or error once it is done. Results are kept in memory, the last
-//! [`KEPT`] of them, not in a `.tasks` index: a restart forgets them.
+//! [`KEPT`] of them, not in a `.tasks` index: a restart forgets them. In a cluster a request runs on every data node
+//! as one task each, under a parent task on the coordinating node (ADR 0098).
 //! <https://docs.opensearch.org/3.10/api-reference/tasks/>
 
 pub mod api;
@@ -22,6 +23,10 @@ use tokio::sync::watch;
 
 /// How many finished tasks keep their result.
 pub const KEPT: usize = 1000;
+
+/// The header a coordinating node sends with each node's part of a task it runs over the cluster: the parent task's
+/// id, `<node>:<number>` (ADR 0098). Only the cluster transport sets it; a client's is removed.
+pub const PARENT: &str = "x-edgewit-parent-task";
 
 /// A task's end: its response, or its error (OpenSearch's `error` object).
 pub type Outcome = Result<Value, Value>;
@@ -44,6 +49,8 @@ struct Entry {
     progress: Option<Arc<Progress>>,
     /// Set once it is done and its result is kept.
     finished: Option<(Outcome, u64)>,
+    /// The task on the coordinating node that this one is a part of (ADR 0098).
+    parent: Option<String>,
     done: watch::Sender<bool>,
 }
 
@@ -77,6 +84,17 @@ impl Tasks {
 
     /// Starts a task for `action`; `cancellable` ones get the [`Progress`] the work reports to and watches.
     pub fn start(&self, action: &'static str, description: String, cancellable: bool) -> Started {
+        self.start_under(action, description, cancellable, None)
+    }
+
+    /// [`Tasks::start`] for a part of task `parent` of another node (ADR 0098).
+    pub fn start_under(
+        &self,
+        action: &'static str,
+        description: String,
+        cancellable: bool,
+        parent: Option<String>,
+    ) -> Started {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let progress = cancellable.then(Arc::default);
         let start_millis = SystemTime::now()
@@ -94,6 +112,7 @@ impl Tasks {
                 started: Instant::now(),
                 progress: progress.clone(),
                 finished: None,
+                parent,
                 done,
             },
         );
@@ -150,32 +169,49 @@ impl Tasks {
         self.entries().get(&id).map(|entry| entry.done.subscribe())
     }
 
-    /// The running tasks whose action `wanted` accepts, by id, as `GET /_tasks` shows them.
+    /// The running tasks whose action and parent `wanted` accepts, by id, as `GET /_tasks` shows them.
     #[must_use]
-    pub fn running(&self, wanted: impl Fn(&str) -> bool, detail: Detail) -> BTreeMap<u64, Value> {
+    pub fn running(
+        &self,
+        wanted: impl Fn(&str, Option<&str>) -> bool,
+        detail: Detail,
+    ) -> BTreeMap<u64, Value> {
         self.entries()
             .iter()
-            .filter(|(_, entry)| entry.finished.is_none() && wanted(entry.action))
+            .filter(|(_, entry)| {
+                entry.finished.is_none() && wanted(entry.action, entry.parent.as_deref())
+            })
             .map(|(id, entry)| (*id, self.info(*id, entry, detail)))
             .collect()
     }
 
     /// Asks the running tasks whose action `wanted` accepts, and `only` names when it names one, to stop, and
     /// returns them as they are now. A task that cannot be cancelled is left alone.
-    pub fn cancel(&self, only: Option<u64>, wanted: impl Fn(&str) -> bool) -> BTreeMap<u64, Value> {
+    pub fn cancel(
+        &self,
+        only: Option<u64>,
+        wanted: impl Fn(&str, Option<&str>) -> bool,
+    ) -> BTreeMap<u64, Value> {
         let entries = self.entries();
         entries
             .iter()
             .filter(|(id, entry)| {
                 entry.finished.is_none()
                     && only.is_none_or(|only| only == **id)
-                    && wanted(entry.action)
+                    && wanted(entry.action, entry.parent.as_deref())
             })
             .filter_map(|(id, entry)| {
                 entry.progress.as_ref()?.cancel();
                 Some((*id, self.info(*id, entry, Detail::Brief)))
             })
             .collect()
+    }
+
+    /// Sets the description of task `id`, which a parent task takes from its part on this node (ADR 0098).
+    pub fn describe(&self, id: u64, description: String) {
+        if let Some(entry) = self.entries().get_mut(&id) {
+            entry.description = description;
+        }
     }
 
     /// Whether task `id` is known, running or kept.
@@ -209,6 +245,9 @@ impl Tasks {
             .as_ref()
             .is_some_and(|progress| progress.is_cancelled())
             .into();
+        if let Some(parent) = &entry.parent {
+            out["parent_task_id"] = parent.as_str().into();
+        }
         out["headers"] = json!({});
         out
     }

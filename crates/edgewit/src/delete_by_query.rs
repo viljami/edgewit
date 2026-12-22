@@ -7,7 +7,7 @@ use std::time::Instant;
 use axum::{
     body::Bytes,
     extract::{Path, Query, State},
-    http::{Method, StatusCode, Uri},
+    http::{HeaderMap, Method, StatusCode, Uri},
     response::Response,
 };
 use edgewit_core::{
@@ -51,17 +51,26 @@ pub async fn post(
     State(state): State<AppState>,
     Path(index): Path<String>,
     uri: Uri,
+    headers: HeaderMap,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    by_query(state, index, &uri, &query, &body, Rewrite::Delete).await
+    by_query(
+        state,
+        index,
+        (&uri, &headers),
+        &query,
+        &body,
+        Rewrite::Delete,
+    )
+    .await
 }
 
 /// Runs a delete or update by query on this node's primaries, as a task (ADR 0041).
 pub(crate) async fn by_query(
     state: AppState,
     index: String,
-    uri: &Uri,
+    (uri, headers): (&Uri, &HeaderMap),
     query: &[(String, String)],
     body: &[u8],
     rewrite: Rewrite,
@@ -71,9 +80,6 @@ pub(crate) async fn by_query(
     let pretty = render::is_pretty(query)?;
     let refresh = params::boolean(query, "refresh")?.unwrap_or(false);
     let wait = tasks::api::waits(query)?;
-    if !wait && state.cluster.is_some() {
-        return Err(OpenSearchError::illegal_argument(IN_A_CLUSTER).into());
-    }
     let started = Instant::now();
     let request = parse(query, body, rewrite)?;
     let task = match rewrite {
@@ -91,11 +97,8 @@ pub(crate) async fn by_query(
         let done = delete_by_query::run(&engine, &index, &request, refresh, progress)?;
         Ok(respond(&done, rewrite, started))
     });
-    tasks::api::run(&state.tasks, wait, task, pretty, work).await
+    tasks::api::run(&state.tasks, (wait, headers), task, pretty, work).await
 }
-
-/// `wait_for_completion=false` in a cluster, where each node runs its part.
-pub(crate) const IN_A_CLUSTER: &str = "wait_for_completion=false is not supported by Edgewit in a cluster yet: each node runs its part of the request";
 
 /// The status and body of a finished delete or update by query.
 fn respond(

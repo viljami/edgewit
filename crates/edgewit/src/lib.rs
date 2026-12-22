@@ -121,6 +121,10 @@ pub fn app_in_cluster(
     let contexts = cluster
         .as_ref()
         .map(|cluster| Arc::clone(&cluster.contexts));
+    let tasks = cluster.as_ref().map_or_else(
+        || Arc::new(tasks::Tasks::new(&node.id)),
+        |cluster| Arc::clone(&cluster.running),
+    );
     let router = Router::from(documented_routes())
         .route(
             "/_edgewit/docs/{*file}",
@@ -131,7 +135,7 @@ pub fn app_in_cluster(
         .layer(DefaultBodyLimit::disable())
         .with_state(AppState {
             engine,
-            tasks: Arc::new(tasks::Tasks::new(&node.id)),
+            tasks,
             node,
             cluster,
             contexts: contexts.unwrap_or_default(),
