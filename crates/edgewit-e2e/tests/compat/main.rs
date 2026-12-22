@@ -54,6 +54,7 @@ mod health_of;
 mod hidden;
 mod index_names;
 mod index_settings_common;
+mod indexing_pressure;
 mod indices;
 mod ingest;
 mod ingest_parsers;

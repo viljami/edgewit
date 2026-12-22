@@ -258,6 +258,23 @@ fn t024_ac4_env_over_file_over_defaults_keeping_file_siblings(config_dir: TempDi
     assert_eq!(config.bind, "0.0.0.0:9200".parse().expect("socket address"));
 }
 
+#[rstest]
+#[case::edgewits("EDGEWIT_INDEXING_PRESSURE__MEMORY__LIMIT")]
+#[case::opensearchs("indexing_pressure.memory.limit")]
+fn the_indexing_pressure_limit_comes_from_the_environment(#[case] name: &str) {
+    let config = load_env(&[("EDGEWIT_DATA_DIR", "/tmp/x"), (name, "64mb")]).expect("valid");
+    assert_eq!(config.indexing_pressure.memory.limit, "64mb");
+
+    let error = load_env(&[("EDGEWIT_DATA_DIR", "/tmp/x"), (name, "lots")]).expect_err("no size");
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "invalid config: indexing_pressure.memory.limit (from {name}) = \"lots\": must be a percentage of memory, \
+             such as 10%, or a size, such as 64mb"
+        )
+    );
+}
+
 #[test]
 fn api_keys_are_turned_on_from_the_environment() {
     let config = load_env(&[
