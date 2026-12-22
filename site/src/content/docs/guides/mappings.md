@@ -188,6 +188,19 @@ Edgewit first finds the documents that may match, then reads their objects from 
 conditions are rare, and slow when most of a large index may match: `must_not` alone inside `nested` reads every document. A
 `filter` beside the `nested` query, such as a time range, makes that quick again.
 
+To count objects instead of documents, aggregate inside a `nested` aggregation, and go back to the orders with
+`reverse_nested` (vNEXT):
+
+```json
+GET /orders/_search
+{ "size": 0, "aggs": { "items": { "nested": { "path": "items" }, "aggs": {
+  "colors": { "terms": { "field": "items.color" }, "aggs": {
+    "price": { "avg": { "field": "items.price" } },
+    "orders": { "reverse_nested": {} } } } } } } }
+```
+
+Each color shows how many items have it, their average price, and in how many orders they are.
+
 **Upgrading:** before vNEXT the conditions could hold on different objects of a document, so a search may now find fewer
 documents. Nothing has to be reindexed.
 

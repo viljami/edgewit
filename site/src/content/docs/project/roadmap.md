@@ -190,8 +190,9 @@ order of the later items.
   6. **Data streams:** create, write, search and rollover together.
   7. **Forward to a central OpenSearch:** an index's changes sent on to a real OpenSearch through `_bulk`, built on
      the change feed.
-  8. **`nested` documents:** a `nested` query matches within one object, with `score_mode` and `inner_hits` (done,
-     vNEXT). Next: the `nested` and `reverse_nested` aggregations.
+  8. **`nested` documents:** a `nested` query matches within one object, with `score_mode` and `inner_hits`, and the
+     `nested` and `reverse_nested` aggregations count objects and their documents (done, vNEXT). Broad queries on large
+     indexes are still slow, because the objects are read from `_source`.
   9. **Better text search:** analyzers for English and Finnish (done, 3.54.0), for Danish, Dutch, Hungarian, Irish,
      Norwegian, Romanian, Russian and Turkish (done, 3.57.0), for Armenian, Basque, Catalan, Estonian and Lithuanian
      (done, 3.58.0), for French, German, Italian, Portuguese, Spanish and Swedish (done, 4.0.0), and for Arabic,
