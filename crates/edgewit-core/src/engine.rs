@@ -230,7 +230,7 @@ impl Engine {
         let held =
             |uuid: &str, number| self.is_local(uuid, number) || self.is_replica(uuid, number);
         for (meta, shard) in self.targets_where(expr, held)? {
-            match shard.refresh() {
+            match shard.refresh_asked() {
                 Ok(()) if refreshed.last().is_some_and(|last| last.uuid == meta.uuid) => {}
                 Ok(()) => refreshed.push(meta),
                 Err(_) if self.is_deleted(&meta) => {}

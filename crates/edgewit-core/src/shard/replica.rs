@@ -78,6 +78,20 @@ impl Shard {
         Ok(())
     }
 
+    /// A refresh a caller asked for (`_refresh`): as [`Shard::refresh`], and a primary whose replicas copy its
+    /// segments (ADR 0100) answers once they hold them, so a search on any copy then sees every write so far.
+    ///
+    /// # Errors
+    ///
+    /// This copy's refresh fails.
+    pub fn refresh_asked(&self) -> io::Result<()> {
+        if self.replication.as_ref().is_some_and(|r| r.segments) {
+            self.refresh_copies()
+        } else {
+            self.refresh()
+        }
+    }
+
     /// Tells the replicas copying this primary's segments, when `before` is no longer its last commit (ADR 0100).
     pub(super) fn publish_since(&self, before: u64) {
         if let Some(replication) = self.replication.as_ref().filter(|r| r.segments)
@@ -99,13 +113,23 @@ impl Shard {
 
     /// Appends and applies records the primary of `term` wrote, skipping those this copy already has. Returns the
     /// next `_seq_no`. Records that would leave a gap are refused, so a copy always holds every operation below its
-    /// next `_seq_no` and can be caught up from there (ADR 0052).
+    /// next `_seq_no` and can be caught up from there (ADR 0052), and so are those of another primary term than this
+    /// copy's documents: a new primary recovers its replicas first.
     ///
     /// # Errors
     ///
-    /// The records start past this copy's next `_seq_no`, or the WAL or tantivy fails.
+    /// The records start past this copy's next `_seq_no`, come from another primary term, or the WAL or tantivy
+    /// fails.
     pub fn apply_replicated(&self, records: &[Record], term: u64) -> io::Result<u64> {
         let mut inner = self.lock();
+        let held = inner.history.term();
+        if held != 0 && held != term {
+            // A new primary may reuse the `_seq_no`s of the old one's last writes: this copy must be recovered by it
+            // before it takes its writes.
+            return Err(io::Error::other(format!(
+                "this copy holds the documents of primary term {held}, not {term}: it must be recovered first"
+            )));
+        }
         let new: Vec<Record> = records
             .iter()
             .filter(|record| record.seq_no >= inner.next_seq_no)
