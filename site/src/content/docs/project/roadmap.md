@@ -187,7 +187,7 @@ order of the later items.
   8. **`nested` documents:** each object of a `nested` field matched on its own. Today a `nested` field is stored as
      an object, so a query can match values of different objects.
   9. **Better text search:** analyzers for English and Finnish (done, 3.54.0) and for Danish, Dutch, Hungarian, Irish,
-     Norwegian, Romanian, Russian and Turkish (done, vNEXT) give OpenSearch's token for every word of long lists,
+     Norwegian, Romanian, Russian and Turkish (done, 3.57.0) give OpenSearch's token for every word of long lists,
      and `fuzziness` on `match`, `multi_match` and the new `match_bool_prefix` finds misspelled
      words (done, 3.55.0). Next: the other languages and custom analyzers.
   10. **When you ask for it:** single sign-on, SQL and PPL in a cluster, and hard memory, image size and latency
