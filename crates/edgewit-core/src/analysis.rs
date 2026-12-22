@@ -1,18 +1,20 @@
 //! Lucene's built-in analyzers as OpenSearch names them (spec §5 M8, ADR 0011): `standard` (the default),
-//! `simple`, `whitespace`, `keyword` and `stop`. An analyzer turns text into tokens with positions; a removed stop
+//! `simple`, `whitespace`, `keyword`, `stop`, and the languages `english` and `finnish` (ADR 0113). An analyzer turns text into tokens with positions; a removed stop
 //! word leaves a gap in the positions, as Lucene's position increments do.
 
 pub mod filter;
+mod porter;
 pub mod request;
 pub mod run;
+mod stop_words;
 pub mod tokenizer;
 
-use filter::Filter;
+use filter::{Filter, Stemmer};
 use tokenizer::Tokenizer;
 
 /// OpenSearch's other built-in analyzers, which Edgewit does not have.
 /// <https://docs.opensearch.org/3.10/analyzers/supported-analyzers/index/>
-const OPENSEARCH_ONLY: [&str; 37] = [
+const OPENSEARCH_ONLY: [&str; 35] = [
     "pattern",
     "fingerprint",
     "arabic",
@@ -26,9 +28,7 @@ const OPENSEARCH_ONLY: [&str; 37] = [
     "czech",
     "danish",
     "dutch",
-    "english",
     "estonian",
-    "finnish",
     "french",
     "galician",
     "german",
@@ -60,6 +60,8 @@ pub enum Analyzer {
     Whitespace,
     Keyword,
     Stop,
+    English,
+    Finnish,
 }
 
 /// One token: its text, its position (0-based, counted per analyzed text), its byte offsets in the text, and its
@@ -83,6 +85,8 @@ impl Analyzer {
             "whitespace" => Self::Whitespace,
             "keyword" => Self::Keyword,
             "stop" => Self::Stop,
+            "english" => Self::English,
+            "finnish" => Self::Finnish,
             _ => return None,
         })
     }
@@ -101,6 +105,8 @@ impl Analyzer {
             Self::Whitespace => "whitespace",
             Self::Keyword => "keyword",
             Self::Stop => "stop",
+            Self::English => "english",
+            Self::Finnish => "finnish",
         }
     }
 
@@ -119,7 +125,30 @@ impl Analyzer {
             ),
             Self::Keyword => (Tokenizer::Keyword, Vec::new()),
             Self::Stop => (Tokenizer::Lowercase, vec![Filter::english_stop()]),
+            Self::English => (
+                Tokenizer::Standard(tokenizer::MAX_TOKEN_LENGTH),
+                vec![
+                    Filter::EnglishPossessive,
+                    Filter::Lowercase,
+                    Filter::StopWords(&filter::ENGLISH_STOP_WORDS),
+                    Filter::Stem(Stemmer::Porter),
+                ],
+            ),
+            Self::Finnish => (
+                Tokenizer::Standard(tokenizer::MAX_TOKEN_LENGTH),
+                vec![
+                    Filter::Lowercase,
+                    Filter::StopWords(&stop_words::FINNISH),
+                    Filter::Stem(Stemmer::Finnish),
+                ],
+            ),
         }
+    }
+
+    /// Whether the analyzer stems words, so that a token may be no word of the text.
+    #[must_use]
+    pub fn stems(self) -> bool {
+        matches!(self, Self::English | Self::Finnish)
     }
 
     /// The tokens of `text`.

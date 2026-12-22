@@ -453,7 +453,7 @@ fn render_hit(
     }
     if let Some(marked) = request.highlight.as_ref().and_then(|wanted| {
         let source = serde_json::from_slice(bytes).unwrap_or(Value::Null);
-        highlight::render(wanted, &highlight::terms::of(&request.query), &source)
+        highlight::render(wanted, &request.query, &source, &meta.mappings)
     }) {
         out.insert("highlight".into(), Value::Object(marked));
     }

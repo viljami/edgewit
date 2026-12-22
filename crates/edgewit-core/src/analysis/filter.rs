@@ -1,7 +1,8 @@
-//! Lucene's token filters as OpenSearch names them: `lowercase`, `uppercase` and `stop`. A removed token leaves a gap
+//! Lucene's token filters as OpenSearch names them: `lowercase`, `uppercase` and `stop`; and those that only the
+//! language analyzers use. A removed token leaves a gap
 //! in the positions, as Lucene's position increments do.
 
-use super::Token;
+use super::{Token, porter};
 
 /// Lucene's `EnglishAnalyzer.ENGLISH_STOP_WORDS_SET`, the `stop` filter's default (`_english_`).
 pub const ENGLISH_STOP_WORDS: [&str; 33] = [
@@ -9,6 +10,26 @@ pub const ENGLISH_STOP_WORDS: [&str; 33] = [
     "no", "not", "of", "on", "or", "such", "that", "the", "their", "then", "there", "these",
     "they", "this", "to", "was", "will", "with",
 ];
+
+/// The algorithm that cuts a word to its stem.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stemmer {
+    /// Lucene's `PorterStemFilter`.
+    Porter,
+    /// Snowball's Finnish stemmer.
+    Finnish,
+}
+
+impl Stemmer {
+    fn stem(self, word: &str) -> String {
+        match self {
+            Self::Porter => porter::stem(word),
+            Self::Finnish => {
+                waken_snowball::stem(waken_snowball::Algorithm::Finnish, word).into_owned()
+            }
+        }
+    }
+}
 
 /// A token filter.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,6 +41,11 @@ pub enum Filter {
         words: Vec<String>,
         ignore_case: bool,
     },
+    /// Removes the tokens in a language's sorted list.
+    StopWords(&'static [&'static str]),
+    /// Lucene's `EnglishPossessiveFilter`: takes the `'s` off the end of a token.
+    EnglishPossessive,
+    Stem(Stemmer),
 }
 
 impl Filter {
@@ -57,7 +83,9 @@ impl Filter {
         match self {
             Self::Lowercase => "lowercase",
             Self::Uppercase => "uppercase",
-            Self::Stop { .. } => "stop",
+            Self::Stop { .. } | Self::StopWords(_) => "stop",
+            Self::EnglishPossessive => "possessive_english",
+            Self::Stem(_) => "stemmer",
         }
     }
 
@@ -65,19 +93,13 @@ impl Filter {
     #[must_use]
     pub fn apply(&self, tokens: Vec<Token>) -> Vec<Token> {
         match self {
-            Self::Lowercase => tokens
+            Self::Lowercase => map(tokens, lowercase),
+            Self::Uppercase => map(tokens, uppercase),
+            Self::EnglishPossessive => map(tokens, without_possessive),
+            Self::Stem(stemmer) => map(tokens, |word| stemmer.stem(word)),
+            Self::StopWords(words) => tokens
                 .into_iter()
-                .map(|token| Token {
-                    text: lowercase(&token.text),
-                    ..token
-                })
-                .collect(),
-            Self::Uppercase => tokens
-                .into_iter()
-                .map(|token| Token {
-                    text: uppercase(&token.text),
-                    ..token
-                })
+                .filter(|token| words.binary_search(&token.text.as_str()).is_err())
                 .collect(),
             Self::Stop { words, ignore_case } => tokens
                 .into_iter()
@@ -92,6 +114,24 @@ impl Filter {
                 .collect(),
         }
     }
+}
+
+/// `tokens` with each text changed by `change`.
+fn map(tokens: Vec<Token>, change: impl Fn(&str) -> String) -> Vec<Token> {
+    tokens
+        .into_iter()
+        .map(|token| Token {
+            text: change(&token.text),
+            ..token
+        })
+        .collect()
+}
+
+fn without_possessive(word: &str) -> String {
+    word.strip_suffix(['s', 'S'])
+        .and_then(|word| word.strip_suffix(['\'', '\u{2019}', '\u{FF07}']))
+        .unwrap_or(word)
+        .to_owned()
 }
 
 /// Lucene's `LowerCaseFilter`: each char to its one-char lower case, as Java's `Character.toLowerCase` maps it.

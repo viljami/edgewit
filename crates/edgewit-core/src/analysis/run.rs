@@ -91,6 +91,8 @@ struct Chain {
     filters: Vec<(String, Filter)>,
     /// The positions between two texts.
     gap: u32,
+    /// Whether the analyzer stems words.
+    stems: bool,
 }
 
 /// Answers `request` on an index with `mappings`, or on none.
@@ -102,11 +104,11 @@ struct Chain {
 pub fn analyze(request: &Request, mappings: Option<&Mappings>) -> Result<Value, IndexError> {
     let chain = chain(request, mappings)?;
     let texts: Vec<Stages> = request.texts.iter().map(|text| chain.run(text)).collect();
+    let last = chain.filters.len();
     if !request.explain {
-        let tokens = render(&chain, &texts, request, texts.len(), false);
+        let tokens = render(&chain, &texts, request, last, false);
         return Ok(json!({ "tokens": tokens }));
     }
-    let last = chain.filters.len();
     let detail = match &chain.name {
         Some(name) => json!({
             "custom_analyzer": false,
@@ -141,7 +143,7 @@ impl Chain {
     }
 }
 
-/// The tokens of stage `stage` (0 for the tokenizer; past the filters for the last) of every text, numbered across
+/// The tokens of stage `stage` (0 for the tokenizer, then one per filter) of every text, numbered across
 /// texts as Lucene's `AnalyzeAction` numbers them: each text's positions continue after the last text's, plus the
 /// gap, and its offsets after the last text's length plus one.
 fn render(
@@ -155,7 +157,7 @@ fn render(
     let mut position_base = 0;
     let mut offset_base = 0;
     for text in texts {
-        let tokens = &text.stages[stage.min(text.stages.len() - 1)];
+        let tokens = &text.stages[stage];
         for token in tokens {
             let mut fields = Map::new();
             fields.insert("token".to_owned(), token.text.clone().into());
@@ -169,7 +171,12 @@ fn render(
                 (position_base + token.position).into(),
             );
             if explain {
-                extras(&mut fields, token, request.attributes.as_deref());
+                extras(
+                    &mut fields,
+                    token,
+                    request.attributes.as_deref(),
+                    chain.stems,
+                );
             }
             out.push(Value::Object(fields));
         }
@@ -181,7 +188,12 @@ fn render(
 }
 
 /// The token attributes `explain` adds, those in `attributes` only when it is given.
-fn extras(fields: &mut Map<String, Value>, token: &Token, attributes: Option<&[String]>) {
+fn extras(
+    fields: &mut Map<String, Value>,
+    token: &Token,
+    attributes: Option<&[String]>,
+    stems: bool,
+) {
     let shown = |name: &str| attributes.is_none_or(|list| list.iter().any(|a| a == name));
     if shown("bytes") {
         let hex: Vec<String> = token
@@ -190,6 +202,10 @@ fn extras(fields: &mut Map<String, Value>, token: &Token, attributes: Option<&[S
             .map(|byte| format!("{byte:02x}"))
             .collect();
         fields.insert("bytes".to_owned(), format!("[{}]", hex.join(" ")).into());
+    }
+    // Lucene's stemmers read this attribute: whether to leave the word as it is.
+    if stems && shown("keyword") {
+        fields.insert("keyword".to_owned(), false.into());
     }
     if shown("positionLength") {
         fields.insert("positionLength".to_owned(), 1.into());
@@ -253,6 +269,7 @@ fn named(name: &str, analyzer: Analyzer, gap: u32) -> Chain {
             .map(|filter| (filter.name().to_owned(), filter))
             .collect(),
         gap,
+        stems: analyzer.stems(),
     }
 }
 
@@ -292,6 +309,7 @@ fn custom(request: &Request, indexed: bool) -> Result<Chain, IndexError> {
         tokenizer,
         filters,
         gap: POSITION_GAP,
+        stems: false,
     })
 }
 

@@ -19,6 +19,8 @@ use crate::catalog::glob_matches;
 pub enum Word {
     /// A lowercased word.
     Exact(String),
+    /// Query text a field's analyzer cuts into words, and its lowercased words.
+    Text(String, Vec<String>),
     /// A lowercased prefix.
     Prefix(String),
     /// A lowercased pattern where `*` is any run of characters.
@@ -49,11 +51,21 @@ impl Matcher {
         })
     }
 
+    /// The text this matcher's words come from, if a field's analyzer reads it.
+    #[must_use]
+    pub fn text(&self) -> Option<&str> {
+        match &self.word {
+            Word::Text(text, _) => Some(text),
+            _ => None,
+        }
+    }
+
     /// Whether `word` (lowercased) is one this matcher marks.
     #[must_use]
     pub fn marks(&self, word: &str) -> bool {
         match &self.word {
             Word::Exact(term) => term == word,
+            Word::Text(_, words) => words.iter().any(|term| term == word),
             Word::Prefix(prefix) => word.starts_with(prefix.as_str()),
             Word::Glob(pattern) => glob_matches(pattern, word),
             Word::Regex(regex) => regex.is_match(word),
@@ -116,8 +128,8 @@ fn collect(query: &Query, out: &mut Vec<Matcher>) {
             let fields = Some(vec![query.field.clone()]);
             let mut split = split_words(&query.query);
             let last = split.pop();
-            for word in split {
-                out.push(exact(fields.clone(), word));
+            if !split.is_empty() {
+                out.push(matcher(fields.clone(), Word::Text(split.join(" "), split)));
             }
             if let Some(last) = last {
                 out.push(matcher(fields, Word::Prefix(last)));
@@ -232,13 +244,10 @@ fn term(field: &str, value: &Value) -> Matcher {
 }
 
 fn words(fields: Option<&[String]>, text: &str, out: &mut Vec<Matcher>) {
-    for word in split_words(text) {
-        out.push(exact(fields.map(<[String]>::to_vec), word));
-    }
-}
-
-fn exact(fields: Option<Vec<String>>, word: String) -> Matcher {
-    matcher(fields, Word::Exact(word))
+    out.push(matcher(
+        fields.map(<[String]>::to_vec),
+        Word::Text(text.to_owned(), split_words(text)),
+    ));
 }
 
 fn matcher(fields: Option<Vec<String>>, word: Word) -> Matcher {
