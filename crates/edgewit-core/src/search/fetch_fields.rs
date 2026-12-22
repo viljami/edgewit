@@ -143,12 +143,14 @@ fn resolve<'a>(
         let Some(spec) = specs.iter().find(|spec| glob_matches(&spec.field, &leaf)) else {
             continue;
         };
-        let Some(field) = fields::lookup(mappings, &leaf) else {
+        let found = if docvalues {
+            fields::with_doc_values(mappings, &leaf)?
+        } else {
+            fields::lookup(mappings, &leaf)
+        };
+        let Some(field) = found else {
             continue;
         };
-        if docvalues && matches!(field, FieldType::Text(_)) {
-            return Err(fields::fielddata_disabled(&leaf));
-        }
         if spec.format.is_some() && !matches!(field, FieldType::Date(_)) {
             return Err(IndexError::illegal_argument(format!(
                 "Field [{leaf}] of type [{}] does not support custom formats in Edgewit",

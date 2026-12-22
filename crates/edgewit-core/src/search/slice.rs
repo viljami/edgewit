@@ -161,7 +161,7 @@ pub fn restrict(
                 | FieldType::Double
                 | FieldType::Float
                 | FieldType::Date(_),
-            ) => By::Number(slice.field.clone()),
+            ) if ctx.mappings.has_doc_values(&slice.field) => By::Number(slice.field.clone()),
             Some(_) => {
                 return Err(IndexError::illegal_argument(format!(
                     "cannot load numeric doc values on {}",

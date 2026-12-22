@@ -274,6 +274,12 @@ pub fn compile(ctx: &Context<'_>, query: &Fuzzy) -> Result<Compiled, IndexError>
                 )));
             }
         };
+        match super::compile::access::searched(ctx, name) {
+            Err(_) if query.lenient => continue,
+            checked => checked?,
+        };
+        // Lucene scans the doc values of a field without an index, and scores every match the same.
+        let size = size.filter(|_| ctx.mappings.is_indexed(name));
         let value = if query.normalize && field == Field::Text {
             query.value.to_lowercase()
         } else {

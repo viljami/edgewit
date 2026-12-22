@@ -1,0 +1,59 @@
+//! Which fields a query may search (ADR 0112): a field with `index: false` is searched through its doc values, and one
+//! without those either, or a `text` field, not at all.
+
+use super::{Context, shard_error};
+use crate::{
+    error::IndexError,
+    fields,
+    mapping::{FieldType, Mappings},
+};
+
+/// Whether queries can find values of `field`, mapped at `path`.
+#[must_use]
+pub fn is_searchable(mappings: &Mappings, path: &str, field: &FieldType) -> bool {
+    match field {
+        // OpenSearch searches geo points whatever their parameters say.
+        FieldType::Object(_) | FieldType::GeoPoint => true,
+        FieldType::Text(_) => mappings.is_indexed(path),
+        _ => mappings.is_indexed(path) || mappings.has_doc_values(path),
+    }
+}
+
+/// The mapped field at `path`, for a query that searches its values.
+///
+/// # Errors
+///
+/// OpenSearch's `query_shard_exception` for a field that cannot be searched.
+pub fn searched<'a>(ctx: &Context<'a>, path: &str) -> Result<Option<&'a FieldType>, IndexError> {
+    match fields::lookup(ctx.mappings, path) {
+        Some(field) if !is_searchable(ctx.mappings, path, field) => {
+            let why = if matches!(field, FieldType::Text(_)) {
+                "it is not indexed."
+            } else {
+                "it is both not indexed, and does not have doc_values enabled."
+            };
+            Err(shard_error(
+                ctx,
+                format!("failed to create query: Cannot search on field [{path}] since {why}"),
+            ))
+        }
+        field => Ok(field),
+    }
+}
+
+/// Checks that the `text` field at `path` can be searched for a phrase of `tokens` tokens.
+///
+/// # Errors
+///
+/// OpenSearch's `query_shard_exception` for a field that is not indexed.
+pub fn check_phrase(ctx: &Context<'_>, path: &str, tokens: usize) -> Result<(), IndexError> {
+    if tokens > 1 && !ctx.mappings.is_indexed(path) {
+        return Err(shard_error(
+            ctx,
+            format!(
+                "failed to create query: field:[{path}] was indexed without position data; cannot run PhraseQuery"
+            ),
+        ));
+    }
+    searched(ctx, path).map(drop)
+}

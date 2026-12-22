@@ -96,6 +96,9 @@ pub fn compile(ctx: &Context<'_>, query: &PhrasePrefix) -> Result<Compiled, Inde
     let Some((last, before)) = tokens.split_last() else {
         return Ok(Box::new(EmptyQuery));
     };
+    if !before.is_empty() {
+        super::compile::access::check_phrase(ctx, &query.field, tokens.len())?;
+    }
     let expansions = expand(ctx, &query.field, &last.0, query.max_expansions);
     if expansions.is_empty() {
         return Ok(Box::new(EmptyQuery));

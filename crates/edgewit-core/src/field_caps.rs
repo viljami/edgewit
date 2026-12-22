@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use crate::{
     catalog::{IndexMeta, glob_matches},
     fields,
-    mapping::FieldType,
+    mapping::{FieldType, Mappings},
 };
 
 /// The metadata fields every OpenSearch index has, with whether each is searchable and aggregatable, and the type
@@ -40,30 +40,32 @@ struct Caps {
     aggregatable: bool,
 }
 
+/// The type families a field has, each with its indices and the field's capabilities there.
+type Families<'a> = BTreeMap<&'static str, Vec<(&'a str, Caps)>>;
+
 /// The response body: the fields of `indices` whose full dotted names match one of `patterns`. With
 /// `include_unmapped`, a field missing from some indices gets an `unmapped` entry for them.
 #[must_use]
 pub fn render(indices: &[IndexMeta], patterns: &[&str], include_unmapped: bool) -> Value {
     let mut names: Vec<&str> = indices.iter().map(|meta| meta.name.as_str()).collect();
     names.sort_unstable();
-    // field -> family -> (caps, indices)
-    let mut found: BTreeMap<String, BTreeMap<&'static str, (Caps, Vec<&str>)>> = BTreeMap::new();
+    // field -> family -> its indices, with the field's caps in each
+    let mut found: BTreeMap<String, Families> = BTreeMap::new();
     for meta in indices {
         for (field, caps) in index_caps(meta, patterns) {
             found
                 .entry(field)
                 .or_default()
                 .entry(caps.family)
-                .or_insert_with(|| (caps, Vec::new()))
-                .1
-                .push(&meta.name);
+                .or_default()
+                .push((&meta.name, caps));
         }
     }
     let fields: Map<String, Value> = found
         .into_iter()
         .map(|(field, mut types)| {
             if include_unmapped {
-                let mapped: Vec<&str> = types.values().flat_map(|(_, list)| list.clone()).collect();
+                let mapped: Vec<&str> = types.values().flatten().map(|(name, _)| *name).collect();
                 let unmapped: Vec<&str> = names
                     .iter()
                     .copied()
@@ -75,21 +77,35 @@ pub fn render(indices: &[IndexMeta], patterns: &[&str], include_unmapped: bool) 
                         searchable: false,
                         aggregatable: false,
                     };
-                    types.insert("unmapped", (caps, unmapped));
+                    types.insert(
+                        "unmapped",
+                        unmapped.into_iter().map(|name| (name, caps)).collect(),
+                    );
                 }
             }
             let many = types.len() > 1;
             let types: Map<String, Value> = types
                 .into_iter()
-                .map(|(family, (caps, mut list))| {
-                    list.sort_unstable();
-                    let mut out = json!({
-                        "type": family,
-                        "searchable": caps.searchable,
-                        "aggregatable": caps.aggregatable,
-                    });
+                .map(|(family, mut list)| {
+                    list.sort_unstable_by_key(|(name, _)| *name);
+                    let without = |can: fn(&Caps) -> bool| -> Vec<&str> {
+                        let lacking = list.iter().filter(|(_, caps)| !can(caps));
+                        lacking.map(|(name, _)| *name).collect()
+                    };
+                    let mut out = json!({ "type": family });
+                    for (can, lacking) in [
+                        ("searchable", without(|caps| caps.searchable)),
+                        ("aggregatable", without(|caps| caps.aggregatable)),
+                    ] {
+                        out[can] = lacking.is_empty().into();
+                        // Named only when the indices differ.
+                        if !lacking.is_empty() && lacking.len() < list.len() {
+                            out[format!("non_{can}_indices")] = json!(lacking);
+                        }
+                    }
                     if many {
-                        out["indices"] = json!(list);
+                        let names: Vec<&str> = list.iter().map(|(name, _)| *name).collect();
+                        out["indices"] = json!(names);
                     }
                     (family.to_owned(), out)
                 })
@@ -122,7 +138,7 @@ fn index_caps(meta: &IndexMeta, patterns: &[&str]) -> Vec<(String, Caps)> {
             continue;
         }
         if let Some(field) = fields::lookup(&meta.mappings, &leaf) {
-            out.insert(leaf.clone(), leaf_caps(field));
+            out.insert(leaf.clone(), leaf_caps(&meta.mappings, &leaf, field));
         }
         let mut parent = leaf.as_str();
         while let Some(dot) = parent.rfind('.') {
@@ -139,12 +155,14 @@ fn index_caps(meta: &IndexMeta, patterns: &[&str]) -> Vec<(String, Caps)> {
     out.into_iter().collect()
 }
 
-/// A mapped field's capabilities: a `text` field is searchable but has no per-document values to aggregate.
-fn leaf_caps(field: &FieldType) -> Caps {
+/// The capabilities of a field mapped at `path`: a `text` field has no per-document values to aggregate. One with
+/// `index: false` is not called searchable, though its doc values can be searched.
+fn leaf_caps(mappings: &Mappings, path: &str, field: &FieldType) -> Caps {
     Caps {
         family: field.name(),
-        searchable: true,
-        aggregatable: !matches!(field, FieldType::Text(_) | FieldType::Object(_)),
+        searchable: mappings.is_indexed(path) || matches!(field, FieldType::GeoPoint),
+        aggregatable: mappings.has_doc_values(path)
+            && !matches!(field, FieldType::Text(_) | FieldType::Object(_)),
     }
 }
 

@@ -22,9 +22,9 @@ use crate::{
     date_math,
     error::{ErrorKind, IndexError},
     fields::{self, Indexed},
-    mapping::{FieldType, Mappings, Properties},
+    mapping::{FieldType, Mappings},
     settings::Limits,
-    store::{FIELDS, NORMS, SchemaFields},
+    store::{FIELDS, SchemaFields},
 };
 
 /// What a query needs to know about the shard it runs on.
@@ -235,7 +235,7 @@ pub(super) fn term(
     value: &Value,
     boost: f32,
 ) -> Result<Compiled, IndexError> {
-    let Some(field) = fields::lookup(ctx.mappings, path) else {
+    let Some(field) = searched(ctx, path)? else {
         return Ok(Box::new(EmptyQuery));
     };
     Ok(match field {
@@ -251,8 +251,12 @@ pub(super) fn term(
         FieldType::GeoPoint => return Err(exact_geo(ctx, path)),
         FieldType::Boolean => {
             let flag = boolean_value(ctx, value)?;
-            let score = bm25(ctx, path, flag) * boost;
-            column(path, Test::Bool(flag), score)
+            let score = if ctx.mappings.is_indexed(path) {
+                bm25(ctx, path, flag)
+            } else {
+                1.0
+            };
+            column(path, Test::Bool(flag), score * boost)
         }
         FieldType::Date(_) => {
             let lower = date(ctx, field, value, None, false)?;
@@ -343,10 +347,13 @@ fn terms(
     values: &[Value],
     boost: f32,
 ) -> Result<Compiled, IndexError> {
-    let Some(field) = fields::lookup(ctx.mappings, path) else {
+    super::limits::check_terms(ctx, values.len())?;
+    if values.is_empty() {
+        return Ok(Box::new(EmptyQuery));
+    }
+    let Some(field) = searched(ctx, path)? else {
         return Ok(Box::new(EmptyQuery));
     };
-    super::limits::check_terms(ctx, values.len())?;
     Ok(match field {
         FieldType::Keyword => {
             let terms = values
@@ -373,8 +380,20 @@ fn terms(
     })
 }
 
+fn is_date(ctx: &Context<'_>, path: &str) -> bool {
+    matches!(fields::lookup(ctx.mappings, path), Some(FieldType::Date(_)))
+}
+
 fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexError> {
-    let Some(field) = fields::lookup(ctx.mappings, &range.field) else {
+    let field = match searched(ctx, &range.field) {
+        // A range without bounds is an `exists` query, and one of dates is first compared with the dates the index
+        // has: both find nothing.
+        Err(_) if range.is_unbounded() || is_date(ctx, &range.field) => {
+            return Ok(Box::new(EmptyQuery));
+        }
+        field => field?,
+    };
+    let Some(field) = field else {
         return Ok(Box::new(EmptyQuery));
     };
     let (lower, upper) = match field {
@@ -455,45 +474,11 @@ fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexError> {
     ))
 }
 
-fn exists(ctx: &Context<'_>, path: &str, boost: f32) -> Compiled {
-    let mut leaves = Vec::new();
-    match fields::lookup(ctx.mappings, path) {
-        None => return Box::new(EmptyQuery),
-        Some(FieldType::Object(properties)) => collect_leaves(properties, path, &mut leaves),
-        Some(field) => leaves.push((path.to_owned(), column_root(field))),
-    }
-    let clauses: Vec<(Occur, Compiled)> = leaves
-        .into_iter()
-        .map(|(leaf, root)| {
-            let query: Compiled = Box::new(ColumnQuery {
-                root,
-                path: leaf,
-                test: Test::Exists,
-            });
-            (Occur::Should, query)
-        })
-        .collect();
-    constant(Box::new(BooleanQuery::new(clauses)), boost)
-}
+pub mod access;
+mod exists;
 
-fn collect_leaves(properties: &Properties, path: &str, out: &mut Vec<(String, &'static str)>) {
-    for (name, field) in properties {
-        let full = format!("{path}.{name}");
-        match field {
-            FieldType::Object(inner) => collect_leaves(inner, &full, out),
-            _ => out.push((full, column_root(field))),
-        }
-    }
-}
-
-/// The JSON field whose columns show that a field has a value: `_norms` for `text`, `_fields` for the rest.
-fn column_root(field: &FieldType) -> &'static str {
-    if matches!(field, FieldType::Text(_)) {
-        NORMS
-    } else {
-        FIELDS
-    }
-}
+use access::searched;
+use exists::exists;
 
 #[cfg(test)]
 mod tests;

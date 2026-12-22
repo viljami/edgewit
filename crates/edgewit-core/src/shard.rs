@@ -425,7 +425,7 @@ impl Inner {
                     seq_no: record.seq_no,
                     routing: record.routing.clone(),
                 };
-                let values = fields::extract(&self.mappings, source);
+                let values = fields::indexed(&self.mappings, source);
                 if generated {
                     self.store.add(&record.id, &doc, &values)?;
                 } else {
