@@ -57,8 +57,8 @@ An **operation** is an index, create, update or delete of one document. An opera
 - **D1.** An operation is acknowledged only after it has been appended to the index's write-ahead log (WAL) **and** the WAL has been fsync'd. This matches OpenSearch's default `index.translog.durability: request`. Concurrent requests may share one fsync (group commit).
 - **D2.** After any restart, including `kill -9` and power loss, every acknowledged operation is applied once recovery finishes. Unacknowledged operations may or may not be applied.
 - **D3.** On startup, recovery replays the WAL from the last tantivy commit. Until recovery is done, `GET /_cluster/health` reports `red` and the document APIs return 503.
-- **D4.** Every WAL record carries a CRC. A torn or partial record at the tail is discarded and logged. It was never acknowledged, so D2 still holds.
-- **D5.** A WAL segment is deleted only after the tantivy commit that covers it has been fsync'd.
+- **D4.** Every WAL record carries a CRC. A torn or partial record at the tail is discarded and logged. It was never acknowledged, so D2 still holds. An append that fails, as on a full disk, is cut off before the next one, so no acknowledged record stands behind a torn one (ADR 0126).
+- **D5.** A WAL segment is deleted only after the tantivy commit that covers it has been fsync'd. A commit that fails keeps the segment, and the next one covers its writes too (ADR 0126).
 - **D6.** Visibility follows OpenSearch:
   - Operations become searchable within `index.refresh_interval` (default `1s`).
   - `?refresh=true` makes them searchable before the response returns.
@@ -67,7 +67,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 - **D6a.** Writes (index, create, update, delete, `_bulk`) accept `wait_for_active_shards` (`all`, a count, or `index-setting` for the default, 1) and wait up to `timeout` (default `1m`) for that many active copies of the shard, then fail with 503 `unavailable_shards_exception` (ADR 0024). A single node has one active copy.
 - **D7.** On graceful shutdown (C8), after the last request ends, every index with changes is committed and its covered WAL segments are deleted, so the next start replays nothing. `kill -9` and power loss skip this; D2 still holds through the WAL.
 
-**Proof:** a crash test streams writes, `kill -9`s the container at random points over N iterations, restarts it, and asserts that every acknowledged `_id` is present with its last acknowledged `_source`.
+**Proof:** a crash test streams writes, `kill -9`s the container at random points over N iterations, restarts it, and asserts that every acknowledged `_id` is present with its last acknowledged `_source`. A killed process keeps its page cache, so a second test (`crates/edgewit/tests/disk`, ADR 0126) watches the calls: after each acknowledgement every write, new name and rename has been synced, and a WAL segment is removed only behind a synced commit. It also fills the disk: no acknowledged write is lost.
 
 ## 4. Data model (OpenSearch mappings subset)
 
@@ -372,6 +372,7 @@ With security on (the default), these endpoints need credentials like every othe
   | Compat e2e | `crates/edgewit-e2e/tests/compat` | real OpenSearch (oracle) **and** the Edgewit image, amd64 + arm64 |
   | Edgewit e2e | `crates/edgewit-e2e/tests/edgewit` | the Edgewit image: durability, security, config |
   | Crash | in Edgewit e2e | the §3 proof |
+  | Disk | `crates/edgewit/tests/disk` | the binary with its disk calls watched and its writes failed (ADR 0126) |
   | Upgrade | in Edgewit e2e | a loaded three-node cluster of the last release, moved to the image node by node (ADR 0107) |
   | Cluster faults | in Edgewit e2e | three nodes under load: the manager cut off, a slow disk, nodes killed during bulks, wrong clocks (ADR 0108) |
   | Mutation | `cargo mutants --in-diff` | changed code (reviewer step) |
