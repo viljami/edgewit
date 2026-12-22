@@ -95,12 +95,7 @@ async fn answer(
 ) -> Result<Response, Response> {
     params::check(uri, query, PARAMS)?;
     let pretty = render::is_pretty(query)?;
-    if state.cluster.is_some() {
-        return Err(OpenSearchError::illegal_argument(
-            "[_explain] is not supported by Edgewit in a cluster yet",
-        )
-        .into());
-    }
+    // In a cluster the request reaches the node holding the document's shard (ADR 0091).
     // A body's query wins over `q`, as OpenSearch reads `q` only without one.
     let body = if body.iter().all(u8::is_ascii_whitespace) {
         url_query::apply(query, body)?

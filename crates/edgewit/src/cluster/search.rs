@@ -116,9 +116,9 @@ async fn gather_planned(
 }
 
 /// The shards of a search, by the node of the copy each is read from, and the ones without a copy to read.
-struct Plan {
-    by_node: BTreeMap<String, (Member, Vec<(String, u32)>)>,
-    failed: Vec<(String, u32)>,
+pub(crate) struct Plan {
+    pub(crate) by_node: BTreeMap<String, (Member, Vec<(String, u32)>)>,
+    pub(crate) failed: Vec<(String, u32)>,
     metas: BTreeMap<String, IndexMeta>,
     /// Whether some shard is read from a replica.
     replicas: bool,
@@ -126,7 +126,7 @@ struct Plan {
 
 /// Which copy of each shard of `index` this node searches: among the live primary and in-sync replicas, as `pick`
 /// says (ADR 0024).
-fn plan(
+pub(crate) fn plan(
     cluster: &Cluster,
     engine: &Engine,
     index: &str,

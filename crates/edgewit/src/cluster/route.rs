@@ -126,10 +126,12 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         [index, "_doc"] if method == Method::POST => Kind::AutoId {
             index: (*index).to_owned(),
         },
-        [index, "_doc" | "_create" | "_update", id] if !index.starts_with('_') => Kind::Document {
-            index: (*index).to_owned(),
-            id: (*id).to_owned(),
-        },
+        [index, "_doc" | "_create" | "_update" | "_explain", id] if !index.starts_with('_') => {
+            Kind::Document {
+                index: (*index).to_owned(),
+                id: (*id).to_owned(),
+            }
+        }
         _ => Kind::Local,
     }
 }
