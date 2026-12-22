@@ -8,6 +8,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.1.0](https://github.com/viljami/edgewit/compare/v6.0.1...v6.1.0) - 2026-12-22
+
+### Added
+
+- data streams roll over
+- data streams
+- an older release refuses to start on newer data
+- forwarding rules copy an index to a central OpenSearch
+
+### Changed
+
+- name ADR 0131 for writes between nodes
+
+### Fixed
+
+- an alias of a closed index refuses reads
+- a node does not start on a damaged write-ahead log
+
 ## [6.0.1](https://github.com/viljami/edgewit/compare/v6.0.0...v6.0.1) - 2026-12-22
 
 ### Fixed
