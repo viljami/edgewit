@@ -24,13 +24,23 @@ fn index_names_follow_the_date_pattern(#[case] pattern: &str, #[case] expected: 
     assert_eq!(index_name(pattern, MILLIS), expected);
 }
 
+/// A read-only cluster still records who tries what (ADR 0133).
+#[rstest]
+#[case::by_default(false)]
+#[case::while_read_only(true)]
 #[tokio::test]
-async fn internal_opensearch_writes_events_into_the_days_index() {
+async fn internal_opensearch_writes_events_into_the_days_index(#[case] read_only: bool) {
     let data_dir = tempfile::tempdir().expect("data dir");
     let catalog = Arc::new(Catalog::open(data_dir.path()).expect("catalog"));
     let engine = Arc::new(Engine::new(catalog, data_dir.path(), 15 << 20));
     engine.recover().expect("recover");
     let api = crate::app(engine);
+    let block = format!(r#"{{"persistent":{{"cluster.blocks.read_only":{read_only}}}}}"#);
+    let request = Request::put("/_cluster/settings")
+        .body(Body::from(block))
+        .expect("request");
+    let response = api.clone().oneshot(request).await.expect("answer");
+    assert!(response.status().is_success());
     let send = spawn(Target::Index {
         pattern: "'security-auditlog-'YYYY.MM.dd".to_owned(),
         api: api.clone(),

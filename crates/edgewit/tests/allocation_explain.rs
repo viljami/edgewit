@@ -66,6 +66,7 @@ async fn yes_decisions_are_listed_when_asked_for(server: AppServer) {
         names,
         [
             "replica_after_primary_active",
+            "enable",
             "same_shard",
             "filter",
             "disk_threshold",

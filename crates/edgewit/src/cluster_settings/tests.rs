@@ -141,3 +141,26 @@ fn settings_are_listed_by_prefix_transient_over_persistent() {
         ]
     );
 }
+
+#[test]
+fn a_recovery_rate_kept_by_an_older_release_is_dropped() {
+    let dir = tempfile::tempdir().unwrap();
+    let kept =
+        json!({"indices.recovery.max_bytes_per_sec": "100mb", "cluster.blocks.read_only": "true"});
+    std::fs::write(dir.path().join(FILE), kept.to_string()).unwrap();
+    let store = Store::load(dir.path()).unwrap();
+    assert_eq!(
+        Value::Object(store.flat()),
+        json!({"cluster.blocks.read_only": "true"})
+    );
+    assert!(store.guards().read_only);
+}
+
+#[test]
+fn published_transient_settings_replace_the_nodes_own() {
+    let store = Store::default();
+    store.set_transient(&flat(&json!({"cluster.max_shards_per_node": "7"})));
+    assert_eq!(store.max_shards_per_node(), 7);
+    store.set_transient(&Map::new());
+    assert_eq!(store.max_shards_per_node(), 1000);
+}

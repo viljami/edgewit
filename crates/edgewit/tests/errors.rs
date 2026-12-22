@@ -45,6 +45,10 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::ActionRequestValidationException => {
             IndexError::validation("script or doc is missing")
         }
+        ErrorKind::ValidationException => IndexError::of(
+            kind,
+            "Validation Failed: 1: this action would add [2] shards;",
+        ),
         ErrorKind::XContentParseException | ErrorKind::JsonParseException => {
             IndexError::of(kind, "[1:2] [UpdateRequest] unknown field [x]")
         }
@@ -129,6 +133,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::missing_routing(ErrorKind::RoutingMissingException, StatusCode::BAD_REQUEST)]
 #[case::missing_rollup(ErrorKind::StatusException, StatusCode::NOT_FOUND)]
 #[case::validation(ErrorKind::ActionRequestValidationException, StatusCode::BAD_REQUEST)]
+#[case::shard_limit(ErrorKind::ValidationException, StatusCode::BAD_REQUEST)]
 #[case::x_content(ErrorKind::XContentParseException, StatusCode::BAD_REQUEST)]
 #[case::json(ErrorKind::JsonParseException, StatusCode::BAD_REQUEST)]
 #[case::recovering(ErrorKind::ClusterBlockException, StatusCode::SERVICE_UNAVAILABLE)]
@@ -206,6 +211,7 @@ async fn t086_ac2_error_type() {
         ErrorKind::VersionConflictEngineException,
         ErrorKind::DocumentMissingException,
         ErrorKind::ActionRequestValidationException,
+        ErrorKind::ValidationException,
         ErrorKind::XContentParseException,
         ErrorKind::JsonParseException,
         ErrorKind::ClusterBlockException,
@@ -237,6 +243,7 @@ async fn t086_ac2_error_type() {
         "version_conflict_engine_exception",
         "document_missing_exception",
         "action_request_validation_exception",
+        "validation_exception",
         "x_content_parse_exception",
         "json_parse_exception",
         "cluster_block_exception",

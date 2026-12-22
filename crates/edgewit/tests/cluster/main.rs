@@ -14,6 +14,7 @@ mod elections;
 mod failover;
 mod filters;
 mod forming;
+mod guards;
 mod held;
 mod hidden;
 mod import;

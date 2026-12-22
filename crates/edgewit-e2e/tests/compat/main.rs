@@ -88,6 +88,7 @@ mod params;
 mod phrase;
 mod point_in_time;
 mod ppl;
+mod protective_settings;
 mod ql_functions;
 mod query_limits;
 mod query_string;
