@@ -2,7 +2,11 @@
 //! language analyzers use. A removed token leaves a gap
 //! in the positions, as Lucene's position increments do.
 
-use super::{Token, porter};
+use std::{borrow::Cow, sync::LazyLock};
+
+use fancy_regex::{Captures, Regex};
+
+use super::{Token, stemmer::Stemmer};
 
 /// Lucene's `EnglishAnalyzer.ENGLISH_STOP_WORDS_SET`, the `stop` filter's default (`_english_`).
 pub const ENGLISH_STOP_WORDS: [&str; 33] = [
@@ -10,26 +14,6 @@ pub const ENGLISH_STOP_WORDS: [&str; 33] = [
     "no", "not", "of", "on", "or", "such", "that", "the", "their", "then", "there", "these",
     "they", "this", "to", "was", "will", "with",
 ];
-
-/// The algorithm that cuts a word to its stem.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Stemmer {
-    /// Lucene's `PorterStemFilter`.
-    Porter,
-    /// Snowball's Finnish stemmer.
-    Finnish,
-}
-
-impl Stemmer {
-    fn stem(self, word: &str) -> String {
-        match self {
-            Self::Porter => porter::stem(word),
-            Self::Finnish => {
-                waken_snowball::stem(waken_snowball::Algorithm::Finnish, word).into_owned()
-            }
-        }
-    }
-}
 
 /// A token filter.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +29,16 @@ pub enum Filter {
     StopWords(&'static [&'static str]),
     /// Lucene's `EnglishPossessiveFilter`: takes the `'s` off the end of a token.
     EnglishPossessive,
+    /// Lucene's `ElisionFilter`: takes one of these articles and the apostrophe after it off the start of a token.
+    Elision(&'static [&'static str]),
+    /// Lucene's `ApostropheFilter`: cuts a token at its first apostrophe.
+    Apostrophe,
+    /// Lucene's `IrishLowerCaseFilter`.
+    IrishLowercase,
+    /// Lucene's `TurkishLowerCaseFilter`.
+    TurkishLowercase,
+    /// Lucene's `RomanianNormalizationFilter`: `ş` and `ţ` with a cedilla become `ș` and `ț` with a comma.
+    RomanianNormalization,
     Stem(Stemmer),
 }
 
@@ -85,6 +79,11 @@ impl Filter {
             Self::Uppercase => "uppercase",
             Self::Stop { .. } | Self::StopWords(_) => "stop",
             Self::EnglishPossessive => "possessive_english",
+            Self::Elision(_) => "elision",
+            Self::Apostrophe => "apostrophe",
+            Self::IrishLowercase => "irish_lowercase",
+            Self::TurkishLowercase => "turkish_lowercase",
+            Self::RomanianNormalization => "romanian_normalization",
             Self::Stem(_) => "stemmer",
         }
     }
@@ -93,10 +92,6 @@ impl Filter {
     #[must_use]
     pub fn apply(&self, tokens: Vec<Token>) -> Vec<Token> {
         match self {
-            Self::Lowercase => map(tokens, lowercase),
-            Self::Uppercase => map(tokens, uppercase),
-            Self::EnglishPossessive => map(tokens, without_possessive),
-            Self::Stem(stemmer) => map(tokens, |word| stemmer.stem(word)),
             Self::StopWords(words) => tokens
                 .into_iter()
                 .filter(|token| words.binary_search(&token.text.as_str()).is_err())
@@ -112,19 +107,56 @@ impl Filter {
                     }
                 })
                 .collect(),
+            _ => tokens
+                .into_iter()
+                .map(|token| Token {
+                    text: self.change(&token.text),
+                    ..token
+                })
+                .collect(),
         }
     }
-}
 
-/// `tokens` with each text changed by `change`.
-fn map(tokens: Vec<Token>, change: impl Fn(&str) -> String) -> Vec<Token> {
-    tokens
-        .into_iter()
-        .map(|token| Token {
-            text: change(&token.text),
-            ..token
-        })
-        .collect()
+    /// The text this filter makes of `word`; the same, for a filter that only removes tokens.
+    #[must_use]
+    pub fn change(&self, word: &str) -> String {
+        match self {
+            Self::Lowercase => lowercase(word),
+            Self::Uppercase => uppercase(word),
+            Self::EnglishPossessive => without_possessive(word),
+            Self::Elision(articles) => without_article(word, articles),
+            Self::Apostrophe => word
+                .split(['\'', '\u{2019}'])
+                .next()
+                .unwrap_or(word)
+                .to_owned(),
+            Self::IrishLowercase => irish_lowercase(word),
+            Self::TurkishLowercase => turkish_lowercase(word),
+            Self::RomanianNormalization => word
+                .chars()
+                .map(|c| match c {
+                    'ş' => 'ș',
+                    'ţ' => 'ț',
+                    _ => c,
+                })
+                .collect(),
+            Self::Stem(stemmer) => stemmer.stem(word),
+            Self::Stop { .. } | Self::StopWords(_) => word.to_owned(),
+        }
+    }
+
+    /// Whether Lucene also applies the filter to a pattern, such as `query_string`'s `Wor*`.
+    #[must_use]
+    pub fn normalizes(&self) -> bool {
+        !matches!(
+            self,
+            Self::Stop { .. }
+                | Self::StopWords(_)
+                | Self::EnglishPossessive
+                | Self::Apostrophe
+                | Self::Stem(_)
+        )
+    }
 }
 
 fn without_possessive(word: &str) -> String {
@@ -132,6 +164,37 @@ fn without_possessive(word: &str) -> String {
         .and_then(|word| word.strip_suffix(['\'', '\u{2019}', '\u{FF07}']))
         .unwrap_or(word)
         .to_owned()
+}
+
+fn without_article(word: &str, articles: &[&str]) -> String {
+    word.split_once(['\'', '\u{2019}'])
+        .filter(|(article, _)| articles.contains(&lowercase(article).as_str()))
+        .map_or(word, |(_, rest)| rest)
+        .to_owned()
+}
+
+/// Lower case, with a hyphen after the `n` or `t` that Irish puts before a capital vowel: `nAthair` is `n-athair`.
+fn irish_lowercase(word: &str) -> String {
+    let mut chars = word.chars();
+    match (chars.next(), chars.next()) {
+        (
+            Some(prefix @ ('n' | 't')),
+            Some('A' | 'E' | 'I' | 'O' | 'U' | 'Á' | 'É' | 'Í' | 'Ó' | 'Ú'),
+        ) => format!("{prefix}-{}", lowercase(&word[1..])),
+        _ => lowercase(word),
+    }
+}
+
+/// Lower case, where `I` becomes `ı`, and `İ` and an `I` with a combining dot become `i`.
+fn turkish_lowercase(word: &str) -> String {
+    static WITH_DOT: LazyLock<Option<Regex>> =
+        LazyLock::new(|| Regex::new(r"I(\p{Mn}*\x{307}\p{Mn}*)").ok());
+    let dotted = WITH_DOT.as_ref().map_or(Cow::Borrowed(word), |with_dot| {
+        with_dot.replace_all(word, |found: &Captures<'_, str>| {
+            format!("i{}", found[1].replace('\u{307}', ""))
+        })
+    });
+    lowercase(&dotted.replace('I', "ı"))
 }
 
 /// Lucene's `LowerCaseFilter`: each char to its one-char lower case, as Java's `Character.toLowerCase` maps it.

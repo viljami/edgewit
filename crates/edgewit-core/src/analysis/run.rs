@@ -91,8 +91,8 @@ struct Chain {
     filters: Vec<(String, Filter)>,
     /// The positions between two texts.
     gap: u32,
-    /// Whether the analyzer stems words.
-    stems: bool,
+    /// The analyzer, when it stems words.
+    stems: Option<Analyzer>,
 }
 
 /// Answers `request` on an index with `mappings`, or on none.
@@ -175,7 +175,9 @@ fn render(
                     &mut fields,
                     token,
                     request.attributes.as_deref(),
-                    chain.stems,
+                    chain
+                        .stems
+                        .map(|stems| stems.is_given_stem(&text.text[token.start..token.end])),
                 );
             }
             out.push(Value::Object(fields));
@@ -187,12 +189,13 @@ fn render(
     out
 }
 
-/// The token attributes `explain` adds, those in `attributes` only when it is given.
+/// The token attributes `explain` adds, those in `attributes` only when it is given. `keyword` is for an analyzer that
+/// stems.
 fn extras(
     fields: &mut Map<String, Value>,
     token: &Token,
     attributes: Option<&[String]>,
-    stems: bool,
+    keyword: Option<bool>,
 ) {
     let shown = |name: &str| attributes.is_none_or(|list| list.iter().any(|a| a == name));
     if shown("bytes") {
@@ -204,8 +207,8 @@ fn extras(
         fields.insert("bytes".to_owned(), format!("[{}]", hex.join(" ")).into());
     }
     // Lucene's stemmers read this attribute: whether to leave the word as it is.
-    if stems && shown("keyword") {
-        fields.insert("keyword".to_owned(), false.into());
+    if let Some(keyword) = keyword.filter(|_| shown("keyword")) {
+        fields.insert("keyword".to_owned(), keyword.into());
     }
     if shown("positionLength") {
         fields.insert("positionLength".to_owned(), 1.into());
@@ -269,7 +272,7 @@ fn named(name: &str, analyzer: Analyzer, gap: u32) -> Chain {
             .map(|filter| (filter.name().to_owned(), filter))
             .collect(),
         gap,
-        stems: analyzer.stems(),
+        stems: analyzer.stems().then_some(analyzer),
     }
 }
 
@@ -309,7 +312,7 @@ fn custom(request: &Request, indexed: bool) -> Result<Chain, IndexError> {
         tokenizer,
         filters,
         gap: POSITION_GAP,
-        stems: false,
+        stems: None,
     })
 }
 
