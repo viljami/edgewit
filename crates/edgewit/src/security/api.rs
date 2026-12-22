@@ -1,5 +1,5 @@
 //! The security plugin's REST endpoints under `/_plugins/_security/` (and the legacy `/_opendistro/_security/`):
-//! `health`, `authinfo`, `api/account`, `api/permissionsinfo`, and
+//! `health`, `authinfo`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`, `api/tenancy/config`, and
 //! `api/{internalusers,roles,rolesmapping,actiongroups,tenants}` with GET, PUT, DELETE and PATCH. The rules are `edgewit_security::rest`'s; this module reads bodies, checks REST API
 //! access, and saves and applies changes one at a time.
 
@@ -62,6 +62,12 @@ pub async fn handle(
     match (parts.as_slice(), &method) {
         (["authinfo"], &Method::GET | &Method::POST) => {
             authinfo(&layer.security.config(), subject, peer, tenant.as_deref())
+        }
+        (["dashboardsinfo"], &Method::GET | &Method::POST) => {
+            super::dashboards_api::info(layer, subject)
+        }
+        (["api", "tenancy", "config"], method) => {
+            super::dashboards_api::config(layer, subject, method)
         }
         (["api", "apitokens"], _) => tokens::handle(layer, subject, None, request).await,
         (["api", "apitokens", id], _) => {

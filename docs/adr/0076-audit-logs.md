@@ -27,7 +27,7 @@ The rest of the security plugin, in milestones, each usable alone:
 5. **Document- and field-level security in a cluster**: the coordinating node sends the user and its mapped roles with
    each shard request over the mutual-TLS transport, as OpenSearch carries it in the thread context (vNEXT, ADR 0040).
 6. **Tenants**: `tenants.yml`, `api/tenants`, the `securitytenant` header and Dashboards' private and global tenants
-   (ADR 0091; tenants and their permissions in vNEXT).
+   (ADR 0091, vNEXT).
 
 ## Decision
 

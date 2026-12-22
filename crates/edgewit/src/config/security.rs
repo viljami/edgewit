@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use edgewit_security::{
     apitoken, mask,
     password::{Policy, Strength},
+    tenancy,
 };
 use serde::Deserialize;
 
@@ -34,6 +35,46 @@ pub struct Security {
     pub masked_fields: MaskedFields,
     /// `security.api_tokens.*`: API keys (ADR 0089), the plugin's `config.dynamic.api_tokens`.
     pub api_tokens: ApiTokens,
+    /// `security.dashboards.*`: Dashboards multitenancy (ADR 0091), the plugin's `config.dynamic.kibana`.
+    pub dashboards: Dashboards,
+}
+
+/// `security.dashboards.*`, as the plugin's `config.yml` has them under `config.dynamic.kibana`.
+#[derive(Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Dashboards {
+    pub multitenancy_enabled: bool,
+    pub private_tenant_enabled: bool,
+    pub default_tenant: String,
+    pub index: String,
+    pub server_username: String,
+}
+
+impl Default for Dashboards {
+    fn default() -> Self {
+        let defaults = tenancy::Dashboards::default();
+        Self {
+            multitenancy_enabled: defaults.multitenancy_enabled,
+            private_tenant_enabled: defaults.private_tenant_enabled,
+            default_tenant: defaults.default_tenant,
+            index: defaults.index,
+            server_username: defaults.server_username,
+        }
+    }
+}
+
+impl Dashboards {
+    /// The settings as the security crate takes them.
+    #[must_use]
+    pub fn settings(&self) -> tenancy::Dashboards {
+        tenancy::Dashboards {
+            multitenancy_enabled: self.multitenancy_enabled,
+            private_tenant_enabled: self.private_tenant_enabled,
+            default_tenant: self.default_tenant.clone(),
+            index: self.index.clone(),
+            server_username: self.server_username.clone(),
+        }
+    }
 }
 
 /// `security.api_tokens.*`, as the plugin's `config.yml` has them under `config.dynamic.api_tokens`.
@@ -105,6 +146,7 @@ impl Default for Security {
             compliance: Compliance::default(),
             masked_fields: MaskedFields::default(),
             api_tokens: ApiTokens::default(),
+            dashboards: Dashboards::default(),
         }
     }
 }

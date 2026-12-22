@@ -38,6 +38,12 @@ pub struct Tokens {
 }
 
 impl Tokens {
+    /// The settings of API keys.
+    #[must_use]
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
     /// No API keys: off.
     #[must_use]
     pub fn off() -> Self {

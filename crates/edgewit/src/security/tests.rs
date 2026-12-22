@@ -452,6 +452,7 @@ mod config_changes;
 mod fixture;
 mod masked;
 mod restricted;
+mod saved_objects;
 mod scrolls;
 mod tenants;
 
