@@ -232,8 +232,9 @@ Every cluster's shards are merged as one cluster's are, so sorts, totals and `te
 Remote hits name their index `edge-1:logs-2026.12`, and `_clusters` counts the clusters that answered and the ones
 skipped: a remote with `skip_unavailable` that does not answer is skipped, any other fails the search. With security
 on, each remote checks the user's search permission with its own roles, mapped from the user's name and backend
-roles, so a site decides what the central cluster may read. `_count`, `_msearch`, `collapse`, `top_hits`, scroll and
-point in time do not reach remote clusters yet.
+roles, so a site decides what the central cluster may read. `_count` and `_msearch` reach remote clusters the same way
+(vNEXT): `GET logs-*,edge-*:logs-*/_count` counts every site's documents, and each `_msearch` item that names a remote
+cluster has its own `_clusters`. `collapse`, `top_hits`, scroll and point in time do not reach remote clusters yet.
 
 ## Cross-cluster replication
 
@@ -422,8 +423,6 @@ curl -X POST 'localhost:9200/_tasks/<node id>:12/_cancel'
 - Scroll, point in time (both with `slice`), `collapse`, `top_hits` and the `filters` aggregation work across nodes
   (3.45.0); a point
   in time search does not take `top_hits`, `filters` or `collapse` with `inner_hits` yet.
-- Across clusters, `_count` and `_msearch` are not there yet; they are on the
-  [roadmap](../../project/roadmap/).
 - Templates, ISM policies and rollup jobs of a single node that joins a cluster are not moved with its indices;
   create them again through the API.
 - Index definition files are refused in a cluster; create indices through the API.
