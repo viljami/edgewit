@@ -192,9 +192,10 @@ order of the later items.
      an object, so a query can match values of different objects.
   9. **Better text search:** analyzers for English and Finnish (done, 3.54.0), for Danish, Dutch, Hungarian, Irish,
      Norwegian, Romanian, Russian and Turkish (done, 3.57.0), for Armenian, Basque, Catalan, Estonian and Lithuanian
-     (done, 3.58.0), and for French, German, Italian, Portuguese, Spanish and Swedish (done, 4.0.0) give OpenSearch's
-     token for every word of long lists, and `fuzziness` on `match`, `multi_match` and the new `match_bool_prefix`
-     finds misspelled words (done, 3.55.0). Next: the other languages and custom analyzers.
+     (done, 3.58.0), for French, German, Italian, Portuguese, Spanish and Swedish (done, 4.0.0), and for Arabic,
+     Bengali, Bulgarian, Czech, Hindi, Indonesian, Latvian, Persian and Sorani (done, vNEXT) give OpenSearch's token
+     for every word of long lists, and `fuzziness` on `match`, `multi_match` and the new `match_bool_prefix` finds
+     misspelled words (done, 3.55.0). Next: the other languages and custom analyzers.
   10. **When you ask for it:** single sign-on, SQL and PPL in a cluster, and hard memory, image size and latency
       targets enforced in CI.
 - **The rest of OpenSearch's security plugin,** one release each: the rest of the compliance audit (security
