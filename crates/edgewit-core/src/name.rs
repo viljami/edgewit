@@ -18,7 +18,12 @@ const MAX_BYTES: usize = 255;
 ///
 /// `invalid_index_name_exception` naming the first rule `name` breaks.
 pub fn validate(name: &str) -> Result<(), IndexError> {
-    let why = if name.contains(INVALID_CHARS) {
+    broken_rule(name).map_or(Ok(()), |why| Err(IndexError::invalid_new_name(name, &why)))
+}
+
+/// The first rule `name` breaks, in OpenSearch's words.
+pub(crate) fn broken_rule(name: &str) -> Option<String> {
+    Some(if name.contains(INVALID_CHARS) {
         format!("must not contain the following characters {INVALID_CHARS_LIST}")
     } else if name.contains('#') {
         "must not contain '#'".to_owned()
@@ -33,9 +38,8 @@ pub fn validate(name: &str) -> Result<(), IndexError> {
     } else if name.to_lowercase() != name {
         "must be lowercase".to_owned()
     } else {
-        return Ok(());
-    };
-    Err(IndexError::invalid_new_name(name, &why))
+        return None;
+    })
 }
 
 /// Whether `name` is one plain directory name, so joining it stays inside its parent: no separator, root, `.` or

@@ -25,7 +25,6 @@ use crate::{
     delete_by_query::{CANCELED, answer, failure},
     documents::Refresh,
     error::OpenSearchError,
-    indices::create_index,
     ingest::{
         Ingest,
         apply::{Batch, Done},
@@ -81,7 +80,7 @@ pub async fn post(
         if peers.is_none()
             && let Some((dest, create)) = missing_dest(&engine, &body)
         {
-            create_index(&engine, &dest, &create)?;
+            engine.create_index(&engine.new_for_write(&dest, &create)?)?;
         }
         let done = reindex::run(&engine, &request, progress, &mut |operations| {
             write(

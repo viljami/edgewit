@@ -30,7 +30,7 @@ Done in 2.11 (ADR 0035): close and open, `_flush`, `_forcemerge`, `_cache/clear`
 | Missing | Note |
 |---|---|
 | `POST /{index}/_shrink`, `_split`, `_clone` | Rare at the edge |
-| Data streams (`PUT /_data_stream/{name}`, `op_type=create` routing) | Newer log shippers default to data streams |
+| `POST /{data_stream}/_rollover`, and ISM on streams | Streams themselves are done in vNEXT (ADR 0130) |
 | `GET /_cluster/stats`, `level=shards` in health | Monitoring (`_cluster/allocation/explain` and `_cluster/reroute` done in 3.20.0 and 3.21.0) |
 | A `.tasks` index, tasks for requests other than by-query and reindex | The tasks API keeps the last 1000 results in memory (ADR 0041); in a cluster a request runs as a parent task with a child per data node (ADR 0098) |
 | `GET /{index}/_termvectors`, `/_search_shards`, `/_segments`, `/_source/{id}`, `_cat/fielddata`, `_cat/nodeattrs`, legacy `_template`, `_rank_eval` | Occasional |

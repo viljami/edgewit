@@ -14,6 +14,7 @@ pub mod cluster_state;
 pub mod component_templates;
 pub mod config;
 pub mod contexts;
+pub mod data_streams;
 pub mod delete_by_query;
 pub mod documents;
 pub mod error;
@@ -269,7 +270,9 @@ fn documented_routes() -> OpenApiRouter<AppState> {
 
 /// The maintenance and search routes.
 fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    plugin_routes::routes(search_routes::routes(maintenance_routes::routes(router)))
+    data_streams::routes(plugin_routes::routes(search_routes::routes(
+        maintenance_routes::routes(router),
+    )))
 }
 
 /// The APIs that copy or rewrite documents in bulk: by query, `_reindex`, snapshots and their repositories, restore.

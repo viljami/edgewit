@@ -16,6 +16,7 @@ use edgewit_core::{catalog::Catalog, engine::Engine, error::IndexError};
 use serde_json::{Map, json};
 
 use crate::{
+    data_streams,
     error::{self, OpenSearchError},
     params,
     params::EXPAND_WILDCARDS,
@@ -103,7 +104,7 @@ pub async fn get(
 
     let body: Map<_, _> = indices
         .iter()
-        .map(|meta| (meta.name.clone(), edgewit_core::render::index(meta)))
+        .map(|meta| (meta.name.clone(), data_streams::index(meta)))
         .collect();
     Ok(render::json(&body.into(), pretty))
 }

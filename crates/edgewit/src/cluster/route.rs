@@ -99,7 +99,10 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         ["_ingest", "pipeline", _] if matches!(*method, Method::PUT | Method::DELETE) => {
             Kind::Metadata
         }
-        ["_index_template" | "_component_template", ..]
+        [
+            "_index_template" | "_component_template" | "_data_stream",
+            ..,
+        ]
         | ["_aliases"]
         | ["_plugins", "_ism" | "_rollup" | "_sm" | "_replication", ..]
         | ["_edgewit", "_forward", ..]
@@ -167,6 +170,8 @@ async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
     request.headers_mut().remove(crate::snapshot_create::PART);
     // Only the cluster manager's replay writes to a follower index (ADR 0087).
     request.headers_mut().remove(crate::ccr::REPLAY);
+    // Only a node's restore makes a data stream of indices that exist (ADR 0130).
+    request.headers_mut().remove(crate::data_streams::ADOPT);
     // Only a coordinating node runs a part of its task on another node (ADR 0098).
     request.headers_mut().remove(crate::tasks::PARENT);
     let kind = classify(request.method(), request.uri().path());
@@ -227,7 +232,10 @@ pub async fn run_here(context: &Context, request: Request) -> Response {
 async fn document(context: &Arc<Context>, request: Request, index: &str, id: &str) -> Response {
     let catalog = context.engine.catalog();
     let name = percent_decode(index);
+    // As in OpenSearch, an update creates an index but no data stream.
+    let updates = request.uri().path().contains("/_update/");
     if creates(&request)
+        && !(updates && context.engine.streams_by_template(&name).unwrap_or(false))
         && let Err(response) =
             super::bulk::create_missing(context, request.headers(), [&*name]).await
     {
@@ -270,17 +278,43 @@ async fn auto_id(context: &Arc<Context>, request: Request, index: &str) -> Respo
         Err(err) => return OpenSearchError::from(IndexError::from(err)).into_response(),
     };
     let (mut parts, body) = request.into_parts();
-    let query = parts
+    let mut query = parts
         .uri
         .query()
         .map(|query| format!("?{query}"))
         .unwrap_or_default();
+    if creates_only(context, index, &query) {
+        query.push_str(if query.is_empty() { "?" } else { "&" });
+        query.push_str("op_type=create");
+    }
     match format!("/{index}/_doc/{id}{query}").parse::<Uri>() {
         Ok(uri) => parts.uri = uri,
         Err(_) => return StatusCode::BAD_REQUEST.into_response(),
     }
     parts.method = Method::PUT;
     document(context, Request::from_parts(parts, body), index, &id).await
+}
+
+/// Whether a write to `index` under a generated id must say that it creates: a data stream takes no other. Nodes
+/// that do not know `op_type` know no data streams either.
+fn creates_only(context: &Context, index: &str, query: &str) -> bool {
+    let name = percent_decode(index);
+    let stated = query
+        .trim_start_matches('?')
+        .split('&')
+        .any(|pair| pair.split('=').next() == Some("op_type"));
+    if stated {
+        return false;
+    }
+    let catalog = context.engine.catalog();
+    catalog
+        .write_index(&name)
+        .ok()
+        .and_then(|name| catalog.get(&name))
+        .map_or_else(
+            || context.engine.streams_by_template(&name).unwrap_or(false),
+            |meta| meta.data_stream.is_some(),
+        )
 }
 
 /// `_refresh`, `_delete_by_query`, `_update_by_query`, `_reindex`, `_stats`: here, then on each other data node.
@@ -383,12 +417,14 @@ async fn send(
     let part = header::HeaderName::from_static(crate::snapshot_create::PART);
     let replaying = header::HeaderName::from_static(crate::ccr::REPLAY);
     let parent = header::HeaderName::from_static(crate::tasks::PARENT);
+    let adopting = header::HeaderName::from_static(crate::data_streams::ADOPT);
     for name in [
         header::CONTENT_TYPE,
         header::ACCEPT,
         part,
         replaying,
         parent,
+        adopting,
     ] {
         if let Some(value) = parts.headers.get(&name) {
             headers.insert(name, value.clone());

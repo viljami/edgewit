@@ -42,6 +42,7 @@ pub fn parse(name: &str, body: &[u8]) -> Result<IndexTemplate, IndexError> {
         version: None,
         meta: None,
         composed_of: Vec::new(),
+        data_stream: None,
     };
     let mut has_template = false;
     for field in node.fields().unwrap_or_default() {

@@ -7,7 +7,8 @@ use serde_json::Value;
 
 use super::{Alias, validate_name};
 use crate::{
-    catalog::{IndexMeta, Indices, glob_matches, resolve_in},
+    catalog::{IndexMeta, Indices, Reach, glob_matches, resolve_in},
+    data_stream,
     error::{ErrorKind, IndexError},
 };
 
@@ -218,11 +219,12 @@ pub(crate) fn remove(indices: &mut Indices, names: &[String], patterns: &[String
     removed
 }
 
-/// The indices an action's `index` or `indices` name: names, aliases or globs.
+/// The indices an action's `index` or `indices` name: names, aliases or globs, but no backing index of a data stream.
 fn resolve_list(indices: &Indices, targets: &[String]) -> Result<Vec<String>, IndexError> {
     let mut names = BTreeSet::new();
     for target in targets {
-        names.extend(resolve_in(indices, target, true)?);
+        names.extend(resolve_in(indices, target, Reach::Aliases)?);
     }
+    data_stream::check_no_alias(indices, &names)?;
     Ok(names.into_iter().collect())
 }

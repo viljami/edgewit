@@ -11,11 +11,12 @@ use crate::{
     bulk::{self, Action, Operation, Payload},
     catalog::IndexMeta,
     create_body::CreateBody,
+    engine::peers::aggregate,
     engine::{Engine, peers::Peers},
     fields,
     if_match::IfMatch,
     mapping::FieldType,
-    search::{self, request},
+    search,
 };
 
 /// Terms per window and dimension; a window with more fails the run rather than lose buckets.
@@ -169,18 +170,11 @@ impl<'a> Source<'a> {
 
     /// Runs an aggregation-only search on the source and returns its `aggregations`.
     fn query(&self, body: &Value) -> Result<Value, String> {
-        if let Some(peers) = &self.peers {
-            return peers
-                .aggregate(self.expr, body)
-                .map(Value::Object)
-                .map_err(failure::told);
+        let answer = aggregate(self.peers.as_deref(), self.expr, &self.targets, body);
+        if self.peers.is_some() {
+            return answer.map_err(failure::told);
         }
-        let bytes = body.to_string();
-        let node = request::body(bytes.as_bytes()).map_err(|err| err.reason)?;
-        let request = request::search(node.as_ref(), None, None).map_err(|err| err.reason)?;
-        let result =
-            search::search(&self.targets, &request).map_err(|err| err.failure().to_owned())?;
-        Ok(Value::Object(result.aggregations.unwrap_or_default()))
+        answer
     }
 }
 

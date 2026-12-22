@@ -226,6 +226,11 @@ pub fn run(
             "rollover target is a [concrete index] but one of [alias,data_stream] was expected",
         ));
     }
+    if catalog.has_stream(target) {
+        return Err(IndexError::illegal_argument(format!(
+            "rollover target [{target}] is a data stream, which Edgewit does not roll over yet"
+        )));
+    }
     if catalog
         .list()
         .iter()

@@ -17,6 +17,7 @@ use crate::{
         actions::{self, Action},
     },
     atomic_file,
+    data_stream::{self, Backing},
     error::IndexError,
     mapping::Mappings,
     search::query::Query,
@@ -43,6 +44,9 @@ pub struct IndexMeta {
     /// Closed with `POST /{index}/_close`: its data stays, but it can be neither read nor written until opened.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub closed: bool,
+    /// The data stream this is a backing index of (ADR 0130).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_stream: Option<Backing>,
     /// For a search by a user with field-level security: the fields shown ([`crate::restrict`]). Never stored.
     #[serde(skip)]
     pub shown_fields: Option<std::sync::Arc<crate::restrict::FieldRule>>,
@@ -73,6 +77,7 @@ impl IndexMeta {
             mappings: Mappings::default(),
             aliases: BTreeMap::new(),
             closed: false,
+            data_stream: None,
             shown_fields: None,
             masked_fields: None,
         })
@@ -131,9 +136,11 @@ impl Catalog {
 
     /// # Errors
     ///
-    /// `resource_already_exists_exception` when the name exists (nothing is written), or `i_o_exception`.
+    /// `resource_already_exists_exception` when the name exists (nothing is written), those of a new data stream when
+    /// `meta` starts one, or `i_o_exception`.
     pub fn create(&self, meta: IndexMeta) -> Result<(), IndexError> {
         let mut indices = self.lock();
+        data_stream::check_new(&indices, &meta)?;
         if let Some(existing) = indices.get(&meta.name) {
             return Err(IndexError::already_exists_with_uuid(
                 &existing.name,
@@ -175,8 +182,8 @@ impl Catalog {
         self.lock().values().cloned().collect()
     }
 
-    /// Resolves a multi-target `{index}` expression to existing names, sorted and without duplicates (ADR 0005):
-    /// parts split on `,`; `*` matches every index and `_all` does too, but only as the whole expression (T-98); a part
+    /// Resolves a multi-target `{index}` expression to existing names, sorted and without duplicates (ADR 0005); an
+    /// alias or a data stream stands for its indices. Parts split on `,`; `*` matches every index and `_all` does too, but only as the whole expression (T-98); a part
     /// with `*` is a glob that may match nothing.
     ///
     /// # Errors
@@ -185,7 +192,7 @@ impl Catalog {
     /// reads it as a concrete name; otherwise `index_not_found_exception` for the first part that is neither a glob nor
     /// an existing name.
     pub fn resolve(&self, expr: &str) -> Result<Vec<String>, IndexError> {
-        resolve_in(&self.lock(), expr, true)
+        resolve_in(&self.lock(), expr, Reach::Streams)
     }
 
     /// Resolves `expr` like [`Catalog::resolve`] and returns, for each index that is reached only through aliases
@@ -199,7 +206,7 @@ impl Catalog {
         expr: &str,
     ) -> Result<(Vec<String>, BTreeMap<String, Query>), IndexError> {
         let indices = self.lock();
-        let names = resolve_in(&indices, expr, true)?;
+        let names = resolve_in(&indices, expr, Reach::Streams)?;
         Ok((names, alias::filters(&indices, expr)))
     }
 
@@ -230,7 +237,10 @@ impl Catalog {
     pub fn update_aliases(&self, list: &[Action]) -> Result<Vec<IndexMeta>, IndexError> {
         let mut indices = self.lock();
         let mut next = indices.clone();
-        let deleted = actions::apply(&mut next, list, |names| self.check_deletable(names))?;
+        let deleted = actions::apply(&mut next, list, |names| {
+            self.check_deletable(names)?;
+            data_stream::check_deletable(&indices, names)
+        })?;
         self.replace(&mut indices, next)?;
         Ok(deleted)
     }
@@ -243,7 +253,7 @@ impl Catalog {
     /// Those of [`Catalog::resolve`], `aliases_not_found_exception` when nothing matched, or `i_o_exception`.
     pub fn remove_aliases(&self, expr: &str, patterns: &str) -> Result<(), IndexError> {
         let mut indices = self.lock();
-        let names = resolve_in(&indices, expr, true)?;
+        let names = resolve_in(&indices, expr, Reach::Aliases)?;
         let mut next = indices.clone();
         let patterns: Vec<String> = patterns.split(',').map(str::to_owned).collect();
         if !actions::remove(&mut next, &names, &patterns) {
@@ -257,8 +267,8 @@ impl Catalog {
     ///
     /// # Errors
     ///
-    /// Those of [`Catalog::resolve`], `illegal_argument_exception` when a resolved index is protected (nothing is
-    /// deleted), or `i_o_exception`.
+    /// Those of [`Catalog::resolve`], `illegal_argument_exception` when a resolved index is protected or takes a
+    /// data stream's writes (nothing is deleted), or `i_o_exception`.
     pub fn delete_resolved(&self, expr: &str) -> Result<Vec<IndexMeta>, IndexError> {
         let mut indices = self.lock();
         for part in expr.split(',') {
@@ -269,8 +279,9 @@ impl Catalog {
                 )));
             }
         }
-        let names = resolve_in(&indices, expr, false)?;
+        let names = resolve_in(&indices, expr, Reach::Indices)?;
         self.check_deletable(&names)?;
+        data_stream::check_deletable(&indices, &names)?;
         let mut next = indices.clone();
         let deleted = names.iter().filter_map(|name| next.remove(name)).collect();
         self.replace(&mut indices, next)?;
@@ -281,11 +292,13 @@ impl Catalog {
     ///
     /// # Errors
     ///
-    /// `index_not_found_exception` for the first missing name, `illegal_argument_exception` for a protected one, or
+    /// `index_not_found_exception` for the first missing name, `illegal_argument_exception` for a protected one or one
+    /// that takes a data stream's writes, or
     /// `i_o_exception`.
     pub fn delete(&self, names: &[String]) -> Result<(), IndexError> {
         let mut indices = self.lock();
         self.check_deletable(names)?;
+        data_stream::check_deletable(&indices, names)?;
         let mut next = indices.clone();
         for name in names {
             next.remove(name)
@@ -306,7 +319,7 @@ impl Catalog {
         change: impl Fn(&mut IndexMeta) -> Result<(), IndexError>,
     ) -> Result<Vec<String>, IndexError> {
         let mut indices = self.lock();
-        let names = resolve_in(&indices, expr, true)?;
+        let names = resolve_in(&indices, expr, Reach::Streams)?;
         let mut next = indices.clone();
         for name in &names {
             if let Some(meta) = next.get_mut(name) {
@@ -445,9 +458,10 @@ fn commit(dir: &Path, indices: &Indices) -> io::Result<()> {
 
 mod limit;
 mod resolve;
+mod streams;
 
 use limit::Limit;
-pub(crate) use resolve::resolve_in;
+pub(crate) use resolve::{Reach, resolve_in};
 pub use resolve::{as_sent, asks_for_hidden, with_hidden};
 
 #[cfg(test)]

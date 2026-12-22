@@ -15,6 +15,8 @@ use edgewit_core::{catalog::IndexMeta, engine::peers::Peers, error::IndexError};
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
+use crate::data_streams;
+
 use super::{
     replication::block_on,
     route::{Context, run_here},
@@ -104,6 +106,19 @@ impl Peers for Gateway {
             String::from_utf8_lossy(&body).into_owned(),
         );
         *request.method_mut() = Method::PUT;
+        block_on(answer(super::route::metadata_now(&self.context, request))).map(|_| ())
+    }
+
+    fn adopt_stream(&self, name: &str, body: Vec<u8>) -> Result<(), String> {
+        let mut request = request(
+            &format!("/_data_stream/{name}"),
+            String::from_utf8_lossy(&body).into_owned(),
+        );
+        *request.method_mut() = Method::PUT;
+        request.headers_mut().insert(
+            data_streams::ADOPT,
+            header::HeaderValue::from_static("true"),
+        );
         block_on(answer(super::route::metadata_now(&self.context, request))).map(|_| ())
     }
 

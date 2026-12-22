@@ -304,8 +304,13 @@ impl IndexError {
             }
             cause => Self {
                 detail: cause.map(|cause| {
+                    // The innermost parser that failed is the root cause.
+                    let inner = cause
+                        .detail
+                        .as_ref()
+                        .and_then(|detail| detail.cause.clone());
                     Box::new(Detail {
-                        cause: Some(cause),
+                        cause: Some(inner.unwrap_or(cause)),
                         ..Detail::default()
                     })
                 }),

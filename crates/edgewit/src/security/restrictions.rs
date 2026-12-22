@@ -82,7 +82,7 @@ impl Reader {
             .is_some_and(|subject| subject.privileges.restricts())
     }
 
-    /// The restriction on the index `meta`, by its name or one of its aliases.
+    /// The restriction on the index `meta`, by its name, one of its aliases or its data stream.
     ///
     /// # Errors
     ///
@@ -91,9 +91,7 @@ impl Reader {
         let Some(subject) = &self.0 else {
             return Ok(None);
         };
-        let mut names = vec![meta.name.as_str()];
-        names.extend(meta.aliases.keys().map(String::as_str));
-        let Some(stated) = subject.privileges.restriction(&names) else {
+        let Some(stated) = subject.privileges.restriction(&names_of(meta)) else {
             return Ok(None);
         };
         let queries = stated
@@ -171,6 +169,15 @@ impl Reader {
             None => shown,
         }))
     }
+}
+
+/// The names by which roles restrict the index `meta`: its own, its aliases' and its data stream's.
+fn names_of(meta: &IndexMeta) -> Vec<&str> {
+    let aliases = meta.aliases.keys().map(String::as_str);
+    std::iter::once(meta.name.as_str())
+        .chain(aliases)
+        .chain(meta.stream())
+        .collect()
 }
 
 /// The security plugin's masks, as a search applies them.
@@ -331,11 +338,9 @@ pub fn refuse(
 pub fn restricted(catalog: &Catalog, subject: &Subject, expression: &str) -> Option<String> {
     let names = catalog.resolve(expression).unwrap_or_default();
     names.into_iter().find(|name| {
-        catalog.get(name).is_some_and(|meta| {
-            let mut names = vec![meta.name.as_str()];
-            names.extend(meta.aliases.keys().map(String::as_str));
-            subject.privileges.restriction(&names).is_some()
-        })
+        catalog
+            .get(name)
+            .is_some_and(|meta| subject.privileges.restriction(&names_of(&meta)).is_some())
     })
 }
 

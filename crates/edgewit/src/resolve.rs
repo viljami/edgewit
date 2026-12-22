@@ -1,5 +1,5 @@
 //! `GET /_resolve/index/{name}`: the indices and aliases an expression names (OpenSearch Dashboards' index pattern
-//! wizard). Edgewit has no data streams and no closed indices, so every index is `open` and `data_streams` is empty.
+//! wizard).
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/resolve-index/>
 
 use std::{
@@ -12,7 +12,7 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::catalog::{Catalog, glob_matches};
+use edgewit_core::catalog::{Catalog, IndexMeta, glob_matches};
 use serde_json::{Value, json};
 
 use crate::{params, render};
@@ -23,7 +23,7 @@ const PARAMS: &[&str] = &["expand_wildcards"];
 ///
 /// # Errors
 ///
-/// A 400 for an unrecognized parameter. A name that is neither an index nor an alias is left out, as OpenSearch
+/// A 400 for an unrecognized parameter. A name that is neither an index, an alias nor a data stream is left out, as OpenSearch
 /// does, and `_all` is a name like any other.
 #[utoipa::path(
     get,
@@ -52,7 +52,12 @@ fn resolve(catalog: &Catalog, expr: &str) -> Value {
             aliases.entry(alias).or_default().insert(&meta.name);
         }
     }
-    let (mut indices, mut named) = (BTreeSet::new(), BTreeSet::new());
+    let mut streams: BTreeMap<&str, Vec<&IndexMeta>> = BTreeMap::new();
+    for (name, meta) in all.iter().filter_map(|meta| Some((meta.stream()?, meta))) {
+        streams.entry(name).or_default().push(meta);
+    }
+    let (mut indices, mut named, mut streamed) =
+        (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
     for pattern in expr.split(',') {
         if pattern.contains('*') {
             indices.extend(
@@ -61,10 +66,13 @@ fn resolve(catalog: &Catalog, expr: &str) -> Value {
                     .map(|meta| meta.name.as_str()),
             );
             named.extend(aliases.keys().filter(|alias| glob_matches(pattern, alias)));
+            streamed.extend(streams.keys().filter(|name| glob_matches(pattern, name)));
         } else if let Some(meta) = all.iter().find(|meta| meta.name == pattern) {
             indices.insert(meta.name.as_str());
         } else if let Some((alias, _)) = aliases.get_key_value(pattern) {
             named.insert(alias);
+        } else if let Some((name, _)) = streams.get_key_value(pattern) {
+            streamed.insert(name);
         }
     }
     let indices: Vec<Value> = all
@@ -75,7 +83,14 @@ fn resolve(catalog: &Catalog, expr: &str) -> Value {
             if !meta.aliases.is_empty() {
                 entry["aliases"] = json!(meta.aliases.keys().collect::<Vec<_>>());
             }
-            entry["attributes"] = json!(["open"]);
+            let mut attributes = vec![if meta.closed { "closed" } else { "open" }];
+            if meta.settings.hidden() {
+                attributes.insert(0, "hidden");
+            }
+            entry["attributes"] = json!(attributes);
+            if let Some(stream) = meta.stream() {
+                entry["data_stream"] = stream.into();
+            }
             entry
         })
         .collect();
@@ -83,5 +98,17 @@ fn resolve(catalog: &Catalog, expr: &str) -> Value {
         .iter()
         .map(|alias| json!({"name": alias, "indices": aliases.get(*alias)}))
         .collect();
-    json!({"indices": indices, "aliases": aliases, "data_streams": []})
+    let streams: Vec<Value> = streamed
+        .iter()
+        .filter_map(|name| {
+            let members = streams.get(*name)?;
+            let backing = members.first()?.data_stream.as_ref()?;
+            Some(json!({
+                "name": name,
+                "backing_indices": members.iter().map(|meta| &meta.name).collect::<Vec<_>>(),
+                "timestamp_field": backing.timestamp_field,
+            }))
+        })
+        .collect();
+    json!({"indices": indices, "aliases": aliases, "data_streams": streams})
 }

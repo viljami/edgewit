@@ -206,10 +206,15 @@ fn parse(
 
 /// One entry of a by query response's `failures`.
 pub(crate) fn failure(index: &str, id: &str, kind: &str, reason: &str, status: u16) -> Value {
+    let mut cause = json!({"type": kind, "reason": reason});
+    // A plain Java exception to OpenSearch, which names no index.
+    if kind != "illegal_argument_exception" {
+        cause["index"] = index.into();
+    }
     json!({
         "index": index,
         "id": id,
-        "cause": {"type": kind, "reason": reason, "index": index},
+        "cause": cause,
         "status": status,
     })
 }

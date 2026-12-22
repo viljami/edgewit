@@ -324,7 +324,7 @@ async fn find(
     let metas: Vec<IndexMeta> = blocking(move || {
         Ok(match index {
             Some(expr) => catalog
-                .resolve(&expr)?
+                .resolve_without_streams(&expr)?
                 .iter()
                 .filter_map(|name| catalog.get(name))
                 .collect(),

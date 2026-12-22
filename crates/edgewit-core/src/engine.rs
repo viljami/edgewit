@@ -20,6 +20,7 @@ use crate::{
     error::IndexError,
     rollup::jobs::Jobs,
     shard::{Shard, WAL_DIR},
+    template::IndexTemplate,
     wal,
 };
 
@@ -354,26 +355,30 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// The create body's errors, or `i_o_exception`.
+    /// The create body's errors, `illegal_argument_exception` when the template makes data streams, or `i_o_exception`.
     pub fn new_index(&self, name: &str, body: &[u8]) -> Result<IndexMeta, IndexError> {
         let merged = match self
             .templates
             .matching(name, crate::template::hidden::asked(body))?
         {
-            Some(template) => crate::template::merge(&self.components.compose(template)?, body),
+            Some((
+                template,
+                IndexTemplate {
+                    data_stream: Some(_),
+                    ..
+                },
+            )) => {
+                return Err(IndexError::illegal_argument(format!(
+                    "cannot create index with name [{name}], because it matches with template [{template}] that \
+                     creates data streams only, use create data stream api instead"
+                )));
+            }
+            Some((_, template)) => {
+                crate::template::merge(&self.components.compose(template)?, body)
+            }
             None => body.to_vec(),
         };
-        let crate::create_body::CreateBody {
-            settings,
-            mappings,
-            aliases,
-        } = crate::create_body::CreateBody::parse(&merged)?;
-        Ok(IndexMeta {
-            settings,
-            mappings,
-            aliases,
-            ..IndexMeta::new(name)?
-        })
+        index_from(name, &merged)
     }
 
     /// Index `name`'s creation date (epoch milliseconds), its searchable document count and its size on disk in
@@ -458,6 +463,7 @@ impl Engine {
 
 mod changes;
 mod cluster;
+mod data_streams;
 mod documents;
 pub mod peers;
 mod segments;
@@ -466,5 +472,20 @@ pub(crate) use cluster::dir_size;
 mod dynamic;
 mod jobs;
 mod maintenance;
+/// A new index `name` as the create body `body` defines it, templates and all.
+fn index_from(name: &str, body: &[u8]) -> Result<IndexMeta, IndexError> {
+    let crate::create_body::CreateBody {
+        settings,
+        mappings,
+        aliases,
+    } = crate::create_body::CreateBody::parse(body)?;
+    Ok(IndexMeta {
+        settings,
+        mappings,
+        aliases,
+        ..IndexMeta::new(name)?
+    })
+}
+
 #[cfg(test)]
 mod tests;

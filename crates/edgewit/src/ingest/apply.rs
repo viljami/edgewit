@@ -320,7 +320,10 @@ fn final_pipeline(settings: Option<&IndexSettings>) -> Option<String> {
 fn settings_for(engine: &Engine, name: &str) -> Option<IndexSettings> {
     match engine.index(name) {
         Ok(meta) => Some(meta.settings),
-        Err(_) => engine.new_index(name, b"{}").ok().map(|meta| meta.settings),
+        Err(_) => engine
+            .new_for_write(name, b"{}")
+            .ok()
+            .map(|meta| meta.settings),
     }
 }
 

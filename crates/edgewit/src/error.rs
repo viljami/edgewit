@@ -328,6 +328,7 @@ impl From<IndexError> for OpenSearchError {
             | ErrorKind::IndexClosedException
             | ErrorKind::IllegalArgumentException
             | ErrorKind::RoutingMissingException
+            | ErrorKind::RefusedStatusException
             | ErrorKind::InvalidAliasNameException
             | ErrorKind::InvalidIndexTemplateException
             | ErrorKind::IndexManagementException

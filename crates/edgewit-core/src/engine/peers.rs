@@ -7,7 +7,11 @@ use std::{fmt::Debug, sync::Arc};
 use serde_json::{Map, Value};
 
 use super::Engine;
-use crate::{catalog::IndexMeta, error::IndexError};
+use crate::{
+    catalog::IndexMeta,
+    error::IndexError,
+    search::{self, Target, request},
+};
 
 /// The cluster as seen by the engine of the node that runs ISM and rollups.
 pub trait Peers: Send + Sync + Debug {
@@ -46,6 +50,14 @@ pub trait Peers: Send + Sync + Debug {
     /// The creation's failure reason.
     fn create_index(&self, name: &str, body: Vec<u8>) -> Result<(), String>;
 
+    /// Has the cluster manager make a data stream `name` of restored indices, as `body` says, and waits until this node
+    /// has it.
+    ///
+    /// # Errors
+    ///
+    /// The refusal's reason.
+    fn adopt_stream(&self, name: &str, body: Vec<u8>) -> Result<(), String>;
+
     /// Merges the `PUT /{index}/_mapping` body `body` into index `name` on the cluster manager, and waits until this
     /// node has it.
     ///
@@ -69,6 +81,28 @@ pub trait Peers: Send + Sync + Debug {
     ///
     /// The cluster did not accept it.
     fn publish(&self) -> Result<(), String>;
+}
+
+/// The `aggregations` of the aggregation-only search `body` of `expr`: over the cluster of `peers`, else over
+/// `targets`, the shards of `expr` on this node.
+///
+/// # Errors
+///
+/// The search's failure reason.
+pub(crate) fn aggregate(
+    peers: Option<&dyn Peers>,
+    expr: &str,
+    targets: &[Target],
+    body: &Value,
+) -> Result<Value, String> {
+    if let Some(peers) = peers {
+        return peers.aggregate(expr, body).map(Value::Object);
+    }
+    let bytes = body.to_string();
+    let node = request::body(bytes.as_bytes()).map_err(|err| err.reason)?;
+    let request = request::search(node.as_ref(), None, None).map_err(|err| err.reason)?;
+    let result = search::search(targets, &request).map_err(|err| err.failure().to_owned())?;
+    Ok(Value::Object(result.aggregations.unwrap_or_default()))
 }
 
 impl Engine {
