@@ -1,6 +1,7 @@
 # 0045. Validate query and explain
 
-Status: accepted. Spec §5. Follows ADR 0011 and ADR 0044.
+Status: accepted. Spec §5. Follows ADR 0011 and ADR 0044. Amended in vNEXT: `_validate/query` no longer shows a role's
+`dls`.
 
 ## Context
 
@@ -29,7 +30,11 @@ Milestone 2 of the debugging APIs (3.6.0) delivers both:
   not match answers `<query> doesn't match id <doc>`. A missing document answers 404 with `matched: false`; a body
   without `query` is refused, and a body's query wins over `q`.
 - **Permissions:** `indices:admin/validate/query` and `indices:data/read/explain`, on the index (`*` for
-  `_validate/query` without one). Both apply alias filters and document-level security.
+  `_validate/query` without one). Both apply alias filters.
+- **What a restricted user sees** (measured with OpenSearch 3.10.1 and its security plugin): `_validate/query` validates
+  and shows the query with an alias's filter, but without the `dls` query of the user's roles, which may name what the
+  user is not to know. No document is read, so nothing is left unprotected. Until vNEXT, `explain` showed that query.
+  `_explain` is refused for a restricted user, where OpenSearch answers for the documents the user may read.
 
 ## Consequences
 
