@@ -103,7 +103,7 @@ async fn a_refused_body_is_read_to_its_end(#[values(true, false)] declared: bool
 async fn writes_in_flight_count_together_until_they_are_answered() {
     let pressure = Arc::new(Pressure::new("100b"));
     let app = app(&pressure);
-    let first = Held::new(Arc::clone(&pressure));
+    let first = Held::new(Arc::clone(&pressure), Stage::Coordinating);
     first.add(60).expect("within the limit");
 
     let (status, body) = answer(&app, write("/i/_doc/1", 50, true)).await;
@@ -123,6 +123,44 @@ async fn writes_in_flight_count_together_until_they_are_answered() {
     let memory = memory_stats(&pressure);
     assert_eq!(memory["current"]["coordinating_in_bytes"], 0);
     assert_eq!(memory["total"]["coordinating_in_bytes"], 110);
+}
+
+#[tokio::test]
+async fn a_write_of_another_node_counts_as_primary_beside_the_clients() {
+    let pressure = Arc::new(Pressure::new("100b"));
+    let inner = Router::new().fallback(any(|| async { "written" }));
+    let app = primary_layer(inner, Arc::clone(&pressure));
+    let of_a_node = |size| {
+        let mut request = write("/_bulk", size, true);
+        request
+            .headers_mut()
+            .insert(STATE_VERSION, header::HeaderValue::from_static("7"));
+        request
+    };
+    let client = Held::new(Arc::clone(&pressure), Stage::Coordinating);
+    client.add(60).expect("within the limit");
+
+    let (status, body) = answer(&app, of_a_node(50)).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    let reason = "rejected execution of primary operation [coordinating_and_primary_bytes=60, replica_bytes=0, \
+                  all_bytes=60, primary_operation_bytes=50, max_coordinating_and_primary_bytes=100]";
+    assert!(body.contains(reason), "{body}");
+    // This node's own part of a client's write was counted when the client sent it.
+    let (status, _) = answer(&app, write("/_bulk", 50, true)).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = answer(&app, of_a_node(40)).await;
+    assert_eq!(status, StatusCode::OK);
+    drop(client);
+    // Alone, a write may be larger than the limit.
+    let (status, _) = answer(&app, of_a_node(500)).await;
+    assert_eq!(status, StatusCode::OK);
+
+    let memory = memory_stats(&pressure);
+    assert_eq!(memory["total"]["primary_in_bytes"], 540);
+    assert_eq!(memory["total"]["primary_rejections"], 1);
+    assert_eq!(memory["total"]["coordinating_rejections"], 0);
+    assert_eq!(memory["total"]["all_in_bytes"], 600);
+    assert_eq!(memory["current"]["all_in_bytes"], 0);
 }
 
 #[tokio::test]

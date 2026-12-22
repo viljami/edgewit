@@ -172,6 +172,8 @@ pub struct Cluster {
     nodes: Vec<Option<Container>>,
     certificates: TempDir,
     faults: Option<Faults>,
+    /// The most memory each node may use, as Docker takes it.
+    memory: Option<&'static str>,
     resources: Resources,
     _serial: tokio::sync::MutexGuard<'static, ()>,
 }
@@ -182,8 +184,17 @@ impl Cluster {
         Self::start_with(image, None).await
     }
 
+    /// As [`Cluster::start`], each node with at most `memory`.
+    pub async fn start_within(image: &str, memory: &'static str) -> Self {
+        Self::start_as(image, None, Some(memory)).await
+    }
+
     /// As [`Cluster::start`], each node with `faults` under it.
     pub async fn start_with(image: &str, faults: Option<Faults>) -> Self {
+        Self::start_as(image, faults, None).await
+    }
+
+    async fn start_as(image: &str, faults: Option<Faults>, memory: Option<&'static str>) -> Self {
         let serial = SERIAL.lock().await;
         let certificates = certificates();
         let id = certificates
@@ -217,6 +228,7 @@ impl Cluster {
             nodes: NAMES.iter().map(|_| None).collect(),
             certificates,
             faults,
+            memory,
             resources,
             _serial: serial,
         };
@@ -324,6 +336,10 @@ impl Cluster {
         let mut args = vec!["--network", &network, "--network", &clients];
         args.extend(faults.iter().flatten().map(String::as_str));
         args.extend(["-p", "127.0.0.1::9200"]);
+        if let Some(memory) = self.memory {
+            // No swap, so that a node past its memory is killed.
+            args.extend(["--memory", memory, "--memory-swap", memory]);
+        }
         for mount in [&data, &backups, &certificates] {
             args.extend(["-v", mount]);
         }
