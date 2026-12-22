@@ -5,12 +5,12 @@
 #               docs and the site with X.Y.Z. The bump is the highest class among the commits since the last v*
 #               tag: `Semver:` trailers, or conventional `feat:` / `fix!:` titles. Merging it is the release.
 #   release     on every push to main: when that push merged the release PR, tags vX.Y.Z and creates the GitHub
-#               release. Otherwise it does nothing. CI publishes the image under X.Y.Z from the same push.
+#               release. Otherwise it does nothing. release-images.yml then has CI publish the image from the tag.
 #
 # The release PR must run CI like any other PR, and GITHUB_TOKEN's pushes start no workflow. So release-pr opens
 # it with the RELEASE_PLZ_TOKEN secret: a fine-grained personal access token for this repository only, with
-# Contents and Pull requests set to "Read and write". The tag is pushed with GITHUB_TOKEN on purpose: CI already
-# publishes the release from the push to main, so the tag must not start a second build.
+# Contents and Pull requests set to "Read and write". The tag is pushed with GITHUB_TOKEN, so it
+# starts no workflow either: release-images.yml starts CI on it.
 name: Release
 
 on:
@@ -25,7 +25,9 @@ jobs:
   release:
     runs-on: ubuntu-latest
     concurrency:
-      group: release-plz-release
+      # One group per commit: GitHub keeps a single waiting job per group and cancels the others, and the release
+      # commit's job must never be the one cancelled, because only that job creates the tag.
+      group: release-plz-release-${{ github.sha }}
       cancel-in-progress: false
     permissions:
       contents: write
