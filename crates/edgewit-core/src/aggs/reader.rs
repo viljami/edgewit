@@ -2,7 +2,7 @@
 //! document, and for bucket aggregations the rule that maps a value to its slot (see [`super::keyed`]).
 
 use num_traits::AsPrimitive;
-use std::sync::Arc;
+use std::{cell::RefCell, sync::Arc};
 
 use tantivy::{
     DocId, SegmentOrdinal, SegmentReader,
@@ -89,6 +89,8 @@ pub struct Reader {
     /// A block's values, for a column with one in every document.
     raws: Vec<i64>,
     ords: Vec<Option<u64>>,
+    /// The text of each ordinal a bucket was made for.
+    texts: RefCell<Vec<Option<Arc<str>>>>,
     /// The column's spans (see [`spans`]), when whole blocks of documents may share a bucket.
     spans: Option<Arc<Vec<Span>>>,
     pub subs: Vec<Reader>,
@@ -136,6 +138,7 @@ impl Reader {
                     firsts: Vec::new(),
                     raws: Vec::new(),
                     ords: Vec::new(),
+                    texts: RefCell::default(),
                     subs: Self::open(&agg.subs, &plan.subs, reader, segment)?,
                 })
             })
@@ -363,15 +366,29 @@ impl Reader {
         }
     }
 
+    /// The text of ordinal `ord`.
+    fn text(&self, ord: i64) -> Arc<str> {
+        let mut text = String::new();
+        if let (Some(column), Ok(ord)) = (self.columns.only_text(), u64::try_from(ord)) {
+            let _ = column.ord_to_str(ord, &mut text);
+        }
+        text.into()
+    }
+
     /// The bucket key of a slot's value or ordinal `raw`.
     #[must_use]
     pub fn key(&self, agg: &Agg, raw: i64) -> Key {
-        if let Slotting::Ordinals { .. } = self.slotting {
-            let mut text = String::new();
-            if let (Some(column), Ok(ord)) = (self.columns.only_text(), u64::try_from(raw)) {
-                let _ = column.ord_to_str(ord, &mut text);
+        if let Slotting::Ordinals { count } = self.slotting {
+            let Ok(ord) = usize::try_from(raw) else {
+                return Key::Text(Arc::default());
+            };
+            let mut texts = self.texts.borrow_mut();
+            if texts.is_empty() {
+                crate::breaker::grew(count * size_of::<Option<Arc<str>>>());
+                texts.resize(count, None);
             }
-            return Key::Text(text);
+            let text = texts[ord].get_or_insert_with(|| self.text(raw));
+            return Key::Text(Arc::clone(text));
         }
         bucket_key(agg, &Val::Int(raw)).unwrap_or(Key::Long(raw))
     }

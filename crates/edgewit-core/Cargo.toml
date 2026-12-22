@@ -15,7 +15,7 @@ base64 = "0.22"
 jiff = { version = "1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 getrandom = { version = "0.4", features = ["std"] }
 num-traits = "0.2.19"
-serde = { version = "1.0.230", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 serde_json = { version = "1.0.157", features = ["raw_value"] }
 crc32fast = "1.5.6"
 fancy-regex = "0.20.2"
@@ -37,3 +37,7 @@ sha3 = "0.10.9"
 rstest = "0.26"
 insta = { version = "1", features = ["json", "redactions"] }
 tempfile = "3.27.0"
+
+[[bench]]
+name = "buckets"
+harness = false

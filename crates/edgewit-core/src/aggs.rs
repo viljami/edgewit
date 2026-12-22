@@ -57,6 +57,12 @@ impl<'a> Reduction<'a> {
         }
     }
 
+    /// Takes the states of the search's only shard, which are the result as they stand.
+    pub fn only(&mut self, plans: Vec<Plan>, states: Vec<State>) {
+        self.states = states;
+        self.plans = Some(plans);
+    }
+
     /// Adds one shard's states, unless the search has no time left to show them.
     ///
     /// # Errors
@@ -83,9 +89,11 @@ impl<'a> Reduction<'a> {
     ///
     /// `too_many_buckets_exception` when the buckets pass `search.max_buckets`, `circuit_breaking_exception` when they
     /// pass the memory searches may use.
-    pub fn finish(self, charge: &Charge) -> Result<Map<String, Value>, IndexError> {
+    pub fn finish(mut self, charge: &Charge) -> Result<Map<String, Value>, IndexError> {
         let plans = self.plans.unwrap_or_default();
+        let others = composite::page::cut(self.aggs, &plans, &mut self.states);
         let mut rendered = render::render(self.aggs, &plans, self.states, charge)?;
+        composite::page::note(others, &mut rendered);
         limit::check(self.aggs, &rendered)?;
         meta::add(self.aggs, &mut rendered);
         Ok(rendered)
