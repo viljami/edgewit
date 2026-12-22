@@ -9,9 +9,8 @@ use super::{
 use crate::{
     analysis::Analyzer,
     fields,
-    mapping::FieldType,
+    mapping::{FieldType, Mappings},
     search::{
-        compile::{Context, compile},
         full_text::{Match, Operator as MatchOperator},
         fuzzy::{Fuzziness, Fuzzy},
         lucene_regex,
@@ -21,10 +20,12 @@ use crate::{
     },
 };
 
-/// Turns the clauses of `query` into queries on the fields of the shard `ctx`.
+/// Turns the clauses of `query` into queries on the fields of an index.
 pub(super) struct Expander<'a> {
-    pub ctx: &'a Context<'a>,
+    pub mappings: &'a Mappings,
     pub query: &'a QueryString,
+    /// Whether a query can run: a lenient query leaves out those that cannot.
+    pub runs: &'a dyn Fn(&Query) -> bool,
 }
 
 impl Expander<'_> {
@@ -89,7 +90,7 @@ impl Expander<'_> {
         self.query.minimum_should_match.is_some()
             && matches!(
                 &self.weighted(field, |_| true)[..],
-                [(name, _)] if matches!(fields::lookup(self.ctx.mappings, name), Some(FieldType::Text(_)))
+                [(name, _)] if matches!(fields::lookup(self.mappings, name), Some(FieldType::Text(_)))
             )
     }
 
@@ -257,7 +258,7 @@ impl Expander<'_> {
             .weighted(field, |kind| !matches!(kind, FieldType::GeoPoint))
             .into_iter()
             .map(|(name, weight)| {
-                let value = match fields::lookup(self.ctx.mappings, &name) {
+                let value = match fields::lookup(self.mappings, &name) {
                     Some(FieldType::Text(text)) => normalize(text.search_analyzer(), kind, pattern),
                     _ => pattern.to_owned(),
                 };
@@ -296,7 +297,7 @@ impl Expander<'_> {
     /// others'. A lenient query leaves out the fields that cannot hold the text; nothing matches when none is left.
     fn best_of(&self, mut queries: Vec<Query>) -> Query {
         if self.query.is_lenient() {
-            queries.retain(|query| compile(query, self.ctx).is_ok());
+            queries.retain(|query| (self.runs)(query));
         }
         match queries.len() {
             0 => Query::Ids {
@@ -320,9 +321,9 @@ impl Expander<'_> {
     ) -> Vec<(String, f32)> {
         let fields = self.fields(field);
         let named = fields.len() == 1 && !fields[0].0.contains('*');
-        multi_match::expand(self.ctx, &fields)
+        multi_match::expand(self.mappings, &fields)
             .into_iter()
-            .filter(|(name, _)| named || fields::lookup(self.ctx.mappings, name).is_some_and(&keep))
+            .filter(|(name, _)| named || fields::lookup(self.mappings, name).is_some_and(&keep))
             .collect()
     }
 }

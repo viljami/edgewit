@@ -56,6 +56,7 @@ use self::{
     collect::{Collected, Hit, TopHits, best},
     compile::Context,
     finish::finish,
+    highlight::Markers,
     nested::{Nesting, inner_hits},
     query::Query,
     request::{MAX_RESULT_WINDOW, SearchRequest, SortSpec},
@@ -199,10 +200,11 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         .into_iter()
         .skip(usize::try_from(request.from).unwrap_or(usize::MAX))
         .collect();
+    let mut markers = Markers::of(request);
     let mut rendered = page
         .iter()
         .map(|hit| {
-            let shown = render_hit(targets, request, &fields, hit, field_sorted)?;
+            let shown = render_hit(targets, request, &fields, hit, field_sorted, &mut markers)?;
             breaker::grew(breaker::size_of(&shown));
             charge.check("hits")?;
             Ok(shown)
@@ -381,12 +383,13 @@ fn collect_target(
     Ok((collected, Some((plans, states))))
 }
 
-fn render_hit(
-    targets: &[Target],
+fn render_hit<'a>(
+    targets: &'a [Target],
     request: &SearchRequest,
     fields: &[SortField],
     hit: &Hit,
     field_sorted: bool,
+    markers: &mut Markers<'a>,
 ) -> Result<Value, IndexError> {
     let (meta, shard) = &targets[hit.target];
     let searcher = shard.searcher();
@@ -463,9 +466,9 @@ fn render_hit(
             out.insert("fields".into(), Value::Object(shown));
         }
     }
-    if let Some(marked) = request.highlight.as_ref().and_then(|wanted| {
+    if let Some(marked) = markers.on(hit.target, &meta.mappings).and_then(|marker| {
         let source = serde_json::from_slice(bytes).unwrap_or(Value::Null);
-        highlight::render(wanted, &request.query, &source, &meta.mappings)
+        marker.render(&source)
     }) {
         out.insert("highlight".into(), Value::Object(marked));
     }

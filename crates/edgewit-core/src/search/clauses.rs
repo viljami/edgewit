@@ -151,7 +151,7 @@ impl Counter<'_> {
     /// The query of each field of `query`. OpenSearch gives a field that is not `text` all the words of a `query_string`
     /// up to its next operator as one value. Edgewit gives it one word at a time, so there these words do not count.
     fn fields(&self, query: &MultiMatch) -> Vec<Query> {
-        let mut queries = multi_match::queries(self.ctx, query);
+        let mut queries = multi_match::queries(self.ctx.mappings, query);
         let is_text = |query: &Query| match query {
             Query::Match(query) => matches!(
                 fields::lookup(self.ctx.mappings, &query.field),

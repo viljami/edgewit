@@ -17,6 +17,7 @@ use crate::{
     error::IndexError,
     fields,
     json_tree::{Kind, Node},
+    mapping::Mappings,
 };
 
 /// How `multi_match` searches each field and combines them.
@@ -157,19 +158,19 @@ fn number(node: &Node) -> Result<f32, IndexError> {
 
 /// The fields `query` searches on a shard, with their boosts: patterns expanded over the mapped fields, and the
 /// boosts of a field matched more than once multiplied, as OpenSearch's `QueryParserHelper` does.
-fn resolve(ctx: &Context<'_>, query: &MultiMatch) -> Vec<(String, f32)> {
-    expand(ctx, &query.fields)
+fn resolve(mappings: &Mappings, query: &MultiMatch) -> Vec<(String, f32)> {
+    expand(mappings, &query.fields)
 }
 
 /// `patterns` (every field when empty) expanded over the mapped fields, with their boosts.
-pub(super) fn expand(ctx: &Context<'_>, patterns: &[(String, f32)]) -> Vec<(String, f32)> {
+pub(super) fn expand(mappings: &Mappings, patterns: &[(String, f32)]) -> Vec<(String, f32)> {
     let all = [("*".to_owned(), 1.0)];
     let patterns = if patterns.is_empty() {
         &all[..]
     } else {
         patterns
     };
-    let leaves = fields::leaves(ctx.mappings);
+    let leaves = fields::leaves(mappings);
     let mut resolved: Vec<(String, f32)> = Vec::new();
     for (pattern, weight) in patterns {
         let names: Vec<&str> = if pattern.contains('*') {
@@ -242,7 +243,7 @@ pub fn as_bool(ctx: &Context<'_>, query: &MultiMatch) -> Option<Bool> {
         0.0
     };
     let summed = query.tie_breaker.unwrap_or(default_tie_breaker).to_bits() == 1.0_f32.to_bits();
-    let fields = resolve(ctx, query);
+    let fields = resolve(ctx.mappings, query);
     (summed && fields.len() > 1).then(|| Bool {
         should: fields
             .iter()
@@ -254,8 +255,8 @@ pub fn as_bool(ctx: &Context<'_>, query: &MultiMatch) -> Option<Bool> {
 }
 
 /// The queries `query` takes the best of, one per resolved field.
-pub(super) fn queries(ctx: &Context<'_>, query: &MultiMatch) -> Vec<Query> {
-    resolve(ctx, query)
+pub(super) fn queries(mappings: &Mappings, query: &MultiMatch) -> Vec<Query> {
+    resolve(mappings, query)
         .iter()
         .map(|(field, weight)| field_query(query, field, query.boost * weight))
         .collect()
@@ -270,7 +271,7 @@ pub fn compile(ctx: &Context<'_>, query: &MultiMatch) -> Result<Compiled, IndexE
     if let Some(summed) = as_bool(ctx, query) {
         return super::boolean::boolean(ctx, &summed);
     }
-    let mut queries = queries(ctx, query)
+    let mut queries = queries(ctx.mappings, query)
         .iter()
         .map(|query| super::compile::compile(query, ctx))
         .collect::<Result<Vec<_>, _>>()?;
@@ -290,7 +291,7 @@ pub fn single_match(ctx: &Context<'_>, query: &MultiMatch) -> Option<Match> {
     if query.kind == Type::Phrase {
         return None;
     }
-    match resolve(ctx, query).as_slice() {
+    match resolve(ctx.mappings, query).as_slice() {
         [(field, weight)] => Some(field_match(query, field, *weight)),
         _ => None,
     }
