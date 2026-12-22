@@ -7,12 +7,12 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use http::{HeaderValue, Method, StatusCode};
 use serde_json::{Value, json};
 
-use super::{Cluster, tls::certificates};
+use super::{Cluster, central::Central, tls::certificates};
 
 /// The bcrypt hash of `test-password`, at the lowest cost, for speed.
 const HASH: &str = "$2b$04$kvQPRrRp1LwUqzrRiFrPM.sKVcgLzfN4eU9FDAxiVI6CkPnOvOefS";
 
-const USERS: &str = "admin:\n  hash: \"HASH\"\n  backend_roles: [admin]\nkirk:\n  hash: \"HASH\"\n";
+const USERS: &str = "admin:\n  hash: \"HASH\"\n  backend_roles: [admin]\nkirk:\n  hash: \"HASH\"\nuhura:\n  hash: \"HASH\"\n";
 
 const ROLES: &str = r#"own_documents:
   cluster_permissions: [cluster_composite_ops_ro]
@@ -22,9 +22,14 @@ const ROLES: &str = r#"own_documents:
       fls: ['~ssn']
       masked_fields: [note]
       allowed_actions: [read]
+forwards:
+  cluster_permissions: ["cluster:admin/edgewit/forward/*"]
+  index_permissions:
+    - index_patterns: ["logs-*"]
+      allowed_actions: [read]
 "#;
 
-const MAPPING: &str = "all_access:\n  backend_roles: [admin]\nown_documents:\n  users: [kirk]\n";
+const MAPPING: &str = "all_access:\n  backend_roles: [admin]\nown_documents:\n  users: [kirk]\nforwards:\n  users: [kirk, uhura]\n";
 
 fn login(user: &str) -> HeaderValue {
     let encoded = STANDARD.encode(format!("{user}:test-password"));
@@ -163,4 +168,54 @@ async fn a_restricted_user_reads_only_what_the_roles_leave_on_every_node() {
     for doc in found {
         assert_restricted(&doc["_source"]);
     }
+}
+
+/// A forwarding rule (ADR 0129) reads with the permissions of the user who wrote it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_forwarding_rule_sends_only_what_its_user_may_read() {
+    let central = Central::start().await;
+    let url = format!("http://{}", central.address);
+    let env = |dir: &Path| {
+        let mut env = secured(dir);
+        env.push(("EDGEWIT_FORWARD__TARGETS__CENTRAL__URL".to_owned(), url));
+        env
+    };
+    let mut cluster = Cluster::start_as(env, Some(login("admin"))).await;
+    let at = cluster.node("c1");
+    for index in ["logs-1", "other"] {
+        let path = format!("/{index}/_doc/a?refresh=true");
+        let (status, answer) = cluster
+            .call(at, Method::PUT, &path, Some(r#"{"n":1}"#))
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{answer}");
+    }
+
+    let rule = |index: &str| json!({"index": index, "target": "central"}).to_string();
+    let path = "/_edgewit/_forward/up";
+    cluster.auth = Some(login("uhura"));
+    let (status, refused) = cluster
+        .call(at, Method::PUT, path, Some(&rule("other")))
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{refused}");
+    let reason = refused["error"]["reason"].as_str().expect("a reason");
+    assert!(
+        reason.starts_with("no permissions for [indices:data/read/changes]"),
+        "{reason}"
+    );
+    let (status, answer) = cluster
+        .call(at, Method::PUT, path, Some(&rule("logs-*")))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    cluster
+        .wait(at, path, |rule| rule["indices"][0]["sent"] == 1)
+        .await;
+    assert_eq!(central.documents("logs-1").len(), 1);
+    assert_eq!(central.documents("other").len(), 0);
+
+    // Kirk's roles hide documents and fields, which a rule cannot.
+    cluster.auth = Some(login("kirk"));
+    let (status, refused) = cluster
+        .call(at, Method::PUT, path, Some(&rule("logs-*")))
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{refused}");
 }

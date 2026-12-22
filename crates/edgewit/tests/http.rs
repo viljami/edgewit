@@ -221,6 +221,10 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/_plugins/_ism/explain",
             "/_plugins/_ism/explain/{index}",
             "/_edgewit/{index}/_changes",
+            "/_edgewit/_forward",
+            "/_edgewit/_forward/{name}",
+            "/_edgewit/_forward/{name}/_pause",
+            "/_edgewit/_forward/{name}/_resume",
             OPENAPI_PATH,
             DOCS_PATH
         ])

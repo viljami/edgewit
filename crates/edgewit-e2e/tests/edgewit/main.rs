@@ -23,6 +23,7 @@ mod delete;
 mod documents;
 mod durability;
 mod errors;
+mod forward;
 mod health;
 mod index_names;
 mod indices;
