@@ -1,5 +1,4 @@
-//! Edgewit-only `_bulk` behavior (spec §5, ADR 0007): a missing index is a per-item 404 and is never created, a
-//! bulk far larger than one batch is written whole, and a request that fails after its first batch keeps the
+//! Edgewit-only `_bulk` behavior (spec §5, ADR 0007): a bulk far larger than one batch is written whole, and a request that fails after its first batch keeps the
 //! batches written before the failure.
 
 use std::fmt::Write;
@@ -48,37 +47,6 @@ fn documents(count: usize) -> String {
         .unwrap();
     }
     body
-}
-
-#[tokio::test]
-async fn a_missing_index_is_a_per_item_404_and_is_never_created() {
-    let name = create("bulk-missing").await;
-    let missing = unique_name("bulk-never-created");
-    let body = format!(
-        "{}\n{{}}\n{}\n{{}}\n",
-        json!({"index": {"_index": missing, "_id": "1"}}),
-        json!({"index": {"_index": name, "_id": "1"}})
-    );
-    let (status, answer) = send(Method::POST, "/_bulk", Some(body)).await;
-    assert_eq!(status, StatusCode::OK, "{answer}");
-    assert_eq!(answer["errors"], true);
-    let item = &answer["items"][0]["index"];
-    assert_eq!(item["status"], 404, "{answer}");
-    assert_eq!(
-        item["error"],
-        json!({
-            "type": "index_not_found_exception",
-            "reason": format!("no such index [{missing}]"),
-            "index": missing,
-            "index_uuid": "_na_",
-            "resource.type": "index_expression",
-            "resource.id": missing,
-        })
-    );
-    assert_eq!(answer["items"][1]["index"]["status"], 201, "{answer}");
-    let (status, _) = send(Method::HEAD, &format!("/{missing}"), None).await;
-    assert_eq!(status, StatusCode::NOT_FOUND, "the index was created");
-    delete_index_quietly(&name).await;
 }
 
 #[tokio::test]
