@@ -22,26 +22,9 @@ use crate::{
     date_math,
     error::{ErrorKind, IndexError},
     fields::{self, Indexed},
-    mapping::{FieldType, Mappings},
-    settings::Limits,
-    store::{FIELDS, SchemaFields},
+    mapping::FieldType,
+    store::FIELDS,
 };
-
-/// What a query needs to know about the shard it runs on.
-pub struct Context<'a> {
-    pub mappings: &'a Mappings,
-    pub searcher: &'a Searcher,
-    pub schema: SchemaFields,
-    /// Epoch milliseconds for `now` in date math.
-    pub now: i64,
-    pub index: &'a str,
-    pub uuid: &'a str,
-    /// The index's limits on a query's size.
-    pub limits: &'a Limits,
-    /// With `dfs_query_then_fetch` (ADR 0019): every shard the search runs on, whose term and collection statistics
-    /// score text together. Empty: this shard's own statistics, as `query_then_fetch` scores.
-    pub peers: &'a [Searcher],
-}
 
 pub(super) type Compiled = Box<dyn TantivyQuery>;
 
@@ -76,7 +59,9 @@ pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::Match(query) => super::text::match_query(ctx, query)?,
         Query::MatchPhrase(query) => super::text::match_phrase(ctx, query)?,
         Query::PhrasePrefix(query) => super::phrase_prefix::compile(ctx, query)?,
-        Query::ConstantScore { filter, boost } => constant(compile(filter, ctx)?, *boost),
+        Query::ConstantScore { filter, boost } => {
+            constant(compile(filter, &ctx.unscored())?, *boost)
+        }
         Query::DisMax {
             queries,
             tie_breaker,
@@ -101,6 +86,7 @@ pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::MultiMatch(query) => super::multi_match::compile(ctx, query)?,
         Query::TermPattern(query) => super::term_pattern::compile(ctx, query)?,
         Query::Fuzzy(query) => super::fuzzy::compile(ctx, query)?,
+        Query::Nested(query) => super::nested::compile(ctx, query)?,
         Query::QueryString(query) => compile(&super::query_string::expand(ctx, query)?, ctx)?,
     })
 }
@@ -316,7 +302,8 @@ fn not_an_ip(ctx: &Context<'_>, value: &Value) -> IndexError {
 /// Lucene's BM25 score of a one-term boolean match: no norms, so the length factor is 1.
 fn bm25(ctx: &Context<'_>, path: &str, flag: bool) -> f32 {
     let (mut with_value, mut with_field) = (0_u64, 0_u64);
-    for reader in ctx.searcher.segment_readers() {
+    let segments = ctx.weighed_by().iter().flat_map(Searcher::segment_readers);
+    for reader in segments {
         let Ok(columns) = Columns::open(reader, path) else {
             continue;
         };
@@ -475,9 +462,11 @@ fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexError> {
 }
 
 pub mod access;
+mod context;
 mod exists;
 
 use access::searched;
+pub use context::Context;
 use exists::exists;
 
 #[cfg(test)]
