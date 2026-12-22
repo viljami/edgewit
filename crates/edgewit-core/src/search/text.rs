@@ -138,6 +138,7 @@ pub fn match_query(ctx: &Context<'_>, query: &Match) -> Result<Compiled, crate::
         Analyzed::Tokens(tokens) => tokens,
         Analyzed::Done(compiled) => return Ok(compiled),
     };
+    super::limits::check_clauses(ctx, tokens.len())?;
     let path = query.field.as_str();
     let stats = stats_of(ctx, path);
     // How many clauses must match; `None` for all. One token is a term query, which `minimum_should_match`

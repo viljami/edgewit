@@ -24,6 +24,8 @@ use crate::error::IndexError;
 ///
 /// Those of its clauses.
 pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> {
+    let clauses = [&query.must, &query.must_not, &query.should, &query.filter];
+    super::limits::check_clauses(ctx, clauses.map(Vec::len).iter().sum())?;
     let asked_required = !query.must.is_empty() || !query.filter.is_empty();
     let items = |clauses: &[Query]| -> Result<Vec<rewrite::Item>, IndexError> {
         clauses

@@ -41,6 +41,7 @@ pub fn validate(
             now,
             index: &meta.name,
             uuid: &meta.uuid,
+            max_terms: meta.settings.max_terms(),
             peers: &[],
         };
         let result =

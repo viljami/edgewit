@@ -43,6 +43,7 @@ pub fn explain(
         now: now(),
         index: &meta.name,
         uuid: &meta.uuid,
+        max_terms: meta.settings.max_terms(),
         peers: &[],
     };
     let compiled = compile::compile(query, &ctx)?;

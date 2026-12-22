@@ -18,6 +18,7 @@ pub mod fuzzy;
 pub mod geo_query;
 pub mod highlight;
 pub mod hit_count;
+pub mod limits;
 pub mod lucene_regex;
 pub mod multi_match;
 pub mod nested;
@@ -289,6 +290,7 @@ fn collect_target(
         now: plan.now,
         index: &meta.name,
         uuid: &meta.uuid,
+        max_terms: meta.settings.max_terms(),
         peers: plan.peers,
     };
     let effective = filtered(&request.query, &request.filters, &meta.name);
@@ -476,6 +478,7 @@ pub fn count_filtered(
             now,
             index: &meta.name,
             uuid: &meta.uuid,
+            max_terms: meta.settings.max_terms(),
             peers: &[],
         };
         let compiled = compile::compile(query, &ctx).map_err(|err| err.on_shard(&meta.name))?;
