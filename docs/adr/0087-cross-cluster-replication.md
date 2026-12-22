@@ -51,7 +51,8 @@ answers every document written since a per-shard cursor and every delete since, 
 
 1. **Follower indices** (this ADR): start, pause, resume, stop and status, with a leader whose primaries are all on
    the node that answers (a cluster of one, the common edge site).
-2. **Leaders of any size**: the change feed in a cluster (ADR 0074's milestone 4), each shard read from its primary.
+2. **Leaders of any size**: the change feed in a cluster (ADR 0074's milestone 4), each shard read from its primary
+   (done, ADR 0088).
 3. **Auto-follow and stats**: `_plugins/_replication/_autofollow` rules that start a follower for each new leader
    index matching a pattern, and `leader_stats`, `follower_stats` and `autofollow_stats`.
 
