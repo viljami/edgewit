@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use rstest::rstest;
 
 use super::{Security, Source, check};
+use crate::config::tests::load_env;
 
 fn enabled(source: Source, config_dir: Option<&str>) -> Security {
     Security {
@@ -92,4 +93,33 @@ fn masking_settings_that_cannot_hash_are_refused(
 #[case::legacy(masking(None, Some("BLAKE2B_LEGACY_DEFAULT")))]
 fn masking_settings_that_can_hash_are_accepted(#[case] security: Security) {
     assert_eq!(check(&security, false, false), None);
+}
+
+#[test]
+fn dashboards_tenants_are_set_from_the_environment() {
+    let config = load_env(&[
+        ("EDGEWIT_DATA_DIR", "/tmp/x"),
+        (
+            "EDGEWIT_SECURITY__DASHBOARDS__MULTITENANCY_ENABLED",
+            "false",
+        ),
+        (
+            "EDGEWIT_SECURITY__DASHBOARDS__PRIVATE_TENANT_ENABLED",
+            "false",
+        ),
+        ("EDGEWIT_SECURITY__DASHBOARDS__DEFAULT_TENANT", "ops"),
+        ("EDGEWIT_SECURITY__DASHBOARDS__INDEX", ".dashboards"),
+        (
+            "EDGEWIT_SECURITY__DASHBOARDS__SERVER_USERNAME",
+            "dashboards",
+        ),
+    ])
+    .expect("every security.dashboards key has a variable");
+
+    let dashboards = config.security.dashboards;
+    assert!(!dashboards.multitenancy_enabled);
+    assert!(!dashboards.private_tenant_enabled);
+    assert_eq!(dashboards.default_tenant, "ops");
+    assert_eq!(dashboards.index, ".dashboards");
+    assert_eq!(dashboards.server_username, "dashboards");
 }
