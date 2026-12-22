@@ -21,8 +21,8 @@ Every change since 3.45 is in the [changelog](https://github.com/viljami/edgewit
 
 | Version | New |
 |---|---|
-| vNEXT | [Rules that copy an index to a central OpenSearch](../../blog/edge-to-opensearch/) |
-| vNEXT | [Data streams](../../blog/data-streams/): one name for new documents, over hidden indices that roll over and expire by policy. Reading an alias of a closed index is a 400, as in OpenSearch, no longer an answer without that index |
+| 6.1.0 | [Rules that copy an index to a central OpenSearch](../../blog/edge-to-opensearch/) |
+| 6.1.0 | [Data streams](../../blog/data-streams/): one name for new documents, over hidden indices that roll over and expire by policy. Reading an alias of a closed index is a 400, as in OpenSearch, no longer an answer without that index |
 | 6.0.1 | `highlight` marks a `keyword` value whole |
 | **6.0** | [Settings that protect a cluster](../../blog/settings-that-hold/): read-only blocks, names for destructive requests, a shard limit, and a say in which copies are allocated and rebalanced |
 

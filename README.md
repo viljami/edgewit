@@ -19,7 +19,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Aggregations:** `terms`, histograms, ranges, `composite`, `multi_terms`, `nested`, percentiles, `cardinality`,
   `top_hits` and pipelines. `terms` counts are exact on any number of shards.
 - **Ingest:** streamed `_bulk`, dynamic mappings and templates, pipelines with 31 processors such as `grok`.
-- **Index management:** aliases, templates, data streams (vNEXT), rollover, Index State Management, rollups and data retention.
+- **Index management:** aliases, templates, data streams (6.1.0), rollover, Index State Management, rollups and data retention.
 - **Clusters:** an elected manager (Raft), replicas with failover, disk watermarks, zones, rolling upgrades, and search
   and replication across clusters.
 - **Backups:** incremental snapshots to a directory, S3, Azure or Google Cloud, on a schedule.
@@ -32,7 +32,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **A change feed:** `GET /_edgewit/{index}/_changes` lists every change since a cursor, so another system can keep a copy
   of an index.
 - **Edge to OpenSearch:** a rule, `PUT /_edgewit/_forward/{name}`, copies an index to a central OpenSearch: every create,
-  update and delete, through outages, restarts and failovers (vNEXT).
+  update and delete, through outages, restarts and failovers (6.1.0).
 
 In the [benchmark](https://viljami.github.io/edgewit/reference/benchmarks/), on 2.7 million log lines, Edgewit is
 measured beside OpenSearch and Quickwit: memory, disk, ingest and 21 searches.

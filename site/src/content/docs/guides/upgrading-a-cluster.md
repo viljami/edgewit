@@ -13,7 +13,7 @@ that no acknowledged write is missing from any copy.
   [releases](../../project/releases/) in between; each new major version has its own upgrade page.
 - **Have a replica of every index you need during the upgrade.** An index with `number_of_replicas: 0` cannot be read
   or written while its node restarts. Nothing is lost, but clients get errors until the node is back.
-- **Take a [snapshot](../backups/).** It is the way back: from vNEXT on, an older release
+- **Take a [snapshot](../backups/).** It is the way back: from 6.1.0 on, an older release
   [refuses to start](#going-back) on data a newer one has written.
 - **Give clients more than one node,** or a load balancer in front of all of them, and let them retry. A request to the
   node you are replacing fails, and writes to a shard wait or answer `503` until a replica has taken over.
@@ -68,7 +68,7 @@ edgewit: cannot open data_dir: /data: cannot downgrade a node from version [5.3.
 - **To go back:** start the older release with an empty `data_dir` and restore the snapshot from before the upgrade.
 
 You can override the check by setting `version` in `node.json` to the older release. The older release may then misread
-the data and lose documents, so do that only with a copy. Releases before vNEXT do not check.
+the data and lose documents, so do that only with a copy. Releases before 6.1.0 do not check.
 
 ## What is tested
 

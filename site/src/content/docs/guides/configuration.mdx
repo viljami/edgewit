@@ -104,7 +104,7 @@ edgewit --config edgewit.toml
 | `transport.port`, `transport.host`, `transport.publish_host` | the same pattern | `9300`, the host of `bind`, found from the seed hosts | Where other nodes reach this one |
 | `transport.tls.cert_file`, `transport.tls.key_file`, `transport.tls.ca_file` | `EDGEWIT_TRANSPORT__TLS__CERT_FILE`, … | unset | Mutual TLS between nodes; all three or none |
 | `path.repo` | `EDGEWIT_PATH__REPO` (comma list) or `path.repo` | empty | Directories `fs` snapshot repositories may live in; none until set |
-| `forward.targets.<name>.url`, `.username`, `.password`, `.password_file`, `.ca_file` | `EDGEWIT_FORWARD__TARGETS__<NAME>__URL`, … | none | The OpenSearch clusters that [forwarding rules](../forwarding/) may send to (vNEXT) |
+| `forward.targets.<name>.url`, `.username`, `.password`, `.password_file`, `.ca_file` | `EDGEWIT_FORWARD__TARGETS__<NAME>__URL`, … | none | The OpenSearch clusters that [forwarding rules](../forwarding/) may send to (6.1.0) |
 | `plugins.sidecars` | `EDGEWIT_PLUGINS__SIDECARS` (comma list) | empty | `<name>=http://<host>:<port>` per [sidecar plugin](../plugins/) |
 | `plugins.timeout_secs` | `EDGEWIT_PLUGINS__TIMEOUT_SECS` | `60` | How long a sidecar plugin has to start its answer; then 504 |
 

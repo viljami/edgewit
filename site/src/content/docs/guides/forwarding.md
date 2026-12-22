@@ -3,7 +3,7 @@ title: Forwarding to OpenSearch
 description: Send an Edgewit index on to a central OpenSearch, every create, update and delete, with a rule that survives restarts, outages and failovers.
 ---
 
-A forwarding rule (vNEXT) copies an index to an OpenSearch cluster as it changes. Edgewit reads the index's
+A forwarding rule (6.1.0) copies an index to an OpenSearch cluster as it changes. Edgewit reads the index's
 [change feed](../change-feed/) once a second, sends each create, update and delete with `_bulk`, and stores how far it
 got. When the target is away, the rule waits and goes on from there.
 
