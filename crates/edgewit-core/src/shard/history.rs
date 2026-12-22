@@ -174,6 +174,15 @@ impl History {
         self.save()
     }
 
+    /// Forgets the deletes from `seq_no` on: the copy is taken back to there. The deletes that undo its own writes come
+    /// with `_seq_no` 0 and are no operations of the shard, so none is kept from there.
+    pub fn back(&mut self, seq_no: u64) {
+        self.from = self.from.max(1);
+        self.deletes
+            .retain(|record| (1..seq_no).contains(&record.seq_no));
+        self.dirty = true;
+    }
+
     /// Up to which `_seq_no` a copy that holds every operation of `term` below `next_seq_no` agrees with this one,
     /// which holds every operation below `own`: where the next term started, when that is below. `None` for a term
     /// this copy did not live through.

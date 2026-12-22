@@ -1,18 +1,21 @@
 //! Repairing a replica from its primary (ADR 0052, ADR 0128): with only the operations it lacks, or whole.
 //!
 //! Two copies agree up to where the shorter one ends when they followed the same primary. Each copy keeps where the
-//! primary terms it lived through started, so a primary knows how far a copy of an older term agrees with it.
+//! primary terms it lived through started, so a primary knows how far a copy of an older term agrees with it. One that
+//! holds more than that is taken back to there first ([`take_back`]).
 //!
 //! A repair comes in parts. From the first to the last one the copy's documents are of no known term, on disk too, so
 //! it takes no writes, and a repair that is interrupted starts again with a whole copy.
 
-use std::io;
+use std::{collections::HashSet, io};
 
 use serde::{Deserialize, Serialize};
 
 use crate::{error::IndexError, wal::Record};
 
 use super::{Inner, Shard, history::Start, replica::index_record};
+
+mod take_back;
 
 /// What a copy holds: every operation below `next_seq_no`, of the primary of `term`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,6 +42,9 @@ pub struct Repair {
     /// 0128 sends none.
     #[serde(default)]
     pub starts: Vec<Start>,
+    /// In the first part for a copy that is taken back: up to which `_seq_no` it agrees with the primary.
+    #[serde(default)]
+    pub back: Option<u64>,
 }
 
 /// What a primary sends to a replica it repairs.
@@ -47,6 +53,9 @@ pub struct Source {
     /// The term the primary holds the shard in.
     pub term: u64,
     pub starts: Vec<Start>,
+    /// The `_seq_no` up to which the copy agrees with the primary, when it holds more and is taken back to there.
+    /// Records older than that are how the primary holds the documents the copy wrote itself.
+    pub back: Option<u64>,
     /// The operations to send, oldest first.
     pub records: Vec<Record>,
     /// The primary's next `_seq_no`.
@@ -93,19 +102,14 @@ impl Shard {
         Ok(Source {
             term,
             starts: self.lock().history.starts().to_vec(),
+            back: None,
             records,
             next_seq_no,
         })
     }
 
-    /// Every operation a copy that holds `held` lacks: each document last written since, and each delete since.
-    /// `None` when the copy may hold a write this primary never got, or it is not certain what it lacks. Commits
-    /// first; call it inside [`Shard::exclusive`].
-    ///
-    /// # Errors
-    ///
-    /// This copy is not the primary, or any tantivy or I/O failure.
-    pub fn lacks(&self, held: &Checkpoint) -> Result<Option<Source>, IndexError> {
+    /// Up to which `_seq_no` a copy that holds `held` agrees with this primary, or `None` when that is not certain.
+    fn agrees(&self, held: &Checkpoint) -> Result<Option<u64>, IndexError> {
         let mut inner = self.lock_kept()?;
         let term = self.lead(&mut inner)?;
         if held.term != term && !held.known {
@@ -114,24 +118,55 @@ impl Shard {
         let shared = inner
             .history
             .shared(held.term, held.next_seq_no, inner.next_seq_no);
-        if shared != Some(held.next_seq_no) {
+        // More than its own primary holds, or nothing in common: that copy starts over.
+        Ok(shared.filter(|at| *at == held.next_seq_no || held.term != term && *at > 0))
+    }
+
+    /// Every operation a copy that holds `held` lacks: each document last written since, and each delete since. When
+    /// it holds writes this primary never got, `written` answers which documents it wrote or deleted from a `_seq_no`
+    /// on ([`Shard::written_since`]), and how this primary holds those comes first. `None` when it is not certain
+    /// what the copy lacks. Commits first; call it inside [`Shard::exclusive`].
+    ///
+    /// # Errors
+    ///
+    /// This copy is not the primary, or any tantivy or I/O failure.
+    pub fn lacks(
+        &self,
+        held: &Checkpoint,
+        written: impl FnOnce(u64) -> Option<Vec<String>>,
+    ) -> Result<Option<Source>, IndexError> {
+        let Some(at) = self.agrees(held)? else {
             return Ok(None);
-        }
-        let Some(mut records) = inner.history.deletes_since(held.next_seq_no) else {
+        };
+        let back = (at < held.next_seq_no).then_some(at);
+        // Asks another node, so not while holding the lock.
+        let Some(undone) = back.map_or(Some(Vec::new()), written) else {
+            return Ok(None);
+        };
+        let mut inner = self.lock_kept()?;
+        let term = self.lead(&mut inner)?;
+        let Some(mut records) = inner.history.deletes_since(at) else {
             return Ok(None);
         };
         inner.commit()?;
         records.extend(
             inner
                 .store
-                .docs_since(held.next_seq_no)?
+                .docs_since(at)?
                 .into_iter()
                 .map(|(id, doc)| index_record(id, doc)),
         );
+        let sent: HashSet<String> = records.iter().map(|record| record.id.clone()).collect();
+        for id in undone {
+            if !sent.contains(&id) {
+                records.push(inner.held(id)?);
+            }
+        }
         records.sort_by_key(|record| record.seq_no);
         Ok(Some(Source {
             term,
             starts: inner.history.starts().to_vec(),
+            back,
             records,
             next_seq_no: inner.next_seq_no,
         }))
@@ -182,9 +217,9 @@ impl Shard {
         repair: Option<Repair>,
     ) -> io::Result<()> {
         let mut inner = self.lock_kept()?;
-        let next = inner.next_seq_no;
         if let Some(repair) = &repair {
             if let Some(from) = &repair.from {
+                let next = inner.next_seq_no;
                 // Writes of the primary's own term may have reached the copy since it said what it holds.
                 let holds =
                     next == from.next_seq_no || from.term == term && next > from.next_seq_no;
@@ -199,6 +234,11 @@ impl Shard {
             return Err(other_repair());
         }
         inner.settle()?;
+        if let Some(at) = repair.as_ref().and_then(|repair| repair.back) {
+            inner.history.back(at);
+            inner.next_seq_no = at;
+        }
+        let next = inner.next_seq_no;
         inner.take(records)?;
         let reached = records.last().map_or(0, |record| record.seq_no + 1);
         inner.next_seq_no = next.max(next_seq_no.unwrap_or(reached));

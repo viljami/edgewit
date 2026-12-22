@@ -238,9 +238,26 @@ impl Engine {
         Ok(shard.checkpoint())
     }
 
+    /// The documents this node's copy of shard `number` of index `uuid` wrote or deleted from `seq_no` on, or `None`
+    /// when it does not know them all or they are too many (ADR 0128).
+    ///
+    /// # Errors
+    ///
+    /// No such copy here, or reading it fails.
+    pub fn written_since(
+        &self,
+        uuid: &str,
+        number: u32,
+        seq_no: u64,
+    ) -> Result<Option<Vec<String>>, IndexError> {
+        let (_, shard) = self.copy_of(uuid, number)?;
+        Ok(shard.written_since(seq_no)?)
+    }
+
     /// Gives `send` the operations a copy that holds `held` lacks of this node's primary of shard `number` of index
-    /// `uuid`, or `None` when that is not certain. No write reaches the shard until `send` ends, so it can bring a
-    /// replica up to date (ADR 0052).
+    /// `uuid`, or `None` when that is not certain. `written` asks that copy which documents it wrote from a `_seq_no`
+    /// on ([`Engine::written_since`]). No write reaches the shard until `send` ends, so it can bring a replica up to
+    /// date (ADR 0052).
     ///
     /// # Errors
     ///
@@ -250,11 +267,12 @@ impl Engine {
         uuid: &str,
         number: u32,
         held: &Checkpoint,
+        written: impl FnOnce(u64) -> Option<Vec<String>>,
         send: impl FnOnce(Option<Source>) -> Result<T, IndexError>,
     ) -> Result<T, IndexError> {
         let (meta, shard) = self.copy_of(uuid, number)?;
         self.check_local(&meta, number)?;
-        shard.exclusive(|| send(shard.lacks(held)?))
+        shard.exclusive(|| send(shard.lacks(held, written)?))
     }
 
     /// Applies part of a primary's changes to this node's copy of shard `number` of index `uuid`; `next_seq_no` comes
