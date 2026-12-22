@@ -395,6 +395,10 @@ fn replication(rest: &[&str]) -> Access {
         ["autofollow_stats"] => {
             return cluster(&["indices:admin/plugins/replication/autofollow/stats"]);
         }
+        ["follower_stats"] => {
+            return cluster(&["indices:admin/plugins/replication/follower/stats"]);
+        }
+        ["leader_stats"] => return cluster(&["indices:admin/plugins/replication/index/stats"]),
         [_, "_start"] => "indices:admin/plugins/replication/index/start",
         [_, "_pause"] => "indices:admin/plugins/replication/index/pause",
         [_, "_resume"] => "indices:admin/plugins/replication/index/resume",

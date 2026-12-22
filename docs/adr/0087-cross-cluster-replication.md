@@ -55,7 +55,7 @@ answers every document written since a per-shard cursor and every delete since, 
    (done, ADR 0088).
 3. **Auto-follow and stats**: `_plugins/_replication/_autofollow` rules that start a follower for each new leader
    index matching a pattern, and `leader_stats`, `follower_stats` and `autofollow_stats` (auto-follow and
-   `autofollow_stats` done, ADR 0089).
+   `autofollow_stats` done, ADR 0089; `leader_stats` and `follower_stats` done, ADR 0090).
 
 ## Consequences
 

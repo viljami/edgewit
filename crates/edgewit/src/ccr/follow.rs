@@ -49,6 +49,7 @@ pub async fn run(context: Arc<Context>) {
     loop {
         every.tick().await;
         if !context.cluster.is_leader() {
+            context.cluster.replication.forget_followers();
             continue;
         }
         let followers = match store::load(&context.node.data_dir) {
@@ -100,6 +101,13 @@ async fn step(context: &Arc<Context>, name: &str, follower: &Follower) -> Step {
         user: follower.user.clone(),
     };
     let answer = leader::ask(&context.cluster, remote, leader::CHANGES, &ask).await;
+    let counts = &context.cluster.replication;
+    match &answer {
+        Ok(Answer::Changes { changes, .. }) => {
+            counts.follow(name, |of| of.read += changes.len() as u64);
+        }
+        _ => counts.follow(name, |of| of.failed_reads += 1),
+    }
     let (changes, next, visible) = match answer {
         Ok(Answer::Changes {
             changes,
@@ -119,10 +127,18 @@ async fn step(context: &Arc<Context>, name: &str, follower: &Follower) -> Step {
         }
     };
     let caught_up = changes.len() < MAX_SIZE;
-    if !changes.is_empty()
-        && let Err(reason) = replay(context, name, &changes).await
-    {
-        return Step::Retry(reason);
+    if !changes.is_empty() {
+        let started = std::time::Instant::now();
+        let replayed = replay(context, name, &changes).await;
+        let millis = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        if let Err(reason) = replayed {
+            counts.follow(name, |of| of.failed_writes += 1);
+            return Step::Retry(reason);
+        }
+        counts.follow(name, |of| {
+            of.written += changes.len() as u64;
+            of.write_millis += millis;
+        });
     }
     Step::Replayed {
         next,
