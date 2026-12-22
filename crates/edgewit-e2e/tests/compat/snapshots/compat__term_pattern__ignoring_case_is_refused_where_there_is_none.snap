@@ -1,0 +1,106 @@
+---
+source: crates/edgewit-e2e/tests/compat/term_pattern.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "[n] field which is of type [long], does not support case insensitive term queries",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[n] field which is of type [long], does not support case insensitive term queries",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"term\":{\"n\":{\"case_insensitive\":true,\"value\":1}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"term\":{\"n\":{\"case_insensitive\":false,\"value\":1}}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse value [yes] as only [true] or [false] are allowed.",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [yes] as only [true] or [false] are allowed.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"term\":{\"body\":{\"case_insensitive\":\"yes\",\"value\":\"fox\"}}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse value [yes] as only [true] or [false] are allowed.",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [yes] as only [true] or [false] are allowed.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"prefix\":{\"body\":{\"case_insensitive\":\"yes\",\"value\":\"fox\"}}},\"size\":20}",
+    "status": 400
+  }
+]

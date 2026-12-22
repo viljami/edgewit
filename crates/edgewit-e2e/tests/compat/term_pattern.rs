@@ -73,3 +73,57 @@ async fn prefix_and_wildcard_refuse_bad_queries() {
     .await;
     assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
 }
+
+/// Only the letters `a` to `z` are found in either case, but in a regular expression every letter is.
+#[tokio::test]
+async fn only_ascii_letters_ignore_case() {
+    let mut t = searchable("ascii-any-case").await;
+    let any_case = |kind: &str, value: &str| json!({"query": {kind: {"title": {"value": value, "case_insensitive": true}}}});
+    search_each(
+        &mut t,
+        &[
+            any_case("prefix", "CAFé"),
+            any_case("prefix", "CAFÉ"),
+            any_case("wildcard", "C?Fé"),
+            any_case("wildcard", "*É"),
+            any_case("regexp", "CAFÉ"),
+            json!({"query": {"prefix": {"title": {"value": "CAF", "case_insensitive": "true"}}}}),
+        ],
+    )
+    .await;
+    assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
+}
+
+#[tokio::test]
+async fn ignoring_case_is_refused_where_there_is_none() {
+    let mut t = searchable("no-case").await;
+    search_each(
+        &mut t,
+        &[
+            json!({"query": {"term": {"n": {"value": 1, "case_insensitive": true}}}}),
+            json!({"query": {"term": {"n": {"value": 1, "case_insensitive": false}}}}),
+            json!({"query": {"term": {"body": {"value": "fox", "case_insensitive": "yes"}}}}),
+            json!({"query": {"prefix": {"body": {"value": "fox", "case_insensitive": "yes"}}}}),
+        ],
+    )
+    .await;
+    assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
+}
+
+#[tokio::test]
+async fn a_phrase_prefix_needs_a_text_field() {
+    let mut t = searchable("phrase-prefix-fields").await;
+    search_each(
+        &mut t,
+        &[
+            json!({"query": {"match_phrase_prefix": {"tags": "do"}}}),
+            json!({"query": {"match_phrase_prefix": {"title.raw": "The lazy"}}}),
+            json!({"query": {"match_phrase_prefix": {"n": 1}}}),
+            json!({"query": {"bool": {"must_not": [{"match_phrase_prefix": {"k": "a"}}]}}}),
+            json!({"query": {"match_phrase_prefix": {"nope": "x"}}}),
+            json!({"query": {"match_phrase_prefix": {"title": "the la"}}}),
+        ],
+    )
+    .await;
+    assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
+}
