@@ -23,7 +23,7 @@ Anything that talks to OpenSearch over its REST API can talk to Edgewit, as long
   shipper's options that manage those; transform documents in the shipper instead.
 - **Templates of log shippers.** The storage settings they send (`index.codec`, `index.translog.*`,
   `index.priority` and [a few more](../../reference/compatibility/)) are accepted and change nothing, so Data
-  Prepper's templates apply as they are (vNEXT). Logstash's ECS templates also set
+  Prepper's templates apply as they are (3.49.0). Logstash's ECS templates also set
   `index.mapping.total_fields.limit`, which Edgewit does not have yet: remove that setting.
 
 ## Tested with
