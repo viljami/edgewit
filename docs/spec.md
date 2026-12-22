@@ -357,6 +357,7 @@ With security on (the default), these endpoints need credentials like every othe
   | Compat e2e | `crates/edgewit-e2e/tests/compat` | real OpenSearch (oracle) **and** the Edgewit image, amd64 + arm64 |
   | Edgewit e2e | `crates/edgewit-e2e/tests/edgewit` | the Edgewit image: durability, security, config |
   | Crash | in Edgewit e2e | the §3 proof |
+  | Upgrade | in Edgewit e2e | a loaded three-node cluster of the last release, moved to the image node by node (ADR 0107) |
   | Mutation | `cargo mutants --in-diff` | changed code (reviewer step) |
 
 - Prefer the simplest design that passes the acceptance tests. Before writing something new, reuse tantivy features (aggregations, query parsing).
