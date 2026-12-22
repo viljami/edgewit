@@ -146,6 +146,8 @@ const TOML_TYPED_KEYS: &[&str] = &[
     "security.api_tokens.enabled",
     "security.api_tokens.max_tokens",
     "security.api_tokens.max_duration_seconds",
+    "security.dashboards.multitenancy_enabled",
+    "security.dashboards.private_tenant_enabled",
     "security.audit.enable_ssl",
     "security.audit.verify_hostnames",
     "security.audit.enable_ssl_client_auth",
