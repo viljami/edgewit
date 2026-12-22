@@ -5,6 +5,8 @@
 //! fall in one bucket (see [`crate::search::column::spans`]) goes to it without reading a value. Whatever a block cannot do (several values in
 //! a document, a missing value, a keyword metric) goes one document at a time.
 
+use std::collections::BTreeMap;
+
 use tantivy::DocId;
 
 use crate::search::column::spans::FINE;
@@ -15,7 +17,7 @@ use super::{
     reader::Reader,
     request::Agg,
     state::{self, Bucket, State},
-    values::{Typed, to_f64},
+    values::{Key, Typed, to_f64},
 };
 
 /// How many documents one block holds.
@@ -68,7 +70,10 @@ pub fn collect(
                 continue;
             }
             State::Stats { .. } => stats_block(plan, reader, state, docs, &mut shared),
-            _ => false,
+            _ => {
+                super::objects::collect(agg, plan, reader, state, docs)
+                    || reader.gathers && gathered(agg, plan, reader, state, docs)
+            }
         };
         if !done {
             for &doc in docs {
@@ -109,12 +114,69 @@ fn buckets_read(agg: &Agg, plan: &Plan, reader: &mut Reader, buckets: &mut Keyed
         return;
     }
     let mut state = State::Buckets(std::mem::take(buckets));
-    for &doc in docs {
-        state::collect_doc(agg, plan, reader, &mut state, doc);
+    if !(reader.gathers && gathered(agg, plan, reader, &mut state, docs)) {
+        for &doc in docs {
+            state::collect_doc(agg, plan, reader, &mut state, doc);
+        }
     }
     if let State::Buckets(collected) = state {
         *buckets = collected;
     }
+}
+
+/// Adds `docs` to the buckets of `state`, each bucket's at once, so that a `reverse_nested` inside sees a document once
+/// however many of its objects are there. False, having added nothing, for a state without buckets.
+fn gathered(
+    agg: &Agg,
+    plan: &Plan,
+    reader: &mut Reader,
+    state: &mut State,
+    docs: &[DocId],
+) -> bool {
+    let mut add = |bucket: &mut Bucket, group: &[DocId]| {
+        bucket.count += u64::try_from(group.len()).unwrap_or(u64::MAX);
+        collect(
+            &agg.subs,
+            &plan.subs,
+            &mut reader.subs,
+            &mut bucket.subs,
+            group,
+        );
+    };
+    match state {
+        State::Buckets(buckets) => {
+            let mut groups: BTreeMap<Key, Vec<DocId>> = BTreeMap::new();
+            for &doc in docs {
+                plan.values(&reader.columns, doc, &mut reader.values);
+                let keys = reader.values.iter();
+                for key in keys.filter_map(|value| state::bucket_key(agg, value)) {
+                    let group = groups.entry(key).or_default();
+                    if group.last() != Some(&doc) {
+                        group.push(doc);
+                    }
+                }
+            }
+            for (key, group) in groups {
+                add(buckets.bucket(key, || Bucket::new(&agg.subs, true)), &group);
+            }
+        }
+        State::Ranges(buckets) => {
+            let mut groups = vec![Vec::new(); buckets.len()];
+            for &doc in docs {
+                plan.values(&reader.columns, doc, &mut reader.values);
+                for (group, range) in groups.iter_mut().zip(&plan.ranges) {
+                    if state::is_inside(&reader.values, *range) {
+                        group.push(doc);
+                    }
+                }
+            }
+            for (bucket, group) in buckets.iter_mut().zip(groups) {
+                add(bucket, &group);
+            }
+        }
+        _ => return false,
+    }
+    true
 }
 
 /// Adds `docs`, whose slots `reader.slots` holds, to `buckets`.

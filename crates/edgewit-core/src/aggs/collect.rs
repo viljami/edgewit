@@ -14,11 +14,15 @@ use tantivy::{
 use super::{
     Agg,
     block::{self, BLOCK},
+    nested,
+    objects::{self, Level, Source},
     plan::Plan,
     reader::Reader,
     state::State,
 };
-use crate::{breaker::Charge, error::IndexError, stop};
+use crate::{
+    breaker::Charge, catalog::IndexMeta, error::IndexError, search::compile::Context, stop,
+};
 
 /// One shard's states, or why the search must stop once its memory passed the node's limit.
 type Shared = Arc<Mutex<Result<Vec<State>, IndexError>>>;
@@ -31,6 +35,8 @@ pub struct Aggregating {
     states: Shared,
     charge: Arc<Charge>,
     every: bool,
+    /// The shard, when an aggregation reads objects of it.
+    source: Option<Arc<Source>>,
 }
 
 impl Aggregating {
@@ -42,7 +48,15 @@ impl Aggregating {
             states: Arc::new(Mutex::new(Ok(State::all(aggs, true)))),
             charge: Arc::clone(charge),
             every: false,
+            source: None,
         }
+    }
+
+    /// For aggregations that may read the objects of the shard of `ctx`, an index of `meta`.
+    #[must_use]
+    pub fn on(mut self, meta: &IndexMeta, ctx: &Context<'_>) -> Self {
+        self.source = nested::is_in(&self.aggs).then(|| Arc::new(Source::new(meta, ctx)));
+        self
     }
 
     /// For a query that matches every document: each segment's documents are then taken a block at a time by
@@ -73,6 +87,8 @@ pub struct SegmentAggregating {
     states: Shared,
     charge: Arc<Charge>,
     readers: Vec<Reader>,
+    /// The segment, and its shard, for the aggregations that read objects.
+    objects: Option<(Arc<Source>, Arc<Level>)>,
     docs: Vec<DocId>,
     count: u64,
 }
@@ -122,14 +138,27 @@ impl SegmentAggregating {
         }
         let mut shared = self.states.lock().unwrap_or_else(PoisonError::into_inner);
         if let Ok(states) = &mut *shared {
-            block::collect(
-                &self.aggs,
-                &self.plans,
-                &mut self.readers,
-                states,
-                &self.docs,
-            );
-            if let Err(error) = self.charge.check("aggregations") {
+            let read = self.objects.as_ref().map_or(Ok(()), |(source, level)| {
+                objects::prepare(
+                    &self.aggs,
+                    &self.plans,
+                    &mut self.readers,
+                    source,
+                    level,
+                    &self.docs,
+                )
+            });
+            if read.is_ok() {
+                block::collect(
+                    &self.aggs,
+                    &self.plans,
+                    &mut self.readers,
+                    states,
+                    &self.docs,
+                );
+            }
+            objects::forget(&mut self.readers);
+            if let Err(error) = read.and_then(|()| self.charge.check("aggregations")) {
                 // Nobody reads the states any more: this gives their memory back at once.
                 *shared = Err(error);
             }
@@ -153,7 +182,11 @@ impl Collector for Aggregating {
             plans: Arc::clone(&self.plans),
             states: Arc::clone(&self.states),
             charge: Arc::clone(&self.charge),
-            readers: Reader::open(&self.aggs, &self.plans, reader, segment)?,
+            readers: Reader::open(&self.aggs, &self.plans, reader, segment, true)?,
+            objects: self
+                .source
+                .as_ref()
+                .map(|source| (Arc::clone(source), Arc::new(Level::root(reader, segment)))),
             docs: Vec::with_capacity(BLOCK),
             count: 0,
         })

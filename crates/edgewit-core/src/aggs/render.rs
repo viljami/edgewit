@@ -97,6 +97,16 @@ fn one(agg: &Agg, plan: &Plan, state: State, charge: &Charge) -> Result<Value, I
             },
             State::Ranges(buckets),
         ) => range(agg, plan, ranges, buckets, *keyed, dates.as_ref(), charge)?,
+        (AggKind::Nested(_) | AggKind::ReverseNested(_), State::Ranges(mut buckets)) => {
+            let Some(bucket) = buckets.pop() else {
+                return Ok(Value::Null);
+            };
+            let mut out = Map::new();
+            out.insert("doc_count".into(), bucket.count.into());
+            out.extend(render(&agg.subs, &plan.subs, bucket.subs, charge)?);
+            breaker::grew(breaker::bucket(&out));
+            Value::Object(out)
+        }
         (_, State::Buckets(buckets)) => bucketed(agg, plan, buckets.into_sorted(), charge)?,
         _ => Value::Null,
     })

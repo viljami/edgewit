@@ -26,7 +26,7 @@ use objects::Objects;
 pub mod candidates;
 pub mod inner_hits;
 mod joined;
-mod objects;
+pub mod objects;
 
 /// A parsed `nested` query.
 #[derive(Debug, Clone, PartialEq)]
@@ -61,6 +61,15 @@ pub struct Nesting<'a> {
 }
 
 impl<'a> Nesting<'a> {
+    /// For queries on `objects`.
+    #[must_use]
+    pub fn on(objects: &'a Objects) -> Self {
+        Self {
+            scope: Some(objects),
+            ..Self::default()
+        }
+    }
+
     /// For queries whose documents all match `within`.
     #[must_use]
     pub fn within(self, within: &'a [Query]) -> Self {
@@ -186,7 +195,8 @@ fn is_mapped(ctx: &Context<'_>, query: &Nested) -> Result<bool, IndexError> {
 }
 
 /// Whether the field at `path` is inside the object at `outer`; the root holds every field.
-fn is_under(path: &str, outer: &str) -> bool {
+#[must_use]
+pub fn is_under(path: &str, outer: &str) -> bool {
     outer.is_empty()
         || path
             .strip_prefix(outer)
@@ -194,7 +204,8 @@ fn is_under(path: &str, outer: &str) -> bool {
 }
 
 /// The `nested` fields from `outer`, which is not one of them, down to `path`.
-fn levels<'a>(mappings: &Mappings, outer: &str, path: &'a str) -> Vec<&'a str> {
+#[must_use]
+pub fn levels<'a>(mappings: &Mappings, outer: &str, path: &'a str) -> Vec<&'a str> {
     let ends = path.match_indices('.').map(|(dot, _)| dot);
     ends.chain([path.len()])
         .map(|end| &path[..end])

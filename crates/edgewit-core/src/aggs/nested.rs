@@ -1,0 +1,163 @@
+//! `nested` and `reverse_nested` in a request (ADR 0117): from documents to the objects of a `nested` field, and back.
+//! [`super::objects`] runs them.
+//! <https://docs.opensearch.org/3.10/aggregations/bucket/nested/>
+//! <https://docs.opensearch.org/3.10/aggregations/bucket/reverse-nested/>
+
+use super::{
+    request::{Agg, AggKind},
+    state::{State, metric_value},
+    top_hits,
+    values::to_f64,
+};
+use crate::{
+    error::{ErrorKind, IndexError},
+    fields,
+    json_tree::{Kind, Node},
+    mapping::{FieldType, Mappings},
+    search::nested::is_under,
+};
+
+/// The aggregation of type `kind` called `name` with the body `node`, or `None` when it is neither of the two.
+///
+/// # Errors
+///
+/// OpenSearch's `parsing_exception` for an unknown parameter or a `nested` without a `path`.
+pub fn parse(kind: &str, name: &str, node: &Node) -> Result<Option<AggKind>, IndexError> {
+    if !matches!(kind, "nested" | "reverse_nested") {
+        return Ok(None);
+    }
+    let Some(fields) = node.fields() else {
+        return Err(IndexError::parsing(
+            format!(
+                "Expected [START_OBJECT] under [{kind}], but got a [{}] in [{name}]",
+                node.token()
+            ),
+            node.pos,
+        ));
+    };
+    let mut path = None;
+    for field in fields {
+        match (field.name.as_str(), &field.value.kind) {
+            ("path", Kind::String(text)) => path = Some(text.clone()),
+            (unknown, Kind::String(_)) => {
+                return Err(IndexError::parsing(
+                    format!("Unknown key for a VALUE_STRING in [{name}]: [{unknown}]."),
+                    field.value.pos,
+                ));
+            }
+            _ => {
+                return Err(IndexError::parsing(
+                    format!("Unexpected token {} in [{name}].", field.value.token()),
+                    field.value.pos,
+                ));
+            }
+        }
+    }
+    if kind == "reverse_nested" {
+        return Ok(Some(AggKind::ReverseNested(path)));
+    }
+    let path = path.ok_or_else(|| {
+        IndexError::parsing(
+            format!("Missing [path] field for nested aggregation [{name}]"),
+            node.end,
+        )
+    })?;
+    Ok(Some(AggKind::Nested(path)))
+}
+
+/// Refuses aggregations that run as searches of a bucket's documents inside one whose documents are objects.
+///
+/// # Errors
+///
+/// Edgewit's `illegal_argument_exception`.
+pub fn check_subs(kind: &AggKind, subs: &[Agg]) -> Result<(), IndexError> {
+    if is_nested(kind) && top_hits::has_deferred(subs) {
+        return Err(IndexError::illegal_argument(format!(
+            "[top_hits] and [filters] under [{}] are not supported by Edgewit",
+            kind.name()
+        )));
+    }
+    Ok(())
+}
+
+/// Whether the aggregation has one bucket, of other documents than those it gets.
+#[must_use]
+pub fn is_nested(kind: &AggKind) -> bool {
+    matches!(kind, AggKind::Nested(_) | AggKind::ReverseNested(_))
+}
+
+/// Whether any of `aggs`, at any depth, reads objects.
+#[must_use]
+pub fn is_in(aggs: &[Agg]) -> bool {
+    aggs.iter()
+        .any(|agg| is_nested(&agg.kind) || is_in(&agg.subs))
+}
+
+/// Whether a `reverse_nested` is among `aggs`, at any depth.
+#[must_use]
+pub fn has_reverse(aggs: &[Agg]) -> bool {
+    aggs.iter()
+        .any(|agg| matches!(agg.kind, AggKind::ReverseNested(_)) || has_reverse(&agg.subs))
+}
+
+/// Where `agg`, one that runs on the objects at `scope`, leads: the path of the objects, empty for the documents, or
+/// `None` when the index has no such field; and the scope its sub-aggregations are resolved in.
+///
+/// # Errors
+///
+/// OpenSearch's for a path that is no `nested` field and a `reverse_nested` outside a `nested`; Edgewit's for a path
+/// that leads the wrong way.
+pub fn target<'a>(
+    agg: &'a Agg,
+    mappings: &Mappings,
+    scope: &'a str,
+) -> Result<(Option<String>, &'a str), IndexError> {
+    let path = match &agg.kind {
+        AggKind::ReverseNested(_) if scope.is_empty() => {
+            return Err(IndexError::illegal_argument(format!(
+                "Reverse nested aggregation [{}] can only be used inside a [nested] aggregation",
+                agg.name
+            )));
+        }
+        AggKind::ReverseNested(None) => return Ok((Some(String::new()), "")),
+        AggKind::Nested(path) | AggKind::ReverseNested(Some(path)) => path,
+        _ => return Ok((None, scope)),
+    };
+    let kind = agg.kind.name();
+    if !matches!(fields::lookup(mappings, path), Some(FieldType::Object(_))) {
+        return Ok((None, path));
+    }
+    if !mappings.is_nested(path) {
+        return Err(IndexError::of(
+            ErrorKind::AggregationExecutionException,
+            format!("[{kind}] nested path [{path}] is not nested"),
+        ));
+    }
+    let leads = match &agg.kind {
+        AggKind::Nested(_) => is_under(path, scope),
+        _ => path == scope || is_under(scope, path),
+    };
+    if !leads {
+        return Err(IndexError::illegal_argument(format!(
+            "[{kind}] path [{path}] does not lead from the objects at [{scope}]"
+        )));
+    }
+    Ok((Some(path.clone()), path))
+}
+
+/// What `path` names in the one bucket of a `nested` or `reverse_nested` of `aggs`: `name` or `name>_count` for its
+/// documents, or `name>` and a path inside it. `None` for a path of another aggregation.
+#[must_use]
+pub fn value(aggs: &[Agg], states: &[State], path: &str) -> Option<f64> {
+    let (name, rest) = path.split_once('>').unwrap_or((path, "_count"));
+    let place = aggs.iter().position(|agg| agg.name == name)?;
+    let State::Ranges(buckets) = &states[place] else {
+        return None;
+    };
+    let bucket = buckets.first().filter(|_| is_nested(&aggs[place].kind))?;
+    Some(if rest == "_count" {
+        to_f64(i64::try_from(bucket.count).unwrap_or(i64::MAX))
+    } else {
+        metric_value(&aggs[place].subs, &bucket.subs, rest)
+    })
+}

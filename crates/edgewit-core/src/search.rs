@@ -355,7 +355,7 @@ fn collect_target(
         return Ok((collected, None));
     };
     let plans = aggs::plan::resolve(aggs, &meta.mappings)?;
-    let aggregating = aggs::Aggregating::new(aggs, &plans, plan.charge);
+    let aggregating = aggs::Aggregating::new(aggs, &plans, plan.charge).on(meta, &ctx);
     let mut collected = if plan.keep == 0 {
         // No hits to keep: the matches the aggregations collect anyway are the count.
         let every = matches!(*effective, Query::MatchAll { .. });
