@@ -1,6 +1,10 @@
 //! OpenSearch's time and byte-size values (`TimeValue`, `ByteSizeValue`), as rollover conditions and ISM transitions
 //! take them.
 
+mod time;
+
+pub use time::time_value;
+
 /// A time value such as `30d`, `12h`, `5m`, `10s` or `100ms`, in milliseconds. Units are case-insensitive; a bare
 /// number has no unit and is refused, as in OpenSearch.
 #[must_use]

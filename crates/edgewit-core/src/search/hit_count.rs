@@ -1,12 +1,18 @@
 //! Lucene's hit count shortcut for `exists` on a `text` field (ADR 0011). Lucene counts the hits of such a query in a
 //! segment without deleted documents from the field's term statistics, which leave out values without tokens (such
 //! as `""`), although the query matches them. OpenSearch's `hits.total` and `_count` show that count, so Edgewit
-//! takes those documents off its own.
+//! takes those documents off its own, here for `_count`.
 
-use tantivy::Searcher;
+use tantivy::{Searcher, collector::Count};
 
-use super::{bm25, query::Query};
+use super::{
+    Filters, Target, bm25,
+    compile::{self, Context},
+    filtered, now,
+    query::Query,
+};
 use crate::{
+    error::IndexError,
     fields::lookup,
     mapping::{FieldType, Mappings},
 };
@@ -43,6 +49,51 @@ fn exists_path(query: &Query) -> Option<&str> {
         }
         _ => None,
     }
+}
+
+/// Counts the documents `query` matches on `targets`.
+///
+/// # Errors
+///
+/// As [`super::search`] for a query a field cannot hold.
+pub fn count(targets: &[Target], query: &Query) -> Result<u64, IndexError> {
+    count_filtered(targets, query, &Filters::new())
+}
+
+/// Counts the documents `query` matches on `targets`, each through its alias filter (T-147).
+///
+/// # Errors
+///
+/// As [`super::search`] for a query a field cannot hold.
+pub fn count_filtered(
+    targets: &[Target],
+    query: &Query,
+    filters: &Filters,
+) -> Result<u64, IndexError> {
+    let now = now();
+    let mut total = 0;
+    for (meta, shard) in targets {
+        let query = &*filtered(query, filters, &meta.name);
+        let searcher = shard.searcher();
+        let ctx = Context {
+            mappings: &meta.mappings,
+            searcher: &searcher,
+            schema: shard.schema_fields(),
+            now,
+            index: &meta.name,
+            uuid: &meta.uuid,
+            limits: &meta.settings.limits,
+            peers: &[],
+        };
+        let compiled = compile::compile(query, &ctx).map_err(|err| err.on_shard(&meta.name))?;
+        let found = searcher
+            .search(&*compiled, &Count)
+            .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
+        total += u64::try_from(found)
+            .unwrap_or(u64::MAX)
+            .saturating_sub(uncounted(query, &meta.mappings, &searcher));
+    }
+    Ok(total)
 }
 
 #[cfg(test)]

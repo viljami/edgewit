@@ -46,7 +46,9 @@ use std::{
 };
 
 use serde_json::{Map, Value};
-use tantivy::{TantivyDocument, collector::Count, schema::Value as _};
+use tantivy::{TantivyDocument, schema::Value as _};
+
+pub use self::hit_count::{count, count_filtered};
 
 use self::{
     collect::{Collected, Hit, TopHits, best},
@@ -448,51 +450,6 @@ fn render_hit(
         out.insert("sort".into(), Value::Array(sort));
     }
     Ok(Value::Object(out))
-}
-
-/// Counts the documents `query` matches on `targets`.
-///
-/// # Errors
-///
-/// As [`search`] for a query a field cannot hold.
-pub fn count(targets: &[Target], query: &Query) -> Result<u64, IndexError> {
-    count_filtered(targets, query, &Filters::new())
-}
-
-/// Counts the documents `query` matches on `targets`, each through its alias filter (T-147).
-///
-/// # Errors
-///
-/// As [`search`] for a query a field cannot hold.
-pub fn count_filtered(
-    targets: &[Target],
-    query: &Query,
-    filters: &Filters,
-) -> Result<u64, IndexError> {
-    let now = now();
-    let mut total = 0;
-    for (meta, shard) in targets {
-        let query = &*filtered(query, filters, &meta.name);
-        let searcher = shard.searcher();
-        let ctx = Context {
-            mappings: &meta.mappings,
-            searcher: &searcher,
-            schema: shard.schema_fields(),
-            now,
-            index: &meta.name,
-            uuid: &meta.uuid,
-            limits: &meta.settings.limits,
-            peers: &[],
-        };
-        let compiled = compile::compile(query, &ctx).map_err(|err| err.on_shard(&meta.name))?;
-        let found = searcher
-            .search(&*compiled, &Count)
-            .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
-        total += u64::try_from(found)
-            .unwrap_or(u64::MAX)
-            .saturating_sub(hit_count::uncounted(query, &meta.mappings, &searcher));
-    }
-    Ok(total)
 }
 
 #[cfg(test)]
