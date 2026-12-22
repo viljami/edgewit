@@ -215,12 +215,6 @@ pub fn check(
     if !clustered {
         return None;
     }
-    if security.source == Source::Api {
-        return Some((
-            "security.source",
-            "must be \"files\" in a cluster for now, with the same files on every node".to_owned(),
-        ));
-    }
     // Nodes authenticate each other with certificates, users with passwords, as in OpenSearch: a user's
     // credentials never open the transport.
     (!transport_tls).then(|| {

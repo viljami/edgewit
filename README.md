@@ -47,7 +47,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Simple to run:** one TOML file or environment variables, index definition files, and an OpenAPI document served
   by the server itself.
 - **Access control, on by default as in OpenSearch:** OpenSearch's users, roles, role mappings and action groups with
-  the security plugin's REST API, so roles written for OpenSearch work unchanged; document- and field-level security
+  the security plugin's REST API, so roles written for OpenSearch work unchanged, changed on any node of a cluster
+  (vNEXT); document- and field-level security
   with field masking (`masked_fields` hashed or rewritten by regular expression, vNEXT), on every node of a cluster
   (vNEXT); API keys for scripts and
   pipelines (`Authorization: ApiKey`, vNEXT); Dashboards tenants with `tenant_permissions`, each keeping its own saved objects (vNEXT); and its audit log: failed logins,

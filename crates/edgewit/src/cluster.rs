@@ -29,6 +29,7 @@ pub mod running;
 pub mod scroll;
 pub mod search;
 pub mod shards;
+pub mod shared;
 pub mod stats;
 pub mod sync;
 pub mod tasks;

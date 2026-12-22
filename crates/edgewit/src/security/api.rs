@@ -16,7 +16,7 @@ use edgewit_security::{
 };
 use serde_json::{Value, json};
 
-use super::{Layer, audit, audit_api, tokens};
+use super::{Layer, audit, audit_api, store, tokens};
 use crate::{error, render};
 
 /// `GET|POST /_plugins/_security/health`: open to everyone, as OpenSearch's.
@@ -233,7 +233,17 @@ where
     if let Err(err) = validate::config(&config) {
         return reply(&Reply::error(&err.0));
     }
-    if let Err(err) = layer.store.save(&config) {
+    let saved = match store::Store::config_bytes(&config) {
+        Ok(bytes) => {
+            let (file, _) = store::Store::FILES;
+            let store = &layer.store;
+            layer
+                .persist(file, bytes, |bytes| store.write(file, bytes))
+                .await
+        }
+        Err(err) => Err(err),
+    };
+    if let Err(err) = saved {
         tracing::error!("cannot save the security configuration: {err}");
         return reply(&Reply::internal(&format!("Error {err}")));
     }

@@ -1,7 +1,8 @@
 //! Keeping the node in step with the cluster state (ADR 0022). The manager changes metadata the way a single node
 //! does, through its own catalog, and then publishes the metadata files as they are on its disk ([`publish`]).
 //! Every node writes the files it receives, reloads its catalog, templates and cluster settings, removes the data of
-//! deleted indices, and opens only the shards allocated to it ([`apply`]).
+//! deleted indices, and opens only the shards allocated to it ([`apply`]). The stored security files go the same way,
+//! so users, roles, the audit configuration and API keys are the same on every node (ADR 0099).
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
@@ -40,6 +41,11 @@ pub const FILES: &[&str] = &[
     crate::ccr::rules::FILE,
 ];
 
+/// The metadata files and the stored security files.
+fn all_files() -> impl Iterator<Item = &'static &'static str> {
+    FILES.iter().chain(crate::security::store::SHARED)
+}
+
 /// The metadata as it is on this node's disk.
 ///
 /// # Errors
@@ -47,7 +53,7 @@ pub const FILES: &[&str] = &[
 /// A file exists but cannot be read.
 pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
     let mut files = BTreeMap::new();
-    for name in FILES {
+    for name in all_files() {
         match std::fs::read_to_string(node.data_dir.join(name)) {
             Ok(text) => {
                 files.insert((*name).to_owned(), text);
@@ -133,18 +139,30 @@ pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<
             Ok(version)
         }
         Err(err) => {
-            restore(engine, node, &cluster.state());
+            restore(cluster, engine, node, &cluster.state());
             Err(err)
         }
     }
 }
 
 /// Puts this node's metadata files back to what `state` holds, after a change the cluster did not commit.
-pub fn restore(engine: &Engine, node: &Node, state: &ClusterState) {
-    if let Err(err) = write_files(&node.data_dir, &state.metadata) {
-        tracing::error!("cannot restore the cluster metadata: {err}");
+pub fn restore(cluster: &Cluster, engine: &Engine, node: &Node, state: &ClusterState) {
+    match write_files(&node.data_dir, &state.metadata) {
+        Ok(changed) => reload_security(cluster, &changed),
+        Err(err) => tracing::error!("cannot restore the cluster metadata: {err}"),
     }
     reload(engine, node);
+}
+
+/// Puts the stored security files in force when `changed` names one of them.
+fn reload_security(cluster: &Cluster, changed: &[&str]) {
+    if changed
+        .iter()
+        .any(|name| crate::security::store::SHARED.contains(name))
+        && let Some(layer) = cluster.security.get()
+    {
+        layer.reload();
+    }
 }
 
 /// Brings this node's catalog and shards to `state`.
@@ -157,8 +175,11 @@ pub fn apply(cluster: &Cluster, engine: &Engine, node: &Node, state: &ClusterSta
             .map(|meta| meta.uuid)
             .collect();
         match write_files(&node.data_dir, &state.metadata) {
-            Ok(true) => reload(engine, node),
-            Ok(false) => {}
+            Ok(changed) if !changed.is_empty() => {
+                reload(engine, node);
+                reload_security(cluster, &changed);
+            }
+            Ok(_) => {}
             Err(err) => {
                 tracing::error!("cannot write the cluster metadata: {err}");
                 return;
@@ -193,16 +214,26 @@ pub fn apply(cluster: &Cluster, engine: &Engine, node: &Node, state: &ClusterSta
     cluster.mark_synced(state.version);
 }
 
-/// Writes the files of `metadata` whose content differs from the ones on disk; whether any did. A metadata diff
-/// rewrites JSON files compactly (ADR 0062), so the same JSON written another way is not a change.
-fn write_files(data_dir: &Path, metadata: &Metadata) -> io::Result<bool> {
-    let mut changed = false;
+/// Writes the files of `metadata` whose content differs from the ones on disk, and names them. A metadata diff
+/// rewrites JSON files compactly (ADR 0062), so the same JSON written another way is not a change. The security
+/// files are written readable by this process's user only.
+fn write_files(data_dir: &Path, metadata: &Metadata) -> io::Result<Vec<&'static str>> {
+    let mut changed = Vec::new();
     for (name, text) in &metadata.files {
+        let Some(known) = all_files().find(|known| **known == name.as_str()) else {
+            continue;
+        };
         let on_disk = std::fs::read_to_string(data_dir.join(name)).ok();
-        if FILES.contains(&name.as_str()) && !on_disk.is_some_and(|disk| same(&disk, text)) {
-            edgewit_core::atomic_file::write(data_dir, name, text.as_bytes())?;
-            changed = true;
+        if on_disk.is_some_and(|disk| same(&disk, text)) {
+            continue;
         }
+        match name.split_once('/') {
+            Some((dir, file)) => {
+                crate::security::store::write_private(&data_dir.join(dir), file, text.as_bytes())?;
+            }
+            None => edgewit_core::atomic_file::write(data_dir, name, text.as_bytes())?,
+        }
+        changed.push(*known);
     }
     Ok(changed)
 }

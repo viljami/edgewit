@@ -27,7 +27,6 @@ fn security_is_on_by_default_and_disabled_security_is_never_refused() {
 
 #[rstest]
 #[case::files_without_dir(enabled(Source::Files, None), false, false, "security.config_dir")]
-#[case::api_in_a_cluster(enabled(Source::Api, None), true, true, "security.source")]
 #[case::cluster_without_mutual_tls(
     enabled(Source::Files, Some("/etc/edgewit/security")),
     true,
@@ -47,6 +46,7 @@ fn conflicting_settings_are_refused(
 
 #[rstest]
 #[case::single_node_api(enabled(Source::Api, None), false)]
+#[case::cluster_api_with_tls(enabled(Source::Api, None), true)]
 #[case::cluster_files_with_tls(enabled(Source::Files, Some("/etc/edgewit/security")), true)]
 fn workable_settings_pass(#[case] security: Security, #[case] clustered: bool) {
     assert_eq!(check(&security, clustered, true), None);

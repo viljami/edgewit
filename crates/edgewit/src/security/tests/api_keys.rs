@@ -184,11 +184,24 @@ async fn keys_are_kept_as_hashes_across_restarts() {
     let dir = fixture.dirs.1.path().join(store::DIR);
 
     let kept = std::fs::read_to_string(dir.join("api_tokens.json")).expect("file");
-    let reloaded = Tokens::load(&dir, on(), true).expect("reload");
+    let reloaded = Tokens::load(&dir, on()).expect("reload");
 
     assert!(!kept.contains(&token));
     assert!(kept.contains("pipeline"));
     assert_eq!(format!("{reloaded:?}").matches("pipeline").count(), 1);
+}
+
+#[tokio::test]
+async fn keys_another_node_wrote_are_read_again() {
+    let fixture = keys();
+    let dir = fixture.dirs.1.path().join(store::DIR);
+    let stale = Tokens::load(&dir, on()).expect("load");
+    let (_, token) = created(&fixture.server, "pipeline").await;
+
+    stale.reload().expect("reload");
+
+    assert_eq!(format!("{stale:?}").matches("pipeline").count(), 1);
+    assert!(!format!("{stale:?}").contains(&token));
 }
 
 #[rstest]

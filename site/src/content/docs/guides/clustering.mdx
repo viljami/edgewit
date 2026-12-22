@@ -273,8 +273,9 @@ and says which index: start the node again, or add replicas first.
 ## Securing the transport
 
 The transport carries no user credentials, so a cluster with security on needs mutual TLS between its nodes
-(`transport.tls.*`) and `security.source = "files"`, with the same security files on every node (see
-[Users and roles](../users-and-roles/)); drop `DISABLE_SECURITY_PLUGIN` once both are in place. Give each node a
+(`transport.tls.*`); drop `DISABLE_SECURITY_PLUGIN` once it is in place. Users, roles, the audit configuration and
+API keys changed through the security REST API on any node are in force on every node (vNEXT), or give every node the
+same files with `security.source = "files"` (see [Users and roles](../users-and-roles/)). Give each node a
 certificate from your own authority. Each node then accepts only nodes whose certificate that authority signed:
 
 ```yaml

@@ -65,6 +65,7 @@ fn t026_ac2_env_string_key_is_still_validated(#[case] var: &str, #[case] value: 
 #[case::writer_memory_mb("EDGEWIT_WRITER_MEMORY_MB", "fifty")]
 #[case::security_enabled("EDGEWIT_SECURITY__ENABLED", "yes")]
 #[case::max_body_bytes("EDGEWIT_LIMITS__MAX_BODY_BYTES", "lots")]
+#[case::api_tokens_enabled("EDGEWIT_SECURITY__API_TOKENS__ENABLED", "yes")]
 fn t026_ac3_env_numeric_or_boolean_key_rejects_wrong_type(#[case] var: &str, #[case] value: &str) {
     let err = load_env(&[("EDGEWIT_DATA_DIR", "/tmp/x"), (var, value)])
         .expect_err("value has the wrong type for the key");
@@ -255,6 +256,19 @@ fn t024_ac4_env_over_file_over_defaults_keeping_file_siblings(config_dir: TempDi
     assert_eq!(config.limits.max_body_bytes, 1000);
     assert_eq!(config.log.level, Level::Debug);
     assert_eq!(config.bind, "0.0.0.0:9200".parse().expect("socket address"));
+}
+
+#[test]
+fn api_keys_are_turned_on_from_the_environment() {
+    let config = load_env(&[
+        ("EDGEWIT_DATA_DIR", "/tmp/x"),
+        ("EDGEWIT_SECURITY__API_TOKENS__ENABLED", "true"),
+        ("EDGEWIT_SECURITY__API_TOKENS__MAX_TOKENS", "7"),
+    ])
+    .expect("valid");
+
+    assert!(config.security.api_tokens.enabled);
+    assert_eq!(config.security.api_tokens.max_tokens, 7);
 }
 
 /// A parse error's (line, column), 1-based; the column counts chars, so `é` (2 bytes) is one column (T-69).
