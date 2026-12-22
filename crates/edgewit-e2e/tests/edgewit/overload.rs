@@ -1,6 +1,6 @@
 //! A node that gets more work than its memory holds refuses some of it and stays up (ADR 0103, ADR 0120): document
 //! writes past `indexing_pressure.memory.limit` get a 429, and so do a search past its memory limit and one past the queue
-//! of searches (ADR 0125).
+//! of searches (ADR 0125). In a cluster the node that holds a primary refuses too (ADR 0126).
 
 use std::{fmt::Write as _, sync::Arc, time::Duration};
 
@@ -10,7 +10,10 @@ use rstest::rstest;
 use serde_json::{Value, json};
 use tokio::task::JoinSet;
 
-use crate::container::Container;
+use crate::{
+    cluster::nodes::{Cluster, NAMES},
+    container::Container,
+};
 
 /// How long a real OpenSearch may take to start.
 const OPENSEARCH_STARTUP: Duration = Duration::from_mins(3);
@@ -206,6 +209,58 @@ async fn parallel_bulks_get_an_answer_and_the_node_keeps_what_it_acknowledged(
     server.ok(Method::POST, "/load/_refresh", Value::Null).await;
     let count = server.ok(Method::GET, "/load/_count", Value::Null).await;
     assert_eq!(count["count"], acknowledged);
+}
+
+/// The same load on three nodes, each of which gets a third of it from the clients and the writes for its primaries
+/// and replicas from the others (ADR 0126).
+#[rstest]
+#[tokio::test(flavor = "multi_thread")]
+async fn parallel_bulks_to_a_cluster_leave_every_node_up_and_lose_nothing(
+    #[values("512m", "1g")] memory: &'static str,
+) {
+    const WRITERS: usize = 200;
+    let cluster = Cluster::start_within(&edgewit_image(), memory).await;
+    let copies = json!({"settings": {"number_of_shards": 3, "number_of_replicas": 1}});
+    let put = cluster.api.ok(0, Method::PUT, "/load", Some(&copies));
+    put.await;
+    cluster.wait_until_green().await;
+
+    let mut writes = JoinSet::new();
+    for writer in 0..WRITERS {
+        let api = cluster.api.waiting(Duration::from_mins(5));
+        let body = five_megabytes(writer);
+        writes.spawn(async move { api.send_lines(writer, "/load/_bulk", body).await });
+    }
+    let mut acknowledged = 0;
+    for answer in writes.join_all().await {
+        let (status, answer) = match answer {
+            Ok(answer) => answer,
+            Err(err) => panic!("no answer: {err}\n{}", cluster.logs().await),
+        };
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            assert_eq!(answer["error"]["type"], "rejected_execution_exception");
+            continue;
+        }
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        for item in answer["items"].as_array().expect("items") {
+            let item = &item["index"];
+            if item["status"] == 429 {
+                assert_eq!(item["error"]["type"], "rejected_execution_exception");
+            } else {
+                assert_eq!(item["status"], 201, "{item}");
+                acknowledged += 1;
+            }
+        }
+    }
+    assert!(acknowledged > 0, "every document was refused");
+
+    cluster.wait_until_green().await;
+    for (at, name) in NAMES.iter().enumerate() {
+        let refresh = cluster.api.ok(at, Method::POST, "/load/_refresh", None);
+        refresh.await;
+        let count = cluster.api.ok(at, Method::GET, "/load/_count", None).await;
+        assert_eq!(count["count"], acknowledged, "{name}");
+    }
 }
 
 /// Searches that each took a node down before searches counted their memory (ADR 0103).
