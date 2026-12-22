@@ -1,0 +1,26 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+HEAD /$S
+  200 null
+GET /_cat/indices/$S?h=index,docs.count,health
+  200 .ds-ID-a-000001 2 green
+GET /_cat/indices/ID-*?h=index
+  200 .ds-ID-a-000001
+GET /_cat/shards/$S?h=index,shard
+  200 .ds-ID-a-000001 0
+GET /_cat/count/$S?h=count
+  200 2
+GET /_resolve/index/$S
+  200 {"aliases":[],"data_streams":[{"backing_indices":[".ds-ID-a-000001"],"name":"ID-a","timestamp_field":"@timestamp"}],"indices":[]}
+GET /_resolve/index/ID-*
+  200 {"aliases":[],"data_streams":[{"backing_indices":[".ds-ID-a-000001"],"name":"ID-a","timestamp_field":"@timestamp"}],"indices":[]}
+GET /_resolve/index/*ds-ID-*
+  200 {"aliases":[],"data_streams":[],"indices":[]}
+GET /_resolve/index/.ds-ID-*
+  200 {"aliases":[],"data_streams":[],"indices":[{"attributes":["hidden","open"],"data_stream":"ID-a","name":".ds-ID-a-000001"}]}
+GET /_resolve/index/$B
+  200 {"aliases":[],"data_streams":[],"indices":[{"attributes":["hidden","open"],"data_stream":"ID-a","name":".ds-ID-a-000001"}]}
+GET /$S/_stats/docs
+  200 {"_all":{"primaries":{"docs":{"count":2,"deleted":0}},"total":{"docs":{"count":2,"deleted":0}}},"_shards":{"failed":0,"successful":1,"total":1},"indices":{".ds-ID-a-000001":{"primaries":{"docs":{"count":2,"deleted":0}},"total":{"docs":{"count":2,"deleted":0}},"uuid":"[uuid]"}}}

@@ -1,0 +1,28 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+DELETE /$S
+  404 {"error":{"index":"ID-a","index_uuid":"_na_","reason":"no such index [ID-a]","resource.id":"ID-a","resource.type":"index_or_alias","root_cause":[{"index":"ID-a","index_uuid":"_na_","reason":"no such index [ID-a]","resource.id":"ID-a","resource.type":"index_or_alias","type":"index_not_found_exception"}],"type":"index_not_found_exception"},"status":404}
+DELETE /ID-*
+  200 {"acknowledged":true}
+DELETE /$B
+  400 {"error":{"reason":"index [.ds-ID-a-000001] is the write index for data stream [ID-a] and cannot be deleted","root_cause":[{"reason":"index [.ds-ID-a-000001] is the write index for data stream [ID-a] and cannot be deleted","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+DELETE /.ds-ID-*
+  400 {"error":{"reason":"index [.ds-ID-a-000001] is the write index for data stream [ID-a] and cannot be deleted","root_cause":[{"reason":"index [.ds-ID-a-000001] is the write index for data stream [ID-a] and cannot be deleted","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+DELETE /_data_stream/ID-none
+  200 {"acknowledged":true}
+DELETE /_data_stream/ID-none*
+  200 {"acknowledged":true}
+GET /_data_stream/ID-*
+  200 {"data_streams":[{"generation":1,"indices":[{"index_name":".ds-ID-a-000001","index_uuid":"[uuid]"}],"name":"ID-a","status":"GREEN","template":"ID-t","timestamp_field":{"name":"@timestamp"}}]}
+DELETE /_data_stream/$S
+  200 {"acknowledged":true}
+GET /$B
+  404 {"error":{"index":".ds-ID-a-000001","index_uuid":"_na_","reason":"no such index [.ds-ID-a-000001]","resource.id":".ds-ID-a-000001","resource.type":"index_or_alias","root_cause":[{"index":".ds-ID-a-000001","index_uuid":"_na_","reason":"no such index [.ds-ID-a-000001]","resource.id":".ds-ID-a-000001","resource.type":"index_or_alias","type":"index_not_found_exception"}],"type":"index_not_found_exception"},"status":404}
+GET /$S/_search
+  404 {"error":{"index":"ID-a","index_uuid":"_na_","reason":"no such index [ID-a]","resource.id":"ID-a","resource.type":"index_or_alias","root_cause":[{"index":"ID-a","index_uuid":"_na_","reason":"no such index [ID-a]","resource.id":"ID-a","resource.type":"index_or_alias","type":"index_not_found_exception"}],"type":"index_not_found_exception"},"status":404}
+GET /_data_stream/ID-*
+  200 {"data_streams":[]}
+DELETE /_index_template/ID-t
+  200 {"acknowledged":true}

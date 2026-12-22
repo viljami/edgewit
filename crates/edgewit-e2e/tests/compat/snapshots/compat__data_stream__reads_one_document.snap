@@ -1,0 +1,14 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+GET /$S/_doc/1
+  404 {"error":{"excluded_ds":"true","reason":"no such index [null]","resource.id":"ID-a","resource.type":"index_expression","root_cause":[{"excluded_ds":"true","reason":"no such index [null]","resource.id":"ID-a","resource.type":"index_expression","type":"index_not_found_exception"}],"type":"index_not_found_exception"},"status":404}
+HEAD /$S/_doc/1
+  404 null
+GET /$B/_doc/1
+  200 {"_id":"1","_index":".ds-ID-a-000001","_primary_term":1,"_seq_no":0,"_source":{"@timestamp":"2026-01-01T00:00:00Z","n":1},"_version":1,"found":true}
+POST /$S/_mget {"ids":["1"]}
+  200 {"docs":[{"_id":"1","_index":"ID-a","error":{"excluded_ds":"true","reason":"no such index [null]","resource.id":"ID-a","resource.type":"index_expression","root_cause":[{"excluded_ds":"true","reason":"no such index [null]","resource.id":"ID-a","resource.type":"index_expression","type":"index_not_found_exception"}],"type":"index_not_found_exception"}}]}
+POST /$S/_explain/1 {"query":{"match_all":{}}}
+  404 {"error":{"excluded_ds":"true","reason":"no such index [null]","resource.id":"ID-a","resource.type":"index_expression","root_cause":[{"excluded_ds":"true","reason":"no such index [null]","resource.id":"ID-a","resource.type":"index_expression","type":"index_not_found_exception"}],"type":"index_not_found_exception"},"status":404}

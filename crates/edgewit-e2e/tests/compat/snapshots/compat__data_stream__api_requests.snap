@@ -1,0 +1,12 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+GET /_data_stream/$S?foo=1
+  400 {"error":{"reason":"request [/_data_stream/ID-a] contains unrecognized parameter: [foo]","root_cause":[{"reason":"request [/_data_stream/ID-a] contains unrecognized parameter: [foo]","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+PUT /_data_stream/ID-x?foo=1
+  400 {"error":{"reason":"request [/_data_stream/ID-x] contains unrecognized parameter: [foo]","root_cause":[{"reason":"request [/_data_stream/ID-x] contains unrecognized parameter: [foo]","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+DELETE /_data_stream/$S?foo=1
+  400 {"error":{"reason":"request [/_data_stream/ID-a] contains unrecognized parameter: [foo]","root_cause":[{"reason":"request [/_data_stream/ID-a] contains unrecognized parameter: [foo]","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+GET /_data_stream/$S/_stats?foo=1
+  400 {"error":{"reason":"request [/_data_stream/ID-a/_stats] contains unrecognized parameter: [foo]","root_cause":[{"reason":"request [/_data_stream/ID-a/_stats] contains unrecognized parameter: [foo]","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}

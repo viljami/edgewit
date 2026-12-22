@@ -1,0 +1,30 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+PUT /$S/_doc/1 {"@timestamp":1}
+  400 {"error":{"reason":"only write ops with an op_type of create are allowed in data streams","root_cause":[{"reason":"only write ops with an op_type of create are allowed in data streams","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+PUT /$S/_create/1 {"@timestamp":1}
+  409 {"error":{"index":".ds-ID-a-000001","index_uuid":"[uuid]","reason":"[1]: version conflict, document already exists (current version [1])","root_cause":[{"index":".ds-ID-a-000001","index_uuid":"[uuid]","reason":"[1]: version conflict, document already exists (current version [1])","shard":"0","type":"version_conflict_engine_exception"}],"shard":"0","type":"version_conflict_engine_exception"},"status":409}
+PUT /$S/_doc/3?op_type=create {"@timestamp":1}
+  201 {"_id":"3","_index":".ds-ID-a-000001","_primary_term":1,"_seq_no":2,"_shards":{"failed":0,"successful":1,"total":1},"_version":1,"result":"created"}
+PUT /$S/_doc/3?op_type=foo {"@timestamp":1}
+  400 {"error":{"reason":"opType must be 'create' or 'index', found: [foo]","root_cause":[{"reason":"opType must be 'create' or 'index', found: [foo]","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /$S/_doc?op_type=index {"@timestamp":1}
+  400 {"error":{"reason":"only write ops with an op_type of create are allowed in data streams","root_cause":[{"reason":"only write ops with an op_type of create are allowed in data streams","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+PUT /$S/_create/4?op_type=index {"@timestamp":1}
+  400 {"error":{"reason":"opType must be 'create', found: [index]","root_cause":[{"reason":"opType must be 'create', found: [index]","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+PUT /$S/_create/4 {"n":1}
+  400 {"error":{"caused_by":{"reason":"documents must contain a single-valued timestamp field '@timestamp' of date type","type":"illegal_argument_exception"},"reason":"failed to parse","root_cause":[{"reason":"failed to parse","type":"mapper_parsing_exception"}],"type":"mapper_parsing_exception"},"status":400}
+PUT /$S/_create/4 {"@timestamp":[1,2]}
+  400 {"error":{"caused_by":{"reason":"documents must contain a single-valued timestamp field '@timestamp' of date type","type":"illegal_argument_exception"},"reason":"failed to parse","root_cause":[{"reason":"failed to parse","type":"mapper_parsing_exception"}],"type":"mapper_parsing_exception"},"status":400}
+PUT /$S/_create/4 {"@timestamp":[1]}
+  201 {"_id":"4","_index":".ds-ID-a-000001","_primary_term":1,"_seq_no":3,"_shards":{"failed":0,"successful":1,"total":1},"_version":1,"result":"created"}
+PUT /$S/_create/5 {"@timestamp":null}
+  400 {"error":{"caused_by":{"reason":"documents must contain a single-valued timestamp field '@timestamp' of date type","type":"illegal_argument_exception"},"reason":"failed to parse","root_cause":[{"reason":"failed to parse","type":"mapper_parsing_exception"}],"type":"mapper_parsing_exception"},"status":400}
+PUT /$S/_create/5 {"@timestamp":"zz"}
+  400 {"error":{"reason":"failed to parse field [@timestamp] of type [date] in document with id '5'. Preview of field's value: 'zz'","root_cause":[{"reason":"failed to parse field [@timestamp] of type [date] in document with id '5'. Preview of field's value: 'zz'","type":"mapper_parsing_exception"}],"type":"mapper_parsing_exception"},"status":400}
+POST /$S/_update/1 {"doc":{"n":3}}
+  400 {"error":{"reason":"only write ops with an op_type of create are allowed in data streams","root_cause":[{"reason":"only write ops with an op_type of create are allowed in data streams","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+DELETE /$S/_doc/1
+  400 {"error":{"reason":"only write ops with an op_type of create are allowed in data streams","root_cause":[{"reason":"only write ops with an op_type of create are allowed in data streams","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}

@@ -21,7 +21,7 @@ fn a_hidden_index_gets_no_global_template() {
     templates.put("global", template(&global), false).unwrap();
     let priority = |name: &str, hidden: bool| {
         let found = templates.matching(name, hidden).unwrap();
-        found.and_then(|template| template.priority)
+        found.and_then(|(_, template)| template.priority)
     };
 
     assert_eq!(priority("logs-1", false), Some(2));

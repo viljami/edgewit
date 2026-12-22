@@ -1,0 +1,24 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+POST /$S/_search {"sort":"@timestamp"}
+  200 {"_shards":{"failed":0,"skipped":0,"successful":1,"total":1},"hits":{"hits":[{"_id":"1","_index":".ds-ID-a-000001","_score":null,"_source":{"@timestamp":"2026-01-01T00:00:00Z","n":1},"sort":[1767225600000]},{"_id":"2","_index":".ds-ID-a-000001","_score":null,"_source":{"@timestamp":"2026-01-02T00:00:00Z","n":2},"sort":[1767312000000]}],"max_score":null,"total":{"relation":"eq","value":2}},"timed_out":false,"took":"[took]"}
+POST /ID-*/_search {"sort":"@timestamp"}
+  200 {"_shards":{"failed":0,"skipped":0,"successful":1,"total":1},"hits":{"hits":[{"_id":"1","_index":".ds-ID-a-000001","_score":null,"_source":{"@timestamp":"2026-01-01T00:00:00Z","n":1},"sort":[1767225600000]},{"_id":"2","_index":".ds-ID-a-000001","_score":null,"_source":{"@timestamp":"2026-01-02T00:00:00Z","n":2},"sort":[1767312000000]}],"max_score":null,"total":{"relation":"eq","value":2}},"timed_out":false,"took":"[took]"}
+POST /$B/_search {"sort":"@timestamp"}
+  200 {"_shards":{"failed":0,"skipped":0,"successful":1,"total":1},"hits":{"hits":[{"_id":"1","_index":".ds-ID-a-000001","_score":null,"_source":{"@timestamp":"2026-01-01T00:00:00Z","n":1},"sort":[1767225600000]},{"_id":"2","_index":".ds-ID-a-000001","_score":null,"_source":{"@timestamp":"2026-01-02T00:00:00Z","n":2},"sort":[1767312000000]}],"max_score":null,"total":{"relation":"eq","value":2}},"timed_out":false,"took":"[took]"}
+POST /.ds-ID-*/_search {"sort":"@timestamp"}
+  200 {"_shards":{"failed":0,"skipped":0,"successful":1,"total":1},"hits":{"hits":[{"_id":"1","_index":".ds-ID-a-000001","_score":null,"_source":{"@timestamp":"2026-01-01T00:00:00Z","n":1},"sort":[1767225600000]},{"_id":"2","_index":".ds-ID-a-000001","_score":null,"_source":{"@timestamp":"2026-01-02T00:00:00Z","n":2},"sort":[1767312000000]}],"max_score":null,"total":{"relation":"eq","value":2}},"timed_out":false,"took":"[took]"}
+POST /*ds-ID-*/_search {"sort":"@timestamp"}
+  200 {"_shards":{"failed":0,"skipped":0,"successful":0,"total":0},"hits":{"hits":[],"max_score":0.0,"total":{"relation":"eq","value":0}},"timed_out":false,"took":"[took]"}
+GET /ID-*/_count
+  200 {"_shards":{"failed":0,"skipped":0,"successful":1,"total":1},"count":2}
+GET /$S/_count
+  200 {"_shards":{"failed":0,"skipped":0,"successful":1,"total":1},"count":2}
+POST /_msearch {"index":"$S"}\n{"size":0}\n{"index":"$B"}\n{"size":0}\n
+  200 {"responses":[{"_shards":{"failed":0,"skipped":0,"successful":1,"total":1},"hits":{"hits":[],"max_score":null,"total":{"relation":"eq","value":2}},"status":200,"timed_out":false,"took":"[took]"},{"_shards":{"failed":0,"skipped":0,"successful":1,"total":1},"hits":{"hits":[],"max_score":null,"total":{"relation":"eq","value":2}},"status":200,"timed_out":false,"took":"[took]"}],"took":"[took]"}
+GET /$S/_field_caps?fields=n,@timestamp
+  200 {"fields":{"@timestamp":{"date":{"aggregatable":true,"searchable":true,"type":"date"}},"n":{"long":{"aggregatable":true,"searchable":true,"type":"long"}}},"indices":[".ds-ID-a-000001"]}
+GET /ID-*/_field_caps?fields=n
+  200 {"fields":{"n":{"long":{"aggregatable":true,"searchable":true,"type":"long"}}},"indices":[".ds-ID-a-000001"]}

@@ -1,0 +1,22 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+PUT /$S/_mapping {"properties":{"q":{"type":"long"}}}
+  200 {"acknowledged":true}
+PUT /$S/_settings {"index":{"refresh_interval":"5s"}}
+  200 {"acknowledged":true}
+GET /$S
+  200 {".ds-ID-a-000001":{"aliases":{},"data_stream":"ID-a","mappings":{"_data_stream_timestamp":{"enabled":true},"properties":{"@timestamp":{"type":"date"},"n":{"type":"long"},"q":{"type":"long"}}},"settings":{"index":{"creation_date":"[creation_date]","hidden":"true","number_of_replicas":"0","number_of_shards":"1","provided_name":".ds-ID-a-000001","refresh_interval":"5s","replication":{"type":"DOCUMENT"},"uuid":"[uuid]","version":{"created":"[created]"}}}}}
+POST /$S/_close
+  404 {"error":{"index":"ID-a","index_uuid":"_na_","reason":"no such index [ID-a]","resource.id":"ID-a","resource.type":"index_or_alias","root_cause":[{"index":"ID-a","index_uuid":"_na_","reason":"no such index [ID-a]","resource.id":"ID-a","resource.type":"index_or_alias","type":"index_not_found_exception"}],"type":"index_not_found_exception"},"status":404}
+POST /$B/_close
+  400 {"error":{"reason":"cannot close the following data stream write indices [.ds-ID-a-000001]","root_cause":[{"reason":"cannot close the following data stream write indices [.ds-ID-a-000001]","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /$S/_open
+  200 {"acknowledged":true,"shards_acknowledged":true}
+POST /$S/_refresh
+  200 {"_shards":{"failed":0,"successful":1,"total":1}}
+POST /$S/_flush
+  200 {"_shards":{"failed":0,"successful":1,"total":1}}
+POST /$S/_forcemerge
+  200 {"_shards":{"failed":0,"successful":1,"total":1}}
