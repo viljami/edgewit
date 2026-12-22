@@ -27,7 +27,8 @@ by 2.10 must open in 2.11.
   `date_histogram`) becomes one level of a hidden nested aggregation, run by the existing collectors and reduced across
   shards and nodes exactly as they are. After the reduction the tree is flattened into composite buckets, sorted by
   the sources' orders, started after `after` and cut at `size`, with `after_key`. Exact counts across shards come for
-  free; the price is that each page computes every bucket, which edge cardinalities allow.
+  free; the price is that each page computes every bucket, which edge cardinalities allow. ([ADR 0123](0123-faster-nested-buckets.md):
+  only the page's buckets are rendered.)
 - **`date_range` is `range` with dates.** The bounds take date math, the field's or the request's `format` and
   `time_zone`, and keys are rendered as dates.
 - **Close and open keep the index on disk** and mark it closed in the catalog; reads and writes answer
