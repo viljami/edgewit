@@ -54,3 +54,14 @@ documents into an index they never mapped, relying on OpenSearch's default `dyna
 - **The best field scores.** Patterns, regular expressions and ranges on several fields are a `dis_max` with
   `tie_breaker` and the fields' boosts, as words and fuzzy terms already were, instead of a `bool` that summed them.
   `simple_query_string` sums, because OpenSearch gives its parser `most_fields` and a tie breaker of 1.
+
+## Amendment: neighbouring words are one text (vNEXT)
+
+- **A run of words is parsed as one clause.** Lucene's parser reads two or more words with nothing between them as one
+  text (its `MultiTerm` rule) and gives it to each field. A word is left out of the run when `:`, `^`, `~`, `*`, `AND` or
+  `OR` follows it. Edgewit made a clause of each word, so `k:(new york)` found the `keyword` values `new` and `york`
+  instead of `new york`, and with `default_operator: AND` two fields could hold one word each.
+- **On one `text` field each word stays a clause,** which `minimum_should_match` counts. Elsewhere the run is one
+  clause.
+- `simple_query_string` keeps a clause per word, as OpenSearch's parser for it does.
+- 42 queries of every shape gave OpenSearch 3.10.1's hits and scores.

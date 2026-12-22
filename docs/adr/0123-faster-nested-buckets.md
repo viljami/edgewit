@@ -44,3 +44,17 @@ took seconds: `terms` in `terms`, `composite` and `multi_terms`. The time did no
 - A page of `composite` or `multi_terms` keeps less memory, so some that ended in a 429 `circuit_breaking_exception`
   (ADR 0103) now answer. The count of what a search keeps still covers everything it made.
 - The time to collect the documents, and to merge several shards, still grows with the number of buckets.
+
+## Amendment: fields with more than 65,536 values (vNEXT)
+
+- **A keyword's ordinals are its slots, however many there are.** Slots stopped at 65,536 values, to keep a bucket's
+  cache small. Past that, every document's value was turned into its text and looked up by it, which took most of the
+  search. The cache has started as a map of the slots seen since ADR 0103, so its size follows the buckets, and the limit
+  had no use left for keywords. Numbers keep it: their slots cover the range between the smallest and the largest value,
+  most of which may be empty.
+- **The texts are a map too,** from the values that buckets were made for, not a list of all the segment's values.
+- **A block is counted per slot only up to 65,536 slots.** That count needs a list of all slots; past the limit each
+  document is added to its bucket.
+- `terms` on a field of 100,000 values over one million documents: 8.2 s before, 1.3 s after. A field with a different
+  value in every document gains less (11.6 s to 8.8 s), because each text is still looked up once. The answers and the
+  memory are the same.
