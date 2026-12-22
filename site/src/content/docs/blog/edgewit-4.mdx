@@ -1,10 +1,10 @@
 ---
 title: 'Edgewit 4.0: OpenSearch clients work without setup'
-description: 'In Edgewit 4.0 the first write creates its index, so log shippers and client libraries written for OpenSearch work with nothing prepared.'
+description: 'In Edgewit 4.0 the first write creates its index, so log shippers and client libraries written for OpenSearch work with nothing prepared. Also: everything that arrived between 3.0 and 4.0.'
 date: 2026-12-22T21:30:00+02:00
 authors: edgewit
 tags: [release]
-excerpt: 'Point a log shipper or a client library written for OpenSearch at Edgewit and it works: its settings are accepted, its conditional writes hold, and its first document creates the index.'
+excerpt: 'Point a log shipper or a client library written for OpenSearch at Edgewit and it works: its settings are accepted, its conditional writes hold, and its first document creates the index. This post also sums up the 58 minor releases since 3.0.'
 ---
 
 A client that works against OpenSearch should work against Edgewit, with only the address changed. Edgewit 4.0 removes
@@ -14,27 +14,48 @@ existing request answers, so this is a major version.
 ## The first write creates the index
 
 ```sh
-curl -X POST localhost:9200/app-logs/_doc -H 'Content-Type: application/json' \
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/app-logs/_doc -H 'Content-Type: application/json' \
   -d '{"@timestamp": "2026-12-22T19:00:00Z", "message": "it just works"}'
 ```
 
-Until 4.0 this answered 404 when `app-logs` did not exist. Now it creates the index as OpenSearch does, with the
-settings, mappings and ingest pipeline of the matching index template. `action.auto_create_index` says which names a
-write may create, `false` brings the 404 back, and a user needs the permission to create the index. In a cluster, two
-nodes that get the first write at the same moment create it once.
+Until 4.0 this answered 404 when `app-logs` did not exist. Now it creates the index with the settings, mappings and
+ingest pipeline of the matching index template. `action.auto_create_index` says which names a write may create, `false`
+brings the 404 back, and a user needs the permission to create the index. In a cluster, two nodes that get the first
+write at the same moment create it once.
 
-It is the last of four changes that together let clients and log shippers start with nothing prepared:
+It is the last of four changes that let clients and log shippers start with nothing prepared:
 
 - **Their index settings are accepted.** Templates that set `index.codec` or `index.translog.durability` apply as they
   are (3.49.0).
-- **Conditional writes** with `if_seq_no` and `if_primary_term`, and `retry_on_conflict`, protect a document from a
-  lost update (3.50.0).
+- **Conditional writes** with `if_seq_no` and `if_primary_term` protect a document from a lost update (3.50.0).
 - **Hidden indices** stay out of wildcards until a request asks for them (3.56.0).
-- **The first write creates the index** (4.0).
+- **The first write creates the index** (4.0.0).
 
-A test in CI has OpenSearch's Python and JavaScript clients and Fluent Bit write to an empty Edgewit, to keep it that way.
+A test in CI has OpenSearch's Python and JavaScript clients and Fluent Bit each write 1,000 events to an empty Edgewit.
+
+## Everything since 3.0
+
+3.0 was a secure node, or a cluster that kept its data when a node died. In the 58 minor releases since:
+
+- **Clusters look after themselves.** A restarted node gets only the writes it missed. Copies leave a disk that is 90%
+  full, spread over zones, and `_cluster/allocation/explain` says why one is where it is. See
+  [Backups that run themselves](../backups-that-run-themselves/).
+- **Clusters work together.** One search covers every site, and a central cluster keeps live copies of the sites'
+  indices. See [One search, many clusters](../one-search-many-clusters/) and
+  [Live copies of every site](../live-copies-of-every-site/).
+- **Backups run on a schedule,** incrementally, to a folder, S3, Azure or Google Cloud.
+- **Security reaches single documents and fields,** with API keys, masked values, Dashboards tenants and an
+  [audit log](../../guides/audit-logs/).
+- **Data can be shaped on the way in and queried in new ways:** ingest pipelines with 31 processors, SQL and PPL, regular
+  expressions, fuzzy matching and, with 4.0, analyzers for 21 languages.
+- **It got smaller and faster.** The benchmark's 2.7 million log lines went from 252 to 138 MiB on disk and load at 96,706
+  documents a second, up from 52,573. See [Smaller on disk, faster `_bulk`](../smaller-on-disk-faster-bulk/).
+- **One request cannot take a node down.** Searches past 60% of the node's memory, writes past 10%, queries with more than
+  1,024 clauses and mappings with more than 1,000 fields are refused with OpenSearch's own errors.
+
+[Releases](../../project/releases/) lists them version by version.
 
 ## Upgrade
 
-Nothing changes on disk, and a cluster is upgraded node by node. If you count on a 404 for a missing index, or
-have set `action.auto_create_index` before, read [Upgrading to 4.0](../../project/upgrading-to-4/) first.
+Nothing changes on disk, and a cluster is upgraded node by node. If you count on a 404 for a missing index, or have set
+`action.auto_create_index` before, read [Upgrading to 4.0](../../project/upgrading-to-4/) first.

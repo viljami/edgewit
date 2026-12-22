@@ -98,7 +98,8 @@ We asked, and the numbers say no.
 ## Try it
 
 ```sh
-docker run -d --name edgewit -p 9200:9200 -v edgewit-data:/data ghcr.io/viljami/edgewit:latest
+docker run -d --name edgewit -p 9200:9200 -v edgewit-data:/data \
+  -e OPENSEARCH_INITIAL_ADMIN_PASSWORD="$EDGEWIT_PASSWORD" ghcr.io/viljami/edgewit:latest
 ```
 
 On a Raspberry Pi 5, the same command runs the arm64 image. The measurements and the method are in

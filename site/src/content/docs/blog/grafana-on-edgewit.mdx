@@ -9,9 +9,10 @@ excerpt: Point Grafana's OpenSearch data source at Edgewit and Save & test answe
 
 import { Aside } from '@astrojs/starlight/components';
 
-<Aside type="note" title="Update, 18 December">
-OpenSearch Dashboards, named as next at the end, now runs on Edgewit too: see
-[OpenSearch Dashboards on Edgewit](../opensearch-dashboards-on-edgewit/).
+<Aside type="note" title="Since then">
+- Security is on by default (3.0), so the data source needs a user: see the [clients guide](../../guides/clients/#grafana).
+- Edgewit has a PPL endpoint (3.9), but the data source's PPL mode is not tested.
+- [OpenSearch Dashboards](../opensearch-dashboards-on-edgewit/), named as next at the end, runs on Edgewit too (2.7).
 </Aside>
 
 Edgewit has said "Grafana should work" for a while. Now it does, and we test it. Add Grafana's

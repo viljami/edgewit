@@ -1,0 +1,55 @@
+---
+title: 'Edgewit 2.0: OpenSearch-compatible search for the edge'
+description: Edgewit 2.0.0 is out and open source. One durable node with OpenSearch's API in a small Rust binary, what it supported at release, and how it compared with OpenSearch.
+date: 2026-12-17T09:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: Edgewit 2.0.0 is out, and open source. One durable node that speaks OpenSearch's API, in 274 MiB of memory where OpenSearch took 1,534.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="note" title="A record of 2.0">
+This post describes Edgewit as it was on 17 December 2026, shortened later. Much of what it lists as missing has arrived
+since: see [Releases](../../project/releases/).
+</Aside>
+
+Edgewit 2.0.0 is a search and analytics server that speaks the OpenSearch REST API, in one Rust binary built on
+[tantivy](https://github.com/quickwit-oss/tantivy). It is for places where a JVM cluster does not fit: a gateway on a
+factory floor, a small VPC, a Raspberry Pi. It is open source under the MIT license.
+
+## What is in it
+
+- **The OpenSearch APIs that log and sensor data use,** each tested against a real OpenSearch 3.10.1 on amd64 and arm64:
+  documents and `_bulk`, structured and full-text queries, aggregations nested to any depth, aliases, templates, rollover,
+  index rollups and Index State Management.
+- **Writes that survive.** A write is acknowledged after it is fsync'd to a write-ahead log. A test in CI kills the server
+  with `kill -9` over and over and looks for a missing document.
+- **Exact `terms` counts** on any number of shards, where OpenSearch estimates.
+- **Files instead of commands.** One TOML file configures it, and index definition files create the indices a device
+  needs when it starts.
+
+## What is not
+
+2.0 is one node. It has no replicas, no `query_string`, no `ip` or `geo_point` fields, no snapshots, no ingest pipelines
+and no users: one token guards the whole server. Mappings are strict unless you say otherwise. A request for something
+missing gets an OpenSearch-shaped error that names it.
+
+## How it compares with OpenSearch
+
+2,708,746 web server log lines, each server in Docker with 2 CPUs and 2 GiB of memory, the same 21 searches:
+
+| | Edgewit 2.0 | OpenSearch 3.10.1 |
+|---|---:|---:|
+| Memory after the searches | **274 MiB** | 1,534 MiB |
+| Searches answered faster (p50) | **12** | 9 |
+| Requests per second, 16 clients | **249** | 160 |
+| p99 latency, 16 clients | 492 ms | **385 ms** |
+| `_bulk` ingest | 30,758 docs/s | **66,860 docs/s** |
+
+The ingest row is from a run two days earlier. OpenSearch loads twice as fast and holds its tail latency better. Both
+are what we work on next, and
+[Edgewit, OpenSearch and Quickwit](../edgewit-opensearch-quickwit/) follows how it went.
+
+Every run, with the command that made it, is in
+[`bench/compare/results`](https://github.com/viljami/edgewit/tree/main/bench/compare/results).

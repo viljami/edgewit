@@ -12,6 +12,14 @@ import { Image } from 'astro:assets';
 import discover from '../../../assets/blog/discover-on-edgewit.webp';
 import dashboard from '../../../assets/blog/dashboards-on-edgewit.webp';
 
+<Aside type="note" title="Since then">
+- Security is on by default (3.0): start Edgewit with `DISABLE_SECURITY_PLUGIN=true` for the setup below, on a network
+  nothing else reaches.
+- `index: false` and `doc_values: false` do what they say (3.52.1).
+- Edgewit answers SQL and PPL (3.7 to 3.11), though Dashboards' Query Workbench is not tested.
+- The [clients guide](../../guides/clients/#opensearch-dashboards) has the current setup.
+</Aside>
+
 After [Grafana](../grafana-on-edgewit/), the other dashboard people run on OpenSearch now runs on Edgewit too. Start
 OpenSearch Dashboards 3.10 with `OPENSEARCH_HOSTS` pointing at Edgewit and its security plugin off, and it comes up
 green: it creates its saved-objects index in Edgewit, migrates it, and keeps every index pattern, visualization and

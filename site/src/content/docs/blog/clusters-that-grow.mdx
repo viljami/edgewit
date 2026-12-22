@@ -9,6 +9,11 @@ excerpt: Add a data node and Edgewit moves copies onto it while the cluster stay
 
 import { Aside } from '@astrojs/starlight/components';
 
+<Aside type="note" title="Since then">
+Disk watermarks (3.15 to 3.17), allocation filters and zone awareness (3.18 to 3.19) decide where copies go, and
+`_primary_term` grows with each failover. [Running a cluster](../../guides/clustering/) is the current guide.
+</Aside>
+
 [Clustering](../clustering-is-here/) gave Edgewit replicas and failover, but a cluster kept its copies where it first
 put them and read only primaries. Both differed from OpenSearch, and both are gone in this release.
 

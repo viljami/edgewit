@@ -7,6 +7,12 @@ tags: [release]
 excerpt: Log data has client addresses and IoT data has coordinates. Both are now field types you can query, sort and aggregate, and the index operations that monitoring tools and OpenSearch Dashboards probe answer as OpenSearch does.
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="note" title="Since then">
+Released in 2.11. Scroll and point in time work in a cluster too, with `slice` for parallel reads (3.45.0).
+</Aside>
+
 Two kinds of field kept edge data from fitting Edgewit: the client address in every access log, and the coordinates in
 every vehicle or sensor reading. Both have their OpenSearch types now. Around them come the index operations that
 monitoring tools, exporters and OpenSearch Dashboards' index management page call first.

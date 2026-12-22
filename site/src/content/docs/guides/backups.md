@@ -1,0 +1,82 @@
+---
+title: Backups
+description: Take incremental snapshots of a node or a cluster to a folder, Amazon S3, Azure or Google Cloud, on a schedule, and restore them.
+---
+
+A snapshot is a copy of your indices in a **repository**: a directory, or a bucket in Amazon S3 (or a store that speaks
+its API, such as MinIO), Azure Blob Storage or Google Cloud Storage. Each snapshot writes only what the repository does
+not hold yet. The API is OpenSearch's; the files are Edgewit's own, so OpenSearch cannot read them, nor Edgewit
+OpenSearch's.
+
+These examples use `$EDGEWIT_PASSWORD` from the [quick start](../../getting-started/quick-start/).
+
+## Register a repository
+
+### A directory
+
+List the directories repositories may use in `path.repo`, for example in a compose file:
+
+```yaml
+    environment:
+      - path.repo=/backups
+    volumes:
+      - backups:/backups
+```
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_snapshot/nightly \
+  -H 'content-type: application/json' -d '{"type": "fs", "settings": {"location": "nightly"}}'
+```
+
+The `location` must lie inside a `path.repo` directory after following symbolic links. In a cluster every node must see
+the same directory at the same path, such as an NFS mount, with `path.repo` set on each.
+
+### A bucket
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_snapshot/offsite \
+  -H 'content-type: application/json' \
+  -d '{"type": "s3", "settings": {"bucket": "edgewit-backups", "region": "eu-north-1"}}'
+```
+
+The types are `s3`, `azure` and `gcs`. Their credentials come from
+[environment variables](../configuration/#variable-names) on every node and are refused in the repository's settings, so
+no secret enters the cluster state.
+
+`POST /_snapshot/offsite/_verify` checks that every node can use the repository.
+
+## Take and restore a snapshot
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT 'localhost:9200/_snapshot/nightly/2026-12-17?wait_for_completion=true'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST \
+  'localhost:9200/_snapshot/nightly/2026-12-17/_restore?wait_for_completion=true' \
+  -H 'content-type: application/json' \
+  -d '{"indices": "logs-*", "rename_pattern": "(.+)", "rename_replacement": "restored-$1"}'
+```
+
+- **In the background:** without `wait_for_completion=true` a snapshot runs on its own. Follow it with
+  `GET /_snapshot/nightly/2026-12-17/_status`.
+- **The global state** (cluster settings, templates and ingest pipelines) is part of a snapshot. It is restored only with
+  `include_global_state: true`. ISM policies and rollup jobs are not in it.
+- **An existing index is never replaced.** Delete it first, or restore under another name as above.
+- **Restored documents** start again at `_version` 1.
+- **Deleting a snapshot** removes only the data no other snapshot needs.
+- **In a cluster** each data node writes its own primaries, so the slowest node sets the pace.
+
+## On a schedule
+
+A snapshot management policy takes snapshots at set times and deletes old ones. This one runs every night at three,
+keeps 30 days, and never fewer than seven:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/_plugins/_sm/policies/nightly \
+  -H 'content-type: application/json' -d '{
+  "creation": {"schedule": {"cron": {"expression": "0 3 * * *", "timezone": "UTC"}}},
+  "deletion": {"condition": {"max_age": "30d", "min_count": 7}},
+  "snapshot_config": {"repository": "offsite"}
+}'
+```
+
+`GET /_plugins/_sm/policies/nightly/_explain` shows its last and next runs. ISM policies have a `snapshot` action too,
+for example to save an index before deleting it.

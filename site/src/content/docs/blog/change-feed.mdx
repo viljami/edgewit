@@ -7,6 +7,12 @@ tags: [release]
 excerpt: A cache, a cloud sync or another device can now follow an Edgewit index from a _seq_no, deletes included, and is told with a 410 when it fell too far behind instead of silently missing a delete.
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="note" title="Since then">
+Any node of a cluster answers the feed (3.45.0). Add `-u name:password` to the examples: security is on by default.
+</Aside>
+
 Edge data rarely stays on the edge. A device keeps its own index and a central system wants a copy; a cache wants to
 drop what was deleted; a sync job wants only what changed since its last run. Polling a search over a timestamp field
 misses deletes and late writes. Edgewit 3.42.0 has a change feed instead.
