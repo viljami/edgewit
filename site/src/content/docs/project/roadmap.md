@@ -136,8 +136,8 @@ order of the later items.
   state at scale, snapshots v2, snapshot policies and cross-cluster search (see above). Still to come, in this order:
   - **Cross-cluster search, the rest:** `_count` and `_msearch` across clusters (remote clusters, `_remote/info` and
     `alias:index` in `_search` are done, vNEXT).
-  - **Cross-cluster replication, the rest:** leaders whose primaries are on several nodes, auto-follow and the stats
-    APIs (follower indices with start, pause, resume, stop and status are done, vNEXT).
+  - **Cross-cluster replication, the rest:** auto-follow and the stats APIs (follower indices with start, pause,
+    resume, stop and status, from leaders of any size, are done, vNEXT).
   - **Reads without refusals:** scroll, point in time and `slice` in a cluster, `collapse`, `top_hits` and `filters`
     across nodes, and `_validate` and `_explain` in a cluster.
   - **Admin without refusals:** background tasks (`wait_for_completion=false`), document- and field-level security
@@ -155,8 +155,8 @@ order of the later items.
   changes, settings changes, webhook and remote sinks), field masking, API keys, document- and field-level security
   in a cluster, and Dashboards tenants.
 - **The change feed, continued.** Cheap polls (an indexed `_seq_no`, so a read skips unchanged documents), long
-  polling (a read that waits for the next change), reads from any node of a cluster, and document- and field-level
-  security applied to the feed.
+  polling (a read that waits for the next change), and document- and field-level security applied to the feed (reads
+  from any node of a cluster are done, vNEXT).
 - **`match` with `AND`.** The one search of the comparison where OpenSearch is still ahead, by about 5%.
 - **Performance and size targets,** after the comparison: hard memory, image size and latency targets, set from the
   benchmark data and enforced in CI.

@@ -70,13 +70,13 @@ The feed is the index action `indices:data/read/changes`. OpenSearch's `read` ac
 can search an index can follow it. A user whose roles restrict the index with document- or field-level security is
 refused with 403 for now.
 
+In a cluster any node answers: it reads each shard from the node holding its primary (vNEXT).
+
 ## Limits today
 
-- On a cluster, a node answers only for the shards whose primary it holds; ask the node of each primary, or use a
-  single node, until the feed coordinates across the cluster.
 - Expiry by `index.data.retention` takes no `_seq_no` and is not in the feed: apply your own retention.
 - Each read scans the shard's stored documents, so prefer a long `size` and a poll every few seconds over constant
   polling of large shards.
 
-The next steps, cheap polls, long polling, cluster-wide reads and document-level security on the feed, are on the
+The next steps, cheap polls, long polling and document-level security on the feed, are on the
 [roadmap](../../project/roadmap/).
