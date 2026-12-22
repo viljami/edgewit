@@ -3619,11 +3619,11 @@
     },
     "/{alias}/_rollover": {
       "post": {
-        "description": "# Errors\n\n400 for a target that is not an alias, an old name without a trailing number, a bad body, or an existing new\nindex.",
+        "description": "# Errors\n\n400 for a target that is neither an alias nor a data stream, an old name without a trailing number, a bad body, or an existing new\nindex.",
         "operationId": "post",
         "parameters": [
           {
-            "description": "The alias to roll over.",
+            "description": "The alias or data stream to roll over.",
             "in": "path",
             "name": "alias",
             "required": true,
@@ -3649,7 +3649,7 @@
         "operationId": "post_named",
         "parameters": [
           {
-            "description": "The alias to roll over.",
+            "description": "The alias or data stream to roll over.",
             "in": "path",
             "name": "alias",
             "required": true,

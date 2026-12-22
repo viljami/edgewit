@@ -1,0 +1,62 @@
+---
+title: 'Data streams: one name for a log that never ends'
+description: 'Edgewit has OpenSearch data streams: write to one name, roll over to a new index by age or size, and delete old ones by policy, in a cluster too.'
+date: 2026-12-22T23:55:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Write logs to one name. Edgewit starts a new index each day or gigabyte, and a policy deletes the old ones whole.'
+---
+
+A log has no last line. Kept in one index it grows until the disk is full, and deleting last week's lines means
+finding and rewriting them one by one. The usual answer is an index a day. Then every writer has to know which index
+is today's.
+
+A data stream knows it for them.
+
+## Write to one name
+
+A template with `data_stream` says which names are streams. The first write makes one:
+
+```sh
+curl -X PUT localhost:9200/_index_template/logs -H 'content-type: application/json' -d '{
+  "index_patterns": ["logs-*"], "data_stream": {}
+}'
+curl -X POST localhost:9200/logs-web/_doc -H 'content-type: application/json' -d '{
+  "@timestamp": "2026-12-22T12:00:00Z", "message": "GET /"
+}'
+# {"_index":".ds-logs-web-000001", ...}
+```
+
+The writer says `logs-web`. The document goes to `.ds-logs-web-000001`, a hidden index.
+
+## Turn the page
+
+```sh
+curl -X POST localhost:9200/logs-web/_rollover
+# {"old_index":".ds-logs-web-000001","new_index":".ds-logs-web-000002","rolled_over":true, ...}
+```
+
+The next document goes to `000002`. A search of `logs-web` reads both. A policy does the same each day or at 1 GB, and
+seven days later deletes the old index as a whole, which is removing a directory instead of rewriting documents. The
+[ingestion guide](../../guides/ingestion/#keep-seven-days) has that policy, ready to paste.
+
+## Turn it while three nodes write
+
+In a cluster, each node has its own copy of the list of indices, and one copy is always the last to hear of a rollover.
+A document sent through that node aims at an index that has just stopped taking writes.
+
+One test writes through all three nodes at once and rolls the stream over 20 times. Every acknowledged document is
+there once, and a write that starts after a rollover was answered is in the new index. A second test kills the
+cluster manager 5 ms after it is asked to roll over, while the two other nodes write. No acknowledged document is
+missing, and the next rollover works.
+
+When a node aims at the wrong place, the node it asks refuses before it writes anything. The first node then waits up to
+one second for the newer list and sends the document again.
+
+## The same answers
+
+26 test cases send the same requests to OpenSearch 3.10.1 and to Edgewit and compare the whole answers, error texts
+included: an update through the stream, a document without `@timestamp`, deleting the index that takes the writes. The
+[compatibility page](../../reference/compatibility/) lists the two things that are missing.
+
+Vector, Fluent Bit and Data Prepper can write to a stream as they do to OpenSearch.
