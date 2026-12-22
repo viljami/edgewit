@@ -161,6 +161,18 @@ order of the later items.
 
   Balancing by shard size, `total_shards_per_node`, `_cluster/stats` and `level=shards` in health also remain from the
   allocation milestones.
+- **Beside clustering, in this order:**
+  1. **Answers that differ from OpenSearch's:** `query_string` over every field no longer fails on a word a number
+     cannot hold, and patterns score their best field (vNEXT); then OpenSearch's limits on the number of clauses and
+     terms in one query.
+  2. **`nested` documents:** each object of a `nested` field matched on its own, first in queries, then in
+     aggregations and `inner_hits`. Today a `nested` field is stored as an object, so a query can match values of
+     different objects.
+  3. **SQL and PPL in a cluster:** both run on a single node only today.
+  4. **Data streams:** create, write and search first, then rollover and Index State Management.
+  5. **Better text search:** `fuzziness` on `match`, then custom and language analyzers.
+  6. **Performance and size targets,** after the comparison: hard memory, image size and latency targets, set from the
+     benchmark data and enforced in CI.
 - **The rest of OpenSearch's security plugin,** one release each: the rest of the compliance audit (security
   changes, settings changes, webhook and remote sinks), field masking, API keys, document- and field-level security
   in a cluster and Dashboards tenants are done; `COMPLIANCE_EXTERNAL_CONFIG` follows.
@@ -168,8 +180,6 @@ order of the later items.
   polling (a read that waits for the next change), and document- and field-level security applied to the feed (reads
   from any node of a cluster are done, 3.45.0).
 - **`match` with `AND`.** The one search of the comparison where OpenSearch is still ahead, by about 5%.
-- **Performance and size targets,** after the comparison: hard memory, image size and latency targets, set from the
-  benchmark data and enforced in CI.
 
 ## Later, if you need it
 
@@ -177,4 +187,3 @@ These are designed or sketched, and wait for users who need them:
 
 - **WebAssembly plugins.** [Sidecar plugins](../../guides/plugins/) cover whole features; an embedded WebAssembly
   runtime would add custom per-document code (ingest processors, analyzers) without rebuilding anything.
-- **More of OpenSearch:** `nested` fields as separate documents (today a `nested` field is stored as an object).
