@@ -249,7 +249,8 @@ them with a hyper-util client; `plugins::layer` sits inside `security::protect` 
 ## Request path
 
 `serve` (hyper-util auto builder: HTTP/1.1 + h2c on one listener, 30 s header-read timeout) → `limits::limit_body`
-(413 over `limits.max_body_bytes`) → `security::protect` (when `security.enabled`, the default) → `plugins::layer` (when
+(413 over `limits.max_body_bytes`) → `pressure::layer` (429 for document writes over
+`indexing_pressure.memory.limit`, ADR 0120) → `security::protect` (when `security.enabled`, the default) → `plugins::layer` (when
 `plugins.sidecars` is set: `/_plugins/<name>` of a listed sidecar is forwarded to it, ADR 0051) → `app()` router →
 handler → `render` (JSON, `?pretty`) or `OpenSearchError`. Unmatched paths and methods go to the router fallbacks in
 `error`, which also return `OpenSearchError`. Nothing returns a plain-text or empty error body, except the 401 and the 413, which match OpenSearch's.
