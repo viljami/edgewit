@@ -7,6 +7,9 @@ A cache, a second database, a sync job to the cloud or another device can follow
 change feed: read everything once, then only what changed, deletes included. No timestamp field is needed, and late
 writes and deletes are never missed.
 
+To copy an index to OpenSearch you need no program of your own: a [forwarding rule](../forwarding/) follows the feed
+for you.
+
 ```sh
 curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/_edgewit/logs/_changes?size=1000'
 ```

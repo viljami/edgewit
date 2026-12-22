@@ -15,9 +15,7 @@ on the [releases page](../releases/).
    client asks. The parts of a search that nodes send each other will count too, as writes do since 5.1.0.
 3. **`_reindex` from a remote OpenSearch.** Copy an index into Edgewit without an export.
 4. **Data streams.** Create, write, search and roll over together, as newer log shippers expect.
-5. **Forward to a central OpenSearch.** An edge site keeps its own data, and its changes go on to a real OpenSearch
-   through `_bulk`, built on the [change feed](../../guides/change-feed/).
-6. **Custom analyzers, and the last 5 of OpenSearch's 35 language analyzers.** [30 languages](../../guides/mappings/#searching-in-your-language)
+5. **Custom analyzers, and the last 5 of OpenSearch's 35 language analyzers.** [30 languages](../../guides/mappings/#searching-in-your-language)
    work today.
 
 ## Clustering

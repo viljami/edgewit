@@ -1,0 +1,64 @@
+---
+title: 'From the edge to OpenSearch'
+description: 'Edgewit sends its indices on to a central OpenSearch: every create, update and delete, through outages, restarts and failovers, with one rule and no second program.'
+date: 2026-12-22T23:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'One request makes an edge node copy its indices to your central OpenSearch. When the link goes down it waits, and when the link returns it sends what is missing.'
+---
+
+A device in a shop, a boat or a factory writes its logs to Edgewit. The people who read them sit at the office, in
+front of OpenSearch. Until now a second program carried the documents between the two. Edgewit now does it itself.
+
+## One request
+
+Name the central cluster in the node's configuration, then write a rule:
+
+```sh
+curl -X PUT localhost:9200/_edgewit/_forward/logs-up -H 'Content-Type: application/json' -d '{
+  "index": "logs-*", "target": "central", "target_index": "site7-{index}"
+}'
+```
+
+What `logs-*` holds goes to OpenSearch, and every create, update and delete follows once a second. An index created
+tomorrow joins if its name matches.
+
+## Then pull the cable
+
+The test behind this release does that against OpenSearch 3.10.1. It sends 10,000 creates, updates and deletes to
+Edgewit. A quarter of the way in, it stops OpenSearch. It writes on, kills Edgewit with `SIGKILL`, starts it, writes the
+rest, and brings OpenSearch back. Both then hold the same ids with the same `_source`.
+
+Three choices make that work:
+
+- **The position moves last.** Edgewit stores how far it got after OpenSearch has confirmed the batch. A crash in
+  between means the batch is sent again.
+- **Sending twice is harmless.** Each document carries a version that grows with every write, across failovers too.
+  OpenSearch keeps the highest one.
+- **A new cluster manager steps back.** In a cluster of three, another test kills the forwarding node while clients
+  write. The next node goes on from the stored position, minus the last 1000 operations of each shard whose primary
+  moved.
+
+## It says when it is stuck
+
+A document that OpenSearch cannot map stops its index, and the rule shows why, in OpenSearch's words:
+
+```json
+{
+  "status": "stopped",
+  "lag": 12,
+  "error": {"type": "mapper_parsing_exception", "_id": "a", "reason": "failed to parse field [n] of type [long] …"}
+}
+```
+
+Fix it and resume, or let the rule skip such documents and count them.
+
+## Small edge, long history
+
+Deletes are forwarded. Expiry is not. An edge node can keep seven days on its SD card with `index.data.retention`
+while OpenSearch keeps every one of them.
+
+The password stays in the node's environment or in a file. Rules can only name a target, and no answer of the API shows
+more than that name.
+
+[Forwarding to OpenSearch](../../guides/forwarding/) has the settings, the statuses and the permissions.
