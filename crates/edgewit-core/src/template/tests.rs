@@ -41,10 +41,10 @@ fn the_highest_priority_template_applies() {
     templates.put("low", with(1, 1), false).unwrap();
     templates.put("high", with(2, 0), false).unwrap();
 
-    let chosen = templates.matching("logs-1").unwrap().unwrap();
+    let chosen = templates.matching("logs-1", false).unwrap().unwrap();
 
     assert_eq!(chosen.priority, Some(2));
-    assert!(templates.matching("metrics-1").unwrap().is_none());
+    assert!(templates.matching("metrics-1", false).unwrap().is_none());
 }
 
 #[test]

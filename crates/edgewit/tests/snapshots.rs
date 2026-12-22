@@ -458,3 +458,41 @@ async fn a_running_snapshot_is_listed_and_cannot_be_restored_or_cloned() {
     let status: Value = server.get("/_snapshot/_status").await.json();
     assert_eq!(status, json!({"snapshots": []}));
 }
+
+/// A snapshot of every index holds the hidden ones too, unless `expand_wildcards` leaves them out.
+#[tokio::test]
+async fn a_snapshot_holds_hidden_indices() {
+    let (server, _data, _repo) = node().await;
+    server
+        .put("/hid")
+        .json(&json!({"settings": {"index.hidden": true}}))
+        .await
+        .assert_status_ok();
+    server
+        .put("/_snapshot/r")
+        .json(&json!({"type": "fs", "settings": {"location": "r"}}))
+        .await
+        .assert_status_ok();
+
+    let mut held = Vec::new();
+    for (name, body) in [
+        ("every", json!({})),
+        ("star", json!({"indices": "*"})),
+        ("open", json!({"indices": "*", "expand_wildcards": "open"})),
+    ] {
+        let taken: Value = server
+            .put(&format!("/_snapshot/r/{name}?wait_for_completion=true"))
+            .json(&body)
+            .await
+            .json();
+        let mut names: Vec<String> =
+            serde_json::from_value(taken["snapshot"]["indices"].clone()).unwrap();
+        names.sort();
+        held.push(names);
+    }
+
+    assert_eq!(
+        held,
+        [vec!["hid", "logs"], vec!["hid", "logs"], vec!["logs"]]
+    );
+}

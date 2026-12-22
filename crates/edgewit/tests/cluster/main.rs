@@ -14,6 +14,7 @@ mod failover;
 mod filters;
 mod forming;
 mod held;
+mod hidden;
 mod import;
 mod pending;
 mod reads;

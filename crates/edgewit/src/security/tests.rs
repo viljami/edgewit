@@ -450,6 +450,7 @@ mod changes;
 mod compliance;
 mod config_changes;
 mod fixture;
+mod hidden;
 mod masked;
 mod restricted;
 mod saved_objects;
