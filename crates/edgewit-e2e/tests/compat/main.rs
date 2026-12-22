@@ -59,6 +59,7 @@ mod ingest_processors;
 mod ip;
 mod ism;
 mod latest;
+mod limits_envelope;
 mod limits_mapping;
 mod limits_regex;
 mod limits_settings;

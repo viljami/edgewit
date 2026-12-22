@@ -80,6 +80,8 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::InvalidSnapshotNameException
         | ErrorKind::SnapshotRestoreException => IndexError::of(kind, "[repo:snap] problem"),
         ErrorKind::TooManyBucketsException => IndexError::too_many_buckets(65_535, 65_536),
+        ErrorKind::TooManyClauses => IndexError::too_many_clauses(1024),
+        ErrorKind::TooManyNestedClauses => IndexError::too_many_nested_clauses(1024),
         ErrorKind::CircuitBreakingException => IndexError::of(kind, "[request] Data too large"),
         ErrorKind::TaskCancelledException => IndexError::of(kind, "The search was cancelled"),
         ErrorKind::SearchContextMissingException => {
@@ -152,6 +154,8 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::invalid_snapshot_name(ErrorKind::InvalidSnapshotNameException, StatusCode::BAD_REQUEST)]
 #[case::snapshot_restore(ErrorKind::SnapshotRestoreException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::too_many_buckets(ErrorKind::TooManyBucketsException, StatusCode::SERVICE_UNAVAILABLE)]
+#[case::too_many_clauses(ErrorKind::TooManyClauses, StatusCode::BAD_REQUEST)]
+#[case::too_many_nested_clauses(ErrorKind::TooManyNestedClauses, StatusCode::BAD_REQUEST)]
 #[case::circuit_breaking(ErrorKind::CircuitBreakingException, StatusCode::TOO_MANY_REQUESTS)]
 #[case::cancelled(ErrorKind::TaskCancelledException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::context_missing(ErrorKind::SearchContextMissingException, StatusCode::NOT_FOUND)]

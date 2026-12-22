@@ -51,6 +51,15 @@ async fn a_search_that_would_keep_too_much_is_refused_and_the_node_goes_on() {
     assert_eq!(cause["bytes_limit"], 102_400, "{error}");
     assert_eq!(cause["durability"], "TRANSIENT", "{error}");
 
+    // The error around it is OpenSearch's too.
+    let failed = &error["error"];
+    assert_eq!(failed["type"], "search_phase_execution_exception");
+    assert_eq!(failed["reason"], "all shards failed");
+    assert_eq!(failed["phase"], "query");
+    assert_eq!(failed["failed_shards"][0]["index"], "logs");
+    assert_eq!(&failed["failed_shards"][0]["reason"], cause);
+    assert_eq!(&failed["caused_by"], cause);
+
     // A search that keeps little still runs, and the refused one gave its memory back.
     let small = json!({"size": 1, "aggs": {"n": {"value_count": {"field": "a"}}}});
     let answer = server.post("/logs/_search").json(&small).await;
