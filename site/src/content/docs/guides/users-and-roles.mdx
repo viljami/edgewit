@@ -246,7 +246,7 @@ A user with this role finds only the tickets whose `owner` is their own name, an
   `_field_caps`, on a single node and, from 3.45.0, in a cluster: the coordinating node sends the user and its roles
   to the nodes that hold the shards, over the mutual-TLS transport, and each node applies them, as OpenSearch does.
   Every node needs the same security files. A get finds a document that has to match a query once it is refreshed, as a search does.
-- **The filter stays private** (vNEXT): `_validate/query?explain=true` shows a user their query without the role's
+- **The filter stays private** (3.55.0): `_validate/query?explain=true` shows a user their query without the role's
   `dls`, as in OpenSearch.
 - **Refused for a restricted index**, with a 403, rather than answered in full: `_update` and updates in `_bulk` (as
   OpenSearch refuses them), `_delete_by_query`, `_update_by_query`, point in time, and, for a user with any
