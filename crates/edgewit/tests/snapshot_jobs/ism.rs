@@ -9,7 +9,7 @@ use crate::{Node, node, settled, snapshots};
 const NOW: i64 = 1_700_000_000_000;
 
 /// One ISM run at `now`.
-async fn tick(node: &Node, now: i64) {
+pub async fn tick(node: &Node, now: i64) {
     let (engine, app) = node.parts();
     let failures =
         tokio::task::spawn_blocking(move || edgewit::sm_jobs::ism_tick(&engine, &app, now))

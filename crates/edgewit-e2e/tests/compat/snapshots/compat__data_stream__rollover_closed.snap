@@ -1,0 +1,14 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+POST /$S/_rollover
+  200 {"acknowledged":true,"conditions":{},"dry_run":false,"new_index":".ds-ID-a-000002","old_index":".ds-ID-a-000001","rolled_over":true,"shards_acknowledged":true}
+POST /$B/_close
+  200 {"acknowledged":true,"indices":{".ds-ID-a-000001":{"closed":true}},"shards_acknowledged":true}
+PUT /$S/_create/2 {"@timestamp":1}
+  201 {"_id":"2","_index":".ds-ID-a-000002","_primary_term":1,"_seq_no":0,"_shards":{"failed":0,"successful":1,"total":1},"_version":1,"result":"created"}
+GET /$S/_search
+  400 {"error":{"index":".ds-ID-a-000001","index_uuid":"[uuid]","reason":"closed","root_cause":[{"index":".ds-ID-a-000001","index_uuid":"[uuid]","reason":"closed","type":"index_closed_exception"}],"type":"index_closed_exception"},"status":400}
+POST /$S/_open
+  200 {"acknowledged":true,"shards_acknowledged":true}

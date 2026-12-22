@@ -3,6 +3,7 @@
 
 mod ism;
 mod sm;
+mod streams;
 
 use std::sync::Arc;
 

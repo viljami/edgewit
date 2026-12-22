@@ -125,13 +125,27 @@ fn a_stream_keeps_its_template() {
 }
 
 #[test]
-fn a_stream_does_not_roll_over_yet() {
+fn a_rollover_adds_the_backing_index_the_template_describes_now() {
     let dir = tempfile::tempdir().unwrap();
     let engine = engine(dir.path(), &json!({"data_stream": {}}));
     create(&engine);
+    let two_shards = json!({"index_patterns": ["logs-*"], "data_stream": {},
+        "template": {"settings": {"number_of_shards": 2}}});
+    store(&engine, "logs", &two_shards).unwrap();
+    let stale = engine
+        .next_backing(&engine.catalog().stream(LOGS).unwrap())
+        .unwrap();
 
     let request = crate::rollover::Request::default();
-    let refusal = crate::rollover::run(&engine, LOGS, None, &request, false, 0).unwrap_err();
+    let outcome = crate::rollover::run(&engine, LOGS, None, &request, false, 0).unwrap();
 
-    assert!(refusal.reason.contains("does not roll over yet"));
+    assert_eq!(outcome.new_index, ".ds-logs-app-000002");
+    assert_eq!(
+        engine.catalog().write_index(LOGS).unwrap(),
+        outcome.new_index
+    );
+    let next = engine.catalog().get(&outcome.new_index).unwrap();
+    assert_eq!(next.settings.number_of_shards, 2);
+    let late = engine.catalog().extend_stream(FIRST, stale);
+    assert_eq!(late.unwrap_err().kind, ErrorKind::IllegalArgumentException);
 }

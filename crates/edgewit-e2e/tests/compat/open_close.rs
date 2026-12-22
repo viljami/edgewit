@@ -116,3 +116,30 @@ async fn closing_a_missing_index_or_with_an_unknown_parameter_is_refused() {
         )
     );
 }
+
+/// An alias of a closed index refuses reads, whatever else it names; a wildcard that matches the alias leaves the
+/// closed index out.
+#[tokio::test]
+async fn an_alias_of_a_closed_index_refuses_reads() {
+    let closed_one = index_with_a_document("close-alias").await;
+    let open_one = index_with_a_document("close-alias").await;
+    let alias = format!("{closed_one}-alias");
+    for index in [&closed_one, &open_one] {
+        ok("PUT", &format!("/{index}/_alias/{alias}"), None).await;
+    }
+    ok("POST", &format!("/{closed_one}/_close"), None).await;
+
+    let search = refused("GET", &format!("/{alias}/_search"), None).await;
+    let count = refused("GET", &format!("/{alias}/_count"), None).await;
+    let refresh = refused("POST", &format!("/{alias}/_refresh"), None).await;
+    let stats = refused("GET", &format!("/{alias}/_stats"), None).await;
+    let pattern = ok("GET", &format!("/{alias}*/_count"), None).await;
+
+    for index in [&closed_one, &open_one] {
+        delete_index_quietly(index).await;
+    }
+    for refusal in [search, count, refresh, stats] {
+        assert_eq!(refusal, closed());
+    }
+    assert_eq!(pattern["count"], 1, "{pattern}");
+}

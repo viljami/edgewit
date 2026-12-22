@@ -1,6 +1,11 @@
 //! Data streams in a cluster (ADR 0130): any node takes the write that creates one, and every node reads it.
 
-use std::path::Path;
+use std::{
+    collections::BTreeMap,
+    path::Path,
+    sync::atomic::{AtomicBool, AtomicU64, Ordering},
+    time::Duration,
+};
 
 use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use serde_json::{Value, json};
@@ -195,4 +200,198 @@ async fn a_client_cannot_make_a_stream_of_an_index() {
         assert_eq!(reply.status, StatusCode::BAD_REQUEST);
     }
     assert!(streams(&cluster, 0).await.is_empty());
+}
+
+/// What a writer knows of one acknowledged document: its id, its index, and the generation it had to be in or after.
+type Acknowledged = (String, String, u64);
+
+/// Writes documents through node `at` until `rolling` is over, half of them in bulk.
+async fn write_until_done(cluster: &Cluster, at: usize, rolling: &AtomicU64) -> Vec<Acknowledged> {
+    let mut written = Vec::new();
+    for n in 0.. {
+        let generation = rolling.load(Ordering::SeqCst);
+        if generation > ROLLOVERS {
+            break;
+        }
+        let id = format!("{at}-{n}");
+        let index = if n % 2 == 0 {
+            let path = format!("/logs-roll/_create/{id}");
+            ok(cluster, at, Method::PUT, &path, Some(DOCUMENT)).await["_index"].clone()
+        } else {
+            let action = json!({"create": {"_index": "logs-roll", "_id": id}});
+            let lines = format!("{action}\n{DOCUMENT}\n");
+            let answer = ok(cluster, at, Method::POST, "/_bulk", Some(&lines)).await;
+            let item = &answer["items"][0]["create"];
+            assert_eq!(item["status"], 201, "{answer}");
+            item["_index"].clone()
+        };
+        let index = index.as_str().expect("an index").to_owned();
+        written.push((id, index, generation));
+    }
+    written
+}
+
+/// Every document of the stream with its index, each there once.
+async fn stored(cluster: &Cluster, at: usize) -> BTreeMap<String, String> {
+    let query = json!({"size": 10_000, "_source": false}).to_string();
+    let path = "/logs-roll/_search";
+    let found = ok(cluster, at, Method::POST, path, Some(&query)).await;
+    let hits = found["hits"]["hits"].as_array().expect("hits");
+    assert_eq!(
+        found["hits"]["total"]["value"],
+        hits.len(),
+        "one page holds them"
+    );
+    let text = |hit: &Value, key: &str| hit[key].as_str().unwrap_or_default().to_owned();
+    let stored: BTreeMap<String, String> = hits
+        .iter()
+        .map(|hit| (text(hit, "_id"), text(hit, "_index")))
+        .collect();
+    assert_eq!(hits.len(), stored.len(), "a document is there twice");
+    stored
+}
+
+const ROLLOVERS: u64 = 20;
+
+/// Writers on every node while the stream rolls over 20 times: every document is there once, where its answer said, and
+/// none is in a backing index that a finished rollover had replaced.
+#[tokio::test(flavor = "multi_thread")]
+async fn writers_follow_a_stream_through_its_rollovers() {
+    let cluster = Cluster::start().await;
+    ok(
+        &cluster,
+        0,
+        Method::PUT,
+        "/_index_template/logs",
+        Some(TEMPLATE),
+    )
+    .await;
+    ok(&cluster, 0, Method::PUT, "/_data_stream/logs-roll", None).await;
+    // The generation of the last rollover that was answered; past the last one, the writers stop.
+    let rolling = AtomicU64::new(1);
+
+    let writers = (0..cluster.nodes.len()).map(|at| write_until_done(&cluster, at, &rolling));
+    let rollovers = async {
+        for n in 1..=ROLLOVERS {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            let at = usize::try_from(n).expect("a small number") % cluster.nodes.len();
+            let rolled = ok(&cluster, at, Method::POST, "/logs-roll/_rollover", None).await;
+            assert_eq!(rolled["new_index"], format!(".ds-logs-roll-{:06}", n + 1));
+            rolling.store(n + 1, Ordering::SeqCst);
+        }
+    };
+    let (written, ()) = tokio::join!(futures_util::future::join_all(writers), rollovers);
+
+    ok(&cluster, 0, Method::POST, "/logs-roll/_refresh", None).await;
+    let mut indices: BTreeMap<String, String> = BTreeMap::new();
+    for (id, index, generation) in written.into_iter().flatten() {
+        let number: u64 = index
+            .rsplit('-')
+            .next()
+            .and_then(|number| number.parse().ok())
+            .expect("a generation");
+        assert!(
+            number >= generation,
+            "{id} is in {index} after rollover to {generation}"
+        );
+        indices.insert(id, index);
+    }
+    assert_eq!(stored(&cluster, 1).await, indices);
+    let stream = ("logs-roll".to_owned(), ROLLOVERS + 1);
+    assert_eq!(streams(&cluster, 2).await, [stream]);
+}
+
+/// Writes documents through node `at` until `done`, each with an id of its own: one whose answer was lost may be there
+/// or not. Returns the acknowledged ones and their indices.
+async fn write_through_a_failover(
+    cluster: &Cluster,
+    at: usize,
+    done: &AtomicBool,
+) -> BTreeMap<String, String> {
+    let mut written = BTreeMap::new();
+    for n in 0.. {
+        if done.load(Ordering::SeqCst) {
+            break;
+        }
+        let id = format!("{at}-{n}");
+        let path = format!("/logs-roll/_create/{id}");
+        let answer = cluster
+            .try_call(at, Method::PUT, &path, Some(DOCUMENT))
+            .await;
+        match answer {
+            Ok((StatusCode::CREATED, answer)) => {
+                let index = answer["_index"].as_str().expect("an index").to_owned();
+                written.insert(id, index);
+            }
+            _ => tokio::time::sleep(Duration::from_millis(50)).await,
+        }
+    }
+    written
+}
+
+/// The cluster manager, which holds primaries of the stream too, dies while it rolls the stream over. The stream then
+/// has the new backing index or not, and a rollover asked for again works; no acknowledged document is lost.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rollover_during_a_failover_loses_no_document() {
+    let mut cluster = Cluster::start().await;
+    ok(
+        &cluster,
+        0,
+        Method::PUT,
+        "/_index_template/logs",
+        Some(TEMPLATE),
+    )
+    .await;
+    ok(&cluster, 0, Method::PUT, "/_data_stream/logs-roll", None).await;
+    cluster
+        .wait(0, "/_cluster/health", |health| health["status"] == "green")
+        .await;
+    let manager = cluster.manager(0).await;
+    let manager = cluster.node(&manager);
+    let mut child = cluster.nodes[manager].child.take().expect("a running node");
+    let alive: Vec<usize> = (0..cluster.nodes.len())
+        .filter(|at| *at != manager)
+        .collect();
+    let done = AtomicBool::new(false);
+
+    let writers = alive
+        .iter()
+        .map(|at| write_through_a_failover(&cluster, *at, &done));
+    let failover = async {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        let asked = cluster.try_call(alive[0], Method::POST, "/logs-roll/_rollover", None);
+        let kill = async {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+            child.kill().await.expect("kill the manager");
+        };
+        let _ = tokio::join!(asked, kill);
+        cluster
+            .wait(alive[1], "/_cluster/health", |health| {
+                health["number_of_nodes"] == alive.len() && health["status"] != "red"
+            })
+            .await;
+        ok(
+            &cluster,
+            alive[1],
+            Method::POST,
+            "/logs-roll/_rollover",
+            None,
+        )
+        .await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        done.store(true, Ordering::SeqCst);
+    };
+    let (written, ()) = tokio::join!(futures_util::future::join_all(writers), failover);
+
+    let (_, generation) = streams(&cluster, alive[0]).await.remove(0);
+    assert!([2, 3].contains(&generation), "{generation}");
+    let written: BTreeMap<String, String> = written.into_iter().flatten().collect();
+    let newest = format!(".ds-logs-roll-{generation:06}");
+    assert!(written.values().any(|index| *index == newest));
+    let refresh = "/logs-roll/_refresh";
+    ok(&cluster, alive[0], Method::POST, refresh, None).await;
+    let stored = stored(&cluster, alive[1]).await;
+    for (id, index) in &written {
+        assert_eq!(stored.get(id), Some(index), "{id}");
+    }
 }

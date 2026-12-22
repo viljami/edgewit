@@ -396,3 +396,60 @@ async fn reads(#[case] name: &str, #[case] requests: &[&str]) {
 async fn index_apis(#[case] name: &str, #[case] requests: &[&str]) {
     insta::assert_snapshot!(name, record(requests).await);
 }
+
+/// A stream rolls over to its next backing index, which takes the writes.
+#[rstest]
+#[case("rollover_conditions", &[
+    "POST /$S/_rollover?dry_run=true",
+    r#"POST /$S/_rollover {"conditions":{"max_docs":5}}"#,
+    r#"POST /$S/_rollover {"conditions":{"max_docs":5,"max_age":"1d","max_size":"1gb"}}"#,
+    r#"POST /$S/_rollover?dry_run=true {"conditions":{"max_docs":1,"max_age":"1d"}}"#,
+    "GET /_data_stream/$S",
+    r#"POST /$S/_rollover {"conditions":{"max_docs":1,"max_age":"1d"}}"#,
+    "GET /_data_stream/$S",
+])]
+#[case("rollover_refused", &[
+    "POST /$S/_rollover/other",
+    r#"POST /$S/_rollover {"settings":{"number_of_shards":2}}"#,
+    r#"POST /$S/_rollover {"mappings":{"properties":{"z":{"type":"long"}}}}"#,
+    r#"POST /$S/_rollover {"aliases":{"zz":{}}}"#,
+    r#"POST /$S/_rollover {"settings":{},"aliases":{}}"#,
+    "POST /$B/_rollover",
+    "POST /ID-*/_rollover",
+    "POST /ID-none/_rollover",
+])]
+#[case("rollover_generations", &[
+    "POST /$S/_rollover",
+    r#"PUT /$S/_create/1?refresh=true {"@timestamp":3}"#,
+    r#"PUT /$B/_doc/1?if_seq_no=0&if_primary_term=1&refresh=true {"@timestamp":4}"#,
+    "POST /$S/_rollover",
+    r#"POST /_bulk?refresh=true {"create":{"_index":"$S","_id":"9"}}\n{"@timestamp":5}\n"#,
+    "GET /_data_stream/$S",
+    "GET /_data_stream/$S/_stats",
+    r#"POST /$S/_search {"sort":"@timestamp"}"#,
+    "GET /$S/_doc/9",
+    "DELETE /.ds-ID-a-000003",
+    "POST /.ds-ID-a-000003/_close",
+    "DELETE /$B",
+    "GET /_data_stream/$S",
+    "GET /$S/_count",
+    "DELETE /_data_stream/$S",
+    "GET /.ds-ID-a-000002",
+])]
+#[case("rollover_the_template_now", &[
+    r#"PUT /_index_template/ID-t {"index_patterns":["ID-*"],"data_stream":{},"priority":500,"template":{"settings":{"number_of_replicas":0,"number_of_shards":2},"mappings":{"properties":{"m":{"type":"keyword"}}}}}"#,
+    "POST /$S/_rollover",
+    "GET /.ds-ID-a-000002/_settings/index.number_of_shards",
+    "GET /.ds-ID-a-000002/_mapping",
+])]
+#[case("rollover_closed", &[
+    "POST /$S/_rollover",
+    "POST /$B/_close",
+    r#"PUT /$S/_create/2 {"@timestamp":1}"#,
+    "GET /$S/_search",
+    "POST /$S/_open",
+])]
+#[tokio::test]
+async fn rollover(#[case] name: &str, #[case] requests: &[&str]) {
+    insta::assert_snapshot!(name, record(requests).await);
+}
