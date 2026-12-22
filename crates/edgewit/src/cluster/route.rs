@@ -102,6 +102,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         ["_index_template" | "_component_template", ..]
         | ["_aliases"]
         | ["_plugins", "_ism" | "_rollup" | "_sm" | "_replication", ..]
+        | ["_edgewit", "_forward", ..]
             if write =>
         {
             Kind::Metadata
@@ -396,10 +397,11 @@ async fn send(
     if let Ok(value) = HeaderValue::from_str(&context.cluster.synced().to_string()) {
         headers.insert(STATE_VERSION, value);
     }
-    let prefix = match identity::outgoing(FORWARD, &parts.extensions, &mut headers) {
-        Ok(prefix) => prefix,
-        Err(refused) => return Ok(refused.into_response()),
-    };
+    let prefix =
+        match identity::outgoing(FORWARD, parts.uri.path(), &parts.extensions, &mut headers) {
+            Ok(prefix) => prefix,
+            Err(refused) => return Ok(refused.into_response()),
+        };
     let path = parts.uri.path_and_query().map_or("/", |path| path.as_str());
     let path = format!("{prefix}{path}");
     let sent = context.cluster.client.send(

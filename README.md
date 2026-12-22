@@ -31,6 +31,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   `/_prometheus/metrics`.
 - **A change feed:** `GET /_edgewit/{index}/_changes` lists every change since a cursor, so another system can keep a copy
   of an index.
+- **Edge to OpenSearch:** a rule, `PUT /_edgewit/_forward/{name}`, copies an index to a central OpenSearch: every create,
+  update and delete, through outages, restarts and failovers (vNEXT).
 
 In the [benchmark](https://viljami.github.io/edgewit/reference/benchmarks/), on 2.7 million log lines, Edgewit is
 measured beside OpenSearch and Quickwit: memory, disk, ingest and 21 searches.

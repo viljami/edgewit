@@ -41,6 +41,7 @@ pub const FILES: &[&str] = &[
     edgewit_core::ingest::store::FILE,
     crate::ccr::store::FILE,
     crate::ccr::rules::FILE,
+    crate::forward::store::FILE,
 ];
 
 /// The metadata files and the stored security files.

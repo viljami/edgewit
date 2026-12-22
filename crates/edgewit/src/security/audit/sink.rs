@@ -12,7 +12,7 @@
 //! Events that cannot be written go to the server log instead, as the plugin's fallback sink takes them.
 
 pub mod external;
-mod tls;
+pub(crate) mod tls;
 pub mod webhook;
 
 use std::collections::{BTreeMap, HashSet};

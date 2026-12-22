@@ -162,13 +162,19 @@ fn spawn_background(
     ));
 }
 
-/// The API of a single node, which also runs its ISM and snapshot management policies through it (ADR 0072).
+/// The API of a single node, which also runs its ISM and snapshot management policies through it (ADR 0072), and its
+/// forwarding rules (ADR 0129).
 fn single_node_api(
     engine: &Arc<Engine>,
     node: Arc<edgewit::node::Node>,
     config: &edgewit::config::Config,
 ) -> axum::Router {
     let ism_every = Duration::from_secs(config.ism.job_interval_secs);
+    tokio::spawn(edgewit::forward::run::run(edgewit::forward::run::Source {
+        engine: Arc::clone(engine),
+        node: Arc::clone(&node),
+        cluster: None,
+    }));
     let api = edgewit::app_with(Arc::clone(engine), Arc::clone(&node));
     tokio::spawn(edgewit::sm_jobs::scheduler(Arc::clone(engine), api.clone()));
     tokio::spawn(ism_scheduler(
@@ -259,6 +265,7 @@ fn protect(
     let layer = security_layer(config, engine, plugins, |audit| {
         edgewit::security::audit::start(&config.security.audit, audit, node, &inner)
     })?;
+    let _ = node.forwarder.security.set(Arc::clone(&layer));
     if let Some(context) = cluster {
         let _ = context.cluster.security.set(Arc::clone(&layer));
         // The stored security files are the cluster's (ADR 0099).

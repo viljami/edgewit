@@ -35,7 +35,7 @@ use crate::{
     error::OpenSearchError,
     preference::{Only, Pick, Preference},
     remote::{Remote, configured},
-    security::restrictions,
+    security::on_behalf,
 };
 
 /// The transport path a remote cluster's node serves.
@@ -417,22 +417,7 @@ pub(crate) fn authorize_user(
             "a request from another cluster needs a user when security is on",
         ));
     };
-    let user = User {
-        name: user.name.clone(),
-        backend_roles: user.backend_roles.clone(),
-        attributes: BTreeMap::new(),
-        security_roles: Vec::new(),
-    };
-    let subject = layer.security.subject(&layer.security.config(), user, None);
-    let required = edgewit_security::action::Required {
-        indices: vec![(action, index.to_owned())],
-        ..edgewit_security::action::Required::default()
-    };
-    layer.check(&subject, &required)?;
-    if subject.privileges.restricts() {
-        return Err(restrictions::unsupported(what, None));
-    }
-    Ok(())
+    on_behalf::check(layer, user, action, index, what)
 }
 
 mod count;
