@@ -173,11 +173,12 @@ PUT /orders
 GET /orders/_search
 { "query": { "nested": {
   "path": "items",
-  "query": { "bool": { "must": [ { "term": { "items.color": "red" } }, { "range": { "items.price": { "lt": 20 } } } ] } } } } }
+  "query": { "bool": { "must": [ { "term": { "items.color": "red" } }, { "range": { "items.price": { "lt": 20 } } } ] } },
+  "inner_hits": {} } } }
 ```
 
-This finds orders with one red item under 20, not those with a red item for 50 and a blue one for 10. `score_mode` says
-how their scores make the order's (`avg`, `sum`, `min`, `max` or `none`).
+This finds orders with one red item under 20, not those with a red item for 50 and a blue one for 10. `inner_hits` shows
+which items they were, and `score_mode` how their scores make the order's (`avg`, `sum`, `min`, `max` or `none`).
 
 Edgewit first finds the documents that may match, then reads their objects from `_source`. So a search is fast when its
 conditions are rare, and slow when most of a large index may match: `must_not` alone inside `nested` reads every document. A
