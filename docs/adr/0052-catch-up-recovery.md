@@ -1,7 +1,8 @@
 # 0052. Catch-up recovery: a replica gets only the operations it missed
 
-Status: accepted, amended in 4.0.0 (a repair that is cut short, and a returning primary). Spec §5 (cluster mode). Builds on ADR 0023 (recovery) and ADR 0051 (delayed allocation). Part 2 of
-milestone C6 ("survive a reboot") of the clustering plan.
+Status: accepted, amended in 4.0.0 (a repair that is cut short, and a returning primary) and by ADR 0128 (catch-up
+across primary terms). Spec §5 (cluster mode). Builds on ADR 0023 (recovery) and ADR 0051 (delayed allocation). Part 2
+of milestone C6 ("survive a reboot") of the clustering plan.
 
 ## Context
 
@@ -41,6 +42,8 @@ checkpoint if it holds every operation below it.
 - **Every part names its repair**, and the first part of a catch-up also what the replica said it holds. A part of an
   earlier repair that arrives late, or a replica that no longer holds that, is refused. A node of an older release
   sends no such names; its parts are taken as before.
+- **A repair does not touch a copy that counts as in sync** (vNEXT). Its first part, delayed until a later repair was
+  done, could still replace the copy with an older one. A replica that its cluster state lists as in sync refuses it.
 - **A copy with documents of no known term takes no writes** (4.0.0). A primary did not keep its own term, so after a
   failover the old primary came back without one and took its successor's writes when their `_seq_no`s happened to
   follow its own. It then counted as a copy of the new term: it kept a write the successor never had, and lacked one
