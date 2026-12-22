@@ -1,0 +1,316 @@
+//! A parsed `query_string` as the queries Edgewit already has, on one shard's fields.
+
+use serde_json::Value;
+
+use super::{
+    QueryString,
+    syntax::{Node, Occur, Operator},
+};
+use crate::{
+    fields,
+    mapping::FieldType,
+    search::{
+        compile::{Context, compile},
+        full_text::{Match, Operator as MatchOperator},
+        fuzzy::{Fuzziness, Fuzzy},
+        lucene_regex,
+        multi_match::{self, MultiMatch, Type},
+        query::{Bool, Query, Range},
+        term_pattern::{Kind as PatternKind, TermPattern},
+    },
+};
+
+/// Turns the clauses of `query` into queries on the fields of the shard `ctx`.
+pub(super) struct Expander<'a> {
+    pub ctx: &'a Context<'a>,
+    pub query: &'a QueryString,
+}
+
+impl Expander<'_> {
+    fn fields(&self, field: Option<&str>) -> Vec<(String, f32)> {
+        field.map_or_else(
+            || self.query.fields.clone(),
+            |field| vec![(field.to_owned(), 1.0)],
+        )
+    }
+
+    /// The `bool` a list of clauses is, boosted by `boost`; `field` is the one a group is written after.
+    ///
+    /// # Errors
+    ///
+    /// Why a clause does not parse.
+    pub fn group(
+        &self,
+        clauses: &[(Occur, Node)],
+        field: Option<&str>,
+        boost: f32,
+    ) -> Result<Query, String> {
+        let mut bool_query = Bool {
+            boost,
+            ..Bool::default()
+        };
+        for (occur, node) in clauses {
+            let query = self.node(node, field)?;
+            match occur {
+                Occur::Must => bool_query.must.push(query),
+                Occur::Should => bool_query.should.push(query),
+                Occur::MustNot => bool_query.must_not.push(query),
+            }
+        }
+        // A purely negative query matches everything but what it excludes, as OpenSearch makes it.
+        if bool_query.must.is_empty()
+            && bool_query.should.is_empty()
+            && !bool_query.must_not.is_empty()
+        {
+            bool_query.must.push(Query::MatchAll { boost: 1.0 });
+        }
+        let single =
+            bool_query.must_not.is_empty() && bool_query.must.len() + bool_query.should.len() == 1;
+        if single && boost.to_bits() == 1.0_f32.to_bits() {
+            return Ok(bool_query
+                .must
+                .pop()
+                .or_else(|| bool_query.should.pop())
+                .unwrap_or(Query::MatchAll { boost: 1.0 }));
+        }
+        Ok(Query::Bool(bool_query))
+    }
+
+    fn node(&self, node: &Node, inherited: Option<&str>) -> Result<Query, String> {
+        Ok(match node {
+            Node::All => Query::MatchAll { boost: 1.0 },
+            Node::Exists { field } => Query::Exists {
+                field: field.clone(),
+                boost: 1.0,
+            },
+            Node::Group {
+                field,
+                clauses,
+                boost,
+            } => self.group(
+                clauses,
+                field.as_deref().or(inherited),
+                boost.unwrap_or(1.0),
+            )?,
+            Node::Term { field, text, boost } => self.text(
+                field.as_deref().or(inherited),
+                text,
+                self.words(),
+                0,
+                boost.unwrap_or(1.0),
+            ),
+            Node::Phrase {
+                field,
+                text,
+                slop,
+                boost,
+            } => self.text(
+                field.as_deref().or(inherited),
+                text,
+                Type::Phrase,
+                (*slop).max(self.query.phrase_slop),
+                boost.unwrap_or(1.0),
+            ),
+            Node::Pattern {
+                field,
+                pattern,
+                boost,
+            } => self.pattern(
+                field.as_deref().or(inherited),
+                pattern,
+                boost.unwrap_or(1.0),
+            )?,
+            Node::Regex {
+                field,
+                pattern,
+                boost,
+            } => self.terms(
+                field.as_deref().or(inherited),
+                PatternKind::Regexp(lucene_regex::ALL),
+                pattern,
+                boost.unwrap_or(1.0),
+            ),
+            Node::Fuzzy {
+                field,
+                text,
+                similarity,
+                boost,
+            } => self.fuzzy(
+                field.as_deref().or(inherited),
+                text,
+                *similarity,
+                boost.unwrap_or(1.0),
+            ),
+            Node::Range {
+                field,
+                lower,
+                upper,
+                include_lower,
+                include_upper,
+                boost,
+            } => {
+                let (lower, upper) = (
+                    lower.clone().map(Value::String),
+                    upper.clone().map(Value::String),
+                );
+                let boost = boost.unwrap_or(1.0);
+                let ranges = self
+                    .weighted(field.as_deref().or(inherited), |kind| {
+                        !matches!(kind, FieldType::Text(_))
+                    })
+                    .into_iter()
+                    .map(|(name, weight)| {
+                        Query::Range(Range {
+                            field: name,
+                            gt: lower.clone().filter(|_| !include_lower),
+                            gte: lower.clone().filter(|_| *include_lower),
+                            lt: upper.clone().filter(|_| !include_upper),
+                            lte: upper.clone().filter(|_| *include_upper),
+                            format: None,
+                            boost: boost * weight,
+                        })
+                    })
+                    .collect();
+                self.best_of(ranges)
+            }
+        })
+    }
+
+    /// How a word's fields combine: the best one scores, or in a `simple_query_string` their sum.
+    fn words(&self) -> Type {
+        if self.query.simple {
+            Type::MostFields
+        } else {
+            Type::BestFields
+        }
+    }
+
+    /// A term or a phrase: `match` on one field, `multi_match` on several.
+    fn text(&self, field: Option<&str>, text: &str, kind: Type, slop: u32, boost: f32) -> Query {
+        let fields = self.fields(field);
+        let lenient = self.query.is_lenient();
+        if let [(name, weight)] = &fields[..]
+            && !name.contains('*')
+            && kind != Type::Phrase
+        {
+            return Query::Match(Match {
+                field: name.clone(),
+                query: Value::String(text.to_owned()),
+                operator: match self.query.default_operator {
+                    Operator::Or => MatchOperator::Or,
+                    Operator::And => MatchOperator::And,
+                },
+                minimum_should_match: None,
+                analyzer: self.query.analyzer.clone(),
+                zero_terms_all: false,
+                lenient,
+                boost: boost * weight,
+            });
+        }
+        Query::MultiMatch(MultiMatch {
+            query: Value::String(text.to_owned()),
+            fields,
+            kind,
+            tie_breaker: self.query.tie_breaker,
+            operator: match self.query.default_operator {
+                Operator::Or => MatchOperator::Or,
+                Operator::And => MatchOperator::And,
+            },
+            minimum_should_match: None,
+            analyzer: self.query.analyzer.clone(),
+            slop,
+            zero_terms_all: false,
+            lenient: Some(lenient),
+            boost,
+        })
+    }
+
+    /// A wildcard pattern on each field it may reach.
+    fn pattern(&self, field: Option<&str>, pattern: &str, boost: f32) -> Result<Query, String> {
+        if !self.query.allow_leading_wildcard && pattern.starts_with(['*', '?']) {
+            return Err("'*' or '?' not allowed as first character in WildcardQuery".to_owned());
+        }
+        Ok(self.terms(field, PatternKind::Wildcard, pattern, boost))
+    }
+
+    /// A wildcard pattern or a regular expression on each field it may reach; on text it is lowercased, as Lucene
+    /// normalizes it with the standard analyzer. A field that is neither `keyword` nor `text` fails the query, unless
+    /// it is lenient.
+    fn terms(&self, field: Option<&str>, kind: PatternKind, pattern: &str, boost: f32) -> Query {
+        let patterns = self
+            .weighted(field, |kind| !matches!(kind, FieldType::GeoPoint))
+            .into_iter()
+            .map(|(name, weight)| {
+                let text_field = matches!(
+                    fields::lookup(self.ctx.mappings, &name),
+                    Some(FieldType::Text(_))
+                );
+                Query::TermPattern(TermPattern {
+                    kind,
+                    value: if text_field {
+                        pattern.to_lowercase()
+                    } else {
+                        pattern.to_owned()
+                    },
+                    field: name,
+                    case_insensitive: false,
+                    boost: boost * weight,
+                })
+            })
+            .collect();
+        self.best_of(patterns)
+    }
+
+    /// `term~` or `term~N` on each field it may reach, as one `dis_max`: within `N` edits (at most 2), or as far as
+    /// `fuzziness` allows for a bare `~`. A field that is neither `keyword` nor `text` fails the query, unless it is
+    /// lenient.
+    fn fuzzy(&self, field: Option<&str>, text: &str, similarity: Option<f32>, boost: f32) -> Query {
+        let mut options = self.query.fuzzy;
+        if let Some(edits) = similarity {
+            options.fuzziness = Fuzziness::Edits(edits);
+        }
+        Query::Fuzzy(Fuzzy {
+            fields: self.weighted(field, |_| true),
+            value: text.to_owned(),
+            options,
+            normalize: true,
+            lenient: self.query.is_lenient(),
+            tie_breaker: self.query.tie_breaker(),
+            boost,
+        })
+    }
+
+    /// One query per field, combined as OpenSearch combines them: the best field's score, plus `tie_breaker` times the
+    /// others'. A lenient query leaves out the fields that cannot hold the text; nothing matches when none is left.
+    fn best_of(&self, mut queries: Vec<Query>) -> Query {
+        if self.query.is_lenient() {
+            queries.retain(|query| compile(query, self.ctx).is_ok());
+        }
+        match queries.len() {
+            0 => Query::Ids {
+                values: Vec::new(),
+                boost: 1.0,
+            },
+            1 => queries.remove(0),
+            _ => Query::DisMax {
+                queries,
+                tie_breaker: self.query.tie_breaker(),
+            },
+        }
+    }
+
+    /// The mapped fields `field` (or the default fields) reaches whose type `keep` accepts, with their boosts. A field
+    /// named outright is kept whatever its type, so its own error shows.
+    fn weighted(
+        &self,
+        field: Option<&str>,
+        keep: impl Fn(&FieldType) -> bool,
+    ) -> Vec<(String, f32)> {
+        let fields = self.fields(field);
+        let named = fields.len() == 1 && !fields[0].0.contains('*');
+        multi_match::expand(self.ctx, &fields)
+            .into_iter()
+            .filter(|(name, _)| named || fields::lookup(self.ctx.mappings, name).is_some_and(&keep))
+            .collect()
+    }
+}

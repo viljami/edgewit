@@ -9,8 +9,29 @@ use tantivy::{
 use super::{
     bm25::{Scored, f32_of},
     boolean::scores,
-    compile::Compiled,
+    compile::{Compiled, Context},
+    query::Query as Parsed,
 };
+use crate::error::IndexError;
+
+/// `queries` on a shard, combined by their best score.
+///
+/// # Errors
+///
+/// Those of `queries`.
+pub fn compile(
+    ctx: &Context<'_>,
+    queries: &[Parsed],
+    tie_breaker: f32,
+) -> Result<Compiled, IndexError> {
+    Ok(Box::new(DisMax {
+        queries: queries
+            .iter()
+            .map(|query| super::compile::compile(query, ctx))
+            .collect::<Result<_, _>>()?,
+        tie_breaker,
+    }))
+}
 
 /// Documents matching any of `queries`, scored by the best of them.
 pub struct DisMax {
