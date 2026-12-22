@@ -114,11 +114,8 @@ impl Shard {
         inner.store.install(point)?;
         inner.pending.retain(|record| record.seq_no >= point.seq_no);
         inner.next_seq_no = inner.next_seq_no.max(point.seq_no);
-        inner.wal.truncate()?;
         let pending = inner.pending.clone();
-        if !pending.is_empty() {
-            inner.wal.append(&pending)?;
-        }
+        inner.wal.keep_only(&pending)?;
         inner.live.clear();
         for record in &pending {
             inner.remember(record);

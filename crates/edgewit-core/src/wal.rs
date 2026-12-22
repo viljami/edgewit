@@ -13,7 +13,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::atomic_file::{create_dir_all, sync_dir};
+use crate::atomic_file::{self, create_dir_all, sync_dir};
 
 const SUFFIX: &str = ".wal";
 const HEADER: usize = 8;
@@ -139,17 +139,40 @@ impl Wal {
     ///
     /// When the new segment cannot be created or an old one cannot be removed.
     pub fn truncate(&mut self) -> io::Result<()> {
+        self.keep_only(&[])
+    }
+
+    /// Starts a new segment that holds `records` and deletes every older one: a commit covers all others appended so
+    /// far (D5). A crash leaves the old segments, the new one, or both, so `records` are always in one of them.
+    ///
+    /// # Errors
+    ///
+    /// When the new segment cannot be written, such as on a full disk: the old ones then stay in use. Or when an old
+    /// one cannot be removed.
+    pub fn keep_only(&mut self, records: &[Record]) -> io::Result<()> {
+        let mut bytes = Vec::new();
+        for record in records {
+            encode(record, &mut bytes)?;
+        }
         let next = self.generation + 1;
+        if !bytes.is_empty() {
+            let written = atomic_file::write(&self.dir, &segment_name(next), &bytes);
+            if written.is_err() {
+                // Were it left, its records would be replayed after the newer ones appended to the old segment.
+                let _ = fs::remove_file(segment_path(&self.dir, next));
+            }
+            written?;
+        }
         self.file = create_segment(&self.dir, next)?;
         self.generation = next;
-        self.len = 0;
+        self.len = bytes.len() as u64;
         self.torn = false;
         for generation in generations(&self.dir)? {
             if generation < next {
                 fs::remove_file(segment_path(&self.dir, generation))?;
             }
         }
-        self.total = 0;
+        self.total = self.len;
         sync_dir(&self.dir)
     }
 }
@@ -245,7 +268,11 @@ fn generations(dir: &Path) -> io::Result<Vec<u64>> {
 }
 
 fn segment_path(dir: &Path, generation: u64) -> PathBuf {
-    dir.join(format!("{generation:020}{SUFFIX}"))
+    dir.join(segment_name(generation))
+}
+
+fn segment_name(generation: u64) -> String {
+    format!("{generation:020}{SUFFIX}")
 }
 
 fn create_segment(dir: &Path, generation: u64) -> io::Result<File> {
