@@ -424,3 +424,4 @@ One line per file of `docs/adr/`. 0051, 0089, 0091 and 0122 were each given to t
 - [0123](adr/0123-faster-nested-buckets.md) Faster nested buckets
 - [0124](adr/0124-indices-created-by-writes.md) The first write creates the index
 - [0125](adr/0125-search-queue.md) A bounded queue for searches
+- [0133](adr/0133-settings-that-protect-a-cluster.md) Cluster settings that protect a cluster

@@ -57,6 +57,7 @@ before it is acknowledged, and `wait_for_active_shards` only checks, before the 
 - Searches spread their load over every copy; two searches in a row may read different copies, which may differ by
   what each has refreshed, as in OpenSearch (a custom `preference` keeps one client on the same copies).
 - **Documented divergences:** copies are balanced by count only (no shard size, disk watermarks or awareness
-  attributes) and `cluster.routing.rebalance.enable` and `cluster.routing.allocation.*` are kept but not applied; no
+  attributes) and `cluster.routing.rebalance.enable` and `cluster.routing.allocation.*` are kept but not applied (they are since
+  ADR 0054, 0057, 0058 and 0133); no
   adaptive replica selection (round robin); `_primary_term` in write answers is 1; `_stats` `total` equals
   `primaries`. The divergences ADR 0022 and 0023 list otherwise hold.
