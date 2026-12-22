@@ -371,8 +371,8 @@ ISM policies can take a snapshot too, with the `snapshot` action, for example be
 
 - Copies are balanced by count, not by shard size; disk watermarks, filters and awareness only decide where a copy
   may go. `total_shards_per_node` and the other `cluster.routing.*` settings are kept but not applied.
-- Scroll and point in time are refused in a cluster, and so are searches whose `top_hits` or `filters`
-  aggregations need shards on more than one node. `collapse` works across nodes (vNEXT).
+- Scroll and point in time are refused in a cluster. `collapse`, `top_hits` and the `filters` aggregation work
+  across nodes (vNEXT).
 - Across clusters, `_count` and `_msearch` are not there yet; they are on the
   [roadmap](../../project/roadmap/).
 - Templates, ISM policies and rollup jobs of a single node that joins a cluster are not moved with its indices;

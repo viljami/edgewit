@@ -125,7 +125,8 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
 Bucket: `terms`, `histogram`, `date_histogram` (with `fixed_interval`, `calendar_interval` or the older
 `interval`), `range`, `date_range`, `filters`, `composite` (`terms`, `histogram` and `date_histogram` sources, paged
 with `after`), `multi_terms`. Metric: `avg`, `min`, `max`, `sum`, `stats`, `extended_stats`, `value_count`,
-`percentiles`, `cardinality` (with `precision_threshold`), `top_hits`. Pipeline: `derivative` (with `unit`),
+`percentiles`, `cardinality` (with `precision_threshold`), `top_hits`. `top_hits` and `filters` work in a cluster
+too, across nodes (vNEXT). Pipeline: `derivative` (with `unit`),
 `cumulative_sum`, `moving_avg` (`simple`, `linear` and `ewma` models), `moving_fn` and `bucket_script`. Buckets can
 hold sub-aggregations.
 

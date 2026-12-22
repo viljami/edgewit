@@ -25,7 +25,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   `/_prometheus/metrics` under the OpenSearch exporter plugin's names.
 - **Clustering:** an elected cluster manager (Raft), primaries and replicas with failover, and shard allocation as
   OpenSearch does it: disk watermarks, allocation filters, awareness zones, delayed allocation, catch-up recovery,
-  `_cluster/allocation/explain` and `_cluster/reroute`; cross-cluster search: `edge-*:logs-*` searches remote
+  `_cluster/allocation/explain` and `_cluster/reroute`; searches with `collapse`, `top_hits` and `filters`, and
+  `_validate/query` and `_explain`, answered from any node; cross-cluster search: `edge-*:logs-*` searches remote
   clusters, each checking the user with its own roles; and cross-cluster replication: read-only follower indices
   that replay a site's index (`_plugins/_replication`), started by hand or by auto-follow rules for every index a
   pattern matches, with the plugin's follower, leader and auto-follow stats.
