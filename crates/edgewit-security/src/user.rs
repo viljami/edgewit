@@ -12,8 +12,8 @@ use crate::{
     pattern::Patterns,
 };
 
-/// Who sent a request.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Who sent a request. Serialized only to send it to the other nodes of a cluster over the mutual-TLS transport.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct User {
     pub name: String,
     pub backend_roles: Vec<String>,

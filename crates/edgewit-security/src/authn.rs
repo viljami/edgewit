@@ -157,6 +157,14 @@ impl Security {
         Subject { user, privileges }
     }
 
+    /// The subject of `user` with the roles `roles`, as another node of the cluster mapped them: what a node rebuilds
+    /// from the identity a coordinating node sends with a shard search or a forwarded request.
+    #[must_use]
+    pub fn subject_of(&self, user: User, roles: BTreeSet<String>) -> Subject {
+        let privileges = Privileges::compile(&self.config(), roles, &user, &self.masking);
+        Subject { user, privileges }
+    }
+
     /// The subject of a request signed in with the API key `token`: its user `token:<name>` and its own permissions,
     /// with the action groups in force.
     #[must_use]

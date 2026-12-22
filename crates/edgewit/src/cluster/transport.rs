@@ -26,6 +26,10 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
             "/_cluster_internal/search",
             post(super::search::shard_phase),
         )
+        .route(
+            super::search::secured::PATH,
+            post(super::search::secured::endpoint),
+        )
         .route(super::shards::PATH, post(super::shards::endpoint))
         .route(
             super::replication::REPLICATE,
@@ -73,6 +77,10 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
     // A forwarded request is an API request: it gets the API's limit, as it would have on the node it came to.
     let forwarded = Router::new()
         .route("/_cluster_internal/forward/{*path}", any(forward))
+        .route(
+            &format!("{}/{{*path}}", crate::security::identity::FORWARD_AS),
+            any(forward),
+        )
         .with_state(context);
     crate::limits::limit_body(routes, transport_body_limit(max_body_bytes))
         .merge(crate::limits::limit_body(forwarded, max_body_bytes))
@@ -141,11 +149,15 @@ async fn applied(State(context): State<Arc<Context>>, Json(version): Json<u64>) 
 /// A request another node sends for this node to run: `/{*path}` is its path.
 async fn forward(State(context): State<Arc<Context>>, request: Request) -> Response {
     let (mut parts, body) = request.into_parts();
-    let original = parts
-        .uri
-        .path_and_query()
-        .map_or("", |path| path.as_str())
-        .strip_prefix(super::route::FORWARD)
+    let original = parts.uri.path_and_query().map_or("", |path| path.as_str());
+    // The identity of a restricted user counts only on the path that expects it.
+    let as_user = original.starts_with(crate::security::identity::FORWARD_AS);
+    if !as_user {
+        parts.headers.remove(crate::security::identity::HEADER);
+    }
+    let original = original
+        .strip_prefix(crate::security::identity::FORWARD_AS)
+        .or_else(|| original.strip_prefix(super::route::FORWARD))
         .unwrap_or("/");
     // The transport route's own path parameters must not reach the API's handlers.
     parts.extensions = axum::http::Extensions::new();
@@ -153,5 +165,18 @@ async fn forward(State(context): State<Arc<Context>>, request: Request) -> Respo
         Ok(uri) => parts.uri = uri,
         Err(_) => return StatusCode::BAD_REQUEST.into_response(),
     }
-    super::route::forwarded(&context, Request::from_parts(parts, body)).await
+    let mut request = Request::from_parts(parts, body);
+    // A restricted user's request runs as that user here too (ADR 0040).
+    if let Err(refused) = crate::security::identity::incoming(&context.cluster, &mut request) {
+        return refused.into_response();
+    }
+    if as_user
+        && request
+            .extensions()
+            .get::<crate::security::Caller>()
+            .is_none()
+    {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    super::route::forwarded(&context, request).await
 }

@@ -21,10 +21,7 @@ use crate::{
     indices::blocking,
     params, render,
     search::{Searched, answer},
-    security::{
-        Caller,
-        restrictions::{Reader, unsupported},
-    },
+    security::{Caller, restrictions::Reader},
     state::AppState,
 };
 
@@ -138,15 +135,11 @@ async fn run(
     let started = Instant::now();
     let items = items(body, index).map_err(OpenSearchError::from)?;
     if let Some(cluster) = cluster {
-        if reader.restricts() {
-            return Err(unsupported("A search in a cluster", None).into());
-        }
         let mut responses = Vec::with_capacity(items.len());
         for item in items {
             let one = Instant::now();
             let answer = crate::cluster::search::answer(
-                &cluster,
-                &engine,
+                (&cluster, &engine, &reader),
                 &item.index,
                 item.parsed,
                 &item.raw,

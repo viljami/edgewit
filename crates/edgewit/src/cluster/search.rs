@@ -21,6 +21,7 @@ use edgewit_core::{
     catalog::IndexMeta,
     engine::Engine,
     error::{ErrorKind, IndexError},
+    restrict,
     search::{
         self,
         partial::{self, ShardPartial},
@@ -35,7 +36,10 @@ use crate::{
     error::OpenSearchError,
     indices::blocking,
     preference::{Candidate, Pick, Preference},
+    security::{identity::Identity, restrictions::Reader},
 };
+
+pub mod secured;
 
 /// How long a node may take for its shards.
 const SHARD_TIMEOUT: Duration = Duration::from_secs(120);
@@ -91,7 +95,7 @@ pub async fn gather(
     pick: &Pick,
 ) -> Result<Gathered, Response> {
     let plan = plan(cluster, engine, &request.index, only, pick).map_err(OpenSearchError::from)?;
-    gather_planned(cluster, engine, plan, request).await
+    gather_planned(cluster, engine, plan, request, &Reader::default()).await
 }
 
 async fn gather_planned(
@@ -99,9 +103,10 @@ async fn gather_planned(
     engine: &Arc<Engine>,
     plan: Plan,
     request: &ShardSearch,
+    reader: &Reader,
 ) -> Result<Gathered, Response> {
     let mut partials = Vec::new();
-    for answer in fan_out(cluster, engine, &plan, request).await? {
+    for answer in fan_out(cluster, engine, &plan, request, reader).await? {
         match answer {
             ShardAnswer::Search(mut shards) => partials.append(&mut shards),
             ShardAnswer::Count(_) => {}
@@ -116,10 +121,10 @@ async fn gather_planned(
 }
 
 /// The shards of a search, by the node of the copy each is read from, and the ones without a copy to read.
-struct Plan {
+pub(super) struct Plan {
     by_node: BTreeMap<String, (Member, Vec<(String, u32)>)>,
     failed: Vec<(String, u32)>,
-    metas: BTreeMap<String, IndexMeta>,
+    pub(super) metas: BTreeMap<String, IndexMeta>,
     /// Whether some shard is read from a replica.
     replicas: bool,
 }
@@ -191,14 +196,14 @@ fn plan(
     Ok(plan)
 }
 
-/// `_search` over the cluster: the answer without `took`, as [`crate::search::answer`] gives it on one node.
+/// `_search` over the cluster as `reader` may read it: the answer without `took`, as [`crate::search::answer`] gives
+/// it on one node.
 ///
 /// # Errors
 ///
 /// Those of the search, from whichever node found them.
 pub async fn answer(
-    cluster: &Arc<Cluster>,
-    engine: &Arc<Engine>,
+    (cluster, engine, reader): (&Arc<Cluster>, &Arc<Engine>, &Reader),
     index: &str,
     parsed: SearchRequest,
     raw: &[u8],
@@ -220,8 +225,9 @@ pub async fn answer(
     } else {
         preference.copy
     };
-    let plan =
+    let mut plan =
         plan(cluster, engine, index, only.as_deref(), &pick).map_err(OpenSearchError::from)?;
+    secured::prepare(&mut plan, reader, raw)?;
     let request = ShardSearch {
         index: index.to_owned(),
         body: raw.to_vec(),
@@ -241,12 +247,11 @@ pub async fn answer(
             .into());
         }
         let (engine, index, raw) = (Arc::clone(engine), index.to_owned(), raw.to_vec());
-        let mut parsed = parsed;
+        let (mut parsed, reader) = (parsed, reader.clone());
         return blocking(move || {
-            // The coordinator refuses a search by a user under document- or field-level security in a cluster.
             let searched = crate::search::Searched {
                 index: &index,
-                reader: &crate::security::restrictions::Reader::default(),
+                reader: &reader,
                 only: only.as_deref(),
             };
             crate::search::answer(&engine, &searched, &mut parsed, &raw, size)
@@ -255,7 +260,7 @@ pub async fn answer(
         .map_err(Response::from);
     }
     reduce(
-        gather_planned(cluster, engine, plan, &request).await?,
+        gather_planned(cluster, engine, plan, &request, reader).await?,
         parsed,
     )
     .await
@@ -290,13 +295,12 @@ pub async fn reduce(gathered: Gathered, parsed: SearchRequest) -> Result<Value, 
 ///
 /// Those of the count, from whichever node found them.
 pub async fn count(
-    cluster: &Arc<Cluster>,
-    engine: &Arc<Engine>,
+    (cluster, engine, reader): (&Arc<Cluster>, &Arc<Engine>, &Reader),
     index: &str,
     raw: &[u8],
     preference: Preference,
 ) -> Result<Value, Response> {
-    let plan = plan(
+    let mut plan = plan(
         cluster,
         engine,
         index,
@@ -304,6 +308,7 @@ pub async fn count(
         &preference.copy,
     )
     .map_err(OpenSearchError::from)?;
+    secured::prepare(&mut plan, reader, b"{}")?;
     let request = ShardSearch {
         index: index.to_owned(),
         body: raw.to_vec(),
@@ -315,7 +320,7 @@ pub async fn count(
     };
     let searched: usize = plan.by_node.values().map(|(_, shards)| shards.len()).sum();
     let mut total = 0;
-    for answer in fan_out(cluster, engine, &plan, &request).await? {
+    for answer in fan_out(cluster, engine, &plan, &request, reader).await? {
         match answer {
             ShardAnswer::Count(count) => total += count,
             ShardAnswer::Search(_) => {}
@@ -328,33 +333,36 @@ pub async fn count(
     Ok(json!({"count": total, "_shards": shards_with_failures(&plan.failed, searched as u64)}))
 }
 
-/// Runs `request` on each node of `plan` with its shards, this node in process.
+/// Runs `request` on each node of `plan` with its shards as `reader` may read them, this node in process.
 async fn fan_out(
     cluster: &Arc<Cluster>,
     engine: &Arc<Engine>,
     plan: &Plan,
     request: &ShardSearch,
+    reader: &Reader,
 ) -> Result<Vec<ShardAnswer>, Response> {
+    let identity = Identity::restricted(reader);
     let asks = plan.by_node.values().map(|(member, shards)| {
         let request = ShardSearch {
             shards: shards.clone(),
             ..request.clone()
         };
+        let identity = identity.clone();
         async move {
             if member.id == cluster.local.id {
-                let engine = Arc::clone(engine);
-                return tokio::task::spawn_blocking(move || run_shards(&engine, &request))
+                let (engine, reader) = (Arc::clone(engine), reader.clone());
+                return tokio::task::spawn_blocking(move || run_shards(&engine, &request, &reader))
                     .await
                     .map_err(|_| failed(500, "a shard search panicked".to_owned()));
             }
-            let body =
-                postcard::to_allocvec(&request).map_err(|err| failed(500, err.to_string()))?;
+            let (path, body) = secured::encode(request, identity);
+            let body = body.map_err(|err| failed(500, err.to_string()))?;
             let reply = cluster
                 .client
                 .send(
                     &member.transport,
                     axum::http::Method::POST,
-                    "/_cluster_internal/search",
+                    path,
                     &axum::http::HeaderMap::new(),
                     Bytes::from(body),
                     SHARD_TIMEOUT,
@@ -382,18 +390,22 @@ pub async fn shard_phase(State(context): State<Arc<Context>>, body: Bytes) -> Re
         return StatusCode::BAD_REQUEST.into_response();
     };
     let engine = Arc::clone(&context.engine);
-    let answer = tokio::task::spawn_blocking(move || run_shards(&engine, &request)).await;
+    let answer =
+        tokio::task::spawn_blocking(move || run_shards(&engine, &request, &Reader::default()))
+            .await;
     match answer.map(|answer| postcard::to_allocvec(&answer)) {
         Ok(Ok(bytes)) => bytes.into_response(),
         _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
 
-/// Searches (or counts on) the shards `request` names, on this node.
-fn run_shards(engine: &Engine, request: &ShardSearch) -> ShardAnswer {
+/// Searches (or counts on) the shards `request` names, on this node, as `reader` may read them.
+pub(super) fn run_shards(engine: &Engine, request: &ShardSearch, reader: &Reader) -> ShardAnswer {
     let wanted: HashSet<(String, u32)> = request.shards.iter().cloned().collect();
     let run = || -> Result<ShardAnswer, IndexError> {
         let (targets, filters) = engine.copy_targets(&request.index, &wanted)?;
+        let restrictions = reader.restrictions(targets.iter().map(|(meta, _)| meta))?;
+        let (targets, filters) = restrict::apply(targets, filters, &restrictions);
         let body = search::request::body(&request.body)?;
         if request.count {
             let query = search::request::count(body.as_ref())?;
