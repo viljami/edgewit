@@ -20,7 +20,7 @@ fn own_documents() -> Value {
             "index_patterns": ["people"],
             "dls": r#"{"term": {"owner": "${user.name}"}}"#,
             "fls": ["~ssn"],
-            "allowed_actions": ["crud"]
+            "allowed_actions": ["crud", "indices:admin/validate/query"]
         }]
     })
 }
@@ -129,6 +129,32 @@ async fn a_hidden_field_matches_nothing_and_msearch_applies_the_role() {
         hits(&answer["responses"][1]),
         (vec!["1".to_owned(), "3".to_owned()], false)
     );
+}
+
+/// OpenSearch 3.10.1 with its security plugin answers the same: the query without the role's `dls`, which may name
+/// what its user is not to know, and with an alias's filter.
+#[rstest]
+#[case::index("/people/_validate/query?explain=true", "note:note")]
+#[case::every_shard("/people/_validate/query?explain=true&all_shards=true", "note:note")]
+#[case::alias("/first/_validate/query?explain=true", "+note:note #note:of")]
+#[tokio::test]
+async fn validate_does_not_show_the_filter_of_the_role(#[case] path: &str, #[case] shown: &str) {
+    let (fixture, (name, value)) = people().await;
+    let alias = json!({"actions": [{"add": {
+        "index": "people", "alias": "first", "filter": {"term": {"note": "of"}}
+    }}]});
+    admin(&fixture.server, "POST", "/_aliases", &alias).await;
+
+    let answer: Value = fixture
+        .server
+        .post(path)
+        .add_header(name, value)
+        .json(&json!({"query": {"match": {"note": "note"}}}))
+        .await
+        .json();
+
+    assert_eq!(answer["valid"], true, "{answer}");
+    assert_eq!(answer["explanations"][0]["explanation"], shown);
 }
 
 #[rstest]
