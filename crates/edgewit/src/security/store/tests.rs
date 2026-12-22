@@ -159,3 +159,66 @@ fn an_invalid_audit_yml_stops_startup() {
         "audit.yml has no _meta: start it with _meta: {type: \"audit\", config_version: 2}"
     );
 }
+
+#[test]
+fn a_configuration_another_node_wrote_is_read_with_its_built_in_entries() {
+    let data_dir = tempfile::tempdir().expect("data dir");
+    let (mut config, store) =
+        load(&settings(), data_dir.path(), Some(ADMIN_PASSWORD)).expect("seed");
+    config.internal_users.remove("admin");
+    let mut other = config.internal_users.clone();
+    other.insert(
+        "spock".to_owned(),
+        edgewit_security::model::InternalUser {
+            // The bcrypt hash of `test-password`, at the lowest cost.
+            hash: "$2b$04$kvQPRrRp1LwUqzrRiFrPM.sKVcgLzfN4eU9FDAxiVI6CkPnOvOefS".to_owned(),
+            ..edgewit_security::model::InternalUser::default()
+        },
+    );
+    config.internal_users = other;
+    let (file, _) = super::Store::FILES;
+    let bytes = super::Store::config_bytes(&config).expect("bytes");
+    store.write(file, &bytes).expect("write");
+
+    let stored = store.stored().expect("read").expect("stored");
+
+    assert!(stored.internal_users.contains_key("spock"));
+    assert!(!stored.internal_users.contains_key("admin"));
+    assert!(stored.roles.contains_key("all_access"));
+}
+
+#[test]
+fn nothing_is_read_where_nothing_is_stored() {
+    let data_dir = tempfile::tempdir().expect("data dir");
+    let store = super::Store {
+        dir: Some(data_dir.path().join(DIR)),
+    };
+    let files = super::Store { dir: None };
+
+    assert_eq!(store.stored().expect("read").map(|_| ()), None);
+    assert_eq!(store.stored_audit().expect("read"), None);
+    assert_eq!(files.stored().expect("read").map(|_| ()), None);
+}
+
+#[test]
+fn an_audit_configuration_another_node_wrote_is_read() {
+    let data_dir = tempfile::tempdir().expect("data dir");
+    let (_, store) = load(&settings(), data_dir.path(), Some(ADMIN_PASSWORD)).expect("seed");
+    let mut config = load_audit(&settings(), &store).expect("audit");
+    config.audit.ignore_users = vec!["svc".to_owned()];
+    store.save_audit(&config).expect("save");
+
+    assert_eq!(store.stored_audit().expect("read"), Some(config));
+}
+
+#[test]
+fn every_shared_file_is_in_the_store() {
+    let (config, audit) = super::Store::FILES;
+
+    for file in [config, audit, "api_tokens.json"] {
+        assert!(
+            super::SHARED.contains(&format!("{DIR}/{file}").as_str()),
+            "{file}"
+        );
+    }
+}

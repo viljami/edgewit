@@ -70,7 +70,7 @@ pub fn fixture_with_tokens(
     let engine = Arc::new(Engine::new(catalog, data_dir.path(), 15 << 20));
     engine.recover().expect("recover");
     let security = Arc::new(Security::new(config, settings.policy()));
-    let tokens = Tokens::load(&data_dir.path().join(store::DIR), tokens, true).expect("tokens");
+    let tokens = Tokens::load(&data_dir.path().join(store::DIR), tokens).expect("tokens");
     let mut layer = Layer::new(security, Arc::clone(&engine), store, &settings).with_tokens(tokens);
     if let Some(auditor) = audit(audit_config) {
         layer = layer.with_auditor(auditor);
