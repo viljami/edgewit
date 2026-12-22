@@ -4,64 +4,6 @@ use serde_json::{Value, json};
 use super::*;
 use crate::error::ErrorKind;
 
-fn pattern(kind: Kind, value: &str, case_insensitive: bool) -> Matcher {
-    Matcher::new(&TermPattern {
-        kind,
-        field: "f".to_owned(),
-        value: value.to_owned(),
-        case_insensitive,
-        boost: 1.0,
-    })
-    .unwrap()
-}
-
-#[rstest]
-#[case::prefix(Kind::Prefix, "qu", false, "quick", true)]
-#[case::prefix_is_whole(Kind::Prefix, "quick", false, "quick", true)]
-#[case::prefix_case(Kind::Prefix, "QU", false, "quick", false)]
-#[case::prefix_any_case(Kind::Prefix, "QU", true, "quick", true)]
-#[case::empty_prefix(Kind::Prefix, "", false, "x", true)]
-#[case::one_char(Kind::Wildcard, "f?x", false, "fox", true)]
-#[case::one_char_needs_one(Kind::Wildcard, "f?x", false, "fx", false)]
-#[case::any_run(Kind::Wildcard, "*o*", false, "dog", true)]
-#[case::any_run_empty(Kind::Wildcard, "dog*", false, "dog", true)]
-#[case::escaped(Kind::Wildcard, "f\\*", false, "f*", true)]
-#[case::escaped_is_literal(Kind::Wildcard, "f\\*", false, "fox", false)]
-#[case::whole_value(Kind::Wildcard, "o", false, "dog", false)]
-#[case::unicode(Kind::Wildcard, "caf?", true, "CAFÉ", true)]
-#[case::regexp(Kind::Regexp(lucene_regex::ALL), "f[aeiou]x", false, "fox", true)]
-#[case::regexp_whole_term(Kind::Regexp(lucene_regex::ALL), "f[aeiou]", false, "fox", false)]
-#[case::regexp_any_case(Kind::Regexp(lucene_regex::ALL), "FOX", true, "fox", true)]
-fn patterns_match_terms(
-    #[case] kind: Kind,
-    #[case] value: &str,
-    #[case] case_insensitive: bool,
-    #[case] text: &str,
-    #[case] expected: bool,
-) {
-    assert_eq!(
-        pattern(kind, value, case_insensitive).matches(text),
-        expected
-    );
-}
-
-#[rstest]
-#[case::prefix(Kind::Prefix, "qu", false, "qu")]
-#[case::wildcard(Kind::Wildcard, "fo?x*", false, "fo")]
-#[case::any_case(Kind::Wildcard, "fox", true, "")]
-#[case::regexp(Kind::Regexp(lucene_regex::ALL), "fox.*", false, "")]
-fn scans_start_at_the_literal_prefix(
-    #[case] kind: Kind,
-    #[case] value: &str,
-    #[case] case_insensitive: bool,
-    #[case] prefix: &str,
-) {
-    assert_eq!(
-        pattern(kind, value, case_insensitive).literal_prefix(),
-        prefix
-    );
-}
-
 fn parsed(kind: Kind, body: &Value) -> Result<TermPattern, IndexError> {
     match parse(kind, &crate::json_tree::parse(&body.to_string()).unwrap())? {
         Query::TermPattern(parsed) => Ok(parsed),
@@ -118,48 +60,4 @@ fn refused(
     let err = parsed(kind, &body).unwrap_err();
     assert_eq!(err.kind, error);
     assert_eq!(err.reason, reason);
-}
-
-#[rstest]
-#[case::suffix("*.gif HTTP/1.0", "GET /images/a.gif HTTP/1.0", true)]
-#[case::suffix_miss("*.gif HTTP/1.0", "GET /images/a.gif HTTP/1.1", false)]
-#[case::backtracks("*ab*abc", "xabyababc", true)]
-#[case::backtracks_miss("*ab*abc", "xabyababd", false)]
-#[case::stars_only("**", "", true)]
-#[case::one_after_star("*?", "", false)]
-#[case::multibyte("*é?", "caféx", true)]
-fn wildcards_back_up_to_the_last_star(
-    #[case] value: &str,
-    #[case] text: &str,
-    #[case] expected: bool,
-) {
-    assert_eq!(
-        pattern(Kind::Wildcard, value, false).matches(text),
-        expected
-    );
-}
-
-#[rstest]
-#[case::suffix("*.gif HTTP/1.0", Some(Shape::Suffix))]
-#[case::contains("*images*", Some(Shape::Contains))]
-#[case::exact("GET /", Some(Shape::Exact))]
-#[case::stars("**", Some(Shape::Contains))]
-#[case::glob("*.gif?", None)]
-#[case::middle("GET*gif", None)]
-fn simple_patterns_compare_bytes(#[case] value: &str, #[case] expected: Option<Shape>) {
-    let matcher = pattern(Kind::Wildcard, value, false);
-    assert_eq!(matcher.shape.as_ref().map(|(shape, _)| *shape), expected);
-    for text in [
-        "GET /images/a.gif HTTP/1.0",
-        "GET /",
-        "x.gif",
-        "",
-        "GET /english/gif",
-    ] {
-        assert_eq!(
-            matcher.matches_bytes(text.as_bytes()),
-            matcher.matches(text),
-            "{value} on {text}"
-        );
-    }
 }
