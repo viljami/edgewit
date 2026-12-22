@@ -108,10 +108,11 @@ impl Node {
         if let Some(body) = body {
             request = request.json(body);
         }
-        let response = request
-            .send()
-            .await
-            .unwrap_or_else(|err| panic!("{path}: {err}"));
+        let response = match request.send().await {
+            Ok(response) => response,
+            // Debug, for the cause: refused, reset or timed out. The logs say whether the node was up.
+            Err(err) => panic!("{path}: {err:?}; logs:\n{}", self.container.logs().await),
+        };
         let status = response.status();
         (status, response.json().await.unwrap_or(Value::Null))
     }
