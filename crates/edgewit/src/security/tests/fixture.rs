@@ -1,7 +1,11 @@
 //! The server of the security layer's tests: the full API behind the layer, seeded from YAML files.
 
-use std::{fs, sync::Arc};
+use std::{fs, net::SocketAddr, sync::Arc};
 
+use axum::{
+    extract::{ConnectInfo, Request},
+    middleware,
+};
 use axum_test::TestServer;
 use edgewit_core::{catalog::Catalog, engine::Engine};
 use edgewit_security::{Security, apitoken};
@@ -9,6 +13,21 @@ use tempfile::TempDir;
 
 use super::{HASH, MAPPING, ROLES, Settings, USERS};
 use crate::security::{Layer, audit::Auditor, protect, store, tokens::Tokens};
+
+/// The header that names the client's address (`ip:port`) in a test, as the connection does in the server. A request
+/// without it comes from an unknown client.
+pub const PEER: &str = "x-test-peer";
+
+async fn connected(mut request: Request) -> Request {
+    let peer = request.headers().get(PEER).map(|value| {
+        let text = value.to_str().expect("peer");
+        text.parse::<SocketAddr>().expect("peer address")
+    });
+    if let Some(peer) = peer {
+        request.extensions_mut().insert(ConnectInfo(peer));
+    }
+    request
+}
 
 /// A server with the full API behind the layer, and the directories it lives in.
 pub struct Fixture {
@@ -75,10 +94,10 @@ pub fn fixture_with_tokens(
     if let Some(auditor) = audit(audit_config) {
         layer = layer.with_auditor(auditor);
     }
-    let server = TestServer::new(crate::wildcards::layer(protect(
-        crate::app(engine),
-        Arc::new(layer),
-    )));
+    let protected = protect(crate::app(engine), Arc::new(layer));
+    let server = TestServer::new(crate::wildcards::layer(
+        protected.layer(middleware::map_request(connected)),
+    ));
     Fixture {
         server,
         dirs: (config_dir, data_dir),

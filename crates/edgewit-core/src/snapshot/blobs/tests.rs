@@ -192,3 +192,42 @@ fn a_chunk_id_that_is_not_a_hash_is_refused() {
     .unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
 }
+
+/// Cut at the end of a line, a chunk still parses: only its hash tells that documents are missing.
+#[rstest::rstest]
+#[case::cut(|text: &str| text[..=text[..text.len() - 1].rfind('\n').unwrap()].to_owned())]
+#[case::changed(|text: &str| text.replacen("words", "w0rds", 1))]
+#[case::empty(|_: &str| String::new())]
+fn a_damaged_chunk_is_an_error_and_not_fewer_documents(#[case] damage: fn(&str) -> String) {
+    let location = tempfile::tempdir().unwrap();
+    let store = crate::snapshot::store::FsStore::new(location.path());
+    let list = write(&store, &records(0..5000)).unwrap();
+    let id = &list.blobs()[0];
+    let file = location.path().join(DIR).join(format!("{id}.json"));
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, damage(&text)).unwrap();
+
+    let err = read(&store, list.blobs()).unwrap_err();
+
+    assert_eq!(
+        err.to_string(),
+        format!("chunk {id} is damaged: its content does not match its hash")
+    );
+}
+
+#[test]
+fn a_new_snapshot_writes_a_cut_chunk_again_instead_of_sharing_it() {
+    let location = tempfile::tempdir().unwrap();
+    let store = crate::snapshot::store::FsStore::new(location.path());
+    let written = records(0..5000);
+    let list = write(&store, &written).unwrap();
+    let file = location
+        .path()
+        .join(DIR)
+        .join(format!("{}.json", list.blobs()[0]));
+    std::fs::write(&file, "").unwrap();
+
+    let again = write(&store, &written).unwrap();
+
+    assert_eq!(read(&store, again.blobs()).unwrap(), written);
+}

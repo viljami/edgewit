@@ -1,6 +1,6 @@
 use rstest::rstest;
 
-use super::{bytes, time_ms};
+use super::{bytes, bytes_text, time_ms};
 
 #[rstest]
 #[case::days("30d", Some(2_592_000_000))]
@@ -22,4 +22,14 @@ fn time_values(#[case] text: &str, #[case] expected: Option<u64>) {
 #[case::no_unit("10", None)]
 fn byte_sizes(#[case] text: &str, #[case] expected: Option<u64>) {
     assert_eq!(bytes(text), expected);
+}
+
+#[rstest]
+#[case::below_a_kilobyte(1023, "1023b")]
+#[case::whole(12 << 20, "12mb")]
+#[case::a_tenth(4608, "4.5kb")]
+#[case::rounded_up_to_whole(2047, "2kb")]
+#[case::no_limit(u64::MAX, "16384pb")]
+fn sizes_as_text(#[case] bytes: u64, #[case] expected: &str) {
+    assert_eq!(bytes_text(bytes), expected);
 }
