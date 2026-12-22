@@ -35,7 +35,7 @@ pub struct Fuzzy {
     pub fields: Vec<(String, f32)>,
     pub value: String,
     pub options: Options,
-    /// From `query_string`: the term is lowercased on `text` fields, as the standard analyzer normalizes it, and
+    /// From `query_string`: the term is normalized by the analyzer of a `text` field, and
     /// fields of other types are skipped when `lenient`.
     pub normalize: bool,
     pub lenient: bool,
@@ -135,10 +135,11 @@ fn targets<'q>(
             path,
             // Lucene scans the doc values of a field without an index, and scores every match the same.
             size: size.filter(|_| ctx.mappings.is_indexed(path)),
-            value: if query.normalize && field == Field::Text {
-                query.value.to_lowercase()
-            } else {
-                query.value.clone()
+            value: match fields::lookup(ctx.mappings, path) {
+                Some(FieldType::Text(text)) if query.normalize => {
+                    text.search_analyzer().normalize(&query.value)
+                }
+                _ => query.value.clone(),
             },
             boost: query.boost * weight,
         });

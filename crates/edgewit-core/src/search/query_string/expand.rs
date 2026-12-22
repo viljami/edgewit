@@ -7,6 +7,7 @@ use super::{
     syntax::{Node, Occur, Operator},
 };
 use crate::{
+    analysis::Analyzer,
     fields,
     mapping::FieldType,
     search::{
@@ -231,25 +232,21 @@ impl Expander<'_> {
         Ok(self.terms(field, PatternKind::Wildcard, pattern, boost))
     }
 
-    /// A wildcard pattern or a regular expression on each field it may reach; on text it is lowercased, as Lucene
-    /// normalizes it with the standard analyzer. A field that is neither `keyword` nor `text` fails the query, unless
+    /// A wildcard pattern or a regular expression on each field it may reach; on text it is normalized by
+    /// the field's analyzer. A field that is neither `keyword` nor `text` fails the query, unless
     /// it is lenient.
     fn terms(&self, field: Option<&str>, kind: PatternKind, pattern: &str, boost: f32) -> Query {
         let patterns = self
             .weighted(field, |kind| !matches!(kind, FieldType::GeoPoint))
             .into_iter()
             .map(|(name, weight)| {
-                let text_field = matches!(
-                    fields::lookup(self.ctx.mappings, &name),
-                    Some(FieldType::Text(_))
-                );
+                let value = match fields::lookup(self.ctx.mappings, &name) {
+                    Some(FieldType::Text(text)) => normalize(text.search_analyzer(), kind, pattern),
+                    _ => pattern.to_owned(),
+                };
                 Query::TermPattern(TermPattern {
                     kind,
-                    value: if text_field {
-                        pattern.to_lowercase()
-                    } else {
-                        pattern.to_owned()
-                    },
+                    value,
                     field: name,
                     case_insensitive: false,
                     boost: boost * weight,
@@ -311,4 +308,18 @@ impl Expander<'_> {
             .filter(|(name, _)| named || fields::lookup(self.ctx.mappings, name).is_some_and(&keep))
             .collect()
     }
+}
+
+/// `pattern` in the letters of `analyzer`'s tokens; a wildcard pattern piece by piece between its wildcards.
+fn normalize(analyzer: Analyzer, kind: PatternKind, pattern: &str) -> String {
+    if kind != PatternKind::Wildcard {
+        return analyzer.normalize(pattern);
+    }
+    pattern
+        .split_inclusive(['*', '?'])
+        .map(|piece| {
+            let text = piece.trim_end_matches(['*', '?']);
+            analyzer.normalize(text) + &piece[text.len()..]
+        })
+        .collect()
 }
