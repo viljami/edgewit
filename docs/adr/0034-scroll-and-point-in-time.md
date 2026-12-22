@@ -30,7 +30,7 @@ refresh.
 - **Ids are opaque base64** of a kind and a number. Requests, answers and errors follow OpenSearch 3.10, checked by the
   compat tests against the oracle.
 - **A single node only.** A cluster refuses scroll and PIT with a 400: a context would have to pin searchers on every
-  node holding a shard, and route each page there. (ADR 0094 lifts this for scroll, ADR 0095 for point in time.)
+  node holding a shard, and route each page there. (ADR 0094 lifts this for scroll, ADR 0095 for point in time; ADR 0096 adds `slice`.)
 
 ## Consequences
 
