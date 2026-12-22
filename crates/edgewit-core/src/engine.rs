@@ -222,6 +222,23 @@ impl Engine {
         Ok(targets)
     }
 
+    /// The searchable documents of the shards of `meta` this node answers for. A shard never written to or searched
+    /// has no files yet and stays without them: making them takes several disk syncs a shard, so listing many new
+    /// indices would wait for the disk.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Engine::targets`].
+    pub fn doc_count(&self, meta: &IndexMeta) -> Result<u64, IndexError> {
+        let targets = self.targets_where(&meta.name, |uuid, number| {
+            self.is_local(uuid, number) && self.shard_dir(meta, number).join(WAL_DIR).exists()
+        })?;
+        Ok(targets
+            .iter()
+            .map(|(_, shard)| shard.searcher().num_docs())
+            .sum())
+    }
+
     /// Resolves `expr` like [`Catalog::resolve`] and refreshes every copy this node holds of every shard of every
     /// result, primaries and replicas (spec §3 D6). Returns the indices. An index deleted while this runs is left out, as if it had been deleted before.
     ///

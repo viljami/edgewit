@@ -225,11 +225,7 @@ fn rows(engine: &Engine, expr: &str) -> Result<Vec<Row>, edgewit_core::error::In
         let docs = if meta.closed || !engine.is_recovered() {
             0
         } else {
-            engine
-                .targets(&meta.name)?
-                .iter()
-                .map(|(_, shard)| shard.searcher().num_docs())
-                .sum()
+            engine.doc_count(&meta)?
         };
         rows.push(Row {
             meta,
