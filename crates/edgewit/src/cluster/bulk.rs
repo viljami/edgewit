@@ -290,13 +290,17 @@ async fn send(
         if !status.is_success() && status != StatusCode::TOO_MANY_REQUESTS {
             return Err(response);
         }
-        let Ok(bytes) = to_bytes(response.into_body(), usize::MAX).await else {
+        let (head, body) = response.into_parts();
+        let Ok(bytes) = to_bytes(body, usize::MAX).await else {
             return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
         };
         let Ok(Value::Object(answer)) = serde_json::from_slice::<Value>(&bytes) else {
             return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
         };
         if status == StatusCode::TOO_MANY_REQUESTS {
+            if !nothing_written(&answer) {
+                return Err(Response::from_parts(head, Body::from(bytes)));
+            }
             items.extend(positions.into_iter().map(|position| {
                 let item = refusal(&operations[position], &answer);
                 (position, item)
@@ -335,11 +339,20 @@ fn refusal(operation: &Operation, answer: &Map<String, Value>) -> Value {
         .collect()
 }
 
+/// Whether the 429 `answer`, or a 429 item, is that of a node with too many writes in flight, which refuses before it
+/// writes anything. Others, such as a cluster block's, are not.
+fn nothing_written(answer: &Map<String, Value>) -> bool {
+    answer.get("status") == Some(&StatusCode::TOO_MANY_REQUESTS.as_u16().into())
+        && answer
+            .get("error")
+            .is_some_and(|error| error["type"] == "rejected_execution_exception")
+}
+
 /// Whether `item` was refused by a node with too many writes in flight.
 fn refused(item: &Value) -> bool {
     item.as_object()
-        .and_then(|item| item.values().next())
-        .is_some_and(|result| result["status"] == StatusCode::TOO_MANY_REQUESTS.as_u16())
+        .and_then(|item| item.values().next()?.as_object())
+        .is_some_and(nothing_written)
 }
 
 /// Whether `item` failed because its node does not hold the shard's primary (any more): it goes to the new one.
@@ -425,3 +438,6 @@ fn split(
     }
     Some(operations)
 }
+
+#[cfg(test)]
+mod tests;
