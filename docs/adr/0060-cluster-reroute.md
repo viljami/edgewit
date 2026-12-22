@@ -40,8 +40,8 @@ allocated by itself only.
 ## Consequences
 
 - A copy can be moved to a chosen node, and the replicas of a dead zone can be forced elsewhere.
-- The count balancer may later move a copy back, as OpenSearch's balancer may; Edgewit does not apply
-  `cluster.routing.rebalance.enable` yet.
+- The count balancer may later move a copy back, as OpenSearch's balancer may, unless
+  `cluster.routing.rebalance.enable` forbids it (ADR 0133).
 - **Divergences:**
   - Nodes print as `{name}{id}{address}`.
   - `retry_failed` does nothing, because Edgewit does not count failed allocations.
