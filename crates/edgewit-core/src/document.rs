@@ -1,9 +1,12 @@
 //! What a document must be to be indexed (spec §4, ADR 0006): a JSON object whose fields the mapping allows, with
 //! values of the mapped types. Errors are OpenSearch's, as the oracle records them.
 
+use std::cell::Cell;
+
 use serde_json::{Map, Value};
 
 use crate::{
+    catalog::IndexMeta,
     date_format,
     error::IndexError,
     java_number,
@@ -26,23 +29,59 @@ pub fn parse(body: &[u8]) -> Result<Map<String, Value>, IndexError> {
     }
 }
 
-/// Checks every field of document `id` against `mappings`.
+/// What a document is checked against: an index's mappings, and how deep and how large one document may be.
+#[derive(Debug, Clone, Copy)]
+pub struct Rules<'a> {
+    pub mappings: &'a Mappings,
+    /// The mappings before the document's own new fields. An object they have may be deeper than `depth`: indices
+    /// from before the limit existed keep taking the documents they took (ADR 0109).
+    pub known: &'a Mappings,
+    /// `index.mapping.depth.limit`: how deep a document's objects may nest, and its arrays.
+    pub depth: u64,
+    /// `index.mapping.nested_objects.limit`: how many objects its `nested` fields may hold in all.
+    pub nested_objects: u64,
+}
+
+impl<'a> Rules<'a> {
+    /// The rules of the index `meta`. A follower index takes every document its leader took.
+    #[must_use]
+    pub fn of(meta: &'a IndexMeta) -> Self {
+        let limits = &meta.settings.limits;
+        let own = |limit| match meta.settings.follower_of {
+            Some(_) => u64::MAX,
+            None => limit,
+        };
+        Self {
+            mappings: &meta.mappings,
+            known: &meta.mappings,
+            depth: own(limits.depth()),
+            nested_objects: own(limits.nested_objects()),
+        }
+    }
+}
+
+/// Checks every field of document `id` against `rules`.
 ///
 /// # Errors
 ///
 /// `strict_dynamic_mapping_exception` for an unmapped field under `dynamic: strict`, and `mapper_parsing_exception`
-/// for a value its field type refuses.
-pub fn check(
-    mappings: &Mappings,
-    id: &str,
-    document: &Map<String, Value>,
-) -> Result<(), IndexError> {
-    Walk { mappings, id }.object(&mappings.properties, "", document)
+/// for a value its field type refuses, or a document that is too deep or has too many `nested` objects.
+pub fn check(rules: &Rules<'_>, id: &str, document: &Map<String, Value>) -> Result<(), IndexError> {
+    let walk = Walk {
+        mappings: rules.mappings,
+        rules,
+        id,
+        nested: Cell::new(0),
+    };
+    walk.object(&rules.mappings.properties, "", Level::default(), document)
 }
 
 struct Walk<'a> {
     mappings: &'a Mappings,
+    rules: &'a Rules<'a>,
     id: &'a str,
+    /// The objects seen in `nested` fields.
+    nested: Cell<u64>,
 }
 
 impl Walk<'_> {
@@ -51,10 +90,11 @@ impl Walk<'_> {
         &self,
         properties: &Properties,
         path: &str,
+        at: Level,
         object: &Map<String, Value>,
     ) -> Result<(), IndexError> {
         for (key, value) in object {
-            self.field(properties, path, key, value)?;
+            self.field(properties, path, at, key, value)?;
         }
         Ok(())
     }
@@ -65,6 +105,7 @@ impl Walk<'_> {
         &self,
         properties: &Properties,
         path: &str,
+        at: Level,
         key: &str,
         value: &Value,
     ) -> Result<(), IndexError> {
@@ -79,22 +120,24 @@ impl Walk<'_> {
                 dynamic @ (Dynamic::Strict | Dynamic::StrictAllowTemplates) => Err(
                     IndexError::strict_dynamic_mapping(dynamic.as_str(), head, parent(path)),
                 ),
-                Dynamic::False | Dynamic::True | Dynamic::FalseAllowTemplates => Ok(()),
+                Dynamic::False | Dynamic::True | Dynamic::FalseAllowTemplates => {
+                    self.unmapped(value, at)
+                }
             };
         };
         if !self.mappings.enabled(&full) {
             return Ok(());
         }
         match (field, rest) {
-            (FieldType::Object(inner), Some(rest)) => self.field(inner, &full, rest, value),
+            (FieldType::Object(inner), Some(rest)) => self.field(inner, &full, at, rest, value),
             (_, Some(_)) => Err(IndexError::mapper_parsing(format!(
                 "Could not dynamically add mapping for field [{full}.{}]. Existing mapping for [{full}] must be of \
                  type object but found [{}].",
                 rest.unwrap_or_default(),
                 field.name()
             ))),
-            (FieldType::Object(inner), None) => self.object_value(inner, &full, head, value),
-            (leaf, None) => self.leaf(leaf, &full, value),
+            (FieldType::Object(inner), None) => self.object_value(inner, &full, at, head, value),
+            (leaf, None) => self.leaf(leaf, &full, at, value),
         }
     }
 
@@ -102,22 +145,34 @@ impl Walk<'_> {
         &self,
         properties: &Properties,
         full: &str,
+        at: Level,
         name: &str,
         value: &Value,
     ) -> Result<(), IndexError> {
         match value {
             Value::Null => Ok(()),
-            Value::Object(object) => self.object(properties, full, object),
-            Value::Array(items) => items
-                .iter()
-                .try_for_each(|item| self.object_value(properties, full, name, item)),
+            Value::Object(object) => {
+                self.object(properties, full, self.enter_object(full, at)?, object)
+            }
+            Value::Array(items) => {
+                let at = self.enter_array(at)?;
+                items
+                    .iter()
+                    .try_for_each(|item| self.object_value(properties, full, at, name, item))
+            }
             _ => Err(IndexError::mapper_parsing(format!(
                 "object mapping for [{full}] tried to parse field [{name}] as object, but found a concrete value"
             ))),
         }
     }
 
-    fn leaf(&self, field: &FieldType, full: &str, value: &Value) -> Result<(), IndexError> {
+    fn leaf(
+        &self,
+        field: &FieldType,
+        full: &str,
+        at: Level,
+        value: &Value,
+    ) -> Result<(), IndexError> {
         if matches!(field, FieldType::GeoPoint) && !value.is_null() && !value.is_array()
             || crate::fields::is_coordinates(field, value)
         {
@@ -125,14 +180,17 @@ impl Walk<'_> {
         }
         match value {
             Value::Null => Ok(()),
-            Value::Array(items) => items
-                .iter()
-                .try_for_each(|item| self.leaf(field, full, item)),
+            Value::Array(items) => {
+                let at = self.enter_array(at)?;
+                items
+                    .iter()
+                    .try_for_each(|item| self.leaf(field, full, at, item))
+            }
             _ if fits(field, value) => match field {
                 FieldType::Text(text) => text
                     .fields
                     .iter()
-                    .try_for_each(|(name, sub)| self.leaf(sub, &join(full, name), value)),
+                    .try_for_each(|(name, sub)| self.leaf(sub, &join(full, name), at, value)),
                 _ => Ok(()),
             },
             _ => Err(IndexError::mapper_parsing(format!(
@@ -257,6 +315,10 @@ fn preview(value: &Value) -> String {
         other => other.to_string(),
     }
 }
+
+mod level;
+
+use level::Level;
 
 #[cfg(test)]
 mod tests;

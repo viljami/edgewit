@@ -16,6 +16,7 @@ use axum::{
 use edgewit_core::snapshot::store::Store;
 use edgewit_core::{
     bulk::{Action, Operation, Payload},
+    create_body::raise_limits,
     engine::Engine,
     error::{ErrorKind, IndexError},
     if_match::IfMatch,
@@ -141,7 +142,9 @@ pub(crate) fn restore_index(
     body: &Value,
 ) -> Result<u64, IndexError> {
     if engine.catalog().get(target).is_none() {
-        create(engine, target, body)?;
+        let mut body = body.clone();
+        raise_limits(&mut body)?;
+        create(engine, target, &body)?;
     }
     let mut shards = 0;
     for number in 0..info.indices[source].shards {

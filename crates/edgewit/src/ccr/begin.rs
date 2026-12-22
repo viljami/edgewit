@@ -5,7 +5,9 @@
 use std::{path::Path, sync::Arc};
 
 use axum::response::Response;
-use edgewit_core::{catalog::IndexMeta, engine::Engine, error::IndexError};
+use edgewit_core::{
+    catalog::IndexMeta, create_body::raise_limits, engine::Engine, error::IndexError,
+};
 use serde_json::json;
 
 use super::{
@@ -80,7 +82,7 @@ pub async fn begin(
                 "Cant use same index again for replication. Delete the index:{index}"
             )));
         }
-        let mut meta = engine.new_index(&index, &follower_body(&leader))?;
+        let mut meta = engine.new_index(&index, &follower_body(&leader)?)?;
         meta.settings.follower_of = Some(leader.name.clone());
         engine.create_index(&meta)?;
         let mut followers = store::load(&dir)?;
@@ -105,7 +107,7 @@ pub async fn begin(
 }
 
 /// The create body of a follower of `leader`: its shards, replicas, refresh interval and mappings.
-fn follower_body(leader: &IndexMeta) -> Vec<u8> {
+fn follower_body(leader: &IndexMeta) -> Result<Vec<u8>, IndexError> {
     let mut settings = json!({
         "index.number_of_shards": leader.settings.number_of_shards,
         "index.number_of_replicas": leader.settings.number_of_replicas,
@@ -114,7 +116,7 @@ fn follower_body(leader: &IndexMeta) -> Vec<u8> {
         settings["index.refresh_interval"] = json!(interval);
     }
     let mappings = edgewit_core::render::index(leader)["mappings"].clone();
-    json!({"settings": settings, "mappings": mappings})
-        .to_string()
-        .into_bytes()
+    let mut body = json!({"settings": settings, "mappings": mappings});
+    raise_limits(&mut body)?;
+    Ok(body.to_string().into_bytes())
 }

@@ -214,7 +214,7 @@ fn takes_fields(entry: &Object) -> bool {
 }
 
 /// `path` and `key` joined with a dot.
-fn join(path: &str, key: &str) -> String {
+pub(super) fn join(path: &str, key: &str) -> String {
     if path.is_empty() {
         key.to_owned()
     } else {

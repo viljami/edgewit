@@ -10,6 +10,7 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
+    document::Rules,
     engine::Engine,
     error::{ErrorKind, IndexError},
     id,
@@ -92,7 +93,7 @@ pub async fn update(
         }
         active.wait(&meta, &shard)?;
         let change = |current: Option<&StoredDoc>| {
-            request.change(&meta.mappings, &id, current, &meta.name, &meta.uuid)
+            request.change(&Rules::of(&meta), &id, current, &meta.name, &meta.uuid)
         };
         let guarded = request
             .if_match

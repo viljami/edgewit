@@ -64,6 +64,9 @@ pub async fn put(
                 ),
             ));
         }
+        engine
+            .component_templates()
+            .check_composed(&name, &parsed)?;
         engine.templates().put(&name, parsed, create)
     })
     .await?;
