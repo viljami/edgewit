@@ -14,9 +14,10 @@ use edgewit_core::{
     catalog::IndexMeta,
     engine::Engine,
     shard::maintenance::{Segment, segment_version},
+    units::bytes_text,
 };
 
-use super::{PARAMS, answer, bytes_text};
+use super::{PARAMS, answer};
 use crate::{indices::blocking, node::Node, params};
 
 type Params = Query<Vec<(String, String)>>;

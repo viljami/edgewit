@@ -13,6 +13,7 @@ pub mod describe;
 pub mod dis_max;
 pub mod explain;
 pub mod fetch_fields;
+mod finish;
 pub mod full_text;
 pub mod fuzzy;
 pub mod geo_query;
@@ -50,12 +51,14 @@ use tantivy::{TantivyDocument, collector::Count, schema::Value as _};
 use self::{
     collect::{Collected, Hit, TopHits, best},
     compile::Context,
+    finish::finish,
     query::Query,
     request::{MAX_RESULT_WINDOW, SearchRequest, SortSpec},
     sort::{Key, SortField, SortKind, score_value},
 };
 use crate::{
     aggs::{self, Reduction, state::State},
+    breaker::{self, Charge},
     catalog::IndexMeta,
     error::IndexError,
     shard::Shard,
@@ -117,6 +120,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
     if let Some(collapse) = &request.collapse {
         return collapse::search(targets, request, collapse);
     }
+    let charge = Arc::new(Charge::new());
     let now = now();
     let window = request.from.saturating_add(request.size);
     let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
@@ -147,13 +151,19 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
             target,
             place: target,
             peers: &peers,
+            charge: &charge,
         };
+        let before = charge.held();
         let started = std::time::Instant::now();
         let shard_result = collect_target(meta, shard, request, engine_aggs.as_deref(), &plan);
         shard.counters.query(started.elapsed());
         let (collected, shard_aggs) = shard_result.map_err(|err| err.on_shard(&meta.name))?;
         if let (Some(reduction), Some((plans, states))) = (&mut aggregated, shard_aggs) {
-            reduction.add(plans, states);
+            // The shard's states are let go of as the reduction takes them in.
+            charge.release(charge.held() - before);
+            reduction
+                .add(plans, states, &charge)
+                .map_err(|err| err.on_shard(&meta.name))?;
         }
         total += collected.total;
         max_score = match (max_score, collected.max_score) {
@@ -169,8 +179,13 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         .collect();
     let rendered = page
         .iter()
-        .map(|hit| render_hit(targets, request, &fields, hit, field_sorted))
-        .collect::<Result<Vec<_>, _>>()?;
+        .map(|hit| {
+            let shown = render_hit(targets, request, &fields, hit, field_sorted)?;
+            breaker::grew(breaker::size_of(&shown));
+            charge.check("hits")?;
+            Ok(shown)
+        })
+        .collect::<Result<Vec<_>, IndexError>>()?;
     let total = request.track_total_hits.map(|limit| {
         if total > limit {
             (limit, false)
@@ -188,7 +203,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         },
         hits: rendered,
         shards: targets.len(),
-        aggregations: finish(targets, request, aggregated)?,
+        aggregations: finish(targets, request, aggregated, &charge)?,
     })
 }
 
@@ -235,24 +250,6 @@ fn sort_specs(
     Ok(specs)
 }
 
-/// The `aggregations` object, with the `top_hits` that run after the buckets are known (T-153).
-fn finish(
-    targets: &[Target],
-    request: &SearchRequest,
-    aggregated: Option<Reduction<'_>>,
-) -> Result<Option<Map<String, Value>>, IndexError> {
-    let Some(mut rendered) = aggregated.map(Reduction::finish).transpose()? else {
-        return Ok(None);
-    };
-    if let Some(aggs) = &request.aggs {
-        aggs::top_hits::fill(targets, request, aggs, &mut rendered)?;
-        aggs::meta::add(aggs, &mut rendered);
-        let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
-        aggs::composite::collapse(aggs, &mut rendered).map_err(|err| err.on_shard(first))?;
-    }
-    Ok(Some(rendered))
-}
-
 /// How one shard's hits are collected.
 struct Plan<'a> {
     fields: &'a [SortField],
@@ -263,6 +260,8 @@ struct Plan<'a> {
     /// The shard's place for `_shard_doc` ([`collect::TopHits::place`]).
     place: usize,
     peers: &'a [tantivy::Searcher],
+    /// What the whole search keeps in memory.
+    charge: &'a Arc<Charge>,
 }
 
 /// One shard's aggregation plans and states.
@@ -327,7 +326,7 @@ fn collect_target(
         return Ok((collected, None));
     };
     let plans = aggs::plan::resolve(aggs, &meta.mappings)?;
-    let aggregating = aggs::Aggregating::new(aggs, &plans);
+    let aggregating = aggs::Aggregating::new(aggs, &plans, plan.charge);
     let mut collected = if plan.keep == 0 {
         // No hits to keep: the matches the aggregations collect anyway are the count.
         let every = matches!(*effective, Query::MatchAll { .. });
@@ -348,7 +347,7 @@ fn collect_target(
             .0
     };
     collected.total = collected.total.saturating_sub(uncounted);
-    let states = aggregating.states();
+    let states = aggregating.states()?;
     Ok((collected, Some((plans, states))))
 }
 

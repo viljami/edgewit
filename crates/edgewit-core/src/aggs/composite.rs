@@ -13,6 +13,7 @@ use super::{
     request::{Agg, AggKind, Order, Source},
 };
 use crate::{
+    breaker,
     error::IndexError,
     json_tree::{Field, Kind, Node},
 };
@@ -191,6 +192,29 @@ pub fn expand(aggs: Vec<Agg>) -> Vec<Agg> {
     out
 }
 
+/// Whether `agg` is the top of a chain [`expand`] made.
+#[must_use]
+pub fn is_chain(agg: &Agg) -> bool {
+    agg.name.ends_with(CHAIN)
+}
+
+/// The sub-aggregations of `agg`, one of `aggs`: a composite's are at the bottom of the chain beside it.
+#[must_use]
+pub fn subs_of<'a>(aggs: &'a [Agg], agg: &'a Agg) -> &'a [Agg] {
+    if !matches!(agg.kind, AggKind::Composite(_)) {
+        return &agg.subs;
+    }
+    let top = format!("{}{CHAIN}", agg.name);
+    let mut link = aggs.iter().find(|other| other.name == top);
+    while let Some(Agg { subs, .. }) = link {
+        match subs.as_slice() {
+            [next] if next.name == CHAIN => link = Some(next),
+            _ => return subs,
+        }
+    }
+    &[]
+}
+
 /// The first `composite` or `multi_terms` inside `aggs` or their sub-aggregations.
 fn nested(aggs: &[Agg]) -> Option<&Composite> {
     aggs.iter().find_map(|agg| match &agg.kind {
@@ -302,6 +326,10 @@ fn flatten(
         let Value::Object(bucket) = bucket else {
             continue;
         };
+        if breaker::tripped() {
+            // Past the memory searches may use: the search fails once this returns.
+            return;
+        }
         // A date shows as text only when the source gives a `format`, else as epoch milliseconds; `multi_terms`
         // shows every value as its `terms` bucket shows it as text, when it does.
         let shown = match (&spec.kind, &spec.source.format) {
@@ -324,6 +352,7 @@ fn flatten(
             let mut out = bucket.clone();
             out.remove("key");
             out.remove("key_as_string");
+            breaker::grew(breaker::bucket(key) + breaker::size_of_map(&out));
             rows.push((key.clone(), out));
         }
     }

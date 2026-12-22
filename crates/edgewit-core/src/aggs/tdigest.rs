@@ -5,6 +5,8 @@
 
 use std::cmp::Ordering;
 
+use crate::breaker;
+
 /// OpenSearch's default `compression` for `percentiles`.
 pub const COMPRESSION: f64 = 100.0;
 
@@ -46,12 +48,26 @@ impl Digest {
         }
     }
 
+    /// About how many bytes it keeps.
+    #[must_use]
+    pub fn kept_bytes(&self) -> usize {
+        size_of::<Self>()
+            + self.temp.capacity() * size_of::<(f64, f64)>()
+            + (self.mean.capacity() + self.weight.capacity()) * size_of::<f64>()
+    }
+
     /// Adds `x` with weight `w`.
     pub fn add(&mut self, x: f64, w: f64) {
         if self.temp.len() + self.mean.len() + 1 >= self.buffer_size {
+            let before = self.mean.capacity();
             self.merge_new_values(false, self.compression);
+            let grown = self.mean.capacity().saturating_sub(before);
+            breaker::grew(grown * 2 * size_of::<f64>());
         }
+        let before = self.temp.capacity();
         self.temp.push((x, w));
+        let grown = self.temp.capacity().saturating_sub(before);
+        breaker::grew(grown * size_of::<(f64, f64)>());
         self.unmerged_weight += w;
         self.min = self.min.min(x);
         self.max = self.max.max(x);

@@ -11,9 +11,9 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::state::ShardState;
-use edgewit_core::{catalog::IndexMeta, engine::Engine};
+use edgewit_core::{catalog::IndexMeta, engine::Engine, units::bytes_text};
 
-use super::{PARAMS, answer, bytes_text, epoch_and_time};
+use super::{PARAMS, answer, epoch_and_time};
 use crate::{cluster::Cluster, health::Health, indices::blocking, node::Node, params};
 
 /// `_cat/health`'s columns, in OpenSearch's order.

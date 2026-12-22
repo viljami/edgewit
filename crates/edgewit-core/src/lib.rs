@@ -7,6 +7,7 @@ pub mod aggs;
 pub mod alias;
 pub mod analysis;
 pub mod atomic_file;
+pub mod breaker;
 pub mod bulk;
 pub mod catalog;
 pub mod changes;

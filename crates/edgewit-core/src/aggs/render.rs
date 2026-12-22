@@ -13,7 +13,10 @@ use super::{
     tdigest,
     values::{Key, Typed, to_f64, to_i64},
 };
-use crate::error::IndexError;
+use crate::{
+    breaker::{self, Charge},
+    error::IndexError,
+};
 
 /// The `aggregations` object.
 ///
@@ -24,12 +27,13 @@ pub fn render(
     aggs: &[Agg],
     plans: &[Plan],
     states: Vec<State>,
+    charge: &Charge,
 ) -> Result<Map<String, Value>, IndexError> {
     aggs.iter()
         .zip(plans)
         .zip(states)
         .filter(|((agg, _), _)| !matches!(agg.kind, AggKind::Pipeline(_)))
-        .map(|((agg, plan), state)| Ok((agg.name.clone(), one(agg, plan, state)?)))
+        .map(|((agg, plan), state)| Ok((agg.name.clone(), one(agg, plan, state, charge)?)))
         .collect()
 }
 
@@ -45,7 +49,7 @@ pub fn metric_stat(metric: Metric) -> &'static str {
     }
 }
 
-fn one(agg: &Agg, plan: &Plan, state: State) -> Result<Value, IndexError> {
+fn one(agg: &Agg, plan: &Plan, state: State, charge: &Charge) -> Result<Value, IndexError> {
     Ok(match (&agg.kind, state) {
         (
             AggKind::Metric(metric),
@@ -91,20 +95,25 @@ fn one(agg: &Agg, plan: &Plan, state: State) -> Result<Value, IndexError> {
                 dates,
             },
             State::Ranges(buckets),
-        ) => range(agg, plan, ranges, buckets, *keyed, dates.as_ref())?,
-        (_, State::Buckets(buckets)) => bucketed(agg, plan, buckets.into_sorted())?,
+        ) => range(agg, plan, ranges, buckets, *keyed, dates.as_ref(), charge)?,
+        (_, State::Buckets(buckets)) => bucketed(agg, plan, buckets.into_sorted(), charge)?,
         _ => Value::Null,
     })
 }
 
 /// `terms`, `histogram` and `date_histogram`.
-fn bucketed(agg: &Agg, plan: &Plan, mut buckets: Vec<(Key, Bucket)>) -> Result<Value, IndexError> {
+fn bucketed(
+    agg: &Agg,
+    plan: &Plan,
+    mut buckets: Vec<(Key, Bucket)>,
+    charge: &Charge,
+) -> Result<Value, IndexError> {
     match &agg.kind {
         AggKind::Terms {
             size,
             min_doc_count,
             order,
-        } => terms(agg, plan, buckets, *size, *min_doc_count, order),
+        } => terms(agg, plan, buckets, (*size, *min_doc_count), order, charge),
         AggKind::Histogram {
             interval,
             offset,
@@ -127,6 +136,7 @@ fn bucketed(agg: &Agg, plan: &Plan, mut buckets: Vec<(Key, Bucket)>) -> Result<V
                 plan,
                 shown.map(|(key, bucket)| (key_value(&key), None, bucket)),
                 *keyed,
+                charge,
             )
         }
         AggKind::DateHistogram {
@@ -150,7 +160,7 @@ fn bucketed(agg: &Agg, plan: &Plan, mut buckets: Vec<(Key, Bucket)>) -> Result<V
                 let text = plan.typed.text_in(as_f64(&key), zone);
                 (key_value(&key), text, bucket)
             });
-            listed(agg, plan, entries, *keyed)
+            listed(agg, plan, entries, *keyed, charge)
         }
         _ => Ok(Value::Null),
     }
@@ -245,9 +255,9 @@ fn terms(
     agg: &Agg,
     plan: &Plan,
     mut buckets: Vec<(Key, Bucket)>,
-    size: usize,
-    min_doc_count: u64,
+    (size, min_doc_count): (usize, u64),
     order: &[Order],
+    charge: &Charge,
 ) -> Result<Value, IndexError> {
     buckets.retain(|(_, bucket)| bucket.count >= min_doc_count);
     buckets.sort_by(|a, b| compare(agg, order, a, b));
@@ -268,7 +278,7 @@ fn terms(
             .unwrap_or_else(|| key_value(&key));
         (shown, text, bucket)
     });
-    let Value::Object(mut out) = listed(agg, plan, entries, false)? else {
+    let Value::Object(mut out) = listed(agg, plan, entries, false, charge)? else {
         return Ok(Value::Null);
     };
     out.insert("doc_count_error_upper_bound".into(), 0.into());
@@ -314,6 +324,7 @@ fn listed(
     plan: &Plan,
     entries: impl Iterator<Item = (Value, Option<String>, Bucket)>,
     keyed: bool,
+    charge: &Charge,
 ) -> Result<Value, IndexError> {
     let entries: Vec<_> = entries.collect();
     let piped = if agg
@@ -344,12 +355,15 @@ fn listed(
             out.insert("key_as_string".into(), text.into());
         }
         out.insert("doc_count".into(), bucket.count.into());
-        out.extend(render(&agg.subs, &plan.subs, bucket.subs)?);
+        out.extend(render(&agg.subs, &plan.subs, bucket.subs, charge)?);
         out.extend(piped);
+        let shown = Value::Object(out);
+        breaker::grew(shown.as_object().map_or(0, breaker::bucket));
+        charge.check(&agg.name)?;
         if keyed {
-            by_key.insert(name, Value::Object(out));
+            by_key.insert(name, shown);
         } else {
-            list.push(Value::Object(out));
+            list.push(shown);
         }
     }
     Ok(if keyed {
@@ -369,6 +383,7 @@ fn range(
     buckets: Vec<Bucket>,
     keyed: bool,
     zone: Option<&super::zone::Zone>,
+    charge: &Charge,
 ) -> Result<Value, IndexError> {
     let shown = |x: f64| match zone {
         Some(zone) => plan.typed.text_in(x, zone),
@@ -411,7 +426,9 @@ fn range(
             }
         }
         out.insert("doc_count".into(), bucket.count.into());
-        out.extend(render(&agg.subs, &plan.subs, bucket.subs)?);
+        out.extend(render(&agg.subs, &plan.subs, bucket.subs, charge)?);
+        breaker::grew(breaker::bucket(&out));
+        charge.check(&agg.name)?;
         if keyed {
             by_key.insert(key, Value::Object(out));
         } else {

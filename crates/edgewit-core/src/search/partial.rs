@@ -4,7 +4,10 @@
 //! shards (index name, then shard number) and reduces them as [`super::search`] does ([`reduce`]), so hits, totals
 //! and aggregations come out the same as if every shard were on one node.
 
-use std::collections::{BTreeMap, HashMap};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -20,6 +23,7 @@ use super::{
 };
 use crate::{
     aggs::{self, Reduction, state::State},
+    breaker::{self, Charge},
     catalog::IndexMeta,
     error::IndexError,
 };
@@ -96,6 +100,7 @@ fn placed(
     places: &[usize],
     request: &SearchRequest,
 ) -> Result<Vec<ShardPartial>, IndexError> {
+    let charge = Arc::new(Charge::new());
     let now = now();
     let window = request.from.saturating_add(request.size);
     let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
@@ -121,6 +126,7 @@ fn placed(
             target,
             place: places.get(target).copied().unwrap_or(target),
             peers: &peers,
+            charge: &charge,
         };
         let started = std::time::Instant::now();
         let result = collect_target(meta, shard, request, engine_aggs.as_deref(), &plan);
@@ -131,12 +137,15 @@ fn placed(
         let hits = hits
             .iter()
             .map(|hit| {
-                let rendered = render_hit(targets, request, &fields, hit, field_sorted)?;
+                let rendered =
+                    render_hit(targets, request, &fields, hit, field_sorted)?.to_string();
+                breaker::grew(rendered.len());
+                charge.check("hits")?;
                 Ok(PartialHit {
                     keys: hit.keys.clone(),
                     score: hit.score,
                     global: hit.global,
-                    rendered: rendered.to_string(),
+                    rendered,
                 })
             })
             .collect::<Result<Vec<_>, IndexError>>()?;
@@ -163,6 +172,7 @@ pub fn reduce(
     metas: &BTreeMap<String, IndexMeta>,
     request: &SearchRequest,
 ) -> Result<SearchResult, IndexError> {
+    let charge = Charge::new();
     partials.sort_by(|a, b| a.index.cmp(&b.index).then(a.shard.cmp(&b.shard)));
     let window = request.from.saturating_add(request.size);
     let first = partials
@@ -187,7 +197,7 @@ pub fn reduce(
         if let (Some(reduction), Some(states), Some(aggs)) =
             (&mut aggregated, partial.aggs.take(), engine_aggs.as_deref())
         {
-            reduction.add(aggs::plan::resolve(aggs, &meta.mappings)?, states);
+            reduction.add(aggs::plan::resolve(aggs, &meta.mappings)?, states, &charge)?;
         }
         total += partial.total;
         max_score = match (max_score, partial.max_score) {
@@ -239,12 +249,16 @@ pub fn reduce(
         }
     });
     let show_max = request.size > 0 && scoring;
-    let mut aggregations = aggregated.map(Reduction::finish).transpose()?;
+    let mut aggregations = aggregated
+        .map(|reduction| reduction.finish(&charge))
+        .transpose()?;
     if let (Some(rendered), Some(aggs)) = (&mut aggregations, &request.aggs) {
         let first = partials
             .first()
             .map_or("", |partial| partial.index.as_str());
         aggs::composite::collapse(aggs, rendered).map_err(|err| err.on_shard(first))?;
+        charge.check("composite")?;
+        aggs::limit::check(aggs, rendered)?;
     }
     Ok(SearchResult {
         total,

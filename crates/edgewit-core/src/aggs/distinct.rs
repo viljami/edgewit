@@ -15,6 +15,7 @@
 use std::collections::BTreeSet;
 
 use super::values::{Key, to_f64, to_i64};
+use crate::breaker;
 
 /// OpenSearch's `precision_threshold` when the request sets none.
 pub const DEFAULT_THRESHOLD: u64 = 3000;
@@ -58,7 +59,14 @@ impl Distinct {
     pub fn insert(&mut self, key: Key) {
         match self {
             Self::Exact { keys, precision } => {
-                keys.insert(key);
+                let bytes = breaker::ENTRY
+                    + match &key {
+                        Key::Text(text) => text.len(),
+                        _ => 0,
+                    };
+                if keys.insert(key) {
+                    breaker::grew(bytes);
+                }
                 if keys.len() > exact_limit(*precision) {
                     *self = Self::Sketch(Sketch::of(*precision, keys));
                 }
@@ -105,6 +113,7 @@ pub struct Sketch {
 
 impl Sketch {
     fn of(precision: u32, keys: &BTreeSet<Key>) -> Self {
+        breaker::grew(1 << precision);
         let mut sketch = Self {
             precision,
             registers: vec![0; 1 << precision],
