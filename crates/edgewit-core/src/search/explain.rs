@@ -13,7 +13,9 @@ use tantivy::{
 use super::{
     Filters, clauses, compile,
     describe::{describe, expanded},
-    filtered, now,
+    filtered,
+    nested::Nesting,
+    now,
     query::Query,
     sort::score_value,
 };
@@ -36,6 +38,10 @@ pub fn explain(
     let query = &*filtered(query, filters, &meta.name);
     let searcher = shard.searcher();
     let schema = shard.schema_fields();
+    let one = [Query::Ids {
+        values: vec![id.to_owned()],
+        boost: 1.0,
+    }];
     let ctx = compile::Context {
         mappings: &meta.mappings,
         searcher: &searcher,
@@ -45,6 +51,7 @@ pub fn explain(
         uuid: &meta.uuid,
         limits: &meta.settings.limits,
         peers: &[],
+        nesting: Nesting::default().within(&one),
     };
     let compiled = clauses::compile(query, &ctx)?;
     let Some(address) = find(&searcher, &Term::from_field_text(schema.id, id)).map_err(io)? else {

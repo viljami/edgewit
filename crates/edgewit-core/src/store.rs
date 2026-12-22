@@ -330,13 +330,7 @@ impl Store {
         }
         document.add_u64(self.version, doc.version);
         document.add_u64(self.seq_no, doc.seq_no);
-        if let Some(object) = fields_value::json_object(values) {
-            document.add_field_value(self.fields, &object);
-        }
-        if let Some((text, norms)) = text::json_objects(values) {
-            document.add_field_value(self.text, &text);
-            document.add_field_value(self.norms, &norms);
-        }
+        memory::add_values(&mut document, &self.schema_fields(), values);
         self.writer()?
             .add_document(document)
             .map(drop)
@@ -484,6 +478,7 @@ impl std::fmt::Debug for Store {
 mod export;
 mod feed;
 mod fields_value;
+pub mod memory;
 mod merge;
 mod order;
 mod segments;

@@ -58,6 +58,7 @@ pub enum Query {
         queries: Vec<Query>,
         tie_breaker: f32,
     },
+    Nested(super::nested::Nested),
     /// `constant_score`: `filter`, every match scored `boost`.
     ConstantScore {
         filter: Box<Query>,
@@ -111,10 +112,11 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
         ));
     };
     let Some(first) = fields.first() else {
-        return Err(IndexError::parsing(
-            "query malformed, empty clause found",
-            node.pos,
-        ));
+        return Err(IndexError::illegal_argument(format!(
+            "query malformed, empty clause found at [{}:{}]",
+            node.pos.line,
+            node.pos.col + 1
+        )));
     };
     if let Some(second) = fields.get(1) {
         return Err(IndexError::parsing(

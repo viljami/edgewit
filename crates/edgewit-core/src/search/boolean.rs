@@ -14,6 +14,7 @@ use tantivy::{
 use super::{
     bm25::f32_of,
     compile::{Compiled, Context, compile},
+    nested::candidates,
     query::{Bool, Query},
 };
 use crate::error::IndexError;
@@ -27,6 +28,12 @@ use crate::stop::Pace;
 pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> {
     let clauses = [&query.must, &query.must_not, &query.should, &query.filter];
     super::limits::check_clauses(ctx, clauses.map(Vec::len).iter().sum())?;
+    let within = candidates::required(ctx, query)?;
+    let ctx = &Context {
+        nesting: ctx.nesting.within(&within),
+        ..*ctx
+    };
+    let unscored = &ctx.unscored();
     let asked_required = !query.must.is_empty() || !query.filter.is_empty();
     let items = |clauses: &[Query]| -> Result<Vec<rewrite::Item>, IndexError> {
         clauses
@@ -42,12 +49,12 @@ pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> 
     let filter = query
         .filter
         .iter()
-        .map(|clause| compile(clause, ctx))
+        .map(|clause| compile(clause, unscored))
         .collect::<Result<Vec<_>, _>>()?;
     let must_not = query
         .must_not
         .iter()
-        .map(|clause| compile(clause, ctx))
+        .map(|clause| compile(clause, unscored))
         .collect::<Result<Vec<_>, _>>()?;
     let should_count = query.should.len();
     // Lucene's rewrite works with `minimumNumberShouldMatch`, which is 0 without `minimum_should_match`.

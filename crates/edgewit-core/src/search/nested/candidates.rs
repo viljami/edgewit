@@ -1,0 +1,227 @@
+//! Which documents may match a `nested` query, told from the values its documents have over all their objects.
+
+use tantivy::{DocAddress, DocSet, TERMINATED, query::EnableScoring};
+
+use super::{Nested, ScoreMode, levels};
+use crate::{
+    error::IndexError,
+    fields,
+    mapping::{FieldType, Mappings},
+    search::{
+        compile::{self, Context},
+        query::{Bool, Query, Range},
+        query_string,
+        term_pattern::TermPattern,
+    },
+    stop::Pace,
+};
+
+/// `nested` as a query on the documents, when their own values already tell: its query asks for one value of its objects,
+/// which some object has when the document has it, and every object scores the same.
+#[must_use]
+pub fn told(ctx: &Context<'_>, nested: &Nested) -> Option<Query> {
+    let query = &*nested.query;
+    let (Query::Term { field, .. }
+    | Query::Terms { field, .. }
+    | Query::Exists { field, .. }
+    | Query::Geo { field, .. }
+    | Query::Range(Range { field, .. })
+    | Query::TermPattern(TermPattern { field, .. })) = query
+    else {
+        return None;
+    };
+    let mapped = fields::lookup(ctx.mappings, field)?;
+    let is_own = levels(ctx.mappings, "", field).last() == Some(&&*nested.path);
+    if ctx.nesting.scope.is_some()
+        || nested.score_mode == ScoreMode::Sum
+        || matches!(mapped, FieldType::Object(_))
+        || !is_own
+        || is_weighed(ctx.mappings, query)
+    {
+        return None;
+    }
+    let (scored, unscored) = match nested.score_mode {
+        ScoreMode::None => (Vec::new(), vec![query.clone()]),
+        _ => (vec![query.clone()], Vec::new()),
+    };
+    Some(Query::Bool(Bool {
+        must: scored,
+        filter: unscored,
+        boost: nested.boost,
+        ..Bool::default()
+    }))
+}
+
+/// The name [`reads`] gives a document's id.
+pub const ID: &str = "_id";
+
+/// A query that matches every document `query` matches, and more: without what excludes documents, which one object
+/// may do and another not, and with the inner query of a `nested` query in its place.
+///
+/// # Errors
+///
+/// Those of a malformed `query_string`.
+pub fn relaxed(ctx: &Context<'_>, query: &Query) -> Result<Query, IndexError> {
+    let all = |queries: &[Query]| {
+        let relaxed = queries.iter().map(|query| relaxed(ctx, query));
+        relaxed.collect::<Result<Vec<_>, _>>()
+    };
+    Ok(match query {
+        Query::Bool(bool) => Query::Bool(Bool {
+            must: all(&bool.must)?,
+            filter: all(&bool.filter)?,
+            should: all(&bool.should)?,
+            must_not: Vec::new(),
+            ..bool.clone()
+        }),
+        Query::DisMax {
+            queries,
+            tie_breaker,
+        } => Query::DisMax {
+            queries: all(queries)?,
+            tie_breaker: *tie_breaker,
+        },
+        Query::ConstantScore { filter, .. } => relaxed(ctx, filter)?,
+        Query::Nested(nested) => relaxed(ctx, &nested.query)?,
+        Query::QueryString(query) => relaxed(ctx, &query_string::expand(ctx, query)?)?,
+        leaf => leaf.clone(),
+    })
+}
+
+/// What a document must match to match `bool` and what is around it, for the `nested` queries in it; empty without any.
+///
+/// # Errors
+///
+/// Those of [`relaxed`].
+pub fn required(ctx: &Context<'_>, bool: &Bool) -> Result<Vec<Query>, IndexError> {
+    let clauses = [&bool.must, &bool.filter, &bool.should, &bool.must_not];
+    if !clauses.into_iter().flatten().any(has_nested) {
+        return Ok(Vec::new());
+    }
+    let own = bool.must.iter().chain(&bool.filter);
+    let own = own.map(|query| relaxed(ctx, query));
+    ctx.nesting
+        .within
+        .iter()
+        .cloned()
+        .map(Ok)
+        .chain(own)
+        .collect()
+}
+
+fn has_nested(query: &Query) -> bool {
+    match query {
+        Query::Nested(_) => true,
+        Query::Bool(bool) => [&bool.must, &bool.filter, &bool.should, &bool.must_not]
+            .into_iter()
+            .flatten()
+            .any(has_nested),
+        Query::DisMax { queries, .. } => queries.iter().any(has_nested),
+        Query::ConstantScore { filter, .. } => has_nested(filter),
+        _ => false,
+    }
+}
+
+/// Whether the scores of `query` depend on how many objects have its words.
+#[must_use]
+pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
+    let any = |queries: &[Query]| queries.iter().any(|query| is_weighed(mappings, query));
+    match query {
+        Query::MatchAll { .. }
+        | Query::Terms { .. }
+        | Query::Range(_)
+        | Query::Exists { .. }
+        | Query::Ids { .. }
+        | Query::Geo { .. }
+        | Query::TermPattern(_)
+        | Query::ConstantScore { .. } => false,
+        Query::Term { field, .. } => is_weighed_field(mappings, field),
+        Query::Match(query) => query.fuzzy.is_some() || is_weighed_field(mappings, &query.field),
+        Query::Bool(bool) => any(&bool.must) || any(&bool.should),
+        Query::DisMax { queries, .. } => any(queries),
+        Query::Nested(nested) => is_weighed(mappings, &nested.query),
+        Query::MatchPhrase(_)
+        | Query::MultiMatch(_)
+        | Query::Fuzzy(_)
+        | Query::QueryString(_)
+        | Query::PhrasePrefix(_) => true,
+    }
+}
+
+fn is_weighed_field(mappings: &Mappings, field: &str) -> bool {
+    matches!(
+        fields::lookup(mappings, field),
+        Some(FieldType::Text(_) | FieldType::Boolean)
+    )
+}
+
+/// The fields `query` reads from the objects it runs on, each with those inside it, or `None` when it may read any. A
+/// `nested` query in it reads objects of its own.
+#[must_use]
+pub fn reads(query: &Query) -> Option<Vec<&str>> {
+    Some(match query {
+        Query::MatchAll { .. } | Query::Nested(_) => Vec::new(),
+        Query::Ids { .. } => vec![ID],
+        Query::Term { field, .. }
+        | Query::Terms { field, .. }
+        | Query::Exists { field, .. }
+        | Query::Geo { field, .. } => vec![field],
+        Query::Range(range) => vec![&range.field],
+        Query::Match(query) => vec![&query.field],
+        Query::MatchPhrase(query) => vec![&query.field],
+        Query::PhrasePrefix(query) => vec![&query.field],
+        Query::TermPattern(query) => vec![&query.field],
+        Query::ConstantScore { filter, .. } => reads(filter)?,
+        Query::DisMax { queries, .. } => read_by(queries)?,
+        Query::Bool(bool) => {
+            let mut fields = read_by(&bool.must)?;
+            for clauses in [&bool.filter, &bool.should, &bool.must_not] {
+                fields.extend(read_by(clauses)?);
+            }
+            fields
+        }
+        // They name fields by patterns, or none for all of them.
+        Query::MultiMatch(_) | Query::QueryString(_) | Query::Fuzzy(_) => return None,
+    })
+}
+
+fn read_by(queries: &[Query]) -> Option<Vec<&str>> {
+    let mut fields = Vec::new();
+    for query in queries {
+        fields.extend(reads(query)?);
+    }
+    Some(fields)
+}
+
+/// The documents of the shard of `ctx` that match every one of `queries`, in order.
+///
+/// # Errors
+///
+/// Those of the queries.
+pub fn find(ctx: &Context<'_>, queries: Vec<Query>) -> Result<Vec<DocAddress>, IndexError> {
+    let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
+    let all = Query::Bool(Bool {
+        filter: queries,
+        boost: 1.0,
+        ..Bool::default()
+    });
+    let weight = compile::compile(&all, ctx)?
+        .weight(EnableScoring::disabled_from_searcher(ctx.searcher))
+        .map_err(io)?;
+    let mut found = Vec::new();
+    let mut pace = Pace::default();
+    for (segment, reader) in (0..).zip(ctx.searcher.segment_readers()) {
+        let mut scorer = weight.scorer(reader, 1.0).map_err(io)?;
+        let mut doc = scorer.doc();
+        while doc != TERMINATED && !pace.late() {
+            if reader
+                .alive_bitset()
+                .is_none_or(|alive| alive.is_alive(doc))
+            {
+                found.push(DocAddress::new(segment, doc));
+            }
+            doc = scorer.advance();
+        }
+    }
+    Ok(found)
+}
