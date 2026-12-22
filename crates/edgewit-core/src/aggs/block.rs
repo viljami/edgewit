@@ -12,7 +12,7 @@ use tantivy::DocId;
 use crate::search::column::spans::FINE;
 
 use super::{
-    keyed::Keyed,
+    keyed::{Keyed, MAX_SLOTS},
     plan::Plan,
     reader::Reader,
     request::Agg,
@@ -184,7 +184,7 @@ fn buckets_block(agg: &Agg, plan: &Plan, reader: &mut Reader, buckets: &mut Keye
     let slots = std::mem::take(&mut reader.slots);
     let (segment, count) = (reader.segment, reader.slot_count());
     let make = || Bucket::new(&agg.subs, true);
-    if agg.subs.is_empty() {
+    if agg.subs.is_empty() && count <= MAX_SLOTS {
         // Counted per slot first, then added once per slot the block touched, in the order it first touched them.
         let mut tally = std::mem::take(&mut reader.tally);
         tally.resize(count, 0);

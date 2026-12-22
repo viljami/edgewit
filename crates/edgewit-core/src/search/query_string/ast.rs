@@ -17,6 +17,10 @@ pub enum Node {
         text: String,
         boost: Option<f32>,
     },
+    /// Two or more neighbouring terms of the group's field: one text for each field, unescaped.
+    Words {
+        words: Vec<String>,
+    },
     Phrase {
         field: Option<String>,
         text: String,
@@ -189,7 +193,7 @@ pub fn unescape(text: &str) -> String {
     out
 }
 
-/// The clauses of the widest group in `clauses`, itself included.
+/// The clauses of the widest group in `clauses`, itself included; each of neighbouring words is a clause.
 #[must_use]
 pub fn widest(clauses: &[(Occur, Node)]) -> usize {
     clauses
@@ -198,7 +202,18 @@ pub fn widest(clauses: &[(Occur, Node)]) -> usize {
             Node::Group { clauses, .. } => widest(clauses),
             _ => 0,
         })
-        .fold(clauses.len(), usize::max)
+        .fold(
+            clauses.iter().map(|(_, node)| width(node)).sum(),
+            usize::max,
+        )
+}
+
+/// How many clauses of its group `node` is.
+fn width(node: &Node) -> usize {
+    match node {
+        Node::Words { words } => words.len(),
+        _ => 1,
+    }
 }
 
 /// The regular expressions in `clauses` and their groups.

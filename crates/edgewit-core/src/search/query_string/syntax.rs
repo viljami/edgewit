@@ -6,6 +6,8 @@
 pub use super::ast::{Node, Occur, Operator};
 use super::ast::{fuzzy, term, unescape, with_boost};
 
+mod words;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Conj {
     None,
@@ -26,29 +28,41 @@ enum Modifier {
 ///
 /// Why the text does not parse, as Lucene's parser would say it.
 pub fn parse(text: &str, operator: Operator) -> Result<Vec<(Occur, Node)>, String> {
-    parse_nested(text, operator, MAX_DEPTH)
+    parse_with(
+        text,
+        Rules {
+            operator,
+            max_depth: MAX_DEPTH,
+            runs: true,
+        },
+    )
 }
 
 /// How deep `query_string` groups may nest: OpenSearch's `search.query.max_query_nesting_depth`. A deeper text would
 /// overflow the stack of a recursive parser.
 pub const MAX_DEPTH: usize = 200;
 
-/// As [`parse`], with groups nesting at most `max_depth` deep.
+/// How a string is read.
+#[derive(Debug, Clone, Copy)]
+pub struct Rules {
+    pub operator: Operator,
+    /// How deep groups may nest.
+    pub max_depth: usize,
+    /// Whether neighbouring words are one text, as in `query_string`, or a term each, as in `simple_query_string`.
+    pub runs: bool,
+}
+
+/// As [`parse`], by `rules`.
 ///
 /// # Errors
 ///
-/// As [`parse`], and OpenSearch's error for groups nested deeper than `max_depth`.
-pub fn parse_nested(
-    text: &str,
-    operator: Operator,
-    max_depth: usize,
-) -> Result<Vec<(Occur, Node)>, String> {
+/// As [`parse`], and OpenSearch's error for groups nested deeper than the rules allow.
+pub fn parse_with(text: &str, rules: Rules) -> Result<Vec<(Occur, Node)>, String> {
     let mut parser = Parser {
         chars: text.chars().collect(),
         at: 0,
-        operator,
+        rules,
         depth: 0,
-        max_depth,
     };
     let clauses = parser.query(false)?;
     parser.skip_spaces();
@@ -64,10 +78,9 @@ pub fn parse_nested(
 struct Parser {
     chars: Vec<char>,
     at: usize,
-    operator: Operator,
+    rules: Rules,
     /// How many groups are open.
     depth: usize,
-    max_depth: usize,
 }
 
 /// Characters that end a bare term.
@@ -123,6 +136,12 @@ impl Parser {
                 Some(')') => return Err(format!("Encountered \")\" at column {}", self.at)),
                 _ => {}
             }
+            if self.rules.runs
+                && let Some(words) = self.words()
+            {
+                self.add(&mut clauses, Conj::None, Modifier::None, words);
+                continue;
+            }
             let mut conj = Conj::None;
             if !clauses.is_empty() {
                 if self.keyword("AND") || self.eat("&&") {
@@ -166,12 +185,12 @@ impl Parser {
             if conj == Conj::And && *last != Occur::MustNot {
                 *last = Occur::Must;
             }
-            if self.operator == Operator::And && conj == Conj::Or && *last != Occur::MustNot {
+            if self.rules.operator == Operator::And && conj == Conj::Or && *last != Occur::MustNot {
                 *last = Occur::Should;
             }
         }
         let prohibited = modifier == Modifier::Not;
-        let required = match self.operator {
+        let required = match self.rules.operator {
             Operator::Or => modifier == Modifier::Required || (conj == Conj::And && !prohibited),
             Operator::And => !prohibited && conj != Conj::Or,
         };
@@ -212,8 +231,8 @@ impl Parser {
             Some('(') => {
                 self.at += 1;
                 self.depth += 1;
-                if self.depth > self.max_depth {
-                    return Err(too_deep(self.max_depth, self.depth));
+                if self.depth > self.rules.max_depth {
+                    return Err(too_deep(self.rules.max_depth, self.depth));
                 }
                 let clauses = self.query(true)?;
                 self.depth -= 1;

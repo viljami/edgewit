@@ -15,7 +15,8 @@ use tantivy::SegmentOrdinal;
 use super::{state::Bucket, values::Key};
 use crate::breaker;
 
-/// Slots past this many are not cached: the cache would cost more memory than the lookups it saves.
+/// Numbers whose slots would be more than this many have none, and a block is not counted per slot past it: both would
+/// take memory for every slot, although few may be in use.
 pub const MAX_SLOTS: usize = 1 << 16;
 
 /// The cache becomes a list once one slot in this many was seen: from there on the list is the smaller of the two.

@@ -2,7 +2,7 @@
 //! document, and for bucket aggregations the rule that maps a value to its slot (see [`super::keyed`]).
 
 use num_traits::AsPrimitive;
-use std::{cell::RefCell, sync::Arc};
+use std::{cell::RefCell, collections::HashMap, sync::Arc};
 
 use tantivy::{
     DocId, SegmentOrdinal, SegmentReader,
@@ -91,7 +91,7 @@ pub struct Reader {
     raws: Vec<i64>,
     ords: Vec<Option<u64>>,
     /// The text of each ordinal a bucket was made for.
-    texts: RefCell<Vec<Option<Arc<str>>>>,
+    texts: RefCell<HashMap<i64, Arc<str>>>,
     /// The column's spans (see [`spans`]), when whole blocks of documents may share a bucket.
     spans: Option<Arc<Vec<Span>>>,
     /// Whether a `reverse_nested` is inside, which must see all of a document's objects in a bucket at once.
@@ -388,15 +388,9 @@ impl Reader {
     /// The bucket key of a slot's value or ordinal `raw`.
     #[must_use]
     pub fn key(&self, agg: &Agg, raw: i64) -> Key {
-        if let Slotting::Ordinals { count } = self.slotting {
-            let Ok(ord) = usize::try_from(raw) else {
-                return Key::Text(Arc::default());
-            };
+        if let Slotting::Ordinals { .. } = self.slotting {
             let mut texts = self.texts.borrow_mut();
-            if texts.is_empty() {
-                texts.resize(count, None);
-            }
-            let text = texts[ord].get_or_insert_with(|| self.text(raw));
+            let text = texts.entry(raw).or_insert_with(|| self.text(raw));
             return Key::Text(Arc::clone(text));
         }
         bucket_key(agg, &Val::Int(raw)).unwrap_or(Key::Long(raw))
@@ -410,15 +404,15 @@ fn single<T: PartialOrd + Copy + std::fmt::Debug + Send + Sync + 'static>(
     column.get_cardinality() != Cardinality::Multivalued
 }
 
-/// The slots of `agg` over `columns`: only for a keyword column alone, or a whole-number column alone with a rule
+/// The slots of `agg` over `columns`: only for a keyword column alone, whose ordinals are few enough as they are, or a whole-number column alone with a rule
 /// that keeps the slots few.
 fn slotting(agg: &Agg, typed: &Typed, columns: &Columns) -> Slotting {
     let rule = match (&agg.kind, typed) {
         (AggKind::Terms { .. }, Typed::Keyword | Typed::Ip) => {
-            return match columns.only_text().map(|column| column.num_terms()) {
-                Some(count) if count <= MAX_SLOTS => Slotting::Ordinals { count },
-                _ => Slotting::None,
-            };
+            return columns.only_text().map_or(Slotting::None, |column| {
+                let count = column.num_terms();
+                Slotting::Ordinals { count }
+            });
         }
         (AggKind::Terms { .. }, Typed::Integer | Typed::Date(_)) => Rule::Identity,
         (

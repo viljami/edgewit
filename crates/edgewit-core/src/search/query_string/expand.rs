@@ -51,11 +51,17 @@ impl Expander<'_> {
             ..Bool::default()
         };
         for (occur, node) in clauses {
-            let query = self.node(node, field)?;
+            let queries = match node {
+                Node::Words { words } if self.counts_words(field) => words
+                    .iter()
+                    .map(|word| self.text(field, word, self.words(), 0, 1.0))
+                    .collect(),
+                _ => vec![self.node(node, field)?],
+            };
             match occur {
-                Occur::Must => bool_query.must.push(query),
-                Occur::Should => bool_query.should.push(query),
-                Occur::MustNot => bool_query.must_not.push(query),
+                Occur::Must => bool_query.must.extend(queries),
+                Occur::Should => bool_query.should.extend(queries),
+                Occur::MustNot => bool_query.must_not.extend(queries),
             }
         }
         // A purely negative query matches everything but what it excludes, as OpenSearch makes it.
@@ -75,6 +81,16 @@ impl Expander<'_> {
                 .unwrap_or(Query::MatchAll { boost: 1.0 }));
         }
         Ok(Query::Bool(bool_query))
+    }
+
+    /// Whether each of neighbouring words is a clause that `minimum_should_match` counts, as Lucene has it on one
+    /// text field; on several fields, or on a keyword, the words are one clause.
+    fn counts_words(&self, field: Option<&str>) -> bool {
+        self.query.minimum_should_match.is_some()
+            && matches!(
+                &self.weighted(field, |_| true)[..],
+                [(name, _)] if matches!(fields::lookup(self.ctx.mappings, name), Some(FieldType::Text(_)))
+            )
     }
 
     fn node(&self, node: &Node, inherited: Option<&str>) -> Result<Query, String> {
@@ -100,6 +116,7 @@ impl Expander<'_> {
                 0,
                 boost.unwrap_or(1.0),
             ),
+            Node::Words { words } => self.text(inherited, &words.join(" "), self.words(), 0, 1.0),
             Node::Phrase {
                 field,
                 text,

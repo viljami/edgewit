@@ -8,6 +8,7 @@ use std::{
 
 use axum::body::Bytes;
 use edgewit_core::{search::request::SearchRequest, units};
+use serde_json::Value;
 
 use crate::{error::OpenSearchError, params};
 
@@ -34,7 +35,7 @@ pub(crate) fn set_default(text: Option<String>) {
 pub(super) fn from_url(query: &[(String, String)], body: Bytes) -> Result<Bytes, OpenSearchError> {
     params::time_value(query, "timeout")?;
     Ok(match params::last(query, "timeout") {
-        Some(timeout) => with(&body, timeout).into(),
+        Some(timeout) => with(&body, "timeout", &timeout.into()).into(),
         None => body,
     })
 }
@@ -49,16 +50,15 @@ pub(crate) fn or_default(parsed: &mut SearchRequest, body: Bytes) -> Bytes {
         return body;
     };
     parsed.timeout = Some(*limit);
-    with(&body, text).into()
+    with(&body, "timeout", &text.as_str().into()).into()
 }
 
-/// `body` with `timeout` as its last key, which wins over one before it. The rest stays as it was sent, so an error
+/// `body` with `name` as its last key, which wins over one before it. The rest stays as it was sent, so an error
 /// still names the line and column the client knows; so does a body that is not an object.
-pub(crate) fn with(body: &[u8], timeout: &str) -> Vec<u8> {
-    let timeout = serde_json::Value::from(timeout);
+pub(crate) fn with(body: &[u8], name: &str, value: &Value) -> Vec<u8> {
     let sent = body.trim_ascii_end();
     if sent.is_empty() {
-        return format!("{{\"timeout\":{timeout}}}").into_bytes();
+        return format!("{{\"{name}\":{value}}}").into_bytes();
     }
     let Some(open) = sent.strip_suffix(b"}") else {
         return body.to_vec();
@@ -68,7 +68,7 @@ pub(crate) fn with(body: &[u8], timeout: &str) -> Vec<u8> {
     } else {
         ","
     };
-    [open, format!("{comma}\"timeout\":{timeout}}}").as_bytes()].concat()
+    [open, format!("{comma}\"{name}\":{value}}}").as_bytes()].concat()
 }
 
 #[cfg(test)]
