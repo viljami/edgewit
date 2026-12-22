@@ -1,0 +1,68 @@
+---
+title: 'Search in 34 languages, with the same words as OpenSearch'
+description: 'Edgewit now has 34 of OpenSearch''s 35 language analyzers, from Arabic to Turkish, and cjk for Chinese, Japanese and Korean. We compared their tokens with OpenSearch''s on more than 1.4 million words.'
+date: 2026-12-23T02:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'A search for talo now finds taloissamme. Edgewit has 34 of OpenSearch''s 35 language analyzers, and gives the same stem for every word we compared. The 35th, Thai, is still refused, and we say why.'
+---
+
+A Finnish house can be *talo*, *talon*, *talossa* or *taloissamme*. A search that compares whole words finds one of
+them. A language analyzer reduces each to its stem, `talo`, when it indexes a document and again when it reads a query,
+so one form finds the others.
+
+A few releases ago Edgewit had no language analyzers at all. It now has 34 of the 35 that OpenSearch has.
+
+## One field for each language
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/articles -H 'content-type: application/json' -d '{
+  "mappings": {"properties": {"title": {"properties": {
+    "en": {"type": "text", "analyzer": "english"},
+    "fi": {"type": "text", "analyzer": "finnish"},
+    "ja": {"type": "text", "analyzer": "cjk"}
+  }}}}
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/articles/_doc?refresh=true' -H 'content-type: application/json' -d '{
+  "title": {"en": "Houses by the sea", "fi": "Taloissamme on kissoja", "ja": "東京都の天気"}
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/articles/_search -H 'content-type: application/json' -d '{
+  "query": {"multi_match": {"query": "talo", "fields": ["title.*"]}},
+  "highlight": {"fields": {"title.*": {}}}
+}'
+```
+
+The highlight is `<em>Taloissamme</em> on kissoja`. In the same way `house` finds `Houses`, and `東京` finds `東京都`.
+
+## The same words, or it does not count
+
+A stemmer that is almost the same as OpenSearch's is a trap: most searches work, and a few quietly find other
+documents. So the bar was the same token, at the same place, for every word.
+
+We ran more than 1.4 million words from the word lists of [Snowball](https://snowballstem.org/) through both servers, and
+then random words made of each language's letters and endings. That is how we found what no description of the
+algorithms told us:
+
+- Snowball's stemmers for Dutch, Norwegian and Swedish have changed since the versions that Lucene uses. Edgewit follows
+  Lucene's.
+- For French, German, Italian, Portuguese and Spanish, Lucene does not use Snowball's stemmers but lighter ones by
+  Jacques Savoy.
+- One rule of Lucene's Brazilian stemmer finds the ending `-ira` and then removes `-ava`, which is never there. The word
+  stays as it is, and in Edgewit it does too.
+
+In CI, over 6,000 words of each language with a stemmer are compared with OpenSearch 3.10.1 whenever that code changes.
+
+## What still differs
+
+- **Thai is refused** with a 400. Thai is written without spaces, and OpenSearch finds its words with the dictionary of
+  the Java runtime. Another dictionary would split words elsewhere.
+- **`stopwords` and `stem_exclusion`**, which tune an analyzer, are refused, and so are custom analyzers.
+- An Armenian hyphen does not split a word, and a few more details are on the
+  [compatibility page](../../reference/compatibility/).
+
+## Using them
+
+A field's analyzer is fixed when the field is mapped. For data you already have, create a new index and copy the
+documents with `_reindex`. In a cluster, upgrade every node first. The guide has
+[the full list](../../guides/mappings/#searching-in-your-language), with the release each language came in; the last of
+them are in vNEXT.
