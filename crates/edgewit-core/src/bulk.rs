@@ -348,13 +348,33 @@ pub fn execute(
             continue;
         }
         for (position, result) in positions.into_iter().zip(shard.write_all(ops)) {
-            items[position].result = result;
+            items[position].result =
+                result.map_err(|error| moved_away(engine, &meta, &shard, error));
         }
-        if refresh {
-            shard.refresh_copies()?;
+        if refresh
+            && let Err(error) = shard.refresh_copies()
+            && engine.is_local(&meta.uuid, shard.number())
+        {
+            return Err(error.into());
         }
     }
     Ok(items)
+}
+
+/// `error`, or, when the cluster gave `shard` to another node while the write ran here (its files may be gone), the
+/// `unavailable_shards_exception` the coordinating node retries on the primary's new node, as OpenSearch does.
+fn moved_away(engine: &Engine, meta: &IndexMeta, shard: &Shard, error: IndexError) -> IndexError {
+    if error.kind != ErrorKind::IoException || engine.is_local(&meta.uuid, shard.number()) {
+        return error;
+    }
+    IndexError {
+        reason: format!(
+            "[{}][{}] this node no longer holds the primary",
+            meta.name,
+            shard.number()
+        ),
+        ..IndexError::shard_unavailable(&meta.name, shard.number())
+    }
 }
 
 /// Maps the fields `payload` of document `id` adds to `meta` under `dynamic: true`, and keeps `meta` as it is then.
