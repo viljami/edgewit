@@ -278,6 +278,105 @@ expression: errors
     "type": "search_phase_execution_exception"
   },
   {
+    "error": [
+      {
+        "reason": "[1:35] [inner_hits] unknown field [foo]",
+        "type": "x_content_parse_exception"
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "foo": 1
+        },
+        "path": "items",
+        "query": {
+          "match_all": {}
+        }
+      }
+    },
+    "status": 400,
+    "type": "x_content_parse_exception"
+  },
+  {
+    "error": [
+      {
+        "reason": "Inner result window is too large, the inner hit definition's [null]'s from + size must be less than or equal to: [100] but was [101]. This limit can be set by changing the [index.max_inner_result_window] index level setting.",
+        "type": "illegal_argument_exception"
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "size": 101
+        },
+        "path": "items",
+        "query": {
+          "match_all": {}
+        }
+      }
+    },
+    "status": 400,
+    "type": "search_phase_execution_exception"
+  },
+  {
+    "error": [
+      {
+        "reason": "Inner result window is too large, the inner hit definition's [x]'s from + size must be less than or equal to: [100] but was [101]. This limit can be set by changing the [index.max_inner_result_window] index level setting.",
+        "type": "illegal_argument_exception"
+      }
+    ],
+    "query": {
+      "nested": {
+        "inner_hits": {
+          "from": 50,
+          "name": "x",
+          "size": 51
+        },
+        "path": "items",
+        "query": {
+          "match_all": {}
+        }
+      }
+    },
+    "status": 400,
+    "type": "search_phase_execution_exception"
+  },
+  {
+    "error": [
+      {
+        "reason": "[inner_hits] already contains an entry for key [items]",
+        "type": "illegal_argument_exception"
+      }
+    ],
+    "query": {
+      "bool": {
+        "should": [
+          {
+            "nested": {
+              "inner_hits": {},
+              "path": "items",
+              "query": {
+                "match_all": {}
+              }
+            }
+          },
+          {
+            "nested": {
+              "inner_hits": {},
+              "path": "items",
+              "query": {
+                "match_all": {}
+              }
+            }
+          }
+        ]
+      }
+    },
+    "status": 400,
+    "type": "search_phase_execution_exception"
+  },
+  {
     "hits": "0",
     "query": {
       "nested": {

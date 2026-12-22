@@ -1,7 +1,7 @@
 //! What a `nested` query must hold that a comparison with OpenSearch does not show: more objects than are read at a
 //! time, deleted documents, and hidden fields.
 
-use std::sync::Arc;
+use std::{fmt::Write as _, sync::Arc};
 
 use rstest::rstest;
 use serde_json::{Value, json};
@@ -57,13 +57,17 @@ impl Index {
         search::search(&targets, &parsed).unwrap()
     }
 
-    /// The ids of the documents with an object that matches `query`.
-    fn found(&self, query: &Value, restriction: Restriction) -> Vec<String> {
-        let body = json!({"query": {"nested": {"path": "c", "query": query}}});
-        let hits = self.search(&body, restriction).hits;
-        hits.iter()
-            .map(|hit| hit["_id"].as_str().unwrap().to_owned())
-            .collect()
+    /// The hits of `body`, each its id and the offsets of its inner hits.
+    fn hits(&self, body: &Value) -> String {
+        let mut line = String::new();
+        for hit in self.search(body, Restriction::default()).hits {
+            write!(line, "{}:", hit["_id"].as_str().unwrap()).unwrap();
+            for inner in hit["inner_hits"]["c"]["hits"]["hits"].as_array().unwrap() {
+                write!(line, " {}", inner["_nested"]["offset"]).unwrap();
+            }
+            line.push('\n');
+        }
+        line
     }
 }
 
@@ -84,11 +88,9 @@ fn large() -> Index {
 fn objects_are_found_in_every_batch() {
     let query =
         json!({"bool": {"must": [{"term": {"c.k": "a"}}, {"range": {"c.p": {"gte": 2000}}}]}});
+    let body = json!({"query": {"nested": {"path": "c", "query": query, "inner_hits": {}}}});
 
-    assert_eq!(
-        large().found(&query, Restriction::default()),
-        ["2", "3", "4", "5"]
-    );
+    assert_eq!(large().hits(&body), "2: 2000\n3: 3000\n4: 4000\n5: 5000\n");
 }
 
 #[test]
@@ -119,18 +121,31 @@ fn deleted_documents_have_no_objects() {
     let (_, shard) = index.engine.index_for("a", "0").unwrap();
     shard.write("0", |_| Ok(Change::Delete)).unwrap();
     index.engine.refresh("a").unwrap();
-    let query = json!({"bool": {"must_not": [{"term": {"c.k": "b"}}]}});
+    let body = json!({"query": {"nested": {
+        "path": "c", "query": {"bool": {"must_not": [{"term": {"c.k": "b"}}]}}, "inner_hits": {},
+    }}});
 
-    assert_eq!(index.found(&query, Restriction::default()), ["1"]);
+    assert_eq!(index.hits(&body), "1: 0\n");
 }
 
 #[rstest]
-#[case::found_by_the_hidden_field(json!({"term": {"c.k": "secret"}}), &[])]
-#[case::missing_it(json!({"bool": {"must_not": [{"exists": {"field": "c.k"}}]}}), &["0"])]
-#[case::found_by_another(json!({"term": {"c.p": 1}}), &["0"])]
-fn a_hidden_field_is_in_no_object(#[case] query: Value, #[case] ids: &[&str]) {
+#[case::found_by_the_hidden_field(json!({"term": {"c.k": "secret"}}), json!([]))]
+#[case::missing_it(json!({"bool": {"must_not": [{"exists": {"field": "c.k"}}]}}), json!([{"p": 1}]))]
+#[case::found_by_another(json!({"term": {"c.p": 1}}), json!([{"p": 1}]))]
+fn a_hidden_field_is_in_no_object(#[case] query: Value, #[case] shown: Value) {
     let index = index(&[json!({"c": [{"k": "secret", "p": 1}]})]);
     let hidden = Restriction::new(Vec::new(), &[vec!["~c.k".to_owned()]]);
+    let inner = json!({"fields": ["*"], "highlight": {"fields": {"*": {}}}});
+    let body = json!({"query": {"nested": {"path": "c", "query": query, "inner_hits": inner}}});
 
-    assert_eq!(index.found(&query, hidden), ids);
+    let hits = index.search(&body, hidden).hits;
+
+    let text = Value::from(hits.clone()).to_string();
+    assert!(!text.contains("secret"), "{text}");
+    let objects: Vec<&Value> = hits
+        .iter()
+        .flat_map(|hit| hit["inner_hits"]["c"]["hits"]["hits"].as_array().unwrap())
+        .map(|inner| &inner["_source"])
+        .collect();
+    assert_eq!(json!(objects), shown);
 }
