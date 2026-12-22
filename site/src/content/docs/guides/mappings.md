@@ -121,7 +121,8 @@ Use them to accept only the fields you planned for, with the types you chose, wi
 
 A language analyzer reduces words to their stem, so a search finds a word's other forms. Edgewit has `english` and
 `finnish` (3.54.0), `danish`, `dutch`, `hungarian`, `irish`, `norwegian`, `romanian`, `russian` and `turkish` (3.57.0),
-and `armenian`, `basque`, `catalan`, `estonian` and `lithuanian` (3.58.0):
+`armenian`, `basque`, `catalan`, `estonian` and `lithuanian` (3.58.0), and `french`, `german`, `italian`, `portuguese`,
+`spanish` and `swedish` (vNEXT):
 
 ```sh
 curl -X PUT localhost:9200/articles -H 'content-type: application/json' -d '{
