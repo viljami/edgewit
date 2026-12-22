@@ -28,6 +28,8 @@ does not have it, as a timeout did before. A replica that applied the write afte
 ## Consequences
 
 - A write that meets a silent replica takes about 5 seconds instead of 30, and the queue behind it moves on.
+- While the cluster has no manager for longer than 5 seconds, a primary refuses a write that a replica does not answer
+  within half a second. Taking that replica out of sync needs the manager anyway.
 - A cut-off primary refuses writes in seconds. A client that retries on another node then reaches the new primary.
 - A forwarded request that was given up on may still have been carried out, as after a timeout. The 503 says that the
   node left before it answered.
