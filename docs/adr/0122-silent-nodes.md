@@ -1,0 +1,34 @@
+# 0122. Giving up on silent nodes
+
+Status: accepted. Spec §3 (cluster mode). Builds on ADR 0022 (cluster mode) and ADR 0023 (replicas).
+
+## Context
+
+A node whose process ends refuses connections, and requests to it fail at once. A node whose network is gone says
+nothing. The cluster counts it as gone after 5 seconds, but requests already sent to it went on waiting for their own
+timeouts (issue 303): 30 seconds for a write on its way to a replica, 120 for a search or a forwarded request. Every
+later write to that shard queued behind the first. A primary that was itself cut off held each write for 30 seconds and
+then 30 more for a cluster manager it could not reach, one write after the other.
+
+## Decision
+
+- **A request to a node ends when the cluster state says the node left.** This holds for writes and refreshes on their
+  way to a replica, searches, `_cat/shards` and every forwarded request. The timeouts stay for nodes that count as live.
+- **A primary that has not heard from the cluster for 5 seconds stops waiting for its replicas,** half a second after
+  sending, and does not wait for the manager to take one out of sync. The write fails with 503.
+- **Contact is what Raft already measures:** for the manager the last answer from a majority of the nodes that elect
+  it, for any other node the last message from the manager.
+
+## Why no write is lost
+
+Giving up is only ever a failure. A write is acknowledged when every in-sync replica has it, or once the cluster
+manager has recorded that a replica which does not is no longer in sync. A request given up on counts as a replica that
+does not have it, as a timeout did before. A replica that applied the write after all is out of sync and is recovered.
+
+## Consequences
+
+- A write that meets a silent replica takes about 5 seconds instead of 30, and the queue behind it moves on.
+- A cut-off primary refuses writes in seconds. A client that retries on another node then reaches the new primary.
+- A forwarded request that was given up on may still have been carried out, as after a timeout. The 503 says that the
+  node left before it answered.
+- A node that is alive but silent for 5 seconds loses the requests it was working on, as it lost its shards before.
