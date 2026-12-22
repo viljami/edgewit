@@ -205,9 +205,9 @@ impl Engine {
         names.sort();
         let mut targets = Vec::with_capacity(names.len());
         for meta in names.iter().filter_map(|name| self.catalog.get(name)) {
-            // A closed index named outright is refused; one a pattern reaches is left out, as OpenSearch does.
+            // A closed index reached by name is refused; one a pattern reaches is left out, as OpenSearch does.
             if meta.closed {
-                if expr.split(',').any(|part| part == meta.name) {
+                if expr.split(',').any(|part| meta.is_named(part)) {
                     return Err(IndexError::closed(&meta.name, &meta.uuid));
                 }
                 continue;
