@@ -29,13 +29,28 @@ use super::{
 
 /// A `must` or `should` clause, with the clauses Lucene would inline when it is a pure disjunction.
 pub(super) struct Item {
-    pub whole: Compiled,
+    /// `None` for a `bool`, which is built from its parts where it is not inlined: to compile both would double the
+    /// work at each level of nesting.
+    pub whole: Option<Compiled>,
     pub parts: Option<Vec<Compiled>>,
 }
 
 impl Item {
     pub fn single(whole: Compiled) -> Self {
-        Self { whole, parts: None }
+        Self {
+            whole: Some(whole),
+            parts: None,
+        }
+    }
+
+    /// The clause, when it is not a disjunction to inline.
+    fn alone(&self) -> Option<&Compiled> {
+        self.whole.as_ref().filter(|_| self.parts.is_none())
+    }
+
+    pub fn into_whole(self) -> Compiled {
+        self.whole
+            .unwrap_or_else(|| any_of(self.parts.unwrap_or_default()))
     }
 }
 
@@ -106,13 +121,15 @@ impl Clauses {
         let mut any = false;
         let mut must = Vec::new();
         for item in std::mem::take(&mut self.must) {
-            if item.parts.is_none()
-                && let Some(terms) = conjunction_terms(&item.whole, false)
+            if let Some(terms) = item
+                .alone()
+                .and_then(|whole| conjunction_terms(whole, false))
             {
                 must.extend(terms.into_iter().map(Item::single));
                 any = true;
-            } else if item.parts.is_none()
-                && let Some(inner) = item.whole.downcast_ref::<SumBool>()
+            } else if let Some(inner) = item
+                .alone()
+                .and_then(|whole| whole.downcast_ref::<SumBool>())
                 && inner.should.is_empty()
                 && inner.minimum == 0
                 && inner.boost.to_bits() == 1.0_f32.to_bits()
@@ -201,6 +218,26 @@ impl Clauses {
     }
 }
 
+/// A `bool` of the `should` clauses `parts`, one of which must match.
+fn any_of(parts: Vec<Compiled>) -> Compiled {
+    let mut clauses = Clauses {
+        must: Vec::new(),
+        filter: Vec::new(),
+        must_not: Vec::new(),
+        should: parts.into_iter().map(Item::single).collect(),
+        minimum: 0,
+    };
+    clauses.rewrite();
+    Box::new(SumBool {
+        must: Vec::new(),
+        filter: Vec::new(),
+        must_not: Vec::new(),
+        should: clauses.should.into_iter().map(Item::into_whole).collect(),
+        minimum: 1,
+        boost: 1.0,
+    })
+}
+
 /// Merges the items of `items` that are the same single term into the first of them, its boost the sum of theirs
 /// (summed in `f64`, as Lucene does). True when any merged.
 fn merge_repeats(items: &mut Vec<Item>) -> bool {
@@ -225,7 +262,10 @@ fn merge_repeats(items: &mut Vec<Item>) -> bool {
         return false;
     }
     for (index, sum) in firsts.into_values() {
-        if let Some(text) = items[index].whole.downcast_mut::<TextQuery>()
+        if let Some(text) = items[index]
+            .whole
+            .as_mut()
+            .and_then(|whole| whole.downcast_mut::<TextQuery>())
             && let [clause] = text.clauses.as_mut_slice()
         {
             clause.boost = f32_of(sum);
@@ -242,10 +282,7 @@ fn merge_repeats(items: &mut Vec<Item>) -> bool {
 
 /// The field, term and boost of an item that is a single term of a text field.
 fn single(item: &Item) -> Option<(String, Term, f32)> {
-    if item.parts.is_some() {
-        return None;
-    }
-    let text = item.whole.downcast_ref::<TextQuery>()?;
+    let text = item.alone()?.downcast_ref::<TextQuery>()?;
     match text.clauses.as_slice() {
         [clause] => match clause.terms.as_slice() {
             [(word, _)] => Some((text.path.clone(), word.clone(), clause.boost)),
@@ -258,7 +295,7 @@ fn single(item: &Item) -> Option<(String, Term, f32)> {
 /// An item's [`Key`]: its parts' terms when it is a disjunction, else its own.
 fn key(item: &Item) -> Option<Key> {
     let Some(parts) = &item.parts else {
-        return query_key(&item.whole);
+        return query_key(item.whole.as_ref()?);
     };
     let mut path = None;
     let mut terms = Vec::new();
