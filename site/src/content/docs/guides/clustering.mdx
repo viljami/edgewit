@@ -110,8 +110,8 @@ curl -s 'localhost:9200/_cat/shards?v'
 - **When a node is lost,** a replica that holds every acknowledged write becomes the primary, and brings the other
   replicas in line with itself before they count as in sync again. A replica gets only the writes it lacks (5.2.0): on a
   1 GB shard it is in sync 10 seconds after the failover with 0.3 MB sent, where 3.47 copied the whole shard in 47
-  seconds. A replica that holds a write the new primary never got is copied whole. The lost copies are rebuilt on the
-  nodes that are left when there is room for them.
+  seconds. A write that only the old primary and some replicas got, and nobody was told is there, is taken back. The
+  lost copies are rebuilt on the nodes that are left when there is room for them.
 - **`_cluster/health`** is `red` while a primary has no node, `yellow` while a replica has none or is being copied, and
   `green` otherwise.
 
