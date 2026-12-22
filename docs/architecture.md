@@ -102,6 +102,9 @@ the response (`render`). `search::search` runs its `Matching` collector next to 
 
 `edgewit-core::field_caps` answers `_field_caps` from the mappings (`crates/edgewit` `field_caps`);
 `crates/edgewit` `settings::get_named` serves `GET /{index}/_settings/{name}` and `flat_settings`;
+`search::nested` finds the documents that may match a `nested` query (`candidates`), reads their objects into an index in
+memory (`objects`, `store::memory`), runs the inner query there and joins its scores (`joined`) (ADR 0117).
+
 `search::fetch_fields` adds a hit's `fields` and `docvalue_fields` from its `_source`.
 
 ## OpenSearch Dashboards' requests (M12 to M14, ADR 0028)
@@ -109,7 +112,7 @@ the response (`render`). `search::search` runs its `Matching` collector next to 
 `edgewit-core::mapping::options` keeps the field parameters that change nothing visible and the `nested` marks;
 `mapping::dynamic` and `document` follow `dynamic` and `enabled` per object. `search::highlight` (with
 `highlight::terms`) marks the matched words of each hit's `_source`; `search::{simple_query_string, phrase_prefix,
-constant_score, nested}` parse the queries Dashboards sends; `aggs::zone` gives `date_histogram` its `time_zone`
+constant_score}` parse the queries Dashboards sends; `aggs::zone` gives `date_histogram` its `time_zone`
 and `aggs::meta` shows each aggregation's `meta`. `crates/edgewit` adds `filter_path` (a layer over every route),
 `resolve` (`_resolve/index`), `cat::{templates, plugins}`, `GET /_mapping`, `GET /_aliases`, `GET /_template`, and
 the `_search` URL options in `search::options`.
