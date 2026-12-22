@@ -1,6 +1,6 @@
 # 0052. Catch-up recovery: a replica gets only the operations it missed
 
-Status: accepted, amended in vNEXT (a repair that is cut short, and a returning primary). Spec §5 (cluster mode). Builds on ADR 0023 (recovery) and ADR 0051 (delayed allocation). Part 2 of
+Status: accepted, amended in 4.0.0 (a repair that is cut short, and a returning primary). Spec §5 (cluster mode). Builds on ADR 0023 (recovery) and ADR 0051 (delayed allocation). Part 2 of
 milestone C6 ("survive a reboot") of the clustering plan.
 
 ## Context
@@ -34,18 +34,18 @@ checkpoint if it holds every operation below it.
 - **Version gate.** 3.12.0 names two builds (sidecar plugins and delayed allocation were both released as 3.12.0),
   so the manager proposes ADR 0051's `LiveAt` and `Tick` only once every member runs 3.13.0 or later.
 
-- **A copy under repair is of no known term, on disk, until the last part has arrived** (vNEXT, issue 292). Until then
+- **A copy under repair is of no known term, on disk, until the last part has arrived** (4.0.0, issue 292). Until then
   it takes no writes and no segments, and a repair that is cut short, a catch-up or a whole copy, starts again with a
   whole copy. Before, the first part of a whole copy already claimed the primary's term and next `_seq_no`: when a
   later part did not arrive, the next try found nothing to send and reported half a copy in sync.
 - **Every part names its repair**, and the first part of a catch-up also what the replica said it holds. A part of an
   earlier repair that arrives late, or a replica that no longer holds that, is refused. A node of an older release
   sends no such names; its parts are taken as before.
-- **A copy with documents of no known term takes no writes** (vNEXT). A primary did not keep its own term, so after a
+- **A copy with documents of no known term takes no writes** (4.0.0). A primary did not keep its own term, so after a
   failover the old primary came back without one and took its successor's writes when their `_seq_no`s happened to
   follow its own. It then counted as a copy of the new term: it kept a write the successor never had, and lacked one
   that was acknowledged. Now it refuses them until it is copied whole.
-- **Only the primary writes** (vNEXT). A copy that the cluster state no longer names as the primary refuses a write
+- **Only the primary writes** (4.0.0). A copy that the cluster state no longer names as the primary refuses a write
   before it changes anything; before, it kept the write and then failed to replicate it.
 
 ## Consequences

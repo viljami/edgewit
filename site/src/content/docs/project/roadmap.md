@@ -178,7 +178,7 @@ order of the later items.
      `index.codec` and `index.translog.durability`, are accepted (done, 3.49.0). So are
      conditional writes, `if_seq_no` and `if_primary_term`, and `retry_on_conflict` (done, 3.50.0), and hidden
      indices, `index.hidden` with `expand_wildcards` (done, 3.56.0). The first write to an index creates it, as
-     `action.auto_create_index` allows (done, vNEXT).
+     `action.auto_create_index` allows (done, 4.0.0).
   5. **Safe upgrades and a way in:** a test in CI [upgrades a loaded cluster](../../guides/upgrading-a-cluster/) node
      by node from the previous release, and others cut a node off, slow its disk, kill it during a bulk and set its
      clock wrong (done, 3.51.1). Next: `_reindex` from a remote OpenSearch.
@@ -189,7 +189,7 @@ order of the later items.
      an object, so a query can match values of different objects.
   9. **Better text search:** analyzers for English and Finnish (done, 3.54.0), for Danish, Dutch, Hungarian, Irish,
      Norwegian, Romanian, Russian and Turkish (done, 3.57.0), for Armenian, Basque, Catalan, Estonian and Lithuanian
-     (done, 3.58.0), and for French, German, Italian, Portuguese, Spanish and Swedish (done, vNEXT) give OpenSearch's
+     (done, 3.58.0), and for French, German, Italian, Portuguese, Spanish and Swedish (done, 4.0.0) give OpenSearch's
      token for every word of long lists, and `fuzziness` on `match`, `multi_match` and the new `match_bool_prefix`
      finds misspelled words (done, 3.55.0). Next: the other languages and custom analyzers.
   10. **When you ask for it:** single sign-on, SQL and PPL in a cluster, and hard memory, image size and latency
