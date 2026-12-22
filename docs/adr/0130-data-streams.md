@@ -1,7 +1,7 @@
 # 0130. Data streams, derived from their backing indices
 
 Status: accepted. Spec §4 (Data streams). Builds on ADR 0005 (the catalog), ADR 0110 (hidden indices) and ADR 0124
-(the first write creates the index). Rollover of a stream follows separately.
+(the first write creates the index).
 
 ## Context
 
@@ -42,6 +42,22 @@ a header that only nodes may send and that is removed from a client's.
 
 **Security.** A permission, `dls`, `fls` or masks on a stream's name hold for its backing indices, by either name. The
 stream APIs need `indices:admin/data_stream/{create,get,delete}` and `indices:monitor/data_stream/stats`.
+
+**Rollover adds a backing index** with the next number, from the template as it is now, in one catalog commit. It takes
+conditions and `dry_run`; the body may not name an index, settings, mappings or aliases, as in OpenSearch. The catalog
+commits it only while the index the conditions were checked on is still the newest, so two rollovers at once add one
+index.
+
+**Index State Management** reads the stream from the index: `rollover` needs no `rollover_alias`, and an `ism_template`
+matches a backing index by its stream's name. The newest backing index cannot be deleted by a policy either; that
+action fails and is retried up to its `retry.count`.
+
+**A write that meets a rollover follows it.** In a cluster, the node that takes a request picks the backing index from
+its own copy of the state, which can be one rollover or one failover behind the node it asks. That node refuses with
+"primary shard is not active" and has written nothing. The first node then looks for a newer place for up to 1 s and
+sends the document there. `_bulk` resolves the stream's name again on each retry, not the index it found first. A write
+that started before the rollover may end in the index that was the newest then, as in OpenSearch. How a primary is
+chosen does not change.
 
 ## Consequences
 
