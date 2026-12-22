@@ -12,6 +12,7 @@ mod filters;
 mod forming;
 mod import;
 mod pending;
+mod reads;
 mod remote;
 mod replicas;
 mod reroute;
