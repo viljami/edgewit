@@ -47,6 +47,7 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
         .route(super::disk::PATH, post(super::disk::endpoint))
         .route(super::ccs::PATH, post(super::ccs::endpoint))
         .route(super::feed::PATH, post(super::feed::endpoint))
+        .route(super::validate::PATH, post(super::validate::endpoint))
         .route(crate::ccr::leader::INDEX, post(crate::ccr::leader::index))
         .route(
             crate::ccr::report::LEADER_STATS,

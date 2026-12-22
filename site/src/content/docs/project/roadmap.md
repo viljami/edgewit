@@ -151,8 +151,8 @@ order of the later items.
   state at scale, snapshots v2, snapshot policies, cross-cluster search and cross-cluster replication with auto-follow and stats (vNEXT). Still to come, in this order:
   - **Cross-cluster search, the rest:** `_count` and `_msearch` across clusters (remote clusters, `_remote/info` and
     `alias:index` in `_search` are done, vNEXT).
-  - **Reads without refusals:** scroll, point in time and `slice` in a cluster, `collapse`, `top_hits` and `filters`
-    across nodes, and `_validate` and `_explain` in a cluster.
+  - **Reads without refusals:** scroll, point in time and `slice` in a cluster, and `collapse`, `top_hits` and
+    `filters` across nodes (`_validate` and `_explain` in a cluster are done, vNEXT).
   - **Admin without refusals:** background tasks (`wait_for_completion=false`), security changes through the REST API in a cluster, and custom `routing`.
   - **Segment replication:** replicas copy the primary's segments instead of indexing every document again.
   - **Remote-backed storage:** segments and the write-ahead log kept in object storage, so a lost node's shards come

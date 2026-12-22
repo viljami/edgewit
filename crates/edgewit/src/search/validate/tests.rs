@@ -3,6 +3,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::respond;
+use crate::cluster::validate::show;
 
 fn checked(shard: u32, result: Result<String, IndexError>) -> Checked {
     Checked {
@@ -33,5 +34,5 @@ fn an_answer_counts_shards_and_explains_each(
         checked(1, Err(IndexError::illegal_argument("bad"))),
     ];
 
-    assert_eq!(respond(&shards, explain, all_shards), expected);
+    assert_eq!(respond(&show(shards.into()), explain, all_shards), expected);
 }

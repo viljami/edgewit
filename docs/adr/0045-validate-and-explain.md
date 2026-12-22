@@ -38,5 +38,5 @@ Milestone 2 of the debugging APIs (3.6.0) delivers both:
   Edgewit does not reproduce (`multi_match`, a `query_string` inside other queries, `match_phrase_prefix`, geo) are
   shown by their OpenSearch name; inside a `bool`, clauses other than text show Edgewit's own short descriptions; and
   `in <doc>` is the document's number in Edgewit's segment, which may differ from Lucene's.
-- **Not supported:** both in a cluster (400, "not supported by Edgewit in a cluster yet"); `_explain`'s `routing`,
-  `stored_fields` and `_source` parameters.
+- **Not supported:** `_explain`'s `routing`,
+  `stored_fields` and `_source` parameters. (Both were refused in a cluster until ADR 0091.)

@@ -11,15 +11,13 @@ use axum::{
 };
 use edgewit_core::{
     error::IndexError,
-    search::{
-        self,
-        validate::{Checked, shown},
-    },
+    search::{self, validate::shown},
 };
 use serde_json::{Map, Value, json};
 
 use super::url_query;
 use crate::{
+    cluster::validate::{Shown, show},
     error::OpenSearchError,
     indices::{blocking, reject_path},
     params, render,
@@ -157,9 +155,9 @@ async fn answer(
     let explain = params::boolean(query, "explain")?.unwrap_or(false);
     let all_shards = params::boolean(query, "all_shards")?.unwrap_or(false);
     params::boolean(query, "rewrite")?;
-    if state.cluster.is_some() {
+    if state.cluster.is_some() && reader.restricts() {
         return Err(OpenSearchError::illegal_argument(
-            "[_validate/query] is not supported by Edgewit in a cluster yet",
+            "[_validate/query] is not supported by Edgewit in a cluster yet for a user whose roles restrict documents or fields",
         )
         .into());
     }
@@ -186,19 +184,24 @@ async fn answer(
         }
         Err(_) => return Ok(render::json(&json!({"valid": false}), pretty)),
     };
-    let engine = state.engine;
-    let checked = blocking(move || {
-        let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
-        Ok(search::validate::validate(
-            &targets, &query, &filters, all_shards,
-        ))
-    })
-    .await?;
+    let checked = if let Some(cluster) = &state.cluster {
+        crate::cluster::validate::validate(cluster, &state.engine, &index, &body, all_shards)
+            .await?
+    } else {
+        let engine = state.engine;
+        blocking(move || {
+            let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
+            Ok(show(search::validate::validate(
+                &targets, &query, &filters, all_shards,
+            )))
+        })
+        .await?
+    };
     let answer = respond(&checked, explain, all_shards);
     Ok(render::json(&answer, pretty))
 }
 
-fn respond(checked: &[Checked], explain: bool, all_shards: bool) -> Value {
+fn respond(checked: &[Shown], explain: bool, all_shards: bool) -> Value {
     let valid = checked.iter().all(|shard| shard.result.is_ok());
     let count = checked.len();
     let mut answer = json!({
@@ -220,7 +223,7 @@ fn respond(checked: &[Checked], explain: bool, all_shards: bool) -> Value {
                         entry.insert("explanation".to_owned(), explanation.clone().into());
                     }
                     Err(error) => {
-                        let error = format!("[{}/{}] {}", shard.index, shard.uuid, shown(error));
+                        let error = format!("[{}/{}] {error}", shard.index, shard.uuid);
                         entry.insert("error".to_owned(), error.into());
                     }
                 }
