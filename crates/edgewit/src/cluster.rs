@@ -9,6 +9,7 @@ pub mod bulk;
 pub mod ccs;
 pub mod collapse;
 pub mod copy;
+pub mod deferred;
 pub mod discovery;
 pub mod disk;
 pub mod feed;

@@ -211,15 +211,14 @@ pub async fn answer(
     preference: Preference,
 ) -> Result<Value, Response> {
     let only = preference.shards;
-    // Top_hits, filters and rollups run on one node, over its primaries.
-    let one_node = partial::needs_one_node(&parsed)
-        || engine
-            .catalog()
-            .resolve(index)
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|name| engine.catalog().get(name))
-            .any(|meta| meta.settings.rollup_index);
+    // Rollups run on one node, over its primaries.
+    let one_node = engine
+        .catalog()
+        .resolve(index)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|name| engine.catalog().get(name))
+        .any(|meta| meta.settings.rollup_index);
     let pick = if one_node {
         Pick::Primary
     } else {
@@ -241,7 +240,7 @@ pub async fn answer(
     if all_here && plan.failed.is_empty() || one_node {
         if !all_here || !plan.failed.is_empty() {
             return Err(OpenSearchError::illegal_argument(
-                "top_hits, filters and rollup searches need every searched shard on the coordinating node in this \
+                "rollup searches need every searched shard on the coordinating node in this \
                  version (ADR 0022)",
             )
             .into());
@@ -259,10 +258,11 @@ pub async fn answer(
         .await
         .map_err(Response::from);
     }
-    let collapse = parsed.collapse.clone();
+    let (collapse, aggs) = (parsed.collapse.clone(), parsed.aggs.clone());
     let gathered = gather_planned(cluster, engine, plan, &request, reader).await?;
     let mut body = reduce(gathered, parsed).await?;
     super::collapse::expand((cluster, engine, reader), (index, raw), collapse, &mut body).await?;
+    super::deferred::fill((cluster, engine, reader), (index, raw), aggs, &mut body).await?;
     Ok(body)
 }
 

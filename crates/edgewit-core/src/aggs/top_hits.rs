@@ -11,10 +11,10 @@ use super::{
 };
 use crate::{
     error::IndexError,
-    json_tree::{Kind, Node},
+    json_tree::{self, Kind, Node},
     search::{
         self, Target,
-        query::{Bool, Query, Range},
+        query::{Bool, Query},
         request::SearchRequest,
     },
 };
@@ -71,7 +71,9 @@ fn is_deferred(agg: &Agg) -> bool {
     matches!(agg.kind, AggKind::TopHits(_) | AggKind::Filters(_))
 }
 
-pub(crate) fn has_deferred(aggs: &[Agg]) -> bool {
+/// Whether any of `aggs`, at any depth, is a `top_hits` or `filters`.
+#[must_use]
+pub fn has_deferred(aggs: &[Agg]) -> bool {
     aggs.iter()
         .any(|agg| is_deferred(agg) || has_deferred(&agg.subs))
 }
@@ -150,22 +152,27 @@ fn fill_level(
 
 /// The query that selects a bucket's documents, from its rendered key.
 fn condition(agg: &Agg, bucket: &Value) -> Option<Query> {
-    let field = agg.source.field.clone()?;
+    let dsl = condition_dsl(agg, bucket)?;
+    let node = json_tree::parse(&dsl.to_string()).ok()?;
+    search::query::parse(&node).ok()
+}
+
+/// The query, as query DSL, that selects a bucket's documents, from its rendered key: a `term` for a `terms`
+/// bucket, a `range` for a histogram or range bucket.
+#[must_use]
+pub fn condition_dsl(agg: &Agg, bucket: &Value) -> Option<Value> {
+    let field = agg.source.field.as_deref()?;
     let key = bucket.get("key");
     let range = |gte: Option<Value>, lt: Option<Value>, format: Option<&str>| {
-        Query::Range(Range {
-            field: field.clone(),
-            gte,
-            lt,
-            format: format.map(str::to_owned),
-            boost: 1.0,
-            ..Range::default()
-        })
+        let mut bounds = Map::new();
+        bounds.extend(gte.map(|gte| ("gte".to_owned(), gte)));
+        bounds.extend(lt.map(|lt| ("lt".to_owned(), lt)));
+        bounds.extend(format.map(|format| ("format".to_owned(), json!(format))));
+        json!({"range": {field: bounds}})
     };
     Some(match &agg.kind {
-        AggKind::Terms { .. } => Query::Term {
-            field: field.clone(),
-            value: match (bucket.get("key_as_string"), key?) {
+        AggKind::Terms { .. } => {
+            let value = match (bucket.get("key_as_string"), key?) {
                 // Boolean keys show as 0 and 1, with the value as text.
                 (Some(Value::String(text)), Value::Number(_))
                     if text == "true" || text == "false" =>
@@ -173,9 +180,9 @@ fn condition(agg: &Agg, bucket: &Value) -> Option<Query> {
                     json!(text == "true")
                 }
                 (_, key) => key.clone(),
-            },
-            boost: 1.0,
-        },
+            };
+            json!({"term": {field: {"value": value}}})
+        }
         AggKind::Histogram { interval, .. } => {
             let start = key?.as_f64()?;
             range(Some(json!(start)), Some(json!(start + interval)), None)
