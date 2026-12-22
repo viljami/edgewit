@@ -17,6 +17,8 @@
 
 | Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned, written synchronously and searched like primaries (round robin, no adaptive replica selection) |
 
+| A node that dies during searches | the next copy of its shards is asked; a shard without one is in `_shards.failed` | the same (vNEXT), after looking for a copy for up to 2 seconds |
+
 | Shard balance | rebalanced by count, shard size, disk and awareness | rebalanced by copy count, one move at a time; disk watermarks, allocation filters and awareness decide where copies may go, but shard sizes are not weighed; no `total_shards_per_node` |
 
 | Transport | OpenSearch's binary protocol on 9300 | HTTP on 9300, mutual TLS with `transport.tls.*`; nodes talk only to Edgewit nodes |

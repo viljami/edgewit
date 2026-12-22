@@ -141,6 +141,9 @@ curl -s 'localhost:9200/logs/_search?preference=session-42' -H 'content-type: ap
 
 Scroll and point in time follow `preference` and `routing` too (7.1.0).
 
+When a node dies, a search asks the next copy of its shards (vNEXT). With a replica of every index, no search fails
+while the cluster finds out. A scroll or point in time that was open on the node has to be opened again.
+
 Each copy refreshes on its own `refresh_interval`, so two searches in a row may differ by a second's writes.
 `?refresh=true` on a write and `POST /{index}/_refresh` refresh the replicas too.
 
