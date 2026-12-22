@@ -23,10 +23,15 @@ requests, and the moment after a manager is lost. OpenSearch waits for a manager
   accepted and checked where OpenSearch accepts it. The plugins' routes and the voting exclusions keep their own
   parameter checks, as in OpenSearch.
 - **The node's own background work does not wait.** It fails and comes back on its next round, as before.
+- **A write whose new fields cannot be mapped for want of a manager answers 503** `cluster_block_exception`, on its own
+  and as a `_bulk` item, so clients send it again (amended in vNEXT, issue 302; before, it answered 400 and log
+  shippers dropped the document). Only a mapping the manager refuses is the document's fault and answers 400.
 
 ## Consequences
 
 - Nothing changes in the cluster state, on disk or between nodes, so nodes of the last release can take part.
 - Divergences: reads that any node answers from its own state (`_cluster/health`, `_cat`, `GET /{index}`) still answer
   at once without a manager, where OpenSearch waits and then fails. The timeout covers finding a manager, not the time
-  in its queue. The security API's changes do not wait.
+  in its queue. The security API's changes do not wait. A write with new fields does not wait for a manager either, and
+  answers `cluster_block_exception` also when the manager could not commit the mapping in time, where OpenSearch says
+  `process_cluster_event_timeout_exception` (503 too).
