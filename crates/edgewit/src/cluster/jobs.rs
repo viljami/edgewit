@@ -48,18 +48,14 @@ impl Peers for Gateway {
         let cluster = context.cluster.state();
         let (mut docs, mut bytes) = (0, 0);
         for number in 0..meta.settings.number_of_shards {
-            let primary = cluster
+            let started = cluster
                 .copies(&meta.uuid, number)
-                .and_then(|copies| copies.primary.clone());
-            let Some(node) = primary else {
-                return Err(IndexError::shard_unavailable(&meta.name, number));
-            };
-            let Some((shard_docs, shard_bytes)) = stats.get(&(meta.uuid.clone(), number, node))
-            else {
-                return Err(IndexError::shard_unavailable(&meta.name, number));
-            };
-            docs += shard_docs;
-            bytes += shard_bytes;
+                .and_then(|copies| copies.primary.clone())
+                .and_then(|node| stats.get(&(meta.uuid.clone(), number, node)));
+            if let Some((shard_docs, shard_bytes)) = started {
+                docs += shard_docs;
+                bytes += shard_bytes;
+            }
         }
         Ok((docs, bytes))
     }

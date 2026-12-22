@@ -15,11 +15,12 @@ use crate::{
 
 /// The cluster as seen by the engine of the node that runs ISM and rollups.
 pub trait Peers: Send + Sync + Debug {
-    /// The documents and bytes of `meta`'s primary shards, wherever they are.
+    /// The documents and bytes of `meta`'s primary shards, wherever they are. A primary that is away counts nothing, as
+    /// in OpenSearch: an index that lost one can still be rolled over.
     ///
     /// # Errors
     ///
-    /// A shard's node cannot be reached.
+    /// The shards' sizes cannot be read.
     fn stats(&self, meta: &IndexMeta) -> Result<(u64, u64), IndexError>;
 
     /// The `aggregations` of a search of `expr` with `body`, over every shard.
