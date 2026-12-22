@@ -35,6 +35,8 @@ fn standard_splits_words_over_255_chars() {
 #[case::whitespace(Analyzer::Whitespace, "Keep CASE\tand-punct.", &["Keep", "CASE", "and-punct."])]
 #[case::keyword(Analyzer::Keyword, "One Whole Value", &["One Whole Value"])]
 #[case::stop(Analyzer::Stop, "The fox AND the dog", &["fox", "dog"])]
+#[case::english(Analyzer::English, "The dog's Running", &["dog", "run"])]
+#[case::finnish(Analyzer::Finnish, "Taloissamme ja 2000", &["talo", "2000"])]
 fn other_analyzers(#[case] analyzer: Analyzer, #[case] text: &str, #[case] expected: &[&str]) {
     assert_eq!(texts(&analyzer.analyze(text)), expected);
 }
@@ -53,7 +55,9 @@ fn stop_words_leave_position_gaps() {
 #[rstest]
 #[case("standard", Some(Analyzer::Standard))]
 #[case("stop", Some(Analyzer::Stop))]
-#[case("english", None)]
+#[case("english", Some(Analyzer::English))]
+#[case("finnish", Some(Analyzer::Finnish))]
+#[case("german", None)]
 fn analyzers_by_name(#[case] name: &str, #[case] expected: Option<Analyzer>) {
     assert_eq!(Analyzer::named(name), expected);
     if let Some(analyzer) = expected {
@@ -63,8 +67,14 @@ fn analyzers_by_name(#[case] name: &str, #[case] expected: Option<Analyzer>) {
 
 #[test]
 fn opensearch_only_names_are_not_edgewit_analyzers() {
-    assert!(Analyzer::opensearch_only("english"));
-    assert!(Analyzer::named("english").is_none());
+    assert!(Analyzer::opensearch_only("german"));
+    assert!(Analyzer::named("german").is_none());
     assert!(!Analyzer::opensearch_only("standard"));
     assert!(!Analyzer::opensearch_only("nope"));
+}
+
+#[test]
+fn lists_of_stop_words_are_sorted() {
+    assert!(super::stop_words::FINNISH.is_sorted());
+    assert!(super::filter::ENGLISH_STOP_WORDS.is_sorted());
 }
