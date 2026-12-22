@@ -1,0 +1,160 @@
+//! A single node with `disk.c` preloaded, killed and started again on the same data directory.
+
+use std::{
+    fs,
+    io::{Read, Write},
+    net::{SocketAddr, TcpListener, TcpStream},
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    thread::sleep,
+    time::{Duration, Instant},
+};
+
+use serde_json::Value;
+use tempfile::TempDir;
+
+use crate::calls::Call;
+
+const DEADLINE: Duration = Duration::from_secs(30);
+
+pub struct Node {
+    child: Child,
+    address: SocketAddr,
+    /// Holds the library, its calls and the data directory.
+    dir: TempDir,
+}
+
+impl Drop for Node {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Builds `disk.c` in `dir` with the C compiler Rust links with.
+fn library(dir: &Path) -> PathBuf {
+    let library = dir.join("disk.so");
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/disk/disk.c");
+    let built = Command::new("cc")
+        .args([
+            "-shared", "-fPIC", "-O2", "-Wall", "-Wextra", "-Werror", "-o",
+        ])
+        .args([&library, &source])
+        .output()
+        .expect("run cc");
+    assert!(
+        built.status.success(),
+        "cc failed: {}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    library
+}
+
+/// Starts the binary on a free port with its data in `dir`, trying another port when one is taken meanwhile.
+fn spawn(dir: &Path) -> (Child, SocketAddr) {
+    for _ in 0..5 {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let address = listener.local_addr().expect("address");
+        drop(listener);
+        let mut child = Command::new(env!("CARGO_BIN_EXE_edgewit"))
+            .env_clear()
+            .env("LD_PRELOAD", dir.join("disk.so"))
+            .env("DISK_DIR", dir)
+            .env("DISABLE_SECURITY_PLUGIN", "true")
+            .env("EDGEWIT_DATA_DIR", dir.join("data"))
+            .env("EDGEWIT_BIND", address.to_string())
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn edgewit");
+        let started = Instant::now();
+        while child.try_wait().expect("child status").is_none() {
+            let health = request(address, "GET", "/_cluster/health", "");
+            if health.is_some_and(|(_, body)| body["status"] != "red") {
+                return (child, address);
+            }
+            assert!(started.elapsed() < DEADLINE, "edgewit did not recover");
+            sleep(Duration::from_millis(50));
+        }
+    }
+    panic!("edgewit did not start");
+}
+
+fn request(address: SocketAddr, method: &str, path: &str, body: &str) -> Option<(u16, Value)> {
+    let mut stream = TcpStream::connect(address).ok()?;
+    stream.set_read_timeout(Some(DEADLINE)).ok()?;
+    write!(
+        stream,
+        "{method} {path} HTTP/1.0\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{body}",
+        body.len()
+    )
+    .ok()?;
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).ok()?;
+    let status = answer.split(' ').nth(1)?.parse().ok()?;
+    let (_, body) = answer.split_once("\r\n\r\n")?;
+    Some((status, serde_json::from_str(body).unwrap_or(Value::Null)))
+}
+
+impl Node {
+    pub fn start() -> Self {
+        let dir = tempfile::tempdir().expect("dir");
+        library(dir.path());
+        fs::create_dir(dir.path().join("data")).expect("data dir");
+        let (child, address) = spawn(dir.path());
+        Self {
+            child,
+            address,
+            dir,
+        }
+    }
+
+    /// `kill -9`, then a start on what is on disk.
+    pub fn kill_and_start(&mut self) {
+        self.child.kill().expect("kill");
+        self.child.wait().expect("wait");
+        (self.child, self.address) = spawn(self.dir.path());
+    }
+
+    pub fn send(&self, method: &str, path: &str, body: &str) -> (u16, Value) {
+        request(self.address, method, path, body).unwrap_or_else(|| panic!("no answer to {path}"))
+    }
+
+    /// The answer of a request that must succeed.
+    pub fn ok(&self, method: &str, path: &str, body: &str) -> Value {
+        let (status, answer) = self.send(method, path, body);
+        assert!(
+            (200..300).contains(&status),
+            "{method} {path}: {status} {answer}"
+        );
+        answer
+    }
+
+    /// Whether every write to a file fails from now on.
+    pub fn disk_full(&self, full: bool) {
+        let switch = self.dir.path().join("full");
+        if full {
+            fs::write(switch, "").expect("fill the disk");
+        } else {
+            fs::remove_file(switch).expect("free the disk");
+        }
+    }
+
+    /// Every call on the data directory so far; the directory itself has the empty path.
+    pub fn calls(&self) -> Vec<Call> {
+        let data = self.dir.path().join("data");
+        fs::read_to_string(self.dir.path().join("calls"))
+            .expect("calls")
+            .lines()
+            .filter_map(|line| {
+                let (kind, path) = line.split_once(' ')?;
+                let below = Path::new(path).strip_prefix(&data).ok()?;
+                Some(Call {
+                    kind: kind.to_owned(),
+                    path: below.to_str()?.to_owned(),
+                })
+            })
+            .collect()
+    }
+}
