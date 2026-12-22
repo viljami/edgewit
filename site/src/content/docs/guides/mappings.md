@@ -117,9 +117,11 @@ Two values of `dynamic` map a new field only when a template matches it:
 
 Use them to accept only the fields you planned for, with the types you chose, without listing every field.
 
-## Searching in Finnish and English
+## Searching in your language
 
-The `english` and `finnish` analyzers (3.54.0) reduce words to their stem, so a search finds a word's other forms:
+A language analyzer reduces words to their stem, so a search finds a word's other forms. Edgewit has `english` and
+`finnish` (3.54.0), and `danish`, `dutch`, `hungarian`, `irish`, `norwegian`, `romanian`, `russian` and `turkish`
+(vNEXT):
 
 ```sh
 curl -X PUT localhost:9200/articles -H 'content-type: application/json' -d '{
