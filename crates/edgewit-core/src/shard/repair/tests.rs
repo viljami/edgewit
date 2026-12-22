@@ -10,7 +10,7 @@ use rstest::rstest;
 
 use super::{
     super::{
-        Change, PrimaryTerms, Shard, Terms,
+        Change, PrimaryTerms, Shard, Start, Terms,
         replica::{Replication, Replicator},
     },
     Checkpoint, Repair, Source,
@@ -19,6 +19,8 @@ use crate::{
     error::IndexError,
     wal::{Op, Record},
 };
+
+mod failovers;
 
 const MEMORY: usize = 15 << 20;
 
@@ -146,6 +148,7 @@ impl Copy {
             id: id.to_owned(),
             from: held.copied().filter(|_| at == 0),
             last,
+            starts: source.starts.clone(),
         });
         if held.is_some() {
             let next = last.then_some(source.next_seq_no);
@@ -235,9 +238,114 @@ fn a_replica_of_the_same_term_gets_only_what_it_missed() {
         replicas[0].shard.checkpoint(),
         Checkpoint {
             term: 1,
-            next_seq_no: 6
+            next_seq_no: 6,
+            known: true
         }
     );
+}
+
+/// The old primary gave its last write to both replicas; one of them takes over.
+#[test]
+fn after_a_failover_the_other_copies_get_only_the_new_primarys_writes() {
+    let (old, mut replicas) = shard_with(2);
+    let (new, other) = (replicas.remove(0), replicas.remove(0));
+    old.shard.refresh().unwrap();
+    other.shard.refresh().unwrap();
+    new.lead(2);
+    new.write("a", None);
+    new.write("d", Some("{}"));
+
+    // Restarted, so what each one held is read from disk.
+    for copy in [old.restarted(), other.restarted()] {
+        let (source, held) = lacks(&new, &copy).unwrap();
+        assert_eq!(held.term, 1);
+        assert_eq!(
+            operations(&source),
+            [(3, Op::Delete, "a"), (4, Op::Index, "d")]
+        );
+        copy.take_all(&source, Some(&held), "r");
+        assert_eq!(copy.docs(), new.docs());
+
+        // It is a copy like any other now: it takes writes, and can take over in turn.
+        copy.shard.apply_replicated(&[record(5, "e")], 2).unwrap();
+        copy.lead(3);
+        copy.write("f", Some("{}"));
+        assert_eq!(
+            copy.shard.whole().unwrap().starts,
+            [(1, 0), (2, 3), (3, 6)].map(|(term, seq_no)| Start { term, seq_no })
+        );
+    }
+}
+
+#[test]
+fn a_new_primary_keeps_where_it_took_over_across_a_restart() {
+    let (_, mut replicas) = shard_with(2);
+    let (new, other) = (replicas.remove(0), replicas.remove(0));
+    new.lead(2);
+    let (source, _) = lacks(&new, &other).unwrap();
+    assert_eq!(operations(&source), []);
+
+    // Killed right after its first write, without a refresh.
+    new.write("d", Some("{}"));
+    let new = new.restarted();
+    new.lead(2);
+    let (source, held) = lacks(&new, &other).unwrap();
+    assert_eq!(operations(&source), [(3, Op::Index, "d")]);
+    other.take_all(&source, Some(&held), "r");
+    assert_eq!(other.docs(), new.docs());
+}
+
+/// The old primary's last write reached one replica, and the other one takes over.
+#[rstest]
+#[case::before_the_new_primary_wrote(0)]
+#[case::the_new_primary_reused_its_seq_no(1)]
+#[case::the_new_primary_wrote_more(3)]
+fn a_replica_with_a_write_the_new_primary_never_got_is_not_caught_up(#[case] writes: u64) {
+    let (old, mut replicas) = shard_with(2);
+    let (new, other) = (replicas.remove(0), replicas.remove(0));
+    let lost = old.write("lost", Some("{}"));
+    other.shard.apply_replicated(&lost, 1).unwrap();
+    new.lead(2);
+    for n in 0..writes {
+        new.write(&format!("new{n}"), Some("{}"));
+    }
+
+    assert_eq!(lacks(&new, &other), None);
+    assert_eq!(lacks(&new, &old), None);
+    // Nor does it take the new primary's writes meanwhile.
+    for seq_no in [3, 4] {
+        let new = record(seq_no, "new");
+        assert!(other.shard.apply_replicated(&[new], 2).is_err());
+    }
+}
+
+#[test]
+fn a_replica_of_a_term_the_primary_never_saw_is_not_caught_up() {
+    let (_, mut replicas) = shard_with(2);
+    let (second, third) = (replicas.remove(0), replicas.remove(0));
+    second.lead(2);
+    second.write("d", Some("{}"));
+    // The copy that never heard of term 2 takes over, as when a stale primary is allocated.
+    third.lead(3);
+    third.write("e", Some("{}"));
+    third.write("f", Some("{}"));
+
+    assert_eq!(lacks(&third, &second), None);
+}
+
+/// A release before ADR 0128 does not keep its term up to date while it is the primary.
+#[test]
+fn a_copy_that_does_not_know_its_starts_is_caught_up_only_in_the_same_term() {
+    let (primary, _) = shard_with(0);
+    let held = |known| Checkpoint {
+        term: 1,
+        next_seq_no: 2,
+        known,
+    };
+    assert!(primary.shard.lacks(&held(false)).unwrap().is_some());
+    primary.lead(2);
+    assert!(primary.shard.lacks(&held(false)).unwrap().is_none());
+    assert!(primary.shard.lacks(&held(true)).unwrap().is_some());
 }
 
 #[rstest]
@@ -294,6 +402,10 @@ fn a_part_of_another_repair_is_refused() {
     assert!(replica.take(&source, Some(&held), 1, "other").is_err());
     // Neither does a second catch-up start on what the first one left.
     assert!(replica.take(&source, Some(&held), 0, "other").is_err());
+    // Nor a part of a primary of an older release, which names none.
+    let part = &source.records[2..];
+    assert!(replica.shard.restore(part, 7, 1, None).is_err());
+    assert!(replica.shard.catch_up(part, Some(7), 1, None).is_err());
     replica.take(&source, Some(&held), 1, "first").unwrap();
     assert_eq!(replica.docs(), primary.docs());
 }
@@ -308,7 +420,7 @@ fn a_copy_that_no_longer_holds_what_it_said_is_not_caught_up() {
     assert_eq!(emptied.shard.checkpoint().next_seq_no, 0);
 }
 
-/// A primary of an older release names no repair: every part of its whole copy counts as the last.
+/// A primary of a release before ADR 0128 names no repair: every part of its whole copy counts as the last.
 #[test]
 fn a_primary_of_an_older_release_still_repairs_a_copy() {
     let (primary, _) = shard_with(0);
@@ -318,7 +430,8 @@ fn a_primary_of_an_older_release_still_repairs_a_copy() {
         copy.shard.restore(part, next, 1, None).unwrap();
     }
     assert_eq!(copy.docs(), primary.docs());
-    assert_eq!(copy.shard.checkpoint().term, 1);
+    let held = copy.shard.checkpoint();
+    assert_eq!((held.term, held.known), (1, false));
 
     let missed = primary.write("d", Some("{}"));
     copy.shard.catch_up(&missed, Some(4), 1, None).unwrap();
@@ -348,31 +461,13 @@ fn a_primary_that_no_longer_keeps_the_deletes_does_not_catch_up() {
     let (primary, _) = shard_with(0);
     let copy = Copy::emptied("r");
     copy.take_all(&primary.shard.whole().unwrap(), None, "r");
-    copy.lead(1);
+    copy.lead(2);
     // A copy restored whole keeps deletes only from its own next `_seq_no` on.
     let at = |next_seq_no| Checkpoint {
         term: 1,
         next_seq_no,
+        known: true,
     };
     assert_eq!(copy.shard.lacks(&at(2)).unwrap(), None);
     assert!(copy.shard.lacks(&at(3)).unwrap().is_some());
-}
-
-/// The old primary's last write reached one replica, and the other one takes over.
-#[test]
-fn a_copy_of_an_older_term_is_copied_whole() {
-    let (old, mut replicas) = shard_with(2);
-    let (new, other) = (replicas.remove(0), replicas.remove(0));
-    let lost = old.write("lost", Some("{}"));
-    other.shard.apply_replicated(&lost, 1).unwrap();
-    new.lead(2);
-    new.write("new", Some("{}"));
-
-    assert_eq!(lacks(&new, &other), None);
-    assert!(
-        other
-            .shard
-            .apply_replicated(&[record(4, "later")], 2)
-            .is_err()
-    );
 }
