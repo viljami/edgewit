@@ -11,7 +11,7 @@ use crate::{
     engine::Engine,
     json_tree,
     mapping::Mappings,
-    search::{compile::Context, query},
+    search::{compile::Context, nested::Nesting, query},
     shard::Change,
 };
 
@@ -48,6 +48,7 @@ fn count(index: &Index, body: &Value) -> usize {
         uuid: "u",
         limits: &meta.settings.limits,
         peers: &[],
+        nesting: Nesting::default(),
     };
     let query = query::parse(&json_tree::parse(&body.to_string()).unwrap()).unwrap();
     let counter = Counter {

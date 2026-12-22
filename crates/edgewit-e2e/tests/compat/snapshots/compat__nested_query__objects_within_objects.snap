@@ -1,0 +1,19 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_query.rs
+expression: "lines(\"nested-in-nested\", queries).await"
+---
+[
+  "{\"nested\":{\"path\":\"items.parts\",\"query\":{\"bool\":{\"must\":[{\"term\":{\"items.parts.u\":\"q\"}},{\"term\":{\"items.parts.v\":2}}]}}}} => 2 6:2.00000 7:2.00000",
+  "{\"nested\":{\"path\":\"items\",\"query\":{\"nested\":{\"path\":\"items.parts\",\"query\":{\"bool\":{\"must\":[{\"term\":{\"items.parts.u\":\"q\"}},{\"term\":{\"items.parts.v\":2}}]}}}}}} => 2 6:2.00000 7:2.00000",
+  "{\"nested\":{\"path\":\"items\",\"query\":{\"bool\":{\"must\":[{\"term\":{\"items.k\":\"c\"}},{\"nested\":{\"path\":\"items.parts\",\"query\":{\"bool\":{\"must\":[{\"term\":{\"items.parts.u\":\"q\"}},{\"term\":{\"items.parts.v\":2}}]}}}}]}}}} => 0",
+  "{\"nested\":{\"path\":\"items\",\"query\":{\"bool\":{\"must\":[{\"term\":{\"items.k\":\"d\"}},{\"nested\":{\"path\":\"items.parts\",\"query\":{\"bool\":{\"must\":[{\"term\":{\"items.parts.u\":\"q\"}},{\"term\":{\"items.parts.v\":2}}]}}}}]}}}} => 1 6:3.00000",
+  "{\"nested\":{\"path\":\"items\",\"query\":{\"bool\":{\"must_not\":[{\"nested\":{\"path\":\"items.parts\",\"query\":{\"bool\":{\"must_not\":[{\"term\":{\"items.parts.u\":\"q\"}}]}}}}]}}}} => 7 0:0.00000 1:0.00000 2:0.00000 5:0.00000 6:0.00000 7:0.00000 8:0.00000",
+  "{\"nested\":{\"path\":\"items\",\"query\":{\"nested\":{\"path\":\"items.parts\",\"query\":{\"bool\":{\"must_not\":[{\"term\":{\"items.parts.u\":\"q\"}}]}}}}}} => 2 6:0.00000 8:0.00000",
+  "{\"nested\":{\"path\":\"items.parts\",\"query\":{\"bool\":{\"must_not\":[{\"term\":{\"items.parts.u\":\"q\"}}]}}}} => 2 6:0.00000 8:0.00000",
+  "{\"nested\":{\"path\":\"items\",\"query\":{\"term\":{\"items.parts.u\":\"q\"}}}} => 0",
+  "{\"nested\":{\"path\":\"items\",\"query\":{\"exists\":{\"field\":\"items.parts\"}}}} => 0",
+  "{\"nested\":{\"path\":\"items.parts\",\"query\":{\"term\":{\"items.k\":\"c\"}}}} => 0",
+  "{\"nested\":{\"path\":\"items.parts\",\"query\":{\"match\":{\"items.parts.w\":\"bolt\"}}}} => 1 6:0.08444",
+  "{\"nested\":{\"path\":\"items\",\"query\":{\"nested\":{\"path\":\"items.parts\",\"query\":{\"range\":{\"items.parts.v\":{\"gte\":0}}},\"score_mode\":\"sum\"}},\"score_mode\":\"sum\"}} => 3 7:100.00000 6:3.00000 8:1.00000",
+  "{\"nested\":{\"path\":\"items\",\"query\":{\"nested\":{\"path\":\"items.parts\",\"query\":{\"match\":{\"items.parts.w\":\"red bolt\"}},\"score_mode\":\"max\"}}}} => 1 6:0.22307"
+]
