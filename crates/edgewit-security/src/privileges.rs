@@ -26,6 +26,8 @@ pub struct Privileges {
     cluster: Patterns,
     rest_admin: Patterns,
     indices: Vec<IndexGrant>,
+    /// The `tenant_permissions` entries: tenant patterns, and whether they grant writing.
+    tenants: Vec<(Patterns, bool)>,
     roles: BTreeSet<String>,
     /// The salt and default algorithm of field masking.
     masking: mask::Config,
@@ -84,7 +86,23 @@ impl Privileges {
         let mut cluster = Vec::new();
         let mut rest_admin = Vec::new();
         let mut indices = Vec::new();
+        let mut tenants = Vec::new();
         for role in found {
+            for grant in &role.tenant_permissions {
+                let patterns: Vec<String> = grant
+                    .tenant_patterns
+                    .iter()
+                    .map(|pattern| substitute(pattern, user))
+                    .collect();
+                // As in OpenSearch, a grant writes when its actions include the saved objects' write permission, and
+                // reads otherwise, whatever else they name.
+                let write = grant
+                    .allowed_actions
+                    .iter()
+                    .flat_map(|action| expand(&config.action_groups, action))
+                    .any(|action| action == crate::tenants::WRITE_ACTION);
+                tenants.push((Patterns::new(patterns.iter().map(String::as_str)), write));
+            }
             for permission in &role.cluster_permissions {
                 if permission.starts_with(REST_ADMIN) {
                     rest_admin.push(permission.clone());
@@ -120,6 +138,7 @@ impl Privileges {
             cluster: Patterns::new(cluster.iter().map(String::as_str)),
             rest_admin: Patterns::new(rest_admin.iter().map(String::as_str)),
             indices,
+            tenants,
             roles,
             masking: masking.clone(),
         }
@@ -147,6 +166,14 @@ impl Privileges {
         self.indices
             .iter()
             .any(|grant| grant.indices.matches(name) && grant.actions.matches(action))
+    }
+
+    /// Whether a `tenant_permissions` entry names the tenant `name`: for writing when `write`, else for reading.
+    #[must_use]
+    pub fn allows_tenant(&self, name: &str, write: bool) -> bool {
+        self.tenants
+            .iter()
+            .any(|(patterns, writes)| (*writes || !write) && patterns.matches(name))
     }
 
     /// Whether `action` is allowed on every index `requested` (a pattern that matched no index) could name.

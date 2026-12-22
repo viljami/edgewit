@@ -32,7 +32,7 @@ fn subject(name: &str) -> Arc<Subject> {
 
 #[test]
 fn the_account_shows_the_user_and_its_roles() {
-    let reply = get(&base(), &subject("kirk"));
+    let reply = get(&base(), &subject("kirk"), Some("__user__"));
 
     assert_eq!(
         reply.body,
@@ -41,10 +41,10 @@ fn the_account_shows_the_user_and_its_roles() {
             "is_reserved": false,
             "is_hidden": false,
             "is_internal_user": true,
-            "user_requested_tenant": null,
+            "user_requested_tenant": "__user__",
             "backend_roles": ["captain"],
             "custom_attribute_names": ["attr.internal.ship"],
-            "tenants": {},
+            "tenants": {"kirk": true},
             "roles": ["readall"],
         })
     );

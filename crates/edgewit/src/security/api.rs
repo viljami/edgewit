@@ -1,6 +1,6 @@
 //! The security plugin's REST endpoints under `/_plugins/_security/` (and the legacy `/_opendistro/_security/`):
-//! `health`, `authinfo`, `api/account`, `api/permissionsinfo`, and `api/{internalusers,roles,rolesmapping,actiongroups}`
-//! with GET, PUT, DELETE and PATCH. The rules are `edgewit_security::rest`'s; this module reads bodies, checks REST API
+//! `health`, `authinfo`, `api/account`, `api/permissionsinfo`, and
+//! `api/{internalusers,roles,rolesmapping,actiongroups,tenants}` with GET, PUT, DELETE and PATCH. The rules are `edgewit_security::rest`'s; this module reads bodies, checks REST API
 //! access, and saves and applies changes one at a time.
 
 use std::{net::SocketAddr, sync::Arc};
@@ -54,16 +54,25 @@ pub async fn handle(
         audit::rest_privilege(Some(&message));
         return reply(&Reply::forbidden(&message));
     }
+    let headers = request.headers();
+    let tenant = edgewit_security::tenants::requested(|name| {
+        headers.get(name).and_then(|value| value.to_str().ok())
+    })
+    .map(str::to_owned);
     match (parts.as_slice(), &method) {
-        (["authinfo"], &Method::GET | &Method::POST) => authinfo(subject, peer),
+        (["authinfo"], &Method::GET | &Method::POST) => {
+            authinfo(&layer.security.config(), subject, peer, tenant.as_deref())
+        }
         (["api", "apitokens"], _) => tokens::handle(layer, subject, None, request).await,
         (["api", "apitokens", id], _) => {
             let id = (*id).to_owned();
             tokens::handle(layer, subject, Some(&id), request).await
         }
-        (["api", "account"], &Method::GET) => {
-            reply(&rest::account::get(&layer.security.config(), subject))
-        }
+        (["api", "account"], &Method::GET) => reply(&rest::account::get(
+            &layer.security.config(),
+            subject,
+            tenant.as_deref(),
+        )),
         (["api", "account"], &Method::PUT) => {
             let (subject, policy) = (Arc::clone(subject), layer.security.policy());
             change(layer, request, move |config, body| {
@@ -228,20 +237,25 @@ where
     reply(&answer)
 }
 
-/// `GET|POST /_plugins/_security/authinfo`.
-fn authinfo(subject: &Subject, peer: Option<SocketAddr>) -> Response {
+/// `GET|POST /_plugins/_security/authinfo`, for a request that asked for the tenant `tenant`.
+fn authinfo(
+    config: &SecurityConfig,
+    subject: &Subject,
+    peer: Option<SocketAddr>,
+    tenant: Option<&str>,
+) -> Response {
     let user = &subject.user;
     reply(&Reply {
         status: 200,
         body: json!({
             "user": user.to_string(),
             "user_name": user.name,
-            "user_requested_tenant": null,
+            "user_requested_tenant": tenant,
             "remote_address": peer.map(|peer| peer.to_string()),
             "backend_roles": user.backend_roles,
             "custom_attribute_names": rest::account::attribute_names(subject),
             "roles": subject.roles(),
-            "tenants": {},
+            "tenants": edgewit_security::tenants::map(config, subject),
             "principal": null,
             "peer_certificates": "0",
             "sso_logout_url": null,

@@ -1,5 +1,5 @@
 //! The security configuration as the plugin's compliance events show it: one document per configuration type in the
-//! security index (`internalusers`, `roles`, `rolesmapping`, `actiongroups`, `audit`), its content the type's
+//! security index (`internalusers`, `roles`, `rolesmapping`, `actiongroups`, `tenants`, `audit`), its content the type's
 //! configuration with its `_meta`, and password hashes in `internalusers` shown as `__HASH__`.
 
 use std::sync::LazyLock;

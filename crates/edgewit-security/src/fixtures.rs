@@ -25,6 +25,7 @@ pub fn config(users: &str, roles: &str, mapping: &str, groups: &str) -> Security
             .expect("mapping"),
         action_groups: parse(Kind::ActionGroups, &file(Kind::ActionGroups, groups))
             .expect("groups"),
+        tenants: std::collections::BTreeMap::new(),
     };
     statics::add(&mut config).expect("statics");
     config

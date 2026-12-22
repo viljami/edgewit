@@ -36,6 +36,7 @@ pub fn read_dir(dir: &Path) -> Result<SecurityConfig, LoadError> {
         roles: read(dir, Kind::Roles)?,
         roles_mapping: read(dir, Kind::RolesMapping)?,
         action_groups: read(dir, Kind::ActionGroups)?,
+        tenants: read(dir, Kind::Tenants)?,
     };
     statics::add(&mut config)?;
     crate::validate::config(&config)?;
