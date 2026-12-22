@@ -3,7 +3,8 @@
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/>
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/delete-index/>
 
-use reqwest::StatusCode;
+use reqwest::{Method, StatusCode};
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use crate::{
@@ -71,5 +72,84 @@ async fn get_index_rejects_unknown_parameter() {
     assert_eq!(
         body["error"]["reason"],
         format!("request [/{name}] contains unrecognized parameter: [foo]")
+    );
+}
+
+/// Every change the cluster manager makes takes its timeout, by its present name and by its old one.
+/// <https://docs.opensearch.org/3.10/api-reference/index-apis/put-mapping/>
+#[rstest]
+#[case::create_index(Method::PUT, "/{name}-new", json!({}))]
+#[case::delete_index(Method::DELETE, "/{name}", json!({}))]
+#[case::mapping(Method::PUT, "/{name}/_mapping", json!({"properties": {"a": {"type": "long"}}}))]
+#[case::settings(Method::PUT, "/{name}/_settings", json!({"index": {"number_of_replicas": 0}}))]
+#[case::alias(Method::PUT, "/{name}/_alias/{name}-alias", json!({}))]
+#[case::aliases(Method::POST, "/_aliases", json!({"actions": [{"add": {"index": "{name}", "alias": "{name}-alias"}}]}))]
+#[case::close(Method::POST, "/{name}/_close", json!({}))]
+#[case::open(Method::POST, "/{name}/_open", json!({}))]
+#[case::index_template(Method::PUT, "/_index_template/{name}", json!({"index_patterns": ["{name}-t*"]}))]
+#[case::component_template(Method::PUT, "/_component_template/{name}", json!({"template": {}}))]
+#[case::pipeline(Method::PUT, "/_ingest/pipeline/{name}", json!({"processors": []}))]
+#[case::cluster_settings(Method::PUT, "/_cluster/settings", json!({"transient": {"cluster.max_shards_per_node": null}}))]
+#[tokio::test]
+async fn changes_take_the_cluster_manager_timeout(
+    #[case] method: Method,
+    #[case] path: &str,
+    #[case] body: Value,
+) {
+    let name = unique_name("manager-timeout");
+    let named = |text: &str| text.replace("{name}", &name);
+    let (path, body) = (named(path), named(&body.to_string()));
+    let mut answers = Vec::new();
+    for query in [
+        "cluster_manager_timeout=30s",
+        "master_timeout=30s",
+        "cluster_manager_timeout=soon",
+        "cluster_manager_timeout=1s&master_timeout=1s",
+    ] {
+        // Each change is made anew.
+        delete_index_quietly(&format!("{name}-new")).await;
+        put_green(&format!("/{name}")).await;
+        let response = reqwest::Client::new()
+            .request(method.clone(), format!("{}{path}?{query}", base_url()))
+            .header("content-type", "application/json")
+            .body(body.clone())
+            .send()
+            .await
+            .unwrap();
+        answers.push((response.status(), response.json::<Value>().await.unwrap()));
+    }
+
+    for index in [format!("{name}-new"), name.clone()] {
+        delete_index_quietly(&index).await;
+    }
+    for path in ["_index_template", "_component_template", "_ingest/pipeline"] {
+        let path = format!("{}/{path}/{name}", base_url());
+        reqwest::Client::new().delete(path).send().await.unwrap();
+    }
+    let error = |kind: &str, reason: &str| {
+        let cause = json!({"type": kind, "reason": reason});
+        let error = json!({"root_cause": [cause], "type": kind, "reason": reason});
+        (
+            StatusCode::BAD_REQUEST,
+            json!({"error": error, "status": 400}),
+        )
+    };
+    for (status, answer) in &answers[..2] {
+        assert_eq!(*status, StatusCode::OK, "{answer}");
+        assert_eq!(answer["acknowledged"], true, "{answer}");
+    }
+    assert_eq!(
+        answers[2..],
+        [
+            error(
+                "illegal_argument_exception",
+                "failed to parse setting [cluster_manager_timeout] with value [soon] as a time value: unit is missing \
+                 or unrecognized"
+            ),
+            error(
+                "parse_exception",
+                "Please only use one of the request parameters [master_timeout, cluster_manager_timeout]."
+            ),
+        ]
     );
 }
