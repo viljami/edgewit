@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.48.0](https://github.com/viljami/edgewit/compare/v3.47.0...v3.48.0) - 2026-12-22
+
+### Added
+
+- searches count their memory and fail before the node runs out
+
 ## [3.47.0](https://github.com/viljami/edgewit/compare/v3.46.0...v3.47.0) - 2026-12-22
 
 ### Added
