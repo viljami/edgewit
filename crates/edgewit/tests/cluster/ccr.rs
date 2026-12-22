@@ -232,3 +232,94 @@ async fn a_leader_spread_over_nodes_is_followed_whole() {
         .await;
     cluster.follower_count(at, 10).await;
 }
+
+/// An auto-follow rule starts a follower, named by its `follower_index_pattern`, for each leader index its pattern
+/// matches (ADR 0089); `autofollow_stats` counts it, and removing the rule leaves the follower running.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_auto_follow_rule_follows_the_indices_it_matches() {
+    let cluster = Cluster::start().await;
+    let at = cluster.node("c1");
+    cluster.send(at, Method::PUT, "/leader-1", LEADER).await;
+    cluster
+        .send(
+            at,
+            Method::PUT,
+            "/leader-1/_doc/1?refresh=true",
+            r#"{"n":1}"#,
+        )
+        .await;
+    let seed = format!("127.0.0.1:{}", cluster.nodes[at].transport);
+    let settings = json!({"persistent": {"cluster.remote.self.seeds": [seed]}}).to_string();
+    cluster
+        .send(at, Method::PUT, "/_cluster/settings", &settings)
+        .await;
+    let (status, missing) = cluster
+        .call(
+            at,
+            Method::POST,
+            "/_plugins/_replication/_autofollow",
+            Some(r#"{"leader_alias":"self","name":"leaders"}"#),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{missing}");
+    assert_eq!(
+        missing["error"]["reason"],
+        "Validation Failed: 1: Missing pattern;"
+    );
+    let rule = r#"{"leader_alias":"self","name":"leaders","pattern":"leader-*",
+        "follower_index_pattern":"copy-{{leader_index}}"}"#;
+    let added = cluster
+        .send(at, Method::POST, "/_plugins/_replication/_autofollow", rule)
+        .await;
+    assert_eq!(added, json!({"acknowledged": true}));
+    let (status, again) = cluster
+        .call(
+            at,
+            Method::POST,
+            "/_plugins/_replication/_autofollow",
+            Some(rule),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{again}");
+
+    cluster
+        .wait(
+            at,
+            "/_plugins/_replication/copy-leader-1/_status",
+            |status| status["status"] == "SYNCING",
+        )
+        .await;
+    cluster
+        .wait(at, "/copy-leader-1/_count", |answer| answer["count"] == 1)
+        .await;
+    let counted = cluster
+        .get(at, "/_plugins/_replication/autofollow_stats")
+        .await;
+    assert_eq!(counted["num_success_start_replication"], 1, "{counted}");
+    assert_eq!(
+        counted["autofollow_stats"][0]["name"], "leaders",
+        "{counted}"
+    );
+    assert_eq!(
+        counted["autofollow_stats"][0]["pattern"], "leader-*",
+        "{counted}"
+    );
+
+    let removed = cluster
+        .send(
+            at,
+            Method::DELETE,
+            "/_plugins/_replication/_autofollow",
+            r#"{"leader_alias":"self","name":"leaders"}"#,
+        )
+        .await;
+    assert_eq!(removed, json!({"acknowledged": true}));
+    let counted = cluster
+        .get(at, "/_plugins/_replication/autofollow_stats")
+        .await;
+    assert_eq!(counted["autofollow_stats"], json!([]), "{counted}");
+    let status = cluster
+        .get(at, "/_plugins/_replication/copy-leader-1/_status")
+        .await;
+    assert_eq!(status["status"], "SYNCING", "{status}");
+}
