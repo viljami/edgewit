@@ -94,7 +94,8 @@ of the `_id`, or of a custom `routing` value, 3.45.0), so `_cat/shards` and `pre
 reported unassigned, so an index with replicas is `yellow`, as on a one-node OpenSearch. In a cluster, primaries and
 replicas are spread over the data nodes, an in-sync replica takes over from a lost primary, and every node answers the
 whole API; see [Running a cluster](../../guides/clustering/). A node that leaves keeps its replicas for
-`index.unassigned.node_left.delayed_timeout`, and a replica that falls behind gets only the operations it missed.
+`index.unassigned.node_left.delayed_timeout`, and a replica that falls behind gets only the operations it missed, after
+a failover too (vNEXT).
 With `index.replication.type: SEGMENT`, replicas copy their primary's segments instead of indexing (3.46.0); the
 segment replication stats APIs are not there yet.
 Allocation follows OpenSearch's disk watermarks, allocation filters and awareness attributes. A node that starts with a single node's data brings it

@@ -43,7 +43,7 @@ Replace the nodes one after another. These commands use the `docker-compose.yml`
 
 3. Wait until the node is back and the cluster is `green` again. The other nodes keep a place for its replicas for a
    minute (`index.unassigned.node_left.delayed_timeout`), so they catch up on what they missed instead of being copied
-   whole:
+   whole. The first upgrade to vNEXT still copies whole the shards whose primary was on the node; later ones do not:
 
    ```sh
    curl -s 'localhost:9200/_cat/nodes?v'
