@@ -158,3 +158,56 @@ async fn top_hits_and_filters_search_every_node() {
         assert_eq!(parts[key]["best"]["hits"]["hits"][0]["_id"], id, "{found}");
     }
 }
+
+/// The shards read the objects of their documents, and the coordinating node adds up what they found (ADR 0117).
+#[tokio::test(flavor = "multi_thread")]
+async fn nested_queries_and_aggregations_reach_the_objects_on_every_node() {
+    let cluster = Cluster::start().await;
+    let mapping = r#"{"settings":{"number_of_shards":3,"number_of_replicas":0},"mappings":{"properties":{
+        "items":{"type":"nested","properties":{"k":{"type":"keyword"},"p":{"type":"long"}}}}}}"#;
+    let (status, created) = cluster.call(0, Method::PUT, "/orders", Some(mapping)).await;
+    assert_eq!(status, StatusCode::OK, "{created}");
+    let mut lines = String::new();
+    for n in 0..30 {
+        let order = json!({"items": [{"k": "a", "p": n}, {"k": "a", "p": 1}, {"k": "b", "p": 2}]});
+        lines.push_str(&json!({"index": {"_id": n.to_string()}}).to_string());
+        lines.push('\n');
+        lines.push_str(&order.to_string());
+        lines.push('\n');
+    }
+    let (_, written) = cluster
+        .call(0, Method::POST, "/orders/_bulk?refresh=true", Some(&lines))
+        .await;
+    assert_eq!(written["errors"], false, "{written}");
+    let body = json!({
+        "query": {"nested": {
+            "path": "items", "inner_hits": {},
+            "query": {"bool": {"must": [{"term": {"items.k": "a"}}, {"range": {"items.p": {"gte": 25}}}]}},
+        }},
+        "aggs": {"in": {"nested": {"path": "items"}, "aggs": {
+            "k": {"terms": {"field": "items.k"}, "aggs": {"p": {"sum": {"field": "items.p"}}, "out": {"reverse_nested": {}}}},
+        }}},
+    });
+
+    let (status, found) = cluster
+        .call(0, Method::POST, "/orders/_search", Some(&body.to_string()))
+        .await;
+
+    assert_eq!(status, StatusCode::OK, "{found}");
+    assert_eq!(found["hits"]["total"]["value"], 5, "{found}");
+    for hit in found["hits"]["hits"].as_array().expect("hits") {
+        let inner = &hit["inner_hits"]["items"]["hits"];
+        assert_eq!(inner["total"]["value"], 1, "{hit}");
+        assert_eq!(inner["hits"][0]["_nested"]["offset"], 0, "{hit}");
+    }
+    assert_eq!(
+        found["aggregations"]["in"],
+        json!({"doc_count": 15, "k": {
+            "doc_count_error_upper_bound": 0, "sum_other_doc_count": 0,
+            "buckets": [
+                {"key": "a", "doc_count": 10, "p": {"value": 140.0}, "out": {"doc_count": 5}},
+                {"key": "b", "doc_count": 5, "p": {"value": 10.0}, "out": {"doc_count": 5}},
+            ],
+        }})
+    );
+}
