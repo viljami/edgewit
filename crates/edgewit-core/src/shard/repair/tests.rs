@@ -21,6 +21,7 @@ use crate::{
 };
 
 mod failovers;
+mod take_back;
 
 const MEMORY: usize = 15 << 20;
 
@@ -154,6 +155,7 @@ impl Copy {
             from: held.copied().filter(|_| at == 0),
             last,
             starts: source.starts.clone(),
+            back: source.back.filter(|_| at == 0),
         });
         if held.is_some() {
             let next = last.then_some(source.next_seq_no);
@@ -194,7 +196,8 @@ fn shard_with(count: usize) -> (Copy, Vec<Copy>) {
 /// What `primary` sends `replica` to catch it up, and what the replica held; `None` when it must be copied whole.
 fn lacks(primary: &Copy, replica: &Copy) -> Option<(Source, Checkpoint)> {
     let held = replica.shard.checkpoint();
-    Some((primary.shard.lacks(&held).unwrap()?, held))
+    let written = |seq_no| replica.shard.written_since(seq_no).unwrap();
+    Some((primary.shard.lacks(&held, written).unwrap()?, held))
 }
 
 fn operations(source: &Source) -> Vec<(u64, Op, &str)> {
@@ -300,36 +303,6 @@ fn a_new_primary_keeps_where_it_took_over_across_a_restart() {
     assert_eq!(other.docs(), new.docs());
 }
 
-/// The old primary's last write reached one replica, and the other one takes over.
-#[rstest]
-#[case::before_the_new_primary_wrote(0)]
-#[case::the_new_primary_reused_its_seq_no(1)]
-#[case::the_new_primary_wrote_more(3)]
-fn a_replica_with_a_write_the_new_primary_never_got_is_not_caught_up(#[case] writes: u64) {
-    let (old, mut replicas) = shard_with(2);
-    let (new, other) = (replicas.remove(0), replicas.remove(0));
-    let lost = old.write("lost", Some("{}"));
-    other.shard.apply_replicated(&lost, 1).unwrap();
-    new.lead(2);
-    for n in 0..writes {
-        new.write(&format!("new{n}"), Some("{}"));
-    }
-
-    assert_eq!(lacks(&new, &other), None);
-    assert_eq!(lacks(&new, &old), None);
-    // Nor does it take the new primary's writes meanwhile.
-    for seq_no in [3, 4] {
-        let new = record(seq_no, "new");
-        let refused = other.shard.apply_replicated(&[new], 2).unwrap_err();
-        assert!(
-            refused
-                .to_string()
-                .ends_with(", not 2: it must be recovered first"),
-            "{refused}"
-        );
-    }
-}
-
 #[test]
 fn a_replica_of_a_term_the_primary_never_saw_is_not_caught_up() {
     let (_, mut replicas) = shard_with(2);
@@ -353,10 +326,28 @@ fn a_copy_that_does_not_know_its_starts_is_caught_up_only_in_the_same_term() {
         next_seq_no: 2,
         known,
     };
-    assert!(primary.shard.lacks(&held(false)).unwrap().is_some());
+    assert!(
+        primary
+            .shard
+            .lacks(&held(false), |_| None)
+            .unwrap()
+            .is_some()
+    );
     primary.lead(2);
-    assert!(primary.shard.lacks(&held(false)).unwrap().is_none());
-    assert!(primary.shard.lacks(&held(true)).unwrap().is_some());
+    assert!(
+        primary
+            .shard
+            .lacks(&held(false), |_| None)
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        primary
+            .shard
+            .lacks(&held(true), |_| None)
+            .unwrap()
+            .is_some()
+    );
 }
 
 #[rstest]
@@ -479,6 +470,6 @@ fn a_primary_that_no_longer_keeps_the_deletes_does_not_catch_up() {
         next_seq_no,
         known: true,
     };
-    assert_eq!(copy.shard.lacks(&at(2)).unwrap(), None);
-    assert!(copy.shard.lacks(&at(3)).unwrap().is_some());
+    assert_eq!(copy.shard.lacks(&at(2), |_| None).unwrap(), None);
+    assert!(copy.shard.lacks(&at(3), |_| None).unwrap().is_some());
 }
