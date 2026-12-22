@@ -4,6 +4,7 @@
 
 pub mod bm25;
 pub mod boolean;
+pub mod clauses;
 pub mod collapse;
 pub mod collect;
 pub mod column;
@@ -123,7 +124,7 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
     });
     Ok(SearchResult {
         timed_out,
-        ..result?
+        ..result.map_err(IndexError::at_reduce)?
     })
 }
 
@@ -291,6 +292,7 @@ fn collect_target(
     aggs: Option<&[aggs::Agg]>,
     plan: &Plan<'_>,
 ) -> Result<(Collected, Option<ShardAggs>), IndexError> {
+    aggs::composite::check_size(aggs.unwrap_or_default())?;
     let after = match &request.search_after {
         Some(values) => Some(Arc::new(
             plan.fields
@@ -313,7 +315,7 @@ fn collect_target(
         peers: plan.peers,
     };
     let effective = filtered(&request.query, &request.filters, &meta.name);
-    let query = compile::compile(&effective, &ctx)?;
+    let query = clauses::compile(&effective, &ctx)?;
     let place = (shard.number(), meta.settings.number_of_shards);
     let query = slice::restrict(query, request.slice.as_ref(), &ctx, place)?;
     let bases = shard.bases(&searcher)?;

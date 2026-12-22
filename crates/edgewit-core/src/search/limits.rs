@@ -41,6 +41,33 @@ pub fn check_clauses(ctx: &Context<'_>, clauses: usize) -> Result<(), IndexError
     Ok(())
 }
 
+/// Refuses a `bool` of `clauses` clauses, those of nested ones that Lucene takes in included.
+///
+/// # Errors
+///
+/// Lucene's `too_many_clauses`.
+pub fn check_bool(clauses: usize) -> Result<(), IndexError> {
+    let limit = CLAUSES.load(Ordering::Relaxed);
+    if clauses > limit {
+        return Err(IndexError::too_many_clauses(limit));
+    }
+    Ok(())
+}
+
+/// Refuses a query of `clauses` clauses in all its `bool`s. Lucene looks at the limit before it counts a clause, so it
+/// takes one more than the limit.
+///
+/// # Errors
+///
+/// Lucene's `too_many_nested_clauses`.
+pub fn check_tree(clauses: usize) -> Result<(), IndexError> {
+    let limit = CLAUSES.load(Ordering::Relaxed);
+    if clauses > limit.saturating_add(1) {
+        return Err(IndexError::too_many_nested_clauses(limit));
+    }
+    Ok(())
+}
+
 /// Refuses a `terms` query with more than the index's `max_terms_count` values.
 ///
 /// # Errors

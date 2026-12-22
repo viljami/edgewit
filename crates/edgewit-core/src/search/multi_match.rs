@@ -252,6 +252,14 @@ pub fn as_bool(ctx: &Context<'_>, query: &MultiMatch) -> Option<Bool> {
     })
 }
 
+/// The queries `query` takes the best of, one per resolved field.
+pub(super) fn queries(ctx: &Context<'_>, query: &MultiMatch) -> Vec<Query> {
+    resolve(ctx, query)
+        .iter()
+        .map(|(field, weight)| field_query(query, field, query.boost * weight))
+        .collect()
+}
+
 /// `query` on a shard: one query per resolved field, combined by their best score, or summed (`as_bool`).
 ///
 /// # Errors
@@ -261,13 +269,10 @@ pub fn compile(ctx: &Context<'_>, query: &MultiMatch) -> Result<Compiled, IndexE
     if let Some(summed) = as_bool(ctx, query) {
         return super::boolean::boolean(ctx, &summed);
     }
-    let mut queries = Vec::new();
-    for (field, weight) in resolve(ctx, query) {
-        queries.push(super::compile::compile(
-            &field_query(query, &field, query.boost * weight),
-            ctx,
-        )?);
-    }
+    let mut queries = queries(ctx, query)
+        .iter()
+        .map(|query| super::compile::compile(query, ctx))
+        .collect::<Result<Vec<_>, _>>()?;
     if queries.len() <= 1 {
         return Ok(queries.pop().unwrap_or_else(|| Box::new(EmptyQuery)));
     }

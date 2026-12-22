@@ -51,6 +51,8 @@ pub fn fill(
         }
     };
     let mut filled: Vec<(Key, Bucket)> = Vec::new();
+    // OpenSearch counts these together, and each empty one after them.
+    let filled_by_documents = buckets.len();
     let mut existing = std::mem::take(buckets).into_iter().peekable();
     let limit = max_buckets();
     let mut key = template(start);
@@ -58,7 +60,10 @@ pub fn fill(
         // Every step adds a bucket, so this also ends a walk whose key stops growing (an interval below the
         // precision of a large key).
         if filled.len() == limit {
-            return Err(IndexError::too_many_buckets(limit, limit + 1));
+            return Err(IndexError::too_many_buckets(
+                limit,
+                filled_by_documents.max(limit + 1),
+            ));
         }
         match existing.peek() {
             Some((next_key, _)) if *next_key == key => {

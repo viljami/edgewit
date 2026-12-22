@@ -11,7 +11,7 @@ use tantivy::{
 };
 
 use super::{
-    Filters, compile,
+    Filters, clauses, compile,
     describe::{describe, expanded},
     filtered, now,
     query::Query,
@@ -46,7 +46,7 @@ pub fn explain(
         limits: &meta.settings.limits,
         peers: &[],
     };
-    let compiled = compile::compile(query, &ctx)?;
+    let compiled = clauses::compile(query, &ctx)?;
     let Some(address) = find(&searcher, &Term::from_field_text(schema.id, id)).map_err(io)? else {
         return Ok(None);
     };

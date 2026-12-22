@@ -10,7 +10,7 @@ use crate::{
     engine::Engine,
     error::IndexError,
     progress::{Progress, Status},
-    search::{self, Filters, compile, query::Query},
+    search::{self, Filters, clauses, compile, query::Query},
     shard::{Change, Decide, Outcome},
 };
 
@@ -169,7 +169,7 @@ pub(crate) fn matching_ids(
         peers: &[],
     };
     let effective = search::filtered(query, filters, &meta.name);
-    let compiled = compile::compile(&effective, &ctx).map_err(|err| err.on_shard(&meta.name))?;
+    let compiled = clauses::compile(&effective, &ctx).map_err(|err| err.on_shard(&meta.name))?;
     let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
     let addresses = searcher.search(&*compiled, &DocSetCollector).map_err(io)?;
     let limit = usize::try_from(limit).unwrap_or(usize::MAX);
