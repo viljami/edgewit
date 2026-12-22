@@ -171,9 +171,10 @@ async fn forward(
     let caller = parts.extensions.remove::<Caller>();
     let mut headers = drop_headers(parts.headers, DROPPED);
     if let Some(Caller(subject)) = caller {
-        insert(&mut headers, USER, &subject.user.name);
         let roles: Vec<&str> = subject.roles().iter().map(String::as_str).collect();
-        insert(&mut headers, ROLES, &roles.join(","));
+        for (name, value) in identity_headers(&sidecar.name, &subject.user.name, &roles)? {
+            headers.insert(name, value);
+        }
     }
     parts.headers = headers;
     parts.version = Version::HTTP_11;
@@ -204,9 +205,54 @@ fn drop_headers(mut headers: HeaderMap, names: &[&str]) -> HeaderMap {
     headers
 }
 
-/// Sets `name` to `value` in `headers`, unless `value` cannot be a header value.
-fn insert(headers: &mut HeaderMap, name: &'static str, value: &str) {
-    if let Ok(value) = HeaderValue::from_str(value) {
-        headers.insert(HeaderName::from_static(name), value);
+/// The [`USER`] and [`ROLES`] headers that tell `sidecar` who the caller is.
+///
+/// A sidecar authorizes against these, so the caller's identity must reach it faithfully. It cannot when a name holds
+/// a byte no header value may carry (a control character such as CR or LF), or when a role name holds the `,` that
+/// separates the roles in [`ROLES`] (which would add or hide a role for a parser that splits on it). Edgewit then
+/// refuses the request with a 403 rather than forward a request whose identity it could not convey, since silently
+/// dropping or garbling it could let the sidecar act on the wrong user or roles. Role and user names are otherwise as
+/// permissive as OpenSearch's, so only these pathological names are turned away.
+fn identity_headers(
+    sidecar: &str,
+    user: &str,
+    roles: &[&str],
+) -> Result<[(HeaderName, HeaderValue); 2], OpenSearchError> {
+    if let Some(role) = roles.iter().find(|role| role.contains(',')) {
+        return Err(identity_error(
+            sidecar,
+            &format!("a role name holds ',', which separates the roles in [{ROLES}]: [{role}]"),
+        ));
     }
+    Ok([
+        (
+            HeaderName::from_static(USER),
+            identity_value(sidecar, USER, user)?,
+        ),
+        (
+            HeaderName::from_static(ROLES),
+            identity_value(sidecar, ROLES, &roles.join(","))?,
+        ),
+    ])
+}
+
+/// `value` as a header value, or a 403 naming `header` when it holds a byte a header value cannot.
+fn identity_value(
+    sidecar: &str,
+    header: &str,
+    value: &str,
+) -> Result<HeaderValue, OpenSearchError> {
+    HeaderValue::from_str(value).map_err(|_| {
+        identity_error(
+            sidecar,
+            &format!("[{header}] cannot be built from the caller's identity"),
+        )
+    })
+}
+
+/// A 403 that names `sidecar`, for a caller whose identity cannot be conveyed to it.
+fn identity_error(sidecar: &str, detail: &str) -> OpenSearchError {
+    OpenSearchError::security(format!(
+        "cannot forward to sidecar [{sidecar}] with the caller's identity: {detail}"
+    ))
 }
