@@ -1,0 +1,168 @@
+---
+source: crates/edgewit-e2e/tests/compat/term_pattern.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"prefix\":{\"title\":{\"case_insensitive\":true,\"value\":\"CAFé\"}}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"prefix\":{\"title\":{\"case_insensitive\":true,\"value\":\"CAFÉ\"}}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"wildcard\":{\"title\":{\"case_insensitive\":true,\"value\":\"C?Fé\"}}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"wildcard\":{\"title\":{\"case_insensitive\":true,\"value\":\"*É\"}}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"regexp\":{\"title\":{\"case_insensitive\":true,\"value\":\"CAFÉ\"}}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"prefix\":{\"title\":{\"case_insensitive\":\"true\",\"value\":\"CAF\"}}},\"size\":20}",
+    "status": 200
+  }
+]

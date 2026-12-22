@@ -33,6 +33,7 @@ fn pattern(kind: Kind, value: &str, case_insensitive: bool) -> Matcher {
 #[case::escaped_is_literal(Kind::Wildcard, "f\\*", false, "fox", false)]
 #[case::whole_value(Kind::Wildcard, "o", false, "dog", false)]
 #[case::unicode(Kind::Wildcard, "caf?", true, "CAFÉ", true)]
+#[case::any_case_is_ascii(Kind::Prefix, "É", true, "é", false)]
 #[case::regexp(Kind::Regexp(lucene_regex::ALL), "f[aeiou]x", false, "fox", true)]
 #[case::regexp_whole_term(Kind::Regexp(lucene_regex::ALL), "f[aeiou]", false, "fox", false)]
 #[case::regexp_any_case(Kind::Regexp(lucene_regex::ALL), "FOX", true, "fox", true)]
