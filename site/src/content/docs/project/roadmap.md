@@ -163,7 +163,7 @@ order of the later items.
      produce (under way, with the clustering work; replicas after a failover were fixed in 3.47.0).
   2. **No query can take a node down:** searches count the memory of their aggregations and hits and fail with
      OpenSearch's 429 `circuit_breaking_exception` before the node runs out, and `search.max_buckets` counts every
-     returned bucket (done, vNEXT). Next: searches that stop on `timeout` or when the client leaves, a length limit for
+     returned bucket (done, 3.48.0). Next: searches that stop on `timeout` or when the client leaves, a length limit for
      regular expressions, OpenSearch's mapping limits (fields, depth, nested objects), the clause limit over the
      whole query, and 429s when a node has more work than it can take.
   3. **Answers that differ from OpenSearch's:** `query_string` over every field no longer fails on a word a number
