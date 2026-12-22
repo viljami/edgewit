@@ -254,11 +254,16 @@ pub async fn answer(
         .await
         .map_err(Response::from);
     }
-    reduce(
+    let collapse = parsed.collapse.clone();
+    let mut body = reduce(
         gather_planned(cluster, engine, plan, &request).await?,
         parsed,
     )
-    .await
+    .await?;
+    if let Some(collapse) = collapse.filter(|collapse| !collapse.inner_hits.is_empty()) {
+        super::collapse::expand(cluster, engine, index, raw, &collapse.field, &mut body).await?;
+    }
+    Ok(body)
 }
 
 /// The `_search` answer of the partials `gathered`, without `took`.

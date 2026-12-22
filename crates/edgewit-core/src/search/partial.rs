@@ -47,15 +47,14 @@ pub struct PartialHit {
     pub rendered: String,
 }
 
-/// Whether `request` needs every searched shard on one node: `collapse`, `top_hits` and `filters` search again per
-/// group.
+/// Whether `request` needs every searched shard on one node: `top_hits` and `filters` search again per bucket.
+/// `collapse` runs per shard ([`super::collapse::shard_phase`]).
 #[must_use]
 pub fn needs_one_node(request: &SearchRequest) -> bool {
-    request.collapse.is_some()
-        || request
-            .aggs
-            .as_deref()
-            .is_some_and(aggs::top_hits::has_deferred)
+    request
+        .aggs
+        .as_deref()
+        .is_some_and(aggs::top_hits::has_deferred)
 }
 
 /// The query phase of `request` on `targets`, this node's shards.
@@ -67,6 +66,9 @@ pub fn shard_phase(
     targets: &[Target],
     request: &SearchRequest,
 ) -> Result<Vec<ShardPartial>, IndexError> {
+    if let Some(collapse) = &request.collapse {
+        return super::collapse::shard_phase(targets, request, collapse);
+    }
     let now = now();
     let window = request.from.saturating_add(request.size);
     let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
@@ -175,7 +177,22 @@ pub fn reduce(
             });
         }
     }
-    best(&fields, &mut hits, keep);
+    match &request.collapse {
+        Some(collapse) => {
+            best(&fields, &mut hits, usize::MAX);
+            // The best hit of each value over every shard.
+            let mut seen = std::collections::HashSet::new();
+            hits.retain(|hit| {
+                let text = rendered
+                    .get(&(hit.target, hit.global))
+                    .map_or("", String::as_str);
+                let value: Value = serde_json::from_str(text).unwrap_or(Value::Null);
+                seen.insert(value["fields"][&collapse.field].to_string())
+            });
+            hits.truncate(keep);
+        }
+        None => best(&fields, &mut hits, keep),
+    }
     let page = hits
         .into_iter()
         .skip(usize::try_from(request.from).unwrap_or(usize::MAX))
