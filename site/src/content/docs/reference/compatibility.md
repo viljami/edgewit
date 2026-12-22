@@ -69,7 +69,7 @@ test that fails on OpenSearch is a wrong test. A version in parentheses is the r
 | `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions, each with its own `if_seq_no` and `if_primary_term` (3.50.0) |
 | `GET`, `POST [/{index}]/_search` | Search, with `q` (a `query_string` that replaces the body's query, with `df` and `default_operator`), `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...) and `search_type=dfs_query_then_fetch` |
 | `GET`, `POST [/{index}]/_count` | Count, with `q` |
-| `?scroll=` on `_search`, `GET`, `POST`, `DELETE /_search/scroll` | Scroll: pages over the index as it was when the scroll opened, with `slice` for parallel reads (3.45.0); in a cluster too, continued or freed through any node (3.45.0) |
+| `?scroll=` on `_search`, `GET`, `POST`, `DELETE /_search/scroll` | Scroll: pages over the index as it was when the scroll opened, with an exact total (vNEXT) and `slice` for parallel reads (3.45.0); in a cluster too, continued or freed through any node (3.45.0) |
 | `POST /{index}/_search/point_in_time`, `GET`, `DELETE /_search/point_in_time/_all`, `DELETE /_search/point_in_time` | Point in time; search it with `pit` in a `/_search` body. In a cluster too, used or freed through any node (3.45.0) |
 | `GET`, `POST [/{index}]/_msearch` | Multi-search |
 | `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
@@ -124,7 +124,8 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
 - **Query string:** `query_string` and the `q` URL parameter, in Lucene's syntax: `field:value`, `"phrases"~2`,
   `(groups)`, `AND`/`OR`/`NOT`, `+`/`-`, `[1 TO 5]`, `>=10`, `_exists_:field`, `fox*`, `/fo[xy]+/`, `quikc~`, `^boosts`.
   Free text over every field is lenient, as in OpenSearch: a word a number or date field cannot hold matches nothing
-  there instead of failing the search (3.46.0).
+  there instead of failing the search (3.46.0). Neighbouring words are one text for each field: `city:(new york)` finds
+  the `keyword` value `new york` (vNEXT).
 - **Paging and sorting:** `from`/`size`, `sort` by field, `_doc` or `_score`, `search_after`, `_source` filtering,
   `fields` and `docvalue_fields` (with a date `format`), `track_total_hits` and `collapse` with `inner_hits` (in a cluster too, across nodes, 3.45.0).
 
