@@ -5,7 +5,7 @@
 
 use std::fmt;
 
-use crate::{error::IndexError, wal::Record};
+use crate::{error::IndexError, shard::Feed, wal::Record};
 
 /// How many changes a read answers when `size` is not given.
 pub const DEFAULT_SIZE: usize = 1000;
@@ -147,6 +147,35 @@ pub struct Page {
     pub next: Cursor,
     /// The next visible `_seq_no` of each shard, summed: how far a reader that caught up would be.
     pub visible: u64,
+}
+
+/// The page of `feeds`, one per shard of `since` in shard order, of index `name`.
+///
+/// # Errors
+///
+/// `changes_expired_exception` for a position whose deletes are no longer kept, `illegal_argument_exception` for a
+/// position past its shard.
+pub fn assemble(
+    name: &str,
+    since: &Cursor,
+    feeds: Vec<Feed>,
+    size: usize,
+) -> Result<Page, IndexError> {
+    let mut reads = Vec::with_capacity(feeds.len());
+    for ((number, feed), position) in (0_u32..).zip(feeds).zip(&since.0) {
+        match feed {
+            Feed::Read(read) => reads.push(read),
+            Feed::Expired { oldest } => {
+                return Err(IndexError::changes_expired(name, number, oldest));
+            }
+            Feed::Past { next } => {
+                return Err(IndexError::illegal_argument(format!(
+                    "[since] position [{position}] is past the next _seq_no [{next}] of shard [{number}] of [{name}]"
+                )));
+            }
+        }
+    }
+    Ok(page(since, reads, size))
 }
 
 /// The first `size` changes of `reads`, one per shard of `since`, in `(_seq_no, shard)` order, and the cursor after
