@@ -13,7 +13,13 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::{Command, state::CopyOf};
-use edgewit_core::{engine::Engine, error::IndexError, wal::Record};
+use edgewit_core::{
+    engine::Engine,
+    error::IndexError,
+    shard::{Repair, Source},
+    sm::random_suffix,
+    wal::Record,
+};
 
 use super::{
     Cluster,
@@ -58,37 +64,30 @@ pub fn parts(records: &[Record], limit: usize) -> Vec<&[Record]> {
 pub mod catch_up;
 pub mod log;
 
-/// Brings the replica on `node` of this node's primary of shard `shard` of `uuid` up to date and reports it in sync,
-/// while no write reaches the shard: with the operations it missed when this primary still holds them all, else with
-/// a whole copy.
-pub(super) fn copy_to(
-    cluster: &Arc<Cluster>,
-    engine: &Engine,
-    uuid: &str,
+/// The replica on `node` that this node's primary of shard `shard` of `uuid` brings up to date.
+struct Replica<'a> {
+    cluster: &'a Arc<Cluster>,
+    uuid: &'a str,
     shard: u32,
-    node: &str,
-) -> Result<(), IndexError> {
-    match catch_up::send(cluster, engine, uuid, shard, node) {
-        Ok(true) => return Ok(()),
-        Ok(false) => {}
-        Err(err) => tracing::info!("catching up [{uuid}][{shard}] on [{node}]: {}", err.reason),
-    }
-    copy_whole(cluster, engine, uuid, shard, node)
+    node: &'a str,
 }
 
-/// Copies this node's primary of shard `shard` of `uuid` whole to the replica on `node` and reports it in sync.
-fn copy_whole(
-    cluster: &Arc<Cluster>,
-    engine: &Engine,
-    uuid: &str,
-    shard: u32,
-    node: &str,
-) -> Result<(), IndexError> {
-    let failed = |reason: String| IndexError {
-        reason,
-        ..IndexError::shard_unavailable(uuid, shard)
-    };
-    engine.with_snapshot(uuid, shard, |records, next_seq_no| {
+impl Replica<'_> {
+    fn failed(&self, reason: String) -> IndexError {
+        IndexError {
+            reason,
+            ..IndexError::shard_unavailable(self.uuid, self.shard)
+        }
+    }
+
+    /// Where the replica is, and a message without records to it, while this node holds the primary.
+    fn message(&self) -> Result<(String, Records), IndexError> {
+        let Self {
+            cluster,
+            uuid,
+            shard,
+            node,
+        } = *self;
         let state = cluster.state();
         let copies = state
             .copies(uuid, shard)
@@ -96,60 +95,108 @@ fn copy_whole(
         let member = state
             .members
             .get(node)
-            .ok_or_else(|| failed(format!("no node [{node}]")))?;
+            .ok_or_else(|| self.failed(format!("no node [{node}]")))?;
         if copies.primary.as_deref() != Some(cluster.local.id.as_str())
             || !copies.replicas.iter().any(|n| n == node)
         {
             return Err(not_primary(uuid, shard));
         }
-        for (number, part) in parts(records, PART_BYTES).into_iter().enumerate() {
-            let message = Records {
-                uuid: uuid.to_owned(),
-                shard,
-                term: copies.term,
-                primary: cluster.local.id.clone(),
-                state_version: cluster.synced(),
-                records: part.to_vec(),
-                next_seq_no: Some(next_seq_no),
+        let message = Records {
+            uuid: uuid.to_owned(),
+            shard,
+            term: copies.term,
+            primary: cluster.local.id.clone(),
+            state_version: cluster.synced(),
+            records: Vec::new(),
+            next_seq_no: None,
+            repair: None,
+        };
+        Ok((member.transport.clone(), message))
+    }
+
+    /// Sends `source` in parts. `part` completes each one, told whether it is the first, and answers the path to send it
+    /// on. Every part names its repair (ADR 0052).
+    fn send(
+        &self,
+        source: &Source,
+        part: impl Fn(&mut Records, &mut Repair, bool) -> &'static str,
+    ) -> Result<(), IndexError> {
+        let id = random_suffix()?;
+        let parts = parts(&source.records, PART_BYTES);
+        let count = parts.len();
+        for (number, records) in parts.into_iter().enumerate() {
+            let (transport, mut message) = self.message()?;
+            if message.term != source.term {
+                return Err(not_primary(self.uuid, self.shard));
+            }
+            let last = number + 1 == count;
+            let mut repair = Repair {
+                id: id.clone(),
+                from: None,
+                last,
             };
-            let path = if number == 0 { RECOVER } else { RECOVER_MORE };
-            block_on(cluster.client.post_json::<_, u64>(
-                &member.transport,
+            message.records = records.to_vec();
+            let path = part(&mut message, &mut repair, number == 0);
+            message.repair = Some(repair);
+            block_on(self.cluster.client.post_json::<_, serde::de::IgnoredAny>(
+                &transport,
                 path,
                 &message,
                 RECOVER_TIMEOUT,
             ))
-            .map_err(|err| failed(err.message))?;
+            .map_err(|err| self.failed(err.message))?;
         }
-        claim_in_sync(cluster, uuid, shard, node, copies.term)
-    })
+        Ok(())
+    }
+
+    /// Reports the replica in sync in `term` and waits until this node holds that state, so no later write skips it.
+    fn claim(&self, term: u64) -> Result<(), IndexError> {
+        let command = Command::InSync(CopyOf {
+            uuid: self.uuid.to_owned(),
+            shard: self.shard,
+            node: self.node.to_owned(),
+            term,
+        });
+        let version = block_on(self.cluster.propose_anywhere(command))
+            .map_err(|reason| self.failed(reason))?;
+        if block_on(self.cluster.wait_synced(version)) {
+            Ok(())
+        } else {
+            Err(self.failed("the cluster state did not arrive".to_owned()))
+        }
+    }
 }
 
-/// Reports the replica on `node` in sync in `term` and waits until this node holds that state, so no later write
-/// skips the replica.
-fn claim_in_sync(
-    cluster: &Cluster,
+/// Brings the replica on `node` of this node's primary of shard `shard` of `uuid` up to date and reports it in sync,
+/// while no write reaches the shard: with the operations it missed when it is certain what those are, else with a
+/// whole copy.
+pub(super) fn copy_to(
+    cluster: &Arc<Cluster>,
+    engine: &Engine,
     uuid: &str,
     shard: u32,
     node: &str,
-    term: u64,
 ) -> Result<(), IndexError> {
-    let failed = |reason: String| IndexError {
-        reason,
-        ..IndexError::shard_unavailable(uuid, shard)
-    };
-    let command = Command::InSync(CopyOf {
-        uuid: uuid.to_owned(),
+    let replica = Replica {
+        cluster,
+        uuid,
         shard,
-        node: node.to_owned(),
-        term,
-    });
-    let version = block_on(cluster.propose_anywhere(command)).map_err(failed)?;
-    if block_on(cluster.wait_synced(version)) {
-        Ok(())
-    } else {
-        Err(failed("the cluster state did not arrive".to_owned()))
+        node,
+    };
+    match catch_up::send(&replica, engine) {
+        // The replica holds everything: when it could not be reported so, the next try finds nothing to send.
+        Ok(Some(claimed)) => return claimed,
+        Ok(None) => {}
+        Err(err) => tracing::info!("catching up [{uuid}][{shard}] on [{node}]: {}", err.reason),
     }
+    engine.with_snapshot(uuid, shard, |source| {
+        let (term, next_seq_no) = (source.term, source.next_seq_no);
+        replica.send(&source, |message, _, first| {
+            message.next_seq_no = Some(next_seq_no);
+            if first { RECOVER } else { RECOVER_MORE }
+        })?;
+        replica.claim(term)
+    })
 }
 
 /// The transport endpoint of the first part of a whole copy: replaces this node's replica with it.
@@ -188,7 +235,7 @@ async fn take_part(context: &Context, message: Records, first: bool) -> Response
                 message.shard,
                 &message.records,
                 next,
-                message.term,
+                (message.term, message.repair),
             )
         } else {
             engine.extend_replica(
@@ -196,7 +243,7 @@ async fn take_part(context: &Context, message: Records, first: bool) -> Response
                 message.shard,
                 &message.records,
                 next,
-                message.term,
+                (message.term, message.repair),
             )
         }
     })

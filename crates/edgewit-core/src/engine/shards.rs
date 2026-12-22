@@ -13,7 +13,7 @@ use crate::{
     catalog::IndexMeta,
     error::{ErrorKind, IndexError},
     shard::{
-        PrimaryTerms, Shard,
+        Checkpoint, PrimaryTerms, Repair, Shard, Source,
         replica::{Replication, Replicator},
         watch::{Watch, Watcher},
     },
@@ -228,19 +228,19 @@ impl Engine {
         Ok(shard.apply_replicated(records, term)?)
     }
 
-    /// The primary term and next `_seq_no` of this node's copy of shard `number` of index `uuid` (ADR 0052).
+    /// What this node's copy of shard `number` of index `uuid` holds (ADR 0052).
     ///
     /// # Errors
     ///
     /// No such copy here.
-    pub fn checkpoint(&self, uuid: &str, number: u32) -> Result<(u64, u64), IndexError> {
+    pub fn checkpoint(&self, uuid: &str, number: u32) -> Result<Checkpoint, IndexError> {
         let (_, shard) = self.copy_of(uuid, number)?;
         Ok(shard.checkpoint())
     }
 
-    /// The operations this node's primary of shard `number` of index `uuid` holds from `_seq_no` `since` on, and its
-    /// next `_seq_no`, while no write reaches it; `send` gets them (`None` when they are no longer all kept) and runs
-    /// before writes go on, so it can bring a replica up to date (ADR 0052).
+    /// Gives `send` the operations a copy that holds `held` lacks of this node's primary of shard `number` of index
+    /// `uuid`, or `None` when that is not certain. No write reaches the shard until `send` ends, so it can bring a
+    /// replica up to date (ADR 0052).
     ///
     /// # Errors
     ///
@@ -249,19 +249,12 @@ impl Engine {
         &self,
         uuid: &str,
         number: u32,
-        since: u64,
-        send: impl FnOnce(Option<(&[Record], u64)>) -> Result<T, IndexError>,
+        held: &Checkpoint,
+        send: impl FnOnce(Option<Source>) -> Result<T, IndexError>,
     ) -> Result<T, IndexError> {
         let (meta, shard) = self.copy_of(uuid, number)?;
         self.check_local(&meta, number)?;
-        shard.exclusive(|| {
-            let changes = shard.changes_since(since)?;
-            send(
-                changes
-                    .as_ref()
-                    .map(|(records, next)| (records.as_slice(), *next)),
-            )
-        })
+        shard.exclusive(|| send(shard.lacks(held)?))
     }
 
     /// Applies part of a primary's changes to this node's copy of shard `number` of index `uuid`; `next_seq_no` comes
@@ -269,20 +262,21 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// No such copy here, or the WAL or tantivy fails.
+    /// No such copy here, the part is not of the repair under way, or the WAL or tantivy fails.
     pub fn catch_up_replica(
         &self,
         uuid: &str,
         number: u32,
         records: &[Record],
         next_seq_no: Option<u64>,
+        (term, repair): (u64, Option<Repair>),
     ) -> Result<(), IndexError> {
         let (_, shard) = self.copy_of(uuid, number)?;
-        Ok(shard.catch_up(records, next_seq_no)?)
+        Ok(shard.catch_up(records, next_seq_no, term, repair)?)
     }
 
-    /// Every document of this node's primary of shard `number` of index `uuid`, and its next `_seq_no`, while no
-    /// write reaches it; `send` gets them and runs before writes go on, so it can bring a replica up to date.
+    /// Gives `send` every document of this node's primary of shard `number` of index `uuid`. No write reaches the shard
+    /// until `send` ends, so it can bring a replica up to date.
     ///
     /// # Errors
     ///
@@ -291,14 +285,11 @@ impl Engine {
         &self,
         uuid: &str,
         number: u32,
-        send: impl FnOnce(&[Record], u64) -> Result<T, IndexError>,
+        send: impl FnOnce(Source) -> Result<T, IndexError>,
     ) -> Result<T, IndexError> {
         let (meta, shard) = self.copy_of(uuid, number)?;
         self.check_local(&meta, number)?;
-        shard.exclusive(|| {
-            let (records, next_seq_no) = shard.snapshot()?;
-            send(&records, next_seq_no)
-        })
+        shard.exclusive(|| send(shard.whole()?))
     }
 
     /// Replaces this node's copy of shard `number` of index `uuid` with a primary's snapshot.
@@ -312,7 +303,7 @@ impl Engine {
         number: u32,
         records: &[Record],
         next_seq_no: u64,
-        term: u64,
+        (term, repair): (u64, Option<Repair>),
     ) -> Result<(), IndexError> {
         let (meta, _) = self.copy_of(uuid, number)?;
         {
@@ -322,7 +313,10 @@ impl Engine {
             self.remove_files(&meta, number)?;
         }
         let shard = self.open_copy(&meta, number)?;
-        shard.restore(records, next_seq_no, term)?;
+        if let Some(repair) = &repair {
+            shard.start_over(repair);
+        }
+        shard.restore(records, next_seq_no, term, repair)?;
         Ok(())
     }
 
@@ -338,10 +332,10 @@ impl Engine {
         number: u32,
         records: &[Record],
         next_seq_no: u64,
-        term: u64,
+        (term, repair): (u64, Option<Repair>),
     ) -> Result<(), IndexError> {
         let (_, shard) = self.copy_of(uuid, number)?;
-        shard.restore(records, next_seq_no, term)?;
+        shard.restore(records, next_seq_no, term, repair)?;
         Ok(())
     }
 
@@ -360,19 +354,21 @@ impl Engine {
         }
     }
 
-    /// Deletes the tantivy index and the WAL of shard `number` of `meta`; the caller holds the shards lock.
+    /// Deletes the files of shard `number` of `meta`; the caller holds the shards lock. The history goes first: what a
+    /// crash leaves of the others is then of no known term.
     fn remove_files(&self, meta: &IndexMeta, number: u32) -> io::Result<()> {
         let dir = self.shard_dir(meta, number);
+        match fs::remove_file(dir.join(crate::shard::HISTORY_FILE)) {
+            Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
+            _ => {}
+        }
         for part in ["tantivy", crate::shard::WAL_DIR] {
             match fs::remove_dir_all(dir.join(part)) {
                 Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
                 _ => {}
             }
         }
-        match fs::remove_file(dir.join(crate::shard::HISTORY_FILE)) {
-            Err(err) if err.kind() != io::ErrorKind::NotFound => Err(err),
-            _ => Ok(()),
-        }
+        Ok(())
     }
 
     /// Every copy this node holds of an open index, primaries and replicas, opened.

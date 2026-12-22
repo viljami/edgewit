@@ -1,0 +1,232 @@
+//! Repairing a replica from its primary (ADR 0052): with only the operations it lacks, or whole.
+//!
+//! A repair comes in parts. From the first to the last one the copy's documents are of no known term, on disk too, so
+//! it takes no writes, and a repair that is interrupted starts again with a whole copy.
+
+use std::io;
+
+use serde::{Deserialize, Serialize};
+
+use crate::{error::IndexError, wal::Record};
+
+use super::{Inner, Shard, replica::index_record};
+
+/// What a copy holds: every operation below `next_seq_no`, of the primary of `term`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Checkpoint {
+    /// 0 when unknown, as for a copy whose repair was interrupted.
+    pub term: u64,
+    pub next_seq_no: u64,
+}
+
+/// Which part of which repair a primary's message is.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Repair {
+    /// The same for every part of one repair, so a part of an earlier one that arrives late is refused.
+    pub id: String,
+    /// In the first part of a catch-up: what the copy said it holds. It is refused by a copy that no longer does.
+    pub from: Option<Checkpoint>,
+    /// The last part: the copy then holds what the primary holds.
+    pub last: bool,
+}
+
+/// What a primary sends to a replica it repairs.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Source {
+    /// The term the primary holds the shard in.
+    pub term: u64,
+    /// The operations to send, oldest first.
+    pub records: Vec<Record>,
+    /// The primary's next `_seq_no`.
+    pub next_seq_no: u64,
+}
+
+impl Shard {
+    /// Makes this copy ready to act as the primary: indexes the writes it held as a replica. Returns its term.
+    ///
+    /// # Errors
+    ///
+    /// This copy is not the primary, or the writes cannot be indexed.
+    pub(super) fn lead(&self, inner: &mut Inner) -> Result<u64, IndexError> {
+        inner.settle()?;
+        self.leads()
+    }
+
+    /// What this copy holds.
+    #[must_use]
+    pub fn checkpoint(&self) -> Checkpoint {
+        let inner = self.lock();
+        Checkpoint {
+            term: inner.history.term(),
+            next_seq_no: inner.next_seq_no,
+        }
+    }
+
+    /// Every document of this primary, for a whole copy of it. Commits first, so the copy covers every acknowledged
+    /// write. Call it inside [`Shard::exclusive`].
+    ///
+    /// # Errors
+    ///
+    /// This copy is not the primary, or any tantivy or I/O failure.
+    pub fn whole(&self) -> Result<Source, IndexError> {
+        let term = self.lead(&mut self.lock())?;
+        let (records, next_seq_no) = self.snapshot()?;
+        Ok(Source {
+            term,
+            records,
+            next_seq_no,
+        })
+    }
+
+    /// Every operation a copy that holds `held` lacks: each document last written since, and each delete since.
+    /// `None` when the copy holds the documents of another term, or the deletes since are no longer all kept. Commits
+    /// first; call it inside [`Shard::exclusive`].
+    ///
+    /// # Errors
+    ///
+    /// This copy is not the primary, or any tantivy or I/O failure.
+    pub fn lacks(&self, held: &Checkpoint) -> Result<Option<Source>, IndexError> {
+        let mut inner = self.lock();
+        let term = self.lead(&mut inner)?;
+        if held.term != term || held.next_seq_no > inner.next_seq_no {
+            return Ok(None);
+        }
+        let Some(mut records) = inner.history.deletes_since(held.next_seq_no) else {
+            return Ok(None);
+        };
+        inner.commit()?;
+        records.extend(
+            inner
+                .store
+                .all_docs()?
+                .into_iter()
+                .filter(|(_, doc)| doc.seq_no >= held.next_seq_no)
+                .map(|(id, doc)| index_record(id, doc)),
+        );
+        records.sort_by_key(|record| record.seq_no);
+        Ok(Some(Source {
+            term,
+            records,
+            next_seq_no: inner.next_seq_no,
+        }))
+    }
+
+    /// Starts the whole copy `repair` belongs to in this copy, which is empty; [`Shard::restore`] takes its parts.
+    pub fn start_over(&self, repair: &Repair) {
+        self.lock().repair = Some(repair.id.clone());
+    }
+
+    /// Adds a part of a primary's [`Shard::whole`], of `term`, to this copy, which was empty before the first one.
+    /// A primary of an older release sends no `repair`: each of its parts counts as the last.
+    ///
+    /// # Errors
+    ///
+    /// The part belongs to another repair than the one under way, or the WAL or tantivy fails.
+    pub fn restore(
+        &self,
+        records: &[Record],
+        next_seq_no: u64,
+        term: u64,
+        repair: Option<Repair>,
+    ) -> io::Result<()> {
+        let mut inner = self.lock();
+        if let Some(repair) = &repair {
+            inner.under(repair)?;
+        }
+        inner.take(records)?;
+        inner.next_seq_no = next_seq_no;
+        inner.history.reset(next_seq_no, 0);
+        inner.finish(term, repair)
+    }
+
+    /// Applies a part of a primary's [`Shard::lacks`], of `term`, to this copy. `next_seq_no` comes with the last
+    /// part: the copy then holds every operation below it.
+    ///
+    /// # Errors
+    ///
+    /// The part belongs to another repair than the one under way, this copy no longer holds what the primary caught it
+    /// up from, or the WAL or tantivy fails.
+    pub fn catch_up(
+        &self,
+        records: &[Record],
+        next_seq_no: Option<u64>,
+        term: u64,
+        repair: Option<Repair>,
+    ) -> io::Result<()> {
+        let mut inner = self.lock();
+        let next = inner.next_seq_no;
+        if let Some(repair) = &repair {
+            if let Some(from) = &repair.from {
+                // Writes of the primary's own term may have reached the copy since it said what it holds.
+                let holds =
+                    next == from.next_seq_no || from.term == term && next > from.next_seq_no;
+                if inner.history.term() != from.term || !holds {
+                    return Err(other_repair());
+                }
+                inner.repair = Some(repair.id.clone());
+                inner.history.set_term(0)?;
+            }
+            inner.under(repair)?;
+        } else if inner.history.term() != term {
+            return Err(other_repair());
+        }
+        inner.settle()?;
+        inner.take(records)?;
+        let reached = records.last().map_or(0, |record| record.seq_no + 1);
+        inner.next_seq_no = next.max(next_seq_no.unwrap_or(reached));
+        inner.finish(term, repair)
+    }
+}
+
+impl Inner {
+    /// Whether this copy never held anything, so it can start with any primary.
+    pub(super) fn is_new(&self) -> bool {
+        self.history.term() == 0 && self.next_seq_no == 0 && self.repair.is_none()
+    }
+
+    /// Whether this copy takes what the primary of `term` writes: it holds what that primary held before. Another one
+    /// must be repaired first: a new primary may reuse the `_seq_no`s of the old one's last writes, and what a
+    /// repair that was interrupted left is of no known term.
+    pub(super) fn is_of(&self, term: u64) -> bool {
+        self.history.term() == term && term != 0 || self.is_new()
+    }
+
+    /// Refuses a part of another repair than the one under way.
+    fn under(&self, repair: &Repair) -> io::Result<()> {
+        if self.repair.as_ref() == Some(&repair.id) {
+            Ok(())
+        } else {
+            Err(other_repair())
+        }
+    }
+
+    /// Writes and applies the records of a part.
+    fn take(&mut self, records: &[Record]) -> io::Result<()> {
+        if !records.is_empty() {
+            self.wal.append(records)?;
+        }
+        for record in records {
+            self.apply(record)?;
+        }
+        Ok(())
+    }
+
+    /// Commits a part; with the last one the copy is one of `term` again.
+    fn finish(&mut self, term: u64, repair: Option<Repair>) -> io::Result<()> {
+        self.store.commit_anyway(self.next_seq_no)?;
+        if repair.is_none_or(|repair| repair.last) {
+            self.history.set_term(term)?;
+            self.repair = None;
+        }
+        self.history.save()?;
+        self.live.clear();
+        self.wal.truncate()
+    }
+}
+
+fn other_repair() -> io::Error {
+    io::Error::other("this copy is not the one this repair started with")
+}
+
+#[cfg(test)]
+mod tests;
