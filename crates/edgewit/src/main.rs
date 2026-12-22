@@ -35,6 +35,17 @@ fn main() -> ExitCode {
     }
 }
 
+/// The indices in `data_dir`, with those the definition files add, once no newer release has written there (ADR 0134).
+fn open_catalog(config: &edgewit::config::Config) -> Result<Catalog, String> {
+    let unusable = |err: std::io::Error| format!("cannot open data_dir: {err}");
+    edgewit::node::claim(&config.data_dir).map_err(unusable)?;
+    let catalog = Catalog::open(&config.data_dir).map_err(unusable)?;
+    if let Some(dir) = &config.index_definitions_dir {
+        apply_definitions(&catalog, dir).map_err(|err| err.to_string())?;
+    }
+    Ok(catalog)
+}
+
 async fn serve() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|arg| arg == "--version" || arg == "-V") {
@@ -63,19 +74,13 @@ async fn serve() -> ExitCode {
         }
     };
     // Before bind, so a server that cannot persist metadata never accepts a request (ADR 0005).
-    let catalog = match Catalog::open(&config.data_dir) {
+    let catalog = match open_catalog(&config) {
         Ok(catalog) => Arc::new(catalog),
         Err(err) => {
-            eprintln!("edgewit: cannot open data_dir: {err}");
+            eprintln!("edgewit: {err}");
             return ExitCode::FAILURE;
         }
     };
-    if let Some(dir) = &config.index_definitions_dir
-        && let Err(err) = apply_definitions(&catalog, dir)
-    {
-        eprintln!("edgewit: {err}");
-        return ExitCode::FAILURE;
-    }
     let node = match edgewit::node::Node::load(&config) {
         Ok(node) => Arc::new(node),
         Err(err) => {
