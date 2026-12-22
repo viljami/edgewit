@@ -27,10 +27,6 @@ fn cluster(data: &[&str], shards: u32, replicas: u32) -> ClusterState {
     }
     apply(Command::Join(member("coordinator", &[])));
     apply(Command::Metadata(Metadata {
-        files: BTreeMap::new(),
-        disk: edgewit_cluster::state::disk::Thresholds::default(),
-        filters: edgewit_cluster::state::filter::Filters::default(),
-        awareness: edgewit_cluster::state::awareness::Awareness::default(),
         indices: BTreeMap::from([(
             "uuid".to_owned(),
             IndexShards {
@@ -41,6 +37,7 @@ fn cluster(data: &[&str], shards: u32, replicas: u32) -> ClusterState {
                 ..IndexShards::default()
             },
         )]),
+        ..Metadata::default()
     }));
     state
 }

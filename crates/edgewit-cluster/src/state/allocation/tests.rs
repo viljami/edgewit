@@ -29,11 +29,8 @@ fn cluster(ids: &[&str], shards: u32, replicas: u32) -> ClusterState {
     };
     state.apply(
         &Command::Metadata(Metadata {
-            files: BTreeMap::new(),
-            disk: crate::state::disk::Thresholds::default(),
-            filters: crate::state::filter::Filters::default(),
-            awareness: crate::state::awareness::Awareness::default(),
             indices: BTreeMap::from([("u1".to_owned(), index)]),
+            ..Metadata::default()
         }),
         10,
     );
@@ -190,11 +187,8 @@ fn fewer_replicas_drop_the_newest_ones() {
     };
     state.apply(
         &Command::Metadata(Metadata {
-            files: BTreeMap::new(),
-            disk: crate::state::disk::Thresholds::default(),
-            filters: crate::state::filter::Filters::default(),
-            awareness: crate::state::awareness::Awareness::default(),
             indices: BTreeMap::from([("u1".to_owned(), index)]),
+            ..Metadata::default()
         }),
         11,
     );
@@ -367,11 +361,8 @@ fn waiting_cluster(ids: &[&str], replicas: u32, delay_ms: u64) -> ClusterState {
     index.delayed_ms = delay_ms;
     state.apply(
         &Command::Metadata(Metadata {
-            files: BTreeMap::new(),
-            disk: crate::state::disk::Thresholds::default(),
-            filters: crate::state::filter::Filters::default(),
-            awareness: crate::state::awareness::Awareness::default(),
             indices: BTreeMap::from([("u1".to_owned(), index)]),
+            ..Metadata::default()
         }),
         11,
     );

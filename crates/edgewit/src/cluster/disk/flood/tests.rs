@@ -2,10 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use edgewit_cluster::{
     ClusterState, Member, Metadata,
-    state::{
-        Copies, IndexShards,
-        disk::{DiskUsage, Thresholds},
-    },
+    state::{Copies, IndexShards, disk::DiskUsage},
 };
 use rstest::rstest;
 
@@ -43,14 +40,11 @@ fn state(percents: &[(&str, u64)]) -> ClusterState {
         ..IndexShards::default()
     };
     state.metadata = Metadata {
-        files: BTreeMap::new(),
         indices: BTreeMap::from([
             ("u1".to_owned(), index("logs")),
             ("u2".to_owned(), index("metrics")),
         ]),
-        disk: Thresholds::default(),
-        filters: edgewit_cluster::state::filter::Filters::default(),
-        awareness: edgewit_cluster::state::awareness::Awareness::default(),
+        ..Metadata::default()
     };
     let copies = |primary: &str, replicas: &[&str]| Copies {
         primary: Some(primary.to_owned()),

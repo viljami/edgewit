@@ -2,10 +2,7 @@ use std::collections::BTreeMap;
 
 use rstest::rstest;
 
-use crate::state::{
-    ClusterState, Command, CopyOf, IndexShards, Member, Metadata,
-    disk::{DiskUsage, Thresholds},
-};
+use crate::state::{ClusterState, Command, CopyOf, IndexShards, Member, Metadata, disk::DiskUsage};
 
 fn member(id: &str) -> Member {
     Member {
@@ -55,11 +52,8 @@ fn settled() -> (ClusterState, u64) {
         ..IndexShards::default()
     };
     let metadata = Metadata {
-        files: BTreeMap::new(),
         indices: BTreeMap::from([("u1".to_owned(), index)]),
-        disk: Thresholds::default(),
-        filters: crate::state::filter::Filters::default(),
-        awareness: crate::state::awareness::Awareness::default(),
+        ..Metadata::default()
     };
     state.apply(&Command::Metadata(metadata), 4);
     let mut version = 5;
@@ -210,11 +204,8 @@ fn a_required_attribute_keeps_new_copies_on_the_nodes_that_have_it() {
         filters,
     };
     let metadata = Metadata {
-        files: BTreeMap::new(),
         indices: BTreeMap::from([("u1".to_owned(), index)]),
-        disk: Thresholds::default(),
-        filters: crate::state::filter::Filters::default(),
-        awareness: crate::state::awareness::Awareness::default(),
+        ..Metadata::default()
     };
     state.apply(&Command::Metadata(metadata), 4);
     assert_eq!(held_by(&state, "a"), 0);
