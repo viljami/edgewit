@@ -44,6 +44,8 @@ pub struct SearchRequest {
     pub hit_meta: HitMeta,
     /// `highlight`.
     pub highlight: Option<super::highlight::Highlight>,
+    /// `slice`, for a scroll or point in time (ADR 0096).
+    pub slice: Option<super::slice::Slice>,
 }
 
 /// The version fields each hit shows.
@@ -85,6 +87,7 @@ impl Default for SearchRequest {
             dfs: false,
             hit_meta: HitMeta::default(),
             highlight: None,
+            slice: None,
         }
     }
 }
@@ -174,6 +177,7 @@ pub fn search(
                 request.aggs = Some(aggs::composite::expand(parsed));
             }
             "collapse" => request.collapse = Some(super::collapse::parse(field)?),
+            "slice" => request.slice = Some(super::slice::parse(field)?),
             "version" => request.hit_meta.version = matches!(field.value.kind, Kind::Bool(true)),
             "seq_no_primary_term" => {
                 request.hit_meta.seq_no_primary_term = matches!(field.value.kind, Kind::Bool(true));

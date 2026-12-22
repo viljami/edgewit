@@ -28,6 +28,7 @@ pub mod query;
 pub mod query_string;
 pub mod request;
 pub mod simple_query_string;
+pub mod slice;
 pub mod sloppy;
 pub mod sort;
 pub mod source;
@@ -292,6 +293,8 @@ fn collect_target(
     };
     let effective = filtered(&request.query, &request.filters, &meta.name);
     let query = compile::compile(&effective, &ctx)?;
+    let place = (shard.number(), meta.settings.number_of_shards);
+    let query = slice::restrict(query, request.slice.as_ref(), &ctx, place)?;
     let bases = shard.bases(&searcher)?;
     let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
     let uncounted = hit_count::uncounted(&effective, &meta.mappings, &searcher);

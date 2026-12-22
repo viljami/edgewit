@@ -73,6 +73,19 @@ async fn a_scroll_pages_every_node_through_any_node() {
     seen.sort_by_key(|id| id.parse::<u32>().unwrap_or_default());
     assert_eq!(seen, (0..10).map(|n| n.to_string()).collect::<Vec<_>>());
 
+    // Two slices hold every document once between them (ADR 0096).
+    let mut sliced = Vec::new();
+    for id in 0..2 {
+        let body = json!({"size": 10, "slice": {"id": id, "max": 2}}).to_string();
+        let (status, page) = cluster
+            .call(at, Method::POST, "/logs/_search?scroll=1m", Some(&body))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{page}");
+        sliced.extend(ids(&page));
+    }
+    sliced.sort_by_key(|id| id.parse::<u32>().unwrap_or_default());
+    assert_eq!(sliced, (0..10).map(|n| n.to_string()).collect::<Vec<_>>());
+
     // Freeing through another node frees the shard contexts of every node.
     let body = json!({"scroll_id": sorted}).to_string();
     let (status, freed) = cluster
@@ -104,7 +117,8 @@ async fn a_scroll_pages_every_node_through_any_node() {
         )
         .await;
     assert_eq!(status, StatusCode::OK, "{freed}");
-    assert_eq!(freed["num_freed"], 3, "{freed}");
+    // The scored scroll and the two sliced ones, three shards each.
+    assert_eq!(freed["num_freed"], 9, "{freed}");
 }
 
 /// A search of `pit` through `node`, with `more` in the body.

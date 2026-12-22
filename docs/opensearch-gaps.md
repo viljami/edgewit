@@ -10,12 +10,7 @@ for OpenSearch) hit them. Each proposed milestone delivers something usable on i
 
 ## 1. Reading large results
 
-Scroll and point in time are done (ADR 0034) on a single node. Still missing:
-
-| Missing | Who needs it |
-|---|---|
-| `slice` in a search | Parallel exports |
-| Scroll and point in time in a cluster | Exports from a cluster |
+Done: scroll and point in time (ADR 0034), in a cluster too (ADR 0094, ADR 0095), and `slice` (ADR 0096).
 
 ## 2. Ingest pipelines
 
