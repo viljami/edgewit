@@ -110,6 +110,10 @@ pub fn now() -> i64 {
 /// OpenSearch's `search_phase_execution_exception` wrapping a shard's failure: a value a field cannot hold, an
 /// unmapped sort field, a result window over 10 000, or a `search_after` that does not fit the sort.
 pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResult, IndexError> {
+    pinned::holding(targets, || search_pinned(targets, request))
+}
+
+fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchResult, IndexError> {
     if let Some(collapse) = &request.collapse {
         return collapse::search(targets, request, collapse);
     }

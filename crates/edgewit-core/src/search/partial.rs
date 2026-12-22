@@ -66,11 +66,13 @@ pub fn shard_phase(
     targets: &[Target],
     request: &SearchRequest,
 ) -> Result<Vec<ShardPartial>, IndexError> {
-    if let Some(collapse) = &request.collapse {
-        return super::collapse::shard_phase(targets, request, collapse);
-    }
-    let places: Vec<usize> = (0..targets.len()).collect();
-    placed_phase(targets, &places, request)
+    super::pinned::holding(targets, || {
+        if let Some(collapse) = &request.collapse {
+            return super::collapse::shard_phase(targets, request, collapse);
+        }
+        let places: Vec<usize> = (0..targets.len()).collect();
+        placed_phase(targets, &places, request)
+    })
 }
 
 /// The query phase of `request` on `targets`, each at its place in `places` among every shard the search reads,
@@ -81,6 +83,15 @@ pub fn shard_phase(
 ///
 /// Those of [`super::search`].
 pub fn placed_phase(
+    targets: &[Target],
+    places: &[usize],
+    request: &SearchRequest,
+) -> Result<Vec<ShardPartial>, IndexError> {
+    super::pinned::holding(targets, || placed(targets, places, request))
+}
+
+/// [`placed_phase`], each shard read through one searcher.
+fn placed(
     targets: &[Target],
     places: &[usize],
     request: &SearchRequest,
