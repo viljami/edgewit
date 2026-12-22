@@ -36,6 +36,8 @@ with `"_routing": {"required": true}` refuses any write or single-document read 
 
 - Multi-tenant clients that route by tenant, and tools that copy an index with its routings, work unchanged, on one
   node and in a cluster.
-- Not yet: `routing` on `_delete_by_query`, `_update_by_query` and point in time; `dest.routing` other than `keep`;
+- Scroll and opening a point in time take `routing` and `preference` too (since vNEXT; scroll accepted and ignored them
+  before).
+- Not yet: `routing` on `_delete_by_query` and `_update_by_query`; `dest.routing` other than `keep`;
   a `_routing` set by an ingest pipeline; queries, sorts and aggregations on `_routing`; alias routing and
   `index.routing_partition_size`.
