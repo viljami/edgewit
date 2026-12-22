@@ -50,21 +50,28 @@ fn library(dir: &Path) -> PathBuf {
     library
 }
 
+/// The binary on `address` with its data in `dir`.
+fn command(dir: &Path, address: SocketAddr) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_edgewit"));
+    command
+        .env_clear()
+        .env("LD_PRELOAD", dir.join("disk.so"))
+        .env("DISK_DIR", dir)
+        .env("DISABLE_SECURITY_PLUGIN", "true")
+        .env("EDGEWIT_DATA_DIR", dir.join("data"))
+        .env("EDGEWIT_BIND", address.to_string())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null());
+    command
+}
+
 /// Starts the binary on a free port with its data in `dir`, trying another port when one is taken meanwhile.
 fn spawn(dir: &Path) -> (Child, SocketAddr) {
     for _ in 0..5 {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
         let address = listener.local_addr().expect("address");
         drop(listener);
-        let mut child = Command::new(env!("CARGO_BIN_EXE_edgewit"))
-            .env_clear()
-            .env("LD_PRELOAD", dir.join("disk.so"))
-            .env("DISK_DIR", dir)
-            .env("DISABLE_SECURITY_PLUGIN", "true")
-            .env("EDGEWIT_DATA_DIR", dir.join("data"))
-            .env("EDGEWIT_BIND", address.to_string())
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
+        let mut child = command(dir, address)
             .stderr(Stdio::null())
             .spawn()
             .expect("spawn edgewit");
@@ -110,10 +117,53 @@ impl Node {
         }
     }
 
-    /// `kill -9`, then a start on what is on disk.
-    pub fn kill_and_start(&mut self) {
+    pub fn kill(&mut self) {
         self.child.kill().expect("kill");
         self.child.wait().expect("wait");
+    }
+
+    /// The one write-ahead log file of the node.
+    pub fn wal(&self) -> PathBuf {
+        let mut dirs = vec![self.dir.path().join("data")];
+        let mut found = Vec::new();
+        while let Some(dir) = dirs.pop() {
+            for entry in fs::read_dir(dir).expect("directory") {
+                let path = entry.expect("entry").path();
+                if path.is_dir() {
+                    dirs.push(path);
+                } else if path.extension().is_some_and(|suffix| suffix == "wal") {
+                    found.push(path);
+                }
+            }
+        }
+        assert_eq!(found.len(), 1, "{found:?}");
+        found.remove(0)
+    }
+
+    /// What a killed node says on a start that must end by itself.
+    pub fn refusal_to_start(&mut self) -> String {
+        self.child = command(self.dir.path(), self.address)
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("spawn edgewit");
+        let started = Instant::now();
+        while self.child.try_wait().expect("child status").is_none() {
+            assert!(started.elapsed() < DEADLINE, "edgewit goes on running");
+            sleep(Duration::from_millis(50));
+        }
+        let mut said = String::new();
+        let mut stderr = self.child.stderr.take().expect("stderr");
+        stderr.read_to_string(&mut said).expect("text");
+        said
+    }
+
+    /// `kill -9`, then a start on what is on disk.
+    pub fn kill_and_start(&mut self) {
+        self.kill();
+        self.start_again();
+    }
+
+    pub fn start_again(&mut self) {
         (self.child, self.address) = spawn(self.dir.path());
     }
 

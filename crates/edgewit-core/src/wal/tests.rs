@@ -58,8 +58,7 @@ fn a_torn_tail_is_discarded_and_the_segment_truncated() {
     let kept = wal.total_bytes();
     drop(wal);
     let path = segment_path(dir.path(), 0);
-    let mut torn = Vec::new();
-    encode(&record(1, Op::Index, Some("{}")), &mut torn).unwrap();
+    let torn = encode(&[record(1, Op::Index, Some("{}"))]).unwrap();
     let mut file = OpenOptions::new().append(true).open(&path).unwrap();
     file.write_all(&torn[..torn.len() - 3]).unwrap();
     drop(file);
@@ -168,8 +167,7 @@ fn records_after_a_failed_append_survive_a_reopen() {
         record(0, Op::Index, Some("{}")),
         record(1, Op::Index, Some(r#"{"after":true}"#)),
     ];
-    let mut torn = Vec::new();
-    encode(&record(1, Op::Index, Some(r#"{"full":true}"#)), &mut torn).unwrap();
+    let mut torn = encode(&[record(1, Op::Index, Some(r#"{"full":true}"#))]).unwrap();
     torn.truncate(torn.len() / 2);
     let (mut wal, _) = Wal::open(dir.path()).unwrap();
     wal.append(&kept[..1]).unwrap();
@@ -259,4 +257,69 @@ fn records_stay_when_the_segment_to_keep_them_in_cannot_be_written() {
 
     let (_, found) = Wal::open(dir.path()).unwrap();
     assert_eq!(found, written);
+}
+
+/// A segment of `appends`, each of so many records, with the byte `damage` past the start of record `damaged` flipped.
+/// Returns what opening it finds.
+fn reopened_after_damage(
+    appends: &[u64],
+    damaged: usize,
+    damage: usize,
+) -> (tempfile::TempDir, io::Result<Vec<u64>>) {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut wal, _) = Wal::open(dir.path()).unwrap();
+    let mut next = 0;
+    for count in appends {
+        // A document that quotes a record's start is not taken for one.
+        let source = r#"{"text":"{\"first\":true,"}"#;
+        let records: Vec<Record> = (next..next + count)
+            .map(|seq_no| record(seq_no, Op::Index, Some(source)))
+            .collect();
+        wal.append(&records).unwrap();
+        next += count;
+    }
+    drop(wal);
+    let path = segment_path(dir.path(), 0);
+    let mut bytes = fs::read(&path).unwrap();
+    let mut start = 0;
+    for _ in 0..damaged {
+        start += decode(&bytes[start..]).unwrap().unwrap().1;
+    }
+    bytes[start + damage] ^= 1;
+    fs::write(&path, bytes).unwrap();
+    let found = Wal::open(dir.path())
+        .map(|(_, records)| records.iter().map(|record| record.seq_no).collect());
+    (dir, found)
+}
+
+/// The byte 0 is the record's length, 4 its checksum and 20 its payload.
+#[rstest::rstest]
+fn a_damaged_record_before_acknowledged_ones_is_an_error(
+    #[values(0, 1, 2)] damaged: usize,
+    #[values(0, 4, 20)] damage: usize,
+) {
+    let (dir, found) = reopened_after_damage(&[1, 2, 2], damaged, damage);
+
+    let err = found.unwrap_err();
+
+    assert_eq!(err.kind(), io::ErrorKind::InvalidData);
+    let path = segment_path(dir.path(), 0);
+    let start = format!(
+        "the write-ahead log {} is damaged at offset ",
+        path.display()
+    );
+    assert!(err.to_string().starts_with(&start), "{err}");
+    Wal::open(dir.path()).expect_err("the file is left as it is");
+}
+
+/// A power cut during an append can keep a later part of it without an earlier one: none of it was acknowledged.
+#[rstest::rstest]
+fn a_damaged_record_of_the_last_append_ends_the_log(
+    #[values(3, 4)] damaged: usize,
+    #[values(0, 4, 20)] damage: usize,
+) {
+    let (_dir, found) = reopened_after_damage(&[1, 2, 2], damaged, damage);
+
+    let kept: Vec<u64> = (0..damaged as u64).collect();
+    assert_eq!(found.unwrap(), kept);
 }

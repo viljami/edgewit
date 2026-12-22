@@ -127,14 +127,20 @@ fn a_star_is_everything_or_an_existing_field() {
 }
 
 #[rstest]
-#[case::dangling_and("a AND")]
-#[case::open_group("(a b")]
-#[case::close_group("a b)")]
-#[case::open_phrase("\"a b")]
-#[case::range_without_to("n:[1 5]")]
-#[case::open_regex("t:/fo+")]
-fn malformed_strings_are_refused(#[case] text: &str) {
-    assert!(parse(text, Operator::Or).is_err(), "{text}");
+#[case::dangling_and(
+    "a AND",
+    "Encountered \"<EOF>\": a clause is missing after an operator"
+)]
+#[case::open_group("(a b", "Encountered \"<EOF>\": expected \")\"")]
+#[case::close_group("a b)", "Encountered \")\" at column 3")]
+#[case::open_phrase("\"a b", "Lexical error: unterminated quoted string")]
+#[case::range_without_to("n:[1 5]", "a range needs TO between its bounds")]
+#[case::open_regex(
+    "t:/fo+",
+    "Lexical error at line 1, column 7.  Encountered: <EOF> after prefix \"/fo+\""
+)]
+fn malformed_strings_are_refused(#[case] text: &str, #[case] expected: &str) {
+    assert_eq!(parse(text, Operator::Or).unwrap_err(), expected);
 }
 
 #[test]

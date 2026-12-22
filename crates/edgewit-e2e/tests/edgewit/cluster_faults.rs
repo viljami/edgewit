@@ -117,6 +117,17 @@ async fn a_node_with_a_slow_disk_loses_no_acknowledged_write() {
         .ok(manager, Method::PUT, path, Some(&replicas))
         .await;
     assert!(started.elapsed() >= SLOW, "the disk is not slow");
+    // The first write also adds the field to the mapping, so the second shows the write itself waiting for the disk.
+    cluster.wait_until_green().await;
+    let (document, write) = ("/on-every-node/_doc/1", json!({"n": 1}));
+    let put = || cluster.api.ok(manager, Method::PUT, document, Some(&write));
+    put().await;
+    let started = Instant::now();
+    put().await;
+    assert!(
+        started.elapsed() >= SLOW,
+        "a write does not wait for the disk"
+    );
     let load = Load::start(&cluster.api, &WRITTEN, &record, 1);
     sleep(LONG_ENOUGH_TO_FAIL_OVER).await;
     load.stop().await;

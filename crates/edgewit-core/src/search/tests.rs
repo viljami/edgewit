@@ -404,7 +404,11 @@ fn query_string_is_lenient_over_every_field(
 ) {
     let answer = items.search(&json!({"query": {"query_string": options}}));
     match expected {
-        None => assert!(answer.is_err(), "{:?}", answer.map(|found| found.hits)),
+        None => {
+            let refused = answer.map(|found| found.hits).unwrap_err();
+            let cause = refused.detail.unwrap().cause.unwrap();
+            assert_eq!(cause.kind, ErrorKind::QueryShardException, "{cause:?}");
+        }
         Some(expected) => {
             let mut ids: Vec<String> = answer
                 .unwrap()

@@ -24,6 +24,11 @@ mod failovers;
 
 const MEMORY: usize = 15 << 20;
 
+fn is_other_repair(answer: &std::io::Result<()>) {
+    let refused = answer.as_ref().unwrap_err().to_string();
+    assert_eq!(refused, "this copy is not the one this repair started with");
+}
+
 /// The term a copy leads its shard in; 0 while another copy does.
 #[derive(Debug, Default)]
 struct Leading(AtomicU64);
@@ -315,7 +320,13 @@ fn a_replica_with_a_write_the_new_primary_never_got_is_not_caught_up(#[case] wri
     // Nor does it take the new primary's writes meanwhile.
     for seq_no in [3, 4] {
         let new = record(seq_no, "new");
-        assert!(other.shard.apply_replicated(&[new], 2).is_err());
+        let refused = other.shard.apply_replicated(&[new], 2).unwrap_err();
+        assert!(
+            refused
+                .to_string()
+                .ends_with(", not 2: it must be recovered first"),
+            "{refused}"
+        );
     }
 }
 
@@ -382,7 +393,7 @@ fn a_repair_that_is_interrupted_leaves_a_copy_of_no_term(#[case] catch_up: bool)
     assert_eq!(replica.shard.checkpoint().term, 0);
     assert_eq!(lacks(&primary, &replica), None);
     // Nor does it take the rest: it no longer knows which repair it was in.
-    assert!(replica.take(&source, held.as_ref(), last, "r").is_err());
+    is_other_repair(&replica.take(&source, held.as_ref(), last, "r"));
 
     let replica = Copy::emptied("again");
     replica.take_all(&primary.shard.whole().unwrap(), None, "again");
@@ -399,13 +410,13 @@ fn a_part_of_another_repair_is_refused() {
     }
     let (source, held) = lacks(&primary, replica).unwrap();
     replica.take(&source, Some(&held), 0, "first").unwrap();
-    assert!(replica.take(&source, Some(&held), 1, "other").is_err());
+    is_other_repair(&replica.take(&source, Some(&held), 1, "other"));
     // Neither does a second catch-up start on what the first one left.
-    assert!(replica.take(&source, Some(&held), 0, "other").is_err());
+    is_other_repair(&replica.take(&source, Some(&held), 0, "other"));
     // Nor a part of a primary of an older release, which names none.
     let part = &source.records[2..];
-    assert!(replica.shard.restore(part, 7, 1, None).is_err());
-    assert!(replica.shard.catch_up(part, Some(7), 1, None).is_err());
+    is_other_repair(&replica.shard.restore(part, 7, 1, None));
+    is_other_repair(&replica.shard.catch_up(part, Some(7), 1, None));
     replica.take(&source, Some(&held), 1, "first").unwrap();
     assert_eq!(replica.docs(), primary.docs());
 }
@@ -416,7 +427,7 @@ fn a_copy_that_no_longer_holds_what_it_said_is_not_caught_up() {
     primary.write("d", Some("{}"));
     let (source, held) = lacks(&primary, &replicas[0]).unwrap();
     let emptied = Copy::new();
-    assert!(emptied.take(&source, Some(&held), 0, "r").is_err());
+    is_other_repair(&emptied.take(&source, Some(&held), 0, "r"));
     assert_eq!(emptied.shard.checkpoint().next_seq_no, 0);
 }
 
@@ -438,7 +449,7 @@ fn a_primary_of_an_older_release_still_repairs_a_copy() {
     assert_eq!(copy.docs(), primary.docs());
     assert_eq!(copy.shard.checkpoint().term, 1);
     // It catches up only copies of its own term.
-    assert!(copy.shard.catch_up(&[], Some(4), 2, None).is_err());
+    is_other_repair(&copy.shard.catch_up(&[], Some(4), 2, None));
 }
 
 #[test]
@@ -452,7 +463,7 @@ fn a_copy_that_is_not_the_primary_writes_and_repairs_nothing() {
         refused.reason,
         "[uuid][0] this node no longer holds the primary"
     );
-    assert!(shard.whole().is_err());
+    assert_eq!(shard.whole().unwrap_err(), refused);
     assert_eq!(shard.checkpoint().next_seq_no, 3);
 }
 
