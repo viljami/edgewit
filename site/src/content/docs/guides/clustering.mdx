@@ -251,6 +251,10 @@ curl -s localhost:9200/_plugins/_replication/autofollow_stats
 The cluster manager asks the site for matching indices at once and then every 30 seconds, and starts a follower for
 each new one. `DELETE` with `leader_alias` and `name` removes the rule; the followers it started keep replicating.
 
+`GET /_plugins/_replication/follower_stats` on the central cluster shows each syncing follower's changes read and
+written, failures and checkpoints; `GET /_plugins/_replication/leader_stats` on a site shows what its followers took
+from it (vNEXT).
+
 ## Removing a node for good
 
 A cluster-manager-eligible node votes in elections. To take one out without risking the majority, exclude it from
@@ -369,7 +373,7 @@ ISM policies can take a snapshot too, with the `snapshot` action, for example be
   may go. `total_shards_per_node` and the other `cluster.routing.*` settings are kept but not applied.
 - Scroll, point in time, `_validate/query` and `_explain` are refused in a cluster, and so are searches whose
   `collapse`, `top_hits` or `filters` need shards on more than one node.
-- Across clusters, `_count`, `_msearch`, `leader_stats` and `follower_stats` are not there yet; they are on the
+- Across clusters, `_count` and `_msearch` are not there yet; they are on the
   [roadmap](../../project/roadmap/).
 - Templates, ISM policies and rollup jobs of a single node that joins a cluster are not moved with its indices;
   create them again through the API.
