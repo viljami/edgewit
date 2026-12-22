@@ -41,7 +41,8 @@ Send at most **1000 operations and 4 MiB of documents** per request. Edgewit wri
 that size, with one write-ahead-log append and one fsync per index and batch, so a request within one batch is
 written in one step. Larger requests work, but if one fails after its first batch, the batches before the failure
 stay written (where OpenSearch would refuse all of it). With stable `_id`s and `create`, sending the whole request
-again is still safe. The body may not exceed `limits.max_body_bytes` (100 MB by default).
+again is still safe. The body may not exceed `limits.max_body_bytes` (100 MB by default), nor
+`indexing_pressure.memory.limit` (a tenth of the node's memory by default).
 
 Leave `refresh` unset: documents become searchable within the index's `refresh_interval` (1 s by default), and
 `?refresh=true` on every request costs a refresh per request.
@@ -61,6 +62,7 @@ keep the order of a stream, send one request at a time per stream or partition, 
 | Item 429 or 5xx | Not written this time | Retry later |
 | Any other item 4xx, such as `strict_dynamic_mapping_exception` or `mapper_parsing_exception` | The document itself is wrong | Do not retry; log it, or route it to a dead-letter store |
 | Request 400 or 413 | The request was refused as a whole: a line that is not JSON, or a body over the limit | Split the request to find the document at fault |
+| Request 429 `rejected_execution_exception` | The node is working on as many bytes of writes as it takes at once | Send the same request again later; if it is larger than the limit on its own, split it |
 | Request 401 or 403 | Missing or wrong token | Fix the token; the data stays valid |
 | Request 503 | Edgewit is recovering after a restart | Retry later |
 | No answer: connection refused or reset, timeout | Unknown; some batches may be written | Retry the same request |
@@ -70,8 +72,10 @@ Retry with exponential backoff, and keep retrying: while you wait, your broker o
 ### Backpressure
 
 Edgewit reads a `_bulk` body as it arrives and reads the next part only after the previous batch is written, so a
-busy Edgewit slows the sender down through TCP flow control. It does not answer 429 today. Waiting for each answer
-before sending the next request is all the flow control a producer needs.
+busy Edgewit slows the sender down through TCP flow control. When all clients together have more than
+`indexing_pressure.memory.limit` in flight, 10% of the node's memory by default, further writes get a 429, as in
+OpenSearch (vNEXT). Nothing of a refused request is written, unless it was sent without a `Content-Length`. Waiting for
+each answer before sending the next request, and waiting longer after a 429, is all the flow control a producer needs.
 
 ## An example: the sidecar
 
