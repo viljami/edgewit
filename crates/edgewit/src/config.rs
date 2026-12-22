@@ -71,6 +71,11 @@ const KEYS: &[&str] = &[
     "security.api_tokens.enabled",
     "security.api_tokens.max_tokens",
     "security.api_tokens.max_duration_seconds",
+    "security.dashboards.multitenancy_enabled",
+    "security.dashboards.private_tenant_enabled",
+    "security.dashboards.default_tenant",
+    "security.dashboards.index",
+    "security.dashboards.server_username",
     "plugins.sidecars",
     "plugins.timeout_secs",
 ];
