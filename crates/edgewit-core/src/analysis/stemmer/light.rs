@@ -3,8 +3,7 @@
 //!
 //! Each is a list of endings. An ending is replaced only in a word of more letters than its rule gives.
 
-/// A word must have more letters than the number; then the first text at its end becomes the second.
-type Rule = (usize, &'static str, &'static str);
+use super::rules::{Rule, apply, without};
 
 const GERMAN: [&[Rule]; 2] = [
     &[
@@ -241,22 +240,4 @@ fn without_accent(c: char) -> char {
         'ì' | 'í' | 'î' | 'ï' => 'i',
         _ => c,
     }
-}
-
-/// Follows the first of `rules` that fits `word`; whether one did.
-fn apply(word: &mut Vec<char>, rules: &[Rule]) -> bool {
-    for &(longer, ending, replacement) in rules {
-        if let Some(stem) = without(word, longer, ending) {
-            word.truncate(stem);
-            word.extend(replacement.chars());
-            return true;
-        }
-    }
-    false
-}
-
-/// How many letters are before `ending` in a `word` of more than `longer` letters.
-fn without(word: &[char], longer: usize, ending: &str) -> Option<usize> {
-    let stem = word.len().checked_sub(ending.chars().count())?;
-    (word.len() > longer && word[stem..].iter().copied().eq(ending.chars())).then_some(stem)
 }

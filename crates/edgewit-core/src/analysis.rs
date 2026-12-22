@@ -17,22 +17,13 @@ use tokenizer::Tokenizer;
 
 /// OpenSearch's other built-in analyzers, which Edgewit does not have.
 /// <https://docs.opensearch.org/3.10/analyzers/supported-analyzers/index/>
-const OPENSEARCH_ONLY: [&str; 16] = [
+const OPENSEARCH_ONLY: [&str; 7] = [
     "pattern",
     "fingerprint",
-    "arabic",
-    "bengali",
     "brazilian",
-    "bulgarian",
     "cjk",
-    "czech",
     "galician",
     "greek",
-    "hindi",
-    "indonesian",
-    "latvian",
-    "persian",
-    "sorani",
     "thai",
 ];
 
@@ -108,10 +99,7 @@ impl Analyzer {
             ),
             Self::Keyword => (Tokenizer::Keyword, Vec::new()),
             Self::Stop => (Tokenizer::Lowercase, vec![Filter::english_stop()]),
-            Self::Language(language) => (
-                Tokenizer::Standard(tokenizer::MAX_TOKEN_LENGTH),
-                language.filters(),
-            ),
+            Self::Language(language) => (language.tokenizer(), language.filters()),
         }
     }
 

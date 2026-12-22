@@ -1,7 +1,13 @@
 //! The algorithms that cut a word to its stem, as Lucene 10.6 has them. Most are Snowball's generated code; where that
 //! is newer than Lucene's, the difference is undone here.
 
+mod arabic_script;
+mod indic;
+mod indonesian;
+mod latvian;
 mod light;
+mod rules;
+mod slavic;
 mod swedish;
 
 use waken_snowball::Algorithm;
@@ -26,6 +32,15 @@ pub enum Stemmer {
     Italian,
     Portuguese,
     Spanish,
+    Arabic,
+    Bengali,
+    Bulgarian,
+    Czech,
+    Hindi,
+    Indonesian,
+    Latvian,
+    Persian,
+    Sorani,
 }
 
 /// `DutchAnalyzer`'s words with a given stem.
@@ -52,6 +67,15 @@ impl Stemmer {
             Self::Italian => light::italian(word),
             Self::Portuguese => light::portuguese(word),
             Self::Spanish => light::spanish(word),
+            Self::Arabic => arabic_script::arabic(word),
+            Self::Bengali => indic::bengali(word),
+            Self::Bulgarian => slavic::bulgarian(word),
+            Self::Czech => slavic::czech(word),
+            Self::Hindi => indic::hindi(word),
+            Self::Indonesian => indonesian::stem(word),
+            Self::Latvian => latvian::stem(word),
+            Self::Persian => arabic_script::persian(word),
+            Self::Sorani => arabic_script::sorani(word),
         }
     }
 
