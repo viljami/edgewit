@@ -39,16 +39,27 @@ async fn the_cluster_setting_limits_the_buckets_a_histogram_fills_in() {
         .await;
     refused.assert_status(StatusCode::SERVICE_UNAVAILABLE);
     let error = refused.json::<Value>();
-    assert_eq!(
-        error["error"]["type"], "too_many_buckets_exception",
-        "{error}"
-    );
-    assert_eq!(
-        error["error"]["reason"],
-        "Trying to create too many buckets. Must be less than or equal to: [10] but was [11]. This limit can be set \
-         by changing the [search.max_buckets] cluster level setting.",
-        "{error}"
-    );
+    let cause = |count: usize| {
+        json!({
+            "type": "too_many_buckets_exception",
+            "reason": format!(
+                "Trying to create too many buckets. Must be less than or equal to: [10] but was [{count}]. This limit \
+                 can be set by changing the [search.max_buckets] cluster level setting."
+            ),
+            "max_buckets": 10,
+        })
+    };
+    // As OpenSearch 3.10.1 answers when the shards' answers together are too many.
+    let of_the_whole = |count: usize| {
+        json!({
+            "error": {
+                "root_cause": [], "type": "search_phase_execution_exception", "reason": "", "phase": "fetch",
+                "grouped": true, "failed_shards": [], "caused_by": cause(count),
+            },
+            "status": 503,
+        })
+    };
+    assert_eq!(error, of_the_whole(11));
 
     for number in 0..11 {
         server
@@ -59,6 +70,14 @@ async fn the_cluster_setting_limits_the_buckets_a_histogram_fills_in() {
     let terms = json!({"size": 0, "aggs": {"t": {"terms": {"field": "v", "size": 11}}}});
     let refused = server.post("/metrics/_search").json(&terms).await;
     refused.assert_status(StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(refused.json::<Value>(), of_the_whole(11));
+    let mut twelve: Vec<Value> = (0..12).map(|from| json!({"from": from})).collect();
+    let ranges = |ranges: &[Value]| json!({"size": 0, "aggs": {"r": {"range": {"field": "v", "ranges": ranges}}}});
+    let refused = server.post("/metrics/_search").json(&ranges(&twelve)).await;
+    assert_eq!(refused.json::<Value>(), of_the_whole(12));
+    twelve.truncate(10);
+    let shown = server.post("/metrics/_search").json(&ranges(&twelve)).await;
+    shown.assert_status_ok();
     let ten = json!({"size": 0, "aggs": {"t": {"terms": {"field": "v", "size": 10}}}});
     let shown = server.post("/metrics/_search").json(&ten).await;
     shown.assert_status_ok();
@@ -72,6 +91,11 @@ async fn the_cluster_setting_limits_the_buckets_a_histogram_fills_in() {
     page.assert_status_ok();
     let refused = server.post("/metrics/_search").json(&composite(11)).await;
     refused.assert_status(StatusCode::SERVICE_UNAVAILABLE);
+    let error = refused.json::<Value>();
+    assert_eq!(error["error"]["phase"], "query", "{error}");
+    assert_eq!(error["error"]["root_cause"], json!([cause(11)]));
+    assert_eq!(error["error"]["failed_shards"][0]["reason"], cause(11));
+    assert_eq!(error["error"]["caused_by"], cause(11));
 
     server
         .put("/_cluster/settings")

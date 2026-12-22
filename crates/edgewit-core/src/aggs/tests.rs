@@ -131,11 +131,11 @@ fn histograms_fill_empty_buckets(indices: Indices) {
 #[case::date_millis(json!({"date_histogram": {"field": "n", "fixed_interval": "1ms", "min_doc_count": 0, "extended_bounds": {"min": 0, "max": 4_102_444_800_000_i64}}}))]
 fn empty_buckets_past_max_buckets_are_refused(indices: Indices, #[case] agg: Value) {
     let error = indices.aggregate("a", &json!({"h": agg})).unwrap_err();
-    assert_eq!(error.kind, ErrorKind::TooManyBucketsException);
+    assert_eq!(error.kind, ErrorKind::SearchPhaseExecutionException);
     assert!(
-        error.reason.contains("[65535] but was [65536]"),
+        error.failure().contains("[65535] but was [65536]"),
         "{}",
-        error.reason
+        error.failure()
     );
 }
 

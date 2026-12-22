@@ -198,3 +198,13 @@ fn a_target_that_is_not_a_rollup_index_fails_the_job() {
         Some("Target index [r-dst] is not a rollup index")
     );
 }
+
+/// A node that puts the answers of others together gives a limit's error without a reason, as OpenSearch does.
+#[test]
+fn a_cluster_search_past_a_limit_asks_for_smaller_windows() {
+    let told = super::failure::told(String::new());
+    assert!(super::failure::over_limit(&told), "{told}");
+    let other = super::failure::told("no such index [src]".to_owned());
+    assert_eq!(other, "no such index [src]");
+    assert!(!super::failure::over_limit(&other));
+}
