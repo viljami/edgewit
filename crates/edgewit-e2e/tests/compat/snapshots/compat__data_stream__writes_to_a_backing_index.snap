@@ -1,0 +1,24 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+PUT /$B/_doc/77 {"@timestamp":5}
+  400 {"error":{"reason":"index request with op_type=index and no if_primary_term and if_seq_no set targeting backing indices is disallowed, target corresponding data stream [ID-a] instead","root_cause":[{"reason":"index request with op_type=index and no if_primary_term and if_seq_no set targeting backing indices is disallowed, target corresponding data stream [ID-a] instead","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /$B/_doc {"@timestamp":5}
+  400 {"error":{"reason":"index request with op_type=create targeting backing indices is disallowed, target corresponding data stream [ID-a] instead","root_cause":[{"reason":"index request with op_type=create targeting backing indices is disallowed, target corresponding data stream [ID-a] instead","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+PUT /$B/_create/78 {"@timestamp":5}
+  400 {"error":{"reason":"index request with op_type=create targeting backing indices is disallowed, target corresponding data stream [ID-a] instead","root_cause":[{"reason":"index request with op_type=create targeting backing indices is disallowed, target corresponding data stream [ID-a] instead","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+PUT /$B/_doc/77?if_seq_no=0&if_primary_term=1 {"@timestamp":5}
+  409 {"error":{"index":".ds-ID-a-000001","index_uuid":"[uuid]","reason":"[77]: version conflict, required seqNo [0], primary term [1]. but no document was found","root_cause":[{"index":".ds-ID-a-000001","index_uuid":"[uuid]","reason":"[77]: version conflict, required seqNo [0], primary term [1]. but no document was found","shard":"0","type":"version_conflict_engine_exception"}],"shard":"0","type":"version_conflict_engine_exception"},"status":409}
+PUT /$B/_doc/1?if_seq_no=0&if_primary_term=1 {"n":5}
+  400 {"error":{"caused_by":{"reason":"documents must contain a single-valued timestamp field '@timestamp' of date type","type":"illegal_argument_exception"},"reason":"failed to parse","root_cause":[{"reason":"failed to parse","type":"mapper_parsing_exception"}],"type":"mapper_parsing_exception"},"status":400}
+PUT /$B/_doc/1?if_seq_no=0&if_primary_term=1 {"@timestamp":5}
+  200 {"_id":"1","_index":".ds-ID-a-000001","_primary_term":1,"_seq_no":2,"_shards":{"failed":0,"successful":1,"total":1},"_version":2,"result":"updated"}
+POST /$B/_update/1 {"doc":{"n":3}}
+  200 {"_id":"1","_index":".ds-ID-a-000001","_primary_term":1,"_seq_no":3,"_shards":{"failed":0,"successful":1,"total":1},"_version":3,"result":"updated"}
+POST /$B/_update/1 {"doc":{"@timestamp":null}}
+  400 {"error":{"caused_by":{"reason":"documents must contain a single-valued timestamp field '@timestamp' of date type","type":"illegal_argument_exception"},"reason":"failed to parse","root_cause":[{"reason":"failed to parse","type":"mapper_parsing_exception"}],"type":"mapper_parsing_exception"},"status":400}
+POST /$B/_update/9 {"doc":{"n":3},"doc_as_upsert":true}
+  400 {"error":{"reason":"index request with op_type=create targeting backing indices is disallowed, target corresponding data stream [ID-a] instead","root_cause":[{"reason":"index request with op_type=create targeting backing indices is disallowed, target corresponding data stream [ID-a] instead","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+DELETE /$B/_doc/1
+  200 {"_id":"1","_index":".ds-ID-a-000001","_primary_term":1,"_seq_no":4,"_shards":{"failed":0,"successful":1,"total":1},"_version":4,"result":"deleted"}

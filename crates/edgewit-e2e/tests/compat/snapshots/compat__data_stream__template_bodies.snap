@@ -1,0 +1,24 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+PUT /_index_template/ID-u {"index_patterns":["refused*"],"data_stream":{"timestamp_field":{}},"priority":600}
+  400 {"error":{"reason":"[1:66] [index_template] failed to parse field [data_stream]","root_cause":[{"reason":"[1:66] [data_stream_template] failed to parse field [timestamp_field]","type":"x_content_parse_exception"}],"type":"x_content_parse_exception"},"status":400}
+PUT /_index_template/ID-u {"index_patterns":["refused*"],"data_stream":{"timestamp_field":{"name":5}},"priority":600}
+  400 {"error":{"reason":"[1:73] [index_template] failed to parse field [data_stream]","root_cause":[{"reason":"[1:73] [timestamp_field] name doesn't support values of type: VALUE_NUMBER","type":"x_content_parse_exception"}],"type":"x_content_parse_exception"},"status":400}
+PUT /_index_template/ID-u {"index_patterns":["refused*"],"data_stream":true,"priority":600}
+  400 {"error":{"reason":"[1:46] [index_template] data_stream doesn't support values of type: VALUE_BOOLEAN","root_cause":[{"reason":"[1:46] [index_template] data_stream doesn't support values of type: VALUE_BOOLEAN","type":"x_content_parse_exception"}],"type":"x_content_parse_exception"},"status":400}
+PUT /_index_template/ID-u {"index_patterns":["refused*"],"data_stream":null,"priority":600}
+  400 {"error":{"reason":"[1:46] [index_template] data_stream doesn't support values of type: VALUE_NULL","root_cause":[{"reason":"[1:46] [index_template] data_stream doesn't support values of type: VALUE_NULL","type":"x_content_parse_exception"}],"type":"x_content_parse_exception"},"status":400}
+PUT /_index_template/ID-u {"index_patterns":["ID-u*"],"data_stream":{"timestamp_field":{"name":"at"}},"priority":600,"template":{"settings":{"number_of_replicas":0}}}
+  200 {"acknowledged":true}
+GET /_index_template/ID-u
+  200 {"index_templates":[{"index_template":{"composed_of":[],"data_stream":{"timestamp_field":{"name":"at"}},"index_patterns":["ID-u*"],"priority":600,"template":{"settings":{"index":{"number_of_replicas":"0"}}}},"name":"ID-u"}]}
+PUT /ID-u/_create/1 {"at":1}
+  201 {"_id":"1","_index":".ds-ID-u-000001","_primary_term":1,"_seq_no":0,"_shards":{"failed":0,"successful":1,"total":1},"_version":1,"result":"created"}
+PUT /ID-u/_create/2 {"@timestamp":1}
+  400 {"error":{"caused_by":{"reason":"documents must contain a single-valued timestamp field 'at' of date type","type":"illegal_argument_exception"},"reason":"failed to parse","root_cause":[{"reason":"failed to parse","type":"mapper_parsing_exception"}],"type":"mapper_parsing_exception"},"status":400}
+GET /_data_stream/ID-u
+  200 {"data_streams":[{"generation":1,"indices":[{"index_name":".ds-ID-u-000001","index_uuid":"[uuid]"}],"name":"ID-u","status":"GREEN","template":"ID-u","timestamp_field":{"name":"at"}}]}
+GET /ID-u/_mapping
+  200 {".ds-ID-u-000001":{"mappings":{"_data_stream_timestamp":{"enabled":true,"timestamp_field":{"name":"at"}},"properties":{"at":{"type":"date"}}}}}

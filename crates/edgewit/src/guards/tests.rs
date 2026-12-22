@@ -14,6 +14,8 @@ fn indices(expr: &str) -> Change {
 #[case::delete_by_query("POST", "/logs/_delete_by_query", Some(Change::Cluster))]
 #[case::reindex("POST", "/_reindex", Some(Change::Cluster))]
 #[case::a_template("PUT", "/_index_template/t", Some(Change::Cluster))]
+#[case::a_data_stream("PUT", "/_data_stream/s", Some(Change::Cluster))]
+#[case::a_data_stream_delete("DELETE", "/_data_stream/s*", Some(Change::Cluster))]
 #[case::a_pipeline("DELETE", "/_ingest/pipeline/p", Some(Change::Cluster))]
 #[case::a_policy("PUT", "/_plugins/_ism/policies/p", Some(Change::Cluster))]
 #[case::a_repository("PUT", "/_snapshot/r", Some(Change::Cluster))]
@@ -43,6 +45,7 @@ fn indices(expr: &str) -> Change {
 #[case::a_user("PUT", "/_plugins/_security/api/internalusers/u", None)]
 #[case::a_cancelled_task("POST", "/_tasks/n:1/_cancel", None)]
 #[case::a_read("GET", "/logs", None)]
+#[case::data_streams_read("GET", "/_data_stream", None)]
 fn a_request_changes(#[case] method: &str, #[case] path: &str, #[case] change: Option<Change>) {
     let method = Method::from_bytes(method.as_bytes()).unwrap();
     assert_eq!(Change::of(&method, path), change);

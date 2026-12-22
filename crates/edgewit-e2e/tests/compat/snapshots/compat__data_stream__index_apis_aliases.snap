@@ -1,0 +1,16 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+POST /_aliases {"actions":[{"add":{"index":"$S","alias":"zz-ID"}}]}
+  404 {"error":{"index":"ID-a","index_uuid":"_na_","reason":"no such index [ID-a]","resource.id":"ID-a","resource.type":"index_or_alias","root_cause":[{"index":"ID-a","index_uuid":"_na_","reason":"no such index [ID-a]","resource.id":"ID-a","resource.type":"index_or_alias","type":"index_not_found_exception"}],"type":"index_not_found_exception"},"status":404}
+PUT /$S/_alias/zz-ID
+  404 {"error":{"index":"ID-a","index_uuid":"_na_","reason":"no such index [ID-a]","resource.id":"ID-a","resource.type":"index_or_alias","root_cause":[{"index":"ID-a","index_uuid":"_na_","reason":"no such index [ID-a]","resource.id":"ID-a","resource.type":"index_or_alias","type":"index_not_found_exception"}],"type":"index_not_found_exception"},"status":404}
+PUT /$B/_alias/zz-ID
+  400 {"error":{"reason":"The provided expressions [.ds-ID-a-000001] match a backing index belonging to data stream [ID-a]. Data streams and their backing indices don't support aliases.","root_cause":[{"reason":"The provided expressions [.ds-ID-a-000001] match a backing index belonging to data stream [ID-a]. Data streams and their backing indices don't support aliases.","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /_aliases {"actions":[{"add":{"index":"$B","alias":"zz-ID"}}]}
+  400 {"error":{"reason":"The provided expressions [.ds-ID-a-000001] match a backing index belonging to data stream [ID-a]. Data streams and their backing indices don't support aliases.","root_cause":[{"reason":"The provided expressions [.ds-ID-a-000001] match a backing index belonging to data stream [ID-a]. Data streams and their backing indices don't support aliases.","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+GET /$S/_alias
+  404 {"error":{"index":"ID-a","index_uuid":"_na_","reason":"no such index [ID-a]","resource.id":"ID-a","resource.type":"index_or_alias","root_cause":[{"index":"ID-a","index_uuid":"_na_","reason":"no such index [ID-a]","resource.id":"ID-a","resource.type":"index_or_alias","type":"index_not_found_exception"}],"type":"index_not_found_exception"},"status":404}
+GET /_alias/$S
+  404 {"error":"alias [ID-a] missing","status":404}
