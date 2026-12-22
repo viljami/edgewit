@@ -52,9 +52,9 @@ test that fails on OpenSearch is a wrong test. A version in parentheses is the r
 | `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases, filtered aliases and write indices |
 | `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_index_template/{name}` | Composable index templates, with `composed_of` |
 | `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_component_template/{name}` | Component templates |
-| `PUT`, `GET`, `DELETE /_data_stream/{name}`, `GET /_data_stream` | Data streams: created here or by the first write to a name whose template has `data_stream`, over hidden indices `.ds-<name>-000001` (vNEXT) |
-| `GET /_data_stream[/{name}]/_stats` | Backing indices, bytes and the latest timestamp of each stream (vNEXT) |
-| `POST /{alias}/_rollover[/{new_index}]`, `POST /{stream}/_rollover` | Rollover of an alias, or of a data stream (vNEXT), with conditions |
+| `PUT`, `GET`, `DELETE /_data_stream/{name}`, `GET /_data_stream` | Data streams: created here or by the first write to a name whose template has `data_stream`, over hidden indices `.ds-<name>-000001` (6.1.0) |
+| `GET /_data_stream[/{name}]/_stats` | Backing indices, bytes and the latest timestamp of each stream (6.1.0) |
+| `POST /{alias}/_rollover[/{new_index}]`, `POST /{stream}/_rollover` | Rollover of an alias, or of a data stream (6.1.0), with conditions |
 | `PUT`, `POST /{index}/_doc/{id}`, `POST /{index}/_doc` | Index a document |
 | `PUT`, `POST /{index}/_create/{id}` | Create only; `409` if it exists |
 | `GET`, `HEAD`, `DELETE /{index}/_doc/{id}` | Get (real-time), check and delete a document |
@@ -88,7 +88,7 @@ is in the [API reference](../../api/).
 Edgewit adds a few endpoints of its own under `/_edgewit/`, a prefix OpenSearch never uses: the OpenAPI document
 (`/_edgewit/openapi.json`), the API reference (`/_edgewit/docs`), the change feed
 (`GET /_edgewit/{index}/_changes`, see [Following an index](../../guides/change-feed/)), and the rules that copy an
-index to an OpenSearch cluster (`/_edgewit/_forward`, vNEXT, see
+index to an OpenSearch cluster (`/_edgewit/_forward`, 6.1.0, see
 [Forwarding to OpenSearch](../../guides/forwarding/)).
 
 ## Shards and the cluster
@@ -200,8 +200,8 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | No cluster manager | requests wait for one up to `cluster_manager_timeout` (30 seconds), then fail with a 503 `cluster_manager_not_discovered_exception` | the same wait and error for changes (3.52.0); `_cluster/health`, `_cat` and other reads of the cluster state answer at once with what the node knows; changes through the security API do not wait; a write that adds a new field does not wait either and fails with a 503 `cluster_block_exception`, so clients send it again (4.1.0, a 400 before) |
 | Time of a search | stops at `timeout` or `search.default_search_timeout` and answers what it found with `"timed_out": true`; is cancelled when the client leaves | the same (3.53.0), with an exact clock instead of one that moves about every 200 ms; a pattern that expands for too long also answers `"timed_out": true`, not a 500; the default does not apply to `_count`, whose answer cannot say that it is partial |
 | Write to a missing index | creates it, as `action.auto_create_index` allows | the same, with the same template, setting and errors (4.0.0); in a cluster a write that is refused as a whole may leave an empty index, and only a persistent setting applies on every node |
-| Going back to an older release | refuses to start: "cannot downgrade a node from version [X] to version [Y]"; `opensearch-node override-version` overrides it | the same refusal, for any newer version (vNEXT); overridden by [editing `node.json`](../../guides/upgrading-a-cluster/#going-back) |
-| Data streams | `op_type` in a `_bulk` action line; `_data_stream_timestamp` in a mapping | the same answers and errors (vNEXT), without these two; under `cluster.blocks.read_only`, `GET /_data_stream` answers where OpenSearch refuses it; a cluster refuses streams until every node runs a release that has them |
+| Going back to an older release | refuses to start: "cannot downgrade a node from version [X] to version [Y]"; `opensearch-node override-version` overrides it | the same refusal, for any newer version (6.1.0); overridden by [editing `node.json`](../../guides/upgrading-a-cluster/#going-back) |
+| Data streams | `op_type` in a `_bulk` action line; `_data_stream_timestamp` in a mapping | the same answers and errors (6.1.0), without these two; under `cluster.blocks.read_only`, `GET /_data_stream` answers where OpenSearch refuses it; a cluster refuses streams until every node runs a release that has them |
 | Conditional writes | `if_seq_no` and `if_primary_term`; a document keeps the primary term of its last write | the same parameters and errors (3.50.0); a document shows its shard's present primary term, so a condition read before a failover or a move of the primary conflicts once: read the document again |
 | `retry_on_conflict` | an update that lost a race is tried again | accepted (3.50.0); a document's updates run one after the other, so an update never loses a race |
 | Failed `_bulk` | refuses all of it | keeps the batches written before the failure (a batch is 1000 operations or 4 MiB), because bodies are streamed |

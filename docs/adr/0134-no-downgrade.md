@@ -18,12 +18,12 @@ version [Y]" (`NodeMetadata.upgradeToCurrentVersion`). `opensearch-node override
 - **Any newer version is refused, a patch too**, as in OpenSearch.
 - **The version is recorded before anything else is written**, so a crash during the first start of a new release does
   not leave newer files under an older version.
-- **A `node.json` without a version is accepted** and gets one: a release before vNEXT wrote it.
+- **A `node.json` without a version is accepted** and gets one: a release before 6.1.0 wrote it.
 - **The override is to set `version` in `node.json` by hand.** A command of its own can come when someone needs it.
 
 ## Consequences
 
 - The way back is a snapshot from before the upgrade, or the newer release.
-- Releases before vNEXT do not check. Going back to one of them is still not prevented.
+- Releases before 6.1.0 do not check. Going back to one of them is still not prevented.
 - OpenSearch also refuses data that is more than one major version old. Edgewit does not: old data starts as before.
 - Data from a build of `main` carries the last release's version, so that release does not refuse it.

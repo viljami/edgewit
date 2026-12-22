@@ -106,7 +106,7 @@ Its [README](https://github.com/viljami/edgewit/tree/main/crates/edgewit-sidecar
 ## Data streams
 
 A data stream is one name for documents that are only ever added, such as logs. Vector, Fluent Bit and Data Prepper can
-write to one. A template says which names are streams, and the first write creates the stream (vNEXT):
+write to one. A template says which names are streams, and the first write creates the stream (6.1.0):
 
 ```sh
 curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_index_template/logs -H 'content-type: application/json' -d '{
@@ -127,7 +127,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/logs-web/_search?pretty'
 - **To correct a document,** update or delete it in its backing index, the `_index` that a search shows.
 - **Roles name the stream:** a permission on `logs-*` covers `.ds-logs-web-000001` too.
 - **Start a new backing index** with `POST /logs-web/_rollover`. Writes go to `.ds-logs-web-000002` from then on, and a
-  search of `logs-web` reads both (vNEXT).
+  search of `logs-web` reads both (6.1.0).
 - **Delete it all** with `DELETE /_data_stream/logs-web`.
 
 ### Keep seven days

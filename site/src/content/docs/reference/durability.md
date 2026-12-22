@@ -19,7 +19,7 @@ Edgewit keeps what OpenSearch keeps with its default `index.translog.durability:
 - **Damage to acknowledged writes is an error.** When a record in the middle of the WAL no longer matches its CRC, the
   node does not start. The error names the index, the file and the place of the damage. Move the file away to start
   without the writes in it, and [restore the index](../../guides/backups/) from a snapshot if you need them. Before
-  vNEXT, recovery dropped every write behind the damage and only logged it. Damage to the last append still looks like a
+  6.1.0, recovery dropped every write behind the damage and only logged it. Damage to the last append still looks like a
   torn write.
 - **A full disk loses nothing acknowledged.** Writes and refreshes fail with a `500` until there is space again. The
   documents acknowledged before stay in the WAL, and the first refresh that succeeds makes them searchable. Before
