@@ -8,6 +8,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.45.0](https://github.com/viljami/edgewit/compare/v3.44.0...v3.45.0) - 2026-12-22
+
+### Added
+
+- security changes and API keys in a cluster ([#280](https://github.com/viljami/edgewit/pull/280))
+- background tasks across a cluster ([#279](https://github.com/viljami/edgewit/pull/279))
+- custom routing ([#278](https://github.com/viljami/edgewit/pull/278))
+- slice for scroll and point in time ([#277](https://github.com/viljami/edgewit/pull/277))
+- point in time in a cluster ([#276](https://github.com/viljami/edgewit/pull/276))
+- scroll in a cluster ([#275](https://github.com/viljami/edgewit/pull/275))
+- top_hits and filters aggregations across nodes in a cluster ([#274](https://github.com/viljami/edgewit/pull/274))
+- collapse across nodes in a cluster ([#273](https://github.com/viljami/edgewit/pull/273))
+- Dashboards saved objects kept per tenant ([#272](https://github.com/viljami/edgewit/pull/272))
+- _validate/query and _explain in a cluster ([#270](https://github.com/viljami/edgewit/pull/270))
+- Dashboards tenants and their permissions ([#271](https://github.com/viljami/edgewit/pull/271))
+- document- and field-level security in a cluster ([#269](https://github.com/viljami/edgewit/pull/269))
+- cross-cluster replication follower_stats and leader_stats ([#268](https://github.com/viljami/edgewit/pull/268))
+- API keys (apitokens) as OpenSearch 3.7's security plugin has them ([#267](https://github.com/viljami/edgewit/pull/267))
+- cross-cluster replication auto-follow rules ([#266](https://github.com/viljami/edgewit/pull/266))
+- field masking (masked_fields) in roles ([#265](https://github.com/viljami/edgewit/pull/265))
+- change feed and replication leaders across a cluster ([#264](https://github.com/viljami/edgewit/pull/264))
+- audit log to another cluster or a webhook ([#263](https://github.com/viljami/edgewit/pull/263))
+- cross-cluster replication of follower indices ([#262](https://github.com/viljami/edgewit/pull/262))
+- cross-cluster search with alias:index ([#261](https://github.com/viljami/edgewit/pull/261))
+
+### Other
+
+- Remote clusters and GET /_remote/info (C12) ([#259](https://github.com/viljami/edgewit/pull/259))
+- Audit security configuration and settings changes ([#258](https://github.com/viljami/edgewit/pull/258))
+
 ## [3.44.0] and earlier
 
 Until 3.44.0 CI bumped the version on every merge to `main`, so each of those releases is one merged pull request:
