@@ -97,6 +97,8 @@ fn index(action: &'static str, expression: &str, creates: bool) -> Access {
 )]
 #[case::autofollow_add("POST", "/_plugins/_replication/_autofollow", cluster(&["cluster:admin/plugins/replication/autofollow/update"]))]
 #[case::autofollow_stats("GET", "/_plugins/_replication/autofollow_stats", cluster(&["indices:admin/plugins/replication/autofollow/stats"]))]
+#[case::follower_stats("GET", "/_plugins/_replication/follower_stats", cluster(&["indices:admin/plugins/replication/follower/stats"]))]
+#[case::leader_stats("GET", "/_plugins/_replication/leader_stats", cluster(&["indices:admin/plugins/replication/index/stats"]))]
 #[case::rollup_start("POST", "/_plugins/_rollup/jobs/r/_start", cluster(&["cluster:admin/opendistro/rollup/start"]))]
 #[case::sql_close("POST", "/_plugins/_sql/close", cluster(&["cluster:admin/opensearch/ql/sql/query"]))]
 #[case::scroll("POST", "/_search/scroll", cluster(&["indices:data/read/scroll"]))]

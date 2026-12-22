@@ -37,6 +37,22 @@ impl Cluster {
 }
 
 impl Cluster {
+    /// `follower_stats` and `leader_stats` count the ten documents `copy` read from `leader` (ADR 0090).
+    async fn counted_ten(&self, at: usize) {
+        let followed = self
+            .wait(at, "/_plugins/_replication/follower_stats", |stats| {
+                stats["index_stats"]["copy"]["operations_written"] == 10
+            })
+            .await;
+        assert_eq!(followed["num_syncing_indices"], 1, "{followed}");
+        let read = followed["index_stats"]["copy"]["operations_read"].as_u64();
+        assert!(read >= Some(10), "{followed}");
+        let led = self.get(at, "/_plugins/_replication/leader_stats").await;
+        assert_eq!(led["num_replicated_indices"], 1, "{led}");
+        let served = led["index_stats"]["leader"]["operations_read"].as_u64();
+        assert!(served >= Some(10), "{led}");
+    }
+
     /// Creates `leader` with ten documents, names this cluster's node holding its primary as the remote `self`, and
     /// starts `copy` following `self:leader`: the status once it syncs.
     async fn following(&self, at: usize) -> Value {
@@ -84,6 +100,7 @@ async fn a_follower_index_replays_its_leader() {
         "{status}"
     );
     cluster.follower_count(at, 10).await;
+    cluster.counted_ten(at).await;
     let settings = cluster.get(at, "/copy/_settings").await;
     assert_eq!(
         settings["copy"]["settings"]["index"]["plugins"]["replication"]["follower"]["leader_index"],
