@@ -69,7 +69,8 @@ pub fn bytes_text(bytes: u64) -> String {
         unit += 1;
     }
     // Tenths of the unit, rounded half up, in whole numbers so no float is needed.
-    let tenths = (bytes.saturating_mul(10) + scale / 2) / scale;
+    let (bytes, scale) = (u128::from(bytes), u128::from(scale));
+    let tenths = (bytes * 10 + scale / 2) / scale;
     let (whole, tenth) = (tenths / 10, tenths % 10);
     if tenth == 0 {
         format!("{whole}{}", UNITS[unit])

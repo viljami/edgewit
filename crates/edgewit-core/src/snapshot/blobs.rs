@@ -135,11 +135,15 @@ pub fn total(location: &dyn Store, ids: &[String]) -> io::Result<Files> {
 ///
 /// # Errors
 ///
-/// A chunk is missing, cannot be read or holds a line that is not a record.
+/// A chunk is missing, cannot be read, or does not hold what was written: a chunk cut at the end of a line would
+/// otherwise restore with documents missing.
 pub fn read(location: &dyn Store, ids: &[String]) -> io::Result<Vec<Record>> {
     let mut records = Vec::new();
     for id in ids {
         let bytes = location.read(&key(id)?)?.ok_or_else(|| missing(id))?;
+        if hash(&bytes) != *id {
+            return Err(damaged(id));
+        }
         for line in bytes.lines() {
             records.push(serde_json::from_str(&line?).map_err(io::Error::other)?);
         }
@@ -198,21 +202,27 @@ fn listed(location: &dyn Store) -> io::Result<HashSet<String>> {
     Ok(ids)
 }
 
-/// Stores `chunk` under its hash, unless it is there already; then it is marked as just used, so a cleanup running
-/// meanwhile keeps it. Returns its id, and whether it was new.
+/// Stores `chunk` under its hash, unless it is there already in full; then it is marked as just used, so a cleanup
+/// running meanwhile keeps it. Returns its id, and whether it was new.
 fn store(location: &dyn Store, chunk: &[u8]) -> io::Result<(String, bool)> {
-    let id = Sha256::digest(chunk)
-        .iter()
-        .fold(String::with_capacity(64), |mut id, byte| {
-            let _ = write!(id, "{byte:02x}");
-            id
-        });
+    let id = hash(chunk);
     let key = key(&id)?;
-    let new = !location.touch(&key)?;
+    let whole = u64::try_from(chunk.len()).ok();
+    let new = location.size(&key)? != whole || !location.touch(&key)?;
     if new {
         location.write(&key, chunk)?;
     }
     Ok((id, new))
+}
+
+/// The id of `chunk`: its SHA-256 in hexadecimal.
+fn hash(chunk: &[u8]) -> String {
+    Sha256::digest(chunk)
+        .iter()
+        .fold(String::with_capacity(64), |mut id, byte| {
+            let _ = write!(id, "{byte:02x}");
+            id
+        })
 }
 
 /// The key of chunk `id`, which must be a hash.
@@ -230,6 +240,14 @@ fn key(id: &str) -> io::Result<String> {
 /// A chunk a list names that the repository does not hold.
 fn missing(id: &str) -> io::Error {
     io::Error::new(io::ErrorKind::NotFound, format!("chunk {id} is missing"))
+}
+
+/// A chunk whose content is not what its id says.
+fn damaged(id: &str) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!("chunk {id} is damaged: its content does not match its hash"),
+    )
 }
 
 /// The 64-bit FNV-1a hash of `bytes`: cheap, and the same on every platform.

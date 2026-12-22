@@ -347,3 +347,6 @@ pub fn unsupported(what: &str, index: Option<&str>) -> OpenSearchError {
         "{what} is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields){on}"
     ))
 }
+
+#[cfg(test)]
+mod tests;
