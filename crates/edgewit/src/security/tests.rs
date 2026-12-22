@@ -451,10 +451,12 @@ mod compliance;
 mod config_changes;
 mod fixture;
 mod hidden;
+mod lockout;
 mod masked;
 mod restricted;
 mod saved_objects;
 mod scrolls;
+mod sweep;
 mod tenants;
 
 use fixture::{Fixture, fixture};

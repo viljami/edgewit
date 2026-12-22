@@ -1,8 +1,8 @@
 //! Authentication and its cache.
 
-use std::net::IpAddr;
+use std::{net::IpAddr, sync::Arc};
 
-use super::Security;
+use super::{Security, TTL};
 use crate::{
     fixtures::{HASH, PASSWORD, config},
     password::Policy,
@@ -71,4 +71,39 @@ fn replacing_the_configuration_empties_the_cache() {
     assert!(security.cached("kirk", PASSWORD, HOST).is_none());
     assert!(security.authenticate("kirk", PASSWORD, HOST).is_none());
     assert!(security.config().roles["all_access"].is_static);
+}
+
+#[test]
+fn a_cached_credential_is_checked_again_after_an_hour() {
+    let security = security();
+    security
+        .authenticate("kirk", PASSWORD, HOST)
+        .expect("authenticated");
+
+    for (checked, _) in security.lock_cache().values_mut() {
+        *checked = checked.checked_sub(TTL).expect("an hour ago");
+    }
+
+    assert!(security.cached("kirk", PASSWORD, HOST).is_none());
+    assert!(security.lock_cache().is_empty());
+}
+
+/// Checking a password takes a quarter of a second: a change of the configuration may fall into it.
+#[test]
+fn a_password_checked_against_a_replaced_configuration_is_not_cached() {
+    let security = security();
+    let old = security.config();
+    let subject = security
+        .authenticate("kirk", PASSWORD, HOST)
+        .expect("authenticated");
+
+    security.replace(config("", "", "", ""));
+    security.remember(&old, security.key("kirk", PASSWORD, HOST), &subject);
+
+    assert!(security.cached("kirk", PASSWORD, HOST).is_none());
+
+    let current = security.config();
+    security.remember(&current, security.key("kirk", PASSWORD, HOST), &subject);
+    let cached = security.cached("kirk", PASSWORD, HOST).expect("cached");
+    assert!(Arc::ptr_eq(&cached, &subject));
 }
