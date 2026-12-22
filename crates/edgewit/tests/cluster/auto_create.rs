@@ -1,4 +1,4 @@
-//! The first write to an index creates it, whichever node takes the write (ADR 0119).
+//! The first write to an index creates it, whichever node takes the write (ADR 0124).
 
 use std::collections::BTreeSet;
 
