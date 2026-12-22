@@ -1,0 +1,63 @@
+---
+title: 'Lists of objects: nested queries and aggregations'
+description: Edgewit now matches the conditions of a nested query within one object, shows which objects matched, and counts objects with the nested and reverse_nested aggregations, with OpenSearch's results and no reindexing.
+date: 2026-12-22T20:00:00+02:00
+authors: edgewit
+tags: [release, search]
+excerpt: Find orders with one red item under 20, see which item it was, and count items and the orders they are in. No reindexing, and the same results as OpenSearch.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+An order has a list of items, a log line a list of tags with values, a trace a list of spans. "Orders with a red item
+under 20" is a question about one item, not about the order: a red shirt for 50 beside a blue hat for 10 is not an answer.
+OpenSearch has the `nested` field type for this. Edgewit accepted `nested` from the start, but ran the query on the whole
+document, so it did return that order. Now it does not.
+
+## One object holds all the conditions
+
+```json
+GET /orders/_search
+{ "query": { "nested": {
+  "path": "items",
+  "query": { "bool": { "must": [ { "term": { "items.color": "red" } }, { "range": { "items.price": { "lt": 20 } } } ] } },
+  "inner_hits": {} } } }
+```
+
+- **Any query fits inside**, `must_not` and another `nested` for lists within lists included.
+- **`score_mode`** makes the order's score from its items': `avg`, `sum`, `min`, `max` or `none`.
+- **`inner_hits`** shows the items that matched, with their place in the list, sorted, paged and highlighted as you ask.
+
+## Count objects, and the documents they are in
+
+The `nested` aggregation takes the items as documents of their own, and `reverse_nested` goes back to the orders:
+
+```json
+GET /orders/_search
+{ "size": 0, "aggs": { "items": { "nested": { "path": "items" }, "aggs": {
+  "colors": { "terms": { "field": "items.color" }, "aggs": {
+    "price": { "avg": { "field": "items.price" } },
+    "orders": { "reverse_nested": {} } } } } } } }
+```
+
+An order with three red items counts three times in `red`, and once in its `orders`.
+
+## Nothing to reindex
+
+OpenSearch stores each object as a hidden document. Edgewit's storage did not change: it finds the documents that may
+match, reads their objects from `_source` into memory, and runs your query on them there. So indexes you already have
+answer right after the upgrade, and the memory this takes counts towards the limit that protects the node.
+
+The price is speed on broad queries. With a million orders of five items each, a query for a rare item took 9 ms, and one
+that matched a quarter of the orders took 6 seconds. Counting all five million items took 13 seconds, and
+those of 10,000 orders 0.15 seconds. A `filter` beside the `nested` query, such as a time range, keeps it
+quick, because only the documents that pass it are read.
+
+<Aside>
+A search that relied on conditions matching different objects of a document finds fewer documents now. If that is what you
+want, map the field as `object` instead of `nested`, or put each condition in a `nested` query of its own.
+</Aside>
+
+We compared hits, scores and buckets with OpenSearch 3.10.1 on hundreds of generated queries and aggregations. The few
+differences left are on the [compatibility page](../../reference/compatibility/), and the
+[mappings guide](../../guides/mappings/#lists-of-objects) shows how to start.
