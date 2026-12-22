@@ -52,6 +52,12 @@ pub enum Query {
         shape: crate::geo::Shape,
         boost: f32,
     },
+    /// Documents matching any of `queries`, scored by the best plus `tie_breaker` times the others: a pattern or a range
+    /// of `query_string` on several fields.
+    DisMax {
+        queries: Vec<Query>,
+        tie_breaker: f32,
+    },
     /// `constant_score`: `filter`, every match scored `boost`.
     ConstantScore {
         filter: Box<Query>,

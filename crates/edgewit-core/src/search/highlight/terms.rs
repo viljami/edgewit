@@ -162,6 +162,11 @@ fn collect(query: &Query, out: &mut Vec<Matcher>) {
                 }
             }
         }
+        Query::DisMax { queries, .. } => {
+            for query in queries {
+                collect(query, out);
+            }
+        }
         Query::ConstantScore { filter, .. } => collect(filter, out),
         Query::MatchAll { .. }
         | Query::Range(_)

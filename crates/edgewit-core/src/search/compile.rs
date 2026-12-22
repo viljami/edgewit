@@ -74,6 +74,10 @@ pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::MatchPhrase(query) => super::text::match_phrase(ctx, query)?,
         Query::PhrasePrefix(query) => super::phrase_prefix::compile(ctx, query)?,
         Query::ConstantScore { filter, boost } => constant(compile(filter, ctx)?, *boost),
+        Query::DisMax {
+            queries,
+            tie_breaker,
+        } => super::dis_max::compile(ctx, queries, *tie_breaker)?,
         Query::Geo {
             field,
             shape,

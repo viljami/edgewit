@@ -75,6 +75,21 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             format!("ConstantScore({})", describe(filter, mappings)),
             *boost,
         ),
+        Query::DisMax {
+            queries,
+            tie_breaker,
+        } => {
+            let shown: Vec<String> = queries
+                .iter()
+                .map(|query| describe(query, mappings))
+                .collect();
+            let tie = if *tie_breaker == 0.0 {
+                String::new()
+            } else {
+                format!("~{}", java_float(*tie_breaker))
+            };
+            format!("({}){tie}", shown.join(" | "))
+        }
         Query::MultiMatch(_) => "multi_match".to_owned(),
         Query::QueryString(query) => format!("query_string({})", query.query),
         Query::PhrasePrefix(query) => format!("{}:\"{}*\"", query.field, query.query),
