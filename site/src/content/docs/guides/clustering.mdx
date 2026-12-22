@@ -100,7 +100,7 @@ answer says how many copies applied it. To make sure enough copies are up before
 answers `503 unavailable_shards_exception`. When a data node is lost, a replica that holds
 every write takes over as primary, so the cluster stays `green` (or `yellow` while copies are rebuilt) and no
 acknowledged write is lost. The new primary then brings the other replicas in line with itself before they count as
-in sync again (vNEXT), so a write the old primary was still sending when it died cannot stay on one copy alone. The
+in sync again (3.47.0), so a write the old primary was still sending when it died cannot stay on one copy alone. The
 lost node's copies are rebuilt on the remaining nodes when there is room, and when the
 node comes back it is caught up.
 
@@ -235,7 +235,7 @@ Remote hits name their index `edge-1:logs-2026.12`, and `_clusters` counts the c
 skipped: a remote with `skip_unavailable` that does not answer is skipped, any other fails the search. With security
 on, each remote checks the user's search permission with its own roles, mapped from the user's name and backend
 roles, so a site decides what the central cluster may read. `_count` and `_msearch` reach remote clusters the same way
-(vNEXT): `GET logs-*,edge-*:logs-*/_count` counts every site's documents, and each `_msearch` item that names a remote
+(3.47.0): `GET logs-*,edge-*:logs-*/_count` counts every site's documents, and each `_msearch` item that names a remote
 cluster has its own `_clusters`. `collapse`, `top_hits`, scroll and point in time do not reach remote clusters yet.
 
 ## Cross-cluster replication

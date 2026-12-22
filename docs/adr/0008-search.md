@@ -59,7 +59,7 @@ Status: accepted (M5). Spec §5 search (v1 queries, paging and sorting), `_count
   `range` and `term` can move to tantivy's range queries on the same fast fields without a schema change.
 - Aggregations (M6) read the same `_fields` columns.
 
-## Amendment: how large a query may be (vNEXT)
+## Amendment: how large a query may be (3.47.0)
 
 OpenSearch refuses a `bool` of more than `indices.query.bool.max_clause_count` clauses (1024), a `match` or a query
 string of more words, and a `terms` query of more than `index.max_terms_count` values (65,536). Edgewit accepted them.
