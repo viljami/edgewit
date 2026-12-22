@@ -7,20 +7,17 @@ tags: [example]
 excerpt: Vector reads a log file, parses each line with a few lines of VRL, and bulk-loads the result into Edgewit as if it were OpenSearch.
 ---
 
-[Vector](https://vector.dev/) is a fast, single-binary log and metrics shipper. Its `elasticsearch` sink talks to
+[Vector](https://vector.dev/) is a log and metrics shipper in one binary. Its `elasticsearch` sink talks to
 OpenSearch, so it talks to Edgewit: this example tails an application log, parses each line with
 [VRL](https://vector.dev/docs/reference/vrl/), and bulk-loads the result. It was tested with Vector 0.64.
 
-This is also the pattern Edgewit recommends for streams in general: a sidecar reads, transforms, and pushes with
-`_bulk`.
-
 ## The index
 
-Create the index first, to choose its mappings. `dynamic: false` keeps fields you did not map, such as
+The examples use the password from the [quick start](../../getting-started/quick-start/). Create the index first, to choose its mappings. `dynamic: false` keeps fields you did not map, such as
 Vector's `host`, in `_source` without indexing them:
 
 ```sh
-curl -s -X PUT localhost:9200/app-logs -H 'content-type: application/json' -d '{
+curl -s -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/app-logs -H 'content-type: application/json' -d '{
   "mappings": {
     "dynamic": false,
     "properties": {
@@ -77,13 +74,16 @@ sinks:
     endpoints: ["http://localhost:9200"]
     api_version: v8
     mode: bulk
+    auth:
+      strategy: basic
+      user: admin
+      password: "${EDGEWIT_PASSWORD}"
     bulk:
       index: app-logs
 ```
 
 - `api_version: v8` tells Vector which request format to use without probing; OpenSearch accepts the same format.
-- With [security](../../guides/authentication/) on (the default from 3.0), add `auth: { strategy: basic, user: vector, password: "${EDGEWIT_PASSWORD}" }`
-  to the sink.
+- In production, give Vector [a user of its own](../../guides/users-and-roles/) that may only write to `app-logs`.
 
 Run it:
 
@@ -95,7 +95,7 @@ vector --config vector.yaml
 ## Query the logs
 
 ```sh
-curl -s 'localhost:9200/app-logs/_search' -H 'content-type: application/json' -d '{
+curl -s -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/app-logs/_search' -H 'content-type: application/json' -d '{
   "size": 0,
   "aggs": { "by_status": { "terms": { "field": "status" } } }
 }'

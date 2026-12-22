@@ -9,6 +9,12 @@ excerpt: Remote clusters, _remote/info and cross-cluster search with alias:index
 
 import { Aside } from '@astrojs/starlight/components';
 
+<Aside type="note" title="Since then">
+Released in 3.45.0. `_count` and `_msearch` search remote clusters too (3.47.0), and
+[replication](../live-copies-of-every-site/) followed. [Connecting clusters](../../guides/remote-clusters/) is the current
+guide.
+</Aside>
+
 Edge deployments are rarely one cluster. A factory, a shop or a vehicle runs its own Edgewit, and someone at the
 center wants to read all of them at once. With this release a central cluster searches the others with OpenSearch's
 cross-cluster search.
@@ -48,10 +54,10 @@ curl -s -XPOST 'localhost:9200/logs-*,edge-*:logs-*/_search' -H 'content-type: a
 - **Each site decides what is read.** With security on, the remote checks the user's search permission with its own
   roles, mapped from the user's name and backend roles. The central cluster cannot read more than a site allows.
 
-<Aside type="note" title="Not yet across clusters">
+<Aside type="note" title="Not across clusters in this release">
 `_count`, `_msearch`, `collapse`, `top_hits`, the `filters` aggregation, scroll and point in time stay on the local
 cluster for now, and users with document- or field-level restrictions are refused. See
-[Clustering](../../guides/clustering/#remote-clusters) for the setup.
+[Connecting clusters](../../guides/remote-clusters/) for the setup.
 </Aside>
 
 ## What comes next

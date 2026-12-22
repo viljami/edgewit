@@ -13,7 +13,8 @@ temperature readings from a few devices and summarizes them. It was tested with 
 
 ## Set up
 
-Start Edgewit (see the [quick start](../../getting-started/quick-start/)), then install the client:
+Start Edgewit as in the [quick start](../../getting-started/quick-start/), which also sets `EDGEWIT_PASSWORD`. Then install
+the client:
 
 ```sh
 python3 -m venv .venv
@@ -23,19 +24,20 @@ python3 -m venv .venv
 ## The script
 
 ```python title="sensors.py"
+import os
 from datetime import datetime, timedelta, timezone
 
 from opensearchpy import OpenSearch, helpers
 
 client = OpenSearch(
     hosts=[{"host": "localhost", "port": 9200}],
+    http_auth=("admin", os.environ["EDGEWIT_PASSWORD"]),
     use_ssl=False,
-    # With auth on: http_auth=("edgewit", token),
 )
 
 print("talking to OpenSearch", client.info()["version"]["number"])
 
-# Mappings are explicit in Edgewit: declare every field you search or aggregate on.
+# Declare the fields you aggregate on; any other gets a type from its first value.
 if not client.indices.exists(index="sensors"):
     client.indices.create(
         index="sensors",
@@ -93,13 +95,12 @@ pi-kitchen: min 21.5 max 22.1 avg 21.80
 ```
 
 `helpers.bulk` sends one `_bulk` request, so the four readings share one fsync of Edgewit's write-ahead log. For a
-steady stream of readings, send them in batches of a few hundred to a few thousand.
+steady stream of readings, send them in [batches of up to 1000](../../guides/ingestion/#batch-size).
 
 ## Things to know
 
 - `client.info()` reports the OpenSearch version Edgewit follows (3.10.1); that is what clients use to pick request
   formats.
-- The first write to an index that does not exist creates it (from 4.0.0; before, it was a `404`). Create indices
-  first to choose their mappings, or ship them as [index definition files](../../guides/index-definitions/).
-- With [security](../../guides/authentication/) on (the default from 3.0), pass `http_auth=("admin", password)`, or
-  better, a user with only the access the script needs.
+- A write to an index that does not exist creates it. Create indices first to choose their mappings, as here, or ship
+  them as [index definition files](../../guides/index-definitions/).
+- In production, give the script [a user of its own](../../guides/users-and-roles/) with only the access it needs.

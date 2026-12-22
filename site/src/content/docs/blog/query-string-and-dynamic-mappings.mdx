@@ -9,6 +9,13 @@ excerpt: curl "localhost:9200/logs/_search?q=status:500 AND path:/api*" now work
 
 import { Aside } from '@astrojs/starlight/components';
 
+<Aside type="note" title="Since then">
+- `dynamic: true` is the default for new indices (3.0), with `ignore_above: 256` on the `keyword` subfield.
+- Numeric detection, date formats and dynamic templates work (3.36 to 3.37), and so do regular expressions and fuzzy terms
+  in a query string (3.38 to 3.39).
+- [Mappings](../../guides/mappings/) is the current guide.
+</Aside>
+
 Two things kept common OpenSearch tools from working with Edgewit unchanged. The first was the quick search people
 type at a shell or into a dashboard's search bar, `?q=status:500`. The second was indexing into an index that no one
 mapped first. Both work now.

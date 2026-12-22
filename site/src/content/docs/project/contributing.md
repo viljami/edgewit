@@ -9,7 +9,7 @@ Edgewit is MIT-licensed and developed in the open at
 ## Talk to us
 
 - **Questions, ideas and use cases:** [GitHub Discussions](https://github.com/viljami/edgewit/discussions). Tell us
-  what you run Edgewit on and what you would need next; the [roadmap](../roadmap/)'s later items are ordered by that.
+  what you run Edgewit on and what you need next: that orders the later items of the [roadmap](../roadmap/).
 - **Bugs:** [open an issue](https://github.com/viljami/edgewit/issues/new) with the request, what Edgewit answered,
   and, if you can, what OpenSearch 3.10.1 answers to the same request. A difference from OpenSearch is a bug unless
   it is listed under [documented differences](../../reference/compatibility/#documented-differences).
@@ -20,8 +20,8 @@ Edgewit is MIT-licensed and developed in the open at
 
 - **OpenSearch is the source of truth.** A new endpoint or behavior starts from the OpenSearch documentation, and its
   compatibility tests run against a real OpenSearch first.
-- **Small pull requests.** One behavior per PR, with tests. `make lint test` must pass: formatting, clippy pedantic
-  with no suppressions, no `unsafe`, and no `.rs` file over 500 lines.
+- **One subject per pull request, with tests.** There is no limit on its size; there is one on files: no `.rs` file over
+  500 lines. `make lint test` must pass: formatting, clippy pedantic with no suppressions, and no `unsafe`.
 - **No version bumps in a PR.** A standing release PR, kept up to date by [release-plz](https://release-plz.dev),
   bumps the version and writes the [changelog](https://github.com/viljami/edgewit/blob/main/CHANGELOG.md), so pull
   requests never conflict on it. Say how big the change is with a `Semver: major`, `minor` or `patch` commit trailer

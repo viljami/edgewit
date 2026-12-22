@@ -9,13 +9,14 @@ excerpt: Several Edgewit nodes now form one cluster the way OpenSearch nodes do.
 
 import { Aside } from '@astrojs/starlight/components';
 
-<Aside type="note" title="Update, 18 December">
-Two of the limits listed at the end have since gone: a node that joins now gets copies moved onto it
-([Clusters that grow](../clusters-that-grow/)), and a single node's data moves into the cluster it joins. The
-[clustering guide](../../guides/clustering/) is current.
+<Aside type="note" title="Since then">
+- Copies move onto a node that joins, and searches read replicas ([Clusters that grow](../clusters-that-grow/)).
+- A single node's data moves into the cluster it joins (2.4).
+- A returning node gets only the writes it missed (3.13).
+- [Running a cluster](../../guides/clustering/) is the current guide.
 </Aside>
 
-In the clustering plan we described two shapes a cluster could take: an OpenSearch-style
+Before we built it we considered two shapes a cluster could take: an OpenSearch-style
 cluster with replication between nodes, or stream-fed nodes behind a search router. We built the first one. Several
 Edgewit nodes now form one cluster the way OpenSearch nodes do, and a client cannot tell the difference: point it at
 any node and the whole API answers.
@@ -37,7 +38,7 @@ any node and the whole API answers.
 - **Operations as in OpenSearch.** `node.roles` (with coordinating-only nodes), `_cluster/health` colors,
   `_cat/nodes`, `_cat/shards`, and `_cluster/voting_config_exclusions` to take a node out for good.
 - **Mutual TLS between nodes.** With `transport.tls.*` each node presents its certificate and accepts only nodes your
-  authority signed. The same auth token protects the transport as the API.
+  authority signed. 
 
 The settings are OpenSearch's, under OpenSearch's names, so an OpenSearch `docker-compose.yml` mostly needs a new
 image name. [Running a cluster](../../guides/clustering/) has a three-node example.
@@ -73,11 +74,6 @@ that a node holding the only copy of a shard is not forgotten, and that a TLS cl
 Every OpenSearch compatibility test still runs against OpenSearch 3.10.1 and against Edgewit.
 
 ## Where it differs
-
-<Aside type="note">
-Update: searches now read replicas too, and copies move onto a node that joins. See
-[Clusters that grow](../clusters-that-grow/).
-</Aside>
 
 A cluster is for a handful of nodes, and we kept it simple where that was safe:
 

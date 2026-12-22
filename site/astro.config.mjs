@@ -58,6 +58,7 @@ export default defineConfig({
 						{ label: 'Configuration', slug: 'guides/configuration' },
 						{ label: 'Authentication', slug: 'guides/authentication' },
 						{ label: 'Users and roles', slug: 'guides/users-and-roles' },
+						{ label: 'Audit logs', slug: 'guides/audit-logs' },
 						{ label: 'Mappings', slug: 'guides/mappings' },
 						{ label: 'Index definition files', slug: 'guides/index-definitions' },
 						{ label: 'Streaming data in', slug: 'guides/ingestion' },
@@ -65,6 +66,8 @@ export default defineConfig({
 						{ label: 'Plugins', slug: 'guides/plugins' },
 						{ label: 'Running a cluster', slug: 'guides/clustering' },
 						{ label: 'Upgrading a cluster', slug: 'guides/upgrading-a-cluster' },
+						{ label: 'Connecting clusters', slug: 'guides/remote-clusters' },
+						{ label: 'Backups', slug: 'guides/backups' },
 						{ label: 'Using OpenSearch clients and tools', slug: 'guides/clients' },
 						{ label: 'Examples', link: '/blog/tags/example/' },
 					],
@@ -82,6 +85,7 @@ export default defineConfig({
 				{
 					label: 'Project',
 					items: [
+						{ label: 'Releases', slug: 'project/releases' },
 						{ label: 'Roadmap', slug: 'project/roadmap' },
 						{ label: 'Upgrading to 3.0', slug: 'project/upgrading-to-3' },
 						{ label: 'Upgrading to 4.0', slug: 'project/upgrading-to-4' },

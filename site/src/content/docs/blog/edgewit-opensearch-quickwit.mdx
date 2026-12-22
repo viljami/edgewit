@@ -1,6 +1,6 @@
 ---
 title: 'Edgewit, OpenSearch and Quickwit on the same 2.7 million logs'
-description: 'Edgewit, OpenSearch and Quickwit side by side with the same data, searches and limits. The latest run first, compared with the runs before it, and what we changed in Edgewit between them.'
+description: 'Edgewit, OpenSearch and Quickwit side by side with the same data, searches and limits. The last run first, compared with the runs before it, and what we changed in Edgewit between them.'
 date: 2026-12-19T12:00:00+02:00
 authors: edgewit
 tags: [performance, benchmark]
@@ -9,12 +9,18 @@ excerpt: 'Same 2.7 million web server logs, same 21 searches, same 2 CPUs and 2 
 
 import { Aside } from '@astrojs/starlight/components';
 
+<Aside type="note" title="Since then">
+In a newer run with Edgewit 3.43 (21 December), Edgewit answered all 21 searches faster than OpenSearch, loaded 96,706
+documents a second against 73,881, and used 138 MiB of disk against 186. The [benchmarks page](../../reference/benchmarks/)
+always shows the newest numbers, and [Smaller on disk, faster `_bulk`](../smaller-on-disk-faster-bulk/) says what changed.
+</Aside>
+
 Edgewit is meant to replace OpenSearch on small machines, and Quickwit is the search engine closest to it: both are
 written in Rust on the [tantivy](https://github.com/quickwit-oss/tantivy) library. So we asked the obvious
 question: on the same data, with the same searches and the same hardware, how do the three compare? Then we used
-the answer to make Edgewit faster, and asked again. This post keeps the newest run at the top.
+the answer to make Edgewit faster, and asked again. The last of the three runs comes first.
 
-## Latest run: Edgewit 2.12 (19 December 2026)
+## Third run: Edgewit 2.12 (19 December 2026)
 
 All three loaded from empty disks, ingest included, then searched. Times are p50 for one client, with Edgewit's
 time from the run before (2.8.3, 18 December) beside it:

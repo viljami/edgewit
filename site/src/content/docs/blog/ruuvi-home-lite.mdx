@@ -7,6 +7,13 @@ tags: [example]
 excerpt: Ruuvi Home Lite, a self-hosted dashboard for RuuviTag and Ruuvi Air sensors, keeps every reading for three years on a Raspberry Pi 5 and asks Edgewit for its charts. Here is what it uses and how it ran.
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="note" title="Since then">
+This setup ran Edgewit 2.0. From 3.0 on, users and roles replace the token it mentions: see
+[Authentication](../../guides/authentication/).
+</Aside>
+
 [Ruuvi Home Lite](https://viljami.github.io/ruuvi-home-lite/) is a self-hosted dashboard for
 [RuuviTag and Ruuvi Air](https://ruuvi.com/) sensors behind a Ruuvi Gateway. It
 keeps every reading, with no sampling, for three years, on a Raspberry Pi 5 with an SSD. Its charts come from
