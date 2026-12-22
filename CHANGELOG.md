@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0](https://github.com/viljami/edgewit/compare/v3.58.0...v4.0.0) - 2026-12-22
+
+### Added
+
+- [**breaking**] the first write to a missing index creates it
+- analyzers for French, German, Italian, Portuguese, Spanish and Swedish
+
+### Fixed
+
+- half a shard copy no longer counts as a whole one
+- a bulk waits until this node has applied the state that places a new index
+- a first write waits until this node has the shards of the new index
+
 ## [3.58.0](https://github.com/viljami/edgewit/compare/v3.57.0...v3.58.0) - 2026-12-22
 
 ### Added
