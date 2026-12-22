@@ -14,6 +14,7 @@ use super::{
     query::{Query, boost, unsupported},
     term_pattern::{self, Kind, TermPattern},
 };
+use crate::stop::Pace;
 use crate::{error::IndexError, fields, json_tree::Node, mapping::FieldType};
 
 /// OpenSearch's default `max_expansions`.
@@ -128,6 +129,7 @@ fn expand(ctx: &Context<'_>, path: &str, prefix: &str, max: usize) -> Vec<String
     let mut wanted = base.serialized_value_bytes().to_vec();
     wanted.extend_from_slice(prefix.as_bytes());
     let mut found = BTreeSet::new();
+    let mut pace = Pace::default();
     for reader in ctx.searcher.segment_readers() {
         let Ok(index) = reader.inverted_index(ctx.schema.text) else {
             continue;
@@ -135,7 +137,7 @@ fn expand(ctx: &Context<'_>, path: &str, prefix: &str, max: usize) -> Vec<String
         let Ok(mut stream) = index.terms().range().ge(&wanted).into_stream() else {
             continue;
         };
-        while stream.advance() {
+        while !pace.late() && stream.advance() {
             let key = stream.key();
             if !key.starts_with(&wanted) {
                 break;

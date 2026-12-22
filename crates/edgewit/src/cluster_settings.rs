@@ -2,8 +2,8 @@
 //! settings that tools and operators commonly set, validates their values as OpenSearch does, and keeps them:
 //! persistent ones in `<data_dir>/cluster_settings.json`, transient ones until the server stops. `search.max_buckets`
 //! limits the buckets of a response, `indices.query.bool.max_clause_count` a `bool`'s clauses and
-//! `indices.breaker.request.limit` the memory of the running searches; the others change nothing yet, and are kept so
-//! that scripts written for OpenSearch run unchanged.
+//! `indices.breaker.request.limit` the memory of the running searches, and `search.default_search_timeout` the time of
+//! a search without a `timeout`; the others change nothing yet, and are kept so that scripts written for OpenSearch run unchanged.
 //! <https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-settings/>
 
 use std::{
@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use self::known::{KNOWN, Kind, MAX_CLAUSES, REQUEST_LIMIT, check, default_of};
-use crate::{error::OpenSearchError, memory, node::Node, params, render};
+use crate::{error::OpenSearchError, memory, node::Node, params, render, search::timeout};
 
 const GET_PARAMS: &[&str] = &[
     "flat_settings",
@@ -84,7 +84,7 @@ impl Values {
     }
 
     /// Makes the settings that change what the node does take effect: `search.max_buckets`, the most buckets an
-    /// aggregation may return, [`MAX_CLAUSES`] and [`REQUEST_LIMIT`]. The others are kept only.
+    /// aggregation may return, [`MAX_CLAUSES`], [`REQUEST_LIMIT`] and [`timeout::DEFAULT`]. The others are kept only.
     fn take_effect(&self) {
         let max_buckets = self.number("search.max_buckets");
         aggs::set_max_buckets(max_buckets.unwrap_or(aggs::render::fill::MAX_BUCKETS));
@@ -94,6 +94,7 @@ impl Values {
             .map_or_else(|| default_of(REQUEST_LIMIT).to_owned(), lookup::text);
         let limit = memory::total().and_then(|total| memory::share(&text, total));
         breaker::set_limit(limit.unwrap_or(u64::MAX));
+        timeout::set_default(self.get(timeout::DEFAULT).map(lookup::text));
     }
 }
 

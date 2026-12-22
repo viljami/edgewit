@@ -18,6 +18,7 @@ use crate::{
         query::{Bool, Query},
         request::SearchRequest,
     },
+    stop,
 };
 
 /// OpenSearch's default `size` for `top_hits`.
@@ -144,7 +145,12 @@ fn fill_level(
             Some(Value::Object(buckets)) => buckets.values_mut().collect(),
             _ => Vec::new(),
         };
+        let mut filled = 0;
         for bucket in buckets {
+            if stop::shown() {
+                break;
+            }
+            filled += 1;
             let Some(condition) = condition(agg, bucket) else {
                 continue;
             };
@@ -154,8 +160,24 @@ fn fill_level(
                 fill_level(targets, base, &inner, &agg.subs, bucket, charge)?;
             }
         }
+        keep_first(rendered.get_mut(&agg.name), filled);
     }
     Ok(())
+}
+
+/// Keeps the first `count` buckets of the rendered aggregation `shown`: a late search had no time to fill the others.
+pub fn keep_first(shown: Option<&mut Value>, count: usize) {
+    match shown.and_then(|shown| shown.get_mut("buckets")) {
+        Some(Value::Array(buckets)) => buckets.truncate(count),
+        Some(Value::Object(buckets)) if buckets.len() > count => {
+            let mut place = 0;
+            buckets.retain(|_, _| {
+                place += 1;
+                place <= count
+            });
+        }
+        _ => {}
+    }
 }
 
 /// The query that selects a bucket's documents, from its rendered key.

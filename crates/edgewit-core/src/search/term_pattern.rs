@@ -27,6 +27,7 @@ use super::{
     lucene_regex::{self, Regex},
     query::{Query, boost, unsupported},
 };
+use crate::stop::Pace;
 use crate::{error::IndexError, fields, json_tree::Node, mapping::FieldType};
 
 /// Which of the three queries; a regular expression has its syntax flags ([`lucene_regex`]).
@@ -374,7 +375,8 @@ impl TermScan {
         start.extend_from_slice(self.matcher.literal_prefix().as_bytes());
         let mut stream = index.terms().range().ge(&start).into_stream()?;
         let mut terms = Vec::new();
-        while stream.advance() {
+        let mut pace = Pace::default();
+        while !pace.late() && stream.advance() {
             if !stream.key().starts_with(&start) {
                 break;
             }
@@ -394,10 +396,14 @@ impl TermScan {
         use tantivy::{DocSet, TERMINATED};
         let index = reader.inverted_index(self.field)?;
         let mut docs = BitSet::with_max_value(reader.max_doc());
+        let mut pace = Pace::default();
         for info in terms {
+            if pace.late() {
+                break;
+            }
             let mut postings = index.read_postings_from_terminfo(info, IndexRecordOption::Basic)?;
             let mut doc = postings.doc();
-            while doc != TERMINATED {
+            while doc != TERMINATED && !pace.late() {
                 docs.insert(doc);
                 doc = postings.advance();
             }
@@ -425,7 +431,8 @@ impl TermScan {
         let mut ords = Ords::default();
         let mut few = Vec::new();
         let mut matched = 0_usize;
-        while stream.advance() {
+        let mut pace = Pace::default();
+        while !pace.late() && stream.advance() {
             if !stream.key().starts_with(prefix.as_bytes()) {
                 break;
             }

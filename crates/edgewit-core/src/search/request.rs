@@ -1,6 +1,8 @@
 //! A `_search` or `_count` request body and the URL's `from` and `size`, with OpenSearch's checks (spec §5).
 //! <https://docs.opensearch.org/3.10/api-reference/search-apis/search/>
 
+use std::time::Duration;
+
 use serde_json::Value;
 
 use super::{
@@ -11,6 +13,7 @@ use crate::{
     aggs::{self, Agg},
     error::IndexError,
     json_tree::{self, Field, Kind, Node},
+    units,
 };
 
 /// OpenSearch's `index.max_result_window` default.
@@ -46,6 +49,9 @@ pub struct SearchRequest {
     pub highlight: Option<super::highlight::Highlight>,
     /// `slice`, for a scroll or point in time (ADR 0096).
     pub slice: Option<super::slice::Slice>,
+    /// `timeout` (ADR 0115): [`Duration::MAX`] for `-1`, which has no limit whatever the node's default is; `None`
+    /// when the request gives none.
+    pub timeout: Option<Duration>,
 }
 
 /// The version fields each hit shows.
@@ -88,6 +94,7 @@ impl Default for SearchRequest {
             hit_meta: HitMeta::default(),
             highlight: None,
             slice: None,
+            timeout: None,
         }
     }
 }
@@ -182,7 +189,8 @@ pub fn search(
             "seq_no_primary_term" => {
                 request.hit_meta.seq_no_primary_term = matches!(field.value.kind, Kind::Bool(true));
             }
-            "timeout" | "explain" => {}
+            "timeout" => request.timeout = Some(timeout(field)?),
+            "explain" => {}
             _ => return Err(unknown_key(field)),
         }
     }
@@ -261,6 +269,16 @@ fn integer(field: &Field) -> Result<i64, IndexError> {
         _ => None,
     };
     number.ok_or_else(|| unknown_key(field))
+}
+
+/// A time value, for which a number or boolean is read as its text.
+fn timeout(field: &Field) -> Result<Duration, IndexError> {
+    let text = match &field.value.kind {
+        Kind::Null | Kind::Object(_) | Kind::Array(_) => return Err(unknown_key(field)),
+        Kind::String(text) => text.clone(),
+        _ => field.value.to_value().to_string(),
+    };
+    Ok(units::time_value(&field.name, &text)?.unwrap_or(Duration::MAX))
 }
 
 fn sort(node: &Node) -> Result<Vec<SortSpec>, IndexError> {

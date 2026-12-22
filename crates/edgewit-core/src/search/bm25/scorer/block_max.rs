@@ -18,6 +18,7 @@ use super::super::{
     int_to_byte4,
 };
 use super::ClauseDocs;
+use crate::stop;
 
 /// Documents per window when no clause has blocks to set one.
 const WINDOW: DocId = 4096;
@@ -119,7 +120,7 @@ pub fn run(
             .map(|lane| lane.docs.doc)
             .min()
             .unwrap_or(TERMINATED);
-        if start == TERMINATED {
+        if start == TERMINATED || stop::now() {
             return;
         }
         let end = window.end(start);

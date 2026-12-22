@@ -11,7 +11,7 @@ use serde_json::Value;
 use super::{
     Cluster,
     parts::{self, Opening},
-    search::{Gathered, ShardSearch, plan, reduce, secured},
+    search::{Gathered, ShardSearch, late::Left, plan, reduce, secured},
 };
 use crate::{
     contexts::{self, Context, Scroll},
@@ -55,6 +55,7 @@ pub async fn open(
         partials,
         metas: held.metas.clone(),
         failed: held.failed.clone(),
+        late: false,
     };
     let reduced = reduce(gathered, parsed.clone()).await;
     let mut body = match reduced {
@@ -111,11 +112,14 @@ pub async fn fetch(
         .after
         .as_ref()
         .map(|after| Value::Array(after.clone()).to_string());
-    let partials = parts::page((cluster, engine), (number, &held), &search, after, keep).await?;
+    let left = Left::to_find(None);
+    let part = (number, &held);
+    let partials = parts::page((cluster, engine), part, (&search, &left), after, keep).await?;
     let gathered = Gathered {
         partials,
         metas: held.metas,
         failed: held.failed,
+        late: false,
     };
     let mut body = reduce(gathered, scroll.request).await?;
     let after = crate::search::scroll::trim(&mut body, scroll.sorted);

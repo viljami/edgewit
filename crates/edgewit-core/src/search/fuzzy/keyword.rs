@@ -18,6 +18,7 @@ use super::super::{
     bm25::{Scored, Stats, f32_of},
     column::Columns,
 };
+use crate::stop::Pace;
 
 /// Lucene's `BM25Similarity` defaults.
 const K1: f32 = 1.2;
@@ -43,6 +44,7 @@ impl KeywordTerms {
     fn scored(&self, reader: &SegmentReader) -> tantivy::Result<Scored> {
         let index = reader.inverted_index(self.field)?;
         let mut sums: BTreeMap<DocId, f64> = BTreeMap::new();
+        let mut pace = Pace::default();
         for (term, weight) in &self.terms {
             let Some(mut postings) = index.read_postings(term, IndexRecordOption::Basic)? else {
                 continue;
@@ -50,7 +52,7 @@ impl KeywordTerms {
             // Lucene's `BM25Scorer.score` with a frequency of 1.
             let score = weight - weight / (1.0 + self.norm_inverse);
             let mut doc = postings.doc();
-            while doc != TERMINATED {
+            while doc != TERMINATED && !pace.late() {
                 *sums.entry(doc).or_default() += f64::from(score);
                 doc = postings.advance();
             }
@@ -102,11 +104,12 @@ impl Weight for KeywordTerms {
 /// summed (each term's document frequency), deleted documents included, as Lucene keeps them.
 pub fn stats(searcher: &Searcher, field: Field, base: &[u8], path: &str) -> tantivy::Result<Stats> {
     let mut stats = Stats::default();
+    let mut pace = Pace::default();
     for reader in searcher.segment_readers() {
         stats.doc_count += with_value(reader, path)?;
         let index = reader.inverted_index(field)?;
         let mut stream = index.terms().range().ge(base).into_stream()?;
-        while stream.advance() && stream.key().starts_with(base) {
+        while !pace.late() && stream.advance() && stream.key().starts_with(base) {
             stats.sum_total_term_freq += u64::from(stream.value().doc_freq);
         }
     }

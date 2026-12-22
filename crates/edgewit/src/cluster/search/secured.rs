@@ -14,7 +14,7 @@ use axum::{
 use edgewit_core::restrict;
 use serde::{Deserialize, Serialize};
 
-use super::{Plan, ShardAnswer, ShardSearch, run_shards};
+use super::{Plan, ShardSearch, run_shards};
 use crate::{
     cluster::route::Context,
     error::OpenSearchError,
@@ -85,10 +85,5 @@ pub async fn endpoint(State(context): State<Arc<Context>>, body: Bytes) -> Respo
     };
     let reader = Reader::of(asked.identity.subject(layer));
     let engine = Arc::clone(&context.engine);
-    let answer: Result<ShardAnswer, _> =
-        tokio::task::spawn_blocking(move || run_shards(&engine, &asked.search, &reader)).await;
-    match answer.map(|answer| postcard::to_allocvec(&answer)) {
-        Ok(Ok(bytes)) => bytes.into_response(),
-        _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
+    super::respond(move || run_shards(&engine, &asked.search, &reader)).await
 }

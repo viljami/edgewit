@@ -32,11 +32,12 @@ use serde_json::Value;
 use super::{
     Cluster,
     route::Context as Node,
-    search::{ShardSearch, failed},
+    search::{ShardSearch, failed, late},
 };
 use crate::{
     contexts::{self, Context, Contexts, Scroll},
     error::OpenSearchError,
+    search::listening,
     security::{identity::Identity, restrictions::Reader},
 };
 
@@ -90,7 +91,7 @@ pub enum Answer {
     },
 }
 
-/// Sends `ask` to `member`, this node in process.
+/// Sends `ask` to `member`, this node in process: its answer, and whether its search stopped early.
 ///
 /// # Errors
 ///
@@ -99,11 +100,11 @@ pub async fn send(
     (cluster, engine): (&Arc<Cluster>, &Arc<Engine>),
     member: &Member,
     ask: Ask,
-) -> Result<Answer, Response> {
-    let answer = if member.id == cluster.local.id {
+) -> Result<(Answer, bool), Response> {
+    let (answer, late) = if member.id == cluster.local.id {
         let (engine, contexts) = (Arc::clone(engine), Arc::clone(&cluster.contexts));
         let layer = cluster.security.get().cloned();
-        tokio::task::spawn_blocking(move || run(&engine, &contexts, layer.as_deref(), ask))
+        listening(move || run(&engine, &contexts, layer.as_deref(), ask))
             .await
             .map_err(|_| failed(500, "a shard search panicked".to_owned()))?
     } else {
@@ -126,11 +127,13 @@ pub async fn send(
                 String::from_utf8_lossy(&reply.body).into_owned(),
             ));
         }
-        postcard::from_bytes(&reply.body).map_err(|err| failed(500, err.to_string()))?
+        let answer =
+            postcard::from_bytes(&reply.body).map_err(|err| failed(500, err.to_string()))?;
+        (answer, late::stopped(&reply.headers))
     };
     match answer {
         Answer::Failed { status, body } => Err(failed(status, body)),
-        answer => Ok(answer),
+        answer => Ok((answer, late)),
     }
 }
 
@@ -141,20 +144,20 @@ pub async fn endpoint(State(node): State<Arc<Node>>, body: Bytes) -> Response {
     };
     let (engine, contexts) = (Arc::clone(&node.engine), Arc::clone(&node.cluster.contexts));
     let layer = node.cluster.security.get().cloned();
-    let answer =
-        tokio::task::spawn_blocking(move || run(&engine, &contexts, layer.as_deref(), ask)).await;
-    match answer.map(|answer| postcard::to_allocvec(&answer)) {
-        Ok(Ok(bytes)) => bytes.into_response(),
-        _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    match listening(move || run(&engine, &contexts, layer.as_deref(), ask)).await {
+        Ok((answer, late)) => late::respond(&answer, late),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
 
+/// Runs `ask`: the answer, and whether its search stopped early.
 fn run(
     engine: &Engine,
     contexts: &Contexts,
     layer: Option<&crate::security::Layer>,
     ask: Ask,
-) -> Answer {
+) -> (Answer, bool) {
+    let mut stopped = false;
     let result = match ask {
         Ask::Open {
             search,
@@ -182,7 +185,10 @@ fn run(
             search,
             after,
             keep_ms,
-        } => page(contexts, number, &search, after.as_deref(), keep_ms).map(Answer::Page),
+        } => page(contexts, number, &search, after.as_deref(), keep_ms).map(|(partials, late)| {
+            stopped = late;
+            Answer::Page(partials)
+        }),
         Ask::Free(numbers) => Ok(Answer::Freed(
             numbers
                 .into_iter()
@@ -191,13 +197,14 @@ fn run(
                 .sum(),
         )),
     };
-    result.unwrap_or_else(|err| {
+    let answer = result.unwrap_or_else(|err| {
         let error = OpenSearchError::from(err);
         Answer::Failed {
             status: error.status().as_u16(),
             body: error.body().to_string(),
         }
-    })
+    });
+    (answer, stopped)
 }
 
 fn open(
@@ -231,7 +238,7 @@ fn open(
     context.part = true;
     context.owner = owner;
     let partials = if context.scroll.is_some() {
-        phase(&context, search, None)?
+        phase(&context, search, None)?.0
     } else {
         Vec::new()
     };
@@ -246,7 +253,7 @@ fn page(
     search: &ShardSearch,
     after: Option<&str>,
     keep_ms: Option<u64>,
-) -> Result<Vec<ShardPartial>, IndexError> {
+) -> Result<(Vec<ShardPartial>, bool), IndexError> {
     let context = contexts
         .touch(number, keep_ms.map(Duration::from_millis))
         .ok_or_else(|| contexts::missing(number))?;
@@ -254,17 +261,19 @@ fn page(
     phase(&context, search, after)
 }
 
-/// The query phase of `search` in `context`: for a scroll page, with the tie-breaker and after `after`.
+/// The query phase of `search` in `context`: for a scroll page, with the tie-breaker, after `after` and
+/// without the `timeout`. Also whether it stopped early.
 fn phase(
     context: &Context,
     search: &ShardSearch,
     after: Option<Vec<Value>>,
-) -> Result<Vec<ShardPartial>, IndexError> {
+) -> Result<(Vec<ShardPartial>, bool), IndexError> {
     let body = request::body(&search.body)?;
     let mut parsed = request::search(body.as_ref(), search.from, search.size)?;
     parsed.filters.clone_from(&context.filters);
     if context.scroll.is_some() {
         crate::search::scroll::tie_break(&mut parsed);
+        parsed.timeout = None;
     }
     if after.is_some() {
         parsed.search_after = after;

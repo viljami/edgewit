@@ -17,6 +17,7 @@ use super::{
     column::{Columns, Num},
     compile::{Compiled, Context},
 };
+use crate::stop::Pace;
 use crate::{
     error::IndexError,
     fields,
@@ -243,11 +244,12 @@ impl SliceQuery {
 
     fn docs(&self, reader: &SegmentReader) -> tantivy::Result<BitSet> {
         let mut docs = BitSet::with_max_value(reader.max_doc());
+        let mut pace = Pace::default();
         match &self.by {
             By::Id(field) => {
                 let index = reader.inverted_index(*field)?;
                 let mut terms = index.terms().stream()?;
-                while terms.advance() {
+                while !pace.late() && terms.advance() {
                     let id = String::from_utf8_lossy(terms.key());
                     if !self.contains(i64::from(murmur3(&encode_id(&id), SEED))) {
                         continue;
@@ -264,6 +266,9 @@ impl SliceQuery {
             By::Number(path) => {
                 let columns = Columns::open(reader, path)?;
                 for doc in 0..reader.max_doc() {
+                    if pace.late() {
+                        break;
+                    }
                     let mut values = columns.numbers(doc).peekable();
                     let matched = if values.peek().is_none() {
                         self.contains(0)

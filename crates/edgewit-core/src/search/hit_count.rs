@@ -15,6 +15,7 @@ use crate::{
     error::IndexError,
     fields::lookup,
     mapping::{FieldType, Mappings},
+    stop,
 };
 
 /// How many of `query`'s matches Lucene's count leaves out on `searcher`.
@@ -89,6 +90,7 @@ pub fn count_filtered(
         let found = searcher
             .search(&*compiled, &Count)
             .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
+        stop::check()?;
         total += u64::try_from(found)
             .unwrap_or(u64::MAX)
             .saturating_sub(uncounted(query, &meta.mappings, &searcher));

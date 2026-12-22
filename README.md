@@ -60,6 +60,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   and changes to users, roles and settings, with OpenSearch's field names, in a daily `security-auditlog-*` index here or on another cluster, a webhook, or the
   server log. A client address that fails to log in 10 times within an hour is blocked for 10 minutes,
   as OpenSearch's default failure listener does it.
+- **Searches that know their limits:** each stops at its `timeout` with what it found, stops when its client leaves,
+  and fails with a 429 before it uses up the memory of the node.
 - **Hardened for the edge:** request body, connection and HTTP/2 stream limits on the API and the cluster transport,
   warnings for an open node and for key files others can read, and a Debian 13 image pinned by digest.
 

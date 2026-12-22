@@ -89,7 +89,7 @@ pub async fn ask(
 ) -> Result<Answer, Response> {
     let body = postcard::to_allocvec(ask).map_err(|err| failed(500, &err.to_string()))?;
     let reply = send(cluster, remote, path, body, TIMEOUT).await?;
-    match postcard::from_bytes::<Answer>(&reply) {
+    match postcard::from_bytes::<Answer>(&reply.body) {
         Ok(Answer::Failed { status, body }) => Err(failed(status, &body)),
         Ok(answer) => Ok(answer),
         Err(err) => Err(failed(500, &err.to_string())),

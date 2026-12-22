@@ -22,6 +22,8 @@ use super::{
     sort::{Key, SegmentKeys, SortField, SortKind},
 };
 
+use crate::stop::{self, Pace};
+
 mod by_blocks;
 
 /// How many documents one value-range lookup of a sort column covers.
@@ -191,9 +193,13 @@ impl TopHits {
         let mut child = self.for_segment(ordinal, reader)?;
         if self.prunable() {
             let alive = reader.alive_bitset();
+            let mut pace = Pace::default();
             weight.for_each_pruning(f32::NEG_INFINITY, reader, &mut |doc, score| {
                 if alive.is_none_or(|alive| alive.is_alive(doc)) {
                     child.collect(doc, score);
+                }
+                if pace.late() {
+                    return f32::INFINITY;
                 }
                 child.threshold(count, self.keep)
             })?;
@@ -204,7 +210,8 @@ impl TopHits {
         let alive = reader.alive_bitset();
         let mut scorer = weight.scorer(reader, 1.0)?;
         let mut doc = scorer.doc();
-        while doc != TERMINATED {
+        let mut pace = Pace::default();
+        while doc != TERMINATED && !pace.late() {
             if alive.is_none_or(|alive| alive.is_alive(doc)) {
                 let score = if scoring { scorer.score() } else { 0.0 };
                 child.collect(doc, score);
@@ -323,6 +330,9 @@ impl SegmentCollector for SegmentHits {
     type Fruit = Collected;
 
     fn collect(&mut self, doc: DocId, score: Score) {
+        if stop::late() {
+            return;
+        }
         self.collected.total += 1;
         self.collected.max_score = max(self.collected.max_score, Some(score));
         if self.keep == 0 {

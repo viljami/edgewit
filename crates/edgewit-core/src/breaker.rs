@@ -15,7 +15,7 @@ use serde_json::{Map, Value};
 
 use crate::{
     error::{ErrorKind, IndexError},
-    units,
+    stop, units,
 };
 
 /// The most bytes every running search may keep together; no limit until the node sets one.
@@ -100,13 +100,15 @@ impl Charge {
     ///
     /// # Errors
     ///
-    /// OpenSearch's `circuit_breaking_exception`, naming `what` grew, when the total passes the limit.
+    /// OpenSearch's `circuit_breaking_exception`, naming `what` grew, when the total passes the limit, and
+    /// `task_cancelled_exception` when nobody waits for the search any more.
     pub fn check(&self, what: &str) -> Result<(), IndexError> {
         let grown = GROWN.replace(0);
         self.held.fetch_add(grown, Ordering::Relaxed);
         let used = USED
             .fetch_add(grown, Ordering::Relaxed)
             .saturating_add(grown);
+        stop::check()?;
         if TRIPPED.replace(false) || over(used) {
             REFUSED.fetch_add(1, Ordering::Relaxed);
             return Err(too_large(what, used, LIMIT.load(Ordering::Relaxed)));

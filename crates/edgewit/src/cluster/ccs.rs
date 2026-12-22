@@ -12,6 +12,7 @@ use axum::{
     http::{HeaderMap, Method, StatusCode},
     response::{IntoResponse, Response},
 };
+use edgewit_cluster::client::Reply;
 use edgewit_core::{
     catalog::glob_matches,
     engine::Engine,
@@ -24,7 +25,11 @@ use serde_json::{Value, json};
 use super::{
     Cluster,
     route::Context,
-    search::{Gathered, ShardSearch, failed, gather, reduce},
+    search::{
+        Gathered, ShardSearch, failed, gather,
+        late::{self, Left},
+        reduce,
+    },
 };
 use crate::{
     error::OpenSearchError,
@@ -188,7 +193,9 @@ pub async fn search(
         partials: Vec::new(),
         metas: BTreeMap::new(),
         failed: Vec::new(),
+        late: false,
     };
+    let left = Left::to_find(parsed.timeout);
     if !split.local.is_empty() {
         let local = ShardSearch {
             index: split.local.join(","),
@@ -199,6 +206,7 @@ pub async fn search(
         all.partials.append(&mut gathered.partials);
         all.metas.append(&mut gathered.metas);
         all.failed.append(&mut gathered.failed);
+        all.late |= gathered.late;
     }
     let user = user.map(RemoteUser::of);
     let (mut successful, mut skipped) = (usize::from(!split.local.is_empty()), 0);
@@ -207,6 +215,7 @@ pub async fn search(
         let ask = RemoteSearch {
             search: ShardSearch {
                 index: indices.join(","),
+                body: left.limit(request.body.clone()),
                 ..request.clone()
             },
             user: user.clone(),
@@ -228,6 +237,7 @@ pub async fn search(
 
 /// Adds a remote cluster's partials, naming its indices and hits `alias:index`.
 fn add_remote(all: &mut Gathered, alias: &str, gathered: Gathered) {
+    all.late |= gathered.late;
     let named = |index: &str| format!("{alias}:{index}");
     for mut partial in gathered.partials {
         partial.index = named(&partial.index);
@@ -259,7 +269,7 @@ async fn ask_remote(
 ) -> Result<Gathered, Response> {
     let body = postcard::to_allocvec(ask).map_err(|err| failed(500, err.to_string()))?;
     let reply = send(cluster, remote, PATH, body, TIMEOUT).await?;
-    match postcard::from_bytes::<RemoteAnswer>(&reply) {
+    match postcard::from_bytes::<RemoteAnswer>(&reply.body) {
         Ok(RemoteAnswer::Search {
             partials,
             metas,
@@ -268,13 +278,14 @@ async fn ask_remote(
             partials,
             metas: serde_json::from_str(&metas).map_err(|err| failed(500, err.to_string()))?,
             failed: missing,
+            late: late::stopped(&reply.headers),
         }),
         Ok(RemoteAnswer::Failed { status, body }) => Err(failed(status, body)),
         Err(err) => Err(failed(500, err.to_string())),
     }
 }
 
-/// Sends `body` to `path` on the nodes of `remote` in turn, until one answers with success: its answer.
+/// Sends `body` to `path` on the nodes of `remote` in turn, until one answers with success: its reply.
 ///
 /// # Errors
 ///
@@ -285,7 +296,7 @@ pub(crate) async fn send(
     path: &str,
     body: Vec<u8>,
     timeout: Duration,
-) -> Result<Bytes, Response> {
+) -> Result<Reply, Response> {
     let mut last = format!("no address for remote cluster [{}]", remote.alias);
     for addr in remote.addresses() {
         let reply = cluster
@@ -300,7 +311,7 @@ pub(crate) async fn send(
             )
             .await;
         match reply {
-            Ok(reply) if reply.status.is_success() => return Ok(reply.body),
+            Ok(reply) if reply.status.is_success() => return Ok(reply),
             Ok(reply) => last = String::from_utf8_lossy(&reply.body).into_owned(),
             Err(err) => last = err.to_string(),
         }
@@ -326,7 +337,9 @@ pub async fn endpoint(State(context): State<Arc<Context>>, body: Bytes) -> Respo
     let Ok(ask) = postcard::from_bytes::<RemoteSearch>(&body) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let answer = match run(&context, &ask).await {
+    let found = run(&context, &ask).await;
+    let late = found.as_ref().is_ok_and(|gathered| gathered.late);
+    let answer = match found {
         Ok(gathered) => match serde_json::to_string(&gathered.metas) {
             Ok(metas) => RemoteAnswer::Search {
                 partials: gathered.partials,
@@ -349,10 +362,7 @@ pub async fn endpoint(State(context): State<Arc<Context>>, body: Bytes) -> Respo
             }
         }
     };
-    match postcard::to_allocvec(&answer) {
-        Ok(bytes) => bytes.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
+    late::respond(&answer, late)
 }
 
 /// Checks the user's permission with this cluster's roles, then gathers the search's partials here.

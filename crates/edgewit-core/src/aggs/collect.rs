@@ -6,7 +6,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use tantivy::{
-    DocId, Score, SegmentOrdinal, SegmentReader,
+    COLLECT_BLOCK_BUFFER_LEN, DocId, DocSet, Score, SegmentOrdinal, SegmentReader,
     collector::{Collector, SegmentCollector},
     query::Weight,
 };
@@ -18,7 +18,7 @@ use super::{
     reader::Reader,
     state::State,
 };
-use crate::{breaker::Charge, error::IndexError};
+use crate::{breaker::Charge, error::IndexError, stop};
 
 /// One shard's states, or why the search must stop once its memory passed the node's limit.
 type Shared = Arc<Mutex<Result<Vec<State>, IndexError>>>;
@@ -80,13 +80,16 @@ pub struct SegmentAggregating {
 impl SegmentAggregating {
     /// Takes `found`, matches in order, copying them into the block a run at a time.
     fn add(&mut self, mut found: &[DocId]) {
-        while !found.is_empty() {
+        while !found.is_empty() && !stop::late() {
             let take = (BLOCK - self.docs.len()).min(found.len());
             self.docs.extend_from_slice(&found[..take]);
             self.count += u64::try_from(take).unwrap_or(u64::MAX);
             found = &found[take..];
             if self.docs.len() == BLOCK {
                 self.flush();
+                if stop::now() {
+                    break;
+                }
             }
         }
     }
@@ -96,7 +99,8 @@ impl SegmentAggregating {
         let alive = reader.alive_bitset();
         let step = DocId::try_from(BLOCK).unwrap_or(DocId::MAX);
         let mut start = 0;
-        while start < reader.max_doc() {
+        let mut stopped = false;
+        while start < reader.max_doc() && !stopped {
             let end = reader.max_doc().min(start.saturating_add(step));
             match alive {
                 None => self.docs.extend(start..end),
@@ -107,6 +111,7 @@ impl SegmentAggregating {
             self.count += u64::try_from(self.docs.len()).unwrap_or(u64::MAX);
             self.flush();
             start = end;
+            stopped = start < reader.max_doc() && stop::now();
         }
     }
 
@@ -158,27 +163,42 @@ impl Collector for Aggregating {
         false
     }
 
-    /// Takes the matches a block at a time, as the query finds them, rather than one call per document.
+    /// Takes the matches a block at a time, as the query finds them, rather than one call per document, and stops
+    /// once the search is late.
     fn collect_segment(
         &self,
         weight: &dyn Weight,
         segment: SegmentOrdinal,
         reader: &SegmentReader,
     ) -> tantivy::Result<u64> {
+        if segment > 0 && stop::now() {
+            return Ok(0);
+        }
         let mut child = self.for_segment(segment, reader)?;
         if self.every {
             child.every(reader);
             return Ok(child.harvest());
         }
-        match reader.alive_bitset() {
-            None => weight.for_each_no_score(reader, &mut |found| child.add(found))?,
-            Some(alive) => weight.for_each_no_score(reader, &mut |found| {
-                for &doc in found {
-                    if alive.is_alive(doc) {
-                        child.collect(doc, 0.0);
+        let alive = reader.alive_bitset();
+        let mut scorer = weight.scorer(reader, 1.0)?;
+        let mut found = [0; COLLECT_BLOCK_BUFFER_LEN];
+        while !stop::late() {
+            let count = scorer.fill_buffer(&mut found);
+            if stop::late() {
+                // What a query found as it stopped may be wrong.
+                break;
+            }
+            match alive {
+                None => child.add(&found[..count]),
+                Some(alive) => {
+                    for &doc in found[..count].iter().filter(|&&doc| alive.is_alive(doc)) {
+                        child.add(&[doc]);
                     }
                 }
-            })?,
+            }
+            if count < found.len() {
+                break;
+            }
         }
         Ok(child.harvest())
     }

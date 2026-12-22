@@ -283,6 +283,7 @@ impl From<IndexError> for OpenSearchError {
             | ErrorKind::SearchContextMissingException => StatusCode::NOT_FOUND,
             ErrorKind::IoException
             | ErrorKind::IllegalStateException
+            | ErrorKind::TaskCancelledException
             | ErrorKind::AggregationExecutionException
             | ErrorKind::AggregationInitializationException
             | ErrorKind::RepositoryException

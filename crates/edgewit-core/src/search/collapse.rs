@@ -18,6 +18,7 @@ use crate::{
     fields,
     json_tree::{self, Field, Kind},
     mapping::FieldType,
+    stop,
 };
 
 /// The most values a collapse keeps, OpenSearch's `search.max_buckets`.
@@ -140,6 +141,9 @@ pub fn search(
     let mut result = super::search(targets, &narrowed(request, &heads))?;
     result.total = total;
     for hit in &mut result.hits {
+        if stop::shown() {
+            break;
+        }
         let key = (text(&hit["_index"]), text(&hit["_id"]));
         let Some(value) = heads.get(&key).cloned() else {
             continue;
@@ -171,10 +175,15 @@ pub fn shard_phase(
     collapse: &Collapse,
 ) -> Result<Vec<super::partial::ShardPartial>, IndexError> {
     let mut partials = Vec::new();
-    for target in targets {
+    for (place, target) in targets.iter().enumerate() {
+        if place > 0 && stop::now() {
+            partials.push(super::partial::ShardPartial::unread(&target.0, &target.1));
+            continue;
+        }
         let one = std::slice::from_ref(target);
         let (total, heads) = heads(one, request, collapse)?;
-        for mut partial in super::partial::shard_phase(one, &narrowed(request, &heads))? {
+        let (found, _) = super::partial::shard_phase(one, &narrowed(request, &heads))?;
+        for mut partial in found {
             partial.total = total.map_or(0, |(value, _)| value);
             for hit in &mut partial.hits {
                 let mut rendered: Value =
@@ -249,6 +258,9 @@ fn heads(
     // Each value's best document.
     let mut heads: BTreeMap<(String, String), Value> = BTreeMap::new();
     for value in &values {
+        if stop::shown() {
+            break;
+        }
         let term = Query::Term {
             field: field.clone(),
             value: value.clone(),

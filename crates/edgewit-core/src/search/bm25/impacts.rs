@@ -17,6 +17,7 @@ use tantivy::{
 };
 
 use super::{Norms, int_to_byte4};
+use crate::stop::Pace;
 
 /// Postings per block.
 const BLOCK: usize = 128;
@@ -147,8 +148,9 @@ pub fn prune(
     };
     let mut doc = postings.doc();
     let mut next = 0;
+    let mut pace = Pace::default();
     while let Some(block) = blocks.get(next) {
-        if doc == TERMINATED {
+        if doc == TERMINATED || pace.late() {
             break;
         }
         next += 1;
@@ -171,7 +173,7 @@ pub fn prune(
             doc = postings.seek(last.saturating_add(1));
             continue;
         }
-        while doc != TERMINATED && doc <= block.last {
+        while doc != TERMINATED && doc <= block.last && !pace.late() {
             let found = scoring.score(postings.term_freq(), scoring.length(doc));
             if found > threshold {
                 threshold = callback(doc, found);

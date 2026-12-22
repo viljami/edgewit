@@ -19,6 +19,7 @@ use crate::search::{
     column::spans::{BLOCK, spans},
     sort::{Key, SortKind},
 };
+use crate::stop::{self, Pace};
 
 impl TopHits {
     /// The segment's hits and count read best block first, when the first sort field is a whole-number column and
@@ -86,6 +87,9 @@ impl TopHits {
             read_to: 0,
         };
         for index in order {
+            if stop::now() {
+                break;
+            }
             let start = DocId::try_from(index)
                 .unwrap_or(DocId::MAX)
                 .saturating_mul(BLOCK);
@@ -116,7 +120,8 @@ impl TopHits {
         let mut scorer = weight.scorer(reader, 1.0)?;
         let (mut total, count) = (0, self.remaining());
         let mut doc = scorer.doc();
-        while doc != TERMINATED && total <= count {
+        let mut pace = Pace::default();
+        while doc != TERMINATED && total <= count && !pace.late() {
             if alive.is_none_or(|alive| alive.is_alive(doc)) {
                 total += 1;
             }
@@ -163,7 +168,7 @@ impl Reading<'_> {
         } else {
             self.scorer.seek(start)
         };
-        while doc < end {
+        while doc < end && !stop::late() {
             if alive.is_none_or(|alive| alive.is_alive(doc))
                 && !sorts_after(&self.column, self.descending, doc, worst)
             {

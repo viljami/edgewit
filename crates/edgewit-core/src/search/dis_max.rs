@@ -13,6 +13,7 @@ use super::{
     query::Query as Parsed,
 };
 use crate::error::IndexError;
+use crate::stop::Pace;
 
 /// `queries` on a shard, combined by their best score.
 ///
@@ -137,11 +138,15 @@ impl Weight for DisMaxWeight {
         }
         let mut scorer = self.score_segment(reader, 1.0)?;
         let mut threshold = threshold;
+        let mut pace = Pace::default();
         let mut doc = scorer.doc();
         while doc != TERMINATED {
             let score = scorer.score();
             if score > threshold {
                 threshold = callback(doc, score);
+            }
+            if pace.late() {
+                break;
             }
             doc = scorer.advance();
         }
