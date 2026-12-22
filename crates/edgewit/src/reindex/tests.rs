@@ -1,6 +1,9 @@
 //! The `_bulk` body a cluster node writes a reindex batch with.
 
-use edgewit_core::bulk::{Action, Operation, Payload};
+use edgewit_core::{
+    bulk::{Action, Operation, Payload},
+    if_match::IfMatch,
+};
 
 use super::ndjson;
 
@@ -12,6 +15,7 @@ fn ndjson_names_the_pipeline_of_an_operation_that_has_one() {
         id: Some("1".into()),
         payload: Payload::Source(r#"{"a":1}"#.into()),
         pipeline: pipeline.map(str::to_owned),
+        if_match: IfMatch::default(),
         routing: None,
     };
     assert_eq!(

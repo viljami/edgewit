@@ -104,6 +104,7 @@ fn items_show_the_outcome_and_its_status(
         outcome,
         version: 2,
         seq_no: 7,
+        primary_term: 1,
         copies: u64::from(outcome != Outcome::Noop),
     };
     let rendered = render_item(item(Ok(written)), refresh);

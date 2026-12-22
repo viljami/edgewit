@@ -7,6 +7,7 @@ use edgewit_core::{
     bulk::{self, Action, Operation, Payload},
     catalog::Catalog,
     engine::Engine,
+    if_match::IfMatch,
 };
 use http::Method;
 use serde_json::json;
@@ -40,6 +41,7 @@ fn single_node(data_dir: &Path) {
             id: Some(n.to_string()),
             payload: Payload::Source(json!({"n": n}).to_string()),
             pipeline: None,
+            if_match: IfMatch::default(),
             routing: None,
         })
         .collect();
