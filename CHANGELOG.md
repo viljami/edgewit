@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.49.0](https://github.com/viljami/edgewit/compare/v3.48.0...v3.49.0) - 2026-12-22
+
+### Added
+
+- accept the storage settings that clients and log shippers send
+
 ## [3.48.0](https://github.com/viljami/edgewit/compare/v3.47.0...v3.48.0) - 2026-12-22
 
 ### Added
