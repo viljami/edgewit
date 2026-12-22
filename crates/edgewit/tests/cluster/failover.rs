@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use super::Cluster;
 
 /// `logs` with one shard on every data node: a primary and two replicas.
-const DOCUMENTS: &str = r#"{"settings":{"number_of_shards":1,"number_of_replicas":2,
+pub(super) const DOCUMENTS: &str = r#"{"settings":{"number_of_shards":1,"number_of_replicas":2,
     "unassigned":{"node_left":{"delayed_timeout":"0"}}},
     "mappings":{"properties":{"n":{"type":"long"},"tag":{"type":"keyword"},
         "filler":{"type":"keyword","index":false}}}}"#;
@@ -34,7 +34,7 @@ fn too_large_to_buffer() -> usize {
 }
 
 /// Stops (`STOP`) or continues (`CONT`) the process of node `at` without ending it.
-fn signal(cluster: &Cluster, at: usize, name: &str) {
+pub(super) fn signal(cluster: &Cluster, at: usize, name: &str) {
     let pid = cluster.nodes[at]
         .child
         .as_ref()
