@@ -10,7 +10,7 @@ use rcgen::{BasicConstraints, CertificateParams, ExtendedKeyUsagePurpose, IsCa, 
 use super::{Cluster, LOGS};
 
 /// A test authority and one certificate for every node (all on 127.0.0.1), as `transport.tls.*` variables.
-fn certificates(dir: &Path) -> Vec<(String, String)> {
+pub(super) fn certificates(dir: &Path) -> Vec<(String, String)> {
     let ca_key = KeyPair::generate().unwrap();
     let mut ca = CertificateParams::new(Vec::new()).unwrap();
     ca.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);

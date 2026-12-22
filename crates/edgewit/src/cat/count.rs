@@ -18,7 +18,7 @@ use crate::{
     params,
     security::{
         Caller,
-        restrictions::{self, Reader, unsupported},
+        restrictions::{self, Reader},
     },
     state::AppState,
 };
@@ -89,13 +89,9 @@ async fn count(
     params::check(uri, query, PARAMS)?;
     let engine = state.engine;
     if let Some(cluster) = state.cluster {
-        if reader.restricts() {
-            return Err(unsupported("A count in a cluster", None).into());
-        }
         // In a cluster the count fans out as `_count` does; the shards no node holds are left out.
         let answer = crate::cluster::search::count(
-            &cluster,
-            &engine,
+            (&cluster, &engine, &reader),
             &expr,
             b"{}",
             crate::preference::Preference::default(),

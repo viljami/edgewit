@@ -137,6 +137,9 @@ order of the later items.
 - **API keys (vNEXT):** OpenSearch 3.7's `_plugins/_security/api/apitokens`, so scripts and pipelines sign in with
   `Authorization: ApiKey` and a key's own scoped permissions instead of a user's password, and keys can be revoked
   at once. See [API keys](../../guides/users-and-roles/#api-keys).
+- **Document- and field-level security in a cluster (vNEXT):** a restricted user's searches, counts, gets and `_mget`
+  work on any node of a cluster; each node applies the user's `dls`, `fls` and `masked_fields` to its own shards, as
+  OpenSearch does. See [Document- and field-level security](../../guides/users-and-roles/#document--and-field-level-security).
 
 ## Next
 
@@ -147,8 +150,7 @@ order of the later items.
     `alias:index` in `_search` are done, vNEXT).
   - **Reads without refusals:** scroll, point in time and `slice` in a cluster, `collapse`, `top_hits` and `filters`
     across nodes, and `_validate` and `_explain` in a cluster.
-  - **Admin without refusals:** background tasks (`wait_for_completion=false`), document- and field-level security
-    and security changes through the REST API in a cluster, and custom `routing`.
+  - **Admin without refusals:** background tasks (`wait_for_completion=false`), security changes through the REST API in a cluster, and custom `routing`.
   - **Segment replication:** replicas copy the primary's segments instead of indexing every document again.
   - **Remote-backed storage:** segments and the write-ahead log kept in object storage, so a lost node's shards come
     back without a live copy.
@@ -159,8 +161,8 @@ order of the later items.
   Balancing by shard size, `total_shards_per_node`, `_cluster/stats` and `level=shards` in health also remain from the
   allocation milestones.
 - **The rest of OpenSearch's security plugin,** one release each: the rest of the compliance audit (security
-  changes, settings changes, webhook and remote sinks), field masking and API keys are done; document- and
-  field-level security in a cluster, and Dashboards tenants follow.
+  changes, settings changes, webhook and remote sinks), field masking, API keys and document- and field-level security
+  in a cluster are done; Dashboards tenants follow.
 - **The change feed, continued.** Cheap polls (an indexed `_seq_no`, so a read skips unchanged documents), long
   polling (a read that waits for the next change), and document- and field-level security applied to the feed (reads
   from any node of a cluster are done, vNEXT).
