@@ -112,11 +112,13 @@ fn collect(query: &Query, out: &mut Vec<Matcher>) {
                 collect(clause, out);
             }
         }
-        Query::Match(query) => words(
-            Some(std::slice::from_ref(&query.field)),
-            &text(&query.query),
-            out,
-        ),
+        Query::Match(query) => {
+            let fields = Some(vec![query.field.clone()]);
+            let mut split = split_words(&text(&query.query));
+            let last = split.pop_if(|_| query.last_is_prefix);
+            near_words(fields.clone(), split, query.fuzzy.as_ref(), out);
+            out.extend(last.map(|last| matcher(fields, Word::Prefix(last))));
+        }
         Query::MatchPhrase(query) => {
             words(
                 Some(std::slice::from_ref(&query.field)),
@@ -128,15 +130,14 @@ fn collect(query: &Query, out: &mut Vec<Matcher>) {
             let fields = Some(vec![query.field.clone()]);
             let mut split = split_words(&query.query);
             let last = split.pop();
-            if !split.is_empty() {
-                out.push(matcher(fields.clone(), Word::Text(split.join(" "), split)));
-            }
+            near_words(fields.clone(), split, None, out);
             if let Some(last) = last {
                 out.push(matcher(fields, Word::Prefix(last)));
             }
         }
         Query::MultiMatch(query) => {
-            words(names(&query.fields).as_deref(), &text(&query.query), out);
+            let split = split_words(&text(&query.query));
+            near_words(names(&query.fields), split, query.fuzzy.as_ref(), out);
         }
         Query::Fuzzy(query) => {
             let fields = query
@@ -248,6 +249,24 @@ fn words(fields: Option<&[String]>, text: &str, out: &mut Vec<Matcher>) {
         fields.map(<[String]>::to_vec),
         Word::Text(text.to_owned(), split_words(text)),
     ));
+}
+
+/// The words `split` of `text`, or with `fuzzy` the words near them.
+fn near_words(
+    fields: Option<Vec<String>>,
+    split: Vec<String>,
+    fuzzy: Option<&fuzzy::Options>,
+    out: &mut Vec<Matcher>,
+) {
+    match fuzzy {
+        Some(options) => out.extend(
+            split
+                .iter()
+                .map(|word| matcher(fields.clone(), fuzzy_word(word, options))),
+        ),
+        None if split.is_empty() => {}
+        None => out.push(matcher(fields, Word::Text(split.join(" "), split))),
+    }
 }
 
 fn matcher(fields: Option<Vec<String>>, word: Word) -> Matcher {

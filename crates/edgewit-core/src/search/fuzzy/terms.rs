@@ -5,8 +5,10 @@
 
 use std::collections::BTreeMap;
 
+use tantivy::{Searcher, Term, query::FuzzyTermQuery, schema::Field};
+
+use super::automaton::After;
 use crate::stop::Pace;
-use tantivy::{Searcher, schema::Field};
 
 /// One term of the expansion.
 #[derive(Debug, Clone, PartialEq)]
@@ -23,6 +25,10 @@ pub struct Rule {
     pub transpositions: bool,
 }
 
+/// The longest word an automaton is built for, in characters: its memory grows with the word. The terms that share a longer
+/// word's prefix are all read.
+const LONGEST: usize = 64;
+
 /// The terms of `field` under `base` (a JSON path and the string type) that `rule` lets match `term`, with their
 /// boosts; all of them, or the best `size`, in term order.
 pub fn expand(
@@ -34,20 +40,26 @@ pub fn expand(
     size: Option<usize>,
 ) -> tantivy::Result<Vec<Expanded>> {
     let query: Vec<char> = term.chars().collect();
-    // Lucene asks for the exact term alone when no edit is allowed or the prefix is the whole term.
-    let exact = rule.max_edits == 0 || rule.prefix_length >= term.encode_utf16().count();
-    let prefix: String = query.iter().take(rule.prefix_length).collect();
+    let (prefix, rest) = query.split_at(rule.prefix_length.min(query.len()));
     let mut start = base.to_vec();
-    start.extend_from_slice(prefix.as_bytes());
+    start.extend(prefix.iter().collect::<String>().bytes());
+    let near = FuzzyTermQuery::new(
+        Term::from_field_text(field, &rest.iter().collect::<String>()),
+        u8::try_from(rule.max_edits).unwrap_or(u8::MAX),
+        rule.transpositions,
+    );
     let mut found: BTreeMap<String, f32> = BTreeMap::new();
     let mut pace = Pace::default();
     for reader in searcher.segment_readers() {
         let index = reader.inverted_index(field)?;
-        let mut stream = index.terms().range().ge(&start).into_stream()?;
+        let near = After {
+            start: start.clone(),
+            word: (rest.len() <= LONGEST)
+                .then(|| near.automaton())
+                .transpose()?,
+        };
+        let mut stream = index.terms().search(near).into_stream()?;
         while !pace.late() && stream.advance() {
-            if !stream.key().starts_with(&start) {
-                break;
-            }
             let Ok(text) = std::str::from_utf8(&stream.key()[base.len()..]) else {
                 continue;
             };
@@ -55,38 +67,40 @@ pub fn expand(
                 continue;
             }
             let candidate: Vec<char> = text.chars().collect();
-            let edits = if exact {
-                (candidate == query).then_some(0)
-            } else {
-                edits(
-                    &query[prefix.chars().count()..],
-                    &candidate[prefix.chars().count()..],
-                    rule,
-                )
-            };
-            if let Some(edits) = edits {
+            if let Some(edits) = edits(rest, &candidate[prefix.len()..], rule) {
                 found.insert(text.to_owned(), boost(edits, candidate.len(), query.len()));
+            }
+            // Holds no more than twice what it keeps, however many terms are near.
+            if let Some(size) = size
+                && found.len() > size.saturating_mul(2)
+            {
+                found = best(found, size);
             }
         }
     }
-    let mut terms: Vec<Expanded> = found
-        .into_iter()
-        .map(|(text, boost)| Expanded { text, boost })
-        .collect();
     if let Some(size) = size {
-        // Best boost first, then the smaller term, as Lucene's queue keeps them.
-        terms.sort_by(|a, b| {
-            b.boost
-                .total_cmp(&a.boost)
-                .then_with(|| a.text.cmp(&b.text))
-        });
-        terms.truncate(size);
-        terms.sort_by(|a, b| a.text.cmp(&b.text));
+        found = best(found, size);
     }
-    Ok(terms)
+    Ok(found
+        .into_iter()
+        .map(|(text, boost)| Expanded {
+            text,
+            boost: boost.max(0.0),
+        })
+        .collect())
+}
+
+/// The `size` terms with the best boost, then the smaller ones, as Lucene's queue keeps them.
+fn best(found: BTreeMap<String, f32>, size: usize) -> BTreeMap<String, f32> {
+    let mut terms: Vec<(String, f32)> = found.into_iter().collect();
+    // Stable, so equal boosts stay in term order.
+    terms.sort_by(|(_, a), (_, b)| b.total_cmp(a));
+    terms.truncate(size);
+    terms.into_iter().collect()
 }
 
 /// Lucene's boost of a term `edits` away: 1 for the term itself, else `1 - edits / min(lengths)` in `f32`.
+/// Less than 0 for a term shorter than its edits, which ranks it last and adds nothing to a score.
 fn boost(edits: usize, candidate: usize, query: usize) -> f32 {
     if edits == 0 {
         return 1.0;

@@ -116,13 +116,16 @@ fn pure_disjunction(query: &Query, ctx: &Context<'_>) -> Result<Option<Vec<Compi
             }
             Ok(Some(parts))
         }
-        Query::Match(inner) => super::text::disjunction_parts(ctx, inner),
+        Query::Match(inner) => match super::by_word::by_word(ctx.mappings, inner) {
+            Some(words) => pure_disjunction(&words, ctx),
+            None => super::text::disjunction_parts(ctx, inner),
+        },
         Query::MultiMatch(inner) => {
             if let Some(summed) = super::multi_match::as_bool(ctx, inner) {
                 return pure_disjunction(&Query::Bool(summed), ctx);
             }
             match super::multi_match::single_match(ctx, inner) {
-                Some(single) => super::text::disjunction_parts(ctx, &single),
+                Some(single) => pure_disjunction(&Query::Match(single), ctx),
                 None => Ok(None),
             }
         }

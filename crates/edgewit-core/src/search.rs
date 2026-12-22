@@ -4,6 +4,7 @@
 
 pub mod bm25;
 pub mod boolean;
+pub mod by_word;
 pub mod clauses;
 pub mod collapse;
 pub mod collect;

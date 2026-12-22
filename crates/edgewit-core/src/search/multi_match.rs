@@ -9,6 +9,7 @@ use super::{
     compile::{Compiled, Context},
     dis_max::DisMax,
     full_text::{Match, MatchPhrase, Operator, no_null, operator, slop, text, zero_terms},
+    fuzzy,
     query::{Bool, Query, boost, object, unsupported},
     source::glob,
 };
@@ -45,6 +46,8 @@ pub struct MultiMatch {
     pub zero_terms_all: bool,
     /// As given; `None` is lenient when the fields include `*`.
     pub lenient: Option<bool>,
+    /// How each word finds the terms near it; `None` finds the word itself.
+    pub fuzzy: Option<fuzzy::Options>,
     pub boost: f32,
 }
 
@@ -53,7 +56,7 @@ pub struct MultiMatch {
 /// # Errors
 ///
 /// OpenSearch's errors for a missing query text, an unknown parameter or type, and numbers that do not parse;
-/// Edgewit's own `parsing_exception` for `fuzziness` and the types it does not have.
+/// Edgewit's own `parsing_exception` for the types it does not have.
 pub fn parse(body: &Node) -> Result<Query, IndexError> {
     let mut parsed = MultiMatch {
         query: Value::Null,
@@ -66,8 +69,10 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         slop: 0,
         zero_terms_all: false,
         lenient: None,
+        fuzzy: None,
         boost: 1.0,
     };
+    let mut fuzzy = fuzzy::Params::default();
     for param in object("multi_match", body)? {
         let value = no_null("multi_match", param)?;
         match param.name.as_str() {
@@ -82,25 +87,21 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             "zero_terms_query" => parsed.zero_terms_all = zero_terms(value)?,
             "lenient" => parsed.lenient = Some(value.to_value() == Value::Bool(true)),
             "boost" => parsed.boost = boost("multi_match", value)?,
-            "fuzziness" => {
-                return Err(IndexError::parsing(
-                    "[multi_match] query parameter [fuzziness] is not supported by Edgewit",
-                    value.pos,
-                ));
-            }
-            "_name"
-            | "prefix_length"
-            | "max_expansions"
-            | "fuzzy_transpositions"
-            | "fuzzy_rewrite"
-            | "auto_generate_synonyms_phrase_query"
-            | "cutoff_frequency" => {}
+            "_name" | "auto_generate_synonyms_phrase_query" | "cutoff_frequency" => {}
+            _ if fuzzy.set("multi_match", param)? => {}
             _ => return Err(unsupported("multi_match", param)),
         }
     }
     if parsed.query.is_null() {
         return Err(IndexError::parsing(
             "No text specified for multi_match query",
+            body.end,
+        ));
+    }
+    parsed.fuzzy = fuzzy.finish("multi_match")?;
+    if parsed.fuzzy.is_some() && parsed.kind == Type::Phrase {
+        return Err(IndexError::parsing(
+            "Fuzziness not allowed for type [phrase]",
             body.end,
         ));
     }
@@ -200,14 +201,14 @@ fn lenient(query: &MultiMatch) -> bool {
 /// The `match` that `query` runs on `field`, boosted by the field's boost.
 fn field_match(query: &MultiMatch, field: &str, weight: f32) -> Match {
     Match {
-        field: field.to_owned(),
-        query: query.query.clone(),
         operator: query.operator,
         minimum_should_match: query.minimum_should_match.clone(),
         analyzer: query.analyzer.clone(),
         zero_terms_all: query.zero_terms_all,
         lenient: lenient(query),
+        fuzzy: query.fuzzy,
         boost: query.boost * weight,
+        ..Match::new(field, query.query.clone())
     }
 }
 

@@ -9,6 +9,7 @@ use tantivy::{
 use super::{
     bm25::{Clause, Stats, TextQuery},
     boolean::minimum_should_match,
+    by_word::by_word,
     compile::{self, Compiled, Context, shard_error},
     full_text::{Match, MatchPhrase, Operator},
 };
@@ -133,8 +134,11 @@ pub fn match_phrase(
 ///
 /// `query_shard_exception` for an unknown `analyzer`, and those of `term` on other fields.
 pub fn match_query(ctx: &Context<'_>, query: &Match) -> Result<Compiled, crate::error::IndexError> {
+    if let Some(words) = by_word(ctx.mappings, query) {
+        return compile::compile(&words, ctx);
+    }
     let analysis = Analysis {
-        name: "match",
+        name: query.name(),
         field: &query.field,
         query: &query.query,
         analyzer: query.analyzer.as_deref(),

@@ -194,17 +194,14 @@ impl Expander<'_> {
             && kind != Type::Phrase
         {
             return Query::Match(Match {
-                field: name.clone(),
-                query: Value::String(text.to_owned()),
                 operator: match self.query.default_operator {
                     Operator::Or => MatchOperator::Or,
                     Operator::And => MatchOperator::And,
                 },
-                minimum_should_match: None,
                 analyzer: self.query.analyzer.clone(),
-                zero_terms_all: false,
                 lenient,
                 boost: boost * weight,
+                ..Match::new(name, Value::String(text.to_owned()))
             });
         }
         Query::MultiMatch(MultiMatch {
@@ -221,6 +218,7 @@ impl Expander<'_> {
             slop,
             zero_terms_all: false,
             lenient: Some(lenient),
+            fuzzy: None,
             boost,
         })
     }

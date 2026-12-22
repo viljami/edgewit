@@ -19,10 +19,16 @@ pub fn set_max_clauses(limit: usize) {
     CLAUSES.store(limit, Ordering::Relaxed);
 }
 
+/// How many clauses one `bool` may hold.
+#[must_use]
+pub fn max_clauses() -> usize {
+    CLAUSES.load(Ordering::Relaxed)
+}
+
 /// Whether one `bool` may not hold `clauses` clauses.
 #[must_use]
 pub fn too_many(clauses: usize) -> bool {
-    clauses > CLAUSES.load(Ordering::Relaxed)
+    clauses > max_clauses()
 }
 
 /// Refuses a `bool`, or a `match` of `clauses` words, that is too large.
@@ -32,7 +38,7 @@ pub fn too_many(clauses: usize) -> bool {
 /// OpenSearch's `query_shard_exception` with Lucene's reason.
 pub fn check_clauses(ctx: &Context<'_>, clauses: usize) -> Result<(), IndexError> {
     if too_many(clauses) {
-        let limit = CLAUSES.load(Ordering::Relaxed);
+        let limit = max_clauses();
         return Err(shard_error(
             ctx,
             format!("failed to create query: maxClauseCount is set to {limit}"),
@@ -47,7 +53,7 @@ pub fn check_clauses(ctx: &Context<'_>, clauses: usize) -> Result<(), IndexError
 ///
 /// Lucene's `too_many_clauses`.
 pub fn check_bool(clauses: usize) -> Result<(), IndexError> {
-    let limit = CLAUSES.load(Ordering::Relaxed);
+    let limit = max_clauses();
     if clauses > limit {
         return Err(IndexError::too_many_clauses(limit));
     }
@@ -61,7 +67,7 @@ pub fn check_bool(clauses: usize) -> Result<(), IndexError> {
 ///
 /// Lucene's `too_many_nested_clauses`.
 pub fn check_tree(clauses: usize) -> Result<(), IndexError> {
-    let limit = CLAUSES.load(Ordering::Relaxed);
+    let limit = max_clauses();
     if clauses > limit.saturating_add(1) {
         return Err(IndexError::too_many_nested_clauses(limit));
     }
