@@ -116,3 +116,29 @@ Two values of `dynamic` map a new field only when a template matches it:
 - `"dynamic": "false_allow_templates"` keeps any other new field in `_source` without mapping it, as `false` does.
 
 Use them to accept only the fields you planned for, with the types you chose, without listing every field.
+
+## How large mappings may grow
+
+A client that puts values into field names (`{"user_4711": true}`) would add fields forever, and every field costs
+memory. As in OpenSearch, each index has limits (vNEXT), checked when its mappings change:
+
+| Setting | Default | What it limits |
+|---|---|---|
+| `index.mapping.total_fields.limit` | 1000 | fields, with objects and multi-fields counted (a string mapped dynamically is two: the text and its `keyword`) |
+| `index.mapping.depth.limit` | 20 | levels of objects, in the mappings and in a document |
+| `index.mapping.nested_fields.limit` | 50 | `nested` fields |
+| `index.mapping.nested_objects.limit` | 10000 | objects in the `nested` fields of one document |
+| `index.mapping.field_name_length.limit` | 50000 | characters in one field's name |
+
+A document that would pass a limit is refused with a 400 such as `Limit of total fields [1000] has been exceeded`, and
+adds nothing. In a `_bulk` only that item fails. Use `dynamic: false`, `strict` or a dynamic template to keep unplanned
+fields out, or raise the limit of an index that needs more:
+
+```json
+PUT /logs/_settings
+{ "index.mapping.total_fields.limit": 2000 }
+```
+
+**Upgrading:** an index from an older release that is already over a limit keeps working: it opens, searches and takes
+documents. It refuses only new fields, until you raise its limit. A stored index template over a limit refuses to make
+new indices until its `settings` raise the limit.
