@@ -453,5 +453,6 @@ mod fixture;
 mod masked;
 mod restricted;
 mod scrolls;
+mod tenants;
 
 use fixture::{Fixture, fixture};

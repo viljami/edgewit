@@ -12,6 +12,7 @@ pub mod api;
 pub mod audit;
 pub mod audit_api;
 pub mod bodies;
+pub mod identity;
 pub mod indices;
 pub mod restrictions;
 pub mod store;

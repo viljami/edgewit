@@ -63,6 +63,7 @@ fn allowed(kind: Kind) -> &'static [(&'static str, Type)] {
             ("description", Type::Text),
             ("type", Type::Text),
         ],
+        Kind::Tenants => &[("description", Type::Text)],
     }
 }
 
@@ -82,6 +83,7 @@ pub fn entry(ctx: &Context<'_>, content: &Value) -> Result<Value, Reply> {
         Kind::Roles => role(&content)?,
         Kind::RolesMapping => mapping(ctx)?,
         Kind::ActionGroups => action_group(ctx, &content)?,
+        Kind::Tenants => {}
     }
     let entry = Value::Object(content);
     // The typed model is the last word on shapes the key check lets through (an attribute that is not a string, …).

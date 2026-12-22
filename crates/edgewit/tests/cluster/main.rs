@@ -16,6 +16,7 @@ mod reads;
 mod remote;
 mod replicas;
 mod reroute;
+mod secured;
 mod snapshots;
 mod tls;
 mod transport;
@@ -57,6 +58,8 @@ struct Cluster {
     client: Client,
     /// Variables every node gets besides its own.
     env: Vec<(String, String)>,
+    /// The `Authorization` of every call, when security is on.
+    auth: Option<HeaderValue>,
     dir: TempDir,
     _serial: MutexGuard<'static, ()>,
 }
@@ -83,6 +86,14 @@ impl Cluster {
 
     /// As [`Cluster::start`], every node also getting the variables `env` gives for the cluster's directory.
     async fn start_with(env: impl FnOnce(&Path) -> Vec<(String, String)>) -> Self {
+        Self::start_as(env, None).await
+    }
+
+    /// As [`Cluster::start_with`], every call sending `auth`.
+    async fn start_as(
+        env: impl FnOnce(&Path) -> Vec<(String, String)>,
+        auth: Option<HeaderValue>,
+    ) -> Self {
         let serial = SERIAL.lock().await;
         let dir = tempfile::tempdir().expect("create temp dir");
         let env = env(dir.path());
@@ -123,6 +134,7 @@ impl Cluster {
             name,
             client: Client::new(None),
             env,
+            auth,
             dir,
             _serial: serial,
         };
@@ -153,6 +165,9 @@ impl Cluster {
             "application/json"
         };
         headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(kind));
+        if let Some(auth) = &self.auth {
+            headers.insert(header::AUTHORIZATION, auth.clone());
+        }
         let reply = self
             .client
             .send(

@@ -19,7 +19,7 @@ use serde_json::Value;
 use tower::ServiceExt;
 
 use super::{Cluster, STATE_VERSION};
-use crate::{error::OpenSearchError, node::Node};
+use crate::{error::OpenSearchError, node::Node, security::identity};
 
 /// The transport path a forwarded request is sent to, followed by its own path.
 pub const FORWARD: &str = "/_cluster_internal/forward";
@@ -417,6 +417,10 @@ pub async fn forward(context: &Context, member: &Member, request: Request) -> Re
     if let Ok(value) = HeaderValue::from_str(&context.cluster.synced().to_string()) {
         headers.insert(STATE_VERSION, value);
     }
+    let prefix = match identity::outgoing(FORWARD, &parts.extensions, &mut headers) {
+        Ok(prefix) => prefix,
+        Err(refused) => return refused.into_response(),
+    };
     let path = parts.uri.path_and_query().map_or("/", |path| path.as_str());
     let sent = context
         .cluster
@@ -424,7 +428,7 @@ pub async fn forward(context: &Context, member: &Member, request: Request) -> Re
         .send(
             &member.transport,
             parts.method,
-            &format!("{FORWARD}{path}"),
+            &format!("{prefix}{path}"),
             &headers,
             body,
             FORWARD_TIMEOUT,

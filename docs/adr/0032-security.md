@@ -77,8 +77,8 @@ the cluster state, which is later work.
 
 ## Not done, and refused rather than ignored
 
-Document- and field-level security and masked fields (refused), Dashboards tenants (`tenant_permissions` are kept but
-grant nothing), LDAP, OIDC, SAML, JWT and client certificates for users, API keys (since added, ADR 0089), audit logging, the
+Document- and field-level security and masked fields (refused), Dashboards tenants (`tenant_permissions` were kept but
+granted nothing; since added, ADR 0091), LDAP, OIDC, SAML, JWT and client certificates for users, API keys (since added, ADR 0089), audit logging, the
 `securityconfig`, `allowlist`, `nodesdn`, `ssl` and `cache` endpoints, and `do_not_fail_on_forbidden`.
 
 ## Consequences

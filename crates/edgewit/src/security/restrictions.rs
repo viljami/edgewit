@@ -5,7 +5,8 @@
 //! Searches (`_search`, `_msearch`, `_count`, `_cat/count`, scrolls), `GET /{index}/_doc/{id}`, `_mget` and
 //! `_field_caps` apply them. Updates are refused as OpenSearch refuses them. Every other request that reads documents
 //! of a restricted index is refused with a 403 `security_exception`: `_reindex`, `_delete_by_query`,
-//! `_update_by_query` and point in time searches; so is every search of a restricted user in a cluster.
+//! `_update_by_query` and point in time searches. In a cluster every node applies them to its own shards, from the
+//! user's identity the coordinating node sends ([`super::identity`]).
 
 use std::sync::Arc;
 
@@ -55,10 +56,22 @@ impl Reader {
         Self(caller.map(|caller| Arc::clone(&caller.0)))
     }
 
+    /// The reader for `subject`, as another node of the cluster rebuilt it.
+    #[must_use]
+    pub fn of(subject: Arc<Subject>) -> Self {
+        Self(Some(subject))
+    }
+
     /// The signed-in user, when security is on.
     #[must_use]
     pub fn user(&self) -> Option<&User> {
         self.0.as_ref().map(|subject| &subject.user)
+    }
+
+    /// The signed-in user and its privileges, when security is on.
+    #[must_use]
+    pub fn subject(&self) -> Option<&Subject> {
+        self.0.as_deref()
     }
 
     /// Whether the user's roles restrict documents or fields of any index.
@@ -188,28 +201,44 @@ pub fn targets(
 ) -> Result<(Vec<Target>, Filters), IndexError> {
     let (targets, filters) = engine.search_targets(expression)?;
     let restrictions = reader.restrictions(targets.iter().map(|(meta, _)| meta))?;
-    if let Some((meta, _)) = targets
-        .iter()
-        .find(|(meta, _)| meta.settings.rollup_index && restrictions.contains_key(&meta.name))
-    {
-        return Err(IndexError::illegal_argument(format!(
-            "a search of rollup index [{}] is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields)",
-            meta.name
-        )));
-    }
+    refuse_rollups(targets.iter().map(|(meta, _)| meta), &restrictions)?;
     Ok(restrict::apply(targets, filters, &restrictions))
 }
 
+/// Refuses a search of a rollup index among `metas` that `restrictions` restrict: rollups cannot apply them.
+///
+/// # Errors
+///
+/// `illegal_argument_exception` naming the rollup index.
+pub fn refuse_rollups<'a>(
+    metas: impl IntoIterator<Item = &'a IndexMeta>,
+    restrictions: &Restrictions,
+) -> Result<(), IndexError> {
+    match metas
+        .into_iter()
+        .find(|meta| meta.settings.rollup_index && restrictions.contains_key(&meta.name))
+    {
+        Some(meta) => Err(IndexError::illegal_argument(format!(
+            "a search of rollup index [{}] is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields)",
+            meta.name
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// Refuses a search whose aggregations, sorts, collapsing, suggestions or scripts read a field masked on one of
-/// `targets`: they read the field's indexed values, which Edgewit does not mask (ADR 0040).
+/// the restricted `metas`: they read the field's indexed values, which Edgewit does not mask (ADR 0040).
 ///
 /// # Errors
 ///
 /// The 403 `security_exception` naming what reads the field and the index.
-pub fn refuse_masked(targets: &[Target], raw: &[u8]) -> Result<(), IndexError> {
-    let mut masked = targets
-        .iter()
-        .filter_map(|(meta, _)| meta.masked_fields.as_ref().map(|masks| (meta, masks)))
+pub fn refuse_masked<'a>(
+    metas: impl IntoIterator<Item = &'a IndexMeta>,
+    raw: &[u8],
+) -> Result<(), IndexError> {
+    let mut masked = metas
+        .into_iter()
+        .filter_map(|meta| meta.masked_fields.as_ref().map(|masks| (meta, masks)))
         .peekable();
     if masked.peek().is_none() {
         return Ok(());

@@ -47,8 +47,11 @@ pub(super) fn first(
     let body = dsl::body(&paged, &mappings)?;
     let (targets, _) = restrictions::targets(engine, reader, &select.index)
         .map_err(|error| runner.error(&error))?;
-    restrictions::refuse_masked(&targets, body.to_string().as_bytes())
-        .map_err(|error| runner.error(&error))?;
+    restrictions::refuse_masked(
+        targets.iter().map(|(meta, _)| meta),
+        body.to_string().as_bytes(),
+    )
+    .map_err(|error| runner.error(&error))?;
     let request = runner.request(&body)?;
     let answered = scroll::open(
         engine,
