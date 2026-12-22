@@ -95,7 +95,7 @@ fn one_term_is_refused_as_opensearch_refuses_it() {
         "{}",
         error.reason
     );
-    let cause = error.detail.and_then(|detail| detail.cause).unwrap();
+    let cause = error.detail.and_then(|detail| detail.caused_by).unwrap();
     assert_eq!(
         (cause.kind, cause.reason.as_str()),
         (

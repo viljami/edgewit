@@ -1,0 +1,17 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_query.rs
+expression: "json!([valid[\"explanations\"][0][\"explanation\"], explained])"
+---
+[
+  "ToParentBlockJoinQuery (+ConstantScore(items.k:a) +items.x:fox)",
+  [
+    [
+      true,
+      1.0087408
+    ],
+    [
+      false,
+      0.0
+    ]
+  ]
+]
