@@ -22,7 +22,7 @@ The rest of the security plugin, in milestones, each usable alone:
    cluster and index settings (`CLUSTER_SETTINGS_CHANGED`, `INDEX_SETTINGS_CHANGED`), below. Third, the `webhook` and
    `external_opensearch` sinks (below, in vNEXT); `COMPLIANCE_EXTERNAL_CONFIG` and `resolve_bulk_requests` are left
    for later.
-3. **Field masking**: `masked_fields`, hashed or replaced by regular expression.
+3. **Field masking**: `masked_fields`, hashed or replaced by regular expression (vNEXT, ADR 0040).
 4. **API keys**: `_plugins/_security/api/apitokens` and `Authorization: ApiKey` (OpenSearch 3.7).
 5. **Document- and field-level security in a cluster**: the coordinating node sends the user's restriction with each
    shard request over the mutual-TLS transport, as OpenSearch carries it in the thread context.

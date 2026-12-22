@@ -9,6 +9,10 @@ use std::{borrow::Cow, collections::BTreeMap, sync::Arc};
 
 use serde_json::{Map, Value};
 
+pub mod mask;
+
+pub use mask::{Mask, Masked};
+
 use crate::{
     catalog::{IndexMeta, glob_matches},
     mapping::{FieldType, Mappings, Properties},
@@ -25,6 +29,8 @@ pub struct Restriction {
     pub query: Option<Query>,
     /// The fields that can be read. `None`: all of them.
     pub fields: Option<Arc<FieldRule>>,
+    /// The fields whose string values are masked. `None`: none.
+    pub masks: Option<Masked>,
 }
 
 impl Restriction {
@@ -44,6 +50,7 @@ impl Restriction {
         Self {
             query,
             fields: (!fields.is_empty()).then(|| Arc::new(FieldRule::new(fields))),
+            masks: None,
         }
     }
 }
@@ -79,32 +86,39 @@ pub fn apply(
     (targets, filters)
 }
 
-/// `meta` with the fields its restriction hides taken out of its mappings, and the rule kept for `_source`.
+/// `meta` with the fields its restriction hides taken out of its mappings, and the rule and masks kept for
+/// `_source`.
 #[must_use]
 pub fn restrict_meta(mut meta: IndexMeta, restrictions: &Restrictions) -> IndexMeta {
-    if let Some(rule) = restrictions
-        .get(&meta.name)
-        .and_then(|restriction| restriction.fields.as_ref())
-    {
+    let Some(restriction) = restrictions.get(&meta.name) else {
+        return meta;
+    };
+    if let Some(rule) = &restriction.fields {
         meta.mappings = rule.mappings(&meta.mappings);
         meta.shown_fields = Some(Arc::clone(rule));
     }
+    meta.masked_fields.clone_from(&restriction.masks);
     meta
 }
 
-/// A stored `_source` as `meta`'s restriction lets it be read.
+/// A stored `_source` as `meta`'s restriction lets it be read: without hidden fields, with masked ones masked.
 #[must_use]
 pub fn source<'a>(meta: &IndexMeta, bytes: &'a [u8]) -> Cow<'a, [u8]> {
-    match &meta.shown_fields {
-        Some(rule) => {
-            let shown = match serde_json::from_slice(bytes) {
-                Ok(Value::Object(object)) => rule.source(object),
-                _ => Map::new(),
-            };
-            Cow::Owned(serde_json::to_vec(&shown).unwrap_or_default())
-        }
-        None => Cow::Borrowed(bytes),
+    if meta.shown_fields.is_none() && meta.masked_fields.is_none() {
+        return Cow::Borrowed(bytes);
     }
+    let Ok(Value::Object(object)) = serde_json::from_slice(bytes) else {
+        return Cow::Owned(b"{}".to_vec());
+    };
+    let shown = match &meta.shown_fields {
+        Some(rule) => rule.source(object),
+        None => object,
+    };
+    let shown = match &meta.masked_fields {
+        Some(masks) => mask::source(&*masks.0, shown),
+        None => shown,
+    };
+    Cow::Owned(serde_json::to_vec(&shown).unwrap_or_default())
 }
 
 /// Field-level security: the fields of an index that can be read, from the `fls` rules of the grants that apply.

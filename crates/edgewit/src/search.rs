@@ -299,6 +299,13 @@ async fn run_search(
             Some((_, id, keep)) => pit::search_in(contexts, id, keep, parsed).await?,
             None => {
                 let keep = scroll.unwrap_or_default();
+                if request.reader.restricts() {
+                    let (targets, _) =
+                        restrictions::targets(&engine, &request.reader, &request.index)
+                            .map_err(OpenSearchError::from)?;
+                    restrictions::refuse_masked(&targets, &request.body)
+                        .map_err(OpenSearchError::from)?;
+                }
                 let owner = (request.user, request.reader);
                 scroll::start(engine, contexts, owner, request.index, parsed, &keep).await?
             }
@@ -369,6 +376,7 @@ pub(crate) fn answer(
     size: Option<i64>,
 ) -> Result<Value, edgewit_core::error::IndexError> {
     let (targets, filters) = restrictions::targets(engine, searched.reader, searched.index)?;
+    restrictions::refuse_masked(&targets, raw)?;
     let targets = keep_shards(targets, searched.only);
     parsed.filters = filters;
     let jobs: Vec<Job> = if targets.iter().any(|(meta, _)| meta.settings.rollup_index) {

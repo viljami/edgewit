@@ -86,6 +86,14 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
         "security.audit.username",
     ),
     (
+        "plugins.security.compliance.salt",
+        "security.compliance.salt",
+    ),
+    (
+        "plugins.security.masked_fields.algorithm.default",
+        "security.masked_fields.algorithm",
+    ),
+    (
         "plugins.security.audit.config.password",
         "security.audit.password",
     ),

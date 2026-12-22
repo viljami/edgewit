@@ -37,7 +37,7 @@ security_admin:
         "custom:\n  allowed_actions: [\"cluster:admin/custom/*\"]\n",
     );
     let roles: BTreeSet<String> = roles.iter().map(|&role| role.to_owned()).collect();
-    Privileges::compile(&config, roles, &kirk())
+    Privileges::compile(&config, roles, &kirk(), &crate::mask::Config::default())
 }
 
 #[rstest]
@@ -153,7 +153,7 @@ fn a_user_name_with_a_wildcard_widens_nothing() {
 fn restricted(roles: &str) -> Privileges {
     let config = config("", roles, "", "");
     let roles: BTreeSet<String> = ["a", "b"].iter().map(|&role| role.to_owned()).collect();
-    Privileges::compile(&config, roles, &kirk())
+    Privileges::compile(&config, roles, &kirk(), &crate::mask::Config::default())
 }
 
 #[test]
@@ -234,4 +234,36 @@ b:
         Some(vec![r#"{"term":{"public":true}}"#.to_owned()])
     );
     assert!(!restricted("b:\n  index_permissions: []\n").restricts());
+}
+
+#[test]
+fn masked_fields_of_every_matching_grant_count() {
+    let privileges = restricted(
+        r#"
+a:
+  index_permissions:
+    - index_patterns: ["patients-*"]
+      masked_fields: ["ssn"]
+      allowed_actions: ["read"]
+b:
+  index_permissions:
+    - index_patterns: ["patients-2026"]
+      masked_fields: ["phone::SHA-256"]
+      allowed_actions: ["read"]
+"#,
+    );
+
+    assert!(privileges.restricts());
+    let restriction = privileges
+        .restriction(&["patients-2026"])
+        .expect("restricted");
+    assert_eq!(restriction.masks, [vec!["ssn"], vec!["phone::SHA-256"]]);
+    let masks = restriction.masks().expect("masks");
+    assert!(masks.masks("ssn") && masks.masks("phone") && !masks.masks("name"));
+    assert_eq!(
+        privileges
+            .restriction(&["patients-2025"])
+            .map(|restriction| restriction.masks),
+        Some(vec![vec!["ssn".to_owned()]])
+    );
 }

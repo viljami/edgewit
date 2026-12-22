@@ -18,7 +18,7 @@ roles for it. OpenSearch's security plugin applies them to every read of a restr
   match nothing. `fls` lists fields to show (`title`) or, with `~`, fields to hide (`~ssn`), with `*` wildcards; one
   grant may not mix the two, and a pattern names a field and everything under it (`title` also names
   `title.keyword`). At load and in the API a `dls` that is not a JSON object is refused; a query that does not parse is
-  refused when a search runs it (400). `masked_fields` stays refused.
+  refused when a search runs it (400). `masked_fields` was refused until vNEXT (see "Field masking" below).
 - **Which grants count.** Every grant whose index patterns match the index or one of its aliases, whatever its actions.
   The `dls` queries are joined with OR, and a field is shown when any `fls` rule shows it. A grant without `dls` or
   `fls` does not lift another's restriction: OpenSearch's default, `plugins.security.dfm_empty_overrides_all: false`.
@@ -37,12 +37,45 @@ roles for it. OpenSearch's security plugin applies them to every read of a restr
   every other `indices:data/read/*` action that does not apply restrictions; for a user with any restriction,
   `_reindex` and every search or count in a cluster. A search of a restricted rollup index is a 400.
 
+## Field masking (vNEXT)
+
+OpenSearch's `masked_fields` (<https://docs.opensearch.org/latest/security/access-control/field-masking/>) shows a
+field's values, hashed or rewritten, instead of hiding them.
+
+- **Entries**, as in the plugin: `field` (hashed with the default), `field::ALGORITHM` (a Java message digest name:
+  `MD5`, `SHA-1`, `SHA-224`, `SHA-256`, `SHA-384`, `SHA-512`, `SHA-512/224`, `SHA-512/256`, `SHA3-224`, `SHA3-256`,
+  `SHA3-384`, `SHA3-512`) and `field::/regex/::replacement`, with any number of regex and replacement pairs applied in
+  turn. Field names take `*` wildcards, and `name.keyword` is masked as `name`. An entry that does not parse is refused
+  at load and in the API with the plugin's message ("Invalid algorithm X", "A regular expression needs to be wrapped in
+  /.../").
+- **The default hash** is the plugin's: `BLAKE2b` with a 32-byte digest, salted with the first 16 bytes of
+  `security.compliance.salt` (`plugins.security.compliance.salt`, OpenSearch's public default when unset), as lowercase
+  hex, so a hash is the same on Edgewit and OpenSearch with the same salt. `security.masked_fields.algorithm`
+  (`plugins.security.masked_fields.algorithm.default`) picks another digest, or `BLAKE2B_LEGACY_DEFAULT`. A salt
+  shorter than 16 bytes or an unknown algorithm stops startup. `BLAKE2b` is implemented in `edgewit-security` (RFC
+  7693, a few dozen lines) because the `blake2` crate is not in the tree; the other digests come from the RustCrypto
+  crates the tree already has.
+- **Several roles:** every matching grant's entries count, and for each field the first entry that names it decides.
+  A grant without masks does not lift another's (`dfm_empty_overrides_all: false`), as for `dls` and `fls`.
+- **Where values are masked:** string values in `_source`, wherever a hit or a document is shown (searches,
+  `_msearch`, scrolls, `top_hits`, `fields`, highlights, gets and `_mget`), after `fls`. Numbers, booleans and dates
+  stay as they are, as in OpenSearch. The masks travel with the index's metadata in the search's targets, beside the
+  `fls` rule.
+- **What still reads the real values**, as in OpenSearch: queries. A term query on a masked field's real value matches,
+  so a user can test a guess; give masked fields to users who may know the values exist, and hide with `fls` what
+  they may not probe.
+- **Refused rather than answered with real values** (403 `security_exception`, **documented divergence:** OpenSearch
+  masks a field's doc values too, so it answers them masked): aggregations, sorts, `collapse` and suggesters on a
+  masked field, and scripts (`script_fields`, `runtime_mappings`, script sorts and aggregation scripts) for a user with
+  masks on the index, because they read the indexed values, which Edgewit does not mask. SQL and PPL queries that
+  group or sort on a masked field are refused the same way.
+
 ## Consequences
 
 - Edgewit can now hold data for several teams in one index and show each only its part, with the roles written for
   OpenSearch working unchanged.
 - The refusals are the next milestones: restrictions in a cluster's fan-out (the coordinating node would send them
-  with the search), in `_reindex` and the by-query APIs, on point in time searches, and field masking.
+  with the search), in `_reindex` and the by-query APIs, and on point in time searches. Field masking came in vNEXT.
 - Writes stay open, as in OpenSearch: a user with write permissions can index documents its query hides. OpenSearch's
   `plugins.security.dls.write_blocked` is not offered.
 - Rollup jobs and snapshots read whole indices as the system, as they did before; creating them needs permissions a

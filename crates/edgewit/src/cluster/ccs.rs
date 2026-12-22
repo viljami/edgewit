@@ -412,7 +412,7 @@ pub(crate) fn authorize_user(
         attributes: BTreeMap::new(),
         security_roles: Vec::new(),
     };
-    let subject = edgewit_security::Security::subject(&layer.security.config(), user, None);
+    let subject = layer.security.subject(&layer.security.config(), user, None);
     let required = edgewit_security::action::Required {
         indices: vec![(action, index.to_owned())],
         ..edgewit_security::action::Required::default()

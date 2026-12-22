@@ -13,7 +13,8 @@ use crate::{
 #[case::dls_not_object(IndexPermission { dls: Some("[1]".to_owned()), ..IndexPermission::default() }, "dls (document-level security) is not a JSON object: [1]")]
 #[case::fls_mixed(IndexPermission { fls: vec!["title".to_owned(), "~ssn".to_owned()], ..IndexPermission::default() }, "fls (field-level security) mixes fields to show and fields to hide (~); use one or the other")]
 #[case::fls_empty(IndexPermission { fls: vec!["~".to_owned()], ..IndexPermission::default() }, "fls (field-level security) has an empty field name")]
-#[case::masking(IndexPermission { masked_fields: vec!["ssn".to_owned()], ..IndexPermission::default() }, "masked_fields (field masking) is not supported by Edgewit; remove it, or the role would show what it is meant to hide")]
+#[case::masking_algorithm(IndexPermission { masked_fields: vec!["ssn::WHIRLPOOL".to_owned()], ..IndexPermission::default() }, "masked_fields (field masking) [ssn::WHIRLPOOL]: Invalid algorithm WHIRLPOOL")]
+#[case::masking_regex(IndexPermission { masked_fields: vec!["ssn::[0-9]::X".to_owned()], ..IndexPermission::default() }, "masked_fields (field masking) [ssn::[0-9]::X]: A regular expression needs to be wrapped in /.../")]
 fn refused_grants(#[case] grant: IndexPermission, #[case] message: &str) {
     let err = role(&Role {
         index_permissions: vec![grant],
@@ -28,7 +29,8 @@ fn refused_grants(#[case] grant: IndexPermission, #[case] message: &str) {
 #[case::dls(IndexPermission { dls: Some(r#"{"term": {"owner": "${user.name}"}}"#.to_owned()), ..IndexPermission::default() })]
 #[case::fls_shown(IndexPermission { fls: vec!["title".to_owned(), "user.*".to_owned()], ..IndexPermission::default() })]
 #[case::fls_hidden(IndexPermission { fls: vec!["~ssn".to_owned(), "~salary".to_owned()], ..IndexPermission::default() })]
-fn document_and_field_level_security_are_accepted(#[case] grant: IndexPermission) {
+#[case::masking(IndexPermission { masked_fields: vec!["ssn".to_owned(), "card::SHA-256".to_owned(), "phone::/[0-9]{4}$/::XXXX".to_owned()], ..IndexPermission::default() })]
+fn document_and_field_level_security_and_masking_are_accepted(#[case] grant: IndexPermission) {
     assert_eq!(
         role(&Role {
             index_permissions: vec![grant],

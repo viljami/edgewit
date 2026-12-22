@@ -3,7 +3,10 @@
 //! <https://docs.opensearch.org/latest/security/access-control/document-level-security/>
 //! <https://docs.opensearch.org/latest/security/access-control/field-level-security/>
 
-use crate::user::User;
+use crate::{
+    mask::{self, Expression, Masks},
+    user::User,
+};
 
 /// A query no document matches: what a `dls` query with a variable the user has no value for becomes.
 pub const MATCH_NONE: &str = r#"{"bool":{"must_not":[{"match_all":{}}]}}"#;
@@ -15,13 +18,38 @@ pub struct Restriction {
     pub queries: Vec<String>,
     /// `fls` rules, one per grant: a field is shown when any one rule shows it. Empty: every field is shown.
     pub fields: Vec<Vec<String>>,
+    /// `masked_fields` entries, one list per grant: a string value of a field any entry names is masked. Empty:
+    /// nothing is masked.
+    pub masks: Vec<Vec<String>>,
+    /// The salt and default algorithm the masks hash with.
+    pub masking: mask::Config,
 }
 
 impl Restriction {
     /// Whether it restricts nothing.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.queries.is_empty() && self.fields.is_empty()
+        self.queries.is_empty() && self.fields.is_empty() && self.masks.is_empty()
+    }
+
+    /// The compiled masks, or `None` when nothing is masked. An entry that does not parse (the configuration checks
+    /// them first) masks every field, as the plugin masks all when a rule cannot be read.
+    #[must_use]
+    pub fn masks(&self) -> Option<Masks> {
+        if self.masks.is_empty() {
+            return None;
+        }
+        let grants = self
+            .masks
+            .iter()
+            .map(|entries| {
+                entries
+                    .iter()
+                    .map(|entry| Expression::parse(entry).unwrap_or_else(|_| Expression::all()))
+                    .collect()
+            })
+            .collect();
+        Some(Masks::new(grants, self.masking.clone()))
     }
 }
 

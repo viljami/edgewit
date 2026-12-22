@@ -13,6 +13,9 @@ workspace = true
 [dependencies]
 # Password hashes as OpenSearch writes them (`$2y$12$…`): pure Rust, the same on amd64 and arm64.
 bcrypt = "0.19.3"
+# Field masking's message digests (`masked_fields`), named as Java names them, with sha1, sha2 and sha3 below. Already
+# in the tree through edgewit-core.
+md-5 = "0.10.6"
 # `/regex/` index and action patterns, as OpenSearch's WildcardMatcher reads them. Already in the tree through tantivy.
 regex = "1.13.2"
 # SHA-256 keys for the authentication cache. Already in the tree through rustls.
@@ -21,6 +24,9 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 # The security plugin's YAML files (`internal_users.yml`, `roles.yml`, …): a pure-Rust YAML reader.
 serde-saphyr = "3.1.0"
+sha1 = "0.10.7"
+sha2 = "0.10.9"
+sha3 = "0.10.9"
 subtle = { version = "2.6", default-features = false }
 # The password strength score OpenSearch's REST API checks new passwords with (Dropbox's zxcvbn).
 zxcvbn = { version = "3.1.2", default-features = false }

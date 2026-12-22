@@ -28,6 +28,7 @@ fn meta(name: &str, uuid: &str, creation_date: u32) -> IndexMeta {
         aliases: std::collections::BTreeMap::new(),
         closed: false,
         shown_fields: None,
+        masked_fields: None,
     }
 }
 

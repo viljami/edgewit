@@ -1,0 +1,94 @@
+use serde_json::{Value, json};
+
+use super::{Mask, in_use, source};
+
+/// Masks `ssn` and everything under `card`, as `#` and its length.
+#[derive(Debug)]
+struct Hashes;
+
+impl Mask for Hashes {
+    fn masks(&self, path: &str) -> bool {
+        let path = path.strip_suffix(".keyword").unwrap_or(path);
+        path == "ssn" || path.starts_with("card.")
+    }
+
+    fn mask(&self, path: &str, value: &str) -> Option<String> {
+        self.masks(path).then(|| format!("#{}", value.len()))
+    }
+}
+
+#[test]
+fn string_values_of_masked_fields_are_masked_at_any_depth() {
+    let Value::Object(document) = json!({
+        "name": "Jo",
+        "ssn": "123-45-6789",
+        "card": {"number": "4111", "expiry": 2028, "holders": ["Jo", "Al"]},
+        "tags": ["ssn"],
+    }) else {
+        unreachable!()
+    };
+    assert_eq!(
+        Value::Object(source(&Hashes, document)),
+        json!({
+            "name": "Jo",
+            "ssn": "#11",
+            "card": {"number": "#4", "expiry": 2028, "holders": ["#2", "#2"]},
+            "tags": ["ssn"],
+        })
+    );
+}
+
+#[test]
+fn a_search_that_reads_only_unmasked_fields_is_allowed() {
+    let body = json!({
+        "query": {"term": {"ssn": "123-45-6789"}},
+        "aggs": {"names": {"terms": {"field": "name"}}},
+        "sort": ["name", {"_score": "desc"}],
+        "fields": ["ssn"],
+        "docvalue_fields": ["ssn"],
+        "highlight": {"fields": {"ssn": {}}},
+    });
+    assert_eq!(in_use(&Hashes, &body), None);
+}
+
+#[test]
+fn masked_fields_in_aggregations_sorts_and_collapse_are_found() {
+    let cases = [
+        (
+            json!({"aggs": {"by": {"terms": {"field": "ssn.keyword"}}}}),
+            "an aggregation on masked field [ssn.keyword]",
+        ),
+        (
+            json!({"aggregations": {"a": {"terms": {"field": "name"}, "aggs": {"b": {"cardinality": {"field": "card.number"}}}}}}),
+            "an aggregation on masked field [card.number]",
+        ),
+        (
+            json!({"aggs": {"a": {"terms": {"script": {"source": "doc['ssn']"}}}}}),
+            "an aggregation on a script",
+        ),
+        (
+            json!({"sort": [{"ssn": "asc"}]}),
+            "a sort on masked field [ssn]",
+        ),
+        (json!({"sort": "ssn"}), "a sort on masked field [ssn]"),
+        (
+            json!({"sort": {"_script": {"type": "string"}}}),
+            "a sort on a script",
+        ),
+        (
+            json!({"collapse": {"field": "ssn"}}),
+            "collapsing on masked field [ssn]",
+        ),
+        (
+            json!({"suggest": {"s": {"text": "x", "term": {"field": "ssn"}}}}),
+            "a suggestion on masked field [ssn]",
+        ),
+        (
+            json!({"script_fields": {"s": {"script": "1"}}}),
+            "[script_fields]",
+        ),
+    ];
+    for (body, found) in cases {
+        assert_eq!(in_use(&Hashes, &body).as_deref(), Some(found), "{body}");
+    }
+}

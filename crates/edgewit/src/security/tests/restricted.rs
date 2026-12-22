@@ -25,7 +25,7 @@ fn own_documents() -> Value {
     })
 }
 
-async fn admin(server: &TestServer, method: &str, path: &str, body: &Value) {
+pub(super) async fn admin(server: &TestServer, method: &str, path: &str, body: &Value) {
     let (name, value) = as_user("admin");
     let request = match method {
         "PUT" => server.put(path),
@@ -315,11 +315,11 @@ async fn a_get_finds_only_own_documents_without_hidden_fields() {
 
 #[rstest]
 #[case::update("/people/_update/1", json!({"doc": {"note": "x"}}), "Update is not supported when FLS or DLS or Fieldmasking is activated")]
-#[case::delete_by_query("/people/_delete_by_query", json!({"query": {"match_all": {}}}), "indices:data/write/delete/byquery is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls) on [people]")]
-#[case::update_by_query("/people/_update_by_query", json!({}), "indices:data/write/update/byquery is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls) on [people]")]
-#[case::point_in_time("/people/_search/point_in_time?keep_alive=1m", json!({}), "indices:data/read/point_in_time/create is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls) on [people]")]
-#[case::reindex("/_reindex", json!({"source": {"index": "people"}, "dest": {"index": "copy"}}), "_reindex is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls)")]
-#[case::pit_search("/_search", json!({"pit": {"id": "any"}}), "A point in time search is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls)")]
+#[case::delete_by_query("/people/_delete_by_query", json!({"query": {"match_all": {}}}), "indices:data/write/delete/byquery is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields) on [people]")]
+#[case::update_by_query("/people/_update_by_query", json!({}), "indices:data/write/update/byquery is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields) on [people]")]
+#[case::point_in_time("/people/_search/point_in_time?keep_alive=1m", json!({}), "indices:data/read/point_in_time/create is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields) on [people]")]
+#[case::reindex("/_reindex", json!({"source": {"index": "people"}, "dest": {"index": "copy"}}), "_reindex is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields)")]
+#[case::pit_search("/_search", json!({"pit": {"id": "any"}}), "A point in time search is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields)")]
 #[tokio::test]
 async fn what_cannot_apply_the_role_is_refused(
     #[case] path: &str,
@@ -377,6 +377,6 @@ async fn the_change_feed_is_refused() {
     response.assert_status(StatusCode::FORBIDDEN);
     assert_eq!(
         reason(&response),
-        "indices:data/read/changes is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls) on [people]"
+        "indices:data/read/changes is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields) on [people]"
     );
 }

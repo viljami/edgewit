@@ -53,7 +53,8 @@ pub struct IndexPermission {
     /// Field-level security: the fields of these indices that can be read (`title`), or with `~`, those that cannot
     /// (`~ssn`).
     pub fls: Vec<String>,
-    /// Field masking. Not supported: a role that sets it is refused, never applied without it.
+    /// Field masking: the fields of these indices whose string values are shown hashed or rewritten
+    /// ([`crate::mask`]).
     pub masked_fields: Vec<String>,
     pub allowed_actions: Vec<String>,
 }

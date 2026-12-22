@@ -85,6 +85,8 @@ pub enum ErrorKind {
     FindMatch,
     /// A change feed position whose deletes the shard no longer keeps (410, ADR 0074).
     ChangesExpiredException,
+    /// What the security plugin refuses a user (403), such as a search on a masked field (ADR 0040).
+    SecurityException,
 }
 
 impl ErrorKind {
@@ -139,6 +141,7 @@ impl ErrorKind {
             Self::KeyParse => "key_parse",
             Self::FindMatch => "find_match",
             Self::ChangesExpiredException => "changes_expired_exception",
+            Self::SecurityException => "security_exception",
         }
     }
 }

@@ -3,10 +3,10 @@
 //! action groups OpenSearch ships. No HTTP: the `edgewit` server puts it in front of its API when `security.enabled`
 //! is on (ADR 0032).
 //!
-//! What is not here, and is refused rather than ignored where a configuration could ask for it: field masking,
-//! Dashboards tenants (kept, without effect), and authentication other than HTTP Basic against internal users (LDAP,
-//! OIDC, SAML, JWT, client certificates, Kerberos). Document- and field-level security are stated here
-//! ([`restriction`]) and applied by the server; so are audit logs ([`audit`], ADR 0076).
+//! What is not here, and is refused rather than ignored where a configuration could ask for it: Dashboards tenants
+//! (kept, without effect), and authentication other than HTTP Basic against internal users (LDAP,
+//! OIDC, SAML, JWT, client certificates, Kerberos). Document- and field-level security and field masking are
+//! stated here ([`restriction`], [`mask`]) and applied by the server; so are audit logs ([`audit`], ADR 0076).
 
 #![forbid(unsafe_code)]
 
@@ -17,6 +17,7 @@ pub mod files;
 #[cfg(test)]
 mod fixtures;
 pub mod lockout;
+pub mod mask;
 pub mod model;
 pub mod password;
 pub mod pattern;

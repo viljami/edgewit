@@ -1,5 +1,6 @@
-//! Document- and field-level security (ADR 0040): what the `dls` and `fls` of a user's roles leave of each index, and
-//! the requests that cannot honor them yet, which are refused rather than answered in full.
+//! Document- and field-level security and field masking (ADR 0040): what the `dls`, `fls` and `masked_fields` of a
+//! user's roles leave of each index, and the requests that cannot honor them yet, which are refused rather than
+//! answered in full.
 //!
 //! Searches (`_search`, `_msearch`, `_count`, `_cat/count`, scrolls), `GET /{index}/_doc/{id}`, `_mget` and
 //! `_field_caps` apply them. Updates are refused as OpenSearch refuses them. Every other request that reads documents
@@ -12,7 +13,7 @@ use edgewit_core::{
     catalog::{Catalog, IndexMeta},
     engine::Engine,
     error::IndexError,
-    restrict::{self, Restriction, Restrictions},
+    restrict::{self, Mask, Masked, Restriction, Restrictions},
     search::{self, Filters, Target, query::Query},
 };
 use edgewit_security::{
@@ -87,7 +88,9 @@ impl Reader {
             .iter()
             .map(|text| parse(text))
             .collect::<Result<Vec<Query>, IndexError>>()?;
-        Ok(Some(Restriction::new(queries, &stated.fields)))
+        let mut restriction = Restriction::new(queries, &stated.fields);
+        restriction.masks = stated.masks().map(|masks| Masked(Arc::new(Masking(masks))));
+        Ok(Some(restriction))
     }
 
     /// The restrictions on the indices of `metas`.
@@ -146,10 +149,28 @@ impl Reader {
                 return Ok(None);
             }
         }
-        Ok(Some(match restriction.fields {
+        let shown = match restriction.fields {
             Some(rule) => rule.source(source),
             None => source,
+        };
+        Ok(Some(match restriction.masks {
+            Some(masks) => restrict::mask::source(&*masks.0, shown),
+            None => shown,
         }))
+    }
+}
+
+/// The security plugin's masks, as a search applies them.
+#[derive(Debug)]
+struct Masking(edgewit_security::mask::Masks);
+
+impl Mask for Masking {
+    fn masks(&self, path: &str) -> bool {
+        self.0.masks(path)
+    }
+
+    fn mask(&self, path: &str, value: &str) -> Option<String> {
+        self.0.mask(path, value)
     }
 }
 
@@ -172,11 +193,37 @@ pub fn targets(
         .find(|(meta, _)| meta.settings.rollup_index && restrictions.contains_key(&meta.name))
     {
         return Err(IndexError::illegal_argument(format!(
-            "a search of rollup index [{}] is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls)",
+            "a search of rollup index [{}] is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields)",
             meta.name
         )));
     }
     Ok(restrict::apply(targets, filters, &restrictions))
+}
+
+/// Refuses a search whose aggregations, sorts, collapsing, suggestions or scripts read a field masked on one of
+/// `targets`: they read the field's indexed values, which Edgewit does not mask (ADR 0040).
+///
+/// # Errors
+///
+/// The 403 `security_exception` naming what reads the field and the index.
+pub fn refuse_masked(targets: &[Target], raw: &[u8]) -> Result<(), IndexError> {
+    let mut masked = targets
+        .iter()
+        .filter_map(|(meta, _)| meta.masked_fields.as_ref().map(|masks| (meta, masks)))
+        .peekable();
+    if masked.peek().is_none() {
+        return Ok(());
+    }
+    let body: Value = serde_json::from_slice(raw).unwrap_or(Value::Null);
+    for (meta, masks) in masked {
+        if let Some(what) = restrict::mask::in_use(&*masks.0, &body) {
+            return Err(IndexError::security(format!(
+                "{what} is not supported by Edgewit yet for a user whose roles mask fields (masked_fields) on [{}]",
+                meta.name
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// A role's `dls` query, parsed.
@@ -248,6 +295,6 @@ pub fn restricted(catalog: &Catalog, subject: &Subject, expression: &str) -> Opt
 pub fn unsupported(what: &str, index: Option<&str>) -> OpenSearchError {
     let on = index.map_or_else(String::new, |index| format!(" on [{index}]"));
     OpenSearchError::security(format!(
-        "{what} is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls){on}"
+        "{what} is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields){on}"
     ))
 }

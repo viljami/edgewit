@@ -19,7 +19,7 @@ use crate::{
     contexts::{self, Contexts},
     ql::{self, Runner},
     search::scroll,
-    security::restrictions::Reader,
+    security::restrictions::{self, Reader},
 };
 
 /// The plugin's `plugins.sql.cursor.keep_alive`.
@@ -44,7 +44,12 @@ pub(super) fn first(
     let columns = rows::columns(select, &mappings)?;
     let mut paged = select.clone();
     paged.limit = Some(select.limit.map_or(fetch, |limit| limit.min(fetch)));
-    let request = runner.request(&dsl::body(&paged, &mappings)?)?;
+    let body = dsl::body(&paged, &mappings)?;
+    let (targets, _) = restrictions::targets(engine, reader, &select.index)
+        .map_err(|error| runner.error(&error))?;
+    restrictions::refuse_masked(&targets, body.to_string().as_bytes())
+        .map_err(|error| runner.error(&error))?;
+    let request = runner.request(&body)?;
     let answered = scroll::open(
         engine,
         contexts,

@@ -52,8 +52,9 @@ chooses it; with it off, the token works exactly as before.
   only the latter.
 
 **Fail closed.** A path `classify` does not know needs `cluster:admin/edgewit/unclassified`, which only `*` grants;
-a test walks every documented route and fails if one is unclassified. `dls`, `fls` and `masked_fields` are refused
-at load and in the API, because ignoring them would show what a role is meant to hide.
+a test walks every documented route and fails if one is unclassified. `dls`, `fls` and `masked_fields` were refused
+at load and in the API, because ignoring them would show what a role is meant to hide, until ADR 0040 implemented
+them.
 
 **Where the configuration lives.** `security.source = "api"` (default) keeps it in `data_dir/_security/config.json`
 (directory `0700`, written atomically, hashes only), changed through the REST API and seeded on the first start from

@@ -449,6 +449,7 @@ mod changes;
 mod compliance;
 mod config_changes;
 mod fixture;
+mod masked;
 mod restricted;
 mod scrolls;
 

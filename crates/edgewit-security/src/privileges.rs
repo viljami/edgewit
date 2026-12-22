@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{
+    mask,
     model::{ActionGroup, SecurityConfig},
     pattern::{Pattern, Patterns},
     restriction::{self, Restriction},
@@ -26,6 +27,8 @@ pub struct Privileges {
     rest_admin: Patterns,
     indices: Vec<IndexGrant>,
     roles: BTreeSet<String>,
+    /// The salt and default algorithm of field masking.
+    masking: mask::Config,
 }
 
 /// One `index_permissions` entry: these actions on indices matching these patterns.
@@ -37,13 +40,20 @@ struct IndexGrant {
     dls: Option<String>,
     /// The `fls` entries, empty when the grant sets none.
     fls: Vec<String>,
+    /// The `masked_fields` entries, empty when the grant sets none.
+    masked: Vec<String>,
 }
 
 impl Privileges {
     /// The privileges of `roles` in `config` for `user`, whose name and attributes fill the `${…}` variables of
-    /// index patterns. Roles that do not exist add nothing.
+    /// index patterns, with `masking` for the fields they mask. Roles that do not exist add nothing.
     #[must_use]
-    pub fn compile(config: &SecurityConfig, roles: BTreeSet<String>, user: &User) -> Self {
+    pub fn compile(
+        config: &SecurityConfig,
+        roles: BTreeSet<String>,
+        user: &User,
+        masking: &mask::Config,
+    ) -> Self {
         let mut cluster = Vec::new();
         let mut rest_admin = Vec::new();
         let mut indices = Vec::new();
@@ -75,6 +85,7 @@ impl Privileges {
                         .filter(|dls| !dls.trim().is_empty())
                         .map(|dls| restriction::substitute(dls, user)),
                     fls: grant.fls.clone(),
+                    masked: grant.masked_fields.clone(),
                 });
             }
         }
@@ -83,6 +94,7 @@ impl Privileges {
             rest_admin: Patterns::new(rest_admin.iter().map(String::as_str)),
             indices,
             roles,
+            masking: masking.clone(),
         }
     }
 
@@ -121,22 +133,26 @@ impl Privileges {
 }
 
 impl Privileges {
-    /// Whether any grant sets document- or field-level security, on any index.
+    /// Whether any grant sets document- or field-level security or field masking, on any index.
     #[must_use]
     pub fn restricts(&self) -> bool {
         self.indices
             .iter()
-            .any(|grant| grant.dls.is_some() || !grant.fls.is_empty())
+            .any(|grant| grant.dls.is_some() || !grant.fls.is_empty() || !grant.masked.is_empty())
     }
 
-    /// What document- and field-level security leave of the index named by any of `names` (its own name and its
-    /// aliases), or `None` when they leave all of it. Every grant whose index patterns match one of the names counts,
-    /// whatever its actions, as in OpenSearch: their `dls` queries are joined with OR, their `fls` rules show a field
-    /// any one of them shows. A grant without `dls` or `fls` does not lift the restriction of another
-    /// (`plugins.security.dfm_empty_overrides_all: false`, OpenSearch's default).
+    /// What document- and field-level security and field masking leave of the index named by any of `names` (its own
+    /// name and its aliases), or `None` when they leave all of it. Every grant whose index patterns match one of the
+    /// names counts, whatever its actions, as in OpenSearch: their `dls` queries are joined with OR, their `fls` rules
+    /// show a field any one of them shows, and a field any of their `masked_fields` names is masked. A grant without
+    /// them does not lift the restriction of another (`plugins.security.dfm_empty_overrides_all: false`, OpenSearch's
+    /// default).
     #[must_use]
     pub fn restriction(&self, names: &[&str]) -> Option<Restriction> {
-        let mut out = Restriction::default();
+        let mut out = Restriction {
+            masking: self.masking.clone(),
+            ..Restriction::default()
+        };
         for grant in self
             .indices
             .iter()
@@ -145,6 +161,9 @@ impl Privileges {
             out.queries.extend(grant.dls.clone());
             if !grant.fls.is_empty() {
                 out.fields.push(grant.fls.clone());
+            }
+            if !grant.masked.is_empty() {
+                out.masks.push(grant.masked.clone());
             }
         }
         (!out.is_empty()).then_some(out)

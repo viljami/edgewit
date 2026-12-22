@@ -268,10 +268,20 @@ fn security_layer(
     )
     .map_err(|err| format!("security: {err}"))?;
     let users = security_config.internal_users.len();
-    let security = Arc::new(edgewit_security::Security::new(
-        security_config,
-        config.security.policy(),
-    ));
+    let masks = security_config.roles.values().any(|role| {
+        role.index_permissions
+            .iter()
+            .any(|permission| !permission.masked_fields.is_empty())
+    });
+    if masks && config.security.compliance.salt.is_none() {
+        tracing::warn!(
+            "security.compliance.salt is not set: field masking hashes with OpenSearch's public default salt"
+        );
+    }
+    let security = Arc::new(
+        edgewit_security::Security::new(security_config, config.security.policy())
+            .with_masking(config.security.masking()?),
+    );
     tracing::info!("security on: {users} internal users");
     // Audit logging (ADR 0076): audit.yml, or the stored audit configuration, sent where security.audit.type says.
     let audit = edgewit::security::store::load_audit(&config.security, &store)
