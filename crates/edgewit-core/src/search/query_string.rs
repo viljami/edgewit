@@ -8,8 +8,10 @@ use serde_json::Value;
 use super::{
     compile::{Context, compile, shard_error},
     full_text::{no_null, text},
-    fuzzy, limits, multi_match,
+    fuzzy, limits,
+    multi_match::{self, Type},
     query::{Query, boost, object, unsupported},
+    simple_query_string::{flags::Flags, syntax as simple},
 };
 use crate::{error::IndexError, json_tree::Node as JsonNode, mapping::Mappings};
 
@@ -18,7 +20,7 @@ mod expand;
 pub mod syntax;
 
 use expand::Expander;
-use syntax::{Operator, Rules};
+use syntax::{Node, Occur, Operator};
 
 /// A `query_string` query.
 #[derive(Debug, Clone, PartialEq)]
@@ -36,8 +38,10 @@ pub struct QueryString {
     /// `fuzziness` and the `fuzzy_*` parameters, for `term~`.
     pub fuzzy: fuzzy::Options,
     pub boost: f32,
-    /// Written as a `simple_query_string`: its groups may nest 1000 deep, and a deeper one fails with its own reason.
-    pub simple: bool,
+    /// How its operators are read if it is a `simple_query_string`, whose fields each add to the score of a word.
+    pub simple: Option<Flags>,
+    /// How the fields of a text are searched and combined.
+    pub kind: Type,
 }
 
 impl QueryString {
@@ -58,7 +62,8 @@ impl QueryString {
             phrase_slop: 0,
             fuzzy: fuzzy::Options::default(),
             boost: 1.0,
-            simple: false,
+            simple: None,
+            kind: Type::BestFields,
         }
     }
 
@@ -72,7 +77,11 @@ impl QueryString {
     /// How much the fields that do not score best add to a pattern's, a range's or a fuzzy term's score.
     fn tie_breaker(&self) -> f32 {
         self.tie_breaker
-            .unwrap_or(if self.simple { 1.0 } else { 0.0 })
+            .unwrap_or(if self.kind == Type::MostFields {
+                1.0
+            } else {
+                0.0
+            })
     }
 }
 
@@ -97,6 +106,7 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
                 parsed.allow_leading_wildcard = value.to_value() != Value::Bool(false);
             }
             "minimum_should_match" => parsed.minimum_should_match = Some(text(value)),
+            "type" => parsed.kind = multi_match::kind("query_string", value)?,
             "tie_breaker" => parsed.tie_breaker = text(value).parse().ok(),
             "phrase_slop" => parsed.phrase_slop = super::full_text::slop("query_string", value)?,
             "boost" => parsed.boost = boost("query_string", value)?,
@@ -117,8 +127,7 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             | "quote_analyzer"
             | "quote_field_suffix"
             | "rewrite"
-            | "time_zone"
-            | "type" => {}
+            | "time_zone" => {}
             _ => return Err(unsupported("query_string", param)),
         }
     }
@@ -148,20 +157,28 @@ pub fn operator(name: &str) -> Result<Operator, IndexError> {
     }
 }
 
-/// How deep `simple_query_string` groups may nest, as in OpenSearch.
-const SIMPLE_MAX_DEPTH: usize = 1000;
+/// The clauses of the string of `query`.
+///
+/// # Errors
+///
+/// Why it does not parse; a `simple_query_string` always does, but for clauses that nest too deep.
+fn clauses(query: &QueryString) -> Result<Vec<(Occur, Node)>, String> {
+    match query.simple {
+        Some(flags) => simple::parse(&query.query, query.default_operator, flags).map_err(|_| {
+            format!(
+                "[simple_query_string] query text nests parentheses deeper than the limit of [{}]",
+                simple::MAX_DEPTH
+            )
+        }),
+        None => syntax::parse(&query.query, query.default_operator),
+    }
+}
 
-/// How the string of `query` is read.
-#[must_use]
-fn rules(query: &QueryString) -> Rules {
-    Rules {
-        operator: query.default_operator,
-        max_depth: if query.simple {
-            SIMPLE_MAX_DEPTH
-        } else {
-            syntax::MAX_DEPTH
-        },
-        runs: !query.simple,
+/// A query that finds nothing.
+fn nothing() -> Query {
+    Query::Ids {
+        values: Vec::new(),
+        boost: 1.0,
     }
 }
 
@@ -181,26 +198,18 @@ pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexErro
         };
         shard_error(ctx, reason)
     };
-    let rules = rules(query);
-    let max_depth = rules.max_depth;
-    let clauses = syntax::parse_with(&query.query, rules).map_err(|why| {
-        if query.simple && why == syntax::too_deep(max_depth, max_depth + 1) {
-            shard_error(
-                ctx,
-                format!(
-                    "failed to create query: [simple_query_string] query text nests parentheses deeper than the \
-                     limit of [{max_depth}]"
-                ),
-            )
-        } else {
-            failed(why)
-        }
+    let clauses = clauses(query).map_err(|why| match query.simple {
+        Some(_) => shard_error(ctx, format!("failed to create query: {why}")),
+        None => failed(why),
     })?;
     let widest = ast::widest(&clauses);
-    if query.simple {
+    if query.simple.is_some() {
         limits::check_clauses(ctx, widest)?;
     } else if limits::too_many(widest) {
         return Err(failed("too many boolean clauses".to_owned()));
+    }
+    if clauses.is_empty() {
+        return Ok(nothing());
     }
     for regex in ast::regexes(&clauses) {
         limits::check_regex(ctx, regex, "[query_string]")?;
@@ -223,7 +232,7 @@ pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexErro
 /// that cannot hold its text. `None` when the string does not parse.
 #[must_use]
 pub fn outline(mappings: &Mappings, query: &QueryString) -> Option<Query> {
-    let clauses = syntax::parse_with(&query.query, rules(query)).ok()?;
+    let clauses = clauses(query).ok()?;
     let expander = Expander {
         mappings,
         query,

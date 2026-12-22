@@ -125,7 +125,7 @@ impl Counter<'_> {
                 None => self.any(&self.fields(query), scores)?,
             },
             Query::QueryString(query) => Counter {
-                query_string: !query.simple,
+                query_string: query.simple.is_none(),
                 ..*self
             }
             .shape(&query_string::expand(self.ctx, query)?, scores)?,

@@ -55,7 +55,9 @@ impl Expander<'_> {
             let queries = match node {
                 Node::Words { words } if self.counts_words(field) => words
                     .iter()
-                    .map(|word| self.text(field, word, self.words(), 0, 1.0))
+                    .map(|word| {
+                        self.text(field, word, self.query.kind, self.query.phrase_slop, 1.0)
+                    })
                     .collect(),
                 _ => vec![self.node(node, field)?],
             };
@@ -88,6 +90,7 @@ impl Expander<'_> {
     /// text field; on several fields, or on a keyword, the words are one clause.
     fn counts_words(&self, field: Option<&str>) -> bool {
         self.query.minimum_should_match.is_some()
+            && self.query.kind != Type::Phrase
             && matches!(
                 &self.weighted(field, |_| true)[..],
                 [(name, _)] if matches!(fields::lookup(self.mappings, name), Some(FieldType::Text(_)))
@@ -113,11 +116,17 @@ impl Expander<'_> {
             Node::Term { field, text, boost } => self.text(
                 field.as_deref().or(inherited),
                 text,
-                self.words(),
-                0,
+                self.query.kind,
+                self.query.phrase_slop,
                 boost.unwrap_or(1.0),
             ),
-            Node::Words { words } => self.text(inherited, &words.join(" "), self.words(), 0, 1.0),
+            Node::Words { words } => self.text(
+                inherited,
+                &words.join(" "),
+                self.query.kind,
+                self.query.phrase_slop,
+                1.0,
+            ),
             Node::Phrase {
                 field,
                 text,
@@ -160,48 +169,65 @@ impl Expander<'_> {
                 *similarity,
                 boost.unwrap_or(1.0),
             ),
-            Node::Range {
-                field,
-                lower,
-                upper,
-                include_lower,
-                include_upper,
-                boost,
-            } => {
-                let (lower, upper) = (
-                    lower.clone().map(Value::String),
-                    upper.clone().map(Value::String),
-                );
-                let boost = boost.unwrap_or(1.0);
-                let ranges = self
-                    .weighted(field.as_deref().or(inherited), |kind| {
-                        !matches!(kind, FieldType::Text(_))
-                    })
-                    .into_iter()
-                    .map(|(name, weight)| {
-                        Query::Range(Range {
-                            field: name,
-                            gt: lower.clone().filter(|_| !include_lower),
-                            gte: lower.clone().filter(|_| *include_lower),
-                            lt: upper.clone().filter(|_| !include_upper),
-                            lte: upper.clone().filter(|_| *include_upper),
-                            format: None,
-                            boost: boost * weight,
-                        })
-                    })
-                    .collect();
-                self.best_of(ranges)
-            }
+            Node::Range { field, .. } => self.range(node, field.as_deref().or(inherited)),
         })
     }
 
-    /// How a word's fields combine: the best one scores, or in a `simple_query_string` their sum.
-    fn words(&self) -> Type {
-        if self.query.simple {
-            Type::MostFields
-        } else {
-            Type::BestFields
-        }
+    /// A range, a [`Node::Range`], on each field it may reach.
+    fn range(&self, node: &Node, field: Option<&str>) -> Query {
+        let Node::Range {
+            lower,
+            upper,
+            include_lower,
+            include_upper,
+            boost,
+            ..
+        } = node
+        else {
+            return super::nothing();
+        };
+        let boost = boost.unwrap_or(1.0);
+        let ranges = self
+            .weighted(field, |_| true)
+            .into_iter()
+            .map(|(name, weight)| {
+                let is_text = || {
+                    let field = fields::lookup(self.mappings, &name);
+                    matches!(field, Some(FieldType::Text(_)))
+                };
+                if lower.is_none() && upper.is_none() && is_text() {
+                    // Any word: a `range` without bounds finds an empty text too.
+                    return Query::TermPattern(TermPattern {
+                        kind: PatternKind::Wildcard,
+                        field: name,
+                        value: "*".to_owned(),
+                        case_insensitive: false,
+                        boost: boost * weight,
+                    });
+                }
+                let lower = self.bound(&name, lower.as_deref());
+                let upper = self.bound(&name, upper.as_deref());
+                Query::Range(Range {
+                    field: name,
+                    gt: lower.clone().filter(|_| !include_lower),
+                    gte: lower.clone().filter(|_| *include_lower),
+                    lt: upper.clone().filter(|_| !include_upper),
+                    lte: upper.clone().filter(|_| *include_upper),
+                    format: None,
+                    boost: boost * weight,
+                })
+            })
+            .collect();
+        self.best_of(ranges)
+    }
+
+    /// A bound of a range of `field`, on text in the letters of its analyzer's tokens.
+    fn bound(&self, field: &str, bound: Option<&str>) -> Option<Value> {
+        let bound = bound?;
+        Some(Value::String(match fields::lookup(self.mappings, field) {
+            Some(FieldType::Text(text)) => text.search_analyzer().normalize(bound),
+            _ => bound.to_owned(),
+        }))
     }
 
     /// A term or a phrase: `match` on one field, `multi_match` on several.
@@ -300,10 +326,7 @@ impl Expander<'_> {
             queries.retain(|query| (self.runs)(query));
         }
         match queries.len() {
-            0 => Query::Ids {
-                values: Vec::new(),
-                boost: 1.0,
-            },
+            0 => super::nothing(),
             1 => queries.remove(0),
             _ => Query::DisMax {
                 queries,

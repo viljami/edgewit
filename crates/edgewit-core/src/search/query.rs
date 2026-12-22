@@ -2,6 +2,8 @@
 //! What a query means for an index's fields is decided later, per shard (`compile`).
 //! <https://docs.opensearch.org/3.10/query-dsl/>
 
+use std::ops::Bound;
+
 use serde_json::Value;
 
 use crate::{
@@ -84,6 +86,18 @@ impl Range {
         [&self.gt, &self.gte, &self.lt, &self.lte]
             .iter()
             .all(|bound| bound.is_none())
+    }
+
+    /// The bounds as texts, for a field that compares its values as such.
+    #[must_use]
+    pub fn texts(&self) -> (Bound<String>, Bound<String>) {
+        let bound = |included: &Option<Value>, excluded: &Option<Value>| match (included, excluded)
+        {
+            (_, Some(value)) => Bound::Excluded(super::compile::text(value)),
+            (Some(value), None) => Bound::Included(super::compile::text(value)),
+            (None, None) => Bound::Unbounded,
+        };
+        (bound(&self.gte, &self.gt), bound(&self.lte, &self.lt))
     }
 }
 

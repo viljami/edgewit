@@ -1,10 +1,6 @@
 //! What a query looks for, by field, to mark in a hit's `highlight` ([`super`]): tokens of a `text` field, and the
 //! values of a `keyword` one, as the query searches the index for them.
 
-use std::ops::{Bound, RangeBounds};
-
-use serde_json::Value;
-
 use super::{
     super::{
         by_word::by_word,
@@ -13,7 +9,7 @@ use super::{
         fuzzy::{Fuzzy, Rule, edits},
         multi_match,
         phrase_prefix::PhrasePrefix,
-        query::{Query, Range},
+        query::Query,
         query_string,
         term_pattern::{self, Kind, TermPattern},
     },
@@ -33,10 +29,8 @@ pub enum Word {
     Exact(String),
     /// A term and how many edits away a token may be.
     Fuzzy(String, Rule),
-    /// A pattern, by the rules of the query it comes from.
+    /// A pattern or a range, by the rules of the query it comes from.
     Pattern(term_pattern::Matcher),
-    /// Between two texts.
-    Range(Bound<String>, Bound<String>),
 }
 
 impl Word {
@@ -54,11 +48,6 @@ impl Word {
                     && edits(&term[prefix..], &token[prefix..], *rule).is_some()
             }
             Self::Pattern(pattern) => pattern.matches(token),
-            Self::Range(low, high) => {
-                let low = low.as_ref().map(String::as_str);
-                let high = high.as_ref().map(String::as_str);
-                RangeBounds::<str>::contains(&(low, high), token)
-            }
         }
     }
 }
@@ -151,8 +140,9 @@ impl Collector<'_> {
             Query::ConstantScore { filter, .. } => self.collect(filter),
             Query::Nested(nested) => self.collect(&nested.query),
             Query::Range(range) => {
-                let (low, high) = bounds(range);
-                self.word(&range.field, Word::Range(low, high));
+                let (low, high) = range.texts();
+                let matcher = term_pattern::Matcher::between(low, high);
+                self.word(&range.field, Word::Pattern(matcher));
             }
             Query::MatchAll { .. }
             | Query::Exists { .. }
@@ -254,13 +244,4 @@ impl Collector<'_> {
             self.word(field, Word::Fuzzy(value, rule));
         }
     }
-}
-
-fn bounds(range: &Range) -> (Bound<String>, Bound<String>) {
-    let bound = |included: &Option<Value>, excluded: &Option<Value>| match (included, excluded) {
-        (_, Some(value)) => Bound::Excluded(text(value)),
-        (Some(value), None) => Bound::Included(text(value)),
-        (None, None) => Bound::Unbounded,
-    };
-    (bound(&range.gte, &range.gt), bound(&range.lte, &range.lt))
 }
