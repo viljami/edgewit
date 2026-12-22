@@ -43,6 +43,7 @@ fn other_analyzers(#[case] analyzer: Analyzer, #[case] text: &str, #[case] expec
 
 /// The filters that only one language has, and the words its stemmer treats alone.
 #[rstest]
+#[case::catalan_articles(Language::Catalan, "L'aigua d’homes d'una S'ESTIMA", &["aigu", "hom", "est"])]
 #[case::dutch_given_stems(Language::Dutch, "Kind kinderen ei fiets fietsen", &["kinder", "kinder", "eier", "fiets", "fiets"])]
 #[case::irish_prefixes(Language::Irish, "nAthair n-athair d'Éireann B’fhéidir t-uisce h-ard", &["athair", "athair", "éireann", "féidir", "uisce", "ard"])]
 #[case::norwegian_ers(Language::Norwegian, "ders tvers kommers ers", &["der", "tver", "komm", "ers"])]
