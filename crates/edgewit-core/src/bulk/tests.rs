@@ -205,3 +205,29 @@ fn execute_generates_missing_ids_and_waits_for_recovery() {
         ErrorKind::ClusterBlockException
     );
 }
+
+#[test]
+fn a_failed_write_to_a_copy_given_away_is_retried_elsewhere() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    let meta = engine.catalog().get("logs").unwrap();
+    let shard = engine
+        .shard_routed(&Arc::new(meta.clone()), "1", None)
+        .unwrap();
+    let lost = || IndexError::from(std::io::Error::other("Failed to acquire Lockfile"));
+
+    let held = moved_away(&engine, &meta, &shard, lost());
+    engine.set_local_shards(Some(std::collections::HashSet::new()));
+    let given_away = moved_away(&engine, &meta, &shard, lost());
+    let refused = moved_away(&engine, &meta, &shard, IndexError::illegal_argument("bad"));
+
+    assert_eq!(held.kind, ErrorKind::IoException);
+    assert_eq!(
+        (given_away.kind, given_away.reason.as_str()),
+        (
+            ErrorKind::UnavailableShardsException,
+            "[logs][0] this node no longer holds the primary"
+        )
+    );
+    assert_eq!(refused.kind, ErrorKind::IllegalArgumentException);
+}
