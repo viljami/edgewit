@@ -19,7 +19,7 @@ use crate::{
         ccs::{RemoteUser, authorize_user, send},
         route::Context,
     },
-    error::OpenSearchError,
+    indices::blocking,
     remote::Remote,
 };
 
@@ -105,10 +105,16 @@ async fn endpoint(context: &Arc<Context>, body: &[u8], changes: bool) -> Respons
     };
     let answer = match run(context, ask, changes).await {
         Ok(answer) => answer,
-        Err(error) => Answer::Failed {
-            status: error.status().as_u16(),
-            body: error.body().to_string(),
-        },
+        Err(response) => {
+            let status = response.status().as_u16();
+            let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap_or_default();
+            Answer::Failed {
+                status,
+                body: String::from_utf8_lossy(&bytes).into_owned(),
+            }
+        }
     };
     match postcard::to_allocvec(&answer) {
         Ok(bytes) => bytes.into_response(),
@@ -116,7 +122,7 @@ async fn endpoint(context: &Arc<Context>, body: &[u8], changes: bool) -> Respons
     }
 }
 
-async fn run(context: &Arc<Context>, ask: Ask, changes: bool) -> Result<Answer, OpenSearchError> {
+async fn run(context: &Arc<Context>, ask: Ask, changes: bool) -> Result<Answer, Response> {
     authorize_user(
         context,
         ask.user.as_ref(),
@@ -124,19 +130,11 @@ async fn run(context: &Arc<Context>, ask: Ask, changes: bool) -> Result<Answer, 
         &ask.index,
         "Cross-cluster replication",
     )?;
-    let engine = Arc::clone(&context.engine);
-    let answer = tokio::task::spawn_blocking(move || {
-        if changes {
-            read_changes(&engine, &ask)
-        } else {
-            read_index(&engine, &ask.index)
-        }
-    })
-    .await;
-    match answer {
-        Ok(answer) => answer.map_err(OpenSearchError::from),
-        Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
+    if changes {
+        return read_changes(context, &ask).await;
     }
+    let engine = Arc::clone(&context.engine);
+    Ok(blocking(move || read_index(&engine, &ask.index)).await?)
 }
 
 fn read_index(engine: &Engine, name: &str) -> Result<Answer, IndexError> {
@@ -150,8 +148,16 @@ fn read_index(engine: &Engine, name: &str) -> Result<Answer, IndexError> {
     Ok(Answer::Index(text))
 }
 
-fn read_changes(engine: &Engine, ask: &Ask) -> Result<Answer, IndexError> {
-    let (_, page) = engine.changes(&ask.index, ask.since.as_deref(), ask.size)?;
+/// A page of the leader index's changes, each shard read from its primary (ADR 0088).
+async fn read_changes(context: &Context, ask: &Ask) -> Result<Answer, Response> {
+    let (_, page) = crate::cluster::feed::changes(
+        &context.cluster,
+        &context.engine,
+        &ask.index,
+        ask.since.as_deref(),
+        ask.size,
+    )
+    .await?;
     let changes = page
         .changes
         .into_iter()

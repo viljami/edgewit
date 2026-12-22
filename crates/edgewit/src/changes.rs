@@ -16,6 +16,7 @@ use edgewit_core::{
 use serde_json::{Map, Value, json};
 
 use crate::{
+    cluster::Cluster,
     error::OpenSearchError,
     indices::{blocking, reject_path},
     params, render,
@@ -44,6 +45,7 @@ use crate::{
 )]
 pub async fn get(
     State(engine): State<Arc<Engine>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -54,7 +56,12 @@ pub async fn get(
     let size = size(&query)?;
     let with_source = params::boolean(&query, "_source")?.unwrap_or(true);
     let since = params::last(&query, "since").map(str::to_owned);
-    let (meta, page) = blocking(move || engine.changes(&index, since.as_deref(), size)).await?;
+    let (meta, page) = match cluster {
+        Some(cluster) => {
+            crate::cluster::feed::changes(&cluster, &engine, &index, since.as_deref(), size).await?
+        }
+        None => blocking(move || engine.changes(&index, since.as_deref(), size)).await?,
+    };
     let changes = page
         .changes
         .into_iter()

@@ -234,8 +234,8 @@ curl -s localhost:9200/_plugins/_replication/edge-1-logs/_status
 The follower is created with the leader's mappings and copies its documents (`BOOTSTRAPPING`), then replays every
 later write and delete about once a second (`SYNCING`). A site that goes offline is caught up when it returns. Writes
 to the follower are refused until `_stop` makes it an ordinary index; `_pause` and `_resume` hold and restart the
-replay. With security on, the site checks the user who started the replication with its own roles. For now the
-site's primaries must be on the node the central cluster reaches, as on a site that runs as a cluster of one.
+replay. With security on, the site checks the user who started the replication with its own roles. A site of any size
+can be followed: the node the central cluster reaches reads each shard from its primary.
 
 ## Removing a node for good
 

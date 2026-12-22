@@ -35,7 +35,7 @@ curl -s localhost:9200/_plugins/_replication/edge-1-logs/_status
   roles.
 
 <Aside type="note" title="What comes next">
-For now the site's primaries must be on the node the center reaches, as on a site that runs as a cluster of one.
-Leaders of any size come next, then auto-follow rules that start a follower for every new index matching a
-pattern, and the replication stats APIs. See [Clustering](../../guides/clustering/#cross-cluster-replication).
+In the first release the site's primaries had to be on the node the center reaches; since vNEXT a site of any size
+can be followed, each shard read from its primary. Next come auto-follow rules, which start a follower for every new
+index matching a pattern, and the replication stats APIs. See [Clustering](../../guides/clustering/#cross-cluster-replication).
 </Aside>

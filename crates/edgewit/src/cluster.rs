@@ -10,6 +10,7 @@ pub mod ccs;
 pub mod copy;
 pub mod discovery;
 pub mod disk;
+pub mod feed;
 pub mod global;
 pub mod import;
 pub mod jobs;
