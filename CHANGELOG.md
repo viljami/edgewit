@@ -8,6 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.0.0](https://github.com/viljami/edgewit/compare/v4.1.0...v5.0.0) - 2026-12-22
+
+### Added
+
+- the nested and reverse_nested aggregations
+- nested queries show their inner_hits
+- [**breaking**] nested queries match within one object
+
+### Changed
+
+- terms in terms, composite and multi_terms are 3 to 9 times faster
+
+### Fixed
+
+- EDGEWIT_SECURITY__DASHBOARDS__* variables are read
+- requests give up on a node once the cluster counts it as gone
+
 ## [4.1.0](https://github.com/viljami/edgewit/compare/v4.0.0...v4.1.0) - 2026-12-22
 
 ### Added
