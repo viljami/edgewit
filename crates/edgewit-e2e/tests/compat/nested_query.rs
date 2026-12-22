@@ -211,6 +211,89 @@ async fn objects_within_objects() {
     assert_json_snapshot!(lines("nested-in-nested", queries).await);
 }
 
+/// The answers to `bodies`, their hits' `inner_hits` only.
+async fn inner(prefix: &str, bodies: Vec<Value>) -> Vec<Value> {
+    let mut t = orders(prefix).await;
+    let mut answers = Vec::new();
+    for mut body in bodies {
+        body["_source"] = false.into();
+        let answer = t
+            .send("POST", "/{index}/_search", Some(&body.to_string()))
+            .await;
+        let hits: Vec<Value> = answer["hits"]["hits"]
+            .as_array()
+            .expect("hits")
+            .iter()
+            .map(|hit| json!({"_id": hit["_id"], "inner_hits": hit["inner_hits"]}))
+            .collect();
+        answers.push(json!({"query": body["query"], "hits": hits}));
+    }
+    t.finish().await;
+    answers
+}
+
+#[tokio::test]
+async fn inner_hits_show_the_objects_that_match() {
+    let fox = json!({"match": {"items.x": "fox"}});
+    let inner_hits = |options: Value| with("items", fox.clone(), json!({"inner_hits": options}));
+    let bodies = [
+        inner_hits(json!({})),
+        inner_hits(json!({"size": 1, "name": "best"})),
+        inner_hits(json!({"from": 1, "size": 2})),
+        inner_hits(json!({"size": 0})),
+        inner_hits(json!({"size": 2, "sort": [{"items.p": "desc"}]})),
+        inner_hits(json!({"size": 2, "sort": ["items.k", {"items.p": {"order": "asc"}}]})),
+        inner_hits(json!({"size": 1, "_source": false})),
+        inner_hits(json!({"size": 1, "_source": ["items.k", "items.o"]})),
+        inner_hits(json!({"size": 1, "_source": {"excludes": ["items.x"]}})),
+        inner_hits(json!({"size": 1, "_source": "k"})),
+        inner_hits(
+            json!({"size": 1, "docvalue_fields": ["items.p"], "highlight": {"fields": {"items.x": {}}}}),
+        ),
+        with(
+            "items",
+            json!({"bool": {"filter": [{"term": {"items.k": "a"}}]}}),
+            json!({"inner_hits": {"size": 1}}),
+        ),
+        with(
+            "items",
+            json!({"term": {"items.k": "a"}}),
+            json!({"score_mode": "none", "inner_hits": {"size": 1}}),
+        ),
+        with(
+            "items",
+            json!({"bool": {"must_not": [{"term": {"items.p": 5}}]}}),
+            json!({"inner_hits": {"size": 1}}),
+        ),
+        json!({"bool": {"should": [
+            inner_hits(json!({"size": 1})),
+            with("items", json!({"term": {"items.k": "b"}}), json!({"inner_hits": {"name": "b", "size": 1}})),
+        ]}}),
+        json!({"bool": {"must": [{"term": {"n": 6}}], "must_not": [inner_hits(json!({}))]}}),
+    ];
+    let bodies = bodies
+        .into_iter()
+        .map(|query| json!({"query": query}))
+        .collect();
+    assert_json_snapshot!(inner("nested-inner-hits", bodies).await, { ".**._index" => "[index]" });
+}
+
+#[tokio::test]
+async fn inner_hits_of_objects_within_objects() {
+    let q = json!({"term": {"items.parts.u": "q"}});
+    let bodies = vec![
+        json!({"query": with("items.parts", q.clone(), json!({"inner_hits": {"size": 2}}))}),
+        json!({"query": with(
+            "items",
+            with("items.parts", q.clone(), json!({"inner_hits": {"size": 1}})),
+            json!({"inner_hits": {"size": 2}}),
+        )}),
+        json!({"query": nested("items", with("items.parts", q.clone(), json!({"inner_hits": {}}))), "size": 1}),
+        json!({"query": with("items", nested("items.parts", q), json!({"inner_hits": {"size": 1}}))}),
+    ];
+    assert_json_snapshot!(inner("nested-inner-hits-deep", bodies).await, { ".**._index" => "[index]" });
+}
+
 #[tokio::test]
 async fn bad_nested_queries_are_refused() {
     let all = || json!({"match_all": {}});
@@ -230,6 +313,17 @@ async fn bad_nested_queries_are_refused() {
         with("zz", all(), json!({"ignore_unmapped": false})),
         nested("items", nested("zz", all())),
         nested("items", json!({"term": {"items.p": "x"}})),
+        with("items", all(), json!({"inner_hits": {"foo": 1}})),
+        with("items", all(), json!({"inner_hits": {"size": 101}})),
+        with(
+            "items",
+            all(),
+            json!({"inner_hits": {"from": 50, "size": 51, "name": "x"}}),
+        ),
+        json!({"bool": {"should": [
+            with("items", all(), json!({"inner_hits": {}})),
+            with("items", all(), json!({"inner_hits": {}})),
+        ]}}),
     ];
     let mut t = orders("nested-errors").await;
     let mut errors = Vec::new();
