@@ -56,7 +56,7 @@ fn defaults_search_every_field_as_best_fields() {
 #[case::cross_fields(json!({"query": "x", "type": "cross_fields"}), ErrorKind::ParsingException, "[multi_match] query type [cross_fields] is not supported by Edgewit")]
 #[case::bad_boost(json!({"query": "x", "fields": ["t^abc"]}), ErrorKind::NumberFormatException, "For input string: \"abc\"")]
 #[case::bad_tie_breaker(json!({"query": "x", "tie_breaker": "x"}), ErrorKind::NumberFormatException, "For input string: \"x\"")]
-#[case::fuzziness(json!({"query": "x", "fuzziness": 1}), ErrorKind::ParsingException, "[multi_match] query parameter [fuzziness] is not supported by Edgewit")]
+#[case::fuzzy_phrase(json!({"query": "x", "fuzziness": 1, "type": "phrase"}), ErrorKind::ParsingException, "Fuzziness not allowed for type [phrase]")]
 #[case::unknown(json!({"query": "x", "bogus": 1}), ErrorKind::ParsingException, "[multi_match] query does not support [bogus]")]
 fn refused(#[case] body: Value, #[case] kind: ErrorKind, #[case] reason: &str) {
     let err = parsed(&body).unwrap_err();

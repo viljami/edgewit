@@ -69,6 +69,7 @@ mod mapping_api;
 mod mapping_ignore_above;
 mod mapping_index_false;
 mod mappings;
+mod match_fuzziness;
 mod mget;
 mod msearch;
 mod multi_match;

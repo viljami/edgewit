@@ -1,0 +1,110 @@
+---
+source: crates/edgewit-e2e/tests/compat/match_fuzziness.rs
+expression: lines
+---
+[
+  [
+    "match",
+    20,
+    50,
+    null,
+    null
+  ],
+  [
+    "match_bool_prefix",
+    20,
+    50,
+    null,
+    null
+  ],
+  [
+    "match",
+    60,
+    50,
+    null,
+    null
+  ],
+  [
+    "match_bool_prefix",
+    60,
+    50,
+    null,
+    null
+  ],
+  [
+    "match",
+    120,
+    50,
+    400,
+    [
+      {
+        "reason": "maxClauseCount is set to 1024",
+        "type": "too_many_clauses"
+      }
+    ]
+  ],
+  [
+    "match_bool_prefix",
+    120,
+    50,
+    400,
+    [
+      {
+        "reason": "maxClauseCount is set to 1024",
+        "type": "too_many_clauses"
+      }
+    ]
+  ],
+  [
+    "match",
+    120,
+    8,
+    null,
+    null
+  ],
+  [
+    "match_bool_prefix",
+    120,
+    8,
+    null,
+    null
+  ],
+  [
+    "match",
+    300,
+    3,
+    null,
+    null
+  ],
+  [
+    "match_bool_prefix",
+    300,
+    3,
+    null,
+    null
+  ],
+  [
+    "match",
+    300,
+    50,
+    400,
+    [
+      {
+        "reason": "maxClauseCount is set to 1024",
+        "type": "too_many_clauses"
+      }
+    ]
+  ],
+  [
+    "match_bool_prefix",
+    300,
+    50,
+    400,
+    [
+      {
+        "reason": "maxClauseCount is set to 1024",
+        "type": "too_many_clauses"
+      }
+    ]
+  ]
+]

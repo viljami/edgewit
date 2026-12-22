@@ -12,6 +12,7 @@ use crate::{
     json_tree,
     mapping::Mappings,
     search::{compile::Context, query},
+    shard::Change,
 };
 
 struct Index {
@@ -106,4 +107,26 @@ fn a_bool_counts_what_lucene_leaves_of_it(
     #[case] expected: usize,
 ) {
     assert_eq!(count(&index, &json!({"bool": body})), expected);
+}
+
+/// Each term a fuzzy word finds is a clause, also one that another word finds: Lucene gives it another boost there.
+#[rstest]
+#[case::one_word(json!({"match": {"t": {"query": "fix", "fuzziness": 1}}}), 3)]
+#[case::best_two(json!({"match": {"t": {"query": "fix", "fuzziness": 1, "max_expansions": 2}}}), 2)]
+#[case::same_terms(json!({"match": {"t": {"query": "fix fux", "fuzziness": 1}}}), 6)]
+#[case::same_word(json!({"match": {"t": {"query": "fix fix", "fuzziness": 1}}}), 3)]
+#[case::start_of_the_last(json!({"match_bool_prefix": {"t": {"query": "fix f", "fuzziness": 1}}}), 4)]
+#[case::whole_words(json!({"match_bool_prefix": {"t": "fix f"}}), 2)]
+#[case::constant(json!({"fuzzy": {"t": {"value": "fix", "rewrite": "constant_score"}}}), 1)]
+#[case::nothing_near(json!({"match": {"t": {"query": "zebra", "fuzziness": 1}}}), 0)]
+fn a_fuzzy_word_counts_the_terms_it_finds(
+    index: Index,
+    #[case] query: Value,
+    #[case] expected: usize,
+) {
+    let (_, shard) = index.engine.index_for("a", "0").unwrap();
+    let source = json!({"t": "fax fix fox dog"}).to_string();
+    shard.write("0", |_| Ok(Change::Index(source))).unwrap();
+    index.engine.refresh("a").unwrap();
+    assert_eq!(count(&index, &query), expected);
 }

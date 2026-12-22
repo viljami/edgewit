@@ -35,6 +35,8 @@ fn shown(body: &Value) -> String {
 #[case(json!({"match": {"t": {"query": "quick fox", "operator": "and"}}}), "+t:quick +t:fox")]
 #[case(json!({"match": {"t": {"query": "quick fox", "minimum_should_match": 2}}}), "(t:quick t:fox)~2")]
 #[case(json!({"match": {"k": "a"}}), "ConstantScore(k:a)")]
+#[case(json!({"match": {"t": {"query": "quikc foz", "fuzziness": 1, "operator": "and"}}}), "+t:quikc~1 +t:foz~1")]
+#[case(json!({"bool": {"must": [{"match_bool_prefix": {"t": {"query": "quikc bro", "fuzziness": 1}}}]}}), "+(t:quikc~1 t:bro*)")]
 #[case(json!({"match_phrase": {"t": "quick fox"}}), "t:\"quick fox\"")]
 #[case(json!({"bool": {"must": [{"match": {"t": "quick"}}], "filter": [{"term": {"k": "a"}}],
     "should": [{"term": {"k": "b"}}], "must_not": [{"term": {"k": "c"}}]}}),

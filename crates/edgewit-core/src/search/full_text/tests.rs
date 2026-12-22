@@ -43,7 +43,9 @@ fn long_form_reads_every_parameter() {
 #[case::no_text(json!({"body": {"operator": "or"}}), ErrorKind::ParsingException, "No text specified for text query")]
 #[case::operator(json!({"body": {"query": "x", "operator": "xor"}}), ErrorKind::IllegalArgumentException, "No enum constant org.opensearch.index.query.Operator.XOR")]
 #[case::zero_terms(json!({"body": {"query": "x", "zero_terms_query": "some"}}), ErrorKind::ParsingException, "Unsupported zero_terms_query value [some]")]
-#[case::fuzziness(json!({"body": {"query": "x", "fuzziness": "AUTO"}}), ErrorKind::ParsingException, "[match] query parameter [fuzziness] is not supported by Edgewit")]
+#[case::fuzziness(json!({"body": {"query": "x", "fuzziness": "far"}}), ErrorKind::IllegalArgumentException, "Invalid fuzziness value: far")]
+#[case::fuzzy_rewrite(json!({"body": {"query": "x", "fuzziness": 1, "fuzzy_rewrite": "top_terms_2"}}), ErrorKind::ParsingException, "[match] query rewrite [top_terms_2] is not supported by Edgewit")]
+#[case::list(json!({"body": {"query": "x", "fuzziness": [1]}}), ErrorKind::ParsingException, "[match] unknown token [START_ARRAY] after [fuzziness]")]
 #[case::two_fields(json!({"body": "x", "title": "y"}), ErrorKind::ParsingException, "[match] query doesn't support multiple fields, found [body] and [title]")]
 fn refused(#[case] body: Value, #[case] kind: ErrorKind, #[case] reason: &str) {
     let err = parsed(&body).unwrap_err();

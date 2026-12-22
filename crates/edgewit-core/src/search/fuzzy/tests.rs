@@ -1,5 +1,10 @@
 use rstest::rstest;
 
+use tantivy::{
+    Index, IndexWriter, doc,
+    schema::{STRING, Schema},
+};
+
 use super::{Fuzziness, Rule, edits};
 
 #[rstest]
@@ -13,13 +18,20 @@ fn fuzziness_reads_auto_and_numbers(#[case] text: &str, #[case] expected: Fuzzin
 }
 
 #[rstest]
-#[case::word("bogus")]
-#[case::half_bounds("AUTO:2")]
-fn fuzziness_refuses_anything_else(#[case] text: &str) {
-    assert_eq!(
-        Fuzziness::parse(text),
-        Err(format!("Invalid fuzziness value: {text}"))
-    );
+#[case::word("bogus", "Invalid fuzziness value: bogus")]
+#[case::negative("-1", "Invalid fuzziness value: -1")]
+#[case::not_a_number("NaN", "Invalid fuzziness value: NaN")]
+#[case::longer_word("AUTOx", "Invalid fuzziness value: AUTOx")]
+#[case::one_bound("AUTO:2", "failed to find low and high distance values")]
+#[case::empty_bound("AUTO:2,", "failed to find low and high distance values")]
+#[case::three_bounds("AUTO:1,2,3", "failed to find low and high distance values")]
+#[case::word_as_bound("AUTO:2,x", "failed to parse [AUTO:2,x] as a \"auto:int,int\"")]
+#[case::swapped_bounds(
+    "AUTO:5,3",
+    "fuzziness wrongly configured, must be: lowDistance > 0, highDistance > 0 and lowDistance <= highDistance "
+)]
+fn fuzziness_refuses_anything_else(#[case] text: &str, #[case] reason: &str) {
+    assert_eq!(Fuzziness::parse(text).unwrap_err().reason, reason);
 }
 
 #[rstest]
@@ -61,4 +73,65 @@ fn edits_count_lucene_s_restricted_damerau_levenshtein(
 ) {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
     assert_eq!(edits(&a, &b, rule), expected);
+}
+
+/// The terms `expand` finds, with their boosts, in an index of `terms` in two segments.
+fn found(terms: &[&str], word: &str, rule: Rule, size: Option<usize>) -> Vec<(String, f32)> {
+    let mut schema = Schema::builder();
+    let field = schema.add_text_field("f", STRING);
+    let index = Index::create_in_ram(schema.build());
+    let mut writer: IndexWriter = index.writer_with_num_threads(1, 15_000_000).unwrap();
+    for part in terms.chunks(terms.len().div_ceil(2)) {
+        for term in part {
+            writer.add_document(doc!(field => *term)).unwrap();
+        }
+        writer.commit().unwrap();
+    }
+    let searcher = index.reader().unwrap().searcher();
+    super::terms::expand(&searcher, field, b"", word, rule, size)
+        .unwrap()
+        .into_iter()
+        .map(|term| (term.text, term.boost))
+        .collect()
+}
+
+#[rstest]
+#[case::both_segments("fox", rule(1, true), None, &["fax", "fox", "foxe"])]
+#[case::best_two("fox", rule(1, true), Some(2), &["fax", "fox"])]
+#[case::best_one("fox", rule(1, true), Some(1), &["fox"])]
+#[case::two_edits("fox", rule(2, true), None, &["fax", "fox", "foxe", "foxes", "fée"])]
+#[case::no_edit("fox", rule(0, true), None, &["fox"])]
+#[case::prefix("fox", Rule { prefix_length: 2, ..rule(1, true) }, None, &["fox", "foxe"])]
+#[case::prefix_longer_than_the_word("fox", Rule { prefix_length: 9, ..rule(1, true) }, None, &["fox", "foxe"])]
+fn the_dictionary_gives_the_terms_near_a_word(
+    #[case] word: &str,
+    #[case] rule: Rule,
+    #[case] size: Option<usize>,
+    #[case] expected: &[&str],
+) {
+    let terms = [
+        "fox", "foxe", "foxes", "cat", "fax", "fox", "fée", "ox!!", "foxtrot",
+    ];
+    let found: Vec<String> = found(&terms, word, rule, size)
+        .into_iter()
+        .map(|(text, _)| text)
+        .collect();
+    assert_eq!(found, expected);
+}
+
+#[test]
+fn a_word_too_long_for_an_automaton_finds_the_same() {
+    let long = "a".repeat(200);
+    let (near, far) = (format!("{long}b"), format!("{long}bcd"));
+    let terms = [near.as_str(), far.as_str(), "a", long.as_str()];
+    let found = found(&terms, &long, rule(2, true), None);
+    assert_eq!(found, [(long, 1.0), (near, 1.0 - 1.0 / 200.0)]);
+}
+
+/// Lucene ranks a term shorter than its edits last, and gives it a boost of 0.
+#[test]
+fn a_boost_is_never_negative() {
+    let near = |size| found(&["c", "cd"], "ab", rule(2, true), Some(size));
+    assert_eq!(near(1), [("cd".to_owned(), 0.0)]);
+    assert_eq!(near(2), [("c".to_owned(), 0.0), ("cd".to_owned(), 0.0)]);
 }
