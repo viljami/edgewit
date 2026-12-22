@@ -24,6 +24,9 @@ repository does not hold yet. Nightly backups of a large, mostly unchanged index
   `{"results": {"deleted_bytes", "deleted_blobs"}}`; any node runs it, since the directory is shared. A chunk
   written or reused within the last hour is kept: a snapshot being taken may list it once its shard is done, and
   reuse refreshes a chunk's modification time. The security action is `cluster:admin/repository/_cleanup`.
+- **Damaged chunks.** Restore checks each chunk against the hash that names it. A chunk that was cut or changed is
+  an error naming the chunk, never an index with fewer documents: a chunk cut at the end of a line would still
+  parse. A new snapshot shares a chunk only if the stored one has the full length, and else writes it again.
 - **Older snapshots** keep their `<shard>.json` files and are read as before, so restore works across the change.
 
 ## Consequences
