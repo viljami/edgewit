@@ -158,8 +158,8 @@ fn bucketed(
                 .into_iter()
                 .filter(|(_, b)| b.count >= *min_doc_count);
             let entries = shown.map(|(key, bucket)| {
-                let text = plan.typed.text_in(as_f64(&key), zone);
-                (key_value(&key), text, bucket)
+                let (shown, text) = shown_key(&agg.kind, plan, &key);
+                (shown, text, bucket)
             });
             listed(agg, plan, entries, *keyed, charge)
         }
@@ -269,14 +269,7 @@ fn terms(
         .sum();
     buckets.truncate(size);
     let entries = buckets.into_iter().map(|(key, bucket)| {
-        let text = match key {
-            Key::Text(_) => None,
-            _ => plan.typed.text(as_f64(&key)),
-        };
-        let shown = plan
-            .typed
-            .key_value(&key)
-            .unwrap_or_else(|| key_value(&key));
+        let (shown, text) = shown_key(&agg.kind, plan, &key);
         (shown, text, bucket)
     });
     let Value::Object(mut out) = listed(agg, plan, entries, false, charge)? else {
@@ -285,6 +278,20 @@ fn terms(
     out.insert("doc_count_error_upper_bound".into(), 0.into());
     out.insert("sum_other_doc_count".into(), other.into());
     Ok(Value::Object(out))
+}
+
+/// The `key` and `key_as_string` of a bucket of `terms`, `histogram` or `date_histogram`.
+pub(super) fn shown_key(kind: &AggKind, plan: &Plan, key: &Key) -> (Value, Option<String>) {
+    let text = match (kind, key) {
+        (AggKind::DateHistogram { zone, .. }, _) => plan.typed.text_in(as_f64(key), zone),
+        (AggKind::Terms { .. }, Key::Long(_) | Key::Double(_)) => plan.typed.text(as_f64(key)),
+        _ => None,
+    };
+    let shown = match kind {
+        AggKind::Terms { .. } => plan.typed.key_value(key),
+        _ => None,
+    };
+    (shown.unwrap_or_else(|| key_value(key)), text)
 }
 
 /// OpenSearch's bucket order, with the key ascending to break ties; a metric without a value sorts last.
@@ -389,7 +396,7 @@ fn key_value(key: &Key) -> Value {
     match key {
         Key::Long(n) => Value::from(*n),
         Key::Double(x) => number(*x),
-        Key::Text(text) => Value::String(text.clone()),
+        Key::Text(text) => Value::String(text.to_string()),
     }
 }
 

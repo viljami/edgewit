@@ -176,11 +176,15 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         shard.counters.query(started.elapsed());
         let (collected, shard_aggs) = shard_result.map_err(|err| err.on_shard(&meta.name))?;
         if let (Some(reduction), Some((plans, states))) = (&mut aggregated, shard_aggs) {
-            // The shard's states are let go of as the reduction takes them in.
-            charge.release(charge.held() - before);
-            reduction
-                .add(plans, states, &charge)
-                .map_err(|err| err.on_shard(&meta.name))?;
+            if targets.len() == 1 {
+                reduction.only(plans, states);
+            } else {
+                // The shard's states are let go of as the reduction takes them in.
+                charge.release(charge.held() - before);
+                reduction
+                    .add(plans, states, &charge)
+                    .map_err(|err| err.on_shard(&meta.name))?;
+            }
         }
         total += collected.total;
         max_score = match (max_score, collected.max_score) {

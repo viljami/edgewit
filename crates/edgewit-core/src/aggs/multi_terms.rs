@@ -107,12 +107,13 @@ pub fn parse(name: &str, node: &Node) -> Result<AggKind, IndexError> {
 }
 
 /// The aggregation's result from the chain's `rows`, each a bucket's key (one value per field, by position) and the
-/// rest of the bucket.
+/// rest of the bucket, and the documents in the `other` buckets, those left out of `rows`.
 #[must_use]
 pub fn render(
     multi: &MultiTerms,
     sources: usize,
     rows: Vec<(Map<String, Value>, Map<String, Value>)>,
+    other: u64,
 ) -> Map<String, Value> {
     let mut rows: Vec<(Vec<Value>, Map<String, Value>)> = rows
         .into_iter()
@@ -125,11 +126,8 @@ pub fn render(
         .filter(|(_, bucket)| count(bucket) >= multi.min_doc_count)
         .collect();
     rows.sort_by(|a, b| order(&multi.order, a, b));
-    let other: u64 = rows
-        .iter()
-        .skip(multi.size)
-        .map(|(_, bucket)| count(bucket))
-        .sum();
+    let cut = rows.iter().skip(multi.size);
+    let other = other + cut.map(|(_, bucket)| count(bucket)).sum::<u64>();
     rows.truncate(multi.size);
     let buckets = rows
         .into_iter()

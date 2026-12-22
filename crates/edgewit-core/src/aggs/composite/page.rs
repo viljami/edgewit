@@ -1,0 +1,376 @@
+//! Cutting the chain of a `composite` or `multi_terms` to the buckets its result shows, before anything of it is
+//! rendered: a page of ten buckets out of a million renders ten.
+
+use std::cmp::Ordering;
+
+use serde_json::{Map, Value};
+
+use super::{CHAIN, Composite, SOURCE_BUCKETS, SourceSpec, value_order};
+use crate::aggs::{
+    keyed::Keyed,
+    multi_terms::MultiTerms,
+    plan::Plan,
+    render::shown_key,
+    request::{Agg, AggKind, Metric, Order},
+    state::{Bucket, State, metric_value},
+    values::{Key, Typed},
+};
+use crate::breaker;
+
+/// Leaves, in the chain of each `composite` and `multi_terms` of `aggs`, the buckets that [`super::collapse`] shows. Gives
+/// the documents in the other buckets of each `multi_terms`, by its name.
+pub fn cut(aggs: &[Agg], plans: &[Plan], states: &mut [State]) -> Vec<(String, u64)> {
+    let mut others = Vec::new();
+    for agg in aggs {
+        let AggKind::Composite(composite) = &agg.kind else {
+            continue;
+        };
+        let name = format!("{}{CHAIN}", agg.name);
+        let Some(place) = aggs.iter().position(|agg| agg.name == name) else {
+            continue;
+        };
+        let (Some(plan), Some(State::Buckets(chain))) = (plans.get(place), states.get_mut(place))
+        else {
+            continue;
+        };
+        let levels = Levels::new(composite, plan);
+        let rows = if let Some(multi) = &composite.multi {
+            largest(&levels, multi, &aggs[place], chain).map(|(rows, other)| {
+                others.push((agg.name.clone(), other));
+                rows
+            })
+        } else {
+            first(&levels, composite, chain)
+        };
+        if let Some(rows) = rows {
+            keep(chain, rows);
+        }
+    }
+    others
+}
+
+/// The sources of a chain, each with its plan.
+struct Levels<'a> {
+    levels: Vec<(&'a SourceSpec, &'a Plan)>,
+    is_multi: bool,
+}
+
+impl<'a> Levels<'a> {
+    fn new(composite: &'a Composite, top: &'a Plan) -> Self {
+        let mut plan = top;
+        let mut levels = Vec::with_capacity(composite.sources.len());
+        for (depth, spec) in composite.sources.iter().enumerate() {
+            if depth > 0 {
+                // Each source is the only aggregation in the one before it.
+                plan = &plan.subs[0];
+            }
+            levels.push((spec, plan));
+        }
+        Self {
+            levels,
+            is_multi: composite.multi.is_some(),
+        }
+    }
+
+    /// Whether `depth` is the last source, whose buckets are the rows.
+    fn is_last(&self, depth: usize) -> bool {
+        depth + 1 == self.levels.len()
+    }
+
+    /// The buckets of source `depth` in `chain` that a result may show, by key.
+    fn buckets<'b>(
+        &self,
+        depth: usize,
+        chain: &'b Keyed,
+    ) -> impl Iterator<Item = (&'b Key, &'b Bucket)> + use<'b> {
+        let most = match self.levels[depth].0.kind {
+            AggKind::Terms { .. } => SOURCE_BUCKETS,
+            _ => usize::MAX,
+        };
+        chain.iter().filter(|(_, b)| b.count > 0).take(most)
+    }
+
+    /// The value of source `depth` that a row shows for `key`, as `flatten` reads it.
+    fn shown(&self, depth: usize, key: &Key) -> Value {
+        let (spec, plan) = self.levels[depth];
+        let (value, text) = shown_key(&spec.kind, plan, key);
+        let text = text.map(Value::String);
+        match (&spec.kind, &spec.source.format) {
+            (AggKind::DateHistogram { .. }, Some(_)) => text.unwrap_or(Value::Null),
+            (AggKind::Terms { .. }, _) if self.is_multi => text.unwrap_or(value),
+            _ => value,
+        }
+    }
+
+    /// Orders two keys of source `depth` as the values they show.
+    fn compare(&self, depth: usize, a: &Key, b: &Key) -> Ordering {
+        match self.levels[depth].1.typed {
+            Typed::Keyword | Typed::Integer | Typed::Double | Typed::Float => a.cmp(b),
+            _ => value_order(Some(&self.shown(depth, a)), Some(&self.shown(depth, b))),
+        }
+    }
+}
+
+/// The chain inside `bucket`, a bucket of a source that is not the last.
+fn below(bucket: &Bucket) -> Option<&Keyed> {
+    match bucket.subs.first() {
+        Some(State::Buckets(chain)) => Some(chain),
+        _ => None,
+    }
+}
+
+/// The keys of the first `size` rows after `after`, or `None` when `after` lacks a source, which is an error.
+fn first(levels: &Levels<'_>, composite: &Composite, chain: &Keyed) -> Option<Vec<Vec<Key>>> {
+    let after = match &composite.after {
+        Some(after) => {
+            let names = levels.levels.iter().map(|(spec, _)| &spec.name);
+            Some(
+                names
+                    .map(|name| after.get(name))
+                    .collect::<Option<Vec<_>>>()?,
+            )
+        }
+        None => None,
+    };
+    let mut rows = Vec::new();
+    let top = [(Vec::new(), chain)];
+    page(levels, &top, after.as_deref(), composite.size, &mut rows);
+    Some(rows)
+}
+
+/// Adds rows to `rows`, up to `size`, from `chains`: buckets of one source whose rows show the same values for the
+/// sources before it, each with its keys of those. With `after` only rows past it count.
+fn page(
+    levels: &Levels<'_>,
+    chains: &[(Vec<Key>, &Keyed)],
+    after: Option<&[&Value]>,
+    size: usize,
+    rows: &mut Vec<Vec<Key>>,
+) {
+    let Some(depth) = chains.first().map(|(keys, _)| keys.len()) else {
+        return;
+    };
+    let directed = |order: Ordering| {
+        if levels.levels[depth].0.descending {
+            order.reverse()
+        } else {
+            order
+        }
+    };
+    let mut found: Vec<(Value, &[Key], &Key, &Bucket)> = chains
+        .iter()
+        .flat_map(|(keys, chain)| {
+            let buckets = levels.buckets(depth, chain);
+            buckets.map(|(key, bucket)| (levels.shown(depth, key), keys.as_slice(), key, bucket))
+        })
+        .collect();
+    found.sort_by(|a, b| directed(value_order(Some(&a.0), Some(&b.0))));
+    for same in found.chunk_by(|a, b| value_order(Some(&a.0), Some(&b.0)).is_eq()) {
+        if rows.len() >= size {
+            return;
+        }
+        let past = after.map_or(Ordering::Greater, |after| {
+            directed(value_order(Some(&same[0].0), Some(after[depth])))
+        });
+        if past.is_lt() || past.is_eq() && levels.is_last(depth) {
+            continue;
+        }
+        let keys = |(_, keys, key, _): &(Value, &[Key], &Key, &Bucket)| {
+            let mut keys = keys.to_vec();
+            keys.push((*key).clone());
+            keys
+        };
+        if levels.is_last(depth) {
+            rows.extend(same.iter().take(size - rows.len()).map(keys));
+        } else {
+            let inside: Vec<(Vec<Key>, &Keyed)> = same
+                .iter()
+                .filter_map(|entry| Some((keys(entry), below(entry.3)?)))
+                .collect();
+            let after = after.filter(|_| past.is_eq());
+            page(levels, &inside, after, size, rows);
+        }
+    }
+}
+
+/// A bucket of the last source, and where the ones above it are.
+struct Row<'a> {
+    /// The place of the bucket around it, in the list of those.
+    outer: usize,
+    key: &'a Key,
+    bucket: &'a Bucket,
+    /// What each order that is not by key compares.
+    values: Vec<f64>,
+}
+
+/// The keys of `row`, one for each source, from the first.
+fn row_keys<'a>(outers: &[(usize, &'a Key)], row: &Row<'a>) -> Vec<&'a Key> {
+    let mut keys = vec![row.key];
+    let mut at = row.outer;
+    while let Some((outer, key)) = outers.get(at) {
+        keys.push(key);
+        at = *outer;
+    }
+    keys.reverse();
+    keys
+}
+
+/// The keys of the `size` rows a `multi_terms` shows, and the documents in the others; `None` when only the rendered
+/// buckets tell their order.
+fn largest(
+    levels: &Levels<'_>,
+    multi: &MultiTerms,
+    top: &Agg,
+    chain: &Keyed,
+) -> Option<(Vec<Vec<Key>>, u64)> {
+    let mut last = top;
+    for _ in 1..levels.levels.len() {
+        last = last.subs.first()?;
+    }
+    if !multi.order.iter().all(|order| is_known(order, &last.subs)) {
+        return None;
+    }
+    // Each bucket of the sources before the last: the place of the one around it, and its key.
+    let mut outers: Vec<(usize, &Key)> = Vec::new();
+    let mut chains = vec![(usize::MAX, chain)];
+    for depth in 0..levels.levels.len() - 1 {
+        let mut inside = Vec::new();
+        for (outer, chain) in chains {
+            for (key, bucket) in levels.buckets(depth, chain) {
+                inside.extend(below(bucket).map(|chain| (outers.len(), chain)));
+                outers.push((outer, key));
+            }
+        }
+        chains = inside;
+    }
+    let depth = levels.levels.len() - 1;
+    let mut rows: Vec<Row<'_>> = Vec::new();
+    for (outer, chain) in chains {
+        if breaker::tripped() {
+            // Past the memory searches may use: the search fails once this returns.
+            return None;
+        }
+        for (key, bucket) in levels.buckets(depth, chain) {
+            if bucket.count >= multi.min_doc_count {
+                breaker::grew(size_of::<Row<'_>>() + multi.order.len() * size_of::<f64>());
+                rows.push(Row {
+                    outer,
+                    key,
+                    bucket,
+                    values: measured(&multi.order, &last.subs, bucket),
+                });
+            }
+        }
+    }
+    let all: u64 = rows.iter().map(|row| row.bucket.count).sum();
+    let by_key = |a: &Row<'_>, b: &Row<'_>| {
+        let (a, b) = (row_keys(&outers, a), row_keys(&outers, b));
+        (0..a.len())
+            .map(|depth| levels.compare(depth, a[depth], b[depth]))
+            .find(|order| order.is_ne())
+            .unwrap_or(Ordering::Equal)
+    };
+    let mut order: Vec<usize> = (0..rows.len()).collect();
+    let compare = |x: &usize, y: &usize| {
+        let (a, b) = (&rows[*x], &rows[*y]);
+        let mut values = a.values.iter().zip(&b.values);
+        for order in &multi.order {
+            let (found, ascending) = match order {
+                Order::Key { ascending } => (by_key(a, b), *ascending),
+                Order::Count { ascending } => (a.bucket.count.cmp(&b.bucket.count), *ascending),
+                Order::Metric { ascending, .. } => (
+                    values
+                        .next()
+                        .map_or(Ordering::Equal, |(a, b)| a.total_cmp(b)),
+                    *ascending,
+                ),
+            };
+            let found = if ascending { found } else { found.reverse() };
+            if found.is_ne() {
+                return found;
+            }
+        }
+        by_key(a, b).then(x.cmp(y))
+    };
+    if multi.size < order.len() {
+        order.select_nth_unstable_by(multi.size, compare);
+        order.truncate(multi.size);
+    }
+    let kept: u64 = order.iter().map(|row| rows[*row].bucket.count).sum();
+    let rows = order.iter().map(|row| {
+        row_keys(&outers, &rows[*row])
+            .into_iter()
+            .cloned()
+            .collect()
+    });
+    Some((rows.collect(), all - kept))
+}
+
+/// Whether a bucket's state tells its place in `order` as its rendered form does: for a metric, one with a single value.
+fn is_known(order: &Order, subs: &[Agg]) -> bool {
+    let Order::Metric { path, .. } = order else {
+        return true;
+    };
+    subs.iter()
+        .find(|sub| sub.name == *path)
+        .is_some_and(|sub| match &sub.kind {
+            AggKind::Cardinality { .. } => true,
+            AggKind::Metric(metric) => !matches!(metric, Metric::Stats | Metric::ExtendedStats),
+            _ => false,
+        })
+}
+
+/// The metrics of `bucket` that `orders` compare; one without a value sorts lowest.
+fn measured(orders: &[Order], subs: &[Agg], bucket: &Bucket) -> Vec<f64> {
+    orders
+        .iter()
+        .filter_map(|order| match order {
+            Order::Metric { path, .. } => {
+                let value = metric_value(subs, &bucket.subs, path);
+                Some(if value.is_finite() {
+                    value
+                } else {
+                    f64::NEG_INFINITY
+                })
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Leaves the buckets of `chain` that `rows` lead through.
+fn keep(chain: &mut Keyed, mut rows: Vec<Vec<Key>>) {
+    rows.sort();
+    let mut inside = rows
+        .chunk_by(|a, b| a[0] == b[0])
+        .map(|same| (same[0][0].clone(), same))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    chain.retain(|key, bucket| {
+        let Some(same) = inside.remove(key) else {
+            return false;
+        };
+        if let (true, Some(State::Buckets(below))) = (same[0].len() > 1, bucket.subs.first_mut()) {
+            keep(below, same.iter().map(|keys| keys[1..].to_vec()).collect());
+        }
+        true
+    });
+}
+
+/// The documents in the buckets that [`cut`] took away, as [`super::collapse`] finds them.
+#[must_use]
+pub fn other(rendered: Option<&Value>) -> u64 {
+    let other = rendered.and_then(|shown| shown.get(OTHER));
+    other.and_then(Value::as_u64).unwrap_or(0)
+}
+
+/// Keeps `others` in `rendered` for [`other`].
+pub fn note(others: Vec<(String, u64)>, rendered: &mut Map<String, Value>) {
+    for (name, other) in others {
+        rendered.insert(name, serde_json::json!({OTHER: other}));
+    }
+}
+
+const OTHER: &str = "sum_other_doc_count";
+
+#[cfg(test)]
+mod tests;

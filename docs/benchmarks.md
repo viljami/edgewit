@@ -103,6 +103,20 @@ flight (4), `--bulk N` the documents per request (5000), `--warmup N` and `--ite
 clients send every search round-robin for `--load-seconds N` (20), and the table gives requests per second, p50 and
 p99 latency and errors per server.
 
+## Nested buckets
+
+`cargo bench -p edgewit-core --bench buckets` times bucket aggregations inside each other on one million documents with
+two keyword fields of 1,000 values each, about 630,000 pairs of values. Best of five searches in one process, on a
+4-core cloud container, before and after [ADR 0123](adr/0123-faster-nested-buckets.md):
+
+| Search | Before | After |
+|---|---:|---:|
+| `terms` in `terms` | 4.2 s | 0.8 s |
+| the same with a `sum` | 4.2 s | 1.2 s |
+| `composite`, first page | 6.5 s | 0.7 s |
+| the same with a `sum` | 9.4 s | 1.1 s |
+| `multi_terms` | 7.8 s | 1.0 s |
+
 ## One index against monthly indices
 
 `edgewit-bench layout` loads the same synthetic sensor readings (10 sensors, one reading a minute; `--sensors`,
