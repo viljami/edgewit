@@ -1,5 +1,5 @@
-//! `POST /{alias}/_rollover[/{new_index}]` (T-150): when the alias's write index meets a condition, a new index takes
-//! its place as the write index, created and switched in one catalog commit (ADR 0015).
+//! `POST /{alias}/_rollover[/{new_index}]` (T-150): when the write index of the alias or data stream meets a condition,
+//! a new index takes its place, created and switched in one catalog commit (ADR 0015, ADR 0130).
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/rollover/>
 
 use serde_json::{Map, Value};
@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 use crate::{
     alias::{self, Alias},
     catalog::IndexMeta,
+    data_stream,
     engine::Engine,
     error::IndexError,
     json_tree::{self, Field, Kind},
@@ -205,12 +206,12 @@ pub fn next_name(old: &str) -> Result<String, IndexError> {
     Ok(format!("{stem}-{next:06}"))
 }
 
-/// Rolls `target` (an alias) over to `new_index` (or the next name) when no condition is given or one is met, as of
+/// Rolls `target` (an alias or a data stream) over to `new_index` (or the next name) when no condition is given or one is met, as of
 /// `now_ms`. With `dry_run`, checks and answers without changing anything.
 ///
 /// # Errors
 ///
-/// `illegal_argument_exception` when `target` is not an alias or has no write index, the errors of [`next_name`],
+/// `illegal_argument_exception` when `target` is no alias or data stream or has no write index, the errors of [`next_name`],
 /// of the new index's create body, `resource_already_exists_exception`, or `i_o_exception`.
 pub fn run(
     engine: &Engine,
@@ -226,12 +227,10 @@ pub fn run(
             "rollover target is a [concrete index] but one of [alias,data_stream] was expected",
         ));
     }
-    if catalog.has_stream(target) {
-        return Err(IndexError::illegal_argument(format!(
-            "rollover target [{target}] is a data stream, which Edgewit does not roll over yet"
-        )));
-    }
-    if catalog
+    let stream = catalog.stream(target);
+    if stream.is_some() {
+        check_stream_request(new_index, request)?;
+    } else if catalog
         .list()
         .iter()
         .all(|meta| !meta.aliases.contains_key(target))
@@ -241,9 +240,10 @@ pub fn run(
         )));
     }
     let old_index = catalog.write_index(target)?;
-    let new_index = match new_index {
-        Some(name) => name.to_owned(),
-        None => next_name(&old_index)?,
+    let new_index = match (new_index, &stream) {
+        (Some(name), _) => name.to_owned(),
+        (None, Some(stream)) => data_stream::backing_name(target, stream.generation() + 1),
+        (None, None) => next_name(&old_index)?,
     };
     let stats = engine.stats_of(&old_index)?;
     let stats = Stats {
@@ -267,9 +267,16 @@ pub fn run(
         return Ok(outcome);
     }
     crate::name::validate(&outcome.new_index)?;
-    let body = serde_json::to_vec(&request.create_body).map_err(std::io::Error::other)?;
-    let new_meta = engine.new_index(&outcome.new_index, &body)?;
-    switch(engine, target, &outcome.old_index, new_meta.clone())?;
+    let new_meta = if let Some(stream) = &stream {
+        let next = engine.next_backing(stream)?;
+        catalog.extend_stream(&outcome.old_index, next.clone())?;
+        next
+    } else {
+        let body = serde_json::to_vec(&request.create_body).map_err(std::io::Error::other)?;
+        let new_meta = engine.new_index(&outcome.new_index, &body)?;
+        switch(engine, target, &outcome.old_index, new_meta.clone())?;
+        new_meta
+    };
     if let Err(err) = engine.ism().on_created(&new_meta) {
         tracing::warn!(
             "index [{}]: no ISM policy attached: {}",
@@ -279,6 +286,20 @@ pub fn run(
     }
     outcome.rolled_over = true;
     Ok(outcome)
+}
+
+/// Checks what a rollover of a data stream may ask for: its next backing index has a fixed name and is what its template
+/// says.
+fn check_stream_request(new_index: Option<&str>, request: &Request) -> Result<(), IndexError> {
+    let given = |value: &Value| value.as_object().is_none_or(|object| !object.is_empty());
+    let refusal = if new_index.is_some() {
+        "new index name may not be specified when rolling over a data stream"
+    } else if request.create_body.values().any(given) {
+        "aliases, mappings, and index settings may not be specified when rolling over a data stream"
+    } else {
+        return Ok(());
+    };
+    Err(IndexError::illegal_argument(refusal))
 }
 
 /// Creates `new_meta` and makes it `alias`'s write index in one commit. An old write index marked

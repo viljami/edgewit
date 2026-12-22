@@ -1,0 +1,168 @@
+//! Requests on one document in a cluster: they run on the node that holds the primary of the document's shard.
+
+use std::{sync::Arc, time::Duration};
+
+use axum::{
+    body::{Body, to_bytes},
+    extract::Request,
+    http::{Method, StatusCode, Uri},
+    response::{IntoResponse, Response},
+};
+use edgewit_cluster::{Member, state::ShardState};
+use edgewit_core::error::IndexError;
+use serde_json::Value;
+use tokio::time::Instant;
+
+use super::{Context, forward, percent_decode, routing, run_here};
+use crate::{cluster::bulk, error::OpenSearchError};
+
+/// How long to wait for the cluster state that made a node refuse a document, and how often to look.
+const NEWER_STATE: Duration = Duration::from_secs(1);
+const NEWER_STATE_PAUSE: Duration = Duration::from_millis(20);
+
+/// A request on one document: on the node holding its shard.
+pub(super) async fn document(
+    context: &Arc<Context>,
+    request: Request,
+    index: &str,
+    id: &str,
+) -> Response {
+    let name = percent_decode(index);
+    // As in OpenSearch, an update creates an index but no data stream.
+    let updates = request.uri().path().contains("/_update/");
+    if creates(&request)
+        && !(updates && context.engine.streams_by_template(&name).unwrap_or(false))
+        && let Err(response) = bulk::create_missing(context, request.headers(), [&*name]).await
+    {
+        return response;
+    }
+    let routing = routing(request.uri());
+    let routed = routing.as_deref().unwrap_or(id);
+    let (parts, body) = request.into_parts();
+    let Ok(body) = to_bytes(body, usize::MAX).await else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let mut place = place(context, &name, routed).await;
+    loop {
+        let request = Request::from_parts(parts.clone(), Body::from(body.clone()));
+        let response = match &place {
+            // The node itself reports the missing index or alias as OpenSearch does.
+            None => return run_here(context, request).await,
+            Some((_, Some(member))) if member.id == context.cluster.local.id => {
+                run_here(context, request).await
+            }
+            Some((_, Some(member))) => forward(context, member, request).await,
+            Some((unavailable, None)) => {
+                return OpenSearchError::from(unavailable.clone()).into_response();
+            }
+        };
+        let (response, refused) = not_active(response).await;
+        if !refused {
+            return response;
+        }
+        let Some(newer) = moved(context, &name, routed, &place).await else {
+            return response;
+        };
+        place = newer;
+    }
+}
+
+/// Where a document goes: the node with its shard's started primary, and the error to answer when there is none.
+type Place = Option<(IndexError, Option<Member>)>;
+
+/// Where the document that `routed` selects in `name` goes now; `None` when `name` has no index to write to.
+async fn place(context: &Context, name: &str, routed: &str) -> Place {
+    let catalog = context.engine.catalog();
+    let meta = catalog
+        .write_index(name)
+        .or_else(|_| catalog.single_index(name))
+        .ok()
+        .and_then(|name| catalog.get(&name))?;
+    let number = edgewit_core::routing::shard_of(routed, meta.settings.number_of_shards);
+    let state = bulk::placed(context, &meta.uuid).await;
+    let member = match state.shard(&meta.uuid, number) {
+        ShardState::Started(member) => Some(member.clone()),
+        ShardState::Unassigned | ShardState::Initializing(_) => None,
+    };
+    Some((IndexError::shard_unavailable(&meta.name, number), member))
+}
+
+/// The other place the document goes to by now, when a rollover or a move of the primary overtook the request that
+/// went to `old`: the node asked may have known of it before this one. `None` when it stays there.
+async fn moved(context: &Context, name: &str, routed: &str, old: &Place) -> Option<Place> {
+    let deadline = Instant::now() + NEWER_STATE;
+    loop {
+        let now = place(context, name, routed).await;
+        if now != *old {
+            return Some(now);
+        }
+        if Instant::now() >= deadline {
+            return None;
+        }
+        tokio::time::sleep(NEWER_STATE_PAUSE).await;
+    }
+}
+
+/// `response`, and whether it says that the node asked does not hold the primary, so nothing was written.
+async fn not_active(response: Response) -> (Response, bool) {
+    if response.status() != StatusCode::SERVICE_UNAVAILABLE {
+        return (response, false);
+    }
+    let (parts, body) = response.into_parts();
+    let body = to_bytes(body, usize::MAX).await.unwrap_or_default();
+    let refused =
+        serde_json::from_slice::<Value>(&body).is_ok_and(|body| bulk::not_primary(&body["error"]));
+    (Response::from_parts(parts, Body::from(body)), refused)
+}
+
+/// Whether `request`, on one document, may create its index (ADR 0124): a write, but no delete.
+fn creates(request: &Request) -> bool {
+    matches!(*request.method(), Method::PUT | Method::POST)
+        && !request.uri().path().contains("/_explain/")
+}
+
+/// `POST /{index}/_doc`: the coordinating node picks the id, so it knows the shard, and sends it as a `PUT`.
+pub(super) async fn auto_id(context: &Arc<Context>, request: Request, index: &str) -> Response {
+    let id = match edgewit_core::id::document() {
+        Ok(id) => id,
+        Err(err) => return OpenSearchError::from(IndexError::from(err)).into_response(),
+    };
+    let (mut parts, body) = request.into_parts();
+    let mut query = parts
+        .uri
+        .query()
+        .map(|query| format!("?{query}"))
+        .unwrap_or_default();
+    if creates_only(context, index, &query) {
+        query.push_str(if query.is_empty() { "?" } else { "&" });
+        query.push_str("op_type=create");
+    }
+    match format!("/{index}/_doc/{id}{query}").parse::<Uri>() {
+        Ok(uri) => parts.uri = uri,
+        Err(_) => return StatusCode::BAD_REQUEST.into_response(),
+    }
+    parts.method = Method::PUT;
+    document(context, Request::from_parts(parts, body), index, &id).await
+}
+
+/// Whether a write to `index` under a generated id must say that it creates: a data stream takes no other. Nodes
+/// that do not know `op_type` know no data streams either.
+fn creates_only(context: &Context, index: &str, query: &str) -> bool {
+    let name = percent_decode(index);
+    let stated = query
+        .trim_start_matches('?')
+        .split('&')
+        .any(|pair| pair.split('=').next() == Some("op_type"));
+    if stated {
+        return false;
+    }
+    let catalog = context.engine.catalog();
+    catalog
+        .write_index(&name)
+        .ok()
+        .and_then(|name| catalog.get(&name))
+        .map_or_else(
+            || context.engine.streams_by_template(&name).unwrap_or(false),
+            |meta| meta.data_stream.is_some(),
+        )
+}

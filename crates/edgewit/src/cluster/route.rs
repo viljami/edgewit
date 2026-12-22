@@ -10,10 +10,10 @@ use axum::{
     Router,
     body::{Body, to_bytes},
     extract::Request,
-    http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header},
+    http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     response::{IntoResponse, Response},
 };
-use edgewit_cluster::{Member, state::ShardState};
+use edgewit_cluster::Member;
 use edgewit_core::{engine::Engine, error::IndexError};
 use serde_json::Value;
 use tower::ServiceExt;
@@ -21,9 +21,11 @@ use tower::ServiceExt;
 use super::{Cluster, STATE_VERSION};
 use crate::{error::OpenSearchError, node::Node, security::identity};
 
+mod document;
 mod escape;
 mod manager;
 mod sum;
+use document::{auto_id, document};
 pub use escape::{percent_decode, routing};
 pub(super) use manager::{metadata, metadata_now};
 pub use sum::sum_into;
@@ -226,95 +228,6 @@ pub async fn run_here(context: &Context, request: Request) -> Response {
         Ok(response) => response,
         Err(never) => match never {},
     }
-}
-
-/// A request on one document: on the node holding its shard.
-async fn document(context: &Arc<Context>, request: Request, index: &str, id: &str) -> Response {
-    let catalog = context.engine.catalog();
-    let name = percent_decode(index);
-    // As in OpenSearch, an update creates an index but no data stream.
-    let updates = request.uri().path().contains("/_update/");
-    if creates(&request)
-        && !(updates && context.engine.streams_by_template(&name).unwrap_or(false))
-        && let Err(response) =
-            super::bulk::create_missing(context, request.headers(), [&*name]).await
-    {
-        return response;
-    }
-    let meta = catalog
-        .write_index(&name)
-        .or_else(|_| catalog.single_index(&name))
-        .ok()
-        .and_then(|name| catalog.get(&name));
-    let Some(meta) = meta else {
-        // The node itself reports the missing index or alias as OpenSearch does.
-        return run_here(context, request).await;
-    };
-    let routing = routing(request.uri());
-    let routed = routing.as_deref().unwrap_or(id);
-    let number = edgewit_core::routing::shard_of(routed, meta.settings.number_of_shards);
-    let state = super::bulk::placed(context, &meta.uuid).await;
-    match state.shard(&meta.uuid, number) {
-        ShardState::Started(member) if member.id == context.cluster.local.id => {
-            run_here(context, request).await
-        }
-        ShardState::Started(member) => forward(context, &member.clone(), request).await,
-        ShardState::Unassigned | ShardState::Initializing(_) => {
-            OpenSearchError::from(IndexError::shard_unavailable(&meta.name, number)).into_response()
-        }
-    }
-}
-
-/// Whether `request`, on one document, may create its index (ADR 0124): a write, but no delete.
-fn creates(request: &Request) -> bool {
-    matches!(*request.method(), Method::PUT | Method::POST)
-        && !request.uri().path().contains("/_explain/")
-}
-
-/// `POST /{index}/_doc`: the coordinating node picks the id, so it knows the shard, and sends it as a `PUT`.
-async fn auto_id(context: &Arc<Context>, request: Request, index: &str) -> Response {
-    let id = match edgewit_core::id::document() {
-        Ok(id) => id,
-        Err(err) => return OpenSearchError::from(IndexError::from(err)).into_response(),
-    };
-    let (mut parts, body) = request.into_parts();
-    let mut query = parts
-        .uri
-        .query()
-        .map(|query| format!("?{query}"))
-        .unwrap_or_default();
-    if creates_only(context, index, &query) {
-        query.push_str(if query.is_empty() { "?" } else { "&" });
-        query.push_str("op_type=create");
-    }
-    match format!("/{index}/_doc/{id}{query}").parse::<Uri>() {
-        Ok(uri) => parts.uri = uri,
-        Err(_) => return StatusCode::BAD_REQUEST.into_response(),
-    }
-    parts.method = Method::PUT;
-    document(context, Request::from_parts(parts, body), index, &id).await
-}
-
-/// Whether a write to `index` under a generated id must say that it creates: a data stream takes no other. Nodes
-/// that do not know `op_type` know no data streams either.
-fn creates_only(context: &Context, index: &str, query: &str) -> bool {
-    let name = percent_decode(index);
-    let stated = query
-        .trim_start_matches('?')
-        .split('&')
-        .any(|pair| pair.split('=').next() == Some("op_type"));
-    if stated {
-        return false;
-    }
-    let catalog = context.engine.catalog();
-    catalog
-        .write_index(&name)
-        .ok()
-        .and_then(|name| catalog.get(&name))
-        .map_or_else(
-            || context.engine.streams_by_template(&name).unwrap_or(false),
-            |meta| meta.data_stream.is_some(),
-        )
 }
 
 /// `_refresh`, `_delete_by_query`, `_update_by_query`, `_reindex`, `_stats`: here, then on each other data node.

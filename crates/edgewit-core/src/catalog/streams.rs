@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use super::{Catalog, IndexMeta, Indices, Reach, glob_matches, resolve_in};
 use crate::{
-    data_stream::{self, Backing},
+    data_stream::{self, Backing, Stream},
     error::IndexError,
 };
 
@@ -16,6 +16,33 @@ impl Catalog {
     /// Those of [`data_stream::select`].
     pub fn streams(&self, names: Option<&str>) -> Result<Vec<data_stream::Stream>, IndexError> {
         data_stream::select(&self.lock(), names)
+    }
+
+    /// The data stream `name`, if there is one.
+    #[must_use]
+    pub fn stream(&self, name: &str) -> Option<Stream> {
+        data_stream::select(&self.lock(), Some(name))
+            .ok()?
+            .into_iter()
+            .find(|stream| stream.name == name)
+    }
+
+    /// Adds `next` to its stream, whose newest backing index must still be `newest`.
+    ///
+    /// # Errors
+    ///
+    /// `illegal_argument_exception` when the stream was deleted or rolled over meanwhile, or `i_o_exception`.
+    pub fn extend_stream(&self, newest: &str, next: IndexMeta) -> Result<(), IndexError> {
+        self.transact(|indices| {
+            let stream = next.stream().unwrap_or_default();
+            if data_stream::write_index(indices, stream).is_none_or(|meta| meta.name != newest) {
+                return Err(IndexError::illegal_argument(format!(
+                    "data stream [{stream}] changed while it was rolled over, [{newest}] is no longer its write index"
+                )));
+            }
+            indices.insert(next.name.clone(), next);
+            Ok(())
+        })
     }
 
     /// Whether `name` is a data stream.
@@ -47,7 +74,7 @@ impl Catalog {
                     meta.data_stream = Some(backing.clone());
                 }
             }
-            Ok(())
+            data_stream::check_names(indices)
         })
     }
 

@@ -299,7 +299,7 @@ impl Store {
         })
     }
 
-    /// Puts a new index under the policy whose `ism_template` matches it with the highest priority, when that
+    /// Puts a new index under the policy whose `ism_template` matches it (a backing index by its stream's name) with the highest priority, when that
     /// template is older than the index, as OpenSearch does on index creation.
     ///
     /// # Errors
@@ -320,7 +320,8 @@ impl Store {
                         .map(move |template| (template, &entry.policy.id))
                 })
                 .filter(|(template, _)| {
-                    template.matches(&meta.name) && template.last_updated_time <= creation_date
+                    template.matches(meta.stream().unwrap_or(&meta.name))
+                        && template.last_updated_time <= creation_date
                 })
                 .max_by_key(|(template, _)| template.priority)
                 .map(|(_, id)| id.clone())

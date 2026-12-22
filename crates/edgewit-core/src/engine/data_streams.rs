@@ -25,6 +25,22 @@ impl Engine {
             return Err(data_stream::already_exists(name));
         }
         data_stream::validate(name)?;
+        let (template, field) = self.stream_template(name)?;
+        new_backing(name, 1, &template, field)
+    }
+
+    /// The backing index that rolling `stream` over adds, as its template describes it now. Creates nothing yet.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Engine::new_data_stream`] about the template.
+    pub(crate) fn next_backing(&self, stream: &Stream) -> Result<IndexMeta, IndexError> {
+        let (template, field) = self.stream_template(&stream.name)?;
+        new_backing(&stream.name, stream.generation() + 1, &template, field)
+    }
+
+    /// The composed template of the data stream `name`, and the timestamp field it names.
+    fn stream_template(&self, name: &str) -> Result<(IndexTemplate, String), IndexError> {
         let (matching, template) = self.templates.matching(name, false)?.ok_or_else(|| {
             IndexError::illegal_argument(format!(
                 "no matching index template found for data stream [{name}]"
@@ -35,7 +51,7 @@ impl Engine {
                 "matching index template [{matching}] for data stream [{name}] has no data stream template"
             ))
         })?;
-        new_backing(name, 1, &self.components.compose(template)?, field)
+        Ok((self.components.compose(template)?, field))
     }
 
     /// The index to create for a write to the missing `name`, from the create body `body`: the first backing index of
