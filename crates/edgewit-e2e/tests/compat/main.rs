@@ -72,6 +72,7 @@ mod phrase;
 mod point_in_time;
 mod ppl;
 mod ql_functions;
+mod query_limits;
 mod query_string;
 mod refresh;
 mod regexp;

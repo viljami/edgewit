@@ -142,6 +142,7 @@ fn update_changes_only_what_it_names_and_null_resets() {
         auto_expand_replicas: None,
         default_pipeline: None,
         final_pipeline: None,
+        max_terms_count: None,
         delayed_timeout: None,
         read_only_allow_delete: false,
         routing_allocation: std::collections::BTreeMap::new(),
