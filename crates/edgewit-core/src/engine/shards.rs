@@ -13,7 +13,7 @@ use crate::{
     catalog::IndexMeta,
     error::{ErrorKind, IndexError},
     shard::{
-        Shard,
+        PrimaryTerms, Shard,
         replica::{Replication, Replicator},
         watch::{Watch, Watcher},
     },
@@ -109,7 +109,8 @@ impl Engine {
             )?
             .with_number(number)
             .with_replication(replication)
-            .with_watch(Watch::new(&meta.name, self.watchers.clone())),
+            .with_watch(Watch::new(&meta.name, self.watchers.clone()))
+            .with_term(&meta.uuid, self.terms.clone()),
         );
         if meta.settings.segment_replication && !self.is_local(&meta.uuid, number) {
             shard.follow(true)?;
@@ -121,6 +122,11 @@ impl Engine {
     /// Makes `watcher` see the writes of every primary of this node, opened already or not (ADR 0076).
     pub fn set_watcher(&self, watcher: Arc<dyn Watcher>) {
         self.watchers.set(watcher);
+    }
+
+    /// Makes `terms` tell the primary term of every shard, opened already or not (ADR 0105).
+    pub fn set_primary_terms(&self, terms: Arc<dyn PrimaryTerms>) {
+        self.terms.set(terms);
     }
 
     /// Makes `replicator` receive the writes of every shard opened from now on.

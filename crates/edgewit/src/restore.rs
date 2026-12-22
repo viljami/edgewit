@@ -18,6 +18,7 @@ use edgewit_core::{
     bulk::{Action, Operation, Payload},
     engine::Engine,
     error::{ErrorKind, IndexError},
+    if_match::IfMatch,
     reindex::Applied,
     snapshot::layout::{self, Info},
 };
@@ -289,6 +290,7 @@ fn write(
                 id: Some(record.id),
                 payload: Payload::Source(record.source?),
                 pipeline: None,
+                if_match: IfMatch::default(),
                 routing: record.routing,
             })
         })

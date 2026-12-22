@@ -14,6 +14,7 @@ use crate::{
     engine::Engine,
     error::{ErrorKind, IndexError},
     id,
+    if_match::IfMatch,
     shard::{Change, Decide, Shard, Write, Written},
     update::UpdateRequest,
 };
@@ -70,6 +71,8 @@ pub struct Operation {
     pub pipeline: Option<String>,
     /// The custom `routing` of the action line, else of the request (ADR 0097).
     pub routing: Option<String>,
+    /// The version of the document the write was made from (ADR 0105).
+    pub if_match: IfMatch,
 }
 
 /// The result of one operation, for the `items` list.
@@ -138,6 +141,9 @@ pub fn execute(
                 let copies = 1 + u64::from(meta.settings.number_of_replicas);
                 let payload = std::mem::replace(&mut operation.payload, Payload::None);
                 let decide = decider(Arc::clone(&meta), id.clone(), operation.action, payload);
+                let decide = operation
+                    .if_match
+                    .guard(&meta, &id, shard.primary_term(), decide);
                 batches
                     .entry((operation.index.clone(), shard.number()))
                     .or_insert_with(|| Batch {

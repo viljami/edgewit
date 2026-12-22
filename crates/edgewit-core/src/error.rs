@@ -203,7 +203,12 @@ impl IndexError {
     }
 
     /// An error about document `id` in `index` (`index_uuid`): OpenSearch names the index, its uuid and the shard.
-    fn of_document(kind: ErrorKind, reason: String, index: &str, index_uuid: &str) -> Self {
+    pub(crate) fn of_document(
+        kind: ErrorKind,
+        reason: String,
+        index: &str,
+        index_uuid: &str,
+    ) -> Self {
         Self {
             index: Some(index.to_owned()),
             index_uuid: Some(index_uuid.to_owned()),
@@ -263,9 +268,19 @@ impl IndexError {
     /// OpenSearch's `ActionRequestValidationException` with one failure: `Validation Failed: 1: <failure>;`.
     #[must_use]
     pub fn validation(failure: &str) -> Self {
+        Self::validations(&[failure.to_owned()])
+    }
+
+    /// [`IndexError::validation`] with every failure found, numbered from 1.
+    #[must_use]
+    pub fn validations(failures: &[String]) -> Self {
+        let numbered = failures
+            .iter()
+            .zip(1..)
+            .map(|(failure, n)| format!("{n}: {failure};"));
         Self::of_kind(
             ErrorKind::ActionRequestValidationException,
-            format!("Validation Failed: 1: {failure};"),
+            format!("Validation Failed: {}", numbered.collect::<String>()),
         )
     }
 

@@ -6,6 +6,7 @@ use super::{Action, Operation, Payload, line::ActionLine};
 use crate::{
     error::{ErrorKind, IndexError},
     id,
+    if_match::{self, IfMatch},
     update::UpdateRequest,
 };
 
@@ -16,6 +17,8 @@ struct Metadata {
     id: Option<String>,
     pipeline: Option<String>,
     routing: Option<String>,
+    if_match: IfMatch,
+    retry_on_conflict: i64,
 }
 
 /// Turns NDJSON lines into operations, one line at a time.
@@ -118,6 +121,16 @@ impl Parser {
                 "_id" => out.id = Some(text),
                 "pipeline" => out.pipeline = Some(text),
                 "routing" => out.routing = Some(text),
+                "if_seq_no" | "if_primary_term" | "retry_on_conflict" => {
+                    let Some(number) = self.number(&key, &value)? else {
+                        continue;
+                    };
+                    match key.as_str() {
+                        "if_seq_no" => out.if_match.set_seq_no(number)?,
+                        "if_primary_term" => out.if_match.set_primary_term(number)?,
+                        _ => out.retry_on_conflict = number,
+                    }
+                }
                 _ => {
                     return Err(IndexError::illegal_argument(format!(
                         "Action/metadata line [{}] contains an unknown parameter [{key}]",
@@ -127,6 +140,19 @@ impl Parser {
             }
         }
         Ok(out)
+    }
+
+    /// The number `value` of the metadata field `key`; `None` for `null`.
+    fn number(&self, key: &str, value: &Value) -> Result<Option<i64>, IndexError> {
+        match value {
+            Value::Null => Ok(None),
+            Value::Array(_) | Value::Object(_) => Err(IndexError::illegal_argument(format!(
+                "Malformed action/metadata line [{}], expected a simple value for field [{key}] but found [{}]",
+                self.line,
+                token(value)
+            ))),
+            _ => if_match::long(value).map(Some),
+        }
     }
 
     fn complete(
@@ -140,6 +166,8 @@ impl Parser {
             id,
             pipeline,
             routing,
+            if_match,
+            retry_on_conflict,
         } = metadata;
         let index = index
             .or_else(|| self.default_index.clone())
@@ -151,8 +179,23 @@ impl Parser {
         }
         let payload = match action {
             Action::Index | Action::Create => Payload::Source(source.to_owned()),
-            Action::Update => Payload::Update(UpdateRequest::parse(source)?),
+            Action::Update => Payload::Update(UpdateRequest::parse_with(
+                source,
+                if_match,
+                retry_on_conflict,
+            )?),
             Action::Delete => Payload::None,
+        };
+        let if_match = if let Payload::Update(request) = &payload {
+            request.if_match
+        } else {
+            if_match.validate(action == Action::Create)?;
+            // As in OpenSearch, a generated id has no version to compare with.
+            if id.is_some() {
+                if_match
+            } else {
+                IfMatch::default()
+            }
         };
         Ok(Operation {
             action,
@@ -163,6 +206,7 @@ impl Parser {
             routing: routing
                 .filter(|routing| !routing.is_empty())
                 .or_else(|| self.default_routing.clone()),
+            if_match,
         })
     }
 

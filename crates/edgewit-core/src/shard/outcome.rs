@@ -30,5 +30,7 @@ pub struct Written {
     pub outcome: Outcome,
     pub version: u64,
     pub seq_no: u64,
+    /// The shard's primary term (ADR 0105).
+    pub primary_term: u64,
     pub copies: u64,
 }

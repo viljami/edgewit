@@ -50,6 +50,8 @@ pub struct Engine {
     peers: RwLock<Option<Arc<dyn peers::Peers>>>,
     /// Who sees the writes of this node's primaries (ADR 0076).
     watchers: crate::shard::watch::Watchers,
+    /// Who knows the primary terms of the shards (ADR 0105).
+    terms: crate::shard::Terms,
 }
 
 impl Engine {
@@ -74,6 +76,7 @@ impl Engine {
             replicator: RwLock::new(None),
             peers: RwLock::new(None),
             watchers: crate::shard::watch::Watchers::default(),
+            terms: crate::shard::Terms::default(),
         }
     }
 

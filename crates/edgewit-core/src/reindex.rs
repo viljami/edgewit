@@ -8,6 +8,7 @@ use crate::{
     delete_by_query::{BATCH_SIZE, matching_ids},
     engine::Engine,
     error::IndexError,
+    if_match::IfMatch,
     progress::{Progress, Status},
     search::query::Query,
 };
@@ -127,6 +128,7 @@ pub fn run(
                         routing: doc.routing,
                         payload: Payload::Source(doc.source),
                         pipeline: request.pipeline.clone(),
+                        if_match: IfMatch::default(),
                     });
                 }
             }

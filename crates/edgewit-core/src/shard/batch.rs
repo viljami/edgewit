@@ -55,6 +55,8 @@ impl<'a> Write<'a> {
 /// The operations of one [`super::Shard::write_all`] call before they reach the WAL.
 #[derive(Default)]
 pub(super) struct Batch {
+    /// The shard's primary term.
+    pub term: u64,
     pub records: Vec<Record>,
     /// Whether each record's id was generated, in the order of `records`.
     pub generated: Vec<bool>,
@@ -89,6 +91,7 @@ impl super::Inner {
                     outcome: Outcome::Noop,
                     version: current.map_or(0, |doc| doc.version),
                     seq_no: current.map_or(0, |doc| doc.seq_no),
+                    primary_term: batch.term,
                     copies: 0,
                 });
             }
@@ -125,6 +128,7 @@ impl super::Inner {
             outcome,
             version,
             seq_no,
+            primary_term: batch.term,
             copies: 1,
         };
         if let Some(seen) = batch.seen.as_mut().filter(|_| outcome != Outcome::NotFound) {
