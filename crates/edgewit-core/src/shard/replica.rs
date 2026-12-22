@@ -115,7 +115,9 @@ impl Shard {
     /// it: reads go on, a refresh has nothing to do, and a write is refused, so nothing is written
     /// into the files of the copy that takes its place.
     pub(crate) fn discard(&self) {
-        self.lock().discarded = true;
+        let mut inner = self.lock();
+        inner.discarded = true;
+        inner.store.abandon();
     }
 
     /// This copy, to change it, unless it was discarded.
