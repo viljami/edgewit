@@ -135,3 +135,18 @@ fn ndjson_body_is_kept_as_text() {
     let body = b"{\"index\":{}}\n{\"a\":1}\n";
     assert_eq!(body_text("/_bulk", body), "{\"index\":{}}\n{\"a\":1}\n");
 }
+
+/// Edgewit hides the login of a remote reindex, which the plugin writes into its log.
+#[test]
+fn a_remote_reindex_is_shown_without_its_login() {
+    let body = json!({"source": {"index": "a", "remote": {"host": "http://h:9200", "username": "u",
+        "password": "changeme", "headers": {"x-token": "test-token"}}}, "dest": {"index": "b"}});
+    let shown = body_text("/_reindex", body.to_string().as_bytes());
+    assert!(shown.contains(r#""username":"u""#), "{shown}");
+    assert!(
+        !shown.contains("changeme") && !shown.contains("test-token"),
+        "{shown}"
+    );
+    let cut = r#"{"source":{"remote":{"password":"changeme""#;
+    assert_eq!(body_text("/_reindex", cut.as_bytes()), "__SENSITIVE__");
+}

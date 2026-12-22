@@ -1,17 +1,14 @@
 //! Forwarding to a real OpenSearch (ADR 0129): every create, update and delete arrives, across a stop of the target and
 //! a crash of Edgewit, and a document OpenSearch cannot take stops the rule with OpenSearch's error.
 
-use std::{collections::BTreeMap, fmt::Write as _, time::Duration};
+use std::{fmt::Write as _, time::Duration};
 
 use edgewit_e2e::{edgewit_image, opensearch_version};
-use reqwest::{Client, Method, StatusCode};
+use reqwest::Method;
 use serde_json::{Value, json};
-use tokio::{process::Command, time::Instant};
+use tokio::time::Instant;
 
-use crate::container::Container;
-
-/// How long a real OpenSearch may take to start.
-const OPENSEARCH_STARTUP: Duration = Duration::from_mins(3);
+use crate::server::{Network, Server};
 
 /// How long the forwarded documents may take to arrive: a failed request is repeated up to a minute later.
 const ARRIVAL: Duration = Duration::from_mins(3);
@@ -20,104 +17,6 @@ const RULE: &str = "/_edgewit/_forward/up";
 
 /// Obviously fake.
 const PASSWORD: &str = "changeme-Correct-Horse-7";
-
-/// A network on which Edgewit finds OpenSearch as `central`, removed once the containers are gone.
-struct Network(String);
-
-impl Network {
-    async fn create() -> Self {
-        let name = format!("edgewit-forward-{}", std::process::id());
-        let created = Command::new("docker")
-            .args(["network", "create", &name])
-            .status()
-            .await
-            .expect("run docker network create");
-        assert!(created.success(), "docker network create {name}");
-        Self(name)
-    }
-}
-
-impl Drop for Network {
-    fn drop(&mut self) {
-        let _ = std::process::Command::new("docker")
-            .args(["network", "rm", &self.0])
-            .output();
-    }
-}
-
-/// One of the two servers.
-struct Server {
-    container: Container,
-    client: Client,
-}
-
-impl Server {
-    async fn start(image: &str, args: &[&str]) -> Self {
-        let security_off = [
-            "-e",
-            "DISABLE_SECURITY_PLUGIN=true",
-            "-p",
-            "127.0.0.1::9200",
-        ];
-        let container = Container::of(image, &[&security_off, args].concat(), &[]).await;
-        let server = Self {
-            container,
-            client: Client::new(),
-        };
-        server.up().await;
-        server
-    }
-
-    async fn up(&self) {
-        let up = self
-            .container
-            .wait_for_root_within(9200, OPENSEARCH_STARTUP);
-        up.await;
-        // A server that starts again reads its indices first.
-        let path = "/_cluster/health?wait_for_status=yellow&timeout=60s";
-        self.ok(Method::GET, path, String::new()).await;
-    }
-
-    async fn send(&self, method: Method, path: &str, body: String) -> (StatusCode, Value) {
-        // A container that was started again has another port.
-        let port = self.container.host_port(9200).await;
-        let response = self
-            .client
-            .request(method, format!("http://127.0.0.1:{port}{path}"))
-            .header("content-type", "application/json")
-            .body(body)
-            .send()
-            .await
-            .unwrap_or_else(|err| panic!("{path}: {err:?}"));
-        let status = response.status();
-        let text = response.text().await.expect("an answer");
-        (status, serde_json::from_str(&text).unwrap_or(Value::Null))
-    }
-
-    async fn ok(&self, method: Method, path: &str, body: String) -> Value {
-        let (status, answer) = self.send(method, path, body).await;
-        assert!(status.is_success(), "{path}: {status} {answer}");
-        answer
-    }
-
-    /// The documents of `index`, by id.
-    async fn documents(&self, index: &str) -> BTreeMap<String, Value> {
-        let path = format!("/{index}/_refresh");
-        let (status, _) = self.send(Method::POST, &path, String::new()).await;
-        if status == StatusCode::NOT_FOUND {
-            return BTreeMap::new();
-        }
-        let path = format!("/{index}/_search?size=10000");
-        let found = self.ok(Method::GET, &path, String::new()).await;
-        let hits = found["hits"]["hits"].as_array().expect("hits");
-        hits.iter()
-            .map(|hit| {
-                let id = hit["_id"].as_str().expect("an id").to_owned();
-                (id, hit["_source"].clone())
-            })
-            .collect()
-    }
-}
 
 /// Waits until the rule is as `done` wants it.
 async fn rule_is(edgewit: &Server, done: impl Fn(&Value) -> bool) -> Value {
@@ -184,7 +83,7 @@ async fn write(edgewit: &Server, part: usize) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_index_arrives_in_opensearch_whatever_happens_on_the_way() {
-    let network = Network::create().await;
+    let network = Network::create("forward").await;
     let image = format!("opensearchproject/opensearch:{}", opensearch_version());
     let opensearch = [
         "--network",
@@ -211,8 +110,8 @@ async fn an_index_arrives_in_opensearch_whatever_happens_on_the_way() {
     ];
     let edgewit_image = edgewit_image();
     let (opensearch, edgewit) = tokio::join!(
-        Server::start(&image, &opensearch),
-        Server::start(&edgewit_image, &edgewit)
+        Server::start(&image, &opensearch, None),
+        Server::start(&edgewit_image, &edgewit, None)
     );
     let settings = json!({"settings": {"number_of_shards": 3, "number_of_replicas": 0}});
     edgewit.ok(Method::PUT, "/logs", settings.to_string()).await;

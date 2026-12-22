@@ -453,6 +453,7 @@ mod fixture;
 mod hidden;
 mod lockout;
 mod masked;
+mod remote_reindex;
 mod restricted;
 mod saved_objects;
 mod scrolls;

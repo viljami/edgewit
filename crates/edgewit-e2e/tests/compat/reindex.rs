@@ -2,10 +2,11 @@
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/reindex/>
 
 use reqwest::StatusCode;
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use crate::{
-    call::{ok, refused},
+    call::{call, ok, refused},
     delete_by_query::{counters, ids, index_with_documents},
     index::{delete_index_quietly, put_index, unique_name},
 };
@@ -186,4 +187,73 @@ async fn reindex_refuses_what_opensearch_refuses() {
     for (got, (code, kind, reason)) in cases {
         assert_eq!(got, (code, kind.to_owned(), reason));
     }
+}
+
+const ELSEWHERE: &str = "http://other.example:9200";
+
+/// Neither server allows a remote here: what is wrong with a request is reported first, then that its host is not on
+/// the list, before anything is resolved.
+#[rstest]
+#[case::not_allowed("", json!({"host": ELSEWHERE}), 400, "illegal_argument_exception",
+    "[other.example:9200] not allowlisted in reindex.remote.allowlist")]
+#[case::not_allowed_over_https("", json!({"host": "https://other.example:443/search", "username": "u", "password": "changeme",
+        "headers": {"x-a": "b"}, "socket_timeout": "1m", "connect_timeout": "10s"}), 400, "illegal_argument_exception",
+    "[other.example:443] not allowlisted in reindex.remote.allowlist")]
+#[case::two_slices("?slices=2", json!({"host": ELSEWHERE}), 400, "action_request_validation_exception",
+    "Validation Failed: 1: reindex from remote sources doesn't support slices > 1 but was [2];")]
+#[case::auto_slices("?slices=auto", json!({"host": ELSEWHERE}), 400, "action_request_validation_exception",
+    "Validation Failed: 1: reindex from remote sources doesn't support slices > 1 but was [0];")]
+#[tokio::test]
+async fn a_remote_is_refused(
+    #[case] parameters: &str,
+    #[case] remote: Value,
+    #[case] status: u16,
+    #[case] kind: &str,
+    #[case] reason: &str,
+) {
+    let name = unique_name("reindex-remote");
+    let request = body(
+        &json!({"remote": remote, "index": name}),
+        &json!({"index": name}),
+    );
+    let got = refused("POST", &format!("/_reindex{parameters}"), Some(&request)).await;
+    assert_eq!(got, (status, kind.to_owned(), reason.to_owned()));
+}
+
+/// What is wrong within `source.remote` is the cause of an error of `source`. OpenSearch also says where in the body it
+/// is, as `[line:column]`, which Edgewit leaves out.
+#[rstest]
+#[case::no_scheme(json!({"host": "other.example:9200"}), "illegal_argument_exception",
+    "[host] must be of the form [scheme]://[host]:[port](/[pathPrefix])? but was [other.example:9200]")]
+#[case::no_port(json!({"host": "http://other.example"}), "illegal_argument_exception",
+    "[host] must be of the form [scheme]://[host]:[port](/[pathPrefix])? but was [http://other.example]")]
+#[case::unknown_field(json!({"host": ELSEWHERE, "bogus": 1}), "illegal_argument_exception",
+    "Unsupported fields in [remote]: [bogus]")]
+#[case::timeout(json!({"host": ELSEWHERE, "socket_timeout": "1x"}), "illegal_argument_exception",
+    "failed to parse setting [socket_timeout] with value [1x] as a time value: unit is missing or unrecognized")]
+#[tokio::test]
+async fn a_remote_that_cannot_be_read_is_refused(
+    #[case] remote: Value,
+    #[case] kind: &str,
+    #[case] reason: &str,
+) {
+    let request = body(
+        &json!({"remote": remote, "index": "a"}),
+        &json!({"index": "b"}),
+    );
+    let (status, answer) = call("POST", "/_reindex", Some(&request)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    let error = &answer["error"];
+    assert_eq!(error["type"], "x_content_parse_exception", "{answer}");
+    let shown = error["reason"].as_str().expect("a reason");
+    let shown = match shown.split_once(' ') {
+        Some((place, rest)) if place != "[reindex]" => rest,
+        _ => shown,
+    };
+    assert_eq!(
+        shown, "[reindex] failed to parse field [source]",
+        "{answer}"
+    );
+    assert_eq!(error["caused_by"]["type"], kind, "{answer}");
+    assert_eq!(error["caused_by"]["reason"], reason, "{answer}");
 }
