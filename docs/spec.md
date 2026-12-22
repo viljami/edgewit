@@ -58,7 +58,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 - **D2.** After any restart, including `kill -9` and power loss, every acknowledged operation is applied once recovery finishes. Unacknowledged operations may or may not be applied.
 - **D3.** On startup, recovery replays the WAL from the last tantivy commit. Until recovery is done, `GET /_cluster/health` reports `red` and the document APIs return 503.
 - **D4.** Every WAL record carries a CRC. A torn or partial record at the tail is discarded and logged. It was never acknowledged, so D2 still holds. An append that fails, as on a full disk, is cut off before the next one, so no acknowledged record stands behind a torn one (ADR 0126).
-- **D5.** A WAL segment is deleted only after the tantivy commit that covers it has been fsync'd. A commit that fails keeps the segment, and the next one covers its writes too (ADR 0126).
+- **D5.** A WAL segment is deleted only after the tantivy commit that covers it has been fsync'd. A commit that fails keeps the segment, and the next one covers its writes too (ADR 0126). A segment replica that installs its primary's commit writes the records the commit lacks to a new segment before it deletes the old ones.
 - **D6.** Visibility follows OpenSearch:
   - Operations become searchable within `index.refresh_interval` (default `1s`).
   - `?refresh=true` makes them searchable before the response returns.
