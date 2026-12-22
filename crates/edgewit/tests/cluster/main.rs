@@ -6,6 +6,7 @@ mod awareness;
 mod balance;
 mod by_query;
 mod ccr;
+mod conditions;
 mod disk;
 mod dynamic;
 mod failover;
