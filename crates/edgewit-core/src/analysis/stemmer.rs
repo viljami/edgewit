@@ -1,6 +1,9 @@
 //! The algorithms that cut a word to its stem, as Lucene 10.6 has them. Most are Snowball's generated code; where that
 //! is newer than Lucene's, the difference is undone here.
 
+mod light;
+mod swedish;
+
 use waken_snowball::Algorithm;
 
 use super::porter;
@@ -16,6 +19,13 @@ pub enum Stemmer {
     /// Snowball's Norwegian stemmer as it was before it spared some words in `-ers` and took `ê`, `ò`, `ó` and `ô` for
     /// vowels.
     Norwegian,
+    /// Snowball's older Swedish stemmer.
+    Swedish,
+    French,
+    German,
+    Italian,
+    Portuguese,
+    Spanish,
 }
 
 /// `DutchAnalyzer`'s words with a given stem.
@@ -36,6 +46,12 @@ impl Stemmer {
             Self::Dutch => given_stem(word)
                 .map_or_else(|| snowball(Algorithm::DutchPorter, word), ToOwned::to_owned),
             Self::Norwegian => norwegian(word),
+            Self::Swedish => swedish::stem(word),
+            Self::French => light::french(word),
+            Self::German => light::german(word),
+            Self::Italian => light::italian(word),
+            Self::Portuguese => light::portuguese(word),
+            Self::Spanish => light::spanish(word),
         }
     }
 
