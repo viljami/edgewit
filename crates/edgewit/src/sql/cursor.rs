@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 
 use crate::{
     contexts::{self, Contexts},
+    preference::Only,
     ql::{self, Runner},
     search::scroll,
     security::restrictions::{self, Reader},
@@ -57,7 +58,7 @@ pub(super) fn first(
         engine,
         contexts,
         (owner, reader),
-        &select.index,
+        (&select.index, &Only::default()),
         request,
         KEEP_ALIVE,
     )

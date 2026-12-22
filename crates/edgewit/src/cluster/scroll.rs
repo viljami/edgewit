@@ -16,12 +16,12 @@ use super::{
 use crate::{
     contexts::{self, Context, Scroll},
     error::OpenSearchError,
-    preference::Pick,
+    preference::Preference,
     security::{identity::Identity, restrictions::Reader},
 };
 
-/// Opens a scroll for `parsed` over `index` (sent as `raw`), owned by `owner` and read as `reader` may, and answers
-/// its first page with `_scroll_id`.
+/// Opens a scroll for `parsed` over the shards and copies of `index` that `preference` asks for (sent as `raw`), owned
+/// by `owner` and read as `reader` may, and answers its first page with `_scroll_id`.
 ///
 /// # Errors
 ///
@@ -32,15 +32,10 @@ pub async fn open(
     (index, raw): (&str, &[u8]),
     mut parsed: SearchRequest,
     keep: Duration,
+    preference: &Preference,
 ) -> Result<Value, Response> {
-    let mut plan = plan(
-        cluster,
-        engine,
-        index,
-        &crate::preference::Only::default(),
-        &Pick::Any,
-    )
-    .map_err(OpenSearchError::from)?;
+    let mut plan = plan(cluster, engine, index, &preference.only(), &preference.copy)
+        .map_err(OpenSearchError::from)?;
     secured::prepare(&mut plan, reader, raw)?;
     let opening = Opening {
         search: search(index, raw, parsed.size, parsed.dfs),
