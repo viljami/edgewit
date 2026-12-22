@@ -34,6 +34,8 @@ pub struct Node {
     pub pressure: Arc<crate::pressure::Pressure>,
     /// Forwarding to a central OpenSearch (ADR 0129).
     pub forwarder: Arc<crate::forward::Forwarder>,
+    /// The clusters `_reindex` may read from (ADR 0136).
+    pub remotes: Arc<crate::reindex::remote::Remotes>,
     /// The cluster settings `PUT /_cluster/settings` keeps.
     pub settings: Arc<crate::cluster_settings::Store>,
     /// The ingest pipelines `PUT /_ingest/pipeline` keeps (ADR 0042).
@@ -71,6 +73,7 @@ impl Default for Node {
             max_content_length: 104_857_600,
             pressure: Arc::default(),
             forwarder: Arc::default(),
+            remotes: Arc::default(),
             settings: Arc::default(),
             pipelines: Arc::default(),
             data_dir: PathBuf::from("."),
@@ -107,6 +110,9 @@ impl Node {
                 &config.indexing_pressure.memory.limit,
             )),
             forwarder: Arc::new(crate::forward::Forwarder::new(config).map_err(io::Error::other)?),
+            remotes: Arc::new(
+                crate::reindex::remote::Remotes::new(&config.reindex).map_err(io::Error::other)?,
+            ),
             settings: Arc::new(crate::cluster_settings::Store::load(&config.data_dir)?),
             pipelines: Arc::new(edgewit_core::ingest::store::Pipelines::new(
                 &config.data_dir,

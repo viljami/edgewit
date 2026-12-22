@@ -297,77 +297,91 @@ struct Detail {
 
 /// Statuses follow OpenSearch (ADR 0005): `i_o_exception` is 500, as OpenSearch answers any exception it does not
 /// classify, such as `java.io.IOException`. No `_` arm, so a new kind does not compile until it gets a status.
+fn status(error: &IndexError) -> StatusCode {
+    match error.kind {
+        ErrorKind::IndexNotFoundException
+        | ErrorKind::DocumentMissingException
+        | ErrorKind::StatusException
+        | ErrorKind::AliasesNotFoundException
+        | ErrorKind::ResourceNotFoundException
+        | ErrorKind::IndexTemplateMissingException
+        | ErrorKind::RepositoryMissingException
+        | ErrorKind::SnapshotMissingException
+        | ErrorKind::SearchContextMissingException => StatusCode::NOT_FOUND,
+        ErrorKind::RemoteStatusException(status) => {
+            StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR)
+        }
+        ErrorKind::IoException
+        | ErrorKind::ResponseException
+        | ErrorKind::HttpHostConnectException
+        | ErrorKind::UnknownHostException
+        | ErrorKind::SocketTimeoutException
+        | ErrorKind::SslException
+        | ErrorKind::IllegalStateException
+        | ErrorKind::TaskCancelledException
+        | ErrorKind::AggregationExecutionException
+        | ErrorKind::AggregationInitializationException
+        | ErrorKind::RepositoryException
+        | ErrorKind::RepositoryVerificationException
+        | ErrorKind::SnapshotRestoreException
+        | ErrorKind::SearchException
+        | ErrorKind::FailProcessorException
+        | ErrorKind::Exception
+        | ErrorKind::PatternParse
+        | ErrorKind::KeyParse
+        | ErrorKind::FindMatch => StatusCode::INTERNAL_SERVER_ERROR,
+        ErrorKind::InvalidIndexNameException
+        | ErrorKind::ResourceAlreadyExistsException
+        | ErrorKind::IndexClosedException
+        | ErrorKind::IllegalArgumentException
+        | ErrorKind::RoutingMissingException
+        | ErrorKind::RefusedStatusException
+        | ErrorKind::InvalidAliasNameException
+        | ErrorKind::InvalidIndexTemplateException
+        | ErrorKind::IndexManagementException
+        | ErrorKind::MapperParsingException
+        | ErrorKind::ParseException
+        | ErrorKind::SettingsException
+        | ErrorKind::StrictDynamicMappingException
+        | ErrorKind::ActionRequestValidationException
+        | ErrorKind::ValidationException
+        | ErrorKind::XContentParseException
+        | ErrorKind::JsonParseException
+        | ErrorKind::ParsingException
+        | ErrorKind::NumberFormatException
+        | ErrorKind::QueryShardException
+        | ErrorKind::TooManyClauses
+        | ErrorKind::TooManyNestedClauses
+        | ErrorKind::InvalidSnapshotNameException => StatusCode::BAD_REQUEST,
+        ErrorKind::VersionConflictEngineException => StatusCode::CONFLICT,
+        ErrorKind::RejectedExecutionException | ErrorKind::CircuitBreakingException => {
+            StatusCode::TOO_MANY_REQUESTS
+        }
+        ErrorKind::ChangesExpiredException => StatusCode::GONE,
+        ErrorKind::SecurityException => StatusCode::FORBIDDEN,
+        ErrorKind::SearchPhaseExecutionException => error
+            .detail
+            .as_ref()
+            .and_then(|detail| detail.cause.clone().or_else(|| detail.caused_by.clone()))
+            .map_or(StatusCode::BAD_REQUEST, |inner| {
+                OpenSearchError::from(inner).status
+            }),
+        // A block's status is the first part of its description, as OpenSearch reports it.
+        ErrorKind::ClusterBlockException if error.reason.contains("[FORBIDDEN/") => {
+            StatusCode::FORBIDDEN
+        }
+        ErrorKind::ClusterBlockException if error.reason.contains("[TOO_MANY_REQUESTS/") => {
+            StatusCode::TOO_MANY_REQUESTS
+        }
+        ErrorKind::ClusterBlockException
+        | ErrorKind::UnavailableShardsException
+        | ErrorKind::TooManyBucketsException => StatusCode::SERVICE_UNAVAILABLE,
+    }
+}
+
 impl From<IndexError> for OpenSearchError {
     fn from(error: IndexError) -> Self {
-        let status = match error.kind {
-            ErrorKind::IndexNotFoundException
-            | ErrorKind::DocumentMissingException
-            | ErrorKind::StatusException
-            | ErrorKind::AliasesNotFoundException
-            | ErrorKind::ResourceNotFoundException
-            | ErrorKind::IndexTemplateMissingException
-            | ErrorKind::RepositoryMissingException
-            | ErrorKind::SnapshotMissingException
-            | ErrorKind::SearchContextMissingException => StatusCode::NOT_FOUND,
-            ErrorKind::IoException
-            | ErrorKind::IllegalStateException
-            | ErrorKind::TaskCancelledException
-            | ErrorKind::AggregationExecutionException
-            | ErrorKind::AggregationInitializationException
-            | ErrorKind::RepositoryException
-            | ErrorKind::RepositoryVerificationException
-            | ErrorKind::SnapshotRestoreException
-            | ErrorKind::SearchException
-            | ErrorKind::FailProcessorException
-            | ErrorKind::Exception
-            | ErrorKind::PatternParse
-            | ErrorKind::KeyParse
-            | ErrorKind::FindMatch => StatusCode::INTERNAL_SERVER_ERROR,
-            ErrorKind::InvalidIndexNameException
-            | ErrorKind::ResourceAlreadyExistsException
-            | ErrorKind::IndexClosedException
-            | ErrorKind::IllegalArgumentException
-            | ErrorKind::RoutingMissingException
-            | ErrorKind::RefusedStatusException
-            | ErrorKind::InvalidAliasNameException
-            | ErrorKind::InvalidIndexTemplateException
-            | ErrorKind::IndexManagementException
-            | ErrorKind::MapperParsingException
-            | ErrorKind::ParseException
-            | ErrorKind::SettingsException
-            | ErrorKind::StrictDynamicMappingException
-            | ErrorKind::ActionRequestValidationException
-            | ErrorKind::ValidationException
-            | ErrorKind::XContentParseException
-            | ErrorKind::JsonParseException
-            | ErrorKind::ParsingException
-            | ErrorKind::NumberFormatException
-            | ErrorKind::QueryShardException
-            | ErrorKind::TooManyClauses
-            | ErrorKind::TooManyNestedClauses
-            | ErrorKind::InvalidSnapshotNameException => StatusCode::BAD_REQUEST,
-            ErrorKind::VersionConflictEngineException => StatusCode::CONFLICT,
-            ErrorKind::RejectedExecutionException | ErrorKind::CircuitBreakingException => {
-                StatusCode::TOO_MANY_REQUESTS
-            }
-            ErrorKind::ChangesExpiredException => StatusCode::GONE,
-            ErrorKind::SecurityException => StatusCode::FORBIDDEN,
-            ErrorKind::SearchPhaseExecutionException => error
-                .detail
-                .as_ref()
-                .and_then(|detail| detail.cause.clone().or_else(|| detail.caused_by.clone()))
-                .map_or(StatusCode::BAD_REQUEST, |inner| Self::from(inner).status),
-            // A block's status is the first part of its description, as OpenSearch reports it.
-            ErrorKind::ClusterBlockException if error.reason.contains("[FORBIDDEN/") => {
-                StatusCode::FORBIDDEN
-            }
-            ErrorKind::ClusterBlockException if error.reason.contains("[TOO_MANY_REQUESTS/") => {
-                StatusCode::TOO_MANY_REQUESTS
-            }
-            ErrorKind::ClusterBlockException
-            | ErrorKind::UnavailableShardsException
-            | ErrorKind::TooManyBucketsException => StatusCode::SERVICE_UNAVAILABLE,
-        };
+        let status = status(&error);
         let position = error.position().map(|pos| (pos.line, pos.col));
         let metadata = error.metadata().to_vec();
         let (cause, caused_by) = error.detail.map_or((None, None), |detail| {

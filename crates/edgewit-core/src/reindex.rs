@@ -67,7 +67,19 @@ pub struct Reindexed {
 }
 
 impl Reindexed {
-    fn status(&self) -> Status {
+    /// Adds what became of one batch; `false` when a failure stops the request. The whole batch was written: every
+    /// item counts, as in OpenSearch, before a failure stops the copy.
+    pub fn add_batch(&mut self, applied: Vec<Applied>, proceed: bool) -> bool {
+        let mut going = true;
+        for applied in applied {
+            going &= count(self, applied, proceed);
+        }
+        going
+    }
+
+    /// The counters, as a task shows them.
+    #[must_use]
+    pub fn status(&self) -> Status {
         Status {
             total: self.total,
             created: self.created,
@@ -136,13 +148,9 @@ pub fn run(
             if operations.is_empty() {
                 continue;
             }
-            // The whole batch was written: every item counts, as in OpenSearch, before a failure stops the copy.
-            let mut stop = false;
-            for applied in write(operations)? {
-                stop |= !count(&mut done, applied, request.proceed);
-            }
+            let going = done.add_batch(write(operations)?, request.proceed);
             progress.set(done.status());
-            if stop {
+            if !going {
                 return Ok(done);
             }
         }

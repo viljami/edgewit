@@ -1,6 +1,7 @@
-//! The TLS of the audit sinks that send over HTTP, and of forwarding (ADR 0129): the authorities they trust (a PEM file, else the system's), how
-//! much of the server's certificate they check, and the certificate they show, as the plugin's sinks take
-//! `pemtrustedcas_filepath`, `webhook.ssl.verify`, `verify_hostnames` and `pemcert_filepath` / `pemkey_filepath`.
+//! The TLS of the audit sinks that send over HTTP, of forwarding (ADR 0129) and of remote reindexes (ADR 0136): the
+//! authorities they trust (PEM files, else the system's), how much of the server's certificate they check, and the
+//! certificate they show, as the plugin's sinks take `pemtrustedcas_filepath`, `webhook.ssl.verify`,
+//! `verify_hostnames` and `pemcert_filepath` / `pemkey_filepath`.
 
 use std::{path::Path, sync::Arc};
 
@@ -36,19 +37,20 @@ pub type File<'a> = (&'a Path, &'static str);
 ///
 /// A file that cannot be read, named by its setting, or a key that does not fit its certificate.
 pub fn config(
-    authorities: Option<File<'_>>,
+    authorities: &[File<'_>],
     verify: Verify,
     identity: Option<(File<'_>, File<'_>)>,
 ) -> Result<ClientConfig, String> {
     let provider = provider();
     let mut roots = RootCertStore::empty();
-    if let Some((file, setting)) = authorities {
+    for (file, setting) in authorities {
         for cert in certificates(file, setting)? {
             roots
                 .add(cert)
                 .map_err(|err| format!("{setting} {}: {err}", file.display()))?;
         }
-    } else {
+    }
+    if authorities.is_empty() {
         let found = rustls_native_certs::load_native_certs();
         for error in &found.errors {
             tracing::warn!("a trusted authority could not be read: {error}");

@@ -1,10 +1,13 @@
 //! `POST /_reindex`: copies the documents a query matches from one index expression into another index. Each node
 //! copies its own primaries; a single node writes through `_bulk`, a cluster node through the cluster's `_bulk`.
-//! Scripts and remote sources are refused. It runs as a task, in the background with `wait_for_completion=false`
-//! (ADR 0041).
+//! With `source.remote`, one node reads the documents from another cluster ([`remote`], ADR 0136). Scripts are
+//! refused. It runs as a task, in the background with `wait_for_completion=false` (ADR 0041).
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/reindex/>
 
-use std::time::Instant;
+pub mod remote;
+mod request;
+
+use std::{sync::Arc, time::Instant};
 
 use axum::{
     body::Bytes,
@@ -16,15 +19,13 @@ use edgewit_core::{
     bulk::{self, Operation, Payload},
     engine::{Engine, peers::Peers},
     error::{ErrorKind, IndexError},
-    reindex::{self, Applied, Failure, Reindexed, Request},
-    search,
+    reindex::{self, Applied, Failure, Reindexed},
 };
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use crate::{
     delete_by_query::{CANCELED, answer, failure},
     documents::Refresh,
-    error::OpenSearchError,
     ingest::{
         Ingest,
         apply::{Batch, Done},
@@ -33,6 +34,9 @@ use crate::{
     state::AppState,
     tasks,
 };
+
+/// The action of the task a reindex runs as.
+const ACTION: &str = "indices:data/write/reindex";
 
 /// The parameters besides the global ones; those not read are accepted and change nothing.
 const PARAMS: &[&str] = &[
@@ -52,8 +56,9 @@ const PARAMS: &[&str] = &[
 ///
 /// # Errors
 ///
-/// 400 for a bad parameter or body (a script or a remote source included), 404 for a missing source index, 409 when
-/// a document conflicted and `conflicts` is not `proceed`, 503 during recovery.
+/// 400 for a bad parameter or body (a script included) or a remote that `reindex.remote.allowlist` does not name, 404
+/// for a missing source index, 409 when a document conflicted and `conflicts` is not `proceed`, 503 during recovery;
+/// what a remote answers instead of its documents, with its status.
 #[utoipa::path(
     post,
     path = "/_reindex",
@@ -71,10 +76,32 @@ pub async fn post(
     let refresh = params::boolean(&query, "refresh")?.unwrap_or(false);
     let wait = tasks::api::waits(&query)?;
     let started = Instant::now();
-    let request = parse(&query, &body)?;
-    let description = format!("reindex from [{}] to [{}]", request.source, request.dest);
+    let request = request::parse(&query, &body)?;
     let ingest = Ingest::from_ref(&state);
     let engine = state.engine;
+    let request = match request {
+        request::Copy::Local(request) => request,
+        request::Copy::Remote(request) => {
+            let task = (ACTION, request.to_string());
+            let remotes = Arc::clone(&state.node.remotes);
+            let runtime = tokio::runtime::Handle::current();
+            let work: tasks::api::Work = Box::new(move |progress| {
+                let peers = engine.peers();
+                let done = remotes.copy(&runtime, &request, progress, &mut |operations| {
+                    write(
+                        &engine,
+                        peers.as_deref(),
+                        operations,
+                        refresh,
+                        Some(&ingest),
+                    )
+                })?;
+                Ok(done.respond(started))
+            });
+            return tasks::api::run(&state.tasks, (wait, &headers), task, pretty, work).await;
+        }
+    };
+    let description = format!("reindex from [{}] to [{}]", request.source, request.dest);
     let work: tasks::api::Work = Box::new(move |progress| {
         let peers = engine.peers();
         if peers.is_none()
@@ -93,7 +120,7 @@ pub async fn post(
         })?;
         Ok(respond(&done, started))
     });
-    let task = ("indices:data/write/reindex", description);
+    let task = (ACTION, description);
     tasks::api::run(&state.tasks, (wait, &headers), task, pretty, work).await
 }
 
@@ -114,7 +141,11 @@ pub(crate) fn write(
         return Ok(applied(answer["items"].as_array().into_iter().flatten()));
     }
     let batch = match ingest {
-        Some(ingest) => ingest.operations(engine, operations, None),
+        Some(ingest) => {
+            let mut batch = ingest.operations(engine, operations, None);
+            batch.create_missing(engine, &ingest.auto_create);
+            batch
+        }
         None => Batch {
             write: operations.into_iter().enumerate().collect(),
             ..Batch::default()
@@ -140,11 +171,20 @@ pub(crate) fn write(
     Ok(applied(items.iter().map(|(_, item)| item)))
 }
 
+/// Whether the reindex `body` reads from another cluster.
+#[must_use]
+pub fn is_remote(body: &Value) -> bool {
+    body.pointer("/source/remote").is_some()
+}
+
 /// The `dest` index a reindex body names and the body to create it with, when it is missing: the mappings of the
 /// first source index. Edgewit maps no field dynamically, so a destination with no mappings could take no document.
 #[must_use]
 pub fn missing_dest(engine: &Engine, body: &[u8]) -> Option<(String, Vec<u8>)> {
     let body: Value = serde_json::from_slice(body).ok()?;
+    if is_remote(&body) {
+        return None;
+    }
     let dest = body["dest"]["index"].as_str()?;
     if engine.index(dest).is_ok() {
         return None;
@@ -160,198 +200,6 @@ pub fn missing_dest(engine: &Engine, body: &[u8]) -> Option<(String, Vec<u8>)> {
     Some((dest.to_owned(), create.to_string().into_bytes()))
 }
 
-/// The request from the URL parameters and the body.
-fn parse(query: &[(String, String)], body: &[u8]) -> Result<Request, OpenSearchError> {
-    let body: Map<String, Value> = match serde_json::from_slice(body) {
-        Ok(Value::Object(body)) => body,
-        _ => return Err(IndexError::parse("request body is required").into()),
-    };
-    let mut proceed = false;
-    let mut max_docs = params::last(query, "max_docs")
-        .map(str::to_owned)
-        .map(Value::String);
-    let (mut source, mut dest) = (None, None);
-    for (name, value) in &body {
-        match name.as_str() {
-            "source" => source = value.as_object(),
-            "dest" => dest = value.as_object(),
-            "max_docs" | "size" => max_docs = Some(value.clone()),
-            "conflicts" => proceed = conflicts(value)?,
-            "script" => return Err(no_scripts()),
-            other => return Err(unknown(other)),
-        }
-    }
-    let mut errors = Vec::new();
-    let source = source.cloned().unwrap_or_default();
-    let dest = dest.cloned().unwrap_or_default();
-    let indices = match &source.get("index") {
-        Some(Value::String(index)) => vec![index.clone()],
-        Some(Value::Array(list)) => list
-            .iter()
-            .filter_map(Value::as_str)
-            .map(str::to_owned)
-            .collect(),
-        _ => Vec::new(),
-    };
-    if indices.is_empty() {
-        errors.push("use _all if you really want to copy from all existing indexes".to_owned());
-    }
-    let dest_index = dest
-        .get("index")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_owned();
-    if dest_index.is_empty() {
-        errors.push("index must be specified".to_owned());
-    } else if indices.contains(&dest_index) {
-        errors.push(format!(
-            "reindex cannot write into an index its reading from [{dest_index}]"
-        ));
-    }
-    if !errors.is_empty() {
-        return Err(validation(&errors));
-    }
-    let (search_body, size) = source_parts(&source)?;
-    let (create, pipeline) = dest_parts(&dest)?;
-    let node = search::request::body(Value::Object(search_body).to_string().as_bytes())
-        .map_err(OpenSearchError::from)?;
-    let parsed = search::request::search(node.as_ref(), None, None)?;
-    let max_docs = max_docs.map(|value| number(&value)).transpose()?;
-    if max_docs.is_some_and(|max| max < 1) {
-        return Err(OpenSearchError::illegal_argument(
-            "[max_docs] should be >= [slices]",
-        ));
-    }
-    Ok(Request {
-        source: indices.join(","),
-        query: parsed.query,
-        size,
-        max_docs: max_docs.and_then(|max| u64::try_from(max).ok()),
-        proceed,
-        dest: dest_index,
-        create,
-        pipeline,
-    })
-}
-
-/// `dest.op_type` (whether it is `create`) and `dest.pipeline`.
-fn dest_parts(dest: &Map<String, Value>) -> Result<(bool, Option<String>), OpenSearchError> {
-    let create = match dest.get("op_type").and_then(Value::as_str) {
-        None | Some("index") => false,
-        Some("create") => true,
-        Some(other) => {
-            return Err(OpenSearchError::illegal_argument(format!(
-                "op_type must be [index] or [create] but was [{other}]"
-            )));
-        }
-    };
-    let pipeline = match dest.get("pipeline") {
-        None | Some(Value::Null) => None,
-        Some(Value::String(pipeline)) => Some(pipeline.clone()),
-        Some(other) => {
-            let cause = IndexError::of(
-                ErrorKind::XContentParseException,
-                format!(
-                    "[dest] pipeline doesn't support values of type: {}",
-                    bulk::token(other)
-                ),
-            );
-            return Err(IndexError::of(
-                ErrorKind::XContentParseException,
-                "[reindex] failed to parse field [dest]",
-            )
-            .with_caused_by(cause)
-            .into());
-        }
-    };
-    if let Some(other) = dest
-        .keys()
-        .find(|key| !matches!(key.as_str(), "index" | "op_type" | "pipeline"))
-    {
-        return Err(unknown(&format!("dest.{other}")));
-    }
-    Ok((create, pipeline))
-}
-
-/// The search body (`query`) and the batch size of `source`.
-fn source_parts(
-    source: &Map<String, Value>,
-) -> Result<(Map<String, Value>, usize), OpenSearchError> {
-    let mut search_body = Map::new();
-    let mut size = edgewit_core::delete_by_query::BATCH_SIZE;
-    for (name, value) in source {
-        match name.as_str() {
-            "index" => {}
-            "query" => {
-                search_body.insert(name.clone(), value.clone());
-            }
-            "size" => {
-                size = value
-                    .as_u64()
-                    .and_then(|size| usize::try_from(size).ok())
-                    .unwrap_or(size);
-            }
-            "remote" => {
-                return Err(OpenSearchError::illegal_argument(
-                    "[remote] is not supported by Edgewit: reindex copies within the cluster only",
-                ));
-            }
-            other => return Err(unknown(&format!("source.{other}"))),
-        }
-    }
-    Ok((search_body, size))
-}
-
-fn conflicts(value: &Value) -> Result<bool, OpenSearchError> {
-    match value.as_str() {
-        Some("abort") => Ok(false),
-        Some("proceed") => Ok(true),
-        _ => Err(OpenSearchError::illegal_argument(format!(
-            "conflicts may only be \"proceed\" or \"abort\" but was [{}]",
-            value
-                .as_str()
-                .map_or_else(|| value.to_string(), str::to_owned)
-        ))),
-    }
-}
-
-fn number(value: &Value) -> Result<i64, OpenSearchError> {
-    match value {
-        Value::Number(number) => number.as_i64(),
-        Value::String(text) => text.parse().ok(),
-        _ => None,
-    }
-    .ok_or_else(|| {
-        OpenSearchError::illegal_argument(format!(
-            "Failed to parse int parameter [max_docs] with value [{value}]"
-        ))
-    })
-}
-
-fn no_scripts() -> OpenSearchError {
-    OpenSearchError::illegal_argument(
-        "[script] is not supported by Edgewit: there is no scripting language",
-    )
-}
-
-fn unknown(name: &str) -> OpenSearchError {
-    IndexError::parse(format!("[reindex] unknown field [{name}]")).into()
-}
-
-fn validation(errors: &[String]) -> OpenSearchError {
-    let listed = errors
-        .iter()
-        .enumerate()
-        .map(|(n, error)| format!("{}: {error};", n + 1))
-        .collect::<Vec<_>>()
-        .concat();
-    IndexError::of(
-        ErrorKind::ActionRequestValidationException,
-        format!("Validation Failed: {listed}"),
-    )
-    .into()
-}
-
 /// The `_bulk` body that writes `operations`.
 fn ndjson(operations: &[Operation]) -> String {
     let mut lines = String::new();
@@ -360,11 +208,15 @@ fn ndjson(operations: &[Operation]) -> String {
         if let Some(pipeline) = &operation.pipeline {
             meta["pipeline"] = pipeline.as_str().into();
         }
+        if let Some(routing) = &operation.routing {
+            meta["routing"] = routing.as_str().into();
+        }
         let action = json!({operation.action.as_str(): meta});
         lines.push_str(&action.to_string());
         lines.push('\n');
         if let Payload::Source(source) = &operation.payload {
-            lines.push_str(source);
+            // JSON has line breaks only between its tokens, never within one.
+            lines.push_str(&source.replace(['\n', '\r'], " "));
             lines.push('\n');
         }
     }

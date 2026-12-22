@@ -6,6 +6,7 @@ mod env;
 pub mod forward;
 pub mod plugins;
 pub mod pressure;
+pub mod reindex;
 pub mod security;
 #[cfg(test)]
 mod tests;
@@ -46,6 +47,8 @@ const KEYS: &[&str] = &[
     "transport.tls.key_file",
     "transport.tls.ca_file",
     "path.repo",
+    "reindex.remote.allowlist",
+    "reindex.ssl.certificate_authorities",
     "security.enabled",
     "security.config_dir",
     "security.source",
@@ -131,6 +134,8 @@ pub struct Config {
     pub plugins: plugins::Plugins,
     #[serde(default)]
     pub forward: forward::Forward,
+    #[serde(default)]
+    pub reindex: reindex::Reindex,
 }
 
 /// `path.*`.
@@ -328,6 +333,9 @@ pub fn load(
     }
     if let Some((key, reason)) = config.forward.check(&config.data_dir) {
         return Err(invalid(&table, &sources, &key, reason));
+    }
+    if let Some((key, reason)) = config.reindex.check() {
+        return Err(invalid(&table, &sources, key, reason));
     }
     config.discovery.settle(&config.cluster);
     if config.discovery.is_cluster() && config.index_definitions_dir.is_some() {

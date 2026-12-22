@@ -62,7 +62,7 @@ impl Targets {
                         .ca_file
                         .as_deref()
                         .map(|file| (file, "forward.targets.*.ca_file"));
-                    tls::config(authorities, Verify::Full, None)
+                    tls::config(authorities.as_slice(), Verify::Full, None)
                 })
                 .transpose()?;
             if !https && target.username.is_some() {
@@ -147,12 +147,18 @@ impl Target {
                 .map(|text| text.trim_end_matches(['\r', '\n']).to_owned())
                 .map_err(|err| unusable(format!("cannot read password_file: {err}")))?,
         };
-        let encoded = STANDARD.encode(format!("{user}:{password}"));
-        let mut value = HeaderValue::from_str(&format!("Basic {encoded}"))
-            .map_err(|_| unusable("the password cannot be sent".to_owned()))?;
-        value.set_sensitive(true);
-        Ok(Some(value))
+        basic(user, &password)
+            .map(Some)
+            .ok_or_else(|| unusable("the password cannot be sent".to_owned()))
     }
+}
+
+/// The `Authorization` of Basic authentication, marked sensitive, so it is never logged.
+pub(crate) fn basic(user: &str, password: &str) -> Option<HeaderValue> {
+    let encoded = STANDARD.encode(format!("{user}:{password}"));
+    let mut value = HeaderValue::from_str(&format!("Basic {encoded}")).ok()?;
+    value.set_sensitive(true);
+    Some(value)
 }
 
 #[cfg(test)]

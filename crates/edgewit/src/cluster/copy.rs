@@ -13,12 +13,17 @@ use axum::{
 use super::route::{Context, broadcast, forward, metadata, run_here};
 
 /// `_reindex`: the destination is created first when it is missing, as a metadata change on the manager, so every
-/// node writes into the same index; then the copy runs on every data node, each copying its own primaries.
+/// node writes into the same index; then the copy runs on every data node, each copying its own primaries. A
+/// copy from another cluster (ADR 0136) runs on this node alone.
 pub(super) async fn reindex(context: &Arc<Context>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let Ok(body) = to_bytes(body, usize::MAX).await else {
         return StatusCode::BAD_REQUEST.into_response();
     };
+    // One node reads another cluster, and writes through this one's `_bulk`.
+    if serde_json::from_slice(&body).is_ok_and(|body| crate::reindex::is_remote(&body)) {
+        return run_here(context, Request::from_parts(parts, Body::from(body))).await;
+    }
     if let Some((dest, mappings)) = crate::reindex::missing_dest(&context.engine, &body)
         && let Ok(uri) = super::bulk::creation_path(&context.engine, &dest).parse::<Uri>()
     {
