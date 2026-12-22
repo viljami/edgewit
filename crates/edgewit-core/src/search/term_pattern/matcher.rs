@@ -41,7 +41,7 @@ impl Matcher {
     pub fn new(query: &TermPattern) -> Result<Self, String> {
         let fold = |c: char| {
             if query.case_insensitive {
-                c.to_lowercase().next().unwrap_or(c)
+                c.to_ascii_lowercase()
             } else {
                 c
             }
@@ -127,7 +127,7 @@ impl Matcher {
         }
         let fold = |c: char| {
             if self.case_insensitive {
-                c.to_lowercase().next().unwrap_or(c)
+                c.to_ascii_lowercase()
             } else {
                 c
             }

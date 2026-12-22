@@ -2,7 +2,7 @@
 //! <https://docs.opensearch.org/3.10/query-dsl/term/fuzzy/>
 
 use super::super::{
-    full_text::{text, whole},
+    full_text::{flag, text, whole},
     limits,
 };
 use crate::{
@@ -145,17 +145,7 @@ impl Options {
             "fuzziness" => self.fuzziness = Fuzziness::parse(&text(node))?,
             "prefix_length" => self.prefix_length = whole(query, name, node)?,
             "max_expansions" => self.max_expansions = whole(query, name, node)?,
-            "transpositions" => {
-                self.transpositions = match text(node).as_str() {
-                    "true" => true,
-                    "false" => false,
-                    other => {
-                        return Err(IndexError::illegal_argument(format!(
-                            "Failed to parse value [{other}] as only [true] or [false] are allowed."
-                        )));
-                    }
-                };
-            }
+            "transpositions" => self.transpositions = flag(node)?,
             "rewrite" => self.rewrite(query, node)?,
             _ => return Ok(false),
         }

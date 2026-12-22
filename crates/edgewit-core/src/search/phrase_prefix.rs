@@ -1,7 +1,6 @@
 //! `match_phrase_prefix` (OpenSearch Dashboards' saved-object search): a phrase whose last term is a prefix, as
 //! Lucene's `MultiPhraseQuery` runs it. The last term is expanded to at most `max_expansions` indexed terms, in term
-//! order, and the query matches the phrase with any of them. On a field that is not `text`, it is a `prefix` query
-//! on the whole value.
+//! order, and the query matches the phrase with any of them.
 //! <https://docs.opensearch.org/3.10/query-dsl/full-text/match-phrase-prefix/>
 
 use std::collections::BTreeSet;
@@ -9,10 +8,9 @@ use std::collections::BTreeSet;
 use tantivy::{Term, query::EmptyQuery};
 
 use super::{
-    compile::{Compiled, Context},
+    compile::{Compiled, Context, shard_error},
     full_text::{no_null, one_field, slop, text},
     query::{Query, boost, unsupported},
-    term_pattern::{self, Kind, TermPattern},
 };
 use crate::stop::Pace;
 use crate::{error::IndexError, fields, json_tree::Node, mapping::FieldType};
@@ -79,20 +77,22 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
 ///
 /// # Errors
 ///
-/// `query_shard_exception` for an unknown `analyzer`, or a field `prefix` refuses.
+/// `query_shard_exception` for an unknown `analyzer`, or a field that is not `text`.
 pub fn compile(ctx: &Context<'_>, query: &PhrasePrefix) -> Result<Compiled, IndexError> {
-    let Some(FieldType::Text(_)) = fields::lookup(ctx.mappings, &query.field) else {
-        return term_pattern::compile(
-            ctx,
-            &TermPattern {
-                kind: Kind::Prefix,
-                field: query.field.clone(),
-                value: query.query.clone(),
-                case_insensitive: false,
-                boost: query.boost,
-            },
-        );
-    };
+    match fields::lookup(ctx.mappings, &query.field) {
+        Some(FieldType::Text(_)) => {}
+        None | Some(FieldType::Object(_)) => return Ok(Box::new(EmptyQuery)),
+        Some(other) => {
+            return Err(shard_error(
+                ctx,
+                format!(
+                    "failed to create query: Can only use phrase prefix queries on text fields - not on [{}] which is of type [{}]",
+                    query.field,
+                    other.name()
+                ),
+            ));
+        }
+    }
     let tokens = super::text::tokens(ctx, &query.field, query.analyzer.as_deref(), &query.query)?;
     let Some((last, before)) = tokens.split_last() else {
         return Ok(Box::new(EmptyQuery));
