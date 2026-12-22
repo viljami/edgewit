@@ -76,6 +76,16 @@ pub struct Range {
     pub boost: f32,
 }
 
+impl Range {
+    /// Whether it has no bound, so that any value is in it.
+    #[must_use]
+    pub fn is_unbounded(&self) -> bool {
+        [&self.gt, &self.gte, &self.lt, &self.lte]
+            .iter()
+            .all(|bound| bound.is_none())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Bool {
     pub must: Vec<Query>,

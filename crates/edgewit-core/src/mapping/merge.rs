@@ -23,6 +23,7 @@ impl Mappings {
             self.meta = Some(meta.clone());
         }
         self.detection.merge(&update.detection);
+        self.merge_access(update)?;
         for (path, given) in &update.options {
             let current = self.options.entry(path.clone()).or_default();
             for (param, value) in given {

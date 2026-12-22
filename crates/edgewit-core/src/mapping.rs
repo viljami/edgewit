@@ -82,6 +82,10 @@ pub struct Mappings {
     /// `_routing.required` ([`routing`], ADR 0097).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub routing_required: bool,
+    /// Whether the index follows its fields' `index`, `doc_values` and `ignore_above` ([`access`], ADR 0112). One from
+    /// a release that did not keeps every value searchable until it is reindexed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub follows_options: bool,
 }
 
 impl Default for Mappings {
@@ -95,6 +99,7 @@ impl Default for Mappings {
             options: Options::new(),
             detection: Detection::default(),
             routing_required: false,
+            follows_options: true,
         }
     }
 }
@@ -264,6 +269,7 @@ impl Mappings {
             options: update.options,
             detection: update.detection,
             routing_required: update.routing_required.unwrap_or(false),
+            follows_options: true,
         })
     }
 
@@ -473,6 +479,7 @@ fn render_properties(properties: &Properties, prefix: &str, options: &Options) -
     fields.into()
 }
 
+mod access;
 mod dynamic;
 mod limits;
 mod merge;

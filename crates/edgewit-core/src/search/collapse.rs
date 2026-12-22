@@ -282,6 +282,12 @@ fn check_field(targets: &[Target], field: &str) -> Result<(), IndexError> {
                 ))
                 .on_shard(&meta.name));
             }
+            Some(_) if !meta.mappings.has_doc_values(field) => {
+                return Err(IndexError::illegal_argument(format!(
+                    "cannot collapse on field `{field}` without `doc_values`"
+                ))
+                .on_shard(&meta.name));
+            }
             Some(_) => {}
         }
     }

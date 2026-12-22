@@ -108,7 +108,7 @@ impl Store {
             let (previous, committed) = Self::open_dir(&old, memory)?;
             tracing::info!("rebuilding {} with indexed fields", dir.display());
             for (id, doc) in previous.all()? {
-                store.put(&id, &doc, &fields::extract(mappings, &doc.source))?;
+                store.put(&id, &doc, &fields::indexed(mappings, &doc.source))?;
             }
             store.commit_anyway(committed)?;
             drop(previous);

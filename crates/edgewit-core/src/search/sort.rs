@@ -76,7 +76,7 @@ impl SortField {
                     "_doc" => SortKind::Doc,
                     "_shard_doc" => SortKind::ShardDoc,
                     "_index" => SortKind::Index,
-                    path => match fields::lookup(mappings, path) {
+                    path => match fields::with_doc_values(mappings, path)? {
                         Some(FieldType::Keyword) => SortKind::Keyword,
                         Some(FieldType::Ip) => SortKind::Ip,
                         Some(FieldType::GeoPoint) => {
@@ -93,9 +93,8 @@ impl SortField {
                             | FieldType::Boolean,
                         ) => SortKind::Int,
                         Some(FieldType::Double) => SortKind::Double,
-                        Some(FieldType::Text(_)) => return Err(fields::fielddata_disabled(path)),
                         Some(FieldType::Float) => SortKind::Float,
-                        Some(FieldType::Object(_)) | None => {
+                        Some(FieldType::Text(_) | FieldType::Object(_)) | None => {
                             return Err(IndexError {
                                 index: Some(index.to_owned()),
                                 index_uuid: Some(uuid.to_owned()),

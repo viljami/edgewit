@@ -68,7 +68,15 @@ fn analyze(ctx: &Context<'_>, query: &Analysis<'_>) -> Result<Analyzed, crate::e
     let analyzer = analyzer(ctx, query.name, query.analyzer, text_field)?;
     let tokens = analyzer.analyze(&compile::text(query.query));
     if !tokens.is_empty() {
-        return Ok(Analyzed::Tokens(tokens));
+        let phrase = if query.name == "match_phrase" {
+            tokens.len()
+        } else {
+            1
+        };
+        return match compile::access::check_phrase(ctx, query.field, phrase) {
+            Err(_) if query.lenient => Ok(Analyzed::Done(Box::new(EmptyQuery))),
+            checked => checked.map(|()| Analyzed::Tokens(tokens)),
+        };
     }
     Ok(Analyzed::Done(if query.zero_terms_all {
         Box::new(ConstScoreQuery::new(Box::new(AllQuery), query.boost))
@@ -199,7 +207,10 @@ pub fn disjunction_parts(
     let Some(FieldType::Text(text_field)) = fields::lookup(ctx.mappings, &query.field) else {
         return Ok(None);
     };
-    if query.operator != Operator::Or || query.boost.to_bits() != 1.0_f32.to_bits() {
+    if !ctx.mappings.is_indexed(&query.field)
+        || query.operator != Operator::Or
+        || query.boost.to_bits() != 1.0_f32.to_bits()
+    {
         return Ok(None);
     }
     let analyzer = analyzer(ctx, "match", query.analyzer.as_deref(), text_field)?;

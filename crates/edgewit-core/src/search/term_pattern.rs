@@ -148,6 +148,7 @@ pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, Index
             ));
         }
     };
+    super::compile::access::searched(ctx, &query.field)?;
     let mut base = Term::from_field_json_path(field, &query.field, true);
     base.append_type_and_str("");
     let matcher = Matcher::new(query)

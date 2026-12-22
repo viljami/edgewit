@@ -46,6 +46,12 @@ pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
 /// Every mapped leaf field's dotted path, multi-fields (`title.raw`) included, in name order.
 #[must_use]
 pub fn leaves(mappings: &Mappings) -> Vec<String> {
+    leaves_of(&mappings.properties)
+}
+
+/// Every leaf field's dotted path under `properties`, as [`leaves`].
+#[must_use]
+pub fn leaves_of(properties: &Properties) -> Vec<String> {
     fn walk(properties: &Properties, prefix: &str, out: &mut Vec<String>) {
         for (name, field) in properties {
             let path = if prefix.is_empty() {
@@ -64,7 +70,7 @@ pub fn leaves(mappings: &Mappings) -> Vec<String> {
         }
     }
     let mut out = Vec::new();
-    walk(&mappings.properties, "", &mut out);
+    walk(properties, "", &mut out);
     out
 }
 
@@ -77,6 +83,28 @@ pub fn fielddata_disabled(path: &str) -> IndexError {
          fielddata=true on [{path}] in order to load field data by uninverting the inverted index. Note that this can \
          use significant memory."
     ))
+}
+
+/// The mapped field at `path`, for sorting, aggregating or reading its doc values.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception` for a `text` field, and for one with `doc_values: false`.
+pub fn with_doc_values<'a>(
+    mappings: &'a Mappings,
+    path: &str,
+) -> Result<Option<&'a FieldType>, IndexError> {
+    match lookup(mappings, path) {
+        Some(FieldType::Text(_)) => Err(fielddata_disabled(path)),
+        Some(field) if !mappings.has_doc_values(path) => {
+            Err(IndexError::illegal_argument(format!(
+                "Can't load fielddata on [{path}] because fielddata is unsupported on fields of type [{}]. Use doc \
+                 values instead.",
+                field.name()
+            )))
+        }
+        field => Ok(field),
+    }
 }
 
 /// The date format of a date field: its own, or OpenSearch's default.
@@ -180,13 +208,26 @@ pub fn is_coordinates(field: &FieldType, value: &Value) -> bool {
 }
 
 /// Every mapped value of a document `source` that passed [`crate::document::check`], with its dotted path.
-/// Unmapped fields (`dynamic: false`) are left out, as OpenSearch does not index them.
+/// Unmapped fields (`dynamic: false`) are left out, as OpenSearch does not index them, and so are `keyword` values
+/// longer than `ignore_above`.
 #[must_use]
 pub fn extract(mappings: &Mappings, source: &str) -> Vec<(String, Indexed)> {
     let mut out = Vec::new();
     if let Ok(Value::Object(document)) = serde_json::from_str::<Value>(source) {
         object(&mappings.properties, "", &document, &mut out);
     }
+    out.retain(|(path, value)| match value {
+        Indexed::Keyword(text) => !mappings.ignores(path, text),
+        _ => true,
+    });
+    out
+}
+
+/// The values of [`extract`] that a shard indexes: a `text` field with `index: false` has none.
+#[must_use]
+pub fn indexed(mappings: &Mappings, source: &str) -> Vec<(String, Indexed)> {
+    let mut out = extract(mappings, source);
+    out.retain(|(path, value)| !matches!(value, Indexed::Text(..)) || mappings.is_indexed(path));
     out
 }
 
