@@ -18,6 +18,7 @@ use edgewit_core::{
     error::IndexError,
     id,
     shard::{Change, Outcome, Shard, Written},
+    store::StoredDoc,
 };
 use serde_json::{Value, json};
 
@@ -277,17 +278,25 @@ pub async fn delete(
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     reject_path(&Method::DELETE, uri.path(), &index)?;
-    params::check(&uri, &query, WRITE_PARAMS)?;
+    params::check(&uri, &query, &[WRITE_PARAMS, if_match::PARAMS].concat())?;
+    let condition = if_match::parse(&query)?;
     let pretty = render::is_pretty(&query)?;
     let refresh = Refresh::parse(&query)?;
     let active = ActiveShards::parse(&query)?;
     let routing = read::routing(&query);
     let (meta, written) = blocking(move || {
         id::check(&id)?;
+        condition.validate(false)?;
         let (meta, shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         meta.settings.followed(&meta.name)?;
         active.wait(&meta, &shard)?;
-        let written = shard.write_routed(&id, routing, |_| Ok(Change::Delete))?;
+        let delete = condition.guard(
+            &meta,
+            &id,
+            shard.primary_term(),
+            Box::new(|_| Ok(Change::Delete)),
+        );
+        let written = shard.write_routed(&id, routing, delete)?;
         refresh.apply(&shard)?;
         Ok((meta, (id, written)))
     })
@@ -323,7 +332,8 @@ async fn index_document(
         body,
     } = request;
     reject_path(&method, uri.path(), &index)?;
-    params::check(&uri, &query, INDEX_PARAMS)?;
+    params::check(&uri, &query, &[INDEX_PARAMS, if_match::PARAMS].concat())?;
+    let condition = if_match::parse(&query)?;
     let pretty = render::is_pretty(&query)?;
     let refresh = Refresh::parse(&query)?;
     let active = ActiveShards::parse(&query)?;
@@ -333,6 +343,7 @@ async fn index_document(
         if let Some(id) = &id {
             id::check(id)?;
         }
+        condition.validate(mode == Mode::Create || id.is_none())?;
         let write = Write {
             index: &index,
             id: id.as_deref(),
@@ -361,7 +372,7 @@ async fn index_document(
         }
         document::check(&meta.mappings, &id, &fields)?;
         active.wait(&meta, &shard)?;
-        let written = shard.write_routed(&id, routing, |current| match (mode, current) {
+        let index = |current: Option<&StoredDoc>| match (mode, current) {
             (Mode::Create, Some(current)) => Err(IndexError::document_exists(
                 &id,
                 current.version,
@@ -369,7 +380,9 @@ async fn index_document(
                 &meta.uuid,
             )),
             _ => Ok(Change::Index(source)),
-        })?;
+        };
+        let index = condition.guard(&meta, &id, shard.primary_term(), Box::new(index));
+        let written = shard.write_routed(&id, routing, index)?;
         refresh.apply(&shard)?;
         Ok(Indexed::Written(Box::new(meta), id, written))
     })
@@ -424,7 +437,7 @@ pub(crate) fn written_response(
         "result": written.outcome.as_str(),
         "_shards": {"total": total, "successful": successful, "failed": 0},
         "_seq_no": written.seq_no,
-        "_primary_term": 1,
+        "_primary_term": written.primary_term,
     });
     if refresh == Refresh::Yes && !noop {
         body["forced_refresh"] = Value::Bool(true);
@@ -467,6 +480,7 @@ fn encode(segment: &str) -> String {
         .collect()
 }
 
+pub(crate) mod if_match;
 pub mod read;
 #[cfg(test)]
 mod tests;

@@ -49,6 +49,7 @@ pub async fn get(
     let Some(Doc {
         version,
         seq_no,
+        primary_term,
         routing,
         source,
     }) = found
@@ -64,7 +65,7 @@ pub async fn get(
         "_id": id,
         "_version": version,
         "_seq_no": seq_no,
-        "_primary_term": 1,
+        "_primary_term": primary_term,
     });
     if let Some(routing) = routing {
         body["_routing"] = routing.into();
@@ -123,6 +124,7 @@ pub(crate) fn routing(query: &[(String, String)]) -> Option<String> {
 struct Doc {
     version: u64,
     seq_no: u64,
+    primary_term: u64,
     /// The custom `routing` it was indexed with.
     routing: Option<String>,
     source: Value,
@@ -148,6 +150,7 @@ async fn lookup(
                     .map(|source| Doc {
                         version: doc.version,
                         seq_no: doc.seq_no,
+                        primary_term: shard.primary_term(),
                         routing: doc.routing,
                         source: Value::Object(source),
                     })

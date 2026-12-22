@@ -10,6 +10,7 @@ use serde_json::{Map, Value, value::RawValue};
 use crate::{
     document,
     error::{ErrorKind, IndexError},
+    if_match::{self, IfMatch},
     mapping::Mappings,
     shard::Change,
     store::StoredDoc,
@@ -22,6 +23,8 @@ pub struct UpdateRequest {
     pub upsert: Option<Map<String, Value>>,
     pub doc_as_upsert: bool,
     pub detect_noop: bool,
+    /// The version of the document the update was made from (ADR 0105).
+    pub if_match: IfMatch,
 }
 
 impl UpdateRequest {
@@ -34,6 +37,21 @@ impl UpdateRequest {
     /// `action_request_validation_exception` without `doc`, and `illegal_argument_exception` for `script`, which
     /// Edgewit does not support (spec §5).
     pub fn parse(body: &str) -> Result<Self, IndexError> {
+        Self::parse_with(body, IfMatch::default(), 0)
+    }
+
+    /// [`UpdateRequest::parse`] with the condition given outside the body, which the body's own replaces field by
+    /// field, and `retry_on_conflict`. Edgewit runs a document's updates one after the other, so no retry is ever
+    /// needed; a conditional update that asks for them is refused as in OpenSearch.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`UpdateRequest::parse`], and of a condition that is incomplete or not allowed here.
+    pub fn parse_with(
+        body: &str,
+        if_match: IfMatch,
+        retry_on_conflict: i64,
+    ) -> Result<Self, IndexError> {
         if body.is_empty() {
             return Err(IndexError::parse("request body is required"));
         }
@@ -46,6 +64,7 @@ impl UpdateRequest {
         let Fields(fields) = serde_json::from_str(body).map_err(json_error)?;
         let mut request = Self {
             detect_noop: true,
+            if_match,
             ..Self::default()
         };
         let mut script = false;
@@ -63,7 +82,7 @@ impl UpdateRequest {
                     ),
                 )
             };
-            let not_boolean = || {
+            let not_parsed = || {
                 IndexError::of(
                     ErrorKind::XContentParseException,
                     format!(
@@ -76,12 +95,23 @@ impl UpdateRequest {
                 "doc" => request.doc = Some(object(value).ok_or_else(wrong_type)?),
                 "upsert" => request.upsert = Some(object(value).ok_or_else(wrong_type)?),
                 "doc_as_upsert" | "detect_noop" => {
-                    let flag = boolean(&value).ok_or_else(not_boolean)?;
+                    let flag = boolean(&value).ok_or_else(not_parsed)?;
                     if key == "doc_as_upsert" {
                         request.doc_as_upsert = flag;
                     } else {
                         request.detect_noop = flag;
                     }
+                }
+                "if_seq_no" | "if_primary_term" => {
+                    if !(value.is_number() || value.is_string()) {
+                        return Err(wrong_type());
+                    }
+                    if_match::long(&value)
+                        .and_then(|number| match key.as_str() {
+                            "if_seq_no" => request.if_match.set_seq_no(number),
+                            _ => request.if_match.set_primary_term(number),
+                        })
+                        .map_err(|cause| not_parsed().with_caused_by(cause))?;
                 }
                 // Refused once the whole body parses, as OpenSearch reports parse errors first.
                 "script" => script = true,
@@ -101,10 +131,42 @@ impl UpdateRequest {
                 "Edgewit does not support scripts: update with [doc] instead of [script]",
             ));
         }
-        if request.doc.is_none() {
-            return Err(IndexError::validation("script or doc is missing"));
-        }
+        request.validate(retry_on_conflict)?;
         Ok(request)
+    }
+
+    /// OpenSearch's checks of a request that parses, all failures in one error.
+    fn validate(&self, retry_on_conflict: i64) -> Result<(), IndexError> {
+        let mut failures: Vec<String> = self.if_match.failure().into_iter().collect();
+        if self.if_match.is_conditional() {
+            let refused = [
+                (
+                    retry_on_conflict > 0,
+                    "compare and write operations can not be retried",
+                ),
+                (
+                    self.doc_as_upsert,
+                    "compare and write operations can not be used with upsert",
+                ),
+                (
+                    self.upsert.is_some(),
+                    "upsert requests don't support `if_seq_no` and `if_primary_term`",
+                ),
+            ];
+            failures.extend(
+                refused
+                    .iter()
+                    .filter(|(applies, _)| *applies)
+                    .map(|(_, failure)| (*failure).to_owned()),
+            );
+        }
+        if self.doc.is_none() {
+            failures.push("script or doc is missing".to_owned());
+        }
+        if failures.is_empty() {
+            return Ok(());
+        }
+        Err(IndexError::validations(&failures))
     }
 
     /// The change this update makes to document `id`, currently `current`, checked against `mappings`.

@@ -43,6 +43,7 @@ mod plugin_routes;
 pub mod plugins;
 pub mod ppl;
 pub mod preference;
+mod primary_term;
 pub mod prometheus;
 mod ql;
 pub mod recovery;
@@ -118,6 +119,7 @@ pub fn app_in_cluster(
     node: Arc<node::Node>,
     cluster: Option<Arc<cluster::Cluster>>,
 ) -> Router {
+    primary_term::follow(&engine, cluster.as_ref());
     let standalone = cluster.is_none();
     let contexts = cluster
         .as_ref()

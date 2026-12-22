@@ -13,6 +13,7 @@ use crate::{
     create_body::CreateBody,
     engine::{Engine, peers::Peers},
     fields,
+    if_match::IfMatch,
     mapping::FieldType,
     search::{self, request},
 };
@@ -373,6 +374,7 @@ fn write(
             id: Some(id),
             payload: Payload::Source(source.to_string()),
             pipeline: None,
+            if_match: IfMatch::default(),
             routing: None,
         })
         .collect();

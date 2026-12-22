@@ -318,7 +318,7 @@ fn item(engine: &Engine, reader: &Reader, doc: &Doc) -> Value {
             "_id": doc.id,
             "_version": stored.version,
             "_seq_no": stored.seq_no,
-            "_primary_term": 1,
+            "_primary_term": shard.primary_term(),
         });
         if let Some(routing) = &stored.routing {
             out["_routing"] = routing.as_str().into();

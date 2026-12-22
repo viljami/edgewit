@@ -24,6 +24,7 @@ pub mod field_caps;
 pub mod fields;
 pub mod geo;
 pub mod id;
+pub mod if_match;
 pub mod index_stats;
 pub mod ingest;
 pub mod ip;

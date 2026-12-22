@@ -15,13 +15,14 @@ use edgewit_core::{
     id,
     search::source::SourceFilter,
     shard::Outcome,
+    store::StoredDoc,
     update::UpdateRequest,
 };
 use serde_json::{Value, json};
 
 use crate::{
     active_shards::ActiveShards,
-    documents::{Refresh, WRITE_PARAMS, written_response},
+    documents::{Refresh, WRITE_PARAMS, if_match, written_response},
     error::OpenSearchError,
     indices::{blocking, reject_path},
     params, render,
@@ -52,13 +53,21 @@ pub async fn update(
     body: Bytes,
 ) -> Result<Response, Response> {
     reject_path(&Method::POST, uri.path(), &index)?;
-    let accepted: Vec<&str> = WRITE_PARAMS.iter().chain(SOURCE_PARAMS).copied().collect();
+    let accepted = [
+        WRITE_PARAMS,
+        SOURCE_PARAMS,
+        if_match::PARAMS,
+        &[if_match::RETRY],
+    ]
+    .concat();
     params::check(&uri, &query, &accepted)?;
     let pretty = render::is_pretty(&query)?;
     let wants_source = SOURCE_PARAMS
         .iter()
         .any(|name| params::last(&query, name).is_some());
     let filter = crate::mget::url_source(&query).map_err(OpenSearchError::from)?;
+    let condition = if_match::parse(&query)?;
+    let retries = if_match::retries(&query)?;
     let refresh = Refresh::parse(&query)?;
     let active = ActiveShards::parse(&query)?;
     let routing = crate::documents::read::routing(&query);
@@ -70,7 +79,7 @@ pub async fn update(
                 format!("invalid UTF-8: {err}"),
             )
         })?;
-        let request = UpdateRequest::parse(body)?;
+        let request = UpdateRequest::parse_with(body, condition, retries)?;
         let (mut meta, mut shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         meta.settings.writable(&meta.name)?;
         meta.settings.followed(&meta.name)?;
@@ -82,14 +91,20 @@ pub async fn update(
             }
         }
         active.wait(&meta, &shard)?;
-        let written = shard.write_routed(&id, routing, |current| {
+        let change = |current: Option<&StoredDoc>| {
             request.change(&meta.mappings, &id, current, &meta.name, &meta.uuid)
-        })?;
+        };
+        let guarded = request
+            .if_match
+            .guard(&meta, &id, shard.primary_term(), Box::new(change));
+        let written = shard.write_routed(&id, routing, guarded)?;
         if written.outcome != Outcome::Noop {
             refresh.apply(&shard)?;
         }
         let get = if wants_source {
-            shard.get(&id)?.map(|doc| get_part(&doc, &filter))
+            shard
+                .get(&id)?
+                .map(|doc| get_part(&doc, written.primary_term, &filter))
         } else {
             None
         };
@@ -105,8 +120,8 @@ const SOURCE_PARAMS: &[&str] = &["_source", "_source_includes", "_source_exclude
 
 /// The `get` part of an `_update` response: the written document's `_seq_no`, `_primary_term` and filtered
 /// `_source`.
-fn get_part(doc: &edgewit_core::store::StoredDoc, filter: &SourceFilter) -> Value {
-    let mut get = json!({"_seq_no": doc.seq_no, "_primary_term": 1, "found": true});
+fn get_part(doc: &StoredDoc, primary_term: u64, filter: &SourceFilter) -> Value {
+    let mut get = json!({"_seq_no": doc.seq_no, "_primary_term": primary_term, "found": true});
     if filter.enabled {
         let source = match serde_json::from_str::<Value>(&doc.source) {
             Ok(Value::Object(object)) => Value::Object(filter.apply(object)),

@@ -387,7 +387,7 @@ fn render_hit(
     }
     if request.hit_meta.seq_no_primary_term {
         out.insert("_seq_no".into(), stored_number("_seq_no").into());
-        out.insert("_primary_term".into(), 1.into());
+        out.insert("_primary_term".into(), shard.primary_term().into());
     }
     let scored = !field_sorted || request.track_scores;
     out.insert(

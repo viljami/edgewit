@@ -394,7 +394,7 @@ pub(crate) fn render_item(item: Item, refresh: Refresh) -> Value {
                 json!({"total": item.copies, "successful": successful, "failed": 0}),
             );
             fields.insert("_seq_no".into(), written.seq_no.into());
-            fields.insert("_primary_term".into(), 1.into());
+            fields.insert("_primary_term".into(), written.primary_term.into());
             if refresh == Refresh::Yes && written.outcome != Outcome::Noop {
                 fields.insert("forced_refresh".into(), true.into());
             }

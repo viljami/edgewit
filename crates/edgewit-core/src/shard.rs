@@ -12,12 +12,14 @@ pub mod maintenance;
 mod outcome;
 pub mod replica;
 mod segments;
+mod term;
 pub mod watch;
 
 pub use batch::{Change, Decide, Write};
 pub use feed::Feed;
 pub use history::FILE as HISTORY_FILE;
 pub use outcome::{Outcome, Written};
+pub use term::{PrimaryTerms, Terms};
 
 use std::{
     collections::HashMap,
@@ -60,6 +62,8 @@ pub struct Shard {
     order: Mutex<()>,
     /// Who sees this primary's writes (ADR 0076).
     watch: Option<watch::Watch>,
+    /// Whom to ask for its primary term (ADR 0105).
+    term: term::Term,
 }
 
 #[derive(Debug)]
@@ -137,6 +141,7 @@ impl Shard {
             replication: None,
             order: Mutex::new(()),
             watch: None,
+            term: term::Term::default(),
         })
     }
 
@@ -271,6 +276,7 @@ impl Shard {
             );
         }
         let mut batch = Batch {
+            term: self.primary_term(),
             seen: self.watch.as_ref().and_then(watch::Watch::collector),
             ..Batch::default()
         };
