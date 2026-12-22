@@ -1,8 +1,9 @@
 //! `GET` and `PUT /_cluster/settings`: OpenSearch's cluster settings API (ADR 0019). Edgewit accepts the cluster
 //! settings that tools and operators commonly set, validates their values as OpenSearch does, and keeps them:
 //! persistent ones in `<data_dir>/cluster_settings.json`, transient ones until the server stops. `search.max_buckets`
-//! limits the buckets an aggregation fills in, `indices.query.bool.max_clause_count` a `bool`'s clauses; the others change nothing yet, and are kept so that scripts written for
-//! OpenSearch run unchanged.
+//! limits the buckets of a response, `indices.query.bool.max_clause_count` a `bool`'s clauses and
+//! `indices.breaker.request.limit` the memory of the running searches; the others change nothing yet, and are kept so
+//! that scripts written for OpenSearch run unchanged.
 //! <https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-settings/>
 
 use std::{
@@ -17,16 +18,17 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_cluster::state::disk::{self, Thresholds, Watermark};
+use edgewit_cluster::state::disk::{self, Thresholds};
 use edgewit_core::{
-    aggs,
+    aggs, breaker,
     error::{ErrorKind, IndexError},
     search::limits,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::{error::OpenSearchError, node::Node, params, render};
+use self::known::{KNOWN, Kind, MAX_CLAUSES, REQUEST_LIMIT, check, default_of};
+use crate::{error::OpenSearchError, memory, node::Node, params, render};
 
 const GET_PARAMS: &[&str] = &[
     "flat_settings",
@@ -45,69 +47,6 @@ const PUT_PARAMS: &[&str] = &[
 
 /// The file under `data_dir` that keeps the persistent settings.
 const FILE: &str = "cluster_settings.json";
-
-/// How a setting's value is checked.
-#[derive(Debug, Clone, Copy)]
-enum Kind {
-    Bool,
-    /// A whole number at least this.
-    Int(i64),
-    /// One of these words.
-    OneOf(&'static [&'static str]),
-    /// A time value such as `30s`, or `-1`.
-    Time,
-    /// Any text: a byte size, a percentage or a list of patterns.
-    Text,
-    /// A disk watermark: a percentage, a ratio or a byte size (ADR 0054).
-    Watermark,
-}
-
-/// The most clauses one `bool` query may have.
-const MAX_CLAUSES: &str = "indices.query.bool.max_clause_count";
-
-/// The settings Edgewit accepts, with OpenSearch 3.10.1's defaults.
-const KNOWN: &[(&str, Kind, &str)] = &[
-    ("action.auto_create_index", Kind::Text, "true"),
-    ("action.destructive_requires_name", Kind::Bool, "false"),
-    ("cluster.blocks.read_only", Kind::Bool, "false"),
-    ("cluster.blocks.read_only_allow_delete", Kind::Bool, "false"),
-    ("cluster.info.update.interval", Kind::Time, "30s"),
-    ("cluster.max_shards_per_node", Kind::Int(1), "1000"),
-    (
-        "cluster.routing.allocation.disk.threshold_enabled",
-        Kind::Bool,
-        "true",
-    ),
-    (
-        "cluster.routing.allocation.disk.watermark.flood_stage",
-        Kind::Watermark,
-        "95%",
-    ),
-    (
-        "cluster.routing.allocation.disk.watermark.high",
-        Kind::Watermark,
-        "90%",
-    ),
-    (
-        "cluster.routing.allocation.disk.watermark.low",
-        Kind::Watermark,
-        "85%",
-    ),
-    (
-        "cluster.routing.allocation.enable",
-        Kind::OneOf(&["all", "primaries", "new_primaries", "none"]),
-        "all",
-    ),
-    (
-        "cluster.routing.rebalance.enable",
-        Kind::OneOf(&["all", "primaries", "replicas", "none"]),
-        "all",
-    ),
-    (MAX_CLAUSES, Kind::Int(1), "1024"),
-    ("indices.recovery.max_bytes_per_sec", Kind::Text, "40mb"),
-    ("search.default_search_timeout", Kind::Time, "-1"),
-    ("search.max_buckets", Kind::Int(0), "65535"),
-];
 
 /// The persistent and transient settings, each a flat map from a setting's name to its value as text.
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -145,11 +84,16 @@ impl Values {
     }
 
     /// Makes the settings that change what the node does take effect: `search.max_buckets`, the most buckets an
-    /// aggregation may fill in, and [`MAX_CLAUSES`]. The others are kept only.
+    /// aggregation may return, [`MAX_CLAUSES`] and [`REQUEST_LIMIT`]. The others are kept only.
     fn take_effect(&self) {
         let max_buckets = self.number("search.max_buckets");
         aggs::set_max_buckets(max_buckets.unwrap_or(aggs::render::fill::MAX_BUCKETS));
         limits::set_max_clauses(self.number(MAX_CLAUSES).unwrap_or(limits::MAX_CLAUSES));
+        let text = self
+            .get(REQUEST_LIMIT)
+            .map_or_else(|| default_of(REQUEST_LIMIT).to_owned(), lookup::text);
+        let limit = memory::total().and_then(|total| memory::share(&text, total));
+        breaker::set_limit(limit.unwrap_or(u64::MAX));
     }
 }
 
@@ -395,48 +339,6 @@ fn is_allocation(name: &str) -> bool {
             })
 }
 
-/// The default of a known setting.
-fn default_of(name: &str) -> &'static str {
-    KNOWN
-        .iter()
-        .find(|(known, ..)| *known == name)
-        .map_or("", |(.., default)| default)
-}
-
-/// Refuses a value its setting does not take, with OpenSearch's wording.
-fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearchError> {
-    let refused = |reason: String| Err(OpenSearchError::illegal_argument(reason));
-    match kind {
-        Kind::Bool if !matches!(text, "true" | "false") => refused(format!(
-            "Failed to parse value [{text}] as only [true] or [false] are allowed."
-        )),
-        Kind::Int(min) => match text.parse::<i64>() {
-            Err(_) => refused(format!(
-                "Failed to parse value [{text}] for setting [{name}]"
-            )),
-            Ok(number) if number < min => refused(format!(
-                "Failed to parse value [{text}] for setting [{name}] must be >= {min}"
-            )),
-            Ok(_) => Ok(()),
-        },
-        // OpenSearch names the setting without `cluster.routing.` and the value in upper case.
-        Kind::OneOf(words) if !words.contains(&text.to_ascii_lowercase().as_str()) => {
-            refused(format!(
-                "Illegal {} value [{}]",
-                name.trim_start_matches("cluster.routing."),
-                text.to_ascii_uppercase()
-            ))
-        }
-        Kind::Watermark if Watermark::parse(text).is_none() => refused(format!(
-            "failed to parse setting [{name}] with value [{text}] as a size in bytes: unit is missing or unrecognized"
-        )),
-        Kind::Time if params::duration(text).is_none() && text != "-1" => refused(format!(
-            "failed to parse setting [{name}] with value [{text}] as a time value: unit is missing or unrecognized"
-        )),
-        _ => Ok(()),
-    }
-}
-
 /// Sets each change in `values`, removing those set to `null`.
 fn apply(values: &mut Map<String, Value>, changes: &Map<String, Value>) {
     for (name, value) in changes {
@@ -494,6 +396,7 @@ pub(crate) fn shape(flat: &Map<String, Value>, keep_flat: bool) -> Value {
     Value::Object(nested)
 }
 
+mod known;
 mod lookup;
 
 #[cfg(test)]

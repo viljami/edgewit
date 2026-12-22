@@ -18,23 +18,29 @@ use super::{
     reader::Reader,
     state::State,
 };
+use crate::{breaker::Charge, error::IndexError};
+
+/// One shard's states, or why the search must stop once its memory passed the node's limit.
+type Shared = Arc<Mutex<Result<Vec<State>, IndexError>>>;
 
 /// Aggregates the matches into one shard's states, and counts them. A clone shares the states.
 #[derive(Clone)]
 pub struct Aggregating {
     aggs: Arc<[Agg]>,
     plans: Arc<[Plan]>,
-    states: Arc<Mutex<Vec<State>>>,
+    states: Shared,
+    charge: Arc<Charge>,
     every: bool,
 }
 
 impl Aggregating {
     #[must_use]
-    pub fn new(aggs: &[Agg], plans: &[Plan]) -> Self {
+    pub fn new(aggs: &[Agg], plans: &[Plan], charge: &Arc<Charge>) -> Self {
         Self {
             aggs: Arc::from(aggs),
             plans: Arc::from(plans),
-            states: Arc::new(Mutex::new(State::all(aggs, true))),
+            states: Arc::new(Mutex::new(Ok(State::all(aggs, true)))),
+            charge: Arc::clone(charge),
             every: false,
         }
     }
@@ -48,9 +54,15 @@ impl Aggregating {
     }
 
     /// The shard's states, once the search has run.
-    #[must_use]
-    pub fn states(&self) -> Vec<State> {
-        std::mem::take(&mut *self.states.lock().unwrap_or_else(PoisonError::into_inner))
+    ///
+    /// # Errors
+    ///
+    /// `circuit_breaking_exception` when they passed the memory searches may use.
+    pub fn states(&self) -> Result<Vec<State>, IndexError> {
+        std::mem::replace(
+            &mut *self.states.lock().unwrap_or_else(PoisonError::into_inner),
+            Ok(Vec::new()),
+        )
     }
 }
 
@@ -58,7 +70,8 @@ impl Aggregating {
 pub struct SegmentAggregating {
     aggs: Arc<[Agg]>,
     plans: Arc<[Plan]>,
-    states: Arc<Mutex<Vec<State>>>,
+    states: Shared,
+    charge: Arc<Charge>,
     readers: Vec<Reader>,
     docs: Vec<DocId>,
     count: u64,
@@ -97,19 +110,25 @@ impl SegmentAggregating {
         }
     }
 
-    /// Adds the block of matches held to the states.
+    /// Adds the block of matches held to the states, unless they passed the memory searches may use.
     fn flush(&mut self) {
         if self.docs.is_empty() {
             return;
         }
-        let mut states = self.states.lock().unwrap_or_else(PoisonError::into_inner);
-        block::collect(
-            &self.aggs,
-            &self.plans,
-            &mut self.readers,
-            &mut states,
-            &self.docs,
-        );
+        let mut shared = self.states.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Ok(states) = &mut *shared {
+            block::collect(
+                &self.aggs,
+                &self.plans,
+                &mut self.readers,
+                states,
+                &self.docs,
+            );
+            if let Err(error) = self.charge.check("aggregations") {
+                // Nobody reads the states any more: this gives their memory back at once.
+                *shared = Err(error);
+            }
+        }
         self.docs.clear();
     }
 }
@@ -128,6 +147,7 @@ impl Collector for Aggregating {
             aggs: Arc::clone(&self.aggs),
             plans: Arc::clone(&self.plans),
             states: Arc::clone(&self.states),
+            charge: Arc::clone(&self.charge),
             readers: Reader::open(&self.aggs, &self.plans, reader, segment)?,
             docs: Vec::with_capacity(BLOCK),
             count: 0,

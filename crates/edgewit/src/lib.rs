@@ -29,6 +29,7 @@ pub mod limits;
 pub mod logging;
 pub mod maintenance;
 pub mod mappings;
+mod memory;
 pub mod mget;
 pub mod msearch;
 pub mod node;

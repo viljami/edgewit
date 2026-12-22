@@ -50,5 +50,29 @@ fn scaled(text: &str, units: &[(&str, f64)]) -> Option<u64> {
         .flatten()
 }
 
+/// A size as OpenSearch's `ByteSizeValue` writes it, as in `_cat` and errors: bytes below 1 KiB (`208b`), else one decimal of the largest unit
+/// without a trailing `.0` (`4.5kb`, `12mb`).
+#[must_use]
+pub fn bytes_text(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["kb", "mb", "gb", "tb", "pb"];
+    if bytes < 1024 {
+        return format!("{bytes}b");
+    }
+    let mut unit = 0;
+    let mut scale: u64 = 1024;
+    while unit + 1 < UNITS.len() && bytes >= scale.saturating_mul(1024) {
+        scale = scale.saturating_mul(1024);
+        unit += 1;
+    }
+    // Tenths of the unit, rounded half up, in whole numbers so no float is needed.
+    let tenths = (bytes.saturating_mul(10) + scale / 2) / scale;
+    let (whole, tenth) = (tenths / 10, tenths % 10);
+    if tenth == 0 {
+        format!("{whole}{}", UNITS[unit])
+    } else {
+        format!("{whole}.{tenth}{}", UNITS[unit])
+    }
+}
+
 #[cfg(test)]
 mod tests;

@@ -70,12 +70,19 @@ pub fn run(engine: &Engine, job: &Job, from: Option<i64>, now: i64) -> Result<Ou
         stats: Stats::default(),
         next_window_start: Some(start),
     };
-    let page = width.saturating_mul(i64::try_from(job.page_size).unwrap_or(1));
+    let mut page = width.saturating_mul(i64::try_from(job.page_size).unwrap_or(1));
     let mut window = start;
     while window < end {
         let window_end = (window.saturating_add(page)).min(end);
         let searched = Instant::now();
-        let answer = source.query(&window_body(job, window, window_end))?;
+        let answer = match source.query(&window_body(job, window, window_end)) {
+            // Too much for one search: go on with windows of half as many buckets.
+            Err(reason) if page > width && over_limit(&reason) => {
+                page = (page / width / 2).max(1) * width;
+                continue;
+            }
+            answer => answer?,
+        };
         outcome.stats.search_time_in_millis += elapsed_ms(searched);
         let mut docs = Vec::new();
         buckets(
@@ -117,6 +124,11 @@ fn bucket_offset(job: &Job) -> i64 {
         Some(("calendar_interval", "1w" | "week")) => 4 * 86_400_000,
         _ => 0,
     }
+}
+
+/// Whether a search failed for its number of buckets or the memory they take.
+fn over_limit(reason: &str) -> bool {
+    reason.contains("too many buckets") || reason.contains("Data too large")
 }
 
 fn elapsed_ms(since: Instant) -> u64 {

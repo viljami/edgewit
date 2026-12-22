@@ -9,9 +9,9 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::{engine::Engine, snapshot::layout};
+use edgewit_core::{engine::Engine, snapshot::layout, units::bytes_text};
 
-use super::{PARAMS, answer, bytes_text, cluster::host_of};
+use super::{PARAMS, answer, cluster::host_of};
 use crate::{cluster::Cluster, indices::blocking, node::Node, params};
 
 type Params = Query<Vec<(String, String)>>;

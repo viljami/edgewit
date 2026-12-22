@@ -14,6 +14,7 @@ use super::{
     tdigest::{COMPRESSION, Digest},
     values::{Key, Val, to_f64},
 };
+use crate::breaker;
 
 /// A sum with Kahan compensation, as OpenSearch's `CompensatedSum`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -85,6 +86,7 @@ impl State {
     /// Empty states for `aggs`: a shard's, which digests values, or a reduction's.
     #[must_use]
     pub fn all(aggs: &[Agg], shard: bool) -> Vec<Self> {
+        breaker::grew(size_of::<Self>() * aggs.len());
         aggs.iter().map(|agg| Self::new(agg, shard)).collect()
     }
 
@@ -146,7 +148,10 @@ impl State {
                 *min = min.min(lo);
                 *max = max.max(hi);
             }
-            (Self::Percentiles(digests), Self::Percentiles(more)) => digests.extend(more),
+            (Self::Percentiles(digests), Self::Percentiles(more)) => {
+                breaker::grew(more.iter().map(Digest::kept_bytes).sum());
+                digests.extend(more);
+            }
             (Self::Cardinality(distinct), Self::Cardinality(more)) => distinct.merge(more),
             (Self::Buckets(buckets), Self::Buckets(more)) => {
                 for (key, bucket) in more.into_sorted() {
@@ -189,6 +194,9 @@ pub fn collect(
 
 /// Adds document `doc` to the state of one aggregation.
 pub fn collect_doc(agg: &Agg, plan: &Plan, reader: &mut Reader, state: &mut State, doc: DocId) {
+    if breaker::tripped() {
+        return;
+    }
     if let State::Buckets(buckets) = state
         && reader.read_slots(doc)
     {

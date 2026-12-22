@@ -10,6 +10,7 @@ use super::{
     request::{Agg, AggKind},
 };
 use crate::{
+    breaker::{self, Charge},
     error::IndexError,
     json_tree::{self, Kind, Node},
     search::{
@@ -101,9 +102,10 @@ pub fn fill(
     base: &SearchRequest,
     aggs: &[Agg],
     rendered: &mut Map<String, Value>,
+    charge: &Charge,
 ) -> Result<(), IndexError> {
     if has_deferred(aggs) {
-        fill_level(targets, base, &[], aggs, rendered)?;
+        fill_level(targets, base, &[], aggs, rendered, charge)?;
     }
     Ok(())
 }
@@ -114,14 +116,20 @@ fn fill_level(
     filters: &[Query],
     aggs: &[Agg],
     rendered: &mut Map<String, Value>,
+    charge: &Charge,
 ) -> Result<(), IndexError> {
     for agg in aggs {
         if let AggKind::TopHits(request) = &agg.kind {
-            rendered.insert(agg.name.clone(), run(targets, base, filters, request)?);
+            let shown = run(targets, base, filters, request)?;
+            breaker::grew(breaker::size_of(&shown));
+            charge.check(&agg.name)?;
+            rendered.insert(agg.name.clone(), shown);
             continue;
         }
         if let AggKind::Filters(spec) = &agg.kind {
             let shown = super::filters::run(targets, base, filters, agg, spec)?;
+            breaker::grew(breaker::size_of(&shown));
+            charge.check(&agg.name)?;
             rendered.insert(agg.name.clone(), shown);
             continue;
         }
@@ -143,7 +151,7 @@ fn fill_level(
             let mut inner = filters.to_vec();
             inner.push(condition);
             if let Value::Object(bucket) = bucket {
-                fill_level(targets, base, &inner, &agg.subs, bucket)?;
+                fill_level(targets, base, &inner, &agg.subs, bucket, charge)?;
             }
         }
     }

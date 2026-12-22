@@ -13,6 +13,7 @@ pub mod distinct;
 pub mod extended;
 pub mod filters;
 pub mod keyed;
+pub mod limit;
 pub mod meta;
 pub mod moving;
 pub mod multi_terms;
@@ -34,7 +35,7 @@ pub use collect::Aggregating;
 pub use render::fill::{max_buckets, set_max_buckets};
 pub use request::{Agg, parse};
 
-use crate::error::IndexError;
+use crate::{breaker::Charge, error::IndexError};
 use plan::Plan;
 use state::State;
 
@@ -57,20 +58,33 @@ impl<'a> Reduction<'a> {
     }
 
     /// Adds one shard's states.
-    pub fn add(&mut self, plans: Vec<Plan>, states: Vec<State>) {
+    ///
+    /// # Errors
+    ///
+    /// `circuit_breaking_exception` when the states pass the memory searches may use.
+    pub fn add(
+        &mut self,
+        plans: Vec<Plan>,
+        states: Vec<State>,
+        charge: &Charge,
+    ) -> Result<(), IndexError> {
         for ((state, shard), agg) in self.states.iter_mut().zip(states).zip(self.aggs) {
             state.merge(shard, agg);
         }
         self.plans.get_or_insert(plans);
+        charge.check("<reduce_aggs>")
     }
 
     /// The `aggregations` object.
     ///
     /// # Errors
     ///
-    /// `too_many_buckets_exception` when the buckets would pass `search.max_buckets`.
-    pub fn finish(self) -> Result<Map<String, Value>, IndexError> {
-        let mut rendered = render::render(self.aggs, &self.plans.unwrap_or_default(), self.states)?;
+    /// `too_many_buckets_exception` when the buckets pass `search.max_buckets`, `circuit_breaking_exception` when they
+    /// pass the memory searches may use.
+    pub fn finish(self, charge: &Charge) -> Result<Map<String, Value>, IndexError> {
+        let plans = self.plans.unwrap_or_default();
+        let mut rendered = render::render(self.aggs, &plans, self.states, charge)?;
+        limit::check(self.aggs, &rendered)?;
         meta::add(self.aggs, &mut rendered);
         Ok(rendered)
     }

@@ -1,6 +1,6 @@
 //! `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]`: OpenSearch's nodes stats API for this one node. Edgewit
-//! reports `indices` (its index counters, summed as `_stats` sums them), `os`, `process` and `fs` (the file system of
-//! `data_dir`); the other metrics describe a JVM, thread pools and a transport layer Edgewit does not have and are
+//! reports `indices` (its index counters, summed as `_stats` sums them), `os`, `process`, `fs` (the file system of
+//! `data_dir`) and `breaker` (the memory of running searches); the other metrics describe a JVM, thread pools and a transport layer Edgewit does not have and are
 //! accepted and left out, as `_nodes` leaves them out. Metric errors are OpenSearch's.
 //! <https://docs.opensearch.org/3.10/api-reference/nodes-apis/nodes-stats/>
 
@@ -11,7 +11,7 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::{engine::Engine, error::IndexError, index_stats};
+use edgewit_core::{breaker, engine::Engine, error::IndexError, index_stats, units::bytes_text};
 use serde_json::{Map, Value, json};
 
 use crate::{node::Node, nodes, rollups::answer};
@@ -325,7 +325,23 @@ pub(crate) fn stats(
     {
         out["fs"] = section;
     }
+    if metrics.contains(&"breaker") {
+        out["breakers"] = json!({"request": request_breaker()});
+    }
     Ok(out)
+}
+
+/// The memory running searches keep (ADR 0103), as OpenSearch shows its request circuit breaker.
+fn request_breaker() -> Value {
+    let (limit, used, refused) = breaker::stats();
+    json!({
+        "limit_size_in_bytes": limit,
+        "limit_size": bytes_text(limit),
+        "estimated_size_in_bytes": used,
+        "estimated_size": bytes_text(used),
+        "overhead": 1.0,
+        "tripped": refused,
+    })
 }
 
 /// `[a], [b]`: names as OpenSearch lists them in an error, sorted.

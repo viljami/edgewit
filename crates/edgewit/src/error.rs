@@ -164,7 +164,12 @@ impl OpenSearchError {
             cause.insert("col".into(), col.into());
         }
         for (key, value) in self.detail.iter().flat_map(|detail| &detail.metadata) {
-            cause.insert((*key).into(), value.as_str().into());
+            let shown = match value.parse::<u64>() {
+                // The memory a refused search wanted and may have: numbers in OpenSearch.
+                Ok(bytes) if key.starts_with("bytes_") => bytes.into(),
+                _ => value.as_str().into(),
+            };
+            cause.insert((*key).into(), shown);
         }
         if let Some(caused_by) = self
             .detail
@@ -284,7 +289,9 @@ impl From<IndexError> for OpenSearchError {
             | ErrorKind::QueryShardException
             | ErrorKind::InvalidSnapshotNameException => StatusCode::BAD_REQUEST,
             ErrorKind::VersionConflictEngineException => StatusCode::CONFLICT,
-            ErrorKind::RejectedExecutionException => StatusCode::TOO_MANY_REQUESTS,
+            ErrorKind::RejectedExecutionException | ErrorKind::CircuitBreakingException => {
+                StatusCode::TOO_MANY_REQUESTS
+            }
             ErrorKind::ChangesExpiredException => StatusCode::GONE,
             ErrorKind::SecurityException => StatusCode::FORBIDDEN,
             ErrorKind::SearchPhaseExecutionException => error
