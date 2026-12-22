@@ -241,6 +241,6 @@ async fn a_scroll_and_a_point_in_time_follow_their_preference() {
         (StatusCode::OK, &json!(1)),
         "{one}"
     );
-    let (_, none) = cluster.call(at, Method::POST, &pit(&nowhere), None).await;
-    assert_eq!(none["_shards"]["successful"], 0, "{none}");
+    let (status, none) = cluster.call(at, Method::POST, &pit(&nowhere), None).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{none}");
 }
