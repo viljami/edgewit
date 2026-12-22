@@ -109,6 +109,36 @@ async fn tokens(analyzer: &str, text: &str) -> Vec<(String, usize, usize, usize)
     include_str!("words/lithuanian.txt"),
     include_str!("words/lithuanian.stems.txt")
 )]
+#[case::french(
+    "french",
+    include_str!("words/french.txt"),
+    include_str!("words/french.stems.txt")
+)]
+#[case::german(
+    "german",
+    include_str!("words/german.txt"),
+    include_str!("words/german.stems.txt")
+)]
+#[case::italian(
+    "italian",
+    include_str!("words/italian.txt"),
+    include_str!("words/italian.stems.txt")
+)]
+#[case::portuguese(
+    "portuguese",
+    include_str!("words/portuguese.txt"),
+    include_str!("words/portuguese.stems.txt")
+)]
+#[case::spanish(
+    "spanish",
+    include_str!("words/spanish.txt"),
+    include_str!("words/spanish.stems.txt")
+)]
+#[case::swedish(
+    "swedish",
+    include_str!("words/swedish.txt"),
+    include_str!("words/swedish.stems.txt")
+)]
 #[tokio::test]
 async fn every_word_has_opensearchs_token(
     #[case] analyzer: &str,
@@ -218,6 +248,7 @@ async fn explain_marks_the_dutch_words_with_a_given_stem() {
 #[case::romanian_cedilla(json!({"query_string": {"query": "r:şco*"}}), 1)]
 #[case::irish_article(json!({"query_string": {"query": "g:d'Ath*"}}), 1)]
 #[case::irish_article_inside(json!({"query_string": {"query": "g:a*d'Air"}}), 1)]
+#[case::german_umlaut(json!({"query_string": {"query": "d:Häu*"}}), 1)]
 #[case::catalan_article(json!({"query_string": {"query": "c:L'Aig*"}}), 1)]
 #[case::wildcard(json!({"wildcard": {"t": "IRM*"}}), 0)]
 #[case::prefix(json!({"prefix": {"r": "şco"}}), 0)]
@@ -226,12 +257,15 @@ async fn patterns_are_in_the_letters_of_the_language(#[case] query: Value, #[cas
     let index = unique_name("languages");
     let mappings = json!({"mappings": {"properties": {
         "c": {"type": "text", "analyzer": "catalan"},
+        "d": {"type": "text", "analyzer": "german"},
         "t": {"type": "text", "analyzer": "turkish"},
         "g": {"type": "text", "analyzer": "irish"},
         "r": {"type": "text", "analyzer": "romanian"},
     }}});
     put_index(&index, Some(&mappings)).await;
-    let document = json!({"c": "Aigua", "t": "Irmak", "g": "nAthair", "r": "Şcoala"}).to_string();
+    let document =
+        json!({"c": "Aigua", "d": "Haeuser", "t": "Irmak", "g": "nAthair", "r": "Şcoala"})
+            .to_string();
     let path = format!("/{index}/_doc/1?refresh=true");
     assert_eq!(call("PUT", &path, Some(&document)).await.0, 201);
     let body = json!({ "query": query }).to_string();

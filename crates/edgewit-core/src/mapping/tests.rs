@@ -108,8 +108,8 @@ fn deep_dotted_name_expands_every_level() {
     "No handler for type [nope] declared on field [f]"
 )]
 #[case::opensearch_only_analyzer(
-    json!({"properties": {"msg": {"type": "text", "analyzer": "german"}}}),
-    "analyzer [german] is not supported by Edgewit"
+    json!({"properties": {"msg": {"type": "text", "analyzer": "thai"}}}),
+    "analyzer [thai] is not supported by Edgewit"
 )]
 #[case::object_multi_field(
     json!({"properties": {"msg": {"type": "text", "fields": {"o": {"properties": {}}}}}}),

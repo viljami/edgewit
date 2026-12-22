@@ -146,12 +146,12 @@ async fn match_refuses_what_edgewit_does_not_have() {
         assert_eq!(body["error"]["reason"], reason);
     }
 
-    let german = json!({"query": {"match": {"t": {"query": "fox", "analyzer": "german"}}}});
-    let (status, body) = send(Method::POST, &path, german.to_string()).await;
+    let thai = json!({"query": {"match": {"t": {"query": "fox", "analyzer": "thai"}}}});
+    let (status, body) = send(Method::POST, &path, thai.to_string()).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
     assert_eq!(
         body["error"]["root_cause"][0]["reason"],
-        "[match] analyzer [german] is not supported by Edgewit"
+        "[match] analyzer [thai] is not supported by Edgewit"
     );
     delete_index_quietly(&index).await;
 }

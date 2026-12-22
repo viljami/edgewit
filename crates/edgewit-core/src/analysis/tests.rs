@@ -45,6 +45,8 @@ fn other_analyzers(#[case] analyzer: Analyzer, #[case] text: &str, #[case] expec
 #[rstest]
 #[case::catalan_articles(Language::Catalan, "L'aigua d’homes d'una S'ESTIMA", &["aigu", "hom", "est"])]
 #[case::dutch_given_stems(Language::Dutch, "Kind kinderen ei fiets fietsen", &["kinder", "kinder", "eier", "fiets", "fiets"])]
+#[case::french_articles(Language::French, "L'homme qu’elle jusqu'aux chevaux", &["home", "cheval"])]
+#[case::german_spellings(Language::German, "Häuser Haeuser Bauer Quelle Straße", &["haus", "haus", "bau", "quell", "strass"])]
 #[case::irish_prefixes(Language::Irish, "nAthair n-athair d'Éireann B’fhéidir t-uisce h-ard", &["athair", "athair", "éireann", "féidir", "uisce", "ard"])]
 #[case::norwegian_ers(Language::Norwegian, "ders tvers kommers ers", &["der", "tver", "komm", "ers"])]
 #[case::romanian_cedillas(Language::Romanian, "Şcoală școală ţară țară", &["școal", "școal", "țar", "țar"])]
@@ -84,7 +86,7 @@ fn stop_words_leave_position_gaps() {
 #[case("stop", Some(Analyzer::Stop))]
 #[case("english", Some(Analyzer::Language(Language::English)))]
 #[case("finnish", Some(Analyzer::Language(Language::Finnish)))]
-#[case("german", None)]
+#[case("thai", None)]
 fn analyzers_by_name(#[case] name: &str, #[case] expected: Option<Analyzer>) {
     assert_eq!(Analyzer::named(name), expected);
     if let Some(analyzer) = expected {
@@ -94,8 +96,8 @@ fn analyzers_by_name(#[case] name: &str, #[case] expected: Option<Analyzer>) {
 
 #[test]
 fn opensearch_only_names_are_not_edgewit_analyzers() {
-    assert!(Analyzer::opensearch_only("german"));
-    assert!(Analyzer::named("german").is_none());
+    assert!(Analyzer::opensearch_only("thai"));
+    assert!(Analyzer::named("thai").is_none());
     assert!(!Analyzer::opensearch_only("standard"));
     assert!(!Analyzer::opensearch_only("nope"));
 }
