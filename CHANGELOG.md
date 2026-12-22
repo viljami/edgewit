@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.55.0](https://github.com/viljami/edgewit/compare/v3.54.0...v3.55.0) - 2026-12-22
+
+### Added
+
+- fuzziness on match and multi_match, and the match_bool_prefix query
+
+### Fixed
+
+- _validate/query no longer shows the filter of the user's role
+
 ## [3.54.0](https://github.com/viljami/edgewit/compare/v3.53.0...v3.54.0) - 2026-12-22
 
 ### Added

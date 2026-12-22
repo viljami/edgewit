@@ -65,7 +65,7 @@ order of the later items.
 - **Document- and field-level security (3.1.0):** a role's `dls` query and `fls` fields limit what its users read, in
   searches, counts, scrolls, gets and `_field_caps`, as in OpenSearch. See
   [Users and roles](../../guides/users-and-roles/#document--and-field-level-security).
-  `_validate/query` no longer shows a restricted user the `dls` filter of their role (vNEXT).
+  `_validate/query` no longer shows a restricted user the `dls` filter of their role (3.55.0).
 - **The tasks API (3.2.0):** `_reindex`, `_delete_by_query` and `_update_by_query` can run in the background with
   `wait_for_completion=false`, and `_tasks` follows and cancels them, as in OpenSearch.
 - **Ingest pipelines (3.3.0):** stored pipelines, `_simulate`, `?pipeline=` on writes and `_bulk`, default and final
@@ -187,7 +187,7 @@ order of the later items.
      an object, so a query can match values of different objects.
   9. **Better text search:** the `english` and `finnish` analyzers give OpenSearch's token for every word of two
      long lists (done, 3.54.0), and `fuzziness` on `match`, `multi_match` and the new `match_bool_prefix` finds misspelled words (done,
-     vNEXT). Next: the other languages and custom analyzers.
+     3.55.0). Next: the other languages and custom analyzers.
   10. **When you ask for it:** single sign-on, SQL and PPL in a cluster, and hard memory, image size and latency
       targets enforced in CI.
 - **The rest of OpenSearch's security plugin,** one release each: the rest of the compliance audit (security

@@ -44,7 +44,7 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `GET`, `POST /_plugins/_sql` | SQL `SELECT` of fields, `*`, expressions (arithmetic, string, number and condition functions) or aggregates (`count`, `sum`, `avg`, `min`, `max`) with `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET`; `SHOW TABLES` and `DESCRIBE`; answered in `jdbc`, `csv` or `raw`, and paged with `fetch_size` and a cursor |
 | `POST /_plugins/_sql/close` | Frees a cursor that `fetch_size` opened |
 | `POST /_plugins/_ppl` | PPL `source=` with `where`, `fields`, `sort`, `head`, `rename`, `stats ... by`, `eval`, `dedup`, `top` and `rare`, answered in `jdbc`, `csv` or `raw` |
-| `GET`, `POST [/{index}]/_validate/query` | Whether a query is valid; with `explain`, each index's query as Lucene shows it, without the `dls` filter of the user's roles (vNEXT). In a cluster too, on the shards' nodes (3.45.0) |
+| `GET`, `POST [/{index}]/_validate/query` | Whether a query is valid; with `explain`, each index's query as Lucene shows it, without the `dls` filter of the user's roles (3.55.0). In a cluster too, on the shards' nodes (3.45.0) |
 | `GET`, `POST /{index}/_explain/{id}` | Whether a document matches, and the explanation of its score (BM25 for text queries). In a cluster too, on the document's node (3.45.0) |
 | `GET`, `POST [/{index}]/_analyze` | The tokens of a text: the built-in analyzers, a field's analyzer, or a `tokenizer` with `filter`s, with offsets, types, positions and `explain` |
 | `GET`, `POST [/{index}]/_field_caps` | Field capabilities: type, `searchable` and `aggregatable` per field, with `fields` patterns, `include_unmapped` and `ignore_unavailable` |
@@ -115,10 +115,10 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
 - **Structured:** `match_all`, `term`, `terms`, `range` (`gt`, `gte`, `lt`, `lte`, date math such as `now-7d`,
   `format`), `exists`, `ids` and `bool` (`must`, `should`, `must_not`, `filter`). CIDR blocks in `term` on `ip` fields.
 - **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` fields.
-- **Full text:** `match`, `match_phrase`, `multi_match`, `match_bool_prefix` (vNEXT), `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), BM25-scored as OpenSearch scores
+- **Full text:** `match`, `match_phrase`, `multi_match`, `match_bool_prefix` (3.55.0), `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), BM25-scored as OpenSearch scores
   them, with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers, and `english` and `finnish` (3.54.0; see
   [Mappings](../../guides/mappings/#searching-in-finnish-and-english)). `fuzziness`, `prefix_length`,
-  `max_expansions` and `fuzzy_transpositions` find misspelled words in `match`, `multi_match` and `match_bool_prefix` (vNEXT).
+  `max_expansions` and `fuzzy_transpositions` find misspelled words in `match`, `multi_match` and `match_bool_prefix` (3.55.0).
 - **Query string:** `query_string` and the `q` URL parameter, in Lucene's syntax: `field:value`, `"phrases"~2`,
   `(groups)`, `AND`/`OR`/`NOT`, `+`/`-`, `[1 TO 5]`, `>=10`, `_exists_:field`, `fox*`, `/fo[xy]+/`, `quikc~`, `^boosts`.
   Free text over every field is lenient, as in OpenSearch: a word a number or date field cannot hold matches nothing
@@ -179,7 +179,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Cluster settings | change the cluster's behavior | a common subset is validated and kept; of the `cluster.routing.*` settings the disk watermarks, allocation filters and awareness apply, the rest change nothing |
 | Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.number_of_routing_shards`, `index.priority` and `index.append_only.enabled` tune storage and recovery | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0) |
 | Query size | at most 1024 clauses (`indices.query.bool.max_clause_count`) in one `bool` and in the whole query, and 65,536 values in one `terms` (`index.max_terms_count`) | the same limits, settings and errors (3.47.0), counted over the whole query (3.54.0); clauses that OpenSearch drops because of a shard's values count, and the last word of a `match_phrase_prefix` counts as one instead of as the terms it expands to |
-| `fuzziness` | each word finds the terms near it, scored with the largest document frequency among them | the same terms and scores (vNEXT); a term that two words of one query find at different distances scores with each word's own frequency, where OpenSearch's choice changes when it restarts; `fuzzy_rewrite` has no `scoring_boolean`, `top_terms_N` or `top_terms_boost_N` |
+| `fuzziness` | each word finds the terms near it, scored with the largest document frequency among them | the same terms and scores (3.55.0); a term that two words of one query find at different distances scores with each word's own frequency, where OpenSearch's choice changes when it restarts; `fuzzy_rewrite` has no `scoring_boolean`, `top_terms_N` or `top_terms_boost_N` |
 | Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error in `regexp` and `query_string` (3.51.0); `terms` has no `include` or `exclude` |
 | Mapping limits | 1000 fields, 20 levels, 50 `nested` fields, 10,000 `nested` objects per document (`index.mapping.*.limit`) | the same limits, settings and errors (3.52.0); an index from an older release that is over a limit keeps working and refuses only new fields; restored indices and followers get limits that fit them; no `ignore_dynamic_beyond_limit` |
 | `include_defaults` in `GET _settings` | every index setting with its default | the settings Edgewit has (3.51.0) |
