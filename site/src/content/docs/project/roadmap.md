@@ -186,7 +186,8 @@ order of the later items.
   8. **`nested` documents:** each object of a `nested` field matched on its own. Today a `nested` field is stored as
      an object, so a query can match values of different objects.
   9. **Better text search:** the `english` and `finnish` analyzers give OpenSearch's token for every word of two
-     long lists (done, 3.54.0). Next: `fuzziness` on `match`, then the other languages and custom analyzers.
+     long lists (done, 3.54.0), and `fuzziness` on `match`, `multi_match` and the new `match_bool_prefix` finds misspelled words (done,
+     vNEXT). Next: the other languages and custom analyzers.
   10. **When you ask for it:** single sign-on, SQL and PPL in a cluster, and hard memory, image size and latency
       targets enforced in CI.
 - **The rest of OpenSearch's security plugin,** one release each: the rest of the compliance audit (security

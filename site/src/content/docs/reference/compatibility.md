@@ -115,9 +115,10 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
 - **Structured:** `match_all`, `term`, `terms`, `range` (`gt`, `gte`, `lt`, `lte`, date math such as `now-7d`,
   `format`), `exists`, `ids` and `bool` (`must`, `should`, `must_not`, `filter`). CIDR blocks in `term` on `ip` fields.
 - **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` fields.
-- **Full text:** `match`, `match_phrase`, `multi_match`, `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), BM25-scored as OpenSearch scores
+- **Full text:** `match`, `match_phrase`, `multi_match`, `match_bool_prefix` (vNEXT), `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), BM25-scored as OpenSearch scores
   them, with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers, and `english` and `finnish` (3.54.0; see
-  [Mappings](../../guides/mappings/#searching-in-finnish-and-english)).
+  [Mappings](../../guides/mappings/#searching-in-finnish-and-english)). `fuzziness`, `prefix_length`,
+  `max_expansions` and `fuzzy_transpositions` find misspelled words in `match`, `multi_match` and `match_bool_prefix` (vNEXT).
 - **Query string:** `query_string` and the `q` URL parameter, in Lucene's syntax: `field:value`, `"phrases"~2`,
   `(groups)`, `AND`/`OR`/`NOT`, `+`/`-`, `[1 TO 5]`, `>=10`, `_exists_:field`, `fox*`, `/fo[xy]+/`, `quikc~`, `^boosts`.
   Free text over every field is lenient, as in OpenSearch: a word a number or date field cannot hold matches nothing
@@ -177,7 +178,8 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Routing | `_id` or a custom `routing` value | the same, with `_routing.required` (3.45.0); `routing` on `_delete_by_query`, `_update_by_query` and point in time, `routing_partition_size` and queries on `_routing` are not supported yet |
 | Cluster settings | change the cluster's behavior | a common subset is validated and kept; of the `cluster.routing.*` settings the disk watermarks, allocation filters and awareness apply, the rest change nothing |
 | Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.number_of_routing_shards`, `index.priority` and `index.append_only.enabled` tune storage and recovery | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0) |
-| Query size | at most 1024 clauses (`indices.query.bool.max_clause_count`) in one `bool` and in the whole query, and 65,536 values in one `terms` (`index.max_terms_count`) | the same limits, settings and errors (3.47.0), counted over the whole query (3.54.0); clauses that OpenSearch drops because of a shard's values count, and a `fuzzy` clause counts as one instead of as the terms it expands to |
+| Query size | at most 1024 clauses (`indices.query.bool.max_clause_count`) in one `bool` and in the whole query, and 65,536 values in one `terms` (`index.max_terms_count`) | the same limits, settings and errors (3.47.0), counted over the whole query (3.54.0); clauses that OpenSearch drops because of a shard's values count, and the last word of a `match_phrase_prefix` counts as one instead of as the terms it expands to |
+| `fuzziness` | each word finds the terms near it, scored with the largest document frequency among them | the same terms and scores (vNEXT); a term that two words of one query find at different distances scores with each word's own frequency, where OpenSearch's choice changes when it restarts; `fuzzy_rewrite` has no `scoring_boolean`, `top_terms_N` or `top_terms_boost_N` |
 | Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error in `regexp` and `query_string` (3.51.0); `terms` has no `include` or `exclude` |
 | Mapping limits | 1000 fields, 20 levels, 50 `nested` fields, 10,000 `nested` objects per document (`index.mapping.*.limit`) | the same limits, settings and errors (3.52.0); an index from an older release that is over a limit keeps working and refuses only new fields; restored indices and followers get limits that fit them; no `ignore_dynamic_beyond_limit` |
 | `include_defaults` in `GET _settings` | every index setting with its default | the settings Edgewit has (3.51.0) |
@@ -204,7 +206,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 
 ## Not supported yet
 
-Refused with a 400: `fuzziness` on `match` and `multi_match`, custom analyzers, language analyzers other than `english` and `finnish`, `multi_match` types `cross_fields`,
+Refused with a 400: custom analyzers, language analyzers other than `english` and `finnish`, `multi_match` types `cross_fields`,
 `phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix`, `wildcard` and `regexp`, suggesters, `level=shards` in health, `_cluster/stats`, cross-cluster search and replication, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
 `_update_by_query` too), SQL and PPL date functions and expressions in `WHERE`, `GROUP BY` and `ORDER BY`, SQL and PPL in a cluster, PPL's commands other than those listed above, remote reindex, the ingest processors not listed above (such as `geoip` and `user_agent`), data streams, snapshot repository types other than `fs`, `s3`, `azure` and `gcs`, searchable snapshots, ISM actions other than `rollover`, `delete` and `snapshot`, char filters, normalizers and the tokenizers and filters `_analyze` does not list above; and the `geo_shape` type and other geo queries and aggregations. See the [roadmap](../../project/roadmap/).
 
