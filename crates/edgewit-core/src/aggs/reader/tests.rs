@@ -1,7 +1,15 @@
 use rstest::rstest;
 
+use tantivy::{
+    Index, IndexWriter, TantivyDocument,
+    schema::{JsonObjectOptions, Schema},
+};
+
 use super::*;
-use crate::aggs::{calendar, values::to_i64};
+use crate::{
+    aggs::{calendar, values::to_i64},
+    store::FIELDS,
+};
 
 /// Values on both sides of bucket edges, before and after 1970.
 const TIMES: [i64; 9] = [
@@ -65,4 +73,38 @@ fn a_span_holds_exactly_the_values_of_its_index(#[case] rule: Rule) {
         assert_ne!(rule.index(low - 1), rule.index(x));
         assert_ne!(rule.index(high + 1), rule.index(x));
     }
+}
+
+/// A segment with a document for each of `values` values of the keyword `k`.
+fn segment(values: usize) -> SegmentReader {
+    let mut schema = Schema::builder();
+    let field = schema.add_json_field(FIELDS, JsonObjectOptions::default().set_fast("raw"));
+    let index = Index::create_in_ram(schema.build());
+    let mut writer: IndexWriter = index.writer_with_num_threads(1, 50_000_000).unwrap();
+    for n in 0..values {
+        let mut doc = TantivyDocument::new();
+        let value = serde_json::json!({"k": format!("{n:06}")});
+        doc.add_object(field, serde_json::from_value(value).unwrap());
+        writer.add_document(doc).unwrap();
+    }
+    writer.commit().unwrap();
+    index.reader().unwrap().searcher().segment_reader(0).clone()
+}
+
+#[test]
+fn a_keyword_has_a_slot_per_value_however_many_there_are() {
+    let values = MAX_SLOTS + 10;
+    let segment = segment(values);
+    let columns = Columns::open(&segment, "k").unwrap();
+    let aggs = r#"{"aggs": {"k": {"terms": {"field": "k"}}}}"#;
+    let body = crate::json_tree::parse(aggs).unwrap();
+    let request = crate::search::request::search(Some(&body), None, None).unwrap();
+    let agg = &request.aggs.unwrap()[0];
+
+    let slots = slotting(agg, &Typed::Keyword, &columns);
+
+    assert!(
+        matches!(slots, Slotting::Ordinals { count } if count == values),
+        "{slots:?}"
+    );
 }

@@ -13,5 +13,8 @@ use super::with;
 )]
 #[case::not_an_object("[1]", "[1]")]
 fn a_timeout_goes_at_the_end_of_the_body(#[case] body: &str, #[case] expected: &str) {
-    assert_eq!(with(body.as_bytes(), "5s"), expected.as_bytes());
+    assert_eq!(
+        with(body.as_bytes(), "timeout", &"5s".into()),
+        expected.as_bytes()
+    );
 }

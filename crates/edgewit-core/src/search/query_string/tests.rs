@@ -10,6 +10,12 @@ fn term(field: Option<&str>, text: &str) -> Node {
     }
 }
 
+fn words(words: &[&str]) -> Node {
+    Node::Words {
+        words: words.iter().map(ToString::to_string).collect(),
+    }
+}
+
 fn occurs(text: &str, operator: Operator) -> Vec<Occur> {
     parse(text, operator)
         .unwrap()
@@ -19,8 +25,10 @@ fn occurs(text: &str, operator: Operator) -> Vec<Occur> {
 }
 
 #[rstest]
-#[case::bare_or("a b", Operator::Or, vec![Occur::Should, Occur::Should])]
-#[case::bare_and("a b", Operator::And, vec![Occur::Must, Occur::Must])]
+#[case::bare_or("a (b)", Operator::Or, vec![Occur::Should, Occur::Should])]
+#[case::bare_and("a (b)", Operator::And, vec![Occur::Must, Occur::Must])]
+#[case::words_or("a b", Operator::Or, vec![Occur::Should])]
+#[case::words_and("a b", Operator::And, vec![Occur::Must])]
 #[case::and_word("a AND b", Operator::Or, vec![Occur::Must, Occur::Must])]
 #[case::and_symbols("a && b", Operator::Or, vec![Occur::Must, Occur::Must])]
 #[case::or_under_and("a OR b", Operator::And, vec![Occur::Should, Occur::Should])]
@@ -46,10 +54,7 @@ fn fields_groups_phrases_ranges_and_boosts_parse() {
         nodes[1],
         Node::Group {
             field: Some("title".into()),
-            clauses: vec![
-                (Occur::Should, term(None, "quick")),
-                (Occur::Should, term(None, "fox"))
-            ],
+            clauses: vec![(Occur::Should, words(&["quick", "fox"]))],
             boost: Some(2.0),
         }
     );
@@ -179,4 +184,20 @@ fn a_tilde_makes_a_term_fuzzy_before_or_after_its_boost() {
             },
         ]
     );
+}
+
+/// Words are a run up to the first one that an operator, a boost, a `~`, a wildcard or a field makes something else.
+#[rstest]
+#[case::all("a  b\\ c d", vec![words(&["a", "b c", "d"])])]
+#[case::one_word("a", vec![term(None, "a")])]
+#[case::operator_after("a b OR c d e", vec![term(None, "a"), term(None, "b"), term(None, "c"), words(&["d", "e"])])]
+#[case::symbols_after("a b && c", vec![term(None, "a"), term(None, "b"), term(None, "c")])]
+#[case::modifier_between("a b +c d e", vec![words(&["a", "b"]), term(None, "c"), words(&["d", "e"])])]
+#[case::not_between("a b NOT c d", vec![words(&["a", "b"]), term(None, "c"), term(None, "d")])]
+#[case::field_after("a b f:c d", vec![words(&["a", "b"]), term(Some("f"), "c"), term(None, "d")])]
+#[case::star_after("a b *", vec![term(None, "a"), term(None, "b"), Node::All])]
+fn neighbouring_words_parse_as_one_run(#[case] text: &str, #[case] expected: Vec<Node>) {
+    let parsed = parse(text, Operator::Or).unwrap();
+    let nodes: Vec<Node> = parsed.into_iter().map(|(_, node)| node).collect();
+    assert_eq!(nodes, expected);
 }

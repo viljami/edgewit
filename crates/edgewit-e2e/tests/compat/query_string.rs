@@ -39,6 +39,28 @@ async fn index_with_text(prefix: &str) -> String {
     name
 }
 
+/// A fresh index of city names: `k` holds one as a value, `t` and `u` as words.
+async fn index_with_cities() -> String {
+    let index = unique_name("qs-cities");
+    let body = json!({"mappings": {"properties": {
+        "k": {"type": "keyword"}, "t": {"type": "text"}, "u": {"type": "text"}, "n": {"type": "long"},
+    }}});
+    let created = put_index(&index, Some(&body)).await;
+    assert_eq!(created.status(), StatusCode::OK);
+    let documents = [
+        json!({"k": "new york", "t": "new york"}),
+        json!({"k": "new", "t": "new", "u": "york"}),
+        json!({"k": "york", "t": "york", "n": 5}),
+        json!({"t": "new york city", "n": 6}),
+    ];
+    for (n, document) in documents.iter().enumerate() {
+        let path = format!("/{index}/_doc/{}?refresh=true", n + 1);
+        let (status, answer) = call("PUT", &path, Some(&document.to_string())).await;
+        assert_eq!(status, StatusCode::CREATED, "{answer}");
+    }
+    index
+}
+
 /// The ids of the hits, sorted.
 fn hit_ids(answer: &Value) -> Vec<String> {
     let mut ids: Vec<String> = answer["hits"]["hits"]
@@ -237,6 +259,65 @@ async fn query_strings_combine_the_scores_of_several_fields(
     let score = answer["hits"]["max_score"].as_f64();
     assert!(
         score.is_some_and(|score| (score - expected).abs() < 1e-6),
+        "{answer}"
+    );
+}
+
+/// Neighbouring words without an operator, a modifier or a field between them are one text for each field: a `keyword`
+/// holds them as one value, and a document matches all of them (`AND`) in one field or not at all.
+#[rstest]
+#[case::keyword(json!({"query": "k:(new york)"}), &["1"])]
+#[case::spaces_between_are_one(json!({"query": "k:(new    york)"}), &["1"])]
+#[case::default_keyword(json!({"query": "new york", "default_field": "k"}), &["1"])]
+#[case::every_field(json!({"query": "new york", "default_operator": "AND"}), &["1", "4"])]
+#[case::all_in_one_of_two_texts(
+    json!({"query": "new york", "fields": ["t", "u"], "default_operator": "AND"}),
+    &["1", "4"]
+)]
+#[case::keyword_and_text(json!({"query": "+new york", "fields": ["k", "t"]}), &["1", "2", "4"])]
+#[case::operator_between(json!({"query": "k:(new OR york)"}), &["2", "3"])]
+#[case::operator_after(json!({"query": "k:(new york OR paris)"}), &["2", "3"])]
+#[case::excluded_after(json!({"query": "k:(new york -paris)"}), &["1"])]
+#[case::boosted_word(json!({"query": "k:(new york^2)"}), &["2", "3"])]
+#[case::fuzzy_word(json!({"query": "k:(new york~)"}), &["2", "3"])]
+#[case::pattern_between(json!({"query": "k:(new yor* york)"}), &["2", "3"])]
+#[case::field_between(json!({"query": "k:new k:york"}), &["2", "3"])]
+#[case::minimum_in_one_text(
+    json!({"query": "new york city", "default_field": "t", "minimum_should_match": "3"}),
+    &["4"]
+)]
+#[case::minimum_over_one_clause(
+    json!({"query": "new york city", "fields": ["t", "u"], "minimum_should_match": "3"}),
+    &["1", "2", "3", "4"]
+)]
+#[case::number_beside_text(json!({"query": "new 5", "fields": ["t", "n"], "lenient": true}), &["1", "2", "4"])]
+#[tokio::test]
+async fn neighbouring_words_are_one_text_for_each_field(
+    #[case] options: Value,
+    #[case] expected: &[&str],
+) {
+    let index = index_with_cities().await;
+    let body = json!({"query": {"query_string": options}}).to_string();
+
+    let answer = ok("POST", &format!("/{index}/_search"), Some(&body)).await;
+
+    delete_index_quietly(&index).await;
+    assert_eq!(hit_ids(&answer), expected, "{answer}");
+}
+
+#[tokio::test]
+async fn neighbouring_words_on_a_number_fail_as_one_text() {
+    let index = index_with_cities().await;
+    let body = json!({"query": {"query_string": {"query": "5 6", "fields": ["n"]}}}).to_string();
+
+    let (status, answer) = call("POST", &format!("/{index}/_search"), Some(&body)).await;
+
+    delete_index_quietly(&index).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    let cause = &answer["error"]["root_cause"][0];
+    assert_eq!(cause["type"], "query_shard_exception", "{answer}");
+    assert_eq!(
+        cause["reason"], "failed to create query: For input string: \"5 6\"",
         "{answer}"
     );
 }
