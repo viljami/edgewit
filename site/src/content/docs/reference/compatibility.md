@@ -70,7 +70,7 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `GET`, `POST [/{index}]/_search` | Search, with `q` (a `query_string` that replaces the body's query, with `df` and `default_operator`), `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...) and `search_type=dfs_query_then_fetch` |
 | `GET`, `POST [/{index}]/_count` | Count, with `q` |
 | `?scroll=` on `_search`, `GET`, `POST`, `DELETE /_search/scroll` | Scroll: pages over the index as it was when the scroll opened; in a cluster too, continued or freed through any node (vNEXT) |
-| `POST /{index}/_search/point_in_time`, `GET`, `DELETE /_search/point_in_time/_all`, `DELETE /_search/point_in_time` | Point in time, on a single node; search it with `pit` in a `/_search` body |
+| `POST /{index}/_search/point_in_time`, `GET`, `DELETE /_search/point_in_time/_all`, `DELETE /_search/point_in_time` | Point in time; search it with `pit` in a `/_search` body. In a cluster too, used or freed through any node (vNEXT) |
 | `GET`, `POST [/{index}]/_msearch` | Multi-search |
 | `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
 | `PUT`, `GET`, `DELETE /_ingest/pipeline/{id}`, `GET /_ingest/pipeline`, `GET`, `POST /_ingest/pipeline[/{id}]/_simulate`, `GET /_ingest/processor/grok` | Ingest pipelines, with `?pipeline=` on writes and `_bulk`, `dest.pipeline` in `_reindex`, `index.default_pipeline` and `index.final_pipeline`. See [Ingest pipelines](../../guides/ingestion/#ingest-pipelines) |
@@ -188,8 +188,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 ## Not supported yet
 
 Refused with a 400: `fuzziness` on `match` and `multi_match`, custom and language analyzers, `multi_match` types `cross_fields`,
-`phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix`, `wildcard` and `regexp`, suggesters, `slice`, point
-in time in a cluster, `level=shards` in health, `_cluster/stats`, custom `routing`, cross-cluster search and replication, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
+`phrase_prefix` and `bool_prefix`, scoring `rewrite` for `prefix`, `wildcard` and `regexp`, suggesters, `slice`, `level=shards` in health, `_cluster/stats`, custom `routing`, cross-cluster search and replication, scripts beyond the arithmetic of `moving_fn` and `bucket_script` (in `_reindex` and
 `_update_by_query` too), SQL and PPL date functions and expressions in `WHERE`, `GROUP BY` and `ORDER BY`, SQL and PPL in a cluster, PPL's commands other than those listed above, remote reindex, the ingest processors not listed above (such as `geoip` and `user_agent`), data streams, snapshot repository types other than `fs`, `s3`, `azure` and `gcs`, searchable snapshots, `wait_for_completion=false` for `_reindex`, `_delete_by_query` and `_update_by_query` in a cluster, ISM actions other than `rollover`, `delete` and `snapshot`, char filters, normalizers and the tokenizers and filters `_analyze` does not list above; and the `geo_shape` type and other geo queries and aggregations. See the [roadmap](../../project/roadmap/).
 
 OpenSearch's security plugin is implemented for internal users, roles, role mappings and action groups (see

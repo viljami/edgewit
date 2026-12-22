@@ -17,6 +17,7 @@ use edgewit_core::{
 };
 use serde_json::{Value, json};
 
+use super::scroll::Holders;
 use crate::{
     cluster::Cluster,
     contexts::{self, Context, Contexts},
@@ -57,13 +58,16 @@ pub async fn create(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, CREATE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
-    super::scroll::single_node(cluster.as_ref())?;
     let Some(keep) = params::last(&query, "keep_alive") else {
         return Err(
             OpenSearchError::from(IndexError::validation("keep alive not specified")).into(),
         );
     };
     let keep_alive = super::scroll::keep_alive(keep, "keep_alive", SETTING, |error| error)?;
+    if let Some(cluster) = cluster {
+        let body = crate::cluster::pit::create((&cluster, &engine), &index, keep_alive).await?;
+        return Ok(render::json(&body, pretty));
+    }
     let body = blocking(move || {
         let (targets, filters) = engine.search_targets(&index)?;
         let context = Context::open(targets, filters, keep_alive, None);
@@ -106,18 +110,30 @@ pub(super) fn take(
 
 /// Runs `parsed` on the point in time `id`, renewing its keep-alive, and answers the result with `pit_id`.
 pub(super) async fn search_in(
-    contexts: Arc<Contexts>,
-    id: String,
-    keep: Option<String>,
+    Holders {
+        contexts,
+        engine,
+        cluster,
+    }: Holders,
+    (id, keep): (String, Option<String>),
     mut parsed: SearchRequest,
-) -> Result<Value, OpenSearchError> {
+    raw: &[u8],
+) -> Result<Value, Response> {
     let number = contexts::pit_id(&id).map_err(OpenSearchError::from)?;
     let keep_alive = keep
         .map(|value| super::scroll::keep_alive(&value, "keep_alive", SETTING, |error| error))
         .transpose()?;
     let Some(context) = contexts.touch(number, keep_alive) else {
-        return Err(contexts::missing(number).into());
+        return Err(OpenSearchError::from(contexts::missing(number)).into());
     };
+    if let (Some(cluster), Some(_)) = (&cluster, &context.held) {
+        let searched = (parsed, raw);
+        let pit = (cluster, &engine);
+        let mut body =
+            crate::cluster::pit::search(pit, number, context, searched, keep_alive).await?;
+        body["pit_id"] = Value::String(id);
+        return Ok(body);
+    }
     blocking(move || {
         parsed.filters.clone_from(&context.filters);
         let result = pinned::with(&context.pins, || search::search(&context.targets, &parsed))?;
@@ -126,6 +142,7 @@ pub(super) async fn search_in(
         Ok(body)
     })
     .await
+    .map_err(Response::from)
 }
 
 /// Handles `GET /_search/point_in_time/_all`: every open point in time.
@@ -168,7 +185,7 @@ pub async fn list(
     responses((status = 200, description = "`pits`: each one's `pit_id` and `successful`."))
 )]
 pub async fn delete(
-    State(contexts): State<Arc<Contexts>>,
+    State(held): State<Holders>,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
@@ -192,7 +209,9 @@ pub async fn delete(
         .collect::<Result<Vec<u64>, IndexError>>()
         .map_err(OpenSearchError::from)?;
     for number in numbers {
-        contexts.remove(number);
+        if let Some(context) = held.contexts.remove(number) {
+            free(&held, &context).await;
+        }
     }
     let pits: Vec<Value> = ids
         .into_iter()
@@ -212,16 +231,23 @@ pub async fn delete(
     responses((status = 200, description = "`pits`: each one's `pit_id` and `successful`."))
 )]
 pub async fn delete_all(
-    State(contexts): State<Arc<Contexts>>,
+    State(held): State<Holders>,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     let pretty = render::is_pretty(&query)?;
-    let pits: Vec<Value> = contexts
-        .remove_all(false, None)
-        .into_iter()
-        .map(|(id, _)| json!({"successful": true, "pit_id": id}))
-        .collect();
+    let mut pits = Vec::new();
+    for (id, context) in held.contexts.remove_all(false, None) {
+        free(&held, &context).await;
+        pits.push(json!({"successful": true, "pit_id": id}));
+    }
     Ok(render::json(&json!({"pits": pits}), pretty))
+}
+
+/// Frees the parts on the nodes of a cluster that `context` holds, if any.
+async fn free(held: &Holders, context: &Context) {
+    if let (Some(cluster), Some(parts)) = (&held.cluster, &context.held) {
+        crate::cluster::parts::free(cluster, &held.engine, parts).await;
+    }
 }
 
 /// Answers `[indices] cannot be used with point in time` for a `pit` search on an index path.

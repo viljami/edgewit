@@ -1,0 +1,108 @@
+//! Point in time over the nodes of a cluster (ADR 0095): the coordinating node opens a part on each node holding a
+//! searched shard, pinned as it is now ([`super::parts`]), and a search of the point in time runs on every part and is
+//! reduced as any search. The shards keep their places, so `_shard_doc` and `search_after` page over all nodes.
+
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
+
+use axum::response::Response;
+use edgewit_core::{
+    engine::Engine,
+    error::IndexError,
+    search::{partial, request::SearchRequest},
+};
+use serde_json::{Value, json};
+
+use super::{
+    Cluster,
+    parts::{self, Opening},
+    search::{Gathered, ShardSearch, plan, reduce},
+};
+use crate::{
+    contexts::{self, Context},
+    error::OpenSearchError,
+    preference::Pick,
+};
+
+/// Opens a point in time over `index`, answering `pit_id`, `_shards` and `creation_time`.
+///
+/// # Errors
+///
+/// A missing index, a node's refusal, and OpenSearch's 429 when too many are open here.
+pub async fn create(
+    (cluster, engine): (&Arc<Cluster>, &Arc<Engine>),
+    index: &str,
+    keep: Duration,
+) -> Result<Value, Response> {
+    let plan = plan(cluster, engine, index, None, &Pick::Any).map_err(OpenSearchError::from)?;
+    let opened: usize = plan.by_node.values().map(|(_, shards)| shards.len()).sum();
+    let opening = Opening {
+        search: ShardSearch {
+            index: index.to_owned(),
+            body: Vec::new(),
+            from: None,
+            size: None,
+            dfs: false,
+            count: false,
+            shards: Vec::new(),
+        },
+        identity: None,
+        owner: None,
+        keep,
+        scroll: false,
+    };
+    let (held, _) = parts::open((cluster, engine), plan, opening).await?;
+    let failed = held.failed.len();
+    let mut context = Context::open(Vec::new(), BTreeMap::new(), keep, None);
+    context.held = Some(held);
+    let created = context.created;
+    let id = parts::keep((cluster, engine), context).await?;
+    let shards =
+        json!({"total": opened + failed, "successful": opened, "skipped": 0, "failed": failed});
+    Ok(json!({"pit_id": id, "_shards": shards, "creation_time": created}))
+}
+
+/// Runs `parsed` (sent as `raw`, without `pit`) on point in time `number`, whose `context` holds parts on the nodes,
+/// renewing their keep-alive to `keep` when given.
+///
+/// # Errors
+///
+/// `SearchContextMissingException` when a part expired or its node left, the search's errors, and a 400 for what a
+/// point in time does not search in a cluster yet.
+pub async fn search(
+    (cluster, engine): (&Arc<Cluster>, &Arc<Engine>),
+    number: u64,
+    context: Context,
+    (parsed, raw): (SearchRequest, &[u8]),
+    keep: Option<Duration>,
+) -> Result<Value, Response> {
+    let Some(held) = context.held else {
+        return Err(OpenSearchError::from(contexts::missing(number)).into());
+    };
+    let expands = parsed
+        .collapse
+        .as_ref()
+        .is_some_and(|collapse| !collapse.inner_hits.is_empty());
+    if partial::needs_one_node(&parsed) || expands {
+        return Err(OpenSearchError::from(IndexError::illegal_argument(
+            "top_hits, filters and collapse inner_hits are not available in a point in time search in a cluster \
+             yet",
+        ))
+        .into());
+    }
+    let search = ShardSearch {
+        index: held.index.clone(),
+        body: raw.to_vec(),
+        from: i64::try_from(parsed.from).ok(),
+        size: i64::try_from(parsed.size).ok(),
+        dfs: parsed.dfs,
+        count: false,
+        shards: Vec::new(),
+    };
+    let partials = parts::page((cluster, engine), (number, &held), &search, None, keep).await?;
+    let gathered = Gathered {
+        partials,
+        metas: held.metas,
+        failed: held.failed,
+    };
+    reduce(gathered, parsed).await
+}

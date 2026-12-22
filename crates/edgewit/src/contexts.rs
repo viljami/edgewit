@@ -75,6 +75,8 @@ pub struct Context {
     pub places: Vec<usize>,
     /// The nodes' contexts, when this node coordinates a context over a cluster: `targets` is then empty.
     pub held: Option<Held>,
+    /// Whether this is one node's part of a context over a cluster: only the coordinating node lists and frees it.
+    pub part: bool,
 }
 
 impl Context {
@@ -103,6 +105,7 @@ impl Context {
             owner: None,
             places: Vec::new(),
             held: None,
+            part: false,
         }
     }
 }
@@ -231,7 +234,7 @@ impl Contexts {
         let ids: Vec<u64> = open
             .by_id
             .iter()
-            .filter(|(_, context)| context.scroll.is_some() == scrolls)
+            .filter(|(_, context)| context.scroll.is_some() == scrolls && !context.part)
             .filter(|(_, context)| context.owner.is_none() || context.owner.as_deref() == user)
             .map(|(id, _)| *id)
             .collect();
@@ -250,7 +253,7 @@ impl Contexts {
         let mut pits: Vec<(u64, Context)> = open
             .by_id
             .iter()
-            .filter(|(_, context)| context.scroll.is_none())
+            .filter(|(_, context)| context.scroll.is_none() && !context.part)
             .map(|(id, context)| (*id, context.clone()))
             .collect();
         pits.sort_by_key(|(id, _)| *id);

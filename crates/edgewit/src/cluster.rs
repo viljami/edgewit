@@ -19,6 +19,8 @@ pub mod import;
 pub mod jobs;
 pub mod launch;
 pub mod mget;
+pub mod parts;
+pub mod pit;
 pub mod recovery;
 pub mod replication;
 pub mod route;

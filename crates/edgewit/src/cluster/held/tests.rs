@@ -19,3 +19,19 @@ fn ids_come_from_the_body_first_then_the_path_then_the_query() {
     assert_eq!(ids_of(&parts("/_search/scroll?scroll_id=x"), b""), ["x"]);
     assert!(ids_of(&parts("/_search/scroll"), b"").is_empty());
 }
+
+#[test]
+fn point_in_time_ids_come_from_the_body_or_the_path() {
+    let parts = |uri: &str| {
+        Request::delete(uri)
+            .body(())
+            .expect("a request")
+            .into_parts()
+            .0
+    };
+    assert_eq!(
+        ids_of(&parts("/_search/point_in_time"), br#"{"pit_id":["p"]}"#),
+        ["p"]
+    );
+    assert_eq!(ids_of(&parts("/_search/point_in_time/_all"), b""), ["_all"]);
+}

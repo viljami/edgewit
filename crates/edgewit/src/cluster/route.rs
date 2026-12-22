@@ -71,7 +71,7 @@ pub enum Kind {
     NodesStats,
     /// `_snapshot/{repository}/_verify`: every live node checks the shared repository.
     Verify,
-    /// A scroll: on the node holding it, every node's when freeing `_all` (ADR 0094).
+    /// A scroll or point in time: on the node holding it, on every node for `_all` (ADR 0094, ADR 0095).
     Held,
 }
 
@@ -100,7 +100,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         {
             Kind::Metadata
         }
-        ["_search", "scroll", ..] => Kind::Held,
+        ["_search", "scroll" | "point_in_time", ..] => Kind::Held,
         ["_bulk"] | [_, "_bulk"] => Kind::Bulk,
         ["_search" | "_count" | "_msearch"] | [_, "_search" | "_count" | "_msearch"] => {
             Kind::Search
@@ -164,7 +164,8 @@ async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
     }
     match kind {
         // A search fans out from its own handler, which sees the cluster ([`super::search`]).
-        Kind::Local | Kind::Search => run_here(context, request).await,
+        Kind::Local => run_here(context, request).await,
+        Kind::Search => super::held::route::search(context, request).await,
         Kind::Metadata => metadata(context, request).await,
         Kind::Manager => manager_read(context, request).await,
         Kind::Document { index, id } => {
