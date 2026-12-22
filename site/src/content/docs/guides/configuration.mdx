@@ -198,17 +198,50 @@ apply as they are. Any other setting is refused with OpenSearch's `settings_exce
 | `cluster.info.update.interval` | `30s` | How often disks are measured |
 | `cluster.routing.allocation.require.*`, `include.*`, `exclude.*` | none | Which nodes may hold copies; `exclude` drains a node |
 | `cluster.routing.allocation.awareness.*` | none | Spreads copies over zones |
+| `cluster.routing.allocation.enable` | `all` | Which copies may be put on a node: `all`, `primaries`, `new_primaries` or `none`. See [Restarting a node](../clustering/#restarting-a-node) |
+| `cluster.routing.rebalance.enable` | `all` | Which copies may move only to even out the nodes: `all`, `primaries`, `replicas` or `none` |
+| `cluster.blocks.read_only` | `false` | [Refuses every change](#protect-a-node-from-its-clients) |
+| `cluster.blocks.read_only_allow_delete` | `false` | Refuses every change but deleting an index |
+| `action.destructive_requires_name` | `false` | Refuses to delete, close or open indices by wildcard or `_all` |
+| `cluster.max_shards_per_node` | `1000` | The most shard copies of open indices, for each data node |
 | `cluster.remote.<alias>.*` | none | Remote clusters for [cross-cluster search and replication](../remote-clusters/) |
 
-<Aside type="caution" title="Accepted without effect">
-These are checked, kept and shown for clients that send them, and **do not change what Edgewit does**:
-`action.destructive_requires_name` (`DELETE /logs-*` always works), `cluster.blocks.read_only`,
-`cluster.blocks.read_only_allow_delete`, `cluster.max_shards_per_node`, `cluster.routing.allocation.enable`,
-`cluster.routing.rebalance.enable` and `indices.recovery.max_bytes_per_sec`. To stop a user from deleting indices, leave
-`indices:admin/delete` out of its role.
-</Aside>
+Any other setting is refused with a 400. So is `indices.recovery.max_bytes_per_sec`: a shard's writes wait while its
+last changes are copied to another node, so a slower copy would make them wait longer.
 
-A setting in neither list is refused with a 400.
+### Protect a node from its clients
+
+These work as in OpenSearch since vNEXT. Earlier versions accepted them and did nothing.
+
+Make a cluster read-only, for a migration or while you look into something:
+
+```sh
+curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' \
+  -d '{"persistent": {"cluster.blocks.read_only": true}}'
+
+curl -X PUT localhost:9200/logs/_doc/1 -H 'content-type: application/json' -d '{"n": 1}'
+# 403 cluster_block_exception: blocked by: [FORBIDDEN/6/cluster read-only (api)];
+```
+
+- Searches, `_refresh`, snapshots, the audit log and the security API go on.
+- ISM, rollups, retention and replication from other clusters wait. With `read_only_allow_delete`, retention goes on.
+- Set it back to `null` in a request of its own. A request that changes another setting as well is refused.
+
+Make clients name what they delete:
+
+```sh
+curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' \
+  -d '{"persistent": {"action.destructive_requires_name": true}}'
+
+curl -X DELETE 'localhost:9200/logs-*'
+# 400 illegal_argument_exception: Wildcard expressions or all indices are not allowed
+```
+
+To stop one user from deleting indices at all, leave `indices:admin/delete` out of its role.
+
+**The shard limit** counts primaries and replicas of open indices. One node takes 1000: 500 indices of one shard and one
+replica, or 1000 without replicas. Past it, a new index gets a 400 `validation_exception`. Delete or close old indices,
+set `number_of_replicas` to 0 on a single node, or raise the limit.
 
 ## Limits that protect a node
 

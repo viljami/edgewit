@@ -1,0 +1,58 @@
+---
+title: 'Edgewit 6.0: settings that hold'
+description: 'Edgewit 6.0 makes read-only clusters, named deletes, the shard limit and allocation switches work as in OpenSearch. Before, it accepted those settings and ignored them.'
+date: 2026-12-22T22:45:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Until 6.0, Edgewit answered "acknowledged" to a read-only block and then took the next write. We found it while checking the documentation against the code. Now the block holds, and so do five more settings.'
+---
+
+```sh
+curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' \
+  -d '{"persistent": {"cluster.blocks.read_only": true}}'
+# {"acknowledged":true, …}
+
+curl -X DELETE localhost:9200/logs
+```
+
+Edgewit 5.0 deleted `logs`. It checked the setting, kept it, showed it, and did nothing with it. We found that while
+comparing every page of this site with the code, together with six more settings like it. Four of the seven are there to
+protect data.
+
+In 6.0 the second request gets OpenSearch's answer:
+
+```json
+{
+  "error": {
+    "type": "cluster_block_exception",
+    "reason": "index [logs] blocked by: [FORBIDDEN/6/cluster read-only (api)];"
+  },
+  "status": 403
+}
+```
+
+## Six settings work
+
+| Setting | What it does |
+|---|---|
+| `cluster.blocks.read_only` | Refuses every change, on every node |
+| `cluster.blocks.read_only_allow_delete` | The same, but an index can be deleted to free its disk |
+| `action.destructive_requires_name` | `DELETE /logs-*` is a 400. `DELETE /logs-2026.12.01` works |
+| `cluster.max_shards_per_node` | 1000 shard copies for each data node, then a 400 for the next index |
+| `cluster.routing.allocation.enable` | With `primaries`, no replica is copied while you restart a node |
+| `cluster.routing.rebalance.enable` | With `none`, copies stay where they are |
+
+The errors are OpenSearch's, word for word, so a client that knows them there knows them here.
+
+A read-only cluster still answers searches, takes snapshots, writes its audit log and lets an admin change users.
+
+## One is refused
+
+`indices.recovery.max_bytes_per_sec` slows down the copying of shards. In Edgewit a shard's writes wait while its last
+changes are copied, so the setting would delay the writes it is meant to protect. A 400 that says so is more useful than
+an `acknowledged` that means nothing.
+
+## Upgrade
+
+A forgotten setting starts to work, and a node with more than 1000 shard copies takes no new index until you raise the
+limit. [Upgrading to 6.0](../../project/upgrading-to-6/) has the two requests that show whether that is you.

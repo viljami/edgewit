@@ -9,12 +9,19 @@ first change is ready, so there are many of them.
 
 | Major version | Released | What changed for existing users | Upgrade |
 |---|---|---|---|
+| **6** | 22 December 2026 | Cluster settings that did nothing now protect the cluster; a limit of 1000 shard copies for each data node | [Upgrading to 6.0](../upgrading-to-6/) |
 | **5** | 22 December 2026 | A `nested` query matches within one object | [Upgrading to 5.0](../upgrading-to-5/) |
 | **4** | 22 December 2026 | The first write to a missing index creates it | [Upgrading to 4.0](../upgrading-to-4/) |
 | **3** | 19 December 2026 | Security on by default, the 2.x token removed, `dynamic: true` by default | [Upgrading to 3.0](../upgrading-to-3/) |
 | **2** | 17 December 2026 | The first release of today's Edgewit | |
 
 Every change since 3.45 is in the [changelog](https://github.com/viljami/edgewit/blob/main/CHANGELOG.md).
+
+## 6.x
+
+| Version | New |
+|---|---|
+| **6.0** | [Settings that protect a cluster](../../blog/settings-that-hold/): read-only blocks, names for destructive requests, a shard limit, and a say in which copies are allocated and rebalanced |
 
 ## 5.x
 
