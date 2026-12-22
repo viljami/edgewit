@@ -190,7 +190,7 @@ async fn answer(
     } else {
         let engine = state.engine;
         blocking(move || {
-            let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
+            let (targets, filters) = restrictions::targets_to_show(&engine, &reader, &index)?;
             Ok(show(search::validate::validate(
                 &targets, &query, &filters, all_shards,
             )))
