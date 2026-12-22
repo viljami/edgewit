@@ -162,3 +162,81 @@ async fn query_strings_limit_how_deep_groups_nest(
         }
     }
 }
+
+/// With every field as the default, a field that cannot hold the text matches nothing (`Some(ids)`); with
+/// `lenient: false`, or with fields listed, the search fails (`None`).
+#[rstest]
+#[case::word_on_a_number(json!({"query": "n:abc"}), Some(&[][..]))]
+#[case::pattern_on_a_number(json!({"query": "n:ab*"}), Some(&[][..]))]
+#[case::range_on_a_number(json!({"query": "n:[a TO b]"}), Some(&[][..]))]
+#[case::bad_regex(json!({"query": "title:/[a/"}), Some(&[][..]))]
+#[case::other_clauses_still_match(json!({"query": "n:abc OR title:bread"}), Some(&["3"][..]))]
+#[case::star_among_the_fields(json!({"query": "n:abc", "fields": ["title", "*"]}), Some(&[][..]))]
+#[case::pattern_over_every_field(json!({"query": "butt*"}), Some(&["3"][..]))]
+#[case::strict_word(json!({"query": "n:abc", "lenient": false}), None)]
+#[case::strict_pattern(json!({"query": "n:ab*", "lenient": false}), None)]
+#[case::strict_range(json!({"query": "n:[a TO b]", "lenient": false}), None)]
+#[case::strict_pattern_over_every_field(json!({"query": "butt*", "lenient": false}), None)]
+#[case::listed_fields_are_strict(json!({"query": "n:abc", "fields": ["title"]}), None)]
+#[case::lenient_listed_fields(json!({"query": "butt*", "fields": ["body", "n"], "lenient": true}), Some(&["3"][..]))]
+#[tokio::test]
+async fn query_string_is_lenient_over_every_field(
+    #[case] options: Value,
+    #[case] expected: Option<&[&str]>,
+) {
+    let index = index_with_text("qs-lenient").await;
+    let body = json!({"query": {"query_string": options}}).to_string();
+
+    let (status, answer) = call("POST", &format!("/{index}/_search"), Some(&body)).await;
+
+    delete_index_quietly(&index).await;
+    match expected {
+        Some(expected) => {
+            assert_eq!(status, StatusCode::OK, "{answer}");
+            assert_eq!(hit_ids(&answer), expected, "{answer}");
+        }
+        None => assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}"),
+    }
+}
+
+/// Over several fields a pattern, a range or a word scores its best field, plus `tie_breaker` times the others;
+/// `simple_query_string` sums the fields. Keyword, pattern and range matches each score a constant 1.
+#[rstest]
+#[case::wildcard("query_string", json!({"query": "wol*"}), 1.0)]
+#[case::regex("query_string", json!({"query": "/wol.*/"}), 1.0)]
+#[case::tie_breaker("query_string", json!({"query": "wol*", "fields": ["t", "k"], "tie_breaker": 0.5}), 1.5)]
+#[case::field_boosts("query_string", json!({"query": "wol*", "fields": ["t^3", "k"]}), 3.0)]
+#[case::range("query_string", json!({"query": "[7 TO 7]", "fields": ["n^2", "m"]}), 2.0)]
+#[case::word("query_string", json!({"query": "wolf", "fields": ["k", "k2"]}), 1.0)]
+#[case::simple_prefix("simple_query_string", json!({"query": "wol*", "fields": ["t", "k"]}), 2.0)]
+#[case::simple_word("simple_query_string", json!({"query": "wolf", "fields": ["k", "k2"]}), 2.0)]
+#[tokio::test]
+async fn query_strings_combine_the_scores_of_several_fields(
+    #[case] kind: &str,
+    #[case] options: Value,
+    #[case] expected: f64,
+) {
+    let index = unique_name("qs-best");
+    let body = json!({"mappings": {"properties": {
+        "t": {"type": "text"}, "k": {"type": "keyword"}, "k2": {"type": "keyword"},
+        "n": {"type": "long"}, "m": {"type": "long"},
+    }}});
+    assert_eq!(
+        put_index(&index, Some(&body)).await.status(),
+        StatusCode::OK
+    );
+    let document = json!({"t": "wolf", "k": "wolf", "k2": "wolf", "n": 7, "m": 7}).to_string();
+    let path = format!("/{index}/_doc/1?refresh=true");
+    let (status, answer) = call("PUT", &path, Some(&document)).await;
+    assert_eq!(status, StatusCode::CREATED, "{answer}");
+    let body = json!({"query": {kind: options}}).to_string();
+
+    let answer = ok("POST", &format!("/{index}/_search"), Some(&body)).await;
+
+    delete_index_quietly(&index).await;
+    let score = answer["hits"]["max_score"].as_f64();
+    assert!(
+        score.is_some_and(|score| (score - expected).abs() < 1e-6),
+        "{answer}"
+    );
+}
