@@ -56,7 +56,7 @@ use self::{
     collect::{Collected, Hit, TopHits, best},
     compile::Context,
     finish::finish,
-    nested::Nesting,
+    nested::{Nesting, inner_hits},
     query::Query,
     request::{MAX_RESULT_WINDOW, SearchRequest, SortSpec},
     sort::{Key, SortField, SortKind, score_value},
@@ -199,7 +199,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         .into_iter()
         .skip(usize::try_from(request.from).unwrap_or(usize::MAX))
         .collect();
-    let rendered = page
+    let mut rendered = page
         .iter()
         .map(|hit| {
             let shown = render_hit(targets, request, &fields, hit, field_sorted)?;
@@ -208,6 +208,8 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
             Ok(shown)
         })
         .collect::<Result<Vec<_>, IndexError>>()?;
+    inner_hits::add(targets, &request.query, &page, now, &mut rendered)?;
+    charge.check("inner_hits")?;
     let total = request.track_total_hits.map(|limit| {
         if total > limit {
             (limit, false)
@@ -321,6 +323,7 @@ fn collect_target(
         peers: plan.peers,
         nesting: Nesting::default(),
     };
+    inner_hits::named(&request.query)?;
     let effective = filtered(&request.query, &request.filters, &meta.name);
     let query = clauses::compile(&effective, &ctx)?;
     let place = (shard.number(), meta.settings.number_of_shards);
