@@ -119,7 +119,7 @@ Use them to accept only the fields you planned for, with the types you chose, wi
 
 ## Searching in Finnish and English
 
-The `english` and `finnish` analyzers (vNEXT) reduce words to their stem, so a search finds a word's other forms:
+The `english` and `finnish` analyzers (3.54.0) reduce words to their stem, so a search finds a word's other forms:
 
 ```sh
 curl -X PUT localhost:9200/articles -H 'content-type: application/json' -d '{

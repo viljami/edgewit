@@ -184,7 +184,7 @@ ignored. See [OpenSearch compatibility](../../reference/compatibility/).
     -d '{"index.max_regex_length": 2000}'
   ```
 - **Very large queries are refused:** a query may have 1024 clauses, those of all its `bool`s together, as in OpenSearch
-  (vNEXT). A number, date or address counts as two. The 400's `caused_by` is `too_many_clauses` or
+  (3.54.0). A number, date or address counts as two. The 400's `caused_by` is `too_many_clauses` or
   `too_many_nested_clauses`. Put many values of one field into one `terms` query, which is one clause and may have
   65,536 values, before you raise the limit:
 

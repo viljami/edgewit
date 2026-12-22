@@ -167,7 +167,7 @@ order of the later items.
      3.51.0); OpenSearch's mapping limits (fields, depth, nested objects) keep one document from filling a node with
      fields (done, 3.52.0); searches stop at their `timeout`, or `search.default_search_timeout`, with what they found,
      and as soon as their client leaves, on every node (done, 3.53.0); the clause limit holds for the whole query (done,
-     vNEXT). Next: 429s when a node has more work than it can take.
+     3.54.0). Next: 429s when a node has more work than it can take.
   3. **Answers that differ from OpenSearch's:** `query_string` over every field no longer fails on a word a number
      cannot hold, and patterns score their best field (3.46.0); OpenSearch's limits on the clauses and terms of one
      query apply (3.47.0). `ignore_above`,
@@ -185,7 +185,7 @@ order of the later items.
   8. **`nested` documents:** each object of a `nested` field matched on its own. Today a `nested` field is stored as
      an object, so a query can match values of different objects.
   9. **Better text search:** the `english` and `finnish` analyzers give OpenSearch's token for every word of two
-     long lists (done, vNEXT). Next: `fuzziness` on `match`, then the other languages and custom analyzers.
+     long lists (done, 3.54.0). Next: `fuzziness` on `match`, then the other languages and custom analyzers.
   10. **When you ask for it:** single sign-on, SQL and PPL in a cluster, and hard memory, image size and latency
       targets enforced in CI.
 - **The rest of OpenSearch's security plugin,** one release each: the rest of the compliance audit (security
