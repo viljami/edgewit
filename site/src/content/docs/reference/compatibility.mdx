@@ -57,7 +57,7 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
 - **Compound:** `constant_score`, and [`nested`](../../guides/mappings/#lists-of-objects) with `score_mode` and `inner_hits`.
 - **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` fields.
 - **Full text:** `match`, `match_phrase`, `multi_match`, `match_bool_prefix` (3.55.0), `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), BM25-scored as OpenSearch scores
-  them, `match_phrase_prefix` (on `text` fields only since 7.0.0), with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers, and those of 30 languages (see
+  them, `match_phrase_prefix` (on `text` fields only since 7.0.0), with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers, and 34 language analyzers (see
   [Mappings](../../guides/mappings/#searching-in-your-language)). `fuzziness`, `prefix_length`,
   `max_expansions` and `fuzzy_transpositions` find misspelled words in `match`, `multi_match` and `match_bool_prefix` (3.55.0).
 - **Query string:** `query_string` and the `q` URL parameter, in Lucene's syntax: `field:value`, `"phrases"~2`,

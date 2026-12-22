@@ -119,11 +119,12 @@ Use them to accept only the fields you planned for, with the types you chose, wi
 
 ## Searching in your language
 
-A language analyzer reduces words to their stem, so a search for `talo` finds `taloissamme`. Edgewit has 30 of
-OpenSearch's 35:
+A language analyzer reduces words to their stem, so a search for `talo` finds `taloissamme`. Edgewit has 34 of
+OpenSearch's 35. The 35th, `thai`, is refused with a 400:
 
 | Since | Analyzers |
 |---|---|
+| vNEXT | `brazilian`, `cjk`, `galician`, `greek` |
 | 4.1.0 | `arabic`, `bengali`, `bulgarian`, `czech`, `hindi`, `indonesian`, `latvian`, `persian`, `sorani` |
 | 4.0.0 | `french`, `german`, `italian`, `portuguese`, `spanish`, `swedish` |
 | 3.58.0 | `armenian`, `basque`, `catalan`, `estonian`, `lithuanian` |
@@ -150,6 +151,10 @@ words you wrote, as in OpenSearch.
 A field's analyzer is fixed when the field is mapped. To use one of these on existing data, create a new index and copy
 the documents with `_reindex`. In a cluster, upgrade every node first: a node of an older release does not know these
 analyzers and would index its copy without stems.
+
+Chinese and Japanese are written without spaces, so `cjk` has no stems. It indexes each pair of neighbouring Chinese,
+Japanese or Korean characters: `東京都` becomes `東京` and `京都`. A search for one character finds only a character that
+stands alone.
 
 ## Fields you do not search
 

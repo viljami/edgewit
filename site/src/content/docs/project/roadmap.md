@@ -15,8 +15,8 @@ on the [releases page](../releases/).
 1. **The same limit for searches between nodes.** A search past a queue of 1000 gets a 429 today, from the node its
    client asks. The parts of a search that nodes send each other will count too, as writes do since 5.1.0.
 
-1. **Custom analyzers, and the last 5 of OpenSearch's 35 language analyzers.** [30 languages](../../guides/mappings/#searching-in-your-language)
-   work today.
+1. **Custom analyzers.** Your own mix of tokenizer and filters. [34 of OpenSearch's 35 language analyzers](../../guides/mappings/#searching-in-your-language)
+   work today; `thai` needs the Java runtime's dictionary.
 
 ## Clustering
 

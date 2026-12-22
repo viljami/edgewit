@@ -11,7 +11,7 @@
 
 | Field types | `geo_shape`, `flat_object`, `scaled_float`, `half_float`, `unsigned_long`, `date_nanos`, `binary`, `alias`, `match_only_text`, `wildcard`, `knn_vector` |
 
-| Analysis | custom analyzers, normalizers, char filters, 5 of the 35 language analyzers |
+| Analysis | custom analyzers, normalizers, char filters, the `thai` analyzer |
 
 | Index APIs | legacy `_template`, `_shrink`, `_split`, `_clone`, `_segments`, `_search_shards`, `_termvectors`, `/{index}/_source/{id}` |
 
