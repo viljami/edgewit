@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.2.0](https://github.com/viljami/edgewit/compare/v5.1.0...v5.2.0) - 2026-12-22
+
+### Added
+
+- a replica keeps what it has after a failover
+
+### Fixed
+
+- refuse sidecar forwarding when the caller's identity cannot be conveyed ([#369](https://github.com/viljami/edgewit/pull/369))
+- words in query_string, scroll totals, and slow terms on many values
+
 ## [5.1.0](https://github.com/viljami/edgewit/compare/v5.0.0...v5.1.0) - 2026-12-22
 
 ### Added

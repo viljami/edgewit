@@ -119,7 +119,7 @@ two keyword fields of 1,000 values each, about 630,000 pairs of values. Best of 
 
 ### Fields with more than 65,536 values
 
-A `terms` aggregation on such a `keyword` field looked up the text of every document's value until vNEXT; now it looks
+A `terms` aggregation on such a `keyword` field looked up the text of every document's value until 5.2.0; now it looks
 up each value once per segment ([ADR 0123](adr/0123-faster-nested-buckets.md)). One million documents, a field `a`
 with 100,000 values and a field `b` with 99,991, one search each:
 
