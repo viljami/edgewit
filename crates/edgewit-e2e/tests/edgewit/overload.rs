@@ -1,6 +1,6 @@
 //! A node that gets more work than its memory holds refuses some of it and stays up (ADR 0103, ADR 0120): document
 //! writes past `indexing_pressure.memory.limit` get a 429, and so do a search past its memory limit and one past the queue
-//! of searches (ADR 0125). In a cluster the node that holds a primary refuses too (ADR 0126).
+//! of searches (ADR 0125). In a cluster the node that holds a primary refuses too (ADR 0131).
 
 use std::{fmt::Write as _, sync::Arc, time::Duration};
 
@@ -212,7 +212,7 @@ async fn parallel_bulks_get_an_answer_and_the_node_keeps_what_it_acknowledged(
 }
 
 /// The same load on three nodes, each of which gets a third of it from the clients and the writes for its primaries
-/// and replicas from the others (ADR 0126).
+/// and replicas from the others (ADR 0131).
 #[rstest]
 #[tokio::test(flavor = "multi_thread")]
 async fn parallel_bulks_to_a_cluster_leave_every_node_up_and_lose_nothing(

@@ -1,4 +1,4 @@
-//! `indexing_pressure.memory.limit` in a cluster (ADR 0126): the node that holds a shard's primary refuses the writes
+//! `indexing_pressure.memory.limit` in a cluster (ADR 0131): the node that holds a shard's primary refuses the writes
 //! that other nodes send it past its limit, item by item, and Edgewit's own writes wait for it instead.
 
 use std::{net::SocketAddr, time::Duration};
