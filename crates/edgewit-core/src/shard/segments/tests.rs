@@ -33,7 +33,7 @@ fn follower(dir: &Path) -> Shard {
 /// Copies `primary`'s last commit to `replica` as segment replication does; returns the files copied.
 fn copy(primary: &Shard, replica: &Shard) -> Vec<String> {
     let point = primary.commit_point().unwrap();
-    let Some(missing) = replica.missing_files(&point) else {
+    let Some(missing) = replica.missing_files(&point, 1) else {
         return Vec::new();
     };
     for name in &missing {
@@ -42,7 +42,7 @@ fn copy(primary: &Shard, replica: &Shard) -> Vec<String> {
             .copy_segment_file(name, || Ok(bytes.take()))
             .unwrap();
     }
-    replica.install(&point).unwrap();
+    replica.install(&point, 1).unwrap();
     missing
 }
 
@@ -79,7 +79,8 @@ fn a_following_replica_searches_the_primary_commit_it_copied() {
     assert!(!copy(&primary, &replica).is_empty());
 
     assert_eq!(searched(&replica), 2);
-    assert_eq!(replica.checkpoint(), (1, 2));
+    assert_eq!(replica.checkpoint().term, 1);
+    assert_eq!(replica.checkpoint().next_seq_no, 2);
     assert!(copy(&primary, &replica).is_empty(), "the same commit twice");
 }
 
@@ -126,7 +127,7 @@ fn a_replica_that_takes_over_indexes_the_writes_its_copy_lacked() {
     replica.refresh().unwrap();
 
     assert_eq!(searched(&replica), 2);
-    assert_eq!(replica.checkpoint().1, 2);
+    assert_eq!(replica.checkpoint().next_seq_no, 2);
 }
 
 #[test]
@@ -204,4 +205,19 @@ fn a_refresh_asked_for_waits_for_replicas_that_copy_segments(
     primary.refresh_asked().unwrap();
 
     assert_eq!(*replicas.0.lock().unwrap(), asked);
+}
+
+#[test]
+fn a_replica_of_another_term_takes_no_segments() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let primary = open(a.path());
+    let replica = follower(b.path());
+    let record = index(&primary, "a", "{}");
+    replica.apply_replicated(&[record], 1).unwrap();
+    primary.refresh().unwrap();
+    let point = primary.commit_point().unwrap();
+
+    assert_eq!(replica.missing_files(&point, 2), None);
+    replica.install(&point, 2).unwrap();
+    assert_eq!(searched(&replica), 0);
 }

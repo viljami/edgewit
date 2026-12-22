@@ -53,8 +53,7 @@ fn a_saved_history_loads_back_and_an_unreadable_one_starts_over() {
     let dir = tempfile::tempdir().unwrap();
     let mut history = History::load(dir.path(), 0).unwrap();
     history.record(&record(2, Op::Delete));
-    history.set_term(7);
-    history.save().unwrap();
+    history.set_term(7).unwrap();
 
     let loaded = History::load(dir.path(), 9).unwrap();
     assert_eq!(loaded.term(), 7);
