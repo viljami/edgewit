@@ -186,7 +186,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | `GET /_prometheus/metrics` | the exporter plugin's every gauge, the whole cluster's index statistics | the gauges Edgewit has figures for (no JVM, thread pool or cache gauges); index statistics of the shards on the scraped node; the plugin's settings are not read |
 | `_cat` text tables | numbers right-aligned | every column left-aligned; JVM gauges in `_cat/nodes` are `-` |
 | Scripts in `moving_fn` and `bucket_script` | Painless | arithmetic only: numbers, `params.name`, `+ - * / %`, parentheses and `MovingFunctions` on `values`, every number a double; anything else is a 400 |
-| `filters` aggregation | one pass over the documents | one search per bucket, so a few filters are cheap and hundreds are slow; in a cluster, all searched shards must be on one node |
+| `filters` aggregation | one pass over the documents | one search per bucket, so a few filters are cheap and hundreds are slow; works across the nodes of a cluster, but not in a point in time search in a cluster nor in a search across clusters |
 | `fields` | shows unmapped fields with `include_unmapped`; `format` on numbers | mapped fields only; a `format` on a field that is not a date is a 400 |
 | `_field_caps` | `index_filter` in the body | no `index_filter` (a body is a 400) |
 | `_cluster/allocation/explain`, `_cluster/reroute` | allocation ids, shard sizes, `retry_failed` | no `store` or `allocation_id` in explain, shard sizes count as 0, `retry_failed` does nothing |
