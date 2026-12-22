@@ -57,7 +57,8 @@ fn get_is_real_time_before_and_after_a_refresh() {
         Some(StoredDoc {
             source: r#"{"x":1}"#.to_owned(),
             version: 1,
-            seq_no: 0
+            seq_no: 0,
+            routing: None,
         })
     );
     delete(&shard, "a");
@@ -115,7 +116,8 @@ fn acknowledged_writes_survive_a_crash_without_a_commit() {
         Some(StoredDoc {
             source: r#"{"v":2}"#.to_owned(),
             version: 2,
-            seq_no: 1
+            seq_no: 1,
+            routing: None,
         })
     );
     assert_eq!(source(&shard, "b"), None);
@@ -244,6 +246,7 @@ fn generated_op(id: &str, source: &str) -> Write<'static> {
             Ok(Change::Index(source))
         }),
         generated: true,
+        routing: None,
     }
 }
 
@@ -286,4 +289,44 @@ fn a_generated_write_replayed_from_the_wal_is_indexed_once() {
     let shard = open(dir.path());
     assert_eq!(shard.searcher().num_docs(), 1);
     assert_eq!(source(&shard, "g").as_deref(), Some("{}"));
+}
+
+#[test]
+fn a_routed_document_keeps_its_routing_through_a_refresh_and_a_crash() {
+    let dir = tempfile::tempdir().unwrap();
+    let shard = open(dir.path());
+    let index_routed = |id: &str, source: &str| {
+        let source = source.to_owned();
+        shard
+            .write_routed(id, Some("user-7".to_owned()), |_| Ok(Change::Index(source)))
+            .unwrap()
+    };
+    index_routed("a", r#"{"v":1}"#);
+    shard.refresh().unwrap();
+    index_routed("b", r#"{"v":2}"#);
+    index(&shard, "c", r#"{"v":3}"#);
+    let routing = |shard: &Shard, id: &str| shard.get(id).unwrap().and_then(|doc| doc.routing);
+    assert_eq!(routing(&shard, "a").as_deref(), Some("user-7"));
+    assert_eq!(routing(&shard, "b").as_deref(), Some("user-7"));
+    drop(shard);
+
+    let shard = open(dir.path());
+    assert_eq!(
+        shard.get("b").unwrap(),
+        Some(StoredDoc {
+            source: r#"{"v":2}"#.to_owned(),
+            version: 1,
+            seq_no: 1,
+            routing: Some("user-7".to_owned()),
+        })
+    );
+    assert_eq!(routing(&shard, "a").as_deref(), Some("user-7"));
+    assert_eq!(routing(&shard, "c"), None);
+    let (records, _) = shard.snapshot().unwrap();
+    let routed: Vec<(&str, Option<&str>)> = records
+        .iter()
+        .map(|record| (record.id.as_str(), record.routing.as_deref()))
+        .collect();
+    assert!(routed.contains(&("a", Some("user-7"))));
+    assert!(routed.contains(&("c", None)));
 }

@@ -9,6 +9,7 @@ fn record(seq_no: u64, op: Op, source: Option<&str>) -> Record {
         id: format!("id-{seq_no}"),
         version: 1,
         source: source.map(str::to_owned),
+        routing: None,
     }
 }
 

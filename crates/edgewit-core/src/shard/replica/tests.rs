@@ -97,6 +97,7 @@ fn a_checkpoint_survives_a_restart_with_its_term() {
         id: "y".to_owned(),
         version: 1,
         source: Some("{}".to_owned()),
+        routing: None,
     };
     replica.apply_replicated(&[record], 4).unwrap();
     replica.refresh().unwrap();
@@ -115,6 +116,7 @@ fn replicated_records_that_leave_a_gap_are_refused() {
         id: format!("d{seq_no}"),
         version: 1,
         source: Some("{}".to_owned()),
+        routing: None,
     };
     assert_eq!(replica.apply_replicated(&[at(0), at(1)], 1).unwrap(), 2);
     assert!(replica.apply_replicated(&[at(3)], 1).is_err());

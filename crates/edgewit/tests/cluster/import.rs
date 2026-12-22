@@ -40,6 +40,7 @@ fn single_node(data_dir: &Path) {
             id: Some(n.to_string()),
             payload: Payload::Source(json!({"n": n}).to_string()),
             pipeline: None,
+            routing: None,
         })
         .collect();
     let items = bulk::execute(&engine, operations, true, &|_, _| Ok(())).unwrap();

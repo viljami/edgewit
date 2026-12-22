@@ -15,6 +15,7 @@ fn record(seq_no: u64) -> Record {
         source: Some(format!(
             r#"{{"n":{seq_no},"text":"some words to fill the line"}}"#
         )),
+        routing: None,
     }
 }
 

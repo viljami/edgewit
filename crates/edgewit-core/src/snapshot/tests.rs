@@ -73,6 +73,7 @@ fn a_snapshot_keeps_its_shards_and_description() {
         id: "1".into(),
         version: 1,
         source: Some(r#"{"a":1}"#.into()),
+        routing: None,
     }];
     layout::write_shard(
         &crate::snapshot::store::FsStore::new(location.path()),

@@ -10,6 +10,7 @@ fn record(seq_no: u64, source_len: usize) -> Record {
         id: format!("{seq_no}"),
         version: 1,
         source: Some("x".repeat(source_len)),
+        routing: None,
     }
 }
 
