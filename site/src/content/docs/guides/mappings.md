@@ -119,7 +119,7 @@ Use them to accept only the fields you planned for, with the types you chose, wi
 
 ## Fields you do not search
 
-Three parameters decide what a field can be used for. They work as in OpenSearch (vNEXT):
+Three parameters decide what a field can be used for. They work as in OpenSearch (3.52.1):
 
 | Parameter | Effect |
 |---|---|
