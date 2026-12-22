@@ -95,7 +95,7 @@
 
 | `POST /{index}/_update_by_query` | Update by query, without a script: each match is indexed again with its current source |
 
-| `POST /_reindex` | Reindex without a script: `source` with `query` and `size`, `dest` with `op_type` and `pipeline`, `max_docs`, `conflicts`; [from another cluster](../../guides/moving-from-opensearch/) with `source.remote` and `source._source` (vNEXT) |
+| `POST /_reindex` | Reindex without a script: `source` with `query` and `size`, `dest` with `op_type` and `pipeline`, `max_docs`, `conflicts`; [from another cluster](../../guides/moving-from-opensearch/) with `source.remote` and `source._source` (6.2.0) |
 
 | `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}`, `GET /_snapshot` | Snapshot repositories of type `fs` (under `path.repo`), `s3` (Amazon S3 or a store that speaks its API, such as MinIO), `azure` and `gcs`; credentials come from environment variables, never from repository settings |
 

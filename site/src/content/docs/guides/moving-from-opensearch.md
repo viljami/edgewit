@@ -3,7 +3,7 @@ title: Moving from OpenSearch
 description: Copy indices from OpenSearch into Edgewit over HTTP with _reindex, and their mappings, templates, pipelines and aliases with a script.
 ---
 
-Edgewit reads documents straight from a running OpenSearch, with OpenSearch's own `_reindex` request (vNEXT). Three
+Edgewit reads documents straight from a running OpenSearch, with OpenSearch's own `_reindex` request (6.2.0). Three
 steps move an index: allow the old cluster, create the index, copy the documents.
 
 ## Allow the old cluster
