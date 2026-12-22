@@ -316,6 +316,71 @@ fn term_patterns_refuse_other_field_types(items: Items) {
     );
 }
 
+/// With every field as the default, a field that cannot hold the text matches nothing; otherwise the query fails.
+#[rstest]
+#[case::word_on_a_number(json!({"query": "n:abc"}), Some(&[][..]))]
+#[case::pattern_on_a_number(json!({"query": "n:ab*"}), Some(&[][..]))]
+#[case::range_on_a_number(json!({"query": "n:[a TO b]"}), Some(&[][..]))]
+#[case::bad_regex(json!({"query": "t:/[a/"}), Some(&[][..]))]
+#[case::other_clauses_still_match(json!({"query": "n:abc OR t:dog"}), Some(&["2"][..]))]
+#[case::star_among_the_fields(json!({"query": "n:abc", "fields": ["t", "*"]}), Some(&[][..]))]
+#[case::pattern_over_every_field(json!({"query": "fo*"}), Some(&["1", "2"][..]))]
+#[case::strict_word(json!({"query": "n:abc", "lenient": false}), None)]
+#[case::strict_pattern(json!({"query": "n:ab*", "lenient": false}), None)]
+#[case::strict_range(json!({"query": "n:[a TO b]", "lenient": false}), None)]
+#[case::strict_pattern_over_every_field(json!({"query": "fo*", "lenient": false}), None)]
+#[case::listed_fields_are_strict(json!({"query": "n:abc", "fields": ["t"]}), None)]
+#[case::lenient_listed_fields(json!({"query": "fo*", "fields": ["t", "n"], "lenient": true}), Some(&["1", "2"][..]))]
+fn query_string_is_lenient_over_every_field(
+    items: Items,
+    #[case] options: Value,
+    #[case] expected: Option<&[&str]>,
+) {
+    let answer = items.search(&json!({"query": {"query_string": options}}));
+    match expected {
+        None => assert!(answer.is_err(), "{:?}", answer.map(|found| found.hits)),
+        Some(expected) => {
+            let mut ids: Vec<String> = answer
+                .unwrap()
+                .hits
+                .iter()
+                .map(|hit| hit["_id"].as_str().unwrap().to_owned())
+                .collect();
+            ids.sort();
+            assert_eq!(ids, expected);
+        }
+    }
+}
+
+/// A pattern or a range on several fields scores its best field, plus `tie_breaker` times the others;
+/// `simple_query_string` sums them.
+#[rstest]
+#[case::wildcard("query_string", json!({"query": "wol*"}), 1.0)]
+#[case::regex("query_string", json!({"query": "/wol.*/"}), 1.0)]
+#[case::tie_breaker("query_string", json!({"query": "wol*", "fields": ["t", "k"], "tie_breaker": 0.5}), 1.5)]
+#[case::field_boosts("query_string", json!({"query": "wol*", "fields": ["t^3", "k"]}), 3.0)]
+#[case::range("query_string", json!({"query": "[7 TO 7]", "fields": ["n^2", "k"]}), 2.0)]
+#[case::simple("simple_query_string", json!({"query": "wol*", "fields": ["t", "k"]}), 2.0)]
+fn query_string_scores_the_best_field(
+    items: Items,
+    #[case] name: &str,
+    #[case] options: Value,
+    #[case] expected: f64,
+) {
+    items.put("6", &json!({"k": "wolf", "t": "wolf", "n": 7}));
+    items.engine.refresh("items").unwrap();
+
+    let found = items.search(&json!({"query": {name: options}})).unwrap();
+
+    let scores: Vec<f64> = found
+        .hits
+        .iter()
+        .map(|hit| hit["_score"].as_f64().unwrap())
+        .collect();
+    assert_eq!(scores.len(), 1, "{:?}", found.hits);
+    assert!((scores[0] - expected).abs() < 1e-6, "{scores:?}");
+}
+
 /// Lucene's doc ids follow the order segments were written in, and `_doc` and full ties sort by them: so documents of
 /// later refreshes come after earlier ones, whatever order tantivy lists the segments in (#134).
 #[rstest]
