@@ -131,6 +131,25 @@ fn recovery_opens_only_indices_with_something_to_replay() {
 }
 
 #[test]
+fn counting_documents_makes_no_files_for_an_index_never_written_to() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = engine(dir.path());
+    first.recover().unwrap();
+    let idle = create(&first, "idle");
+    let written = create(&first, "written");
+    put(&first, "written", "1", "{}");
+    first.refresh("written").unwrap();
+    drop(first);
+
+    let second = engine(dir.path());
+    second.recover().unwrap();
+
+    assert_eq!(second.doc_count(&idle).unwrap(), 0);
+    assert!(!dir.path().join("indices").join(&idle.uuid).exists());
+    assert_eq!(second.doc_count(&written).unwrap(), 1);
+}
+
+#[test]
 fn refresh_resolves_expressions() {
     let dir = tempfile::tempdir().unwrap();
     let engine = engine(dir.path());
