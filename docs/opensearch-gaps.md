@@ -81,7 +81,7 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 | Dashboards tenants | `tenant_permissions` are kept, grant nothing; no `securitytenant` header |
 | LDAP, Active Directory, OIDC, SAML, JWT, proxy and client-certificate authentication | Basic with internal users only |
 | API keys and on-behalf-of tokens | |
-| `COMPLIANCE_EXTERNAL_CONFIG`, `resolve_bulk_requests`, and the `webhook`, `external_opensearch` and data stream audit sinks | The audit log is in 3.41.0, watched document reads and writes (`COMPLIANCE_DOC_*`) in 3.44.0, and security configuration and settings changes in vNEXT (ADR 0076); these are the rest of its milestone 2 |
+| `COMPLIANCE_EXTERNAL_CONFIG`, `resolve_bulk_requests`, and the data stream and `kafka` audit sinks | The audit log is in 3.41.0, watched document reads and writes (`COMPLIANCE_DOC_*`) in 3.44.0, security configuration and settings changes after it, and the `webhook` and `external_opensearch` sinks in vNEXT (ADR 0076) |
 | `api/securityconfig`, `api/allowlist`, `api/nodesdn`, `api/ssl/*`, `api/cache`, `api/tenants`, `api/migrate`, `api/validate` | 404 like any unknown path |
 | The REST API changing a cluster's configuration | A cluster needs `security.source = "files"`; changes through the API would need the cluster state to carry the configuration |
 | `do_not_fail_on_forbidden` | A wildcard that reaches a forbidden index refuses the whole request, as OpenSearch does by default |

@@ -1,5 +1,6 @@
 //! Configuration (spec §6, ADR 0003): defaults < TOML file < `EDGEWIT_*` environment variables, fail fast.
 
+pub mod audit;
 pub mod cluster;
 mod env;
 pub mod plugins;
@@ -47,9 +48,25 @@ const KEYS: &[&str] = &[
     "security.restapi_roles_enabled",
     "security.audit.type",
     "security.audit.index",
+    "security.audit.http_endpoints",
+    "security.audit.enable_ssl",
+    "security.audit.verify_hostnames",
+    "security.audit.enable_ssl_client_auth",
+    "security.audit.pemtrustedcas_filepath",
+    "security.audit.pemcert_filepath",
+    "security.audit.pemkey_filepath",
+    "security.audit.username",
+    "security.audit.password",
+    "security.audit.webhook.url",
+    "security.audit.webhook.format",
+    "security.audit.webhook.ssl.verify",
+    "security.audit.webhook.ssl.pemtrustedcas_filepath",
     "plugins.sidecars",
     "plugins.timeout_secs",
 ];
+
+/// The keys whose value is never echoed.
+const SECRET_KEYS: &[&str] = &["security.audit.password", "security.audit.webhook.url"];
 
 /// tantivy's minimum writer memory budget.
 const MIN_WRITER_MEMORY_MB: u64 = 15;
@@ -301,6 +318,7 @@ pub fn load(
                 config.transport.tls.files().is_some(),
             )
         })
+        .or_else(|| audit::check(&config.security.audit))
     {
         return Err(invalid(&table, &sources, key, reason));
     }
@@ -372,7 +390,8 @@ fn invalid(
         .get(key)
         .map_or_else(String::new, |var| format!(" (from {var})"));
     let value = lookup(table, key)
-        .filter(|_| KEYS.contains(&key))
+        // A password and a webhook URL (a Slack URL holds its token) are secrets.
+        .filter(|_| KEYS.contains(&key) && !SECRET_KEYS.contains(&key))
         .map_or_else(String::new, |value| format!(" = {value}"));
     ConfigError(format!("invalid config: {key}{source}{value}: {reason}"))
 }

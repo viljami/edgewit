@@ -193,5 +193,5 @@ OpenSearch's security plugin is implemented for internal users, roles, role mapp
 [Users and roles](../../guides/users-and-roles/)), document- and field-level security included on a single node (in a cluster, searches of a restricted index are
 refused), and
 its audit log with the audit API and the compliance events of watched documents (see
-[Audit logs](../../guides/users-and-roles/#audit-logs)). The compliance events of the security configuration and of settings changes are recorded too. `COMPLIANCE_EXTERNAL_CONFIG`, field masking, API keys, document- and field-level security in a cluster, and tenants are not yet; they come
+[Audit logs](../../guides/users-and-roles/#audit-logs)). The compliance events of the security configuration and of settings changes are recorded too, and events go to this cluster, another cluster or a webhook, as with the plugin's `internal_opensearch`, `external_opensearch` and `webhook` types. `COMPLIANCE_EXTERNAL_CONFIG`, field masking, API keys, document- and field-level security in a cluster, and tenants are not yet; they come
 in that order.

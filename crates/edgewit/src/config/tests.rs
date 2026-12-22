@@ -388,10 +388,10 @@ fn audit_type_and_index_come_from_either_variable(
 fn an_audit_type_edgewit_does_not_have_is_refused() {
     let err = load_env(&[
         ("EDGEWIT_DATA_DIR", "/d"),
-        ("plugins.security.audit.type", "webhook"),
+        ("plugins.security.audit.type", "noop"),
     ])
     .unwrap_err();
-    assert!(err.0.contains("unknown variant `webhook`"), "{err}");
+    assert!(err.0.contains("unknown variant `noop`"), "{err}");
 }
 
 #[test]

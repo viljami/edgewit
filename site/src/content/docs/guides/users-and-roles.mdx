@@ -192,7 +192,7 @@ sign-ins are logged with the user name and client address, never the password.
 | `security.password_strength` | `EDGEWIT_SECURITY__PASSWORD_STRENGTH` | `strong` | The minimum strength of a new password |
 | `security.password_min_length` | `EDGEWIT_SECURITY__PASSWORD_MIN_LENGTH` | none | The minimum length of a new password |
 | `security.restapi_roles_enabled` | `EDGEWIT_SECURITY__RESTAPI_ROLES_ENABLED` | `all_access,security_rest_api_access` | The roles that may manage users and roles |
-| `security.audit.type` | `EDGEWIT_SECURITY__AUDIT__TYPE` or OpenSearch's `plugins.security.audit.type` | `none` | Where [audit events](#audit-logs) go: `internal_opensearch`, `debug` or `log4j` |
+| `security.audit.type` | `EDGEWIT_SECURITY__AUDIT__TYPE` or OpenSearch's `plugins.security.audit.type` | `none` | Where [audit events](#audit-logs) go: `internal_opensearch`, `external_opensearch`, `webhook`, `debug` or `log4j` |
 | `security.audit.index` | `EDGEWIT_SECURITY__AUDIT__INDEX` or OpenSearch's `plugins.security.audit.config.index` | `'security-auditlog-'YYYY.MM.dd` | The audit index, a date pattern in UTC |
 | | `EDGEWIT_INITIAL_ADMIN_PASSWORD` or OpenSearch's `OPENSEARCH_INITIAL_ADMIN_PASSWORD` | none | The `admin` user's password on the first start. Never in the config file |
 
@@ -253,6 +253,45 @@ docker run -e plugins.security.audit.type=internal_opensearch ... edgewit
 | `internal_opensearch` | A daily index, `security-auditlog-2026.12.21`, that you search like any other |
 | `debug` | One JSON line per event on standard output |
 | `log4j` | One JSON line per event in the server log, target `audit` |
+| `external_opensearch` | The same daily index on another OpenSearch or Edgewit cluster |
+| `webhook` | One HTTP request per event, for example to Slack |
+
+To keep the audit log away from the people it watches, send it to another cluster. The settings are OpenSearch's
+`plugins.security.audit.config.*`, here under `security.audit.*`:
+
+```toml
+[security.audit]
+type = "external_opensearch"
+http_endpoints = ["audit-1:9200", "audit-2:9200"]  # tried in order
+enable_ssl = true
+pemtrustedcas_filepath = "/etc/edgewit/audit-ca.pem"  # else the system's authorities
+username = "auditwriter"
+```
+
+Give the password in `EDGEWIT_SECURITY__AUDIT__PASSWORD` (or `plugins.security.audit.config.password`), never in
+the file. `verify_hostnames = false` accepts a certificate that does not name the host, and `enable_ssl_client_auth`
+with `pemcert_filepath` and `pemkey_filepath` shows a client certificate. Edgewit creates each day's index first, so
+an Edgewit cluster takes the events as well as an OpenSearch one.
+
+A webhook gets one request per event, in the format the plugin names:
+
+```bash
+docker run -e plugins.security.audit.type=webhook \
+  -e plugins.security.audit.config.webhook.format=slack \
+  -e plugins.security.audit.config.webhook.url="$SLACK_WEBHOOK_URL" ... edgewit
+```
+
+| `webhook.format` | Request |
+|---|---|
+| `TEXT` (default) | `POST` of `field: value` lines |
+| `JSON` | `POST` of the event |
+| `SLACK` | `POST` of `{"text": ...}` with the lines of `TEXT` |
+| `URL_PARAMETER_GET` | `GET` with the fields as query parameters |
+| `URL_PARAMETER_POST` | `POST` with the fields as query parameters |
+
+Only a `200` answer within five seconds counts; any other event goes to the server log instead, as with every
+destination that cannot take it. `webhook.ssl.verify = false` trusts any certificate, and
+`webhook.ssl.pemtrustedcas_filepath` names the authorities to trust.
 
 What is recorded:
 
@@ -383,7 +422,7 @@ They are off by default; take them out of `disabled_categories` to record them:
 
 A setting whose name holds `password`, `secret` or `token` shows its values as `***REDACTED***`.
 
-Not recorded yet: `COMPLIANCE_EXTERNAL_CONFIG`, and the `webhook` and `external_opensearch` destinations. In a
+Not recorded yet: `COMPLIANCE_EXTERNAL_CONFIG`. In a
 cluster, a write is recorded only when its primary shard is on the node that received it. These come next.
 
 ## Not supported yet

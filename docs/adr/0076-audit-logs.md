@@ -19,8 +19,9 @@ The rest of the security plugin, in milestones, each usable alone:
 1. **Audit log** (this ADR).
 2. **Compliance audit**, in three parts. First, reads and writes of watched indices and fields (`COMPLIANCE_DOC_*`,
    below, in 3.44.0). Second, changes to the security configuration (`COMPLIANCE_INTERNAL_CONFIG_WRITE`) and to
-   cluster and index settings (`CLUSTER_SETTINGS_CHANGED`, `INDEX_SETTINGS_CHANGED`), below, in vNEXT. Third,
-   `COMPLIANCE_EXTERNAL_CONFIG`, `resolve_bulk_requests`, and the `webhook` and `external_opensearch` sinks.
+   cluster and index settings (`CLUSTER_SETTINGS_CHANGED`, `INDEX_SETTINGS_CHANGED`), below. Third, the `webhook` and
+   `external_opensearch` sinks (below, in vNEXT); `COMPLIANCE_EXTERNAL_CONFIG` and `resolve_bulk_requests` are left
+   for later.
 3. **Field masking**: `masked_fields`, hashed or replaced by regular expression.
 4. **API keys**: `_plugins/_security/api/apitokens` and `Authorization: ApiKey` (OpenSearch 3.7).
 5. **Document- and field-level security in a cluster**: the coordinating node sends the user's restriction with each
@@ -39,15 +40,30 @@ a list. `body_logging_exclusions` and `action_groups` are accepted and dropped, 
 settings. The compliance settings are kept and shown; the document events among them are recorded as below.
 
 **Where events go is a node setting**, as `plugins.security.audit.type` is: `security.audit.type` (or OpenSearch's
-variable) is `none` (default, as in OpenSearch: nothing is recorded), `internal_opensearch`, `debug` or `log4j`.
+variable) is `none` (default, as in OpenSearch: nothing is recorded), `internal_opensearch`, `external_opensearch`, `webhook`, `debug` or `log4j`.
 `internal_opensearch` writes to `security.audit.index` (`plugins.security.audit.config.index`, default
 `'security-auditlog-'YYYY.MM.dd`, a Joda date pattern in UTC), created with one shard and `auto_expand_replicas: 0-1`
 as the plugin creates it, through the node's own API (the coordinating API in a cluster) and without the security
 layer, so the sink never audits itself. `debug` prints one JSON line per event; `log4j` writes one to the server log
-under the target `audit`. Other types (`webhook`, `external_opensearch`, `internal_opensearch_data_stream`, `kafka`)
-stop startup. Events wait in a bounded queue of 100,000 (the plugin's `max_queue_len`) and are written in batches off
+under the target `audit`. Other types (`internal_opensearch_data_stream`, `kafka`, `noop`, a class name) stop startup.
+
+`external_opensearch` writes the same daily index on another cluster through its `_bulk` API, refreshed at once as
+the plugin's client refreshes: `security.audit.http_endpoints` (`host:port`, a scheme stripped, default
+`localhost:9200`) are tried in order until one takes the batch; `enable_ssl` speaks HTTPS, trusting
+`pemtrustedcas_filepath` (else the system's authorities), checking the host name unless `verify_hostnames` is off,
+and showing `pemcert_filepath` and `pemkey_filepath` with `enable_ssl_client_auth`; `username` and `password` send
+basic authentication. Each index is created first, once per process, with the internal sink's settings, so an
+Edgewit cluster, which does not create indices on write, takes the events too; a refused creation is only logged.
+`webhook` sends one request per event to `security.audit.webhook.url` in `webhook.format`, as the plugin's
+`WebhookSink`: `URL_PARAMETER_GET` (a `GET` with the fields as query parameters), `URL_PARAMETER_POST` (the same as a
+`POST` with no body), `TEXT` (default; `field: value` lines, `text/plain`), `JSON` (the event) or `SLACK`
+(`{"text": …}` with the lines of `TEXT`), with `username` and `password` as basic authentication, trusting
+`webhook.ssl.pemtrustedcas_filepath` (else the system's authorities) or anything with `webhook.ssl.verify: false`.
+Only a `200` is a success, within five seconds. Settings are read from `security.audit.*` or OpenSearch's
+`plugins.security.audit.config.*` variables; the password and the webhook URL (a Slack URL holds its token) are never
+echoed in an error. Events wait in a bounded queue of 100,000 (the plugin's `max_queue_len`) and are written in batches off
 the request path; a full queue drops an event with a warning instead of holding up the request. Events that cannot be
-indexed go to the server log, as the plugin's fallback sink takes them.
+written go to the server log, as the plugin's fallback sink takes them.
 
 **Events.** Every event has the plugin's common fields (`audit_format_version: 4`, `audit_category`, `@timestamp` as
 `yyyy-MM-dd'T'HH:mm:ss.SSS+00:00`, `audit_node_*`, `audit_cluster_name`, `audit_request_layer`,
@@ -145,6 +161,13 @@ Recorded as the plugin's `ComplianceConfig`, indexing listener and read callback
   zjsonpatch for the same change.
 - `COMPLIANCE_INTERNAL_CONFIG_READ` is never recorded: Edgewit has no security index for a user to read, and the
   plugin records only those reads. `COMPLIANCE_EXTERNAL_CONFIG` is not recorded yet (milestone 2, third part).
+- A webhook or external cluster setting that cannot work (a webhook type without a URL, a user without a password, a
+  client certificate missing, an unknown format) stops startup; the plugin logs it and drops or falls back.
+- `TEXT` and `SLACK` show a field that is not a string as JSON, where the plugin prints the Java object
+  (`[Ljava.lang.String;@…` for the indices); `SLACK` escapes the text as JSON, where the plugin sends it unescaped.
+- `external_opensearch` sends a batch as one `_bulk`, where the plugin indexes each event with its own request. The
+  `_content` forms of the PEM settings, `pemkey_password`, the JKS settings and `enabled_ssl_ciphers` /
+  `enabled_ssl_protocols` are not taken: rustls's safe defaults apply.
 - `INDEX_SETTINGS_CHANGED` shows the old values of the first index the request names, as the plugin does, flattened as
   `GET {index}/_settings` shows them.
 
