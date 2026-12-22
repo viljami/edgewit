@@ -21,6 +21,9 @@ use tower::ServiceExt;
 use super::{Cluster, STATE_VERSION};
 use crate::{error::OpenSearchError, node::Node, security::identity};
 
+mod escape;
+pub use escape::percent_decode;
+
 /// The transport path a forwarded request is sent to, followed by its own path.
 pub const FORWARD: &str = "/_cluster_internal/forward";
 
@@ -68,6 +71,8 @@ pub enum Kind {
     NodesStats,
     /// `_snapshot/{repository}/_verify`: every live node checks the shared repository.
     Verify,
+    /// A scroll: on the node holding it, every node's when freeing `_all` (ADR 0094).
+    Held,
 }
 
 /// What `method path` is.
@@ -95,6 +100,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         {
             Kind::Metadata
         }
+        ["_search", "scroll", ..] => Kind::Held,
         ["_bulk"] | [_, "_bulk"] => Kind::Bulk,
         ["_search" | "_count" | "_msearch"] | [_, "_search" | "_count" | "_msearch"] => {
             Kind::Search
@@ -172,6 +178,7 @@ async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
         Kind::Snapshot => super::copy::snapshot(context, request).await,
         Kind::NodesStats => super::stats::nodes(context, request).await,
         Kind::Verify => super::verify::run(context, request).await,
+        Kind::Held => super::held::route::run(context, request).await,
     }
 }
 
@@ -471,28 +478,6 @@ fn unavailable(reason: &str) -> Response {
         ..IndexError::recovering()
     };
     OpenSearchError::from(error).into_response()
-}
-
-/// `text` with `%XX` escapes decoded; invalid escapes stay as they are.
-#[must_use]
-pub fn percent_decode(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut at = 0;
-    while at < bytes.len() {
-        let escaped = (bytes[at] == b'%')
-            .then(|| bytes.get(at + 1..at + 3))
-            .flatten()
-            .and_then(|hex| u8::from_str_radix(std::str::from_utf8(hex).ok()?, 16).ok());
-        if let Some(byte) = escaped {
-            out.push(byte);
-            at += 3;
-        } else {
-            out.push(bytes[at]);
-            at += 1;
-        }
-    }
-    String::from_utf8_lossy(&out).into_owned()
 }
 
 #[cfg(test)]

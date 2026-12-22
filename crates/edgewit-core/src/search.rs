@@ -139,6 +139,7 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
             scoring,
             now,
             target,
+            place: target,
             peers: &peers,
         };
         let started = std::time::Instant::now();
@@ -253,6 +254,8 @@ struct Plan<'a> {
     scoring: bool,
     now: i64,
     target: usize,
+    /// The shard's place for `_shard_doc` ([`collect::TopHits::place`]).
+    place: usize,
     peers: &'a [tantivy::Searcher],
 }
 
@@ -299,6 +302,7 @@ fn collect_target(
         scoring: plan.scoring,
         index: Arc::from(meta.name.as_str()),
         target: plan.target,
+        place: plan.place,
         bases: Arc::new(bases),
         constant: boolean::constant_score(&*query),
         // Past `track_total_hits` (plus the matches the count leaves out) the total shows only a lower bound.

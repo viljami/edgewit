@@ -288,24 +288,15 @@ async fn run_search(
         return Err(unsupported("A point in time search", None).into());
     }
     if pit.is_some() || scroll.is_some() {
-        scroll::single_node(cluster.as_ref())?;
+        scroll::single_node(cluster.as_ref().filter(|_| pit.is_some()))?;
         let mut body = match pit {
             Some(_) if !request.indexless => return Err(pit::on_index_path().into()),
             Some((_, id, keep)) => pit::search_in(contexts, id, keep, parsed).await?,
             None => {
                 let keep = scroll.unwrap_or_default();
-                if request.reader.restricts() {
-                    let (targets, _) =
-                        restrictions::targets(&engine, &request.reader, &request.index)
-                            .map_err(OpenSearchError::from)?;
-                    restrictions::refuse_masked(
-                        targets.iter().map(|(meta, _)| meta),
-                        &request.body,
-                    )
-                    .map_err(OpenSearchError::from)?;
-                }
                 let owner = (request.user, request.reader);
-                scroll::start(engine, contexts, owner, request.index, parsed, &keep).await?
+                let opened = (request.index, request.body);
+                scroll::start((engine, contexts, cluster), owner, opened, parsed, &keep).await?
             }
         };
         body["took"] = json!(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));

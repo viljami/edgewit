@@ -69,6 +69,22 @@ pub fn shard_phase(
     if let Some(collapse) = &request.collapse {
         return super::collapse::shard_phase(targets, request, collapse);
     }
+    let places: Vec<usize> = (0..targets.len()).collect();
+    placed_phase(targets, &places, request)
+}
+
+/// The query phase of `request` on `targets`, each at its place in `places` among every shard the search reads,
+/// which `_shard_doc` sorts by: a scroll or point in time over the nodes of a cluster numbers the shards of every
+/// node.
+///
+/// # Errors
+///
+/// Those of [`super::search`].
+pub fn placed_phase(
+    targets: &[Target],
+    places: &[usize],
+    request: &SearchRequest,
+) -> Result<Vec<ShardPartial>, IndexError> {
     let now = now();
     let window = request.from.saturating_add(request.size);
     let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
@@ -92,6 +108,7 @@ pub fn shard_phase(
             scoring,
             now,
             target,
+            place: places.get(target).copied().unwrap_or(target),
             peers: &peers,
         };
         let started = std::time::Instant::now();
