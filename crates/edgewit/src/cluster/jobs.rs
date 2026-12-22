@@ -8,7 +8,7 @@ use std::{sync::Arc, time::Duration};
 use axum::{
     body::{Body, to_bytes},
     extract::Request,
-    http::{Method, header},
+    http::{Method, StatusCode, header},
     response::Response,
 };
 use edgewit_core::{catalog::IndexMeta, engine::peers::Peers, error::IndexError};
@@ -20,6 +20,9 @@ use super::{
     route::{Context, run_here},
     shards, sync,
 };
+
+/// OpenSearch's reason for refusing a write while no cluster manager is elected.
+const NO_MANAGER: &str = "blocked by: [SERVICE_UNAVAILABLE/2/no cluster-manager];";
 
 /// The cluster as the engine's jobs reach it, through this node's coordinating API.
 pub struct Gateway {
@@ -104,13 +107,15 @@ impl Peers for Gateway {
         block_on(answer(super::route::metadata_now(&self.context, request))).map(|_| ())
     }
 
-    fn put_mapping(&self, name: &str, body: Vec<u8>) -> Result<(), String> {
+    fn put_mapping(&self, name: &str, body: Vec<u8>) -> Result<(), IndexError> {
         let mut request = request(
             &format!("/{name}/_mapping"),
             String::from_utf8_lossy(&body).into_owned(),
         );
         *request.method_mut() = Method::PUT;
-        block_on(answer(super::route::metadata_now(&self.context, request))).map(|_| ())
+        block_on(outcome(super::route::metadata_now(&self.context, request)))
+            .map(|_| ())
+            .map_err(Failure::of_a_write)
     }
 
     fn put_files(&self, files: &[(String, String)]) -> Result<(), String> {
@@ -139,24 +144,58 @@ fn request(uri: &str, body: String) -> Request {
     request
 }
 
+/// Why a request to the cluster failed.
+#[derive(Debug)]
+struct Failure {
+    status: StatusCode,
+    reason: String,
+}
+
+impl Failure {
+    /// The failure of a write that needed the request: its own fault when the request was refused, else a 503, which
+    /// clients answer by sending the write again.
+    fn of_a_write(self) -> IndexError {
+        if self.status.is_client_error() {
+            return IndexError::illegal_argument(self.reason);
+        }
+        IndexError {
+            reason: self.reason,
+            ..IndexError::recovering()
+        }
+    }
+}
+
 /// The JSON object a response holds, or its error's reason.
 async fn answer(response: impl Future<Output = Response>) -> Result<Map<String, Value>, String> {
+    outcome(response).await.map_err(|failure| failure.reason)
+}
+
+/// The JSON object a response holds, or why it failed.
+async fn outcome(response: impl Future<Output = Response>) -> Result<Map<String, Value>, Failure> {
     let response = response.await;
-    let ok = response.status().is_success();
+    let status = response.status();
+    let failure = |reason| Failure { status, reason };
     let bytes = to_bytes(response.into_body(), usize::MAX)
         .await
-        .map_err(|err| err.to_string())?;
+        .map_err(|err| failure(err.to_string()))?;
     let Ok(Value::Object(object)) = serde_json::from_slice::<Value>(&bytes) else {
-        return Err(String::from_utf8_lossy(&bytes).into_owned());
+        return Err(failure(String::from_utf8_lossy(&bytes).into_owned()));
     };
-    if ok {
+    if status.is_success() {
         return Ok(object);
     }
-    Err(object
-        .get("error")
-        .and_then(|error| error.get("reason"))
-        .and_then(Value::as_str)
-        .map_or_else(|| Value::Object(object.clone()).to_string(), str::to_owned))
+    let error = object.get("error");
+    let field = |name| {
+        error
+            .and_then(|error| error.get(name))
+            .and_then(Value::as_str)
+    };
+    let reason = if field("type") == Some("cluster_manager_not_discovered_exception") {
+        NO_MANAGER.to_owned()
+    } else {
+        field("reason").map_or_else(|| Value::Object(object.clone()).to_string(), str::to_owned)
+    };
+    Err(failure(reason))
 }
 
 /// Runs the due rollup jobs every second and ISM every `ism_every`, while this node is the cluster manager, and
