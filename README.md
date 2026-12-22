@@ -25,8 +25,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Backups:** incremental snapshots to a directory, S3, Azure or Google Cloud, on a schedule.
 - **Security, on by default:** HTTPS, users, roles, document- and field-level security, field masking, API keys, audit
   logs and Dashboards tenants, with the REST API of OpenSearch's security plugin.
-- **Limits that protect the node:** searches and writes that would take too much memory get OpenSearch's 429, and a search
-  stops at its `timeout`.
+- **Limits that protect the node:** searches and writes that would take too much memory get OpenSearch's 429, from
+  the node a client asks and from the nodes that hold the shards, and a search stops at its `timeout`.
 - **Tools:** Grafana's OpenSearch data source and OpenSearch Dashboards work, and CI tests both. Prometheus reads
   `/_prometheus/metrics`.
 - **A change feed:** `GET /_edgewit/{index}/_changes` lists every change since a cursor, so another system can keep a copy
