@@ -173,8 +173,8 @@ answers once the moves are done. A moved copy is copied whole from its primary, 
 When a data node leaves, its replicas wait for it for `index.unassigned.node_left.delayed_timeout` (1 minute by
 default, as in OpenSearch), and `_cluster/health` counts them in `delayed_unassigned_shards`. A node that is back in
 time keeps its copies, and each replica gets only the writes it missed (a whole copy only when its primary no longer
-keeps them). Raise the timeout
-before a longer maintenance:
+keeps them). A copy that is cut short counts for nothing and starts again (vNEXT). Raise the timeout before a longer
+maintenance:
 
 ```sh
 curl -s -XPUT 'localhost:9200/_all/_settings' -H 'content-type: application/json' \
