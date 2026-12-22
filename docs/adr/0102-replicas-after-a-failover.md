@@ -32,7 +32,7 @@ the checkpoint and the new primary sends what follows.
 - **A replaced copy is closed to requests that opened it before.** A whole copy removes the replica's files first. A
   request that already held the old copy goes on reading it; a refresh or merge of it does nothing, and a write to it
   is refused, and its index writer is ended before the files go, so nothing of the old copy ends up among the files of
-  the new one (amended in vNEXT; before, a `_refresh` at that moment could answer 500, and the copy itself could fail
+  the new one (amended in 5.1.0; before, a `_refresh` at that moment could answer 500, and the copy itself could fail
   and start again).
 
 ## Consequences

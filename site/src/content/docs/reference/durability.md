@@ -18,7 +18,7 @@ Edgewit keeps what OpenSearch keeps with its default `index.translog.durability:
   is logged and dropped.
 - **A full disk loses nothing acknowledged.** Writes and refreshes fail with a `500` until there is space again. The
   documents acknowledged before stay in the WAL, and the first refresh that succeeds makes them searchable. Before
-  vNEXT, a full disk could lose documents: [update](../../getting-started/installation/) if yours has ever run out of
+  5.1.0, a full disk could lose documents: [update](../../getting-started/installation/) if yours has ever run out of
   space.
 - **Clean shutdown replays nothing.** On `SIGTERM` or `SIGINT`, Edgewit stops accepting connections, lets requests in
   flight finish for up to five seconds, commits every changed index and deletes the WAL segments the commit covers.
