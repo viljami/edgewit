@@ -135,6 +135,11 @@ impl Counter<'_> {
             },
             Query::DisMax { queries, .. } => self.any(queries, scores)?,
             Query::Fuzzy(query) => self.near(query)?,
+            Query::Nested(query) => Shape {
+                form: Form::Whole,
+                boosted: true,
+                ..self.shape(&query.query, scores)?
+            },
             Query::MatchAll { .. } => Shape::whole(vec![EVERY_DOCUMENT]),
             leaf => Shape::whole(vec![Clause {
                 key: self.key(leaf),

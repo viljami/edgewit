@@ -216,18 +216,50 @@ pub fn extract(mappings: &Mappings, source: &str) -> Vec<(String, Indexed)> {
     if let Ok(Value::Object(document)) = serde_json::from_str::<Value>(source) {
         object(&mappings.properties, "", &document, &mut out);
     }
-    out.retain(|(path, value)| match value {
-        Indexed::Keyword(text) => !mappings.ignores(path, text),
-        _ => true,
-    });
+    out.retain(|(path, value)| !is_ignored(mappings, path, value));
     out
+}
+
+fn is_ignored(mappings: &Mappings, path: &str, value: &Indexed) -> bool {
+    matches!(value, Indexed::Keyword(text) if mappings.ignores(path, text))
 }
 
 /// The values of [`extract`] that a shard indexes: a `text` field with `index: false` has none.
 #[must_use]
 pub fn indexed(mappings: &Mappings, source: &str) -> Vec<(String, Indexed)> {
     let mut out = extract(mappings, source);
-    out.retain(|(path, value)| !matches!(value, Indexed::Text(..)) || mappings.is_indexed(path));
+    out.retain(|(path, value)| is_indexed(mappings, path, value));
+    out
+}
+
+fn is_indexed(mappings: &Mappings, path: &str, value: &Indexed) -> bool {
+    !matches!(value, Indexed::Text(..)) || mappings.is_indexed(path)
+}
+
+/// The values of `value`, an object of the field at `path`, as [`indexed`] gives them, without those inside the
+/// fields `without`.
+#[must_use]
+pub fn of_object(
+    mappings: &Mappings,
+    path: &str,
+    value: &Value,
+    without: &[String],
+) -> Vec<(String, Indexed)> {
+    let mut out = Vec::new();
+    if let Some(FieldType::Object(properties)) = lookup(mappings, path) {
+        objects(properties, path, value, &mut out);
+    }
+    let is_left_out = |path: &str| {
+        without.iter().any(|field| {
+            path.strip_prefix(field.as_str())
+                .is_some_and(|rest| rest.starts_with('.'))
+        })
+    };
+    out.retain(|(path, value)| {
+        !is_ignored(mappings, path, value)
+            && is_indexed(mappings, path, value)
+            && !is_left_out(path)
+    });
     out
 }
 

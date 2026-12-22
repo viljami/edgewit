@@ -294,7 +294,7 @@ impl IndexError {
     #[must_use]
     pub fn x_content(pos: Pos, parser: &str, what: &str, cause: Option<Self>) -> Self {
         Self {
-            detail: cause.map(|cause| {
+            detail: cause.filter(shows_as_root).map(|cause| {
                 Box::new(Detail {
                     cause: Some(cause),
                     ..Detail::default()
@@ -469,3 +469,9 @@ impl From<std::io::Error> for IndexError {
 mod kind;
 mod resource;
 mod search;
+
+/// Whether OpenSearch shows `cause` as the root of the error it caused: an illegal argument is a plain Java exception to
+/// it, which it does not look into.
+fn shows_as_root(cause: &IndexError) -> bool {
+    cause.kind != ErrorKind::IllegalArgumentException
+}

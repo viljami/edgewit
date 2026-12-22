@@ -325,13 +325,8 @@ fn keyword_stats(
     base: &[u8],
     path: &str,
 ) -> tantivy::Result<super::bm25::Stats> {
-    let searchers = if ctx.peers.is_empty() {
-        std::slice::from_ref(ctx.searcher)
-    } else {
-        ctx.peers
-    };
     let mut sum = super::bm25::Stats::default();
-    for searcher in searchers {
+    for searcher in ctx.weighed_by() {
         let stats = keyword::stats(searcher, field, base, path)?;
         sum.doc_count += stats.doc_count;
         sum.sum_total_term_freq += stats.sum_total_term_freq;

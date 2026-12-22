@@ -45,7 +45,7 @@ Still missing:
 
 | Missing | Note |
 |---|---|
-| `geo_shape`, `nested` as hidden documents, `flat_object`, `scaled_float`, `half_float`, `unsigned_long`, `date_nanos`, `binary`, `alias`, `match_only_text`, `wildcard`, `knn_vector` | |
+| `geo_shape`, `flat_object`, `scaled_float`, `half_float`, `unsigned_long`, `date_nanos`, `binary`, `alias`, `match_only_text`, `wildcard`, `knn_vector` | |
 | Date `format` names beyond the five built-ins, zone ids and localized offsets in patterns, `locale` | Java patterns are read since 3.35.0 (ADR 0075) |
 | Custom analyzers, language analyzers other than `english` and `finnish`, normalizers | Refused with a 400 today |
 | Queries: `terms_set`, `function_score`, `script_score`, `more_like_this`, `geo_shape`, `geo_polygon`, `span_*`, `intervals`, `distance_feature`, `rank_feature`, `hybrid`, `neural`, `knn` | |

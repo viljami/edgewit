@@ -56,6 +56,7 @@ use self::{
     collect::{Collected, Hit, TopHits, best},
     compile::Context,
     finish::finish,
+    nested::Nesting,
     query::Query,
     request::{MAX_RESULT_WINDOW, SearchRequest, SortSpec},
     sort::{Key, SortField, SortKind, score_value},
@@ -314,6 +315,7 @@ fn collect_target(
         uuid: &meta.uuid,
         limits: &meta.settings.limits,
         peers: plan.peers,
+        nesting: Nesting::default(),
     };
     let effective = filtered(&request.query, &request.filters, &meta.name);
     let query = clauses::compile(&effective, &ctx)?;

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use tantivy::{
     Index,
     schema::OwnedValue,
-    tokenizer::{Token, TokenStream, Tokenizer},
+    tokenizer::{Token, TokenStream, Tokenizer, TokenizerManager},
 };
 
 use crate::fields::Indexed;
@@ -25,6 +25,14 @@ const POSITION_GAP: u32 = 100;
 const TOKEN_SEP: char = '\u{1F}';
 /// Separates a token's position from its text.
 const POSITION_SEP: char = '\u{1E}';
+
+/// The tokenizers of an index with [`TOKENIZER`].
+#[must_use]
+pub fn tokenizers() -> TokenizerManager {
+    let tokenizers = TokenizerManager::default();
+    tokenizers.register(TOKENIZER, Positioned);
+    tokenizers
+}
 
 /// Registers [`TOKENIZER`] on `index`; it must be there before documents are added or queried.
 pub fn register(index: &Index) {

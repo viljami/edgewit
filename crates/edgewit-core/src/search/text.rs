@@ -320,10 +320,7 @@ fn clause(
 
 /// The collection statistics text scores with: this shard's, or with `dfs_query_then_fetch` every shard's summed.
 pub(super) fn stats_of(ctx: &Context<'_>, path: &str) -> Stats {
-    if ctx.peers.is_empty() {
-        return Stats::collect(ctx.searcher, path);
-    }
-    ctx.peers
+    ctx.weighed_by()
         .iter()
         .map(|searcher| Stats::collect(searcher, path))
         .fold(Stats::default(), |sum, stats| Stats {
@@ -334,10 +331,7 @@ pub(super) fn stats_of(ctx: &Context<'_>, path: &str) -> Stats {
 
 /// How many documents hold `term`: on this shard, or with `dfs_query_then_fetch` on every shard.
 pub(super) fn doc_freq(ctx: &Context<'_>, term: &Term) -> u64 {
-    if ctx.peers.is_empty() {
-        return ctx.searcher.doc_freq(term).unwrap_or(0);
-    }
-    ctx.peers
+    ctx.weighed_by()
         .iter()
         .map(|searcher| searcher.doc_freq(term).unwrap_or(0))
         .sum()
