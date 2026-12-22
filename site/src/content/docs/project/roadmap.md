@@ -183,8 +183,8 @@ order of the later items.
   6. **Data streams:** create, write, search and rollover together.
   7. **Forward to a central OpenSearch:** an index's changes sent on to a real OpenSearch through `_bulk`, built on
      the change feed.
-  8. **`nested` documents:** each object of a `nested` field matched on its own. Today a `nested` field is stored as
-     an object, so a query can match values of different objects.
+  8. **`nested` documents:** a `nested` query matches within one object, with `score_mode` (done, vNEXT).
+     Next: `inner_hits`, and the `nested` and `reverse_nested` aggregations.
   9. **Better text search:** the `english` and `finnish` analyzers give OpenSearch's token for every word of two
      long lists (done, 3.54.0), and `fuzziness` on `match`, `multi_match` and the new `match_bool_prefix` finds misspelled words (done,
      vNEXT). Next: the other languages and custom analyzers.
