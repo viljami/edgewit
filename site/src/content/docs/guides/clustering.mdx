@@ -183,7 +183,7 @@ curl -s -XPUT 'localhost:9200/_all/_settings' -H 'content-type: application/json
   -d '{"index.unassigned.node_left.delayed_timeout": "10m"}'
 ```
 
-Or allow no new replicas while you work on the nodes, as OpenSearch's instructions for a rolling restart do (vNEXT). The
+Or allow no new replicas while you work on the nodes, as OpenSearch's instructions for a rolling restart do (6.0.0). The
 replicas then wait for their node however long it is away:
 
 ```sh
