@@ -1,0 +1,292 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_query.rs
+expression: errors
+---
+[
+  {
+    "error": [
+      {
+        "reason": "[nested] requires 'path' field",
+        "type": "illegal_argument_exception"
+      }
+    ],
+    "query": {
+      "nested": {}
+    },
+    "status": 400,
+    "type": "illegal_argument_exception"
+  },
+  {
+    "error": [
+      {
+        "col": 20,
+        "line": 1,
+        "reason": "[nested] query malformed, no start_object after query name",
+        "type": "parsing_exception"
+      }
+    ],
+    "query": {
+      "nested": "x"
+    },
+    "status": 400,
+    "type": "parsing_exception"
+  },
+  {
+    "error": [
+      {
+        "reason": "[nested] requires 'query' field",
+        "type": "illegal_argument_exception"
+      }
+    ],
+    "query": {
+      "nested": {
+        "path": "items"
+      }
+    },
+    "status": 400,
+    "type": "illegal_argument_exception"
+  },
+  {
+    "error": [
+      {
+        "reason": "[nested] requires 'path' field",
+        "type": "illegal_argument_exception"
+      }
+    ],
+    "query": {
+      "nested": {
+        "query": {
+          "match_all": {}
+        }
+      }
+    },
+    "status": 400,
+    "type": "illegal_argument_exception"
+  },
+  {
+    "error": [
+      {
+        "reason": "query malformed, empty clause found at [1:45]",
+        "type": "illegal_argument_exception"
+      }
+    ],
+    "query": {
+      "nested": {
+        "path": "items",
+        "query": {}
+      }
+    },
+    "status": 400,
+    "type": "illegal_argument_exception"
+  },
+  {
+    "error": [
+      {
+        "reason": "query malformed, empty clause found at [1:11]",
+        "type": "illegal_argument_exception"
+      }
+    ],
+    "query": {},
+    "status": 400,
+    "type": "illegal_argument_exception"
+  },
+  {
+    "error": [
+      {
+        "col": 27,
+        "line": 1,
+        "reason": "[nested] query does not support [foo]",
+        "type": "parsing_exception"
+      }
+    ],
+    "query": {
+      "nested": {
+        "foo": 1,
+        "path": "items",
+        "query": {
+          "match_all": {}
+        }
+      }
+    },
+    "status": 400,
+    "type": "parsing_exception"
+  },
+  {
+    "error": [
+      {
+        "reason": "No score mode for child query [total] found",
+        "type": "illegal_argument_exception"
+      }
+    ],
+    "query": {
+      "nested": {
+        "path": "items",
+        "query": {
+          "match_all": {}
+        },
+        "score_mode": "total"
+      }
+    },
+    "status": 400,
+    "type": "illegal_argument_exception"
+  },
+  {
+    "error": [
+      {
+        "reason": "No score mode for child query [AVG] found",
+        "type": "illegal_argument_exception"
+      }
+    ],
+    "query": {
+      "nested": {
+        "path": "items",
+        "query": {
+          "match_all": {}
+        },
+        "score_mode": "AVG"
+      }
+    },
+    "status": 400,
+    "type": "illegal_argument_exception"
+  },
+  {
+    "error": [
+      {
+        "index": "[index]",
+        "index_uuid": "[index_uuid]",
+        "reason": "failed to create query: [nested] failed to find nested object under path [zz]",
+        "type": "query_shard_exception"
+      }
+    ],
+    "query": {
+      "nested": {
+        "path": "zz",
+        "query": {
+          "match_all": {}
+        }
+      }
+    },
+    "status": 400,
+    "type": "search_phase_execution_exception"
+  },
+  {
+    "error": [
+      {
+        "index": "[index]",
+        "index_uuid": "[index_uuid]",
+        "reason": "failed to create query: [nested] failed to find nested object under path [n]",
+        "type": "query_shard_exception"
+      }
+    ],
+    "query": {
+      "nested": {
+        "path": "n",
+        "query": {
+          "match_all": {}
+        }
+      }
+    },
+    "status": 400,
+    "type": "search_phase_execution_exception"
+  },
+  {
+    "error": [
+      {
+        "index": "[index]",
+        "index_uuid": "[index_uuid]",
+        "reason": "failed to create query: [nested] nested object under path [items.o] is not of nested type",
+        "type": "query_shard_exception"
+      }
+    ],
+    "query": {
+      "nested": {
+        "path": "items.o",
+        "query": {
+          "match_all": {}
+        }
+      }
+    },
+    "status": 400,
+    "type": "search_phase_execution_exception"
+  },
+  {
+    "error": [
+      {
+        "index": "[index]",
+        "index_uuid": "[index_uuid]",
+        "reason": "failed to create query: [nested] failed to find nested object under path [zz]",
+        "type": "query_shard_exception"
+      }
+    ],
+    "query": {
+      "nested": {
+        "ignore_unmapped": false,
+        "path": "zz",
+        "query": {
+          "match_all": {}
+        }
+      }
+    },
+    "status": 400,
+    "type": "search_phase_execution_exception"
+  },
+  {
+    "error": [
+      {
+        "index": "[index]",
+        "index_uuid": "[index_uuid]",
+        "reason": "failed to create query: [nested] failed to find nested object under path [zz]",
+        "type": "query_shard_exception"
+      }
+    ],
+    "query": {
+      "nested": {
+        "path": "items",
+        "query": {
+          "nested": {
+            "path": "zz",
+            "query": {
+              "match_all": {}
+            }
+          }
+        }
+      }
+    },
+    "status": 400,
+    "type": "search_phase_execution_exception"
+  },
+  {
+    "error": [
+      {
+        "index": "[index]",
+        "index_uuid": "[index_uuid]",
+        "reason": "failed to create query: For input string: \"x\"",
+        "type": "query_shard_exception"
+      }
+    ],
+    "query": {
+      "nested": {
+        "path": "items",
+        "query": {
+          "term": {
+            "items.p": "x"
+          }
+        }
+      }
+    },
+    "status": 400,
+    "type": "search_phase_execution_exception"
+  },
+  {
+    "hits": "0",
+    "query": {
+      "nested": {
+        "ignore_unmapped": true,
+        "path": "zz",
+        "query": {
+          "match_all": {}
+        }
+      }
+    }
+  }
+]

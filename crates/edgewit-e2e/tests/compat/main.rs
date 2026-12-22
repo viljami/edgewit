@@ -79,6 +79,7 @@ mod mget;
 mod msearch;
 mod multi_match;
 mod multi_terms;
+mod nested_query;
 mod nodes_stats;
 mod occ;
 mod open_close;
