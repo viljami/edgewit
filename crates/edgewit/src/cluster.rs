@@ -86,7 +86,7 @@ pub struct Cluster {
     synced: watch::Sender<u64>,
     /// Held while the manager changes metadata and publishes it, so publications never overtake each other.
     metadata: Mutex<()>,
-    /// When this node last heard from the cluster (ADR 0122).
+    /// When this node last heard from the cluster (ADR 0127).
     contact: reach::Contact,
     /// The peer recoveries this node took as a replica (ADR 0053).
     pub recoveries: recovery::log::Recoveries,
