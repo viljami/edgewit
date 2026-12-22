@@ -32,6 +32,31 @@ async fn prefix_and_wildcard_match_terms() {
     assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
 }
 
+/// `case_insensitive` ignores the case of `a` to `z` only, and every match scores the boost.
+#[tokio::test]
+async fn term_ignores_case_when_asked() {
+    let mut t = searchable("term-any-case").await;
+    let term = |field: &str, value: &str| json!({"query": {"term": {field: {"value": value, "case_insensitive": true}}}});
+    search_each(
+        &mut t,
+        &[
+            term("title.raw", "THE LAZY DOG"),
+            term("body", "FOX"),
+            term("body", "Fox jumps"),
+            term("title", "CAFé"),
+            term("title", "CAFÉ"),
+            term("tags", "*"),
+            term("nope", "x"),
+            json!({"query": {"term": {"body": {"value": "FOX", "case_insensitive": true, "boost": 2}}}}),
+            json!({"query": {"term": {"body": {"value": "FOX", "case_insensitive": "true"}}}}),
+            json!({"query": {"term": {"body": {"value": "FOX", "case_insensitive": false}}}}),
+            json!({"query": {"bool": {"must_not": [{"term": {"body": {"value": "FOX", "case_insensitive": true}}}]}}}),
+        ],
+    )
+    .await;
+    assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
+}
+
 #[tokio::test]
 async fn prefix_and_wildcard_refuse_bad_queries() {
     let mut t = searchable("text-pattern-errors").await;

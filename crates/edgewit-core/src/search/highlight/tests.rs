@@ -2,7 +2,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::{error::ErrorKind, json_tree, search::query};
+use crate::{error::ErrorKind, json_tree, mapping::Mappings, search::query};
 
 fn highlight(text: &str) -> Result<Highlight, IndexError> {
     let node = json_tree::parse(&format!(r#"{{"highlight": {text}}}"#)).unwrap();
@@ -18,7 +18,8 @@ fn marked(highlight_body: &str, query_body: &str, source: &Value) -> Option<Valu
         "http": {"properties": {"msg": text}}, "host": {"type": "keyword"},
     }}))
     .unwrap();
-    render(&highlight, &query, source, &mappings).map(Value::Object)
+    let marker = Marker::new(&highlight, &query, &mappings);
+    marker.render(source).map(Value::Object)
 }
 
 #[test]
@@ -198,7 +199,7 @@ fn array_values_and_nested_objects_are_marked_by_dotted_path() {
     let source = json!({"tags": ["slow", "fast"], "http": {"msg": "slow"}});
     let out = marked(
         r#"{"require_field_match": false, "fields": {"*": {}}}"#,
-        r#"{"match": {"x": "slow"}}"#,
+        r#"{"match": {"m": "slow"}}"#,
         &source,
     );
     assert_eq!(
