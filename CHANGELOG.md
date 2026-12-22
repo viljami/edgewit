@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.58.0](https://github.com/viljami/edgewit/compare/v3.57.0...v3.58.0) - 2026-12-22
+
+### Added
+
+- document writes past indexing_pressure.memory.limit get a 429
+- analyzers for Armenian, Basque, Catalan, Estonian and Lithuanian
+
 ## [3.57.0](https://github.com/viljami/edgewit/compare/v3.56.0...v3.57.0) - 2026-12-22
 
 ### Added
