@@ -444,4 +444,5 @@ One line per file of `docs/adr/`. 0051, 0089, 0091 and 0122 were each given to t
 - [0133](adr/0133-settings-that-protect-a-cluster.md) Cluster settings that protect a cluster
 - [0134](adr/0134-no-downgrade.md) An older release refuses newer data
 - [0136](adr/0136-reindex-from-a-remote-cluster.md) Reindex from a remote cluster
+- [0137](adr/0137-next-copy.md) A search asks the next copy of a shard
 - [0138](adr/0138-the-last-languages.md) Brazilian, CJK, Galician and Greek analyzers, and none for Thai
