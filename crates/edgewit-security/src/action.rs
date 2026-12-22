@@ -261,6 +261,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_plugins", "_sm", "policies", rest @ ..] => snapshot_management(method, rest),
         ["_plugins", "_replication", rest @ ..] => replication(rest),
         ["_edgewit", target, "_changes"] => index("indices:data/read/changes", target),
+        ["_edgewit", "_forward", rest @ ..] => cluster(&[forwarding(method, rest)]),
         ["_edgewit", ..] => cluster(&["cluster:monitor/main"]),
         _ => cluster(&[UNCLASSIFIED]),
     }
@@ -407,6 +408,17 @@ fn replication(rest: &[&str]) -> Access {
         _ => return cluster(&[UNCLASSIFIED]),
     };
     index(action, rest[0])
+}
+
+/// Edgewit's own forwarding rules (ADR 0129); a rule's indices are checked where its body is read.
+fn forwarding(method: &str, rest: &[&str]) -> &'static str {
+    match (method, rest) {
+        ("GET" | "HEAD", _) => "cluster:admin/edgewit/forward/get",
+        ("DELETE", _) => "cluster:admin/edgewit/forward/delete",
+        (_, [_, "_pause"]) => "cluster:admin/edgewit/forward/pause",
+        (_, [_, "_resume"]) => "cluster:admin/edgewit/forward/resume",
+        _ => "cluster:admin/edgewit/forward/put",
+    }
 }
 
 /// `%XX` escapes decoded; an invalid escape or invalid UTF-8 stays as it was.

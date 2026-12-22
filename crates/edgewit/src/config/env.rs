@@ -189,12 +189,14 @@ pub(super) fn apply(
         let key = KEYS
             .iter()
             .find(|key| var_name(key) == *name)
+            .map(|key| (*key).to_owned())
+            .or_else(|| super::forward::key(name))
             .ok_or_else(|| ConfigError(format!("unknown environment variable: {name}")))?;
         if raw.is_empty() {
             return Err(ConfigError(format!("{name} is set but empty")));
         }
-        set(table, key, parse(key, raw));
-        sources.insert((*key).to_owned(), name.clone());
+        set(table, &key, parse(&key, raw));
+        sources.insert(key, name.clone());
     }
     Ok(sources)
 }

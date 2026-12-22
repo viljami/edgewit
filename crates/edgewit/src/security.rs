@@ -15,6 +15,7 @@ pub mod bodies;
 pub mod dashboards_api;
 pub mod identity;
 pub mod indices;
+pub(crate) mod on_behalf;
 pub mod restrictions;
 pub mod store;
 pub mod tenancy;

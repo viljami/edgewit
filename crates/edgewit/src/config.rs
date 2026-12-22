@@ -3,6 +3,7 @@
 pub mod audit;
 pub mod cluster;
 mod env;
+pub mod forward;
 pub mod plugins;
 pub mod pressure;
 pub mod security;
@@ -128,6 +129,8 @@ pub struct Config {
     pub security: security::Security,
     #[serde(default)]
     pub plugins: plugins::Plugins,
+    #[serde(default)]
+    pub forward: forward::Forward,
 }
 
 /// `path.*`.
@@ -322,6 +325,9 @@ pub fn load(
         return Err(ConfigError(format!(
             "invalid config: plugins.sidecars{source}: {reason}"
         )));
+    }
+    if let Some((key, reason)) = config.forward.check(&config.data_dir) {
+        return Err(invalid(&table, &sources, &key, reason));
     }
     config.discovery.settle(&config.cluster);
     if config.discovery.is_cluster() && config.index_definitions_dir.is_some() {

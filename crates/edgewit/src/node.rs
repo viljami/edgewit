@@ -32,6 +32,8 @@ pub struct Node {
     pub max_content_length: u64,
     /// The document writes in flight (ADR 0120).
     pub pressure: Arc<crate::pressure::Pressure>,
+    /// Forwarding to a central OpenSearch (ADR 0129).
+    pub forwarder: Arc<crate::forward::Forwarder>,
     /// The cluster settings `PUT /_cluster/settings` keeps.
     pub settings: Arc<crate::cluster_settings::Store>,
     /// The ingest pipelines `PUT /_ingest/pipeline` keeps (ADR 0042).
@@ -65,6 +67,7 @@ impl Default for Node {
             bind: SocketAddr::from(([127, 0, 0, 1], 9200)),
             max_content_length: 104_857_600,
             pressure: Arc::default(),
+            forwarder: Arc::default(),
             settings: Arc::default(),
             pipelines: Arc::default(),
             data_dir: PathBuf::from("."),
@@ -100,6 +103,7 @@ impl Node {
             pressure: Arc::new(crate::pressure::Pressure::new(
                 &config.indexing_pressure.memory.limit,
             )),
+            forwarder: Arc::new(crate::forward::Forwarder::new(config).map_err(io::Error::other)?),
             settings: Arc::new(crate::cluster_settings::Store::load(&config.data_dir)?),
             pipelines: Arc::new(edgewit_core::ingest::store::Pipelines::new(
                 &config.data_dir,

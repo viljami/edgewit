@@ -1,4 +1,4 @@
-//! The TLS of the audit sinks that send over HTTP: the authorities they trust (a PEM file, else the system's), how
+//! The TLS of the audit sinks that send over HTTP, and of forwarding (ADR 0129): the authorities they trust (a PEM file, else the system's), how
 //! much of the server's certificate they check, and the certificate they show, as the plugin's sinks take
 //! `pemtrustedcas_filepath`, `webhook.ssl.verify`, `verify_hostnames` and `pemcert_filepath` / `pemkey_filepath`.
 

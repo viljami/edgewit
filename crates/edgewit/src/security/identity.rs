@@ -77,19 +77,26 @@ impl Identity {
     }
 }
 
-/// Where a request forwarded to another node goes (`forward`, or [`FORWARD_AS`] when its caller's roles restrict
-/// documents or fields), adding the caller's identity to `headers` in the second case.
+/// Where a request for `path` forwarded to another node goes: `forward`, or [`FORWARD_AS`] when its caller's roles
+/// restrict documents or fields, or when it writes a forwarding rule, which keeps its user (ADR 0129). The second adds
+/// the caller's identity to `headers`.
 ///
 /// # Errors
 ///
 /// The identity cannot be written.
 pub fn outgoing<'a>(
     forward: &'a str,
+    path: &str,
     extensions: &Extensions,
     headers: &mut HeaderMap,
 ) -> Result<&'a str, OpenSearchError> {
-    let reader = Reader::new(extensions.get::<Caller>());
-    let Some(identity) = Identity::restricted(&reader) else {
+    let caller = extensions.get::<Caller>();
+    let identity = if path.starts_with(crate::forward::PATH) {
+        caller.map(|caller| Identity::of(&caller.0))
+    } else {
+        Identity::restricted(&Reader::new(caller))
+    };
+    let Some(identity) = identity else {
         return Ok(forward);
     };
     let value = identity
