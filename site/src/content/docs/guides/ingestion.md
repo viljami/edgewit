@@ -126,7 +126,36 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/logs-web/_search?pretty'
 - **Every document needs one `@timestamp`.** For another field, set `"data_stream": {"timestamp_field": {"name": "time"}}`.
 - **To correct a document,** update or delete it in its backing index, the `_index` that a search shows.
 - **Roles name the stream:** a permission on `logs-*` covers `.ds-logs-web-000001` too.
+- **Start a new backing index** with `POST /logs-web/_rollover`. Writes go to `.ds-logs-web-000002` from then on, and a
+  search of `logs-web` reads both (vNEXT).
 - **Delete it all** with `DELETE /_data_stream/logs-web`.
+
+### Keep seven days
+
+A policy rolls the stream over and deletes each backing index in its turn. This one starts a new index every day or at
+1 GB, and deletes an index seven days after its rollover:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_plugins/_ism/policies/logs -H 'content-type: application/json' -d '{
+  "policy": {
+    "description": "Seven days of logs",
+    "default_state": "hot",
+    "states": [
+      {
+        "name": "hot",
+        "actions": [{"rollover": {"min_index_age": "1d", "min_size": "1gb"}}],
+        "transitions": [{"state_name": "gone", "conditions": {"min_rollover_age": "7d"}}]
+      },
+      {"name": "gone", "actions": [{"delete": {}}], "transitions": []}
+    ],
+    "ism_template": {"index_patterns": ["logs-*"], "priority": 1}
+  }
+}'
+```
+
+`ism_template` puts every backing index created after the policy under it. For a stream that exists already, add it with
+`POST /_plugins/_ism/add/logs-web` and `{"policy_id": "logs"}`. `GET /_plugins/_ism/explain/logs-web` shows where each
+index stands.
 
 In a cluster, upgrade every node first: until then `data_stream` in a template is a 400.
 

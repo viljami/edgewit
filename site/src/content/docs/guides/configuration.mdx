@@ -174,7 +174,7 @@ the ones in force.
 | `max_terms_count` | `65536` | yes | The most values in one `terms` query |
 | `max_regex_length` | `1000` | yes | The longest regular expression in a query |
 | `mapping.total_fields.limit`, `mapping.depth.limit`, `mapping.nested_fields.limit`, `mapping.nested_objects.limit`, `mapping.field_name_length.limit` | `1000`, `20`, `50`, `10000`, `50000` | yes | [Mapping limits](../mappings/) |
-| `plugins.index_state_management.rollover_alias` | none | yes | The alias an ISM `rollover` action rolls over |
+| `plugins.index_state_management.rollover_alias` | none | yes | The alias an ISM `rollover` action rolls over; a data stream needs none |
 | `data.retention` | none | yes | Deletes documents older than this many days, 1 to 3650. Edgewit's own; open-source OpenSearch has no such setting |
 | `timestamp_field` | `@timestamp` | no | The `date` field that gives a document's age for `data.retention` |
 
