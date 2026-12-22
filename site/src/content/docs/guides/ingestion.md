@@ -74,7 +74,7 @@ Retry with exponential backoff, and keep retrying: while you wait, your broker o
 Edgewit reads a `_bulk` body as it arrives and reads the next part only after the previous batch is written, so a
 busy Edgewit slows the sender down through TCP flow control. When all clients together have more than
 `indexing_pressure.memory.limit` in flight, 10% of the node's memory by default, further writes get a 429, as in
-OpenSearch (vNEXT). Nothing of a refused request is written, unless it was sent without a `Content-Length`. Waiting for
+OpenSearch (3.58.0). Nothing of a refused request is written, unless it was sent without a `Content-Length`. Waiting for
 each answer before sending the next request, and waiting longer after a 429, is all the flow control a producer needs.
 
 ## An example: the sidecar

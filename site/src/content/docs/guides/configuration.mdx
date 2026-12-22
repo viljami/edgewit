@@ -181,7 +181,7 @@ ignored. See [OpenSearch compatibility](../../reference/compatibility/).
 
   `GET /_nodes/stats/breaker` shows the limit, what the running searches keep, and how many searches were refused.
 - **Writes cannot either:** the bodies of the document writes in flight may hold at most 10% of the node's memory
-  (`indexing_pressure.memory.limit`, vNEXT). A write past that gets a 429 `rejected_execution_exception`, as in
+  (`indexing_pressure.memory.limit`, 3.58.0). A write past that gets a 429 `rejected_execution_exception`, as in
   OpenSearch, and can be sent again. A single `_bulk` larger than the limit is always refused, so with 512 MB send
   less than 51 MB at once, or raise the limit; it is read when the node starts.
   `GET /_nodes/stats/indexing_pressure` shows the bytes in flight and how many writes were refused. In a cluster this
