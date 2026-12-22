@@ -170,8 +170,9 @@ async fn replay(context: &Arc<Context>, name: &str, changes: &[Change]) -> Resul
         .into_iter()
         .flatten()
         .filter_map(|item| item.as_object()?.values().next())
-        // A delete of a document the follower never had is no failure.
-        .find(|item| item["error"].is_object() && item["status"] != 404);
+        // A delete of a document the follower never had answers `not_found` without an error: no failure. An error,
+        // even a 404 such as a shard the follower has not started yet, fails the page, so it is read again.
+        .find(|item| item["error"].is_object());
     match failure {
         Some(item) => Err(format!("replaying into [{name}] failed: {}", item["error"])),
         None => Ok(()),
