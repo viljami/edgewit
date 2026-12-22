@@ -117,6 +117,24 @@ Two values of `dynamic` map a new field only when a template matches it:
 
 Use them to accept only the fields you planned for, with the types you chose, without listing every field.
 
+## Fields you do not search
+
+Three parameters decide what a field can be used for. They work as in OpenSearch (vNEXT):
+
+| Parameter | Effect |
+|---|---|
+| `"ignore_above": 256` on a `keyword` | a longer value stays in `_source` but is not found, counted or sorted by; strings mapped dynamically get 256 |
+| `"index": false` | the field is searched through its doc values, which is slower on large indices; a `text` field cannot be searched at all |
+| `"doc_values": false` | no sorting or aggregating on the field |
+
+With both `index` and `doc_values` off, a field is only kept: a search on it answers `Cannot search on field [f] since it
+is both not indexed, and does not have doc_values enabled.` `index` and `doc_values` are fixed once the field is mapped.
+
+**Upgrading:** an index created by an older release keeps every value searchable, whatever these parameters say. New
+indices follow them, and so do the ones you reindex or restore from a snapshot. To apply them to an existing index,
+create a new one with the same mappings and copy the documents with `_reindex`. To keep long strings searchable in a new
+index, give the field a higher `ignore_above`, or map it without one.
+
 ## How large mappings may grow
 
 A client that puts values into field names (`{"user_4711": true}`) would add fields forever, and every field costs

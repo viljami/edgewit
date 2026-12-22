@@ -84,7 +84,7 @@ on real OpenSearch is a wrong test.
 CI also runs a real OpenSearch Dashboards (Discover, visualizations, TSVB, Timeline, dashboards) and a real Grafana
 (time series, terms, percentiles, pipeline metrics, logs and alert rules) against every build.
 
-Where Edgewit differs, it says so. The few documented differences (such as `ignore_above` not skipping long values) are
+Where Edgewit differs, it says so. The few documented differences (such as exact `terms` counts) are
 listed in [OpenSearch compatibility](../compatibility/). An endpoint or option Edgewit does not support answers with an
 OpenSearch-shaped error that says so, never with a silently different result.
 
