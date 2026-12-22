@@ -24,7 +24,7 @@ requests, and the moment after a manager is lost. OpenSearch waits for a manager
   parameter checks, as in OpenSearch.
 - **The node's own background work does not wait.** It fails and comes back on its next round, as before.
 - **A write whose new fields cannot be mapped for want of a manager answers 503** `cluster_block_exception`, on its own
-  and as a `_bulk` item, so clients send it again (amended in vNEXT, issue 302; before, it answered 400 and log
+  and as a `_bulk` item, so clients send it again (amended in 4.1.0, issue 302; before, it answered 400 and log
   shippers dropped the document). Only a mapping the manager refuses is the document's fault and answers 400.
 
 ## Consequences

@@ -171,7 +171,7 @@ order of the later items.
      fields (done, 3.52.0); searches stop at their `timeout`, or `search.default_search_timeout`, with what they found,
      and as soon as their client leaves, on every node (done, 3.53.0); the clause limit holds for the whole query (done,
      3.54.0); document writes that would hold more than a tenth of a node's memory get OpenSearch's 429 (3.58.0), and
-     so do searches past a queue of 1000 (vNEXT). Next: the same two limits on what the nodes of a cluster send each
+     so do searches past a queue of 1000 (4.1.0). Next: the same two limits on what the nodes of a cluster send each
      other.
   3. **Answers that differ from OpenSearch's:** `query_string` over every field no longer fails on a word a number
      cannot hold, and patterns score their best field (3.46.0); OpenSearch's limits on the clauses and terms of one
@@ -193,7 +193,7 @@ order of the later items.
   9. **Better text search:** analyzers for English and Finnish (done, 3.54.0), for Danish, Dutch, Hungarian, Irish,
      Norwegian, Romanian, Russian and Turkish (done, 3.57.0), for Armenian, Basque, Catalan, Estonian and Lithuanian
      (done, 3.58.0), for French, German, Italian, Portuguese, Spanish and Swedish (done, 4.0.0), and for Arabic,
-     Bengali, Bulgarian, Czech, Hindi, Indonesian, Latvian, Persian and Sorani (done, vNEXT) give OpenSearch's token
+     Bengali, Bulgarian, Czech, Hindi, Indonesian, Latvian, Persian and Sorani (done, 4.1.0) give OpenSearch's token
      for every word of long lists, and `fuzziness` on `match`, `multi_match` and the new `match_bool_prefix` finds
      misspelled words (done, 3.55.0). Next: the other languages and custom analyzers.
   10. **When you ask for it:** single sign-on, SQL and PPL in a cluster, and hard memory, image size and latency
