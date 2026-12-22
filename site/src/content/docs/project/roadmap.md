@@ -158,18 +158,30 @@ order of the later items.
 
   Balancing by shard size, `total_shards_per_node`, `_cluster/stats` and `level=shards` in health also remain from the
   allocation milestones.
-- **Beside clustering, in this order:**
-  1. **Answers that differ from OpenSearch's:** `query_string` over every field no longer fails on a word a number
+- **Beside clustering, in this order.** Safety and an easy start come first:
+  1. **No acknowledged write is lost:** a write that a node acknowledged survives a failover in every case we can
+     produce (under way, with the clustering work; replicas after a failover were fixed in 3.47.0).
+  2. **No query can take a node down:** searches count the memory of their aggregations and hits and fail with
+     OpenSearch's 429 `circuit_breaking_exception` before the node runs out, and `search.max_buckets` counts every
+     returned bucket (done, vNEXT). Next: searches that stop on `timeout` or when the client leaves, a length limit for
+     regular expressions, OpenSearch's mapping limits (fields, depth, nested objects), the clause limit over the
+     whole query, and 429s when a node has more work than it can take.
+  3. **Answers that differ from OpenSearch's:** `query_string` over every field no longer fails on a word a number
      cannot hold, and patterns score their best field (3.46.0); OpenSearch's limits on the clauses and terms of one
-     query apply (done, 3.47.0).
-  2. **`nested` documents:** each object of a `nested` field matched on its own, first in queries, then in
-     aggregations and `inner_hits`. Today a `nested` field is stored as an object, so a query can match values of
-     different objects.
-  3. **SQL and PPL in a cluster:** both run on a single node only today.
-  4. **Data streams:** create, write and search first, then rollover and Index State Management.
-  5. **Better text search:** `fuzziness` on `match`, then custom and language analyzers.
-  6. **Performance and size targets,** after the comparison: hard memory, image size and latency targets, set from the
-     benchmark data and enforced in CI.
+     query apply (3.47.0). Next: `ignore_above` and `index: false`.
+  4. **OpenSearch clients work in the first hour:** indices created by the first write (`action.auto_create_index`),
+     `if_seq_no` and `if_primary_term`, `retry_on_conflict`, and the index settings that clients and log shippers
+     send, such as `index.codec`.
+  5. **Safe upgrades and a way in:** a test in CI that upgrades a loaded cluster node by node from the previous
+     release, then `_reindex` from a remote OpenSearch.
+  6. **Data streams:** create, write, search and rollover together.
+  7. **Forward to a central OpenSearch:** an index's changes sent on to a real OpenSearch through `_bulk`, built on
+     the change feed.
+  8. **`nested` documents:** each object of a `nested` field matched on its own. Today a `nested` field is stored as
+     an object, so a query can match values of different objects.
+  9. **Better text search:** `fuzziness` on `match`, then custom and language analyzers.
+  10. **When you ask for it:** single sign-on, SQL and PPL in a cluster, and hard memory, image size and latency
+      targets enforced in CI.
 - **The rest of OpenSearch's security plugin,** one release each: the rest of the compliance audit (security
   changes, settings changes, webhook and remote sinks), field masking, API keys, document- and field-level security
   in a cluster and Dashboards tenants are done; `COMPLIANCE_EXTERNAL_CONFIG` follows.
