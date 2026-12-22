@@ -103,7 +103,8 @@ the response (`render`). `search::search` runs its `Matching` collector next to 
 `edgewit-core::field_caps` answers `_field_caps` from the mappings (`crates/edgewit` `field_caps`);
 `crates/edgewit` `settings::get_named` serves `GET /{index}/_settings/{name}` and `flat_settings`;
 `search::nested` finds the documents that may match a `nested` query (`candidates`), reads their objects into an index in
-memory (`objects`, `store::memory`), runs the inner query there and joins its scores (`joined`) (ADR 0117).
+memory (`objects`, `store::memory`), runs the inner query there and joins its scores (`joined`); `inner_hits` does it
+again for the hits shown (ADR 0117).
 
 `search::fetch_fields` adds a hit's `fields` and `docvalue_fields` from its `_source`.
 
