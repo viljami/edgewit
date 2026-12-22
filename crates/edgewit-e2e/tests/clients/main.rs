@@ -1,5 +1,5 @@
 //! OpenSearch's Python and JavaScript clients and Fluent Bit, each in its own container, write 1,000 events to an index
-//! that does not exist yet (ADR 0119), with nothing set up in Edgewit first. Needs Docker, and containers that reach
+//! that does not exist yet (ADR 0124), with nothing set up in Edgewit first. Needs Docker, and containers that reach
 //! `EDGEWIT_URL` over the host network.
 //!
 //! For runs without access to the package registries, `PYTHON_CLIENT` and `JS_CLIENT` name a `python3` and a directory
