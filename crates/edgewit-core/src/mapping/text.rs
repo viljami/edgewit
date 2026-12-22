@@ -32,6 +32,12 @@ impl TextField {
         resolve(self.search_analyzer.as_deref().or(self.analyzer.as_deref()))
     }
 
+    /// Whether its values or the queries on it are stemmed.
+    #[must_use]
+    pub fn stems(&self) -> bool {
+        self.index_analyzer().stems() || self.search_analyzer().stems()
+    }
+
     /// Sets the parameter `param` from `value`; `false` for a parameter `text` does not have.
     pub(super) fn set(
         &mut self,

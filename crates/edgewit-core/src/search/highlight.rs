@@ -3,16 +3,21 @@
 //! analyzer; fragments are cut at word boundaries rather than sentences.
 //! <https://docs.opensearch.org/3.10/search-plugins/searching-data/highlight/>
 
+use std::collections::HashSet;
+
 use serde_json::{Map, Value};
 
 use crate::{
     catalog::glob_matches,
     error::IndexError,
+    fields,
     json_tree::{Field, Kind, Node},
+    mapping::{FieldType, Mappings, TextField},
 };
 
 pub mod terms;
 
+use super::query::Query;
 use terms::Matcher;
 
 const DEFAULT_FRAGMENT_SIZE: usize = 100;
@@ -173,9 +178,11 @@ fn fragment_option(entry: &Field, options: &mut FieldOptions) -> Result<bool, In
 #[must_use]
 pub fn render(
     highlight: &Highlight,
-    matchers: &[Matcher],
+    query: &Query,
     source: &Value,
+    mappings: &Mappings,
 ) -> Option<Map<String, Value>> {
+    let matchers = terms::of(query);
     if matchers.is_empty() {
         return None;
     }
@@ -194,7 +201,11 @@ pub fn render(
             .iter()
             .filter(|matcher| !highlight.require_field_match || matcher.on(&path))
             .collect();
-        let fragments = mark(highlight, options, &on, text);
+        let spans = match fields::lookup(mappings, &path) {
+            Some(FieldType::Text(field)) if field.stems() => stemmed_spans(text, &on, field),
+            _ => spans(text, &on),
+        };
+        let fragments = mark(highlight, options, &on, text, &spans);
         if !fragments.is_empty() {
             let entry = out.entry(path).or_insert_with(|| Value::Array(Vec::new()));
             if let Value::Array(items) = entry {
@@ -225,7 +236,13 @@ fn flatten<'a>(prefix: &str, value: &'a Value, out: &mut Vec<(String, &'a str)>)
 }
 
 /// The marked fragments of one value; none when no word matched.
-fn mark(highlight: &Highlight, options: &FieldOptions, on: &[&Matcher], text: &str) -> Vec<String> {
+fn mark(
+    highlight: &Highlight,
+    options: &FieldOptions,
+    on: &[&Matcher],
+    text: &str,
+    spans: &[(usize, usize)],
+) -> Vec<String> {
     let pre = highlight.pre_tags.first().map_or("<em>", String::as_str);
     let post = highlight.post_tags.first().map_or("</em>", String::as_str);
     let escape = |piece: &str| {
@@ -241,7 +258,6 @@ fn mark(highlight: &Highlight, options: &FieldOptions, on: &[&Matcher], text: &s
     {
         return vec![format!("{pre}{}{post}", escape(text))];
     }
-    let spans = spans(text, on);
     if spans.is_empty() {
         return Vec::new();
     }
@@ -284,6 +300,28 @@ fn spans(text: &str, on: &[&Matcher]) -> Vec<(usize, usize)> {
             let word = text[from..to].to_lowercase();
             on.iter().any(|matcher| matcher.marks(&word))
         })
+        .collect()
+}
+
+/// The byte ranges of the words whose token some matcher marks, in a field whose analyzer stems: `runs` marks `Running`.
+fn stemmed_spans(text: &str, on: &[&Matcher], field: &TextField) -> Vec<(usize, usize)> {
+    let wanted: HashSet<String> = on
+        .iter()
+        .filter_map(|matcher| matcher.text())
+        .flat_map(|query| field.search_analyzer().analyze(query))
+        .map(|token| token.text)
+        .collect();
+    field
+        .index_analyzer()
+        .analyze(text)
+        .into_iter()
+        .filter(|token| {
+            wanted.contains(&token.text)
+                || on
+                    .iter()
+                    .any(|matcher| matcher.text().is_none() && matcher.marks(&token.text))
+        })
+        .map(|token| (token.start, token.end))
         .collect()
 }
 
