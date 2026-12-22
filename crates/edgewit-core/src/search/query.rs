@@ -135,6 +135,7 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
         "ids" => ids(body),
         "bool" => bool_query(body),
         "match" => super::full_text::match_query(body),
+        "match_bool_prefix" => super::full_text::match_bool_prefix(body),
         "match_phrase" => super::full_text::match_phrase(body),
         "multi_match" => super::multi_match::parse(body),
         "prefix" => super::term_pattern::parse(super::term_pattern::Kind::Prefix, body),

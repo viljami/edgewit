@@ -18,156 +18,15 @@ use super::{
 };
 use crate::{error::IndexError, fields, json_tree::Node, mapping::FieldType};
 
+mod automaton;
 mod keyword;
+mod options;
+mod params;
 mod terms;
 
+pub use options::{Fuzziness, Options, Rewrite};
+pub use params::Params;
 pub use terms::{Rule, edits};
-
-/// How far a term may be: `AUTO` (by the term's length) or a number of edits.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Fuzziness {
-    /// No edit below `low` characters, one below `high`, else two.
-    Auto(u32, u32),
-    Edits(f32),
-}
-
-impl Default for Fuzziness {
-    fn default() -> Self {
-        Self::Auto(3, 6)
-    }
-}
-
-impl Fuzziness {
-    /// Reads `AUTO`, `AUTO:low,high` or a number.
-    ///
-    /// # Errors
-    ///
-    /// OpenSearch's "Invalid fuzziness value: x".
-    pub fn parse(text: &str) -> Result<Self, String> {
-        let invalid = || format!("Invalid fuzziness value: {text}");
-        let upper = text.to_uppercase();
-        if let Some(rest) = upper.strip_prefix("AUTO") {
-            if rest.is_empty() {
-                return Ok(Self::default());
-            }
-            let (low, high) = rest
-                .strip_prefix(':')
-                .and_then(|bounds| bounds.split_once(','))
-                .ok_or_else(invalid)?;
-            return match (low.trim().parse(), high.trim().parse()) {
-                (Ok(low), Ok(high)) => Ok(Self::Auto(low, high)),
-                _ => Err(invalid()),
-            };
-        }
-        text.trim().parse().map(Self::Edits).map_err(|_| invalid())
-    }
-
-    /// The edits allowed for `term`: at most 2, as OpenSearch's `asDistance` gives them.
-    #[must_use]
-    pub fn distance(self, term: &str) -> usize {
-        match self {
-            Self::Auto(low, high) => {
-                let length = term.chars().count();
-                if length < usize::try_from(low).unwrap_or(usize::MAX) {
-                    0
-                } else if length < usize::try_from(high).unwrap_or(usize::MAX) {
-                    1
-                } else {
-                    2
-                }
-            }
-            Self::Edits(edits) if edits >= 2.0 => 2,
-            Self::Edits(edits) if edits >= 1.0 => 1,
-            Self::Edits(_) => 0,
-        }
-    }
-}
-
-/// How the matching terms are scored.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Rewrite {
-    /// Lucene's `top_terms_blended_freqs_N`, the default with `max_expansions` terms.
-    #[default]
-    Blended,
-    /// `top_terms_blended_freqs_N`, with `N` terms.
-    BlendedTop(usize),
-    /// Every matching term, each document scoring the boost.
-    Constant,
-}
-
-/// The options a fuzzy term is expanded with.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Options {
-    pub fuzziness: Fuzziness,
-    pub prefix_length: i64,
-    pub max_expansions: i64,
-    pub transpositions: bool,
-    pub rewrite: Rewrite,
-}
-
-impl Default for Options {
-    fn default() -> Self {
-        Self {
-            fuzziness: Fuzziness::default(),
-            prefix_length: 0,
-            max_expansions: 50,
-            transpositions: true,
-            rewrite: Rewrite::Blended,
-        }
-    }
-}
-
-impl Options {
-    /// Reads one of the options' parameters, named as `fuzzy` names them; `false` for any other name.
-    ///
-    /// # Errors
-    ///
-    /// OpenSearch's error for an invalid fuzziness, and Edgewit's own for a scoring `rewrite` it does not have.
-    pub fn set(&mut self, query: &str, name: &str, node: &Node) -> Result<bool, IndexError> {
-        let number = || node.to_value().as_i64().or_else(|| text(node).parse().ok());
-        match name {
-            "fuzziness" => {
-                self.fuzziness =
-                    Fuzziness::parse(&text(node)).map_err(IndexError::illegal_argument)?;
-            }
-            "prefix_length" => self.prefix_length = number().unwrap_or(0),
-            "max_expansions" => self.max_expansions = number().unwrap_or(50),
-            "transpositions" => {
-                self.transpositions = node.to_value() != serde_json::Value::Bool(false);
-            }
-            "rewrite" => self.rewrite(query, node)?,
-            _ => return Ok(false),
-        }
-        Ok(true)
-    }
-
-    /// Reads `rewrite` (or `fuzzy_rewrite`): the constant-score methods and `top_terms_blended_freqs_N`.
-    ///
-    /// # Errors
-    ///
-    /// Edgewit's own `parsing_exception` for the other scoring methods.
-    pub fn rewrite(&mut self, query: &str, node: &Node) -> Result<(), IndexError> {
-        let name = text(node);
-        self.rewrite = match name.as_str() {
-            "constant_score" | "constant_score_boolean" | "constant_score_blended" => {
-                Rewrite::Constant
-            }
-            other => match other
-                .strip_prefix("top_terms_blended_freqs_")
-                .and_then(|size| size.parse().ok())
-            {
-                Some(size) => Rewrite::BlendedTop(size),
-                None => {
-                    return Err(IndexError::parsing(
-                        format!("[{query}] query rewrite [{other}] is not supported by Edgewit"),
-                        node.pos,
-                    ));
-                }
-            },
-        };
-        Ok(())
-    }
-}
 
 /// A fuzzy term on one field, or, from `query_string`, on several combined as `dis_max`.
 #[derive(Debug, Clone, PartialEq)]
@@ -234,6 +93,80 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
     Ok(Query::Fuzzy(parsed))
 }
 
+/// A field a fuzzy term is searched in on a shard.
+struct Target<'q> {
+    field: Field,
+    path: &'q str,
+    value: String,
+    /// The most terms to find; `None` for all of them, which score the same.
+    size: Option<usize>,
+    boost: f32,
+}
+
+/// The fields of `query` that this shard has.
+fn targets<'q>(
+    ctx: &Context<'_>,
+    query: &'q Fuzzy,
+    size: Option<usize>,
+) -> Result<Vec<Target<'q>>, IndexError> {
+    let mut targets = Vec::new();
+    for (path, weight) in &query.fields {
+        let field = match fields::lookup(ctx.mappings, path) {
+            None => continue,
+            Some(FieldType::Keyword) => Field::Keyword,
+            Some(FieldType::Text(_)) => Field::Text,
+            Some(_) if query.lenient => continue,
+            Some(other) => {
+                return Err(failed(
+                    ctx,
+                    &format!(
+                        "Can only use fuzzy queries on keyword and text fields - not on [{path}] which is of type [{}]",
+                        other.name()
+                    ),
+                ));
+            }
+        };
+        match super::compile::access::searched(ctx, path) {
+            Err(_) if query.lenient => continue,
+            checked => checked?,
+        };
+        targets.push(Target {
+            field,
+            path,
+            // Lucene scans the doc values of a field without an index, and scores every match the same.
+            size: size.filter(|_| ctx.mappings.is_indexed(path)),
+            value: if query.normalize && field == Field::Text {
+                query.value.to_lowercase()
+            } else {
+                query.value.clone()
+            },
+            boost: query.boost * weight,
+        });
+    }
+    Ok(targets)
+}
+
+fn failed(ctx: &Context<'_>, reason: &str) -> IndexError {
+    shard_error(ctx, format!("failed to create query: {reason}"))
+}
+
+/// The rule for the terms of `query`, and the most of them.
+fn rule(ctx: &Context<'_>, query: &Fuzzy) -> Result<(Rule, Option<usize>), IndexError> {
+    let options = query.options;
+    let prefix_length = usize::try_from(options.prefix_length)
+        .map_err(|_| failed(ctx, "prefixLength cannot be negative."))?;
+    let max_expansions = usize::try_from(options.max_expansions)
+        .ok()
+        .filter(|size| *size > 0)
+        .ok_or_else(|| failed(ctx, "maxExpansions must be positive."))?;
+    let rule = Rule {
+        max_edits: options.fuzziness.distance(&query.value),
+        prefix_length,
+        transpositions: options.transpositions,
+    };
+    Ok((rule, options.terms(max_expansions)))
+}
+
 /// `query` on a shard.
 ///
 /// # Errors
@@ -241,52 +174,11 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
 /// OpenSearch's `query_shard_exception` for a field that is neither `keyword` nor `text`, a negative prefix length
 /// or no expansions.
 pub fn compile(ctx: &Context<'_>, query: &Fuzzy) -> Result<Compiled, IndexError> {
-    let failed = |reason: String| shard_error(ctx, format!("failed to create query: {reason}"));
-    let options = query.options;
-    let prefix_length = usize::try_from(options.prefix_length)
-        .map_err(|_| failed("prefixLength cannot be negative.".to_owned()))?;
-    let max_expansions = usize::try_from(options.max_expansions)
-        .ok()
-        .filter(|size| *size > 0)
-        .ok_or_else(|| failed("maxExpansions must be positive.".to_owned()))?;
-    let rule = Rule {
-        max_edits: options.fuzziness.distance(&query.value),
-        prefix_length,
-        transpositions: options.transpositions,
-    };
-    let size = match options.rewrite {
-        Rewrite::Blended => Some(max_expansions),
-        Rewrite::BlendedTop(size) => Some(size),
-        Rewrite::Constant => None,
-    };
-    let mut compiled = Vec::new();
-    for (name, weight) in &query.fields {
-        let boost = query.boost * weight;
-        let field = match fields::lookup(ctx.mappings, name) {
-            None => continue,
-            Some(FieldType::Keyword) => Field::Keyword,
-            Some(FieldType::Text(_)) => Field::Text,
-            Some(_) if query.lenient => continue,
-            Some(other) => {
-                return Err(failed(format!(
-                    "Can only use fuzzy queries on keyword and text fields - not on [{name}] which is of type [{}]",
-                    other.name()
-                )));
-            }
-        };
-        match super::compile::access::searched(ctx, name) {
-            Err(_) if query.lenient => continue,
-            checked => checked?,
-        };
-        // Lucene scans the doc values of a field without an index, and scores every match the same.
-        let size = size.filter(|_| ctx.mappings.is_indexed(name));
-        let value = if query.normalize && field == Field::Text {
-            query.value.to_lowercase()
-        } else {
-            query.value.clone()
-        };
-        compiled.push(field.compile(ctx, name, &value, rule, size, boost)?);
-    }
+    let (rule, size) = rule(ctx, query)?;
+    let mut compiled = targets(ctx, query, size)?
+        .iter()
+        .map(|target| target.compile(ctx, rule))
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(match compiled.len() {
         0 => Box::new(EmptyQuery),
         1 => compiled.remove(0),
@@ -297,6 +189,35 @@ pub fn compile(ctx: &Context<'_>, query: &Fuzzy) -> Result<Compiled, IndexError>
     })
 }
 
+/// The clauses `query` is on a shard, as the path and the text of each term it finds; without `find`, which looks for
+/// them, as many as it may find.
+///
+/// # Errors
+///
+/// Those of [`compile`].
+pub fn clauses(
+    ctx: &Context<'_>,
+    query: &Fuzzy,
+    find: bool,
+) -> Result<Vec<(String, String)>, IndexError> {
+    let (rule, size) = rule(ctx, query)?;
+    let mut clauses = Vec::new();
+    for target in targets(ctx, query, size)? {
+        let path = target.path.to_owned();
+        match target.size {
+            Some(_) if find => {
+                let found = target.find(ctx, rule)?;
+                clauses.extend(found.into_iter().map(|term| (path.clone(), term.text)));
+            }
+            Some(size) if rule.max_edits > 0 => {
+                clauses.resize(clauses.len() + size, (path, target.value));
+            }
+            _ => clauses.push((path, target.value)),
+        }
+    }
+    Ok(clauses)
+}
+
 /// The two kinds of field a fuzzy term reaches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Field {
@@ -304,34 +225,43 @@ enum Field {
     Text,
 }
 
-impl Field {
-    fn compile(
-        self,
-        ctx: &Context<'_>,
-        path: &str,
-        value: &str,
-        rule: Rule,
-        size: Option<usize>,
-        boost: f32,
-    ) -> Result<Compiled, IndexError> {
-        let field = match self {
-            Self::Keyword => ctx.schema.fields,
-            Self::Text => ctx.schema.text,
-        };
-        let term_of = |text: &str| {
-            let mut term = Term::from_field_json_path(field, path, true);
-            term.append_type_and_str(text);
-            term
-        };
-        let base = term_of("");
+impl Target<'_> {
+    /// The index's field that holds the terms.
+    fn indexed(&self, ctx: &Context<'_>) -> tantivy::schema::Field {
+        match self.field {
+            Field::Keyword => ctx.schema.fields,
+            Field::Text => ctx.schema.text,
+        }
+    }
+
+    fn term(&self, ctx: &Context<'_>, text: &str) -> Term {
+        let mut term = Term::from_field_json_path(self.indexed(ctx), self.path, true);
+        term.append_type_and_str(text);
+        term
+    }
+
+    fn find(&self, ctx: &Context<'_>, rule: Rule) -> Result<Vec<terms::Expanded>, IndexError> {
+        let base = self.term(ctx, "");
         let base = base.serialized_value_bytes();
-        let internal = |error: tantivy::TantivyError| shard_error(ctx, error.to_string());
-        let found =
-            terms::expand(ctx.searcher, field, base, value, rule, size).map_err(internal)?;
+        terms::expand(
+            ctx.searcher,
+            self.indexed(ctx),
+            base,
+            &self.value,
+            rule,
+            self.size,
+        )
+        .map_err(|error| shard_error(ctx, error.to_string()))
+    }
+
+    fn compile(&self, ctx: &Context<'_>, rule: Rule) -> Result<Compiled, IndexError> {
+        let (field, path, boost) = (self.indexed(ctx), self.path, self.boost);
+        let term_of = |text: &str| self.term(ctx, text);
+        let found = self.find(ctx, rule)?;
         if found.is_empty() {
             return Ok(Box::new(EmptyQuery));
         }
-        if size.is_none() {
+        if self.size.is_none() {
             let terms = found.iter().map(|term| term_of(&term.text));
             return Ok(Box::new(ConstScoreQuery::new(
                 Box::new(TermSetQuery::new(terms)),
@@ -348,8 +278,8 @@ impl Field {
             .map(|(term, _)| doc_freq(ctx, term))
             .max()
             .unwrap_or(0);
-        Ok(match self {
-            Self::Text => {
+        Ok(match self.field {
+            Field::Text => {
                 let stats = stats_of(ctx, path);
                 let idf = stats.idf(max_doc_freq);
                 let clauses = terms
@@ -370,8 +300,10 @@ impl Field {
                     stats,
                 })
             }
-            Self::Keyword => {
-                let stats = keyword_stats(ctx, field, base, path).map_err(internal)?;
+            Field::Keyword => {
+                let base = term_of("");
+                let stats = keyword_stats(ctx, field, base.serialized_value_bytes(), path)
+                    .map_err(|error| shard_error(ctx, error.to_string()))?;
                 let idf = stats.idf(max_doc_freq);
                 Box::new(keyword::KeywordTerms {
                     field,

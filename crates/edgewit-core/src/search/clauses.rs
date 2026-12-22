@@ -13,8 +13,10 @@ use std::{
 
 use super::{
     boolean::minimum_should_match,
+    by_word::by_word,
     compile::{self, Compiled, Context, text},
     full_text::{Match, Operator},
+    fuzzy::{self, Fuzzy},
     limits,
     multi_match::{self, MultiMatch},
     query::{Bool, Query},
@@ -114,7 +116,10 @@ impl Counter<'_> {
     fn shape(&self, query: &Query, scores: bool) -> Result<Shape, IndexError> {
         Ok(match query {
             Query::Bool(query) => self.boolean(query, scores)?,
-            Query::Match(query) => self.words(query),
+            Query::Match(query) => match by_word(self.ctx.mappings, query) {
+                Some(words) => self.shape(&words, scores)?,
+                None => self.words(query),
+            },
             Query::MultiMatch(query) => match multi_match::as_bool(self.ctx, query) {
                 Some(summed) => self.boolean(&summed, scores)?,
                 None => self.any(&self.fields(query), scores)?,
@@ -129,6 +134,7 @@ impl Counter<'_> {
                 ..self.shape(filter, false)?
             },
             Query::DisMax { queries, .. } => self.any(queries, scores)?,
+            Query::Fuzzy(query) => self.near(query)?,
             Query::MatchAll { .. } => Shape::whole(vec![EVERY_DOCUMENT]),
             leaf => Shape::whole(vec![Clause {
                 key: self.key(leaf),
@@ -315,6 +321,27 @@ impl Counter<'_> {
         }
     }
 
+    /// A fuzzy word: a clause for each term it finds, which a `bool` takes in as it does those of a `match`. Lucene does
+    /// not merge the same term found by two words: each has its own boost.
+    fn near(&self, query: &Fuzzy) -> Result<Shape, IndexError> {
+        let terms = fuzzy::clauses(self.ctx, query, self.merge)?;
+        Ok(Shape {
+            form: match query.fields.as_slice() {
+                [_] => Form::Any,
+                _ => Form::Whole,
+            },
+            boosted: query.boost.to_bits() != 1.0_f32.to_bits(),
+            clauses: terms
+                .iter()
+                .map(|(field, word)| Clause {
+                    key: hash(&(field, word, &query.value)),
+                    leaves: 1,
+                })
+                .collect(),
+            not: Vec::new(),
+        })
+    }
+
     /// The words of `text` in the `text` field `field`, or `None` when it is another field.
     fn tokens(&self, field: &str, analyzer: Option<&str>, text: &str) -> Option<Vec<String>> {
         let mapped = fields::lookup(self.ctx.mappings, field);
@@ -338,11 +365,6 @@ impl Counter<'_> {
             Query::Exists { field, .. } => self.values(field).min(1),
             Query::TermPattern(query) => self.values(&query.field).min(1),
             Query::PhrasePrefix(query) => self.values(&query.field).min(1),
-            Query::Fuzzy(query) => query
-                .fields
-                .iter()
-                .map(|(field, _)| self.values(field).min(1))
-                .sum(),
             Query::MatchPhrase(query) => {
                 let words =
                     self.tokens(&query.field, query.analyzer.as_deref(), &text(&query.query));

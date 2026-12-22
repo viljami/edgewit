@@ -8,6 +8,7 @@ use std::borrow::Cow;
 use serde_json::Value;
 
 use super::{
+    by_word::by_word,
     compile::Context,
     full_text::{Match, MatchPhrase, Operator},
     query::{Bool, Query, Range},
@@ -220,6 +221,9 @@ fn is_boolean(query: &Query, mappings: &Mappings) -> bool {
     match query {
         Query::Bool(query) => unboosted(query.boost),
         Query::Match(query) => {
+            if let Some(words) = by_word(mappings, query) {
+                return is_boolean(&words, mappings);
+            }
             unboosted(query.boost)
                 && tokens(
                     mappings,
@@ -256,6 +260,9 @@ fn tokens(
 }
 
 fn matched(mappings: &Mappings, query: &Match) -> String {
+    if let Some(words) = by_word(mappings, query) {
+        return describe(&words, mappings);
+    }
     let field = &query.field;
     let Some(words) = tokens(
         mappings,

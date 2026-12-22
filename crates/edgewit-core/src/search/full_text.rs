@@ -4,10 +4,13 @@
 
 use serde_json::Value;
 
-use super::query::{Query, boost, single_field, unsupported};
+use super::{
+    fuzzy,
+    query::{Query, boost, single_field, unsupported},
+};
 use crate::{
     error::IndexError,
-    json_tree::{Kind, Node},
+    json_tree::{Field, Kind, Node},
 };
 
 /// How the terms of an analyzed query combine.
@@ -18,7 +21,7 @@ pub enum Operator {
     And,
 }
 
-/// A `match` query.
+/// A `match` query, or a `match_bool_prefix` one, which differs in its last word.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Match {
     pub field: String,
@@ -33,7 +36,40 @@ pub struct Match {
     pub zero_terms_all: bool,
     /// Values a field cannot hold match nothing instead of failing.
     pub lenient: bool,
+    /// How each word finds the terms near it; `None` finds the word itself.
+    pub fuzzy: Option<fuzzy::Options>,
+    /// `match_bool_prefix`: the last word is the start of a term.
+    pub last_is_prefix: bool,
     pub boost: f32,
+}
+
+impl Match {
+    /// `query` on `field`, with the defaults of a `match`.
+    #[must_use]
+    pub fn new(field: &str, query: Value) -> Self {
+        Self {
+            field: field.to_owned(),
+            query,
+            operator: Operator::Or,
+            minimum_should_match: None,
+            analyzer: None,
+            zero_terms_all: false,
+            lenient: false,
+            fuzzy: None,
+            last_is_prefix: false,
+            boost: 1.0,
+        }
+    }
+
+    /// The query's name in the request.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        if self.last_is_prefix {
+            "match_bool_prefix"
+        } else {
+            "match"
+        }
+    }
 }
 
 /// Parses `{"match": {"field": "text"}}` or `{"match": {"field": {"query": "text", ...}}}`.
@@ -41,50 +77,9 @@ pub struct Match {
 /// # Errors
 ///
 /// OpenSearch's `parsing_exception` for an unknown parameter or a missing query text, `illegal_argument_exception`
-/// for an unknown operator; Edgewit's own `parsing_exception` for `fuzziness`, which it does not support.
+/// for an unknown operator or a fuzzy parameter that is out of range.
 pub fn match_query(body: &Node) -> Result<Query, IndexError> {
-    let field = one_field("match", body)?;
-    let mut parsed = Match {
-        field: field.name.clone(),
-        query: Value::Null,
-        operator: Operator::Or,
-        minimum_should_match: None,
-        analyzer: None,
-        zero_terms_all: false,
-        lenient: false,
-        boost: 1.0,
-    };
-    match field.value.fields() {
-        Some(params) => {
-            for param in params {
-                let value = no_null("match", param)?;
-                match param.name.as_str() {
-                    "query" => parsed.query = value.to_value(),
-                    "operator" => parsed.operator = operator(value)?,
-                    "minimum_should_match" => parsed.minimum_should_match = Some(text(value)),
-                    "analyzer" => parsed.analyzer = Some(text(value)),
-                    "zero_terms_query" => parsed.zero_terms_all = zero_terms(value)?,
-                    "lenient" => parsed.lenient = value.to_value() == Value::Bool(true),
-                    "boost" => parsed.boost = boost("match", value)?,
-                    "fuzziness" => {
-                        return Err(IndexError::parsing(
-                            "[match] query parameter [fuzziness] is not supported by Edgewit",
-                            value.pos,
-                        ));
-                    }
-                    "_name"
-                    | "prefix_length"
-                    | "max_expansions"
-                    | "fuzzy_transpositions"
-                    | "fuzzy_rewrite"
-                    | "auto_generate_synonyms_phrase_query"
-                    | "cutoff_frequency" => {}
-                    _ => return Err(unsupported("match", param)),
-                }
-            }
-        }
-        None => parsed.query = field.value.to_value(),
-    }
+    let parsed = match_params(body, false)?;
     if parsed.query.is_null() {
         return Err(IndexError::parsing(
             "No text specified for text query",
@@ -92,6 +87,60 @@ pub fn match_query(body: &Node) -> Result<Query, IndexError> {
         ));
     }
     Ok(Query::Match(parsed))
+}
+
+/// Parses `{"match_bool_prefix": {"field": "text"}}` and its long form.
+/// <https://docs.opensearch.org/3.10/query-dsl/full-text/match-bool-prefix/>
+///
+/// # Errors
+///
+/// As [`match_query`], and `illegal_argument_exception` for a missing field or query text.
+pub fn match_bool_prefix(body: &Node) -> Result<Query, IndexError> {
+    if body.fields().is_some_and(<[Field]>::is_empty) {
+        return Err(IndexError::illegal_argument(
+            "[match_bool_prefix] requires fieldName",
+        ));
+    }
+    let parsed = match_params(body, true)?;
+    if parsed.query.is_null() {
+        return Err(IndexError::illegal_argument(
+            "[match_bool_prefix] requires query value",
+        ));
+    }
+    Ok(Query::Match(parsed))
+}
+
+/// The field and parameters of a `match`, or of a `match_bool_prefix` when `last_is_prefix`.
+fn match_params(body: &Node, last_is_prefix: bool) -> Result<Match, IndexError> {
+    let mut parsed = Match::new("", Value::Null);
+    parsed.last_is_prefix = last_is_prefix;
+    let name = parsed.name();
+    let field = one_field(name, body)?;
+    parsed.field.clone_from(&field.name);
+    let Some(params) = field.value.fields() else {
+        parsed.query = field.value.to_value();
+        return Ok(parsed);
+    };
+    let mut fuzzy = fuzzy::Params::default();
+    for param in params {
+        let value = scalar(name, param)?;
+        match param.name.as_str() {
+            "query" => parsed.query = value.to_value(),
+            "operator" => parsed.operator = operator(value)?,
+            "minimum_should_match" => parsed.minimum_should_match = Some(text(value)),
+            "analyzer" => parsed.analyzer = Some(text(value)),
+            "boost" => parsed.boost = boost(name, value)?,
+            "_name" => {}
+            _ if fuzzy.set(name, param)? => {}
+            _ if last_is_prefix => return Err(unsupported(name, param)),
+            "zero_terms_query" => parsed.zero_terms_all = zero_terms(value)?,
+            "lenient" => parsed.lenient = value.to_value() == Value::Bool(true),
+            "auto_generate_synonyms_phrase_query" | "cutoff_frequency" => {}
+            _ => return Err(unsupported(name, param)),
+        }
+    }
+    parsed.fuzzy = fuzzy.finish(name)?;
+    Ok(parsed)
 }
 
 /// A `match_phrase` query.
@@ -156,10 +205,7 @@ pub fn match_phrase(body: &Node) -> Result<Query, IndexError> {
 
 /// The one field of a full-text query. OpenSearch's parser reads a second field's value before refusing it, so it
 /// reports that value's position.
-pub(super) fn one_field<'a>(
-    query: &str,
-    body: &'a Node,
-) -> Result<&'a crate::json_tree::Field, IndexError> {
+pub(super) fn one_field<'a>(query: &str, body: &'a Node) -> Result<&'a Field, IndexError> {
     if let Some([first, second, ..]) = body.fields() {
         return Err(IndexError::parsing(
             format!(
@@ -173,10 +219,7 @@ pub(super) fn one_field<'a>(
 }
 
 /// A parameter's value, which OpenSearch's full-text parsers refuse to be `null`.
-pub(super) fn no_null<'a>(
-    query: &str,
-    param: &'a crate::json_tree::Field,
-) -> Result<&'a Node, IndexError> {
+pub(super) fn no_null<'a>(query: &str, param: &'a Field) -> Result<&'a Node, IndexError> {
     if matches!(param.value.kind, Kind::Null) {
         return Err(IndexError::parsing(
             format!(
@@ -189,8 +232,32 @@ pub(super) fn no_null<'a>(
     Ok(&param.value)
 }
 
-/// A `slop` of `query`: a whole number, or a string or fraction read as one (Java's `intValue`), never negative.
+/// As [`no_null`], for a parser that takes no list or object either.
+fn scalar<'a>(query: &str, param: &'a Field) -> Result<&'a Node, IndexError> {
+    if matches!(param.value.kind, Kind::Array(_) | Kind::Object(_)) {
+        return Err(IndexError::parsing(
+            format!(
+                "[{query}] unknown token [{}] after [{}]",
+                param.value.token(),
+                param.name
+            ),
+            param.value.pos,
+        ));
+    }
+    no_null(query, param)
+}
+
+/// A `slop` of `query`, never negative.
 pub(super) fn slop(query: &str, node: &Node) -> Result<u32, IndexError> {
+    let slop = whole(query, "slop", node)?;
+    if slop < 0 {
+        return Err(IndexError::illegal_argument("No negative slop allowed."));
+    }
+    Ok(u32::try_from(slop).unwrap_or(u32::MAX))
+}
+
+/// The parameter `name` of `query`: a whole number, or a string or fraction read as one (Java's `intValue`).
+pub(super) fn whole(query: &str, name: &str, node: &Node) -> Result<i64, IndexError> {
     let number = match &node.kind {
         Kind::Number(number) => number.as_f64(),
         Kind::String(text) => Some(
@@ -202,15 +269,15 @@ pub(super) fn slop(query: &str, node: &Node) -> Result<u32, IndexError> {
     };
     let Some(number) = number else {
         return Err(IndexError::parsing(
-            format!("[{query}] [slop] must be a number, found [{}]", text(node)),
+            format!(
+                "[{query}] [{name}] must be a number, found [{}]",
+                text(node)
+            ),
             node.pos,
         ));
     };
-    if number < 0.0 {
-        return Err(IndexError::illegal_argument("No negative slop allowed."));
-    }
     // Truncated toward zero, as Java's `(int)`; `as` would saturate the same way but is a lossy cast.
-    Ok(format!("{:.0}", number.trunc()).parse().unwrap_or(u32::MAX))
+    Ok(format!("{:.0}", number.trunc()).parse().unwrap_or(i64::MAX))
 }
 
 /// A parameter's text, as Java's `toString` gives it.
