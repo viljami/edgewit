@@ -76,6 +76,8 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
             super::replication::REFRESH,
             post(super::replication::refresh),
         )
+        .route(super::segments::COMMIT, post(super::segments::commit))
+        .route(super::segments::FILE, post(super::segments::file))
         .route(
             super::replication::PROPOSE,
             post(super::replication::propose),

@@ -152,6 +152,10 @@ impl Replicator for Replicas {
         }
     }
 
+    fn published(&self, uuid: &str, shard: u32) {
+        super::segments::published(&self.cluster, uuid, shard);
+    }
+
     fn active_copies(&self, uuid: &str, shard: u32) -> u64 {
         let state = self.cluster.state();
         state.copies(uuid, shard).map_or(0, |copies| {
@@ -256,18 +260,25 @@ pub async fn replicate(
     }
 }
 
-/// The transport endpoint of a primary's forced refresh: refreshes this node's replica.
+/// The transport endpoint of a primary's refresh: refreshes this node's replica, or copies the primary's new
+/// segments to a replica that follows them (ADR 0100).
 pub async fn refresh(
     State(context): State<Arc<Context>>,
     Json(message): Json<ShardOf>,
 ) -> Response {
-    let engine = Arc::clone(&context.engine);
-    let refreshed =
-        tokio::task::spawn_blocking(move || engine.refresh_copy(&message.uuid, message.shard))
-            .await;
+    let (cluster, engine) = (Arc::clone(&context.cluster), Arc::clone(&context.engine));
+    let refreshed = tokio::task::spawn_blocking(move || {
+        let (uuid, shard) = (message.uuid.as_str(), message.shard);
+        if engine.follows(uuid, shard) {
+            super::segments::fetch(&cluster, &engine, uuid, shard)
+        } else {
+            engine.refresh_copy(uuid, shard).map_err(|err| err.reason)
+        }
+    })
+    .await;
     match refreshed {
         Ok(Ok(())) => Json(()).into_response(),
-        Ok(Err(err)) => (StatusCode::SERVICE_UNAVAILABLE, err.reason).into_response(),
+        Ok(Err(reason)) => (StatusCode::SERVICE_UNAVAILABLE, reason).into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }

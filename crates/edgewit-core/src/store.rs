@@ -34,6 +34,7 @@ use crate::{
 /// The JSON field of mapped values.
 pub const FIELDS: &str = "_fields";
 
+pub use segments::CommitPoint;
 pub use text::{NORMS, TEXT};
 
 /// The schema's fields that searches read.
@@ -485,6 +486,7 @@ mod feed;
 mod fields_value;
 mod merge;
 mod order;
+mod segments;
 #[cfg(test)]
 mod tests;
 mod text;

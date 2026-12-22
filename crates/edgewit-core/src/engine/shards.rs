@@ -99,6 +99,7 @@ impl Engine {
         let replication = self.read_replicator().clone().map(|to| Replication {
             uuid: meta.uuid.clone(),
             to,
+            segments: meta.settings.segment_replication,
         });
         let shard = Arc::new(
             Shard::open(
@@ -110,6 +111,9 @@ impl Engine {
             .with_replication(replication)
             .with_watch(Watch::new(&meta.name, self.watchers.clone())),
         );
+        if meta.settings.segment_replication && !self.is_local(&meta.uuid, number) {
+            shard.follow(true)?;
+        }
         shards.insert(key, Arc::clone(&shard));
         Ok(shard)
     }
@@ -145,7 +149,11 @@ impl Engine {
     }
 
     /// Shard `number` of the index with `uuid`, when this node holds a copy of it, primary or replica.
-    fn copy_of(&self, uuid: &str, number: u32) -> Result<(IndexMeta, Arc<Shard>), IndexError> {
+    pub(super) fn copy_of(
+        &self,
+        uuid: &str,
+        number: u32,
+    ) -> Result<(IndexMeta, Arc<Shard>), IndexError> {
         let meta = self
             .catalog
             .list()

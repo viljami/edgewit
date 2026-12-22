@@ -23,7 +23,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   `_flush` and `_forcemerge`, rollover, Index State Management, index rollups, data
   retention, `_stats`, `_cluster/state`, the cluster, node and `_cat` APIs, and Prometheus metrics at
   `/_prometheus/metrics` under the OpenSearch exporter plugin's names.
-- **Clustering:** an elected cluster manager (Raft), primaries and replicas with failover, and shard allocation as
+- **Clustering:** an elected cluster manager (Raft), primaries and replicas with failover, segment replication
+  (`index.replication.type: SEGMENT`: replicas copy the primary's segments instead of indexing), and shard allocation as
   OpenSearch does it: disk watermarks, allocation filters, awareness zones, delayed allocation, catch-up recovery,
   `_cluster/allocation/explain` and `_cluster/reroute`; searches with `collapse`, `top_hits` and `filters`,
   scroll and point in time with `slice`, and `_validate/query` and `_explain`, answered from any node; `_reindex` and

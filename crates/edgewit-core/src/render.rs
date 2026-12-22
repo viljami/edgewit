@@ -16,7 +16,7 @@ pub fn index(meta: &IndexMeta) -> Value {
         "number_of_replicas": meta.settings.number_of_replicas.to_string(),
         "number_of_shards": meta.settings.number_of_shards.to_string(),
         "provided_name": meta.name,
-        "replication": { "type": "DOCUMENT" },
+        "replication": { "type": if meta.settings.segment_replication { "SEGMENT" } else { "DOCUMENT" } },
         "uuid": meta.uuid,
         "version": { "created": VERSION_CREATED },
     });

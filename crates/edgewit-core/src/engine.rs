@@ -437,6 +437,7 @@ mod changes;
 mod cluster;
 mod documents;
 pub mod peers;
+mod segments;
 mod shards;
 pub(crate) use cluster::dir_size;
 mod dynamic;
