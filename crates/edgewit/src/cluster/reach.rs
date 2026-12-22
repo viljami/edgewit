@@ -1,4 +1,4 @@
-//! Giving up on a node that went silent (ADR 0122). A node whose process ended refuses connections at once, but one
+//! Giving up on a node that went silent (ADR 0127). A node whose process ended refuses connections at once, but one
 //! whose network is gone says nothing, and a request to it hangs until its timeout, long after the cluster counted the
 //! node as gone. So a request ends when the cluster state says that its node left, and a node that is itself cut off
 //! from the cluster manager stops waiting for others.
