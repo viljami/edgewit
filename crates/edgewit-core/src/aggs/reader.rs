@@ -384,7 +384,6 @@ impl Reader {
             };
             let mut texts = self.texts.borrow_mut();
             if texts.is_empty() {
-                crate::breaker::grew(count * size_of::<Option<Arc<str>>>());
                 texts.resize(count, None);
             }
             let text = texts[ord].get_or_insert_with(|| self.text(raw));
