@@ -131,15 +131,12 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
 /// The cluster state once it says where the shards of index `uuid` are and this node has applied it. The manager has a
 /// new index in its catalog a moment before the state that places it, and another client's write may come in between.
 pub(super) async fn placed(context: &Context, uuid: &str) -> Arc<ClusterState> {
-    let state = context.cluster.state();
-    if state.allocation.contains_key(uuid) {
-        return state;
-    }
     let mut states = context.cluster.subscribe();
     let placed = states.wait_for(|state| state.allocation.contains_key(uuid));
     // Without it in time, the caller finds the shard unassigned.
     let _ = tokio::time::timeout(ARRIVAL, placed).await;
     let state = context.cluster.state();
+    // The state is there a moment before the shards it gives this node.
     context.cluster.wait_synced(state.version).await;
     state
 }
