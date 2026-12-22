@@ -155,7 +155,8 @@ impl Failure {
     /// The failure of a write that needed the request: its own fault when the request was refused, else a 503, which
     /// clients answer by sending the write again.
     fn of_a_write(self) -> IndexError {
-        if self.status.is_client_error() {
+        // The manager's 429 passes as well.
+        if self.status.is_client_error() && self.status != StatusCode::TOO_MANY_REQUESTS {
             return IndexError::illegal_argument(self.reason);
         }
         IndexError {
