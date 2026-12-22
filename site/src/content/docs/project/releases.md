@@ -22,13 +22,13 @@ Every change since 3.45 is in the [changelog](https://github.com/viljami/edgewit
 | Version | New |
 |---|---|
 | vNEXT | [Rules that copy an index to a central OpenSearch](../../blog/edge-to-opensearch/) |
+| 6.0.1 | `highlight` marks a `keyword` value whole |
 | **6.0** | [Settings that protect a cluster](../../blog/settings-that-hold/): read-only blocks, names for destructive requests, a shard limit, and a say in which copies are allocated and rebalanced |
 
 ## 5.x
 
 | Version | New |
 |---|---|
-| 6.0.1 | `highlight` marks a `keyword` value whole |
 | 5.2.0 | `terms` on a `keyword` field of 100,000 values takes 1.3 s on a million documents, 8.2 s before. `city:(new york)` in a `query_string` finds the `keyword` value `new york`. A scroll's total is exact |
 | 5.1.0 | In a cluster, the node that holds a shard refuses writes past 10% of its memory too |
 | **5.0** | [`nested` queries within one object](../../blog/lists-of-objects/), `inner_hits`, the `nested` and `reverse_nested` aggregations. `terms` inside `terms`, `composite` and `multi_terms` 3 to 9 times faster on a million documents |
