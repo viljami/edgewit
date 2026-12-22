@@ -458,7 +458,7 @@ fn a_request_that_opened_a_copy_before_it_was_replaced_refreshes_it_and_writes_n
     assert_eq!(refused.kind, ErrorKind::UnavailableShardsException);
     let replaced = "this copy of the shard was replaced";
     assert_eq!(opened_before.snapshot().unwrap_err().to_string(), replaced);
-    let lacks = opened_before.lacks(&opened_before.checkpoint());
+    let lacks = opened_before.lacks(&opened_before.checkpoint(), |_| None);
     assert_eq!(lacks.unwrap_err().reason, replaced);
     assert!(opened_before.get("old").unwrap().is_some());
 

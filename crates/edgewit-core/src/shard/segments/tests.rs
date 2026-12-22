@@ -266,9 +266,12 @@ fn deletes_that_came_in_a_segment_are_not_taken_as_known() {
     };
 
     assert_eq!(replica.checkpoint(), held(3));
-    assert_eq!(replica.lacks(&held(2)).unwrap(), None);
+    assert_eq!(replica.lacks(&held(2), |_| None).unwrap(), None);
     replica.apply_replicated(&records[2..], 1).unwrap();
-    let missed = replica.lacks(&held(2)).unwrap().expect("a catch-up");
+    let missed = replica
+        .lacks(&held(2), |_| None)
+        .unwrap()
+        .expect("a catch-up");
     assert_eq!(missed.records, records[2..]);
 }
 

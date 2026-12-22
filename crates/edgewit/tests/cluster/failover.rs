@@ -229,12 +229,24 @@ async fn a_replica_that_missed_the_old_primarys_last_write_takes_over_without_lo
             rows.as_array().is_some_and(|rows| started(rows) == 2)
         })
         .await;
+    // The one that holds the write was taken back, not copied whole. With segment replication that depends on whether
+    // the write came as a record before the primary stopped, or only in a segment, which does not say what was
+    // deleted: then it is copied whole. Either way it must hold the right documents below.
+    if index == DOCUMENTS {
+        let name = cluster.nodes[ahead].name.clone();
+        let (_, bytes) = recovered(&cluster, coordinator, &name).await;
+        assert_eq!(bytes, 0);
+    }
     let (status, refreshed) = cluster
         .call(coordinator, Method::POST, "/logs/_refresh", None)
         .await;
     assert_eq!(status, StatusCode::OK, "{refreshed}");
     assert_eq!(late(&cluster, coordinator, "_primary").await, acknowledged);
     assert_eq!(late(&cluster, coordinator, "_replica").await, acknowledged);
+    // The write nobody was told is there is gone from both.
+    for node in [behind, ahead] {
+        assert_eq!(searched(&cluster, node).await, Some(40), "on node {node}");
+    }
 }
 
 /// 12 MB of documents on three copies; the primary's node leaves and comes back.

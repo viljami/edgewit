@@ -22,20 +22,28 @@ struct Group {
     in_sync: [bool; 3],
     primary: usize,
     term: u64,
+    /// Whether the replicas hold their primary's records without indexing them, as with segment replication.
+    segments: bool,
     caught_up: usize,
+    taken_back: usize,
     copied_whole: usize,
 }
 
 impl Group {
-    fn new() -> Self {
+    fn new(segments: bool) -> Self {
         let copies: Vec<Copy> = (0..3).map(|_| Copy::new()).collect();
         copies[0].lead(1);
+        for copy in &copies[1..] {
+            copy.shard.follow(segments).unwrap();
+        }
         Self {
+            segments,
             copies,
             in_sync: [true; 3],
             primary: 0,
             term: 1,
             caught_up: 0,
+            taken_back: 0,
             copied_whole: 0,
         }
     }
@@ -68,16 +76,24 @@ impl Group {
             return;
         }
         self.copies[self.primary].lead(0);
+        self.copies[self.primary]
+            .shard
+            .follow(self.segments)
+            .unwrap();
         self.primary = next[dice.roll(next.len())];
         self.term += 1;
         self.in_sync = [false; 3];
         self.in_sync[self.primary] = true;
         self.copies[self.primary].lead(self.term);
+        self.copies[self.primary].shard.follow(false).unwrap();
     }
 
     fn restart(&mut self, at: usize) {
         let copy = std::mem::replace(&mut self.copies[at], Copy::new()).restarted();
         copy.lead(if at == self.primary { self.term } else { 0 });
+        copy.shard
+            .follow(self.segments && at != self.primary)
+            .unwrap();
         self.copies[at] = copy;
     }
 
@@ -86,14 +102,19 @@ impl Group {
         if self.in_sync[at] {
             return;
         }
-        let id = (self.caught_up + self.copied_whole).to_string();
+        let id = (self.caught_up + self.taken_back + self.copied_whole).to_string();
         let (source, held) =
             if let Some((source, held)) = lacks(&self.copies[self.primary], &self.copies[at]) {
-                self.caught_up += 1;
+                if source.back.is_some() {
+                    self.taken_back += 1;
+                } else {
+                    self.caught_up += 1;
+                }
                 (source, Some(held))
             } else {
                 self.copied_whole += 1;
                 self.copies[at] = Copy::emptied(&id);
+                self.copies[at].shard.follow(self.segments).unwrap();
                 (self.copies[self.primary].shard.whole().unwrap(), None)
             };
         let all = parts(&source);
@@ -113,21 +134,30 @@ impl Group {
     fn check(&self, step: usize) {
         let expected = self.copies[self.primary].docs();
         for at in (0..3).filter(|at| self.in_sync[*at]) {
+            // Takes over for a moment, so what it only holds is indexed and compared too.
+            self.copies[at].shard.follow(false).unwrap();
             assert_eq!(
                 self.copies[at].docs(),
                 expected,
                 "step {step}: copy {at} and primary {}",
                 self.primary
             );
+            self.copies[at]
+                .shard
+                .follow(self.segments && at != self.primary)
+                .unwrap();
         }
     }
 }
 
 #[rstest]
-fn copies_in_sync_hold_what_their_primary_holds(#[values(1, 2, 3, 4, 5, 6, 7, 8)] seed: u64) {
+fn copies_in_sync_hold_what_their_primary_holds(
+    #[values(1, 2, 3, 4, 5, 6, 7, 8)] seed: u64,
+    #[values(false, true)] segments: bool,
+) {
     let mut dice = Dice(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15));
-    let mut group = Group::new();
-    for step in 0..120 {
+    let mut group = Group::new(segments);
+    for step in 0..200 {
         match dice.roll(10) {
             0 => group.write(&mut dice, true),
             1 => group.restart(dice.roll(3)),
@@ -139,9 +169,9 @@ fn copies_in_sync_hold_what_their_primary_holds(#[values(1, 2, 3, 4, 5, 6, 7, 8)
             _ => group.write(&mut dice, false),
         }
     }
-    group.check(120);
+    group.check(200);
     assert!(
-        group.caught_up > 0 && group.copied_whole > 0,
-        "copies were repaired in both ways"
+        group.caught_up > 0 && group.taken_back > 0 && group.copied_whole > 0,
+        "copies were repaired in every way"
     );
 }
