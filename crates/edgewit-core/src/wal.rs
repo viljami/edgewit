@@ -2,8 +2,11 @@
 //!
 //! A WAL is a directory of segments `<generation>.wal`. Each record is `len: u32 LE`, `crc32(payload): u32 LE`,
 //! then `payload`, a JSON [`Record`]. [`Wal::append`] fsyncs before it returns, so a record it returned for survives
-//! `kill -9` and power loss. Reading stops at the first short or corrupt record: that tail was never acknowledged, so
-//! [`Wal::open`] truncates the segment there and logs it.
+//! `kill -9` and power loss. The first record of each append is marked ([`FIRST`]).
+//!
+//! Reading stops at the first short or corrupt record. Without a later append behind it, it is the end of one that
+//! never returned: [`Wal::open`] truncates the segment there and logs it. With one behind it, the disk damaged
+//! acknowledged records, and [`Wal::open`] fails (ADR 0135).
 
 use std::{
     fs::{self, File, OpenOptions},
@@ -17,6 +20,9 @@ use crate::atomic_file::{self, create_dir_all, sync_dir};
 
 const SUFFIX: &str = ".wal";
 const HEADER: usize = 8;
+
+/// How the payload of an append's first record starts. Releases before this mark read it as a field they do not know.
+const FIRST: &[u8] = br#"{"first":true,"#;
 
 /// What an operation did to a document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,7 +66,8 @@ impl Wal {
     ///
     /// # Errors
     ///
-    /// Any I/O failure, or a record whose CRC matches but whose payload is not a [`Record`].
+    /// Any I/O failure, a record whose CRC matches but whose payload is not a [`Record`], or a damaged record with
+    /// acknowledged ones behind it.
     pub fn open(dir: &Path) -> io::Result<(Self, Vec<Record>)> {
         create_dir_all(dir)?;
         let generations = generations(dir)?;
@@ -91,10 +98,7 @@ impl Wal {
     /// off again, at the latest by the next append, which fails when it cannot: reading stops at a torn record, so
     /// nothing may be acknowledged after one.
     pub fn append(&mut self, records: &[Record]) -> io::Result<()> {
-        let mut bytes = Vec::new();
-        for record in records {
-            encode(record, &mut bytes)?;
-        }
+        let bytes = encode(records)?;
         if self.torn {
             self.cut()?;
         }
@@ -150,10 +154,7 @@ impl Wal {
     /// When the new segment cannot be written, such as on a full disk: the old ones then stay in use. Or when an old
     /// one cannot be removed.
     pub fn keep_only(&mut self, records: &[Record]) -> io::Result<()> {
-        let mut bytes = Vec::new();
-        for record in records {
-            encode(record, &mut bytes)?;
-        }
+        let bytes = encode(records)?;
         let next = self.generation + 1;
         if !bytes.is_empty() {
             let written = atomic_file::write(&self.dir, &segment_name(next), &bytes);
@@ -194,17 +195,24 @@ pub fn has_records(dir: &Path) -> io::Result<bool> {
     Ok(false)
 }
 
-fn encode(record: &Record, out: &mut Vec<u8>) -> io::Result<()> {
-    let payload = serde_json::to_vec(record).map_err(io::Error::other)?;
-    let len = u32::try_from(payload.len()).map_err(io::Error::other)?;
-    out.extend_from_slice(&len.to_le_bytes());
-    out.extend_from_slice(&crc32fast::hash(&payload).to_le_bytes());
-    out.extend_from_slice(&payload);
-    Ok(())
+/// `records` as one append writes them.
+fn encode(records: &[Record]) -> io::Result<Vec<u8>> {
+    let mut out = Vec::new();
+    for (place, record) in records.iter().enumerate() {
+        let mut payload = serde_json::to_vec(record).map_err(io::Error::other)?;
+        if place == 0 {
+            payload.splice(..1, FIRST.iter().copied());
+        }
+        let len = u32::try_from(payload.len()).map_err(io::Error::other)?;
+        out.extend_from_slice(&len.to_le_bytes());
+        out.extend_from_slice(&crc32fast::hash(&payload).to_le_bytes());
+        out.extend_from_slice(&payload);
+    }
+    Ok(out)
 }
 
 /// Reads the records of one segment into `records` and returns the length kept. A short or corrupt record ends the
-/// segment: the file is truncated there.
+/// segment: the file is truncated there, unless a later append stands behind it.
 fn read_segment(path: &Path, records: &mut Vec<Record>) -> io::Result<u64> {
     let mut file = OpenOptions::new().read(true).write(true).open(path)?;
     let mut bytes = Vec::new();
@@ -215,6 +223,17 @@ fn read_segment(path: &Path, records: &mut Vec<Record>) -> io::Result<u64> {
         offset += len;
     }
     if offset < bytes.len() {
+        if let Some(later) = later_append(&bytes, offset) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "the write-ahead log {} is damaged at offset {offset}, before acknowledged writes at offset \
+                     {later}. Move the file away to start without the writes in it; a snapshot or another copy may \
+                     still have them",
+                    path.display()
+                ),
+            ));
+        }
         tracing::warn!(
             "discarding a torn WAL tail: {} bytes at offset {offset} of {}",
             bytes.len() - offset,
@@ -227,23 +246,31 @@ fn read_segment(path: &Path, records: &mut Vec<Record>) -> io::Result<u64> {
     Ok(offset as u64)
 }
 
+/// Where an append after the damaged record at `damaged` starts, if one does: it began only once the append before it
+/// was on disk. Records cannot be faked by a document: JSON escapes the control characters a length holds.
+fn later_append(bytes: &[u8], damaged: usize) -> Option<usize> {
+    (damaged + 1..bytes.len()).find(|&start| {
+        bytes[start..]
+            .get(HEADER..)
+            .is_some_and(|rest| rest.starts_with(FIRST))
+            && payload(&bytes[start..]).is_some()
+    })
+}
+
 /// The record at the start of `bytes` and its encoded length, or `None` when it is short or its CRC does not match.
 fn decode(bytes: &[u8]) -> io::Result<Option<(Record, usize)>> {
-    let Some((len, crc)) = bytes.first_chunk::<HEADER>().map(|header| {
-        let (len, crc) = header.split_at(4);
-        (u32_le(len), u32_le(crc))
-    }) else {
+    let Some(payload) = payload(bytes) else {
         return Ok(None);
     };
-    let end = HEADER + len as usize;
-    let Some(payload) = bytes.get(HEADER..end) else {
-        return Ok(None);
-    };
-    if crc32fast::hash(payload) != crc {
-        return Ok(None);
-    }
     let record = serde_json::from_slice(payload).map_err(io::Error::other)?;
-    Ok(Some((record, end)))
+    Ok(Some((record, HEADER + payload.len())))
+}
+
+/// The payload of the record at the start of `bytes`, or `None` when it is short or its CRC does not match.
+fn payload(bytes: &[u8]) -> Option<&[u8]> {
+    let (len, crc) = bytes.first_chunk::<HEADER>()?.split_at(4);
+    let payload = bytes.get(HEADER..HEADER + u32_le(len) as usize)?;
+    (crc32fast::hash(payload) == u32_le(crc)).then_some(payload)
 }
 
 fn u32_le(bytes: &[u8]) -> u32 {
