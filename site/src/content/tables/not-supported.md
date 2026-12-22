@@ -19,7 +19,7 @@
 
 | Scripts | Painless everywhere, `_scripts`, search templates; `moving_fn` and `bucket_script` take arithmetic |
 
-| Copying data | `_reindex` from a remote; repositories other than `fs`, `s3`, `azure` and `gcs`; searchable snapshots |
+| Copying data | Repositories other than `fs`, `s3`, `azure` and `gcs`; searchable snapshots |
 
 | ISM | actions other than `rollover`, `delete` and `snapshot` |
 

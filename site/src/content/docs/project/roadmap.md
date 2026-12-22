@@ -15,8 +15,6 @@ on the [releases page](../releases/).
 1. **The same limit for searches between nodes.** A search past a queue of 1000 gets a 429 today, from the node its
    client asks. The parts of a search that nodes send each other will count too, as writes do since 5.1.0.
 
-1. **`_reindex` from a remote OpenSearch.** Copy an index into Edgewit without an export.
-
 1. **Custom analyzers, and the last 5 of OpenSearch's 35 language analyzers.** [30 languages](../../guides/mappings/#searching-in-your-language)
    work today.
 

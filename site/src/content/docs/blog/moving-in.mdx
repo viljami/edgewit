@@ -1,0 +1,65 @@
+---
+title: 'Moving in: copy an index from OpenSearch with one request'
+description: 'Edgewit takes OpenSearch’s _reindex with source.remote: it reads another cluster over HTTP, keeps ids and routing, and connects only where its configuration allows.'
+date: 2026-12-23T01:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Name the old cluster in _reindex and its documents move in, with their ids and routing. Ten thousand of them take one request.'
+---
+
+Trying a new search engine starts with an empty index. The documents are in the old one, and the usual way across is
+an export, a file, and a script that reads the file.
+
+`_reindex` can skip all three.
+
+## One request
+
+```sh
+curl -X POST localhost:9200/_reindex -H 'content-type: application/json' -d '{
+  "source": {
+    "remote": { "host": "http://old:9200", "username": "reader", "password": "…" },
+    "index": "logs"
+  },
+  "dest": { "index": "logs" }
+}'
+# {"total":10000,"created":10000,"batches":10,"failures":[], ...}
+```
+
+It is OpenSearch's request, so the tools and notes you have for it still work. Add a `query` to bring only last month,
+or `_source` to leave a field behind.
+
+## Counted twice
+
+A test in CI starts OpenSearch 3.10.1 with its security on and writes 10,000 documents to three shards, a third of them
+with a routing of their own. Edgewit copies them. OpenSearch also copies them, into a second index of its own.
+
+The test then compares every id, routing and `_source`, and the two answers, counter by counter. It repeats this with a
+query, and with `op_type: create` on an index that already has every document: 10,000 version conflicts on both sides.
+
+Writing the tests also found two mistakes in the `_reindex` Edgewit already had. In a cluster, a copied document lost its
+routing, so a `GET` with that routing could miss it. And a document sent as JSON over several lines broke the batch it
+was in. Both are fixed.
+
+## A door that opens one way
+
+A request that makes a server connect somewhere is also a way to look around inside its network. So the list of
+allowed clusters is in the node's configuration, and it starts empty:
+
+```toml
+[reindex.remote]
+allowlist = ["old:9200"]
+```
+
+Edgewit looks the name up once, checks the address, and keeps to it until the copy ends. If someone points `old` at
+`169.254.169.254`, where clouds keep a machine's credentials, the copy is refused. A redirect is refused as well.
+
+The password goes to the old cluster and nowhere else. A test copies documents, fails in six ways, and then searches the
+node's most detailed log, its tasks, its cluster state and every answer for it.
+
+## The rest of the house
+
+Documents are what `_reindex` moves. Mappings, templates, pipelines and aliases take a 21-line script, which is in the
+[guide to moving from OpenSearch](../../guides/moving-from-opensearch/), next to how to catch up with the writes that
+arrive while you copy.
+
+With [forwarding](../edge-to-opensearch/), documents now travel both ways.
