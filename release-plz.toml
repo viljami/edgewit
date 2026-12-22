@@ -33,6 +33,8 @@ commit_parsers = [
   { message = "^Merge ", skip = true },
   { message = "^chore: release", skip = true },
   { message = "^Release \\d", skip = true },
+  # A PR is rebase-merged, one commit per role: its tests, ADR, spec and site commits are part of its feat or fix entry.
+  { message = "^(test|docs)(\\(.*\\))?:", skip = true },
   { message = "^feat", group = "Added" },
   { message = "^fix", group = "Fixed" },
   { message = "^(perf|refactor)", group = "Changed" },
