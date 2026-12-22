@@ -5,24 +5,30 @@
 use std::sync::Arc;
 
 use axum::response::Response;
-use edgewit_core::{engine::Engine, search::request};
+use edgewit_core::{
+    engine::Engine,
+    search::{collapse::Collapse, request},
+};
 use serde_json::{Map, Value, json};
 
 use super::{Cluster, search::answer};
 use crate::{error::OpenSearchError, preference::Preference, security::restrictions::Reader};
 
-/// Fills each hit of `body` with its group's `inner_hits`, as `raw`'s `collapse` on `field` asks.
+/// Fills each hit of `body` with its group's `inner_hits`, when `raw` collapses with some.
 ///
 /// # Errors
 ///
 /// Those of the groups' searches.
 pub async fn expand(
     (cluster, engine, reader): (&Arc<Cluster>, &Arc<Engine>, &Reader),
-    index: &str,
-    raw: &[u8],
-    field: &str,
+    (index, raw): (&str, &[u8]),
+    collapse: Option<Collapse>,
     body: &mut Value,
 ) -> Result<(), Response> {
+    let Some(collapse) = collapse.filter(|collapse| !collapse.inner_hits.is_empty()) else {
+        return Ok(());
+    };
+    let field = collapse.field.as_str();
     let raw: Value = serde_json::from_slice(raw).unwrap_or_else(|_| json!({}));
     let query = raw
         .get("query")

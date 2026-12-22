@@ -260,21 +260,9 @@ pub async fn answer(
         .map_err(Response::from);
     }
     let collapse = parsed.collapse.clone();
-    let mut body = reduce(
-        gather_planned(cluster, engine, plan, &request, reader).await?,
-        parsed,
-    )
-    .await?;
-    if let Some(collapse) = collapse.filter(|collapse| !collapse.inner_hits.is_empty()) {
-        super::collapse::expand(
-            (cluster, engine, reader),
-            index,
-            raw,
-            &collapse.field,
-            &mut body,
-        )
-        .await?;
-    }
+    let gathered = gather_planned(cluster, engine, plan, &request, reader).await?;
+    let mut body = reduce(gathered, parsed).await?;
+    super::collapse::expand((cluster, engine, reader), (index, raw), collapse, &mut body).await?;
     Ok(body)
 }
 
