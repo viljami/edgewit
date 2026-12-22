@@ -374,6 +374,7 @@ pub(crate) fn answer(
     raw: &[u8],
     size: Option<i64>,
 ) -> Result<Value, edgewit_core::error::IndexError> {
+    pit::no_slice(parsed, searched.index)?;
     let (targets, filters) = restrictions::targets(engine, searched.reader, searched.index)?;
     restrictions::refuse_masked(targets.iter().map(|(meta, _)| meta), raw)?;
     let targets = keep_shards(targets, searched.only);

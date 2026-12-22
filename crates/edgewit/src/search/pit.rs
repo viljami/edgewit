@@ -243,6 +243,22 @@ pub async fn delete_all(
     Ok(render::json(&json!({"pits": pits}), pretty))
 }
 
+/// OpenSearch's refusal of `slice` in a search of neither a scroll nor a point in time.
+///
+/// # Errors
+///
+/// A 400 `search_exception` on `index` when `parsed` has a `slice`.
+pub(crate) fn no_slice(parsed: &SearchRequest, index: &str) -> Result<(), IndexError> {
+    if parsed.slice.is_none() {
+        return Ok(());
+    }
+    Err(IndexError::of(
+        edgewit_core::error::ErrorKind::SearchException,
+        "`slice` cannot be used outside of a scroll context or PIT context",
+    )
+    .on_shard(index))
+}
+
 /// Frees the parts on the nodes of a cluster that `context` holds, if any.
 async fn free(held: &Holders, context: &Context) {
     if let (Some(cluster), Some(parts)) = (&held.cluster, &context.held) {

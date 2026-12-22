@@ -210,6 +210,7 @@ pub async fn answer(
     size: Option<i64>,
     preference: Preference,
 ) -> Result<Value, Response> {
+    crate::search::pit::no_slice(&parsed, index).map_err(OpenSearchError::from)?;
     let only = preference.shards;
     // Rollups run on one node, over its primaries.
     let one_node = engine

@@ -15,7 +15,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Indices and documents:** explicit mappings (`ip` and `geo_point` included, and dates in Java patterns such as `yyyy/MM/dd HH:mm:ss Z`), dynamic mapping with OpenSearch's `date_detection`, `dynamic_date_formats`, `numeric_detection` and dynamic templates, `_doc`, `_create`, `_update`, `_mget`, streamed `_bulk` with
   backpressure, `_delete_by_query`, and indices with several shards, routed as OpenSearch routes them.
 - **Search:** structured and full-text queries (`match`, `match_phrase`, `multi_match`, `prefix`, `wildcard`, `regexp`, `fuzzy`, and `query_string` with `/regular expressions/` and `fuzzy~` terms) scored
-  with BM25 as OpenSearch scores them, sorting, `search_after`, scroll, point in time, `collapse`, `_count`,
+  with BM25 as OpenSearch scores them, sorting, `search_after`, scroll and point in time (with `slice`), `collapse`, `_count`,
   `_msearch`, CIDR terms on `ip` fields, and `geo_bounding_box` and `geo_distance`.
 - **Aggregations:** `terms`, `histogram`, `date_histogram`, `range`, `date_range`, `composite`, `multi_terms` and metrics including `percentiles`,
   `cardinality` and `top_hits`, with sub-aggregations.
@@ -26,7 +26,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Clustering:** an elected cluster manager (Raft), primaries and replicas with failover, and shard allocation as
   OpenSearch does it: disk watermarks, allocation filters, awareness zones, delayed allocation, catch-up recovery,
   `_cluster/allocation/explain` and `_cluster/reroute`; searches with `collapse`, `top_hits` and `filters`,
-  scroll, point in time, and `_validate/query` and `_explain`, answered from any node; cross-cluster search: `edge-*:logs-*` searches remote
+  scroll and point in time with `slice`, and `_validate/query` and `_explain`, answered from any node; cross-cluster search: `edge-*:logs-*` searches remote
   clusters, each checking the user with its own roles; and cross-cluster replication: read-only follower indices
   that replay a site's index (`_plugins/_replication`), started by hand or by auto-follow rules for every index a
   pattern matches, with the plugin's follower, leader and auto-follow stats.
