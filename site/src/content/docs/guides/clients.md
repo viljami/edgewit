@@ -84,8 +84,7 @@ Management**, with your date field as its time field, and Discover lists, filter
 Visualizations (area, bar, line, pie, metric, gauge, table, tag cloud and the others built on aggregations), TSVB,
 Timeline and dashboards work, and every saved object lives in Edgewit.
 
-Edgewit stores a `nested` field as an object, so Dashboards' `nested` queries on saved-object references run on
-the whole object list; for saved objects the result is the same. Discover's **Query Workbench** (SQL and PPL),
+Discover's **Query Workbench** (SQL and PPL),
 alerting, anomaly detection and the other plugins need their OpenSearch plugins, which Edgewit does not have.
 
 A test in Edgewit's CI starts this Dashboards in Docker, waits until it is green, saves and loads index patterns,
