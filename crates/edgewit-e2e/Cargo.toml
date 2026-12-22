@@ -31,3 +31,4 @@ h2 = "0.4"
 http = "1"
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }
 tempfile = "3.27.0"
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }

@@ -30,3 +30,11 @@ pub fn opensearch_version() -> String {
 pub fn edgewit_image() -> String {
     std::env::var("EDGEWIT_IMAGE").expect("EDGEWIT_IMAGE must be set (CI and make set it)")
 }
+
+/// The image of the release before this one, which the upgrade test starts from: `EDGEWIT_PREVIOUS_IMAGE`, or the
+/// newest published release. A release is published only after its own CI passed, so `latest` is still the one before.
+#[must_use]
+pub fn previous_image() -> String {
+    std::env::var("EDGEWIT_PREVIOUS_IMAGE")
+        .unwrap_or_else(|_| "ghcr.io/viljami/edgewit:latest".to_owned())
+}

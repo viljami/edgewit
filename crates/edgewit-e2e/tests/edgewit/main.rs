@@ -38,3 +38,4 @@ mod root;
 mod search;
 mod security;
 mod shutdown;
+mod upgrade;

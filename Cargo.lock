@@ -926,6 +926,7 @@ dependencies = [
  "h2",
  "http",
  "insta",
+ "rcgen",
  "reqwest",
  "rstest",
  "serde_json",
