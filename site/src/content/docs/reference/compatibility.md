@@ -24,18 +24,18 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `GET /_prometheus/metrics` | The Prometheus exporter plugin's metrics, under its names and labels: cluster and index health, node and index statistics, process, OS and file system |
 | `GET /_cluster/health/{index}`, `level=indices` | Health of some indices, and per index |
 | `GET /_cluster/pending_tasks` | The cluster manager's task queue |
-| `GET /_remote/info` | Remote clusters set in `cluster.remote.<alias>.*` (`seeds`, `mode`, `proxy_address`, `skip_unavailable`) and whether each answers; a remote is another Edgewit cluster, reached at its transport (vNEXT) |
-| `_plugins/_replication/{index}/_start`, `_pause`, `_resume`, `_stop`, `_status` | Cross-cluster replication in a cluster: a read-only follower index replays its leader on a remote cluster, with the plugin's states, block and errors. Leaders of any size (vNEXT) |
-| `_plugins/_replication/_autofollow`, `autofollow_stats` | Auto-follow rules in a cluster: a follower for every leader index a pattern matches, named by `follower_index_pattern`, with the plugin's validation and stats. A rule's `settings` is not applied (vNEXT) |
-| `_plugins/_replication/follower_stats`, `leader_stats` | The plugin's replication stats: followers by state and their counts on the cluster manager, leader counts summed over every node. Counted in memory; translog and throttle counts are 0 (vNEXT) |
-| `alias:index` in `_search` | Cross-cluster search in a cluster: remote hits named `alias:index`, `_clusters`, `skip_unavailable`, and the remote's own roles checked; reduced as `ccs_minimize_roundtrips=false`. Not for `_count` or `_msearch`, nor with `collapse`, `top_hits`, `filters`, scroll or point in time (vNEXT) |
+| `GET /_remote/info` | Remote clusters set in `cluster.remote.<alias>.*` (`seeds`, `mode`, `proxy_address`, `skip_unavailable`) and whether each answers; a remote is another Edgewit cluster, reached at its transport (3.45.0) |
+| `_plugins/_replication/{index}/_start`, `_pause`, `_resume`, `_stop`, `_status` | Cross-cluster replication in a cluster: a read-only follower index replays its leader on a remote cluster, with the plugin's states, block and errors. Leaders of any size (3.45.0) |
+| `_plugins/_replication/_autofollow`, `autofollow_stats` | Auto-follow rules in a cluster: a follower for every leader index a pattern matches, named by `follower_index_pattern`, with the plugin's validation and stats. A rule's `settings` is not applied (3.45.0) |
+| `_plugins/_replication/follower_stats`, `leader_stats` | The plugin's replication stats: followers by state and their counts on the cluster manager, leader counts summed over every node. Counted in memory; translog and throttle counts are 0 (3.45.0) |
+| `alias:index` in `_search` | Cross-cluster search in a cluster: remote hits named `alias:index`, `_clusters`, `skip_unavailable`, and the remote's own roles checked; reduced as `ccs_minimize_roundtrips=false`. Not for `_count` or `_msearch`, nor with `collapse`, `top_hits`, `filters`, scroll or point in time (3.45.0) |
 | `GET`, `POST /_cluster/allocation/explain` | Why a shard copy is unassigned or stays where it is, with the deciders that say no (`same_shard`, `filter`, `disk_threshold`, `awareness`, ...) |
 | `POST /_cluster/reroute` | `move`, `cancel`, `allocate_replica`, `allocate_stale_primary` and `allocate_empty_primary`, with `dry_run` and `explain` |
 | `GET /_recovery`, `GET /{index}/_recovery` | How each shard copy recovered: from its own files, copied whole, or caught up with the operations it missed |
 | `GET /_resolve/index/{name}` | The indices and aliases a list of names and patterns resolves to |
 | `GET /_cluster/state[/{metric}[/{index}]]` | Cluster state: nodes, metadata, templates, routing table, blocks |
 | `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/recovery`, `/_cat/templates`, `/_cat/plugins` | `_cat` APIs, as text or `?format=json`, with `v` and `h` |
-| `GET /_tasks`, `GET /_tasks/{task_id}`, `POST /_tasks[/{task_id}]/_cancel` | Follow and cancel `_reindex`, `_delete_by_query` and `_update_by_query`, which `wait_for_completion=false` runs in the background, in a cluster as a parent task with a child on every data node (vNEXT); results are kept in memory, not in a `.tasks` index |
+| `GET /_tasks`, `GET /_tasks/{task_id}`, `POST /_tasks[/{task_id}]/_cancel` | Follow and cancel `_reindex`, `_delete_by_query` and `_update_by_query`, which `wait_for_completion=false` runs in the background, in a cluster as a parent task with a child on every data node (3.45.0); results are kept in memory, not in a `.tasks` index |
 | `PUT`, `GET`, `HEAD`, `DELETE /{index}` | Create, get, check and delete indices |
 | `POST /{index}/_close`, `POST /{index}/_open` | Close and open indices |
 | `POST [/{index}]/_flush`, `/_forcemerge`, `/_cache/clear` | Flush (a commit), force merge to `max_num_segments`, clear cache (Edgewit keeps none) |
@@ -44,8 +44,8 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `GET`, `POST /_plugins/_sql` | SQL `SELECT` of fields, `*`, expressions (arithmetic, string, number and condition functions) or aggregates (`count`, `sum`, `avg`, `min`, `max`) with `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET`; `SHOW TABLES` and `DESCRIBE`; answered in `jdbc`, `csv` or `raw`, and paged with `fetch_size` and a cursor |
 | `POST /_plugins/_sql/close` | Frees a cursor that `fetch_size` opened |
 | `POST /_plugins/_ppl` | PPL `source=` with `where`, `fields`, `sort`, `head`, `rename`, `stats ... by`, `eval`, `dedup`, `top` and `rare`, answered in `jdbc`, `csv` or `raw` |
-| `GET`, `POST [/{index}]/_validate/query` | Whether a query is valid; with `explain`, each index's query as Lucene shows it. In a cluster too, on the shards' nodes (vNEXT) |
-| `GET`, `POST /{index}/_explain/{id}` | Whether a document matches, and the explanation of its score (BM25 for text queries). In a cluster too, on the document's node (vNEXT) |
+| `GET`, `POST [/{index}]/_validate/query` | Whether a query is valid; with `explain`, each index's query as Lucene shows it. In a cluster too, on the shards' nodes (3.45.0) |
+| `GET`, `POST /{index}/_explain/{id}` | Whether a document matches, and the explanation of its score (BM25 for text queries). In a cluster too, on the document's node (3.45.0) |
 | `GET`, `POST [/{index}]/_analyze` | The tokens of a text: the built-in analyzers, a field's analyzer, or a `tokenizer` with `filter`s, with offsets, types, positions and `explain` |
 | `GET`, `POST [/{index}]/_field_caps` | Field capabilities: type, `searchable` and `aggregatable` per field, with `fields` patterns, `include_unmapped` and `ignore_unavailable` |
 | `GET /_stats`, `GET /{index}/_stats[/{metric}]` | Index statistics |
@@ -69,8 +69,8 @@ against the Edgewit image, on amd64 and arm64, and a test that fails on OpenSear
 | `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions |
 | `GET`, `POST [/{index}]/_search` | Search, with `q` (a `query_string` that replaces the body's query, with `df` and `default_operator`), `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...) and `search_type=dfs_query_then_fetch` |
 | `GET`, `POST [/{index}]/_count` | Count, with `q` |
-| `?scroll=` on `_search`, `GET`, `POST`, `DELETE /_search/scroll` | Scroll: pages over the index as it was when the scroll opened, with `slice` for parallel reads (vNEXT); in a cluster too, continued or freed through any node (vNEXT) |
-| `POST /{index}/_search/point_in_time`, `GET`, `DELETE /_search/point_in_time/_all`, `DELETE /_search/point_in_time` | Point in time; search it with `pit` in a `/_search` body. In a cluster too, used or freed through any node (vNEXT) |
+| `?scroll=` on `_search`, `GET`, `POST`, `DELETE /_search/scroll` | Scroll: pages over the index as it was when the scroll opened, with `slice` for parallel reads (3.45.0); in a cluster too, continued or freed through any node (3.45.0) |
+| `POST /{index}/_search/point_in_time`, `GET`, `DELETE /_search/point_in_time/_all`, `DELETE /_search/point_in_time` | Point in time; search it with `pit` in a `/_search` body. In a cluster too, used or freed through any node (3.45.0) |
 | `GET`, `POST [/{index}]/_msearch` | Multi-search |
 | `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
 | `PUT`, `GET`, `DELETE /_ingest/pipeline/{id}`, `GET /_ingest/pipeline`, `GET`, `POST /_ingest/pipeline[/{id}]/_simulate`, `GET /_ingest/processor/grok` | Ingest pipelines, with `?pipeline=` on writes and `_bulk`, `dest.pipeline` in `_reindex`, `index.default_pipeline` and `index.final_pipeline`. See [Ingest pipelines](../../guides/ingestion/#ingest-pipelines) |
@@ -90,7 +90,7 @@ Edgewit adds a few endpoints of its own under `/_edgewit/`, a prefix OpenSearch 
 ## Shards and the cluster
 
 An index has `number_of_shards` from 1 to 1024. Documents go to the shard OpenSearch's routing puts them on (murmur3
-of the `_id`, or of a custom `routing` value, vNEXT), so `_cat/shards` and `preference=_shards:…` match OpenSearch. On one node, replicas are stored and
+of the `_id`, or of a custom `routing` value, 3.45.0), so `_cat/shards` and `preference=_shards:…` match OpenSearch. On one node, replicas are stored and
 reported unassigned, so an index with replicas is `yellow`, as on a one-node OpenSearch. In a cluster, primaries and
 replicas are spread over the data nodes, an in-sync replica takes over from a lost primary, and every node answers the
 whole API; see [Running a cluster](../../guides/clustering/). A node that leaves keeps its replicas for
@@ -118,7 +118,7 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
 - **Query string:** `query_string` and the `q` URL parameter, in Lucene's syntax: `field:value`, `"phrases"~2`,
   `(groups)`, `AND`/`OR`/`NOT`, `+`/`-`, `[1 TO 5]`, `>=10`, `_exists_:field`, `fox*`, `/fo[xy]+/`, `quikc~`, `^boosts`.
 - **Paging and sorting:** `from`/`size`, `sort` by field, `_doc` or `_score`, `search_after`, `_source` filtering,
-  `fields` and `docvalue_fields` (with a date `format`), `track_total_hits` and `collapse` with `inner_hits` (in a cluster too, across nodes, vNEXT).
+  `fields` and `docvalue_fields` (with a date `format`), `track_total_hits` and `collapse` with `inner_hits` (in a cluster too, across nodes, 3.45.0).
 
 ## Aggregations
 
@@ -126,7 +126,7 @@ Bucket: `terms`, `histogram`, `date_histogram` (with `fixed_interval`, `calendar
 `interval`), `range`, `date_range`, `filters`, `composite` (`terms`, `histogram` and `date_histogram` sources, paged
 with `after`), `multi_terms`. Metric: `avg`, `min`, `max`, `sum`, `stats`, `extended_stats`, `value_count`,
 `percentiles`, `cardinality` (with `precision_threshold`), `top_hits`. `top_hits` and `filters` work in a cluster
-too, across nodes (vNEXT). Pipeline: `derivative` (with `unit`),
+too, across nodes (3.45.0). Pipeline: `derivative` (with `unit`),
 `cumulative_sum`, `moving_avg` (`simple`, `linear` and `ewma` models), `moving_fn` and `bucket_script`. Buckets can
 hold sub-aggregations.
 
@@ -167,7 +167,7 @@ Each of these is a deliberate choice, and each answers with OpenSearch's own err
 | Transport | OpenSearch's binary protocol on 9300 | HTTP on 9300, mutual TLS with `transport.tls.*`; nodes talk only to Edgewit nodes |
 | Reindex destination | created with dynamic mappings | created with its template and the first source index's mappings |
 | Snapshots | incremental copies of Lucene segment files; restored documents keep their versions | incremental copies of the documents in chunks shared between snapshots, restored through indexing, so `_version` starts again at 1; OpenSearch's snapshots cannot be restored into Edgewit, nor Edgewit's into OpenSearch; ISM policies and rollup jobs are not part of the global state; repository credentials come from environment variables, not from client settings or a keystore; in a cluster an `fs` repository must be a directory every node sees at the same path |
-| Routing | `_id` or a custom `routing` value | the same, with `_routing.required` (vNEXT); `routing` on `_delete_by_query`, `_update_by_query` and point in time, `routing_partition_size` and queries on `_routing` are not supported yet |
+| Routing | `_id` or a custom `routing` value | the same, with `_routing.required` (3.45.0); `routing` on `_delete_by_query`, `_update_by_query` and point in time, `routing_partition_size` and queries on `_routing` are not supported yet |
 | Cluster settings | change the cluster's behavior | a common subset is validated and kept; of the `cluster.routing.*` settings the disk watermarks, allocation filters and awareness apply, the rest change nothing |
 | Failed `_bulk` | refuses all of it | keeps the batches written before the failure (a batch is 1000 operations or 4 MiB), because bodies are streamed |
 | `cardinality` past `precision_threshold` | HyperLogLog++ with bias tables | a sketch of the same size read with Ertl's estimator: the same accuracy, a slightly different number |
@@ -194,6 +194,6 @@ Refused with a 400: `fuzziness` on `match` and `multi_match`, custom and languag
 OpenSearch's security plugin is implemented for internal users, roles, role mappings and action groups (see
 [Users and roles](../../guides/users-and-roles/)), document- and field-level security and field masking included, in a cluster too (aggregations and sorts on a masked field are refused, where OpenSearch answers them with masked values), and
 its audit log with the audit API and the compliance events of watched documents (see
-[Audit logs](../../guides/users-and-roles/#audit-logs)). The compliance events of the security configuration and of settings changes are recorded too, and events go to this cluster, another cluster or a webhook, as with the plugin's `internal_opensearch`, `external_opensearch` and `webhook` types. API keys (`_plugins/_security/api/apitokens` and `Authorization: ApiKey`, see [API keys](../../guides/users-and-roles/#api-keys)) are in too, in a cluster as well (vNEXT). Dashboards tenants (`tenants.yml`, `api/tenants` and `tenant_permissions`, shown in `authinfo`, see
+[Audit logs](../../guides/users-and-roles/#audit-logs)). The compliance events of the security configuration and of settings changes are recorded too, and events go to this cluster, another cluster or a webhook, as with the plugin's `internal_opensearch`, `external_opensearch` and `webhook` types. API keys (`_plugins/_security/api/apitokens` and `Authorization: ApiKey`, see [API keys](../../guides/users-and-roles/#api-keys)) are in too, in a cluster as well (3.45.0). Dashboards tenants (`tenants.yml`, `api/tenants` and `tenant_permissions`, shown in `authinfo`, see
 [Dashboards tenants](../../guides/users-and-roles/#dashboards-tenants)) are in too, with each tenant's saved objects in its own `.kibana_<hash>_<name>` index, as the plugin keeps them.
 `COMPLIANCE_EXTERNAL_CONFIG` is not yet.

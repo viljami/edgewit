@@ -20,14 +20,14 @@ The rest of the security plugin, in milestones, each usable alone:
 2. **Compliance audit**, in three parts. First, reads and writes of watched indices and fields (`COMPLIANCE_DOC_*`,
    below, in 3.44.0). Second, changes to the security configuration (`COMPLIANCE_INTERNAL_CONFIG_WRITE`) and to
    cluster and index settings (`CLUSTER_SETTINGS_CHANGED`, `INDEX_SETTINGS_CHANGED`), below. Third, the `webhook` and
-   `external_opensearch` sinks (below, in vNEXT); `COMPLIANCE_EXTERNAL_CONFIG` and `resolve_bulk_requests` are left
+   `external_opensearch` sinks (below, in 3.45.0); `COMPLIANCE_EXTERNAL_CONFIG` and `resolve_bulk_requests` are left
    for later.
-3. **Field masking**: `masked_fields`, hashed or replaced by regular expression (vNEXT, ADR 0040).
-4. **API keys**: `_plugins/_security/api/apitokens` and `Authorization: ApiKey` (OpenSearch 3.7; vNEXT, ADR 0089).
+3. **Field masking**: `masked_fields`, hashed or replaced by regular expression (3.45.0, ADR 0040).
+4. **API keys**: `_plugins/_security/api/apitokens` and `Authorization: ApiKey` (OpenSearch 3.7; 3.45.0, ADR 0089).
 5. **Document- and field-level security in a cluster**: the coordinating node sends the user and its mapped roles with
-   each shard request over the mutual-TLS transport, as OpenSearch carries it in the thread context (vNEXT, ADR 0040).
+   each shard request over the mutual-TLS transport, as OpenSearch carries it in the thread context (3.45.0, ADR 0040).
 6. **Tenants**: `tenants.yml`, `api/tenants`, the `securitytenant` header and Dashboards' private and global tenants
-   (ADR 0091, vNEXT).
+   (ADR 0091, 3.45.0).
 
 ## Decision
 
