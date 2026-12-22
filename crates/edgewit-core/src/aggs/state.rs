@@ -60,6 +60,7 @@ pub enum State {
     Cardinality(Distinct),
     /// `terms`, `histogram` and `date_histogram`.
     Buckets(Keyed),
+    /// The buckets of a `range`, or the one of a `nested` or `reverse_nested`.
     Ranges(Vec<Bucket>),
     /// A pipeline aggregation, which collects nothing: it is computed from its siblings when buckets render.
     Empty,
@@ -111,6 +112,9 @@ impl State {
             AggKind::Pipeline(_) | AggKind::Composite(_) => Self::Empty,
             AggKind::Terms { .. } | AggKind::Histogram { .. } | AggKind::DateHistogram { .. } => {
                 Self::Buckets(Keyed::default())
+            }
+            AggKind::Nested(_) | AggKind::ReverseNested(_) => {
+                Self::Ranges(vec![Bucket::new(&agg.subs, shard)])
             }
             AggKind::Range { ranges, .. } => Self::Ranges(
                 ranges
@@ -194,7 +198,7 @@ pub fn collect(
 
 /// Adds document `doc` to the state of one aggregation.
 pub fn collect_doc(agg: &Agg, plan: &Plan, reader: &mut Reader, state: &mut State, doc: DocId) {
-    if breaker::tripped() {
+    if breaker::tripped() || super::objects::collect(agg, plan, reader, state, &[doc]) {
         return;
     }
     if let State::Buckets(buckets) = state
@@ -288,12 +292,8 @@ fn collect_one(
         }
         State::Empty => {}
         State::Ranges(buckets) => {
-            for (bucket, (from, to)) in buckets.iter_mut().zip(&plan.ranges) {
-                let inside = values
-                    .iter()
-                    .filter_map(Val::number)
-                    .any(|x| from.is_none_or(|from| x >= from) && to.is_none_or(|to| x < to));
-                if inside {
+            for (bucket, range) in buckets.iter_mut().zip(&plan.ranges) {
+                if is_inside(values, *range) {
                     bucket.count += 1;
                     collect(
                         &agg.subs,
@@ -306,6 +306,15 @@ fn collect_one(
             }
         }
     }
+}
+
+/// Whether one of `values` is in the range.
+#[must_use]
+pub fn is_inside(values: &[Val], (from, to): (Option<f64>, Option<f64>)) -> bool {
+    values
+        .iter()
+        .filter_map(Val::number)
+        .any(|x| from.is_none_or(|from| x >= from) && to.is_none_or(|to| x < to))
 }
 
 /// The bucket a value falls in.
@@ -339,6 +348,9 @@ pub fn bucket_key(agg: &Agg, value: &Val) -> Option<Key> {
 /// A metric's value for ordering buckets: `name` or `name.stat` of a nested aggregation; `NaN` when it has none.
 #[must_use]
 pub fn metric_value(aggs: &[Agg], states: &[State], path: &str) -> f64 {
+    if let Some(value) = super::nested::value(aggs, states, path) {
+        return value;
+    }
     let (name, stat) = path.split_once('.').unwrap_or((path, ""));
     let Some(index) = aggs.iter().position(|agg| agg.name == name) else {
         return f64::NAN;

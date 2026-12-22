@@ -37,6 +37,12 @@ impl Counter {
 
     fn add_all(&mut self, aggs: &[Agg], rendered: &Map<String, Value>) -> Result<(), IndexError> {
         for agg in aggs.iter().filter(|agg| !composite::is_chain(agg)) {
+            if super::nested::is_nested(&agg.kind) {
+                if let Some(Value::Object(bucket)) = rendered.get(&agg.name) {
+                    self.add_all(&agg.subs, bucket)?;
+                }
+                continue;
+            }
             let buckets: Vec<&Map<String, Value>> = match rendered
                 .get(&agg.name)
                 .and_then(|value| value.get("buckets"))

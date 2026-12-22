@@ -3,16 +3,18 @@
 //! interval or range list).
 
 use serde_json::Value;
+use tantivy::DocId;
 
 use super::{
     request::{Agg, AggKind, Order},
-    values::Typed,
+    values::{Typed, Val},
 };
 use crate::{
     date_format::{self, Fill},
     error::{ErrorKind, IndexError},
     fields,
     mapping::{FieldType, Mappings},
+    search::column::Columns,
 };
 
 /// One aggregation resolved for a shard.
@@ -22,12 +24,27 @@ pub struct Plan {
     pub path: String,
     pub typed: Typed,
     /// The `missing` value, as the field reads it.
-    pub missing: Option<super::values::Val>,
+    pub missing: Option<Val>,
     /// `range` bounds as numbers: `(from, to)`.
     pub ranges: Vec<(Option<f64>, Option<f64>)>,
     /// Extended bounds as numbers.
     pub bounds: Option<(Option<f64>, Option<f64>)>,
+    /// The path of the objects a `nested` or `reverse_nested` leads to, empty for the documents; none when the shard has
+    /// no such field.
+    pub target: Option<String>,
     pub subs: Vec<Plan>,
+}
+
+impl Plan {
+    /// Fills `values` with the values of `doc`, or the `missing` value when it has none.
+    pub fn values(&self, columns: &Columns, doc: DocId, values: &mut Vec<Val>) {
+        self.typed.values_into(columns, doc, values);
+        if values.is_empty()
+            && let Some(missing) = &self.missing
+        {
+            values.push(missing.clone());
+        }
+    }
 }
 
 /// Resolves `aggs` for a shard with `mappings`.
@@ -36,10 +53,15 @@ pub struct Plan {
 ///
 /// OpenSearch's shard errors, to be wrapped as a search phase failure.
 pub fn resolve(aggs: &[Agg], mappings: &Mappings) -> Result<Vec<Plan>, IndexError> {
-    aggs.iter().map(|agg| plan(agg, mappings)).collect()
+    resolve_in(aggs, mappings, "")
 }
 
-fn plan(agg: &Agg, mappings: &Mappings) -> Result<Plan, IndexError> {
+/// Resolves `aggs` on the objects at `scope`, empty for documents.
+fn resolve_in(aggs: &[Agg], mappings: &Mappings, scope: &str) -> Result<Vec<Plan>, IndexError> {
+    aggs.iter().map(|agg| plan(agg, mappings, scope)).collect()
+}
+
+fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError> {
     let path = agg.source.field.clone().unwrap_or_default();
     let field = fields::with_doc_values(mappings, &path)?;
     let typed = Typed::of(field, agg.source.format.as_deref());
@@ -129,13 +151,15 @@ fn plan(agg: &Agg, mappings: &Mappings) -> Result<Plan, IndexError> {
         None => None,
     };
     let typed = typed.widened(missing.as_ref());
+    let (target, scope) = super::nested::target(agg, mappings, scope)?;
     Ok(Plan {
         missing,
         path,
         typed,
         ranges,
         bounds,
-        subs: resolve(&agg.subs, mappings)?,
+        target,
+        subs: resolve_in(&agg.subs, mappings, scope)?,
     })
 }
 

@@ -12,6 +12,7 @@ use tantivy::{
 use super::{
     calendar::{DAY, HOUR, MINUTE},
     keyed::MAX_SLOTS,
+    objects::Step,
     plan::Plan,
     request::{Agg, AggKind, Calendar, Interval},
     state::bucket_key,
@@ -93,11 +94,17 @@ pub struct Reader {
     texts: RefCell<Vec<Option<Arc<str>>>>,
     /// The column's spans (see [`spans`]), when whole blocks of documents may share a bucket.
     spans: Option<Arc<Vec<Span>>>,
+    /// Whether a `reverse_nested` is inside, which must see all of a document's objects in a bucket at once.
+    pub gathers: bool,
+    /// The way to the documents of `subs`, for `nested` and `reverse_nested`.
+    pub steps: Vec<Step>,
+    /// Empty for `nested` and `reverse_nested` until their objects are read (`objects::prepare`).
     pub subs: Vec<Reader>,
 }
 
 impl Reader {
-    /// The readers of `aggs`, resolved as `plans`, in segment `segment` of `reader`.
+    /// The readers of `aggs`, resolved as `plans`, in segment `segment` of `reader`, which is `lasting` unless it is in
+    /// memory for this search.
     ///
     /// # Errors
     ///
@@ -107,6 +114,7 @@ impl Reader {
         plans: &[Plan],
         reader: &SegmentReader,
         segment: SegmentOrdinal,
+        lasting: bool,
     ) -> tantivy::Result<Vec<Self>> {
         aggs.iter()
             .zip(plans)
@@ -119,7 +127,8 @@ impl Reader {
                 let slotting = slotting(agg, &plan.typed, &columns);
                 let spans = match (slotting, columns.only_i64()) {
                     (Slotting::Numbers { rule, .. }, Some(column))
-                        if !matches!(rule, Rule::Identity)
+                        if lasting
+                            && !matches!(rule, Rule::Identity)
                             && column.get_cardinality() == Cardinality::Full =>
                     {
                         Some(spans::fine(reader, &plan.path, column))
@@ -139,7 +148,13 @@ impl Reader {
                     raws: Vec::new(),
                     ords: Vec::new(),
                     texts: RefCell::default(),
-                    subs: Self::open(&agg.subs, &plan.subs, reader, segment)?,
+                    gathers: super::nested::has_reverse(&agg.subs),
+                    steps: Vec::new(),
+                    subs: if super::nested::is_nested(&agg.kind) {
+                        Vec::new()
+                    } else {
+                        Self::open(&agg.subs, &plan.subs, reader, segment, lasting)?
+                    },
                 })
             })
             .collect()
@@ -147,12 +162,7 @@ impl Reader {
 
     /// Fills `values` with the values of `doc`, or the `missing` value when it has none.
     pub fn read_values(&mut self, plan: &Plan, doc: DocId) {
-        plan.typed.values_into(&self.columns, doc, &mut self.values);
-        if self.values.is_empty()
-            && let Some(missing) = &plan.missing
-        {
-            self.values.push(missing.clone());
-        }
+        plan.values(&self.columns, doc, &mut self.values);
     }
 
     /// Fills `slots` with the distinct slots of `doc`, in order. False when this reader has no slots, `doc` has no
@@ -384,7 +394,6 @@ impl Reader {
             };
             let mut texts = self.texts.borrow_mut();
             if texts.is_empty() {
-                crate::breaker::grew(count * size_of::<Option<Arc<str>>>());
                 texts.resize(count, None);
             }
             let text = texts[ord].get_or_insert_with(|| self.text(raw));

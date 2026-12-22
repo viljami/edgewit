@@ -267,6 +267,11 @@ pub fn collapse(aggs: &[Agg], rendered: &mut Map<String, Value>) -> Result<(), I
     {
         return Err(IndexError::illegal_argument(if inner.multi.is_some() {
             "[multi_terms] under another aggregation is not supported by Edgewit".to_owned()
+        } else if super::nested::is_nested(&parent.kind) {
+            format!(
+                "[composite] under [{}] is not supported by Edgewit",
+                parent.kind.name()
+            )
         } else {
             format!(
                 "[composite] aggregation cannot be used with a parent aggregation of type: [{}]",
