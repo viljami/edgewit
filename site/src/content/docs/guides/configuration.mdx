@@ -183,6 +183,18 @@ ignored. See [OpenSearch compatibility](../../reference/compatibility/).
   curl -X PUT localhost:9200/logs/_settings -H 'content-type: application/json' \
     -d '{"index.max_regex_length": 2000}'
   ```
+- **Searches cannot run forever:** a search with a `timeout`, in its body or URL, stops looking at that time and answers
+  what it found, with `"timed_out": true`. Give every search that sets none a limit with OpenSearch's cluster setting
+  (`-1`, the default, is no limit):
+
+  ```sh
+  curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' \
+    -d '{"persistent": {"search.default_search_timeout": "10s"}}'
+  ```
+
+  Check `timed_out` before you trust a total or an aggregation: after a timeout they cover only the documents seen.
+  A search also stops when its client closes the connection, so a request that was given up costs nothing more.
+  Scrolls and `_count` always run to their end.
 - **`writer_memory_mb`:** lower it toward 15 on very small devices to cap the indexing buffer per index; raise it
   when bulk loading speed matters more than memory.
 - **Disk:** the write-ahead log is fsync'd on every acknowledged write. Prefer an SSD or a good SD card; group many
