@@ -38,6 +38,20 @@ fn standard_types_each_word_as_lucene_does() {
     assert_eq!(kinds, expected);
 }
 
+/// A word of one script has that script's type, unless something else stands in it.
+#[rstest]
+#[case("k간", "<ALPHANUM>")]
+#[case("간_", "<ALPHANUM>")]
+#[case("갛.갛", "<ALPHANUM>")]
+#[case("カ_", "<ALPHANUM>")]
+#[case("ｶﾞ", "<KATAKANA>")]
+fn type_of_a_mixed_word(#[case] word: &str, #[case] kind: &'static str) {
+    assert_eq!(
+        spans(Tokenizer::Standard(255), word),
+        [(word.to_owned(), 0, word.len(), kind)]
+    );
+}
+
 #[test]
 fn offsets_are_bytes_of_the_text() {
     assert_eq!(
