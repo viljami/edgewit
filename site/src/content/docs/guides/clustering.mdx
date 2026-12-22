@@ -126,7 +126,7 @@ Each copy refreshes on its own `refresh_interval`, so two searches in a row may 
 ## Segment replication
 
 By default each replica indexes every write again, as OpenSearch's document replication does. Create an index with
-segment replication (vNEXT) and only the primary indexes; its replicas copy the segment files it writes:
+segment replication (3.46.0) and only the primary indexes; its replicas copy the segment files it writes:
 
 ```sh
 curl -X PUT localhost:9200/logs -H 'content-type: application/json' -d '

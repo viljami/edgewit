@@ -44,7 +44,7 @@ documents into an index they never mapped, relying on OpenSearch's default `dyna
 - `query_string` scores can differ from OpenSearch where Lucene rewrites more (for example a multi-field term with
   `default_operator: AND`); the compat tests compare matching documents, not scores.
 
-## Amendment: leniency and several fields (vNEXT)
+## Amendment: leniency and several fields (3.46.0)
 
 - **Lenient over every field.** OpenSearch builds the parser lenient when `lenient` is not given and the default fields
   are `*` (`QueryStringQueryBuilder.doToQuery`), and the parser's flag holds for every clause, those that name a field

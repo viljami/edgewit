@@ -95,7 +95,7 @@ reported unassigned, so an index with replicas is `yellow`, as on a one-node Ope
 replicas are spread over the data nodes, an in-sync replica takes over from a lost primary, and every node answers the
 whole API; see [Running a cluster](../../guides/clustering/). A node that leaves keeps its replicas for
 `index.unassigned.node_left.delayed_timeout`, and a replica that falls behind gets only the operations it missed.
-With `index.replication.type: SEGMENT`, replicas copy their primary's segments instead of indexing (vNEXT); the
+With `index.replication.type: SEGMENT`, replicas copy their primary's segments instead of indexing (3.46.0); the
 segment replication stats APIs are not there yet.
 Allocation follows OpenSearch's disk watermarks, allocation filters and awareness attributes. A node that starts with a single node's data brings it
 into the cluster it joins. `cluster.name`,
@@ -120,7 +120,7 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
 - **Query string:** `query_string` and the `q` URL parameter, in Lucene's syntax: `field:value`, `"phrases"~2`,
   `(groups)`, `AND`/`OR`/`NOT`, `+`/`-`, `[1 TO 5]`, `>=10`, `_exists_:field`, `fox*`, `/fo[xy]+/`, `quikc~`, `^boosts`.
   Free text over every field is lenient, as in OpenSearch: a word a number or date field cannot hold matches nothing
-  there instead of failing the search (vNEXT).
+  there instead of failing the search (3.46.0).
 - **Paging and sorting:** `from`/`size`, `sort` by field, `_doc` or `_score`, `search_after`, `_source` filtering,
   `fields` and `docvalue_fields` (with a date `format`), `track_total_hits` and `collapse` with `inner_hits` (in a cluster too, across nodes, 3.45.0).
 

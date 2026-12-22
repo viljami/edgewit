@@ -36,4 +36,4 @@ Translating to another engine would get these wrong at the edges, and its errors
 - A `regexp` with a scoring `rewrite` stays refused, as for `prefix` and `wildcard`.
 - Fuzzy terms (`term~2`) and the `fuzzy` query are the second half of the milestone.
 - A pattern or regular expression on several fields at once (`query_string` without a field) summed the fields' constant
-  scores, where OpenSearch takes the best; since vNEXT it takes the best too (ADR 0026, amendment).
+  scores, where OpenSearch takes the best; since 3.46.0 it takes the best too (ADR 0026, amendment).
