@@ -22,6 +22,7 @@ Every change since 3.45 is in the [changelog](https://github.com/viljami/edgewit
 | Version | New |
 |---|---|
 | vNEXT | [Rules that copy an index to a central OpenSearch](../../blog/edge-to-opensearch/) |
+| vNEXT | [Data streams](../../guides/ingestion/#data-streams): one name for new documents, over hidden indices |
 | **6.0** | [Settings that protect a cluster](../../blog/settings-that-hold/): read-only blocks, names for destructive requests, a shard limit, and a say in which copies are allocated and rebalanced |
 
 ## 5.x
