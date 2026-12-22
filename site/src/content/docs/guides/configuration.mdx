@@ -176,7 +176,7 @@ ignored. See [OpenSearch compatibility](../../reference/compatibility/).
 
   `GET /_nodes/stats/breaker` shows the limit, what the running searches keep, and how many searches were refused.
 - **Long regular expressions are refused:** a `regexp` query or a `/regular expression/` in a query string may have
-  1000 characters, as in OpenSearch (vNEXT). Raise the limit of the indices that need more with
+  1000 characters, as in OpenSearch (3.51.0). Raise the limit of the indices that need more with
   `index.max_regex_length`; `GET /{index}/_settings?include_defaults=true` shows it.
 
   ```sh
