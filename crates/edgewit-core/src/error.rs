@@ -289,21 +289,28 @@ impl IndexError {
         }
     }
 
-    /// OpenSearch's `x_content_parse_exception` `[line:col] [<parser>] <what>` at `pos`, with `cause` as its root
-    /// cause when it wraps one.
+    /// OpenSearch's `x_content_parse_exception` `[line:col] [<parser>] <what>` at `pos`, with the `cause` it
+    /// wraps, if any, as its root cause.
     #[must_use]
     pub fn x_content(pos: Pos, parser: &str, what: &str, cause: Option<Self>) -> Self {
-        Self {
-            detail: cause.filter(shows_as_root).map(|cause| {
-                Box::new(Detail {
-                    cause: Some(cause),
-                    ..Detail::default()
-                })
-            }),
-            ..Self::of_kind(
-                ErrorKind::XContentParseException,
-                format!("[{}:{}] [{parser}] {what}", pos.line, pos.col),
-            )
+        let error = Self::of_kind(
+            ErrorKind::XContentParseException,
+            format!("[{}:{}] [{parser}] {what}", pos.line, pos.col),
+        );
+        match cause {
+            // A plain Java exception to OpenSearch, which does not look into it for the root cause.
+            Some(cause) if cause.kind == ErrorKind::IllegalArgumentException => {
+                error.with_caused_by(cause)
+            }
+            cause => Self {
+                detail: cause.map(|cause| {
+                    Box::new(Detail {
+                        cause: Some(cause),
+                        ..Detail::default()
+                    })
+                }),
+                ..error
+            },
         }
     }
 
@@ -469,9 +476,3 @@ impl From<std::io::Error> for IndexError {
 mod kind;
 mod resource;
 mod search;
-
-/// Whether OpenSearch shows `cause` as the root of the error it caused: an illegal argument is a plain Java exception to
-/// it, which it does not look into.
-fn shows_as_root(cause: &IndexError) -> bool {
-    cause.kind != ErrorKind::IllegalArgumentException
-}
