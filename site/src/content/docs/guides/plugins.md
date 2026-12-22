@@ -64,7 +64,10 @@ The request as the caller sent it: method, path, query, headers and body, stream
 
 - `Authorization` and `Cookie` are removed, so a sidecar never sees a user's password.
 - `X-Edgewit-User` holds the signed-in user's name and `X-Edgewit-Roles` their roles, comma-separated. A caller
-  cannot set these: Edgewit removes them from the request first. With security off, neither is sent.
+  cannot set these: Edgewit removes them from the request first. With security off, neither is sent. A sidecar
+  authorizes against them, so a caller whose name or a role name cannot be carried in a header faithfully — a
+  control character, or the `,` that separates roles in a role name — is refused with a `403` rather than forwarded
+  without a true identity.
 - Hop-by-hop headers (`Connection`, `Transfer-Encoding`, ...) are removed.
 
 The sidecar's answer goes back to the caller as it is: status, headers and a streamed body. Write errors in
