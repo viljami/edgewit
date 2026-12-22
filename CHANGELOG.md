@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.1.0](https://github.com/viljami/edgewit/compare/v4.0.0...v4.1.0) - 2026-12-22
+
+### Added
+
+- searches past thread_pool.search.queue_size get a 429
+- analyzers for Arabic, Bengali, Bulgarian, Czech, Hindi, Indonesian, Latvian, Persian and Sorani
+
+### Fixed
+
+- a write is tried again after the manager's 429 too
+- a write whose new field cannot be mapped for want of a manager answers 503
+
 ## [4.0.0](https://github.com/viljami/edgewit/compare/v3.58.0...v4.0.0) - 2026-12-22
 
 ### Added
