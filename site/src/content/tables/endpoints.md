@@ -1,0 +1,134 @@
+| Method and path | OpenSearch API |
+|---|---|
+
+| `GET /`, `HEAD /` | Cluster info, with the configured `cluster.name` and `node.name` |
+
+| `GET /_cluster/health` | Cluster health: `green`; `yellow` while a replica is unassigned; `red` while recovering or while a primary is unassigned. `wait_for_*` parameters |
+
+| `GET`, `PUT /_cluster/settings` | Cluster settings (a common subset, validated and kept) |
+
+| `POST`, `DELETE /_cluster/voting_config_exclusions` | Voting configuration exclusions, in a cluster |
+
+| `GET /_nodes[/{node_id}][/{metric}]` | Nodes info: `settings`, `http`, `plugins` |
+
+| `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`; the JVM, thread pool and transport metrics are left out |
+
+| `GET /_prometheus/metrics` | The Prometheus exporter plugin's metrics, under its names and labels: cluster and index health, node and index statistics, process, OS and file system |
+
+| `GET /_cluster/health/{index}`, `level=indices` | Health of some indices, and per index |
+
+| `GET /_cluster/pending_tasks` | The cluster manager's task queue |
+
+| `GET /_remote/info` | Remote clusters set in `cluster.remote.<alias>.*` (`seeds`, `mode`, `proxy_address`, `skip_unavailable`) and whether each answers; a remote is another Edgewit cluster, reached at its transport (3.45.0) |
+
+| `_plugins/_replication/{index}/_start`, `_pause`, `_resume`, `_stop`, `_status` | Cross-cluster replication in a cluster: a read-only follower index replays its leader on a remote cluster, with the plugin's states, block and errors. Leaders of any size (3.45.0) |
+
+| `_plugins/_replication/_autofollow`, `autofollow_stats` | Auto-follow rules in a cluster: a follower for every leader index a pattern matches, named by `follower_index_pattern`, with the plugin's validation and stats. A rule's `settings` is not applied (3.45.0) |
+
+| `_plugins/_replication/follower_stats`, `leader_stats` | The plugin's replication stats: followers by state and their counts on the cluster manager, leader counts summed over every node. Counted in memory; translog and throttle counts are 0 (3.45.0) |
+
+| `alias:index` in `_search`, `_count` and `_msearch` | Cross-cluster search in a cluster: remote hits named `alias:index`, `_clusters`, `skip_unavailable`, and the remote's own roles checked; reduced as `ccs_minimize_roundtrips=false`. Not with `collapse`, `top_hits`, `filters`, scroll or point in time (3.45.0; `_count` and `_msearch` 3.47.0) |
+
+| `GET`, `POST /_cluster/allocation/explain` | Why a shard copy is unassigned or stays where it is, with the deciders that say no (`same_shard`, `filter`, `disk_threshold`, `awareness`, ...) |
+
+| `POST /_cluster/reroute` | `move`, `cancel`, `allocate_replica`, `allocate_stale_primary` and `allocate_empty_primary`, with `dry_run` and `explain` |
+
+| `GET /_recovery`, `GET /{index}/_recovery` | How each shard copy recovered: from its own files, copied whole, or caught up with the operations it missed |
+
+| `GET /_resolve/index/{name}` | The indices and aliases a list of names and patterns resolves to |
+
+| `GET /_cluster/state[/{metric}[/{index}]]` | Cluster state: nodes, metadata, templates, routing table, blocks |
+
+| `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/recovery`, `/_cat/templates`, `/_cat/plugins` | `_cat` APIs, as text or `?format=json`, with `v` and `h` |
+
+| `GET /_tasks`, `GET /_tasks/{task_id}`, `POST /_tasks[/{task_id}]/_cancel` | Follow and cancel `_reindex`, `_delete_by_query` and `_update_by_query`, which `wait_for_completion=false` runs in the background, in a cluster as a parent task with a child on every data node (3.45.0); results are kept in memory, not in a `.tasks` index |
+
+| `PUT`, `GET`, `HEAD`, `DELETE /{index}` | Create, get, check and delete indices |
+
+| `POST /{index}/_close`, `POST /{index}/_open` | Close and open indices |
+
+| `POST [/{index}]/_flush`, `/_forcemerge`, `/_cache/clear` | Flush (a commit), force merge to `max_num_segments`, clear cache (Edgewit keeps none) |
+
+| `PUT`, `GET /{index}/_mapping` | Add fields; get mappings |
+
+| `PUT`, `GET /{index}/_settings`, `GET /{index}/_settings/{name}` | Get and change index settings, with `flat_settings` |
+
+| `GET`, `POST /_plugins/_sql` | SQL `SELECT` of fields, `*`, expressions (arithmetic, string, number and condition functions) or aggregates (`count`, `sum`, `avg`, `min`, `max`) with `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET`; `SHOW TABLES` and `DESCRIBE`; answered in `jdbc`, `csv` or `raw`, and paged with `fetch_size` and a cursor |
+
+| `POST /_plugins/_sql/close` | Frees a cursor that `fetch_size` opened |
+
+| `POST /_plugins/_ppl` | PPL `source=` with `where`, `fields`, `sort`, `head`, `rename`, `stats ... by`, `eval`, `dedup`, `top` and `rare`, answered in `jdbc`, `csv` or `raw` |
+
+| `GET`, `POST [/{index}]/_validate/query` | Whether a query is valid; with `explain`, each index's query as Lucene shows it, without the `dls` filter of the user's roles (3.55.0). In a cluster too, on the shards' nodes (3.45.0) |
+
+| `GET`, `POST /{index}/_explain/{id}` | Whether a document matches, and the explanation of its score (BM25 for text queries). In a cluster too, on the document's node (3.45.0) |
+
+| `GET`, `POST [/{index}]/_analyze` | The tokens of a text: the built-in analyzers, a field's analyzer, or a `tokenizer` with `filter`s, with offsets, types, positions and `explain` |
+
+| `GET`, `POST [/{index}]/_field_caps` | Field capabilities: type, `searchable` and `aggregatable` per field, with `fields` patterns, `include_unmapped` and `ignore_unavailable` |
+
+| `GET /_stats`, `GET /{index}/_stats[/{metric}]` | Index statistics |
+
+| `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases, filtered aliases and write indices |
+
+| `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_index_template/{name}` | Composable index templates, with `composed_of` |
+
+| `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_component_template/{name}` | Component templates |
+
+| `PUT`, `GET`, `DELETE /_data_stream/{name}`, `GET /_data_stream` | Data streams: created here or by the first write to a name whose template has `data_stream`, over hidden indices `.ds-<name>-000001` (6.1.0) |
+
+| `GET /_data_stream[/{name}]/_stats` | Backing indices, bytes and the latest timestamp of each stream (6.1.0) |
+
+| `POST /{alias}/_rollover[/{new_index}]`, `POST /{stream}/_rollover` | Rollover of an alias, or of a data stream (6.1.0), with conditions |
+
+| `PUT`, `POST /{index}/_doc/{id}`, `POST /{index}/_doc` | Index a document |
+
+| `PUT`, `POST /{index}/_create/{id}` | Create only; `409` if it exists |
+
+| `GET`, `HEAD`, `DELETE /{index}/_doc/{id}` | Get (real-time), check and delete a document |
+
+| `GET`, `POST [/{index}]/_mget` | Multi-get |
+
+| `POST /{index}/_update/{id}` | Partial update: `doc`, `upsert`, `doc_as_upsert`, `detect_noop`, `retry_on_conflict`, `if_seq_no` and `if_primary_term` (3.50.0) |
+
+| `POST /{index}/_delete_by_query` | Delete by query |
+
+| `POST /{index}/_update_by_query` | Update by query, without a script: each match is indexed again with its current source |
+
+| `POST /_reindex` | Reindex within the cluster, without a script: `source` with `query` and `size`, `dest` with `op_type`, `max_docs`, `conflicts` |
+
+| `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}`, `GET /_snapshot` | Snapshot repositories of type `fs` (under `path.repo`), `s3` (Amazon S3 or a store that speaks its API, such as MinIO), `azure` and `gcs`; credentials come from environment variables, never from repository settings |
+
+| `POST /_snapshot/{repository}/_verify`, `POST /_snapshot/{repository}/_cleanup` | Check that every node can use the repository; remove data no snapshot needs |
+
+| `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}/{snapshot}` | Take (incremental, in the background with `wait_for_completion=false`, with `metadata` and the global state), list and delete snapshots |
+
+| `GET /_snapshot[/{repository}[/{snapshot}]]/_status`, `PUT /_snapshot/{repository}/{snapshot}/_clone/{target}` | Snapshot status per shard; clone some of a snapshot's indices |
+
+| `POST /_snapshot/{repository}/{snapshot}/_restore` | Restore, with `indices`, `rename_pattern`, `rename_replacement`, `include_aliases`, `include_global_state`, `index_settings` and `ignore_index_settings` |
+
+| `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions, each with its own `if_seq_no` and `if_primary_term` (3.50.0) |
+
+| `GET`, `POST [/{index}]/_search` | Search, with `q` (a `query_string` that replaces the body's query, with `df` and `default_operator`), `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...) and `search_type=dfs_query_then_fetch` |
+
+| `GET`, `POST [/{index}]/_count` | Count, with `q` |
+
+| `?scroll=` on `_search`, `GET`, `POST`, `DELETE /_search/scroll` | Scroll: pages over the index as it was when the scroll opened, with an exact total (5.2.0) and `slice` for parallel reads (3.45.0); in a cluster too, continued or freed through any node (3.45.0) |
+
+| `POST /{index}/_search/point_in_time`, `GET`, `DELETE /_search/point_in_time/_all`, `DELETE /_search/point_in_time` | Point in time; search it with `pit` in a `/_search` body. In a cluster too, used or freed through any node (3.45.0) |
+
+| `GET`, `POST [/{index}]/_msearch` | Multi-search |
+
+| `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
+
+| `PUT`, `GET`, `DELETE /_ingest/pipeline/{id}`, `GET /_ingest/pipeline`, `GET`, `POST /_ingest/pipeline[/{id}]/_simulate`, `GET /_ingest/processor/grok` | Ingest pipelines, with `?pipeline=` on writes and `_bulk`, `dest.pipeline` in `_reindex`, `index.default_pipeline` and `index.final_pipeline`. See [Ingest pipelines](../../guides/ingestion/#ingest-pipelines) |
+
+| `/_plugins/_rollup/jobs/…` | Index rollups |
+
+| `/_plugins/_ism/…` | Index State Management: `rollover`, `delete` and `snapshot` actions |
+
+| `/_plugins/_sm/policies/…` | Snapshot management policies: snapshots on a cron schedule or interval, deleted by `max_age`, `max_count` and `min_count` |
+
+| `/_plugins/<name>/…` | Forwarded to a [sidecar plugin](../../guides/plugins/) configured under that name |
+
+| `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`; users, roles, role mappings, action groups and tenants with `GET`, `PUT`, `PATCH` and `DELETE`; `api/apitokens`; `api/audit`; `GET api/tenancy/config`. See [Users and roles](../../guides/users-and-roles/) and [Audit logs](../../guides/audit-logs/) |

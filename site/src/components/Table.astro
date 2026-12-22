@@ -1,0 +1,15 @@
+---
+// A table from src/content/tables/, which keeps a blank line between its rows.
+import { getEntry, render } from 'astro:content';
+
+interface Props {
+	name: string;
+}
+
+const { name } = Astro.props;
+const table = await getEntry('tables', name);
+if (!table) throw new Error(`no table src/content/tables/${name}.md`);
+const { Content } = await render(table);
+---
+
+<Content />
