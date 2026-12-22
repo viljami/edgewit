@@ -313,7 +313,9 @@ fn fail_over(
         .retain(|node| replicas.contains(node) && live(node));
     if primary_gone && let Some(next) = copies.in_sync.iter().next().cloned() {
         copies.replicas.retain(|node| *node != next);
-        copies.in_sync.remove(&next);
+        // The old primary's last writes may have reached some replicas and not the new primary, which reuses their
+        // `_seq_no`s: every other replica is brought in line with the new primary before it counts again.
+        copies.in_sync.clear();
         let old = copies.primary.replace(next);
         copies.term += 1;
         if let Some(old) = old.filter(|old| waits(old)) {

@@ -335,7 +335,8 @@ fn cancel(
             // reinitializes it from its store.
             if let Some(next) = copies.in_sync.iter().find(|replica| live(replica)).cloned() {
                 copies.replicas.retain(|replica| *replica != next);
-                copies.in_sync.remove(&next);
+                // The other replicas are brought in line with the new primary, as on a failover.
+                copies.in_sync.clear();
                 copies.primary = Some(next);
                 copies.term += 1;
             }
