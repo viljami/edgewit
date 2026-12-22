@@ -27,6 +27,7 @@ mod search_timeout;
 mod secured;
 mod segments;
 mod shared_security;
+mod silent;
 #[path = "../common/slow.rs"]
 mod slow;
 mod snapshots;
