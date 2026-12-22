@@ -237,6 +237,20 @@ to the follower are refused until `_stop` makes it an ordinary index; `_pause` a
 replay. With security on, the site checks the user who started the replication with its own roles. A site of any size
 can be followed: the node the central cluster reaches reads each shard from its primary.
 
+To follow every index of a site that matches a pattern, those it has and those it creates later, add an auto-follow
+rule (vNEXT):
+
+```sh
+curl -X POST localhost:9200/_plugins/_replication/_autofollow -H 'content-type: application/json' -d '{
+  "leader_alias": "edge-1", "name": "edge-1-logs", "pattern": "logs-*",
+  "follower_index_pattern": "edge-1-{{leader_index}}"
+}'
+curl -s localhost:9200/_plugins/_replication/autofollow_stats
+```
+
+The cluster manager asks the site for matching indices at once and then every 30 seconds, and starts a follower for
+each new one. `DELETE` with `leader_alias` and `name` removes the rule; the followers it started keep replicating.
+
 ## Removing a node for good
 
 A cluster-manager-eligible node votes in elections. To take one out without risking the majority, exclude it from
@@ -355,7 +369,7 @@ ISM policies can take a snapshot too, with the `snapshot` action, for example be
   may go. `total_shards_per_node` and the other `cluster.routing.*` settings are kept but not applied.
 - Scroll, point in time, `_validate/query` and `_explain` are refused in a cluster, and so are searches whose
   `collapse`, `top_hits` or `filters` need shards on more than one node.
-- Nothing works across clusters yet. Cross-cluster search and replication are on the
+- Across clusters, `_count`, `_msearch`, `leader_stats` and `follower_stats` are not there yet; they are on the
   [roadmap](../../project/roadmap/).
 - Templates, ISM policies and rollup jobs of a single node that joins a cluster are not moved with its indices;
   create them again through the API.
