@@ -64,6 +64,8 @@ mod limits_regex;
 mod limits_settings;
 mod maintenance;
 mod mapping_api;
+mod mapping_ignore_above;
+mod mapping_index_false;
 mod mappings;
 mod mget;
 mod msearch;

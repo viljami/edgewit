@@ -3,7 +3,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{column_root, text};
+use super::{exists::column_root, text};
 use crate::{
     mapping::{FieldType, TextField},
     store::{FIELDS, NORMS},

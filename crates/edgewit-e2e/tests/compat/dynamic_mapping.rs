@@ -1,5 +1,5 @@
 //! `dynamic: true`, as OpenSearch 3.10.1 answers it: new fields get the default dynamic types and are searchable
-//! right away. Field types are compared one by one: Edgewit's `keyword` subfield has no `ignore_above`.
+//! right away.
 //! <https://docs.opensearch.org/3.10/field-types/#dynamic-mapping>
 
 use reqwest::StatusCode;
