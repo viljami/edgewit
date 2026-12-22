@@ -219,3 +219,44 @@ fn truncate_leaves_a_failed_append_behind() {
 
     assert_eq!(Wal::open(dir.path()).unwrap().1, after);
 }
+
+#[test]
+fn a_new_segment_holds_the_records_to_keep_and_takes_more() {
+    let dir = tempfile::tempdir().unwrap();
+    let written: Vec<Record> = (0..4)
+        .map(|seq_no| record(seq_no, Op::Index, Some("{}")))
+        .collect();
+    let (mut wal, _) = Wal::open(dir.path()).unwrap();
+    wal.append(&written[..3]).unwrap();
+
+    wal.keep_only(&written[2..3]).unwrap();
+    wal.append(&written[3..]).unwrap();
+    let total = wal.total_bytes();
+    drop(wal);
+
+    let segment = segment_path(dir.path(), 1);
+    assert_eq!(segments(dir.path()), [1]);
+    assert_eq!(fs::metadata(segment).unwrap().len(), total);
+    let (_, found) = Wal::open(dir.path()).unwrap();
+    assert_eq!(found, written[2..]);
+}
+
+/// As on a full disk: a directory in the way of the new segment's file keeps it from being written.
+#[test]
+fn records_stay_when_the_segment_to_keep_them_in_cannot_be_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let written: Vec<Record> = (0..3)
+        .map(|seq_no| record(seq_no, Op::Index, Some("{}")))
+        .collect();
+    let (mut wal, _) = Wal::open(dir.path()).unwrap();
+    wal.append(&written[..2]).unwrap();
+    fs::create_dir(dir.path().join(format!("{}.tmp", segment_name(1)))).unwrap();
+
+    let err = wal.keep_only(&written[1..2]).unwrap_err();
+    assert_eq!(err.kind(), io::ErrorKind::IsADirectory);
+    wal.append(&written[2..]).unwrap();
+    drop(wal);
+
+    let (_, found) = Wal::open(dir.path()).unwrap();
+    assert_eq!(found, written);
+}

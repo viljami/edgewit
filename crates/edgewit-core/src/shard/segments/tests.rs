@@ -151,6 +151,40 @@ fn a_restarted_replica_replays_the_writes_its_copy_lacked() {
     assert!(reopened.get("late").unwrap().is_some());
 }
 
+/// The log's new segment is whole before the old ones go, so a crash between the two leaves both.
+#[test]
+fn a_replica_that_crashed_while_it_rewrote_its_log_keeps_the_last_writes() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let primary = open(a.path());
+    let replica = follower(b.path());
+    let first = [index(&primary, "a", "{}")];
+    replica.apply_replicated(&first, 1).unwrap();
+    primary.refresh().unwrap();
+    let late = [
+        index(&primary, "late", r#"{"n":1}"#),
+        index(&primary, "late", r#"{"n":2}"#),
+    ];
+    replica.apply_replicated(&late, 1).unwrap();
+    let wal = b.path().join("wal");
+    let old: Vec<_> = std::fs::read_dir(&wal)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .map(|path| (std::fs::read(&path).unwrap(), path))
+        .collect();
+    copy(&primary, &replica);
+    drop(replica);
+    for (bytes, path) in old {
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    let reopened = open(b.path());
+
+    let found = reopened.get("late").unwrap().unwrap();
+    assert_eq!((found.source.as_str(), found.version), (r#"{"n":2}"#, 2));
+    assert_eq!(searched(&reopened), 2);
+    assert_eq!(reopened.checkpoint().next_seq_no, 3);
+}
+
 #[test]
 fn a_primary_reads_only_files_of_its_last_commit() {
     let dir = tempfile::tempdir().unwrap();
