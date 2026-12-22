@@ -32,6 +32,24 @@ use crate::{
     },
 };
 
+/// What continuing or freeing a scroll reads: this node's contexts, and in a cluster the nodes' (ADR 0094).
+#[derive(Clone)]
+pub struct Holders {
+    pub contexts: Arc<Contexts>,
+    pub engine: Arc<Engine>,
+    pub cluster: Option<Arc<Cluster>>,
+}
+
+impl axum::extract::FromRef<crate::state::AppState> for Holders {
+    fn from_ref(state: &crate::state::AppState) -> Self {
+        Self {
+            contexts: Arc::clone(&state.contexts),
+            engine: Arc::clone(&state.engine),
+            cluster: state.cluster.clone(),
+        }
+    }
+}
+
 /// The parameters of `/_search/scroll`.
 const PARAMS: &[&str] = &["scroll", "scroll_id", "rest_total_hits_as_int"];
 
@@ -62,32 +80,54 @@ pub(super) fn single_node(cluster: Option<&Arc<Cluster>>) -> Result<(), OpenSear
 /// Opens a scroll for `parsed` over `index`, owned by `owner` when security is on and restricted as `reader` may
 /// read, and answers its first page with `_scroll_id`. Later pages search the same restricted shards.
 pub(super) async fn start(
-    engine: Arc<Engine>,
-    contexts: Arc<Contexts>,
+    (engine, contexts, cluster): (Arc<Engine>, Arc<Contexts>, Option<Arc<Cluster>>),
     (owner, reader): (Option<String>, Reader),
-    index: String,
+    (index, raw): (String, Bytes),
     parsed: SearchRequest,
     keep: &str,
-) -> Result<Value, OpenSearchError> {
-    if parsed.from > 0 {
-        return Err(
-            IndexError::validation("using [from] is not allowed in a scroll context").into(),
-        );
-    }
-    if parsed.size == 0 {
-        return Err(IndexError::validation("[size] cannot be [0] in a scroll context").into());
-    }
-    if parsed.search_after.is_some() {
-        return Err(IndexError::of(
-            ErrorKind::SearchException,
-            "`search_after` cannot be used in a scroll context.",
+) -> Result<Value, Response> {
+    let refused = if parsed.from > 0 {
+        Some(IndexError::validation(
+            "using [from] is not allowed in a scroll context",
+        ))
+    } else if parsed.size == 0 {
+        Some(IndexError::validation(
+            "[size] cannot be [0] in a scroll context",
+        ))
+    } else if parsed.search_after.is_some() {
+        Some(
+            IndexError::of(
+                ErrorKind::SearchException,
+                "`search_after` cannot be used in a scroll context.",
+            )
+            .on_shard(&index),
         )
-        .on_shard(&index)
-        .into());
+    } else {
+        None
+    };
+    if let Some(refused) = refused {
+        return Err(OpenSearchError::from(refused).into());
     }
     let keep_alive = keep_alive(keep, "scroll", "search.max_keep_alive", |error| {
         error.on_shard(&index)
     })?;
+    if let Some(cluster) = cluster {
+        let opened = (index.as_str(), raw.as_ref());
+        return crate::cluster::scroll::open(
+            (&cluster, &engine, &reader),
+            owner,
+            opened,
+            parsed,
+            keep_alive,
+        )
+        .await;
+    }
+    if reader.restricts() {
+        let (targets, _) =
+            restrictions::targets(&engine, &reader, &index).map_err(OpenSearchError::from)?;
+        restrictions::refuse_masked(targets.iter().map(|(meta, _)| meta), &raw)
+            .map_err(OpenSearchError::from)?;
+    }
     blocking(move || {
         open(
             &engine,
@@ -99,6 +139,7 @@ pub(super) async fn start(
         )
     })
     .await
+    .map_err(Response::from)
 }
 
 /// Opens a scroll for `parsed` over `index` as `reader` may read it, owned by `owner`, and answers its first page
@@ -117,11 +158,7 @@ pub(crate) fn open(
 ) -> Result<Value, IndexError> {
     let (targets, filters) = restrictions::targets(engine, reader, index)?;
     parsed.filters.clone_from(&filters);
-    let sorted = !parsed.sort.is_empty();
-    if !sorted {
-        parsed.sort.push(sort_on("_score", true));
-    }
-    parsed.sort.push(sort_on("_shard_doc", false));
+    let sorted = tie_break(&mut parsed);
     let mut context = Context::open(targets, filters, keep_alive, None);
     context.owner = owner;
     let result = pinned::with(&context.pins, || search::search(&context.targets, &parsed))?;
@@ -162,6 +199,17 @@ pub(crate) fn fetch(
     Ok(body)
 }
 
+/// Appends the scroll's tie-breaker to the sort of `parsed`, `_score` first when the client gave no sort, and answers
+/// whether the client gave one.
+pub(crate) fn tie_break(parsed: &mut SearchRequest) -> bool {
+    let sorted = !parsed.sort.is_empty();
+    if !sorted {
+        parsed.sort.push(sort_on("_score", true));
+    }
+    parsed.sort.push(sort_on("_shard_doc", false));
+    sorted
+}
+
 fn sort_on(field: &str, descending: bool) -> SortSpec {
     SortSpec {
         field: field.to_owned(),
@@ -174,6 +222,13 @@ fn sort_on(field: &str, descending: bool) -> SortSpec {
 /// `sort`, and `sort` leaves them entirely when the client gave none.
 fn page(result: search::SearchResult, size: u64, sorted: bool) -> (Value, Option<Vec<Value>>) {
     let mut body = super::render_result(result, size);
+    let after = trim(&mut body, sorted);
+    (body, after)
+}
+
+/// Takes the tie-breaker out of the `sort` of the hits of `body`, a scroll page, and `sort` itself when the client
+/// gave none, and answers the sort values to continue after.
+pub(crate) fn trim(body: &mut Value, sorted: bool) -> Option<Vec<Value>> {
     let mut after = None;
     if let Some(hits) = body["hits"]["hits"].as_array_mut() {
         for hit in hits {
@@ -193,7 +248,7 @@ fn page(result: search::SearchResult, size: u64, sorted: bool) -> (Value, Option
             }
         }
     }
-    (body, after)
+    after
 }
 
 /// The scroll id and keep-alive of a `/_search/scroll` request, from the body, else from the URL.
@@ -230,14 +285,14 @@ fn scroll_request(
     responses((status = 200, description = "The next page of hits, with `_scroll_id`."))
 )]
 pub async fn next(
-    State(contexts): State<Arc<Contexts>>,
+    State(held): State<Holders>,
     caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     let user = user_name(caller.as_deref());
-    continue_scroll(contexts, user, None, uri, query, body).await
+    continue_scroll(held, user, None, uri, query, body).await
 }
 
 /// Handles `GET|POST /_search/scroll/{scroll_id}`, as `/_search/scroll`.
@@ -252,7 +307,7 @@ pub async fn next(
     responses((status = 200, description = "The next page of hits, with `_scroll_id`."))
 )]
 pub async fn next_by_id(
-    State(contexts): State<Arc<Contexts>>,
+    State(held): State<Holders>,
     caller: Option<Extension<Caller>>,
     Path(id): Path<String>,
     uri: Uri,
@@ -260,11 +315,15 @@ pub async fn next_by_id(
     body: Bytes,
 ) -> Result<Response, Response> {
     let user = user_name(caller.as_deref());
-    continue_scroll(contexts, user, Some(id), uri, query, body).await
+    continue_scroll(held, user, Some(id), uri, query, body).await
 }
 
 async fn continue_scroll(
-    contexts: Arc<Contexts>,
+    Holders {
+        contexts,
+        engine,
+        cluster,
+    }: Holders,
     user: Option<String>,
     path: Option<String>,
     uri: Uri,
@@ -295,14 +354,19 @@ async fn continue_scroll(
             )
         })
         .transpose()?;
-    let mut body = blocking(move || {
-        let mut body = fetch(&contexts, number, keep_alive)?;
-        if let Some(id) = echo {
-            body["_scroll_id"] = Value::String(id);
+    let held = cluster
+        .as_ref()
+        .and_then(|_| contexts.touch(number, keep_alive))
+        .filter(|context| context.held.is_some());
+    let mut body = match (cluster, held) {
+        (Some(cluster), Some(context)) => {
+            crate::cluster::scroll::fetch((&cluster, &engine), number, context, keep_alive).await?
         }
-        Ok(body)
-    })
-    .await?;
+        _ => blocking(move || fetch(&contexts, number, keep_alive)).await?,
+    };
+    if let Some(id) = echo {
+        body["_scroll_id"] = Value::String(id);
+    }
     body["took"] = json!(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
     if as_int {
         super::options::plain_total(&mut body);
@@ -321,7 +385,7 @@ async fn continue_scroll(
     responses((status = 200, description = "`succeeded` and `num_freed`, the shard contexts freed."))
 )]
 pub async fn clear(
-    State(contexts): State<Arc<Contexts>>,
+    State(held): State<Holders>,
     caller: Option<Extension<Caller>>,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
@@ -344,12 +408,7 @@ pub async fn clear(
             .collect(),
         _ => Vec::new(),
     };
-    free(
-        &contexts,
-        user_name(caller.as_deref()).as_deref(),
-        &query,
-        &ids,
-    )
+    free(&held, user_name(caller.as_deref()).as_deref(), &query, &ids).await
 }
 
 /// Handles `DELETE /_search/scroll/{scroll_id}`: `_all`, or ids separated by commas.
@@ -364,23 +423,22 @@ pub async fn clear(
     responses((status = 200, description = "`succeeded` and `num_freed`, the shard contexts freed."))
 )]
 pub async fn clear_by_id(
-    State(contexts): State<Arc<Contexts>>,
+    State(held): State<Holders>,
     caller: Option<Extension<Caller>>,
     Path(ids): Path<String>,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     let ids: Vec<String> = ids.split(',').map(str::to_owned).collect();
-    free(
-        &contexts,
-        user_name(caller.as_deref()).as_deref(),
-        &query,
-        &ids,
-    )
+    free(&held, user_name(caller.as_deref()).as_deref(), &query, &ids).await
 }
 
 /// Frees the scrolls `ids` names; one that another user opened is left open and not counted.
-fn free(
-    contexts: &Contexts,
+async fn free(
+    Holders {
+        contexts,
+        engine,
+        cluster,
+    }: &Holders,
     user: Option<&str>,
     query: &[(String, String)],
     ids: &[String],
@@ -391,12 +449,12 @@ fn free(
             OpenSearchError::from(IndexError::validation("no scroll ids specified")).into(),
         );
     }
-    let freed: usize = if ids.iter().any(|id| id == "_all") {
+    let removed: Vec<Context> = if ids.iter().any(|id| id == "_all") {
         contexts
             .remove_all(true, user)
-            .iter()
-            .map(|(_, context)| context.targets.len())
-            .sum()
+            .into_iter()
+            .map(|(_, context)| context)
+            .collect()
     } else {
         let numbers = ids
             .iter()
@@ -407,9 +465,15 @@ fn free(
             .into_iter()
             .filter(|number| contexts.belongs_to(*number, user))
             .filter_map(|number| contexts.remove(number))
-            .map(|context| context.targets.len())
-            .sum()
+            .collect()
     };
+    let mut freed = 0;
+    for context in removed {
+        freed += context.targets.len();
+        if let (Some(cluster), Some(held)) = (cluster, &context.held) {
+            freed += crate::cluster::scroll::free(cluster, engine, held).await;
+        }
+    }
     Ok(render::json(
         &json!({"succeeded": true, "num_freed": freed}),
         pretty,

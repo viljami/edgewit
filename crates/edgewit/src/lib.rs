@@ -118,6 +118,9 @@ pub fn app_in_cluster(
     cluster: Option<Arc<cluster::Cluster>>,
 ) -> Router {
     let standalone = cluster.is_none();
+    let contexts = cluster
+        .as_ref()
+        .map(|cluster| Arc::clone(&cluster.contexts));
     let router = Router::from(documented_routes())
         .route(
             "/_edgewit/docs/{*file}",
@@ -131,7 +134,7 @@ pub fn app_in_cluster(
             tasks: Arc::new(tasks::Tasks::new(&node.id)),
             node,
             cluster,
-            contexts: Arc::default(),
+            contexts: contexts.unwrap_or_default(),
         });
     // In a cluster, the coordinating node's public router filters ([`cluster::route::router`]).
     if standalone {

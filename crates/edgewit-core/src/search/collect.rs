@@ -55,6 +55,9 @@ pub struct TopHits {
     pub scoring: bool,
     pub index: Arc<str>,
     pub target: usize,
+    /// The shard's place among every shard the search reads, for `_shard_doc`: its target number on one node, its
+    /// place over every node in a cluster.
+    pub place: usize,
     /// The first global doc id of each segment.
     pub bases: Arc<Vec<u64>>,
     /// Whether every match scores the same, as a `constant_score`-like query gives it.
@@ -123,7 +126,7 @@ impl Collector for TopHits {
     ) -> tantivy::Result<SegmentHits> {
         let base = self.bases.get(ordinal as usize).copied().unwrap_or(0);
         Ok(SegmentHits {
-            keys: SegmentKeys::open(&self.fields, reader)?.for_target(self.target),
+            keys: SegmentKeys::open(&self.fields, reader)?.for_target(self.place),
             fields: Arc::clone(&self.fields),
             keep: self.keep,
             after: self.after.clone(),

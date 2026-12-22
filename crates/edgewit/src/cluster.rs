@@ -14,6 +14,7 @@ pub mod discovery;
 pub mod disk;
 pub mod feed;
 pub mod global;
+pub mod held;
 pub mod import;
 pub mod jobs;
 pub mod launch;
@@ -21,6 +22,7 @@ pub mod mget;
 pub mod recovery;
 pub mod replication;
 pub mod route;
+pub mod scroll;
 pub mod search;
 pub mod shards;
 pub mod stats;
@@ -91,6 +93,8 @@ pub struct Cluster {
     pub security: OnceLock<Arc<crate::security::Layer>>,
     /// `security.enabled`: until [`Cluster::security`] is set, other clusters' searches are refused.
     pub secured: bool,
+    /// The open scrolls and points in time of this node (ADR 0094).
+    pub contexts: Arc<crate::contexts::Contexts>,
 }
 
 impl std::fmt::Debug for Cluster {
@@ -160,6 +164,7 @@ impl Cluster {
         let (synced, _) = watch::channel(0);
         let (tasks, batches) = tasks::Tasks::new();
         tokio::spawn(tasks::run(raft.clone(), batches));
+        let contexts = Arc::new(crate::contexts::Contexts::on_node(&local.id));
         Ok(Arc::new(Self {
             raft,
             machine,
@@ -177,6 +182,7 @@ impl Cluster {
             settings: Arc::clone(&node.settings),
             security: OnceLock::new(),
             secured: config.security.enabled,
+            contexts,
         }))
     }
 

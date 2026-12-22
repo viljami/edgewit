@@ -3,13 +3,14 @@
 //! single node keeps them in memory; a restart frees them all.
 
 use std::{
-    collections::HashMap,
-    sync::{Mutex, MutexGuard, PoisonError},
+    collections::{BTreeMap, HashMap},
+    sync::{Mutex, MutexGuard, OnceLock, PoisonError},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use edgewit_core::{
+    catalog::IndexMeta,
     error::{ErrorKind, IndexError},
     search::{Filters, Target, pinned::Pins, request::SearchRequest},
 };
@@ -40,6 +41,20 @@ pub struct Scroll {
     pub sorted: bool,
 }
 
+/// A context whose shards are on the nodes of a cluster (ADR 0094): each node holds a context over its own shards,
+/// and the coordinating node that opened it keeps this.
+#[derive(Debug, Clone)]
+pub struct Held {
+    /// The index expression and the body of the search that opened it.
+    pub index: String,
+    pub body: Vec<u8>,
+    /// Each node's context: the node's id and the context's number there.
+    pub nodes: Vec<(String, u64)>,
+    /// The searched indices by name, for the reduce, and the shards that had no copy to read.
+    pub metas: BTreeMap<String, IndexMeta>,
+    pub failed: Vec<(String, u32)>,
+}
+
 /// One open context: the shards it reads and how long it lives.
 #[derive(Debug, Clone)]
 pub struct Context {
@@ -55,6 +70,11 @@ pub struct Context {
     /// The user who opened it, with security on. Only that user may continue or free a scroll, as OpenSearch's
     /// security plugin checks ("Wrong user in reader context").
     pub owner: Option<String>,
+    /// Each target's place among every shard the context reads, for `_shard_doc`, when the context is one node's part
+    /// of a context over a cluster; empty when the targets are all of them.
+    pub places: Vec<usize>,
+    /// The nodes' contexts, when this node coordinates a context over a cluster: `targets` is then empty.
+    pub held: Option<Held>,
 }
 
 impl Context {
@@ -81,6 +101,8 @@ impl Context {
             expires: Instant::now() + keep_alive,
             scroll,
             owner: None,
+            places: Vec::new(),
+            held: None,
         }
     }
 }
@@ -89,6 +111,8 @@ impl Context {
 #[derive(Debug, Default)]
 pub struct Contexts {
     open: Mutex<Open>,
+    /// This node's id in a cluster, which every id names so that any node can send a request to its context.
+    node: OnceLock<String>,
 }
 
 #[derive(Debug, Default)]
@@ -113,6 +137,21 @@ impl Open {
 }
 
 impl Contexts {
+    /// The contexts of node `id` of a cluster.
+    #[must_use]
+    pub fn on_node(id: &str) -> Self {
+        let contexts = Self::default();
+        contexts.node.get_or_init(|| id.to_owned());
+        contexts
+    }
+
+    fn encode(&self, prefix: &str, id: u64) -> String {
+        match self.node.get() {
+            Some(node) => URL_SAFE_NO_PAD.encode(format!("{prefix}{id}@{node}")),
+            None => URL_SAFE_NO_PAD.encode(format!("{prefix}{id}")),
+        }
+    }
+
     fn lock(&self) -> MutexGuard<'_, Open> {
         let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
         open.sweep();
@@ -144,7 +183,7 @@ impl Contexts {
         open.next += 1;
         let id = open.next;
         open.by_id.insert(id, context);
-        Ok(encode(if scroll { SCROLL_PREFIX } else { PIT_PREFIX }, id))
+        Ok(self.encode(if scroll { SCROLL_PREFIX } else { PIT_PREFIX }, id))
     }
 
     /// The context `id` names, with its keep-alive renewed: to `keep_alive` when given, else to its own.
@@ -199,7 +238,7 @@ impl Contexts {
         let prefix = if scrolls { SCROLL_PREFIX } else { PIT_PREFIX };
         let mut removed: Vec<(String, Context)> = ids
             .into_iter()
-            .filter_map(|id| Some((encode(prefix, id), open.by_id.remove(&id)?)))
+            .filter_map(|id| Some((self.encode(prefix, id), open.by_id.remove(&id)?)))
             .collect();
         removed.sort_by_key(|(_, context)| context.created);
         removed
@@ -216,22 +255,28 @@ impl Contexts {
             .collect();
         pits.sort_by_key(|(id, _)| *id);
         pits.into_iter()
-            .map(|(id, context)| (encode(PIT_PREFIX, id), context))
+            .map(|(id, context)| (self.encode(PIT_PREFIX, id), context))
             .collect()
     }
 }
 
-fn encode(prefix: &str, id: u64) -> String {
-    URL_SAFE_NO_PAD.encode(format!("{prefix}{id}"))
-}
-
 fn decode(prefix: &str, id: &str) -> Option<u64> {
     let bytes = URL_SAFE_NO_PAD.decode(id.trim_end_matches('=')).ok()?;
-    String::from_utf8(bytes)
-        .ok()?
-        .strip_prefix(prefix)?
+    let text = String::from_utf8(bytes).ok()?;
+    let rest = text.strip_prefix(prefix)?;
+    rest.split_once('@')
+        .map_or(rest, |(number, _)| number)
         .parse()
         .ok()
+}
+
+/// The node of a cluster that holds the context `id` names, if it names one.
+#[must_use]
+pub fn node_of(id: &str) -> Option<String> {
+    let bytes = URL_SAFE_NO_PAD.decode(id.trim_end_matches('=')).ok()?;
+    let text = String::from_utf8(bytes).ok()?;
+    let (_, node) = text.split_once('@')?;
+    Some(node.to_owned())
 }
 
 /// OpenSearch's 403 for a scroll another user opened, recorded as `MISSING_PRIVILEGES` for the scroll action as the

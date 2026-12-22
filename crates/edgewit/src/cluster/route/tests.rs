@@ -15,6 +15,8 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::create_index(Method::PUT, "/logs", Kind::Metadata)]
 #[case::explain(Method::GET, "/logs/_explain/1", document("logs", "1"))]
 #[case::validate(Method::GET, "/logs/_validate/query", Kind::Local)]
+#[case::scroll(Method::POST, "/_search/scroll", Kind::Held)]
+#[case::free_scrolls(Method::DELETE, "/_search/scroll/_all", Kind::Held)]
 #[case::delete_index(Method::DELETE, "/logs", Kind::Metadata)]
 #[case::put_mapping(Method::PUT, "/logs/_mapping", Kind::Metadata)]
 #[case::put_settings(Method::PUT, "/logs/_settings", Kind::Metadata)]

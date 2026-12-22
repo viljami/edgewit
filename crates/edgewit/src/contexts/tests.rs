@@ -197,3 +197,18 @@ fn only_the_owner_may_use_an_owned_context(
         "a missing context is reported as missing, not as another user's"
     );
 }
+
+#[test]
+fn a_cluster_id_names_its_node_too() {
+    let contexts = Contexts::on_node("node-a");
+    let scroll = contexts
+        .insert(context(true, Duration::from_secs(60)))
+        .unwrap();
+
+    assert_eq!(scroll_id(&scroll).unwrap(), 1);
+    assert_eq!(super::node_of(&scroll).as_deref(), Some("node-a"));
+    let single = Contexts::default()
+        .insert(context(true, Duration::from_secs(60)))
+        .unwrap();
+    assert_eq!(super::node_of(&single), None);
+}
