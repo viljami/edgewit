@@ -1,12 +1,13 @@
 //! The cluster settings Edgewit accepts, their defaults and the values they take.
 
-use edgewit_cluster::state::disk::Watermark;
+use edgewit_cluster::state::{disk::Watermark, enable};
 use edgewit_core::{error::IndexError, units};
 
+use super::lookup::MAX_SHARDS;
 use crate::{
     auto_create,
     error::OpenSearchError,
-    memory,
+    guards, memory,
     search::{pool, timeout},
 };
 
@@ -39,11 +40,11 @@ pub(super) const REQUEST_LIMIT: &str = "indices.breaker.request.limit";
 /// The settings Edgewit accepts, with OpenSearch 3.10.1's defaults.
 pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (auto_create::SETTING, Kind::AutoCreate, "true"),
-    ("action.destructive_requires_name", Kind::Bool, "false"),
-    ("cluster.blocks.read_only", Kind::Bool, "false"),
-    ("cluster.blocks.read_only_allow_delete", Kind::Bool, "false"),
+    (guards::REQUIRES_NAME, Kind::Bool, "false"),
+    (guards::READ_ONLY, Kind::Bool, "false"),
+    (guards::ALLOW_DELETE, Kind::Bool, "false"),
     ("cluster.info.update.interval", Kind::Time, "30s"),
-    ("cluster.max_shards_per_node", Kind::Int(1), "1000"),
+    (MAX_SHARDS, Kind::Int(1), "1000"),
     (
         "cluster.routing.allocation.disk.threshold_enabled",
         Kind::Bool,
@@ -65,22 +66,24 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
         "85%",
     ),
     (
-        "cluster.routing.allocation.enable",
+        enable::ALLOCATION,
         Kind::OneOf(&["all", "primaries", "new_primaries", "none"]),
         "all",
     ),
     (
-        "cluster.routing.rebalance.enable",
+        enable::REBALANCE,
         Kind::OneOf(&["all", "primaries", "replicas", "none"]),
         "all",
     ),
     (REQUEST_LIMIT, Kind::Memory, "60%"),
     (MAX_CLAUSES, Kind::Int(1), "1024"),
-    ("indices.recovery.max_bytes_per_sec", Kind::Text, "40mb"),
     (timeout::DEFAULT, Kind::Time, "-1"),
     ("search.max_buckets", Kind::Int(0), "65535"),
     (pool::QUEUE_SIZE, Kind::Int(i32::MIN), "1000"),
 ];
+
+/// How fast OpenSearch copies a shard to another node. Edgewit refuses it (ADR 0133).
+pub(super) const RECOVERY_RATE: &str = "indices.recovery.max_bytes_per_sec";
 
 /// The default of a known setting.
 pub(super) fn default_of(name: &str) -> &'static str {

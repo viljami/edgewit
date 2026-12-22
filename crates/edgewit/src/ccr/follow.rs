@@ -52,6 +52,10 @@ pub async fn run(context: Arc<Context>) {
             context.cluster.replication.forget_followers();
             continue;
         }
+        // A read-only cluster gets no replayed writes and no new followers (ADR 0133).
+        if context.node.settings.guards().blocked() {
+            continue;
+        }
         let followers = match store::load(&context.node.data_dir) {
             Ok(followers) => followers,
             Err(err) => {

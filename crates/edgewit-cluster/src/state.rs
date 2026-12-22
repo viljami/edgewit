@@ -6,6 +6,17 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+use self::enable::Copy;
+
+/// The version (major, minor) of this build.
+fn own_version() -> (u64, u64) {
+    let part = |text: &str| text.parse().unwrap_or(0);
+    (
+        part(env!("CARGO_PKG_VERSION_MAJOR")),
+        part(env!("CARGO_PKG_VERSION_MINOR")),
+    )
+}
+
 /// A node of the cluster, as it introduced itself when it joined.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Member {
@@ -80,6 +91,12 @@ pub struct Metadata {
     /// The cluster's allocation awareness, `cluster.routing.allocation.awareness.*` (ADR 0058).
     #[serde(default, skip_serializing_if = "awareness::Awareness::is_empty")]
     pub awareness: awareness::Awareness,
+    /// Which copies the cluster settings allow to be allocated and rebalanced (ADR 0133).
+    #[serde(default, skip_serializing_if = "enable::Enable::is_default")]
+    pub enable: enable::Enable,
+    /// The transient cluster settings (ADR 0133): the persistent ones are in a file.
+    #[serde(default, skip_serializing_if = "transient::Transient::is_unpublished")]
+    pub transient: transient::Transient,
 }
 
 /// What changes the state. Only the elected cluster manager proposes them.
@@ -279,6 +296,23 @@ impl ClusterState {
         })
     }
 
+    /// Whether every member has what version `since` (major, minor) added, counting a member that runs this very build
+    /// when the build is a development one from before `since` was released.
+    #[must_use]
+    pub fn all_have(&self, since: (u64, u64)) -> bool {
+        self.all_run(since.min(own_version()))
+    }
+
+    /// Which copies may be allocated and rebalanced: every copy until all members apply the settings (ADR 0133).
+    #[must_use]
+    pub fn enable(&self) -> enable::Enable {
+        if self.all_have(enable::SINCE) {
+            self.metadata.enable
+        } else {
+            enable::Enable::default()
+        }
+    }
+
     /// Makes `live` the live members at clock `at`: a member that drops out left then, one that is back has not left.
     fn set_live(&mut self, live: &BTreeSet<String>, at: u64) {
         self.clock = self.clock.max(at);
@@ -295,7 +329,7 @@ impl ClusterState {
     }
 
     /// Whether a copy of index `uuid` on member `node`, which is not live, is still waited for: it left less than the
-    /// index's `delayed_timeout` ago (ADR 0051).
+    /// index's `delayed_timeout` ago (ADR 0051), or no other node may get a replica now (ADR 0133).
     #[must_use]
     pub fn waits_for(&self, uuid: &str, node: &str) -> bool {
         let delay = self
@@ -304,10 +338,9 @@ impl ClusterState {
             .get(uuid)
             .map_or_else(default_delayed_ms, |index| index.delayed_ms);
         self.members.contains_key(node)
-            && self
-                .left
-                .get(node)
-                .is_some_and(|at| self.clock < at.saturating_add(delay))
+            && self.left.get(node).is_some_and(|at| {
+                self.clock < at.saturating_add(delay) || !self.enable().allocates(Copy::Replica)
+            })
     }
 
     /// The earliest clock at which a copy now waited for stops being waited for; the manager proposes a
@@ -323,6 +356,7 @@ impl ClusterState {
                 let delay = self.metadata.indices.get(uuid)?.delayed_ms;
                 Some(self.left.get(node)?.saturating_add(delay))
             })
+            .filter(|expiry| *expiry > self.clock)
             .min()
     }
 
@@ -424,8 +458,10 @@ pub mod allocation;
 pub mod awareness;
 pub mod diff;
 pub mod disk;
+pub mod enable;
 pub mod explain;
 pub mod filter;
 pub mod reroute;
 #[cfg(test)]
 mod tests;
+pub mod transient;

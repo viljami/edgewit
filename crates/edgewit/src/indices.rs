@@ -110,7 +110,7 @@ pub async fn get(
 
 /// Handles `DELETE /{index}`: every resolved index goes in one catalog commit, and the 200 is sent only after it;
 /// their documents go after it (ADR 0006).
-/// A wildcard or `_all` may delete every index, as with OpenSearch's default `action.destructive_requires_name: false`.
+/// A wildcard or `_all` may delete every index, unless `action.destructive_requires_name` is on ([`crate::guards`]).
 ///
 /// # Errors
 ///

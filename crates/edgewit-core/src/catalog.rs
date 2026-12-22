@@ -94,6 +94,7 @@ pub struct Catalog {
     indices: Mutex<Indices>,
     /// Indices defined by files in `index_definitions_dir`: the API cannot delete them (spec §6, Q9).
     protected: Mutex<BTreeSet<String>>,
+    limit: Limit,
 }
 
 impl Catalog {
@@ -113,6 +114,7 @@ impl Catalog {
             dir: data_dir.to_owned(),
             indices: Mutex::new(indices),
             protected: Mutex::default(),
+            limit: Limit::default(),
         })
     }
 
@@ -354,6 +356,12 @@ impl Catalog {
         Ok(result)
     }
 
+    /// Refuses from now on a change after which the open indices have more shard copies than `most` answers then
+    /// (ADR 0133), unless it adds none.
+    pub fn limit_shards(&self, most: impl Fn() -> u64 + Send + Sync + 'static) {
+        self.limit.set(Box::new(most));
+    }
+
     /// Marks `names` as defined by files: [`Catalog::delete`] and [`Catalog::delete_resolved`] refuse them from now on.
     pub fn protect(&self, names: impl IntoIterator<Item = String>) {
         lock(&self.protected).extend(names);
@@ -376,6 +384,7 @@ impl Catalog {
     }
 
     fn replace(&self, indices: &mut Indices, next: Indices) -> Result<(), IndexError> {
+        self.limit.check(indices, &next)?;
         commit(&self.dir, &next)?;
         *indices = next;
         Ok(())
@@ -434,8 +443,10 @@ fn commit(dir: &Path, indices: &Indices) -> io::Result<()> {
     atomic_file::write(dir, CATALOG_FILE, &serde_json::to_vec(&file)?)
 }
 
+mod limit;
 mod resolve;
 
+use limit::Limit;
 pub(crate) use resolve::resolve_in;
 pub use resolve::{as_sent, asks_for_hidden, with_hidden};
 

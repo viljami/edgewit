@@ -21,6 +21,7 @@ pub mod explain;
 pub mod field_caps;
 pub mod filter_path;
 pub mod global_state;
+pub mod guards;
 pub mod health;
 pub mod indices;
 pub mod info;
@@ -68,6 +69,7 @@ pub mod secret_file;
 pub mod security;
 mod serve;
 pub mod settings;
+mod shard_limit;
 pub mod shutdown;
 pub mod sm;
 pub mod sm_jobs;
@@ -125,6 +127,8 @@ pub fn app_in_cluster(
     cluster: Option<Arc<cluster::Cluster>>,
 ) -> Router {
     primary_term::follow(&engine, cluster.as_ref());
+    shard_limit::follow(&engine, &node, cluster.as_ref());
+    let guarded = (Arc::clone(&engine), Arc::clone(&node));
     let standalone = cluster.is_none();
     let contexts = cluster
         .as_ref()
@@ -149,8 +153,9 @@ pub fn app_in_cluster(
             cluster,
             contexts: contexts.unwrap_or_default(),
         });
-    // In a cluster, the coordinating node's public router filters ([`cluster::route::router`]).
+    // In a cluster, the coordinating node's public router does this ([`cluster::route::router`]).
     if standalone {
+        let router = guards::layer(router, guarded.0, guarded.1);
         filter_path::layer(manager_timeout::layer(router))
     } else {
         pressure::primary_layer(router, pressure)

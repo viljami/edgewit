@@ -7,7 +7,10 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{IndexShards, Metadata, awareness::Awareness, disk::Thresholds, filter::Filters};
+use super::{
+    IndexShards, Metadata, awareness::Awareness, disk::Thresholds, enable::Enable, filter::Filters,
+    transient::Transient,
+};
 
 /// The first Edgewit version (major, minor) that applies [`MetadataDiff`]: until every member runs it, the manager
 /// publishes the whole metadata.
@@ -37,6 +40,11 @@ pub struct MetadataDiff {
     pub filters: Option<Filters>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub awareness: Option<Awareness>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enable: Option<Enable>,
+    /// All the transient settings, when one changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transient: Option<Transient>,
 }
 
 impl MetadataDiff {
@@ -71,6 +79,8 @@ impl MetadataDiff {
             disk: (old.disk != new.disk).then_some(new.disk),
             filters: (old.filters != new.filters).then(|| new.filters.clone()),
             awareness: (old.awareness != new.awareness).then(|| new.awareness.clone()),
+            enable: (old.enable != new.enable).then_some(new.enable),
+            transient: (old.transient != new.transient).then(|| new.transient.clone()),
         }
     }
 
@@ -116,6 +126,12 @@ impl MetadataDiff {
         }
         if let Some(awareness) = &self.awareness {
             metadata.awareness = awareness.clone();
+        }
+        if let Some(enable) = self.enable {
+            metadata.enable = enable;
+        }
+        if let Some(transient) = &self.transient {
+            metadata.transient.clone_from(transient);
         }
     }
 }

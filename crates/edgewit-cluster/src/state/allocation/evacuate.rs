@@ -9,6 +9,7 @@ use crate::state::{
     ClusterState, Copies,
     awareness::{Placing, Spread},
     disk::Level,
+    enable::Copy,
 };
 
 /// The version that moves copies off full disks.
@@ -17,7 +18,7 @@ const SINCE: (u64, u64) = (3, 16);
 /// Starts one move of a copy that may not stay on its node to the live data node with the fewest copies that is
 /// below the low watermark, passes the index's filters and awareness, and holds no copy of that shard: a replica
 /// before a primary.
-/// Only while no copy is moving or being copied, so one move runs at a time. Whether a move started.
+/// Only copies `cluster.routing.allocation.enable` allows (ADR 0133), and only while no copy is moving or being copied, so one move runs at a time. Whether a move started.
 pub(super) fn evacuate(
     state: &mut ClusterState,
     nodes: &BTreeMap<String, usize>,
@@ -80,8 +81,17 @@ pub(super) fn evacuate(
                 .and_then(|from| Some((position, from.clone(), target(uuid, copies, from)?)))
         })
     };
-    let Some((position, from, to)) = find(&|copies| copies.replicas.iter().collect())
-        .or_else(|| find(&|copies| copies.primary.iter().collect()))
+    let enable = state.enable();
+    let Some((position, from, to)) = enable
+        .allocates(Copy::Replica)
+        .then(|| find(&|copies| copies.replicas.iter().collect()))
+        .flatten()
+        .or_else(|| {
+            enable
+                .allocates(Copy::Primary)
+                .then(|| find(&|copies| copies.primary.iter().collect()))
+                .flatten()
+        })
     else {
         return false;
     };

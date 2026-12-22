@@ -87,9 +87,6 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 
 These are validated, kept and shown, and change nothing. A client that relies on one gets no protection from it:
 
-- Cluster settings: `action.destructive_requires_name`, `cluster.blocks.read_only`,
-  `cluster.blocks.read_only_allow_delete`, `cluster.max_shards_per_node`, `cluster.routing.allocation.enable`,
-  `cluster.routing.rebalance.enable`, `indices.recovery.max_bytes_per_sec`.
 - Index settings: the ones of ADR 0104, such as `index.codec`.
 - `explain: true` in a search body: hits have no `_explanation`. `_explain` answers for one document.
 

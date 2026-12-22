@@ -336,6 +336,7 @@ impl From<IndexError> for OpenSearchError {
             | ErrorKind::SettingsException
             | ErrorKind::StrictDynamicMappingException
             | ErrorKind::ActionRequestValidationException
+            | ErrorKind::ValidationException
             | ErrorKind::XContentParseException
             | ErrorKind::JsonParseException
             | ErrorKind::ParsingException

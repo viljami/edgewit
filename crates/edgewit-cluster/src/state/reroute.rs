@@ -242,7 +242,7 @@ fn move_copy(
         )));
     }
     let decided =
-        Deciders::new(state).decide(uuid, shard, copies, &to.id, Ask::Move { from: &from.id });
+        Deciders::manual(state).decide(uuid, shard, copies, &to.id, Ask::Move { from: &from.id });
     if let Some(reason) = refusal(&decided) {
         return Ok(Err((
             NAME,
@@ -391,7 +391,7 @@ fn allocate_replica(
             "all copies of {id} are already assigned. Use the move allocation command instead"
         ));
     }
-    let decided = Deciders::new(state).decide(
+    let decided = Deciders::manual(state).decide(
         uuid,
         shard,
         copies,

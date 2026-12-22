@@ -101,6 +101,10 @@ pub async fn run(context: Arc<Context>) {
             stats.with(BTreeMap::clear);
             continue;
         }
+        // A read-only cluster gets no replayed writes and no new followers (ADR 0133).
+        if context.node.settings.guards().blocked() {
+            continue;
+        }
         let rules = match rules::load(&context.node.data_dir) {
             Ok(rules) => rules,
             Err(err) => {
