@@ -12,6 +12,7 @@ pub mod bulk;
 pub mod catalog;
 pub mod changes;
 pub mod create_body;
+pub mod data_stream;
 pub mod date_format;
 pub mod date_math;
 pub mod date_render;

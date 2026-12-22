@@ -52,6 +52,8 @@ const OF_THE_CLUSTER: &[&str] = &[
     "cluster:admin/snapshot/restore",
     "cluster:admin/voting_config/add_exclusions",
     "cluster:admin/voting_config/clear_exclusions",
+    "indices:admin/data_stream/create",
+    "indices:admin/data_stream/delete",
     "indices:admin/forcemerge",
     "indices:admin/index_template/delete",
     "indices:admin/index_template/put",

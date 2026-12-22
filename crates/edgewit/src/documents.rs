@@ -13,6 +13,7 @@ use axum::{
 };
 use edgewit_core::{
     catalog::IndexMeta,
+    data_stream::{Op, check_write},
     document::{self, Rules},
     engine::Engine,
     error::IndexError,
@@ -22,6 +23,7 @@ use edgewit_core::{
 };
 use serde_json::{Value, json};
 
+use self::op_type::Mode;
 use crate::{
     active_shards::ActiveShards,
     error::OpenSearchError,
@@ -78,15 +80,6 @@ impl Refresh {
         }
         Ok(())
     }
-}
-
-/// How an index request treats an existing document.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Mode {
-    /// `_doc`: create or replace.
-    Index,
-    /// `_create`: 409 when it exists.
-    Create,
 }
 
 /// Handles `PUT /{index}/_doc/{id}`.
@@ -289,6 +282,7 @@ pub async fn delete(
         condition.validate(false)?;
         let (meta, shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         meta.settings.followed(&meta.name)?;
+        check_write(&meta, &index, Op::Change)?;
         active.wait(&meta, &shard)?;
         let delete = condition.guard(
             &meta,
@@ -321,7 +315,7 @@ struct IndexRequest {
 async fn index_document(
     (engine, ingest): (Arc<Engine>, Ingest),
     request: IndexRequest,
-    mode: Mode,
+    endpoint: Mode,
 ) -> Result<Response, Response> {
     let IndexRequest {
         method,
@@ -332,7 +326,9 @@ async fn index_document(
         body,
     } = request;
     reject_path(&method, uri.path(), &index)?;
-    params::check(&uri, &query, &[INDEX_PARAMS, if_match::PARAMS].concat())?;
+    let accepted = [INDEX_PARAMS, if_match::PARAMS, &[op_type::PARAM]].concat();
+    params::check(&uri, &query, &accepted)?;
+    let mode = Mode::parse(endpoint, id.is_some(), &query)?;
     let condition = if_match::parse(&query)?;
     let pretty = render::is_pretty(&query)?;
     let refresh = Refresh::parse(&query)?;
@@ -365,6 +361,7 @@ async fn index_document(
         };
         ingest.auto_create.ensure(&engine, &index)?;
         let (mut meta, mut shard) = engine.index_routed(&index, &id, routing.as_deref())?;
+        check_write(&meta, &index, mode.op(&condition))?;
         meta.settings.writable(&meta.name)?;
         meta.settings.followed(&meta.name)?;
         let fields = document::parse(source.as_bytes())?;
@@ -482,6 +479,7 @@ fn encode(segment: &str) -> String {
 }
 
 pub(crate) mod if_match;
+pub(crate) mod op_type;
 pub mod read;
 #[cfg(test)]
 mod tests;

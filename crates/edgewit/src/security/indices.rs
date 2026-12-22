@@ -1,6 +1,6 @@
 //! Index permissions for an index expression from a path (`logs-*,metrics`): the indices the request reaches, as
-//! [`Catalog::resolve`] finds them, must each be allowed. An alias is allowed by a permission on its name or on all of
-//! its indices. A pattern that matches no index yet is allowed only inside a granted pattern. A missing index is
+//! [`Catalog::resolve`] finds them, must each be allowed. An alias or a data stream is allowed by a permission on its
+//! name or on all of its indices, and a backing index by one on its data stream. A pattern that matches no index yet is allowed only inside a granted pattern. A missing index is
 //! checked by its name; a write that would create it also needs `indices:admin/create`.
 
 use edgewit_core::catalog::{Catalog, with_hidden};
@@ -51,23 +51,27 @@ fn remote(action: &str, part: &str) -> bool {
     action == SEARCH && !part.starts_with('<') && part.contains(':')
 }
 
-/// Whether `action` is allowed on `part`, and whether `part` names no index or alias.
+/// Whether `action` is allowed on `part`, and whether `part` names no index, alias or data stream.
 fn check_part(
     catalog: &Catalog,
     privileges: &Privileges,
     action: &str,
     part: &str,
 ) -> (bool, bool) {
-    let all = |names: &[String]| {
-        names
-            .iter()
-            .all(|name| privileges.allows_index(action, name))
+    // A permission on a data stream covers its backing indices.
+    let index = |name: &str| {
+        privileges.allows_index(action, name)
+            || catalog.get(name).is_some_and(|meta| {
+                meta.stream()
+                    .is_some_and(|stream| privileges.allows_index(action, stream))
+            })
     };
+    let all = |names: &[String]| names.iter().all(|name| index(name));
     let glob = part == "_all" || part.contains('*');
     match catalog.resolve(part) {
         Ok(names) if glob && names.is_empty() => (privileges.allows_pattern(action, part), false),
         Ok(names) if glob => (all(&names), false),
-        Ok(_) if catalog.contains(part) => (privileges.allows_index(action, part), false),
+        Ok(_) if catalog.contains(part) => (index(part), false),
         Ok(names) => (privileges.allows_index(action, part) || all(&names), false),
         Err(_) => (privileges.allows_index(action, part), true),
     }

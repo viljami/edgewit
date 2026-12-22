@@ -14,6 +14,7 @@ use edgewit_core::{catalog::Catalog, mapping::MappingUpdate};
 use serde_json::{Map, json};
 
 use crate::{
+    data_streams,
     error::OpenSearchError,
     indices::{blocking, reject_path},
     params, render,
@@ -78,7 +79,7 @@ async fn show(
     let body: Map<_, _> = indices
         .iter()
         .map(|meta| {
-            let mappings = json!({ "mappings": meta.mappings.render() });
+            let mappings = json!({ "mappings": data_streams::mappings(meta) });
             (meta.name.clone(), mappings)
         })
         .collect();

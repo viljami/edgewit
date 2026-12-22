@@ -10,6 +10,7 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
+    data_stream::{Op, check_write},
     document::Rules,
     engine::Engine,
     error::{ErrorKind, IndexError},
@@ -85,6 +86,7 @@ pub async fn update(
         let request = UpdateRequest::parse_with(body, condition, retries)?;
         auto_create.ensure_for_update(&engine, &index)?;
         let (mut meta, mut shard) = engine.index_routed(&index, &id, routing.as_deref())?;
+        check_write(&meta, &index, Op::Change)?;
         meta.settings.writable(&meta.name)?;
         meta.settings.followed(&meta.name)?;
         let mut mapped = false;

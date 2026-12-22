@@ -14,6 +14,8 @@ use serde_json::Value;
 
 use super::{blobs, store::Store};
 use crate::{
+    catalog::IndexMeta,
+    data_stream::Backing,
     error::{ErrorKind, IndexError},
     name::is_plain_dir,
     wal::Record,
@@ -49,6 +51,22 @@ pub struct Info {
 pub struct Index {
     pub body: Value,
     pub shards: u32,
+    /// The data stream it is a backing index of (ADR 0130). Snapshots of older releases have none, and those releases
+    /// restore the index alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_stream: Option<Backing>,
+}
+
+impl Index {
+    /// The entry of the index `meta`.
+    #[must_use]
+    pub fn of(meta: &IndexMeta) -> Self {
+        Self {
+            body: super::create_body(meta),
+            shards: meta.settings.number_of_shards,
+            data_stream: meta.data_stream.clone(),
+        }
+    }
 }
 
 impl Info {

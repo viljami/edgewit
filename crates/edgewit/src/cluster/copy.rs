@@ -20,7 +20,7 @@ pub(super) async fn reindex(context: &Arc<Context>, request: Request) -> Respons
         return StatusCode::BAD_REQUEST.into_response();
     };
     if let Some((dest, mappings)) = crate::reindex::missing_dest(&context.engine, &body)
-        && let Ok(uri) = format!("/{dest}").parse::<Uri>()
+        && let Ok(uri) = super::bulk::creation_path(&context.engine, &dest).parse::<Uri>()
     {
         let mut create = Request::new(Body::from(mappings));
         *create.method_mut() = Method::PUT;

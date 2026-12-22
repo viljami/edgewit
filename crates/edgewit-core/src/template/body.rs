@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
-use super::{IndexTemplate, hidden};
+use super::{IndexTemplate, data_stream, hidden};
 use crate::{
     create_body::CreateBody,
     error::{ErrorKind, IndexError},
@@ -46,6 +46,7 @@ pub fn parse(name: &str, body: &[u8]) -> Result<IndexTemplate, IndexError> {
         version: None,
         meta: None,
         composed_of: Vec::new(),
+        data_stream: None,
     };
     for field in node.fields().unwrap_or_default() {
         let value = field.value.to_value();
@@ -78,11 +79,7 @@ pub fn parse(name: &str, body: &[u8]) -> Result<IndexTemplate, IndexError> {
             }
             "version" => template.version = Some(value.as_u64().ok_or_else(|| unknown(field))?),
             "_meta" => template.meta = Some(value),
-            "data_stream" => {
-                return Err(IndexError::illegal_argument(
-                    "data streams are not supported by Edgewit",
-                ));
-            }
+            "data_stream" => template.data_stream = Some(data_stream::parse(&field.value)?),
             _ => return Err(unknown(field)),
         }
     }

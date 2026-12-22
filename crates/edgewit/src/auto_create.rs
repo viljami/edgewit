@@ -61,7 +61,7 @@ impl AutoCreate {
                     index_uuid: Some("_na_".to_owned()),
                     ..invalid
                 })?;
-                let index = engine.new_index(name, b"{}")?;
+                let index = engine.new_for_write(name, b"{}")?;
                 if self.clustered {
                     return Ok(());
                 }
@@ -74,12 +74,15 @@ impl AutoCreate {
         }
     }
 
-    /// [`AutoCreate::ensure`] for `_update`, which says so when the setting is `false`.
+    /// [`AutoCreate::ensure`] for `_update`, which says so when the setting is `false`, and creates no data stream.
     ///
     /// # Errors
     ///
     /// Those of [`AutoCreate::ensure`].
     pub(crate) fn ensure_for_update(&self, engine: &Engine, name: &str) -> Result<(), IndexError> {
+        if engine.is_recovered() && wanted(engine, &self.settings, name) {
+            engine.new_index(name, b"{}")?;
+        }
         self.ensure(engine, name)?;
         if engine.is_recovered()
             && is_missing(engine, name)

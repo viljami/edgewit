@@ -14,6 +14,7 @@ pub mod actions;
 
 use crate::{
     catalog::{IndexMeta, glob_matches},
+    data_stream,
     error::{ErrorKind, IndexError},
     json_tree,
     search::query::{self, Bool, Query},
@@ -190,7 +191,7 @@ pub fn names(indices: &BTreeMap<String, IndexMeta>) -> BTreeSet<String> {
 }
 
 /// The index that writes through `name` go to: `name` itself when it is an index; for an alias, its write index, or
-/// its only index unless that one has `is_write_index: false`.
+/// its only index unless that one has `is_write_index: false`; for a data stream, its newest backing index.
 ///
 /// # Errors
 ///
@@ -202,6 +203,9 @@ pub fn write_index(
 ) -> Result<String, IndexError> {
     if indices.contains_key(name) {
         return Ok(name.to_owned());
+    }
+    if let Some(meta) = data_stream::write_index(indices, name) {
+        return Ok(meta.name.clone());
     }
     let members = members(indices, name);
     if members.is_empty() {
@@ -226,7 +230,7 @@ pub fn write_index(
 /// # Errors
 ///
 /// `index_not_found_exception` (as document APIs report it), or OpenSearch's `illegal_argument_exception` when the
-/// alias has more than one index.
+/// alias has more than one index. A data stream has none, as OpenSearch reads single documents by the backing index.
 pub fn single_index(
     indices: &BTreeMap<String, IndexMeta>,
     name: &str,
@@ -235,6 +239,7 @@ pub fn single_index(
         return Ok(name.to_owned());
     }
     match members(indices, name).as_slice() {
+        [] if data_stream::exists(indices, name) => Err(data_stream::no_single_reads(name)),
         [] => Err(IndexError::not_found(name).for_documents()),
         [only] => Ok(only.name.clone()),
         many => Err(IndexError::illegal_argument(format!(
@@ -248,12 +253,13 @@ pub fn single_index(
 }
 
 /// Checks the aliases of `indices` after a change: no alias named like an index, and at most one write index per
-/// alias.
+/// alias, and no index or alias named like a data stream.
 ///
 /// # Errors
 ///
 /// `invalid_alias_name_exception` or `illegal_state_exception`.
 pub fn check(indices: &BTreeMap<String, IndexMeta>) -> Result<(), IndexError> {
+    data_stream::check_names(indices)?;
     for name in names(indices) {
         if let Some(index) = indices.get(&name) {
             return Err(IndexError {
@@ -293,7 +299,10 @@ pub fn filters(indices: &BTreeMap<String, IndexMeta>, expr: &str) -> BTreeMap<St
     for part in expr.split(',') {
         let pattern = part == "_all" || part.contains('*');
         for meta in indices.values() {
-            if meta.name == part || pattern && meta.shown_to(part) {
+            let streamed = meta
+                .stream()
+                .is_some_and(|name| name == part || pattern && glob_matches(part, name));
+            if meta.name == part || streamed || pattern && meta.shown_to(part) {
                 unfiltered.insert(meta.name.clone());
             }
             let reached = meta.aliases.iter().filter(|(name, _)| {

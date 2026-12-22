@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 
 use crate::{
     catalog::IndexMeta,
+    data_stream::{Backing, check_timestamp},
     date_format,
     error::IndexError,
     java_number,
@@ -40,6 +41,8 @@ pub struct Rules<'a> {
     pub depth: u64,
     /// `index.mapping.nested_objects.limit`: how many objects its `nested` fields may hold in all.
     pub nested_objects: u64,
+    /// The data stream the index is a backing index of (ADR 0130).
+    pub data_stream: Option<&'a Backing>,
 }
 
 impl<'a> Rules<'a> {
@@ -56,6 +59,7 @@ impl<'a> Rules<'a> {
             known: &meta.mappings,
             depth: own(limits.depth()),
             nested_objects: own(limits.nested_objects()),
+            data_stream: meta.data_stream.as_ref(),
         }
     }
 }
@@ -65,7 +69,8 @@ impl<'a> Rules<'a> {
 /// # Errors
 ///
 /// `strict_dynamic_mapping_exception` for an unmapped field under `dynamic: strict`, and `mapper_parsing_exception`
-/// for a value its field type refuses, or a document that is too deep or has too many `nested` objects.
+/// for a value its field type refuses, or a document that is too deep, has too many `nested` objects, or has not one
+/// timestamp where a data stream needs one.
 pub fn check(rules: &Rules<'_>, id: &str, document: &Map<String, Value>) -> Result<(), IndexError> {
     let walk = Walk {
         mappings: rules.mappings,
@@ -73,7 +78,11 @@ pub fn check(rules: &Rules<'_>, id: &str, document: &Map<String, Value>) -> Resu
         id,
         nested: Cell::new(0),
     };
-    walk.object(&rules.mappings.properties, "", Level::default(), document)
+    walk.object(&rules.mappings.properties, "", Level::default(), document)?;
+    match rules.data_stream {
+        Some(backing) => check_timestamp(&backing.timestamp_field, rules.mappings, document),
+        None => Ok(()),
+    }
 }
 
 struct Walk<'a> {
