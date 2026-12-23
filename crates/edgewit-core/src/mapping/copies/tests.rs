@@ -171,3 +171,14 @@ fn a_multi_field_takes_no_copy(#[case] field: Value) {
         "[copy_to] may not be used to copy to a multi-field: [f.raw]"
     );
 }
+
+/// Coordinates stay together, also in a field with multi-fields.
+#[test]
+fn a_point_is_copied_whole() {
+    let properties = json!({
+        "p": {"type": "geo_point", "copy_to": "all", "fields": {"hash": {"type": "keyword"}}},
+        "all": {"type": "geo_point"},
+    });
+    let document = json!({"p": [[1, 2], [3, 4]]});
+    assert_eq!(copied(&properties, &document)["all"], document["p"]);
+}
