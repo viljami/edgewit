@@ -125,6 +125,8 @@
 
 | Scripts in pipeline aggregations | Painless | numbers, `params.name`, `+ - * / %`, comparisons, `&&`, `\|\|`, `!`, `?:`, `if`, `return`, `Math` and `MovingFunctions` (7.13.0); anything else is a 400 |
 
+| `rare_terms`, `geohash_grid` and `geotile_grid` | approximate: a filter may miss a rare value, and `shard_size` cells of each shard are added up | exact; `precision` of `rare_terms` and `shard_size` have no effect (vNEXT) |
+
 | `bucket_sort` in a keyed aggregation | the buckets of the JSON object in the order of the sort | in the order of their keys; `from` and `size` cut as in OpenSearch (7.13.0) |
 
 | `min_doc_count: 0` in `terms` | shows every value of the field, also through an alias with a filter | through such an alias, and for a user whose role filters documents, only the values of the documents they can see (7.13.0) |
