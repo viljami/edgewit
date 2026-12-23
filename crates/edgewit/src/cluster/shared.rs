@@ -62,7 +62,7 @@ async fn put(context: &Context, file: &str, text: &str) -> Result<(), String> {
         return Err(format!("[{file}] is not a security file"));
     }
     if !context.cluster.is_leader() {
-        return Err("this node is no longer the cluster manager".to_owned());
+        return Err(super::tasks::NOT_THE_MANAGER.to_owned());
     }
     let _guard = context.cluster.lock_metadata().await;
     let (dir, name) = file.split_once('/').unwrap_or((store::DIR, file));

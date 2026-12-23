@@ -9,9 +9,15 @@ use std::{
     time::{Duration, Instant},
 };
 
-use edgewit_cluster::{Command, Raft, openraft::raft::WriteOption};
+use edgewit_cluster::{
+    Command, Raft, TypeConfig,
+    openraft::{errors::ClientWriteError, raft::WriteOption},
+};
 use futures_util::StreamExt;
 use tokio::sync::{mpsc, oneshot};
+
+/// Why nothing was changed: the node asked is not the manager, or no longer.
+pub const NOT_THE_MANAGER: &str = "this node is no longer the cluster manager";
 
 /// The most commands proposed in one batch.
 const BATCH: usize = 256;
@@ -159,7 +165,8 @@ impl Tasks {
     ///
     /// # Errors
     ///
-    /// The queue is closed, or Raft does not commit the command.
+    /// The queue is closed, or Raft does not commit the command: [`NOT_THE_MANAGER`] when it did not take it, so it
+    /// may be proposed again; after any other error it may still be committed.
     pub async fn propose(&self, command: Command) -> Result<u64, String> {
         let ticket = IN_TASK.try_with(|()| ()).is_err().then(|| {
             let (priority, source) = of_command(&command);
@@ -218,13 +225,22 @@ pub async fn run(raft: Raft, Batches(mut queue): Batches) {
         for (ticket, reply) in waiting {
             let answer = match answers.next().await {
                 Some(Ok(Ok(written))) => Ok(written.response.version),
-                Some(Ok(Err(err))) => Err(err.to_string()),
+                Some(Ok(Err(err))) => Err(why(&err)),
                 Some(Err(fatal)) => Err(fatal.to_string()),
                 None => Err("Raft stopped".to_owned()),
             };
             drop(ticket);
             let _ = reply.send(answer);
         }
+    }
+}
+
+/// Why Raft did not commit a command. A command refused before it was in Raft's log cannot be committed by a later
+/// manager either; one that was in the log may be.
+fn why(err: &ClientWriteError<TypeConfig>) -> String {
+    match err {
+        ClientWriteError::ForwardToLeader(_) => NOT_THE_MANAGER.to_owned(),
+        _ => err.to_string(),
     }
 }
 

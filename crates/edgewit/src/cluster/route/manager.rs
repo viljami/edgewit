@@ -13,13 +13,12 @@ use axum::{
 use tokio::time::Instant;
 
 use super::{Context, FORWARD_TIMEOUT, Kind, STATE_VERSION, classify, run_here, send, unavailable};
-use crate::{error::OpenSearchError, manager_timeout::ManagerTimeout};
+use crate::{
+    cluster::tasks::NOT_THE_MANAGER, error::OpenSearchError, manager_timeout::ManagerTimeout,
+};
 
 /// How often a waiting request looks for a cluster manager.
 const LOOK: Duration = Duration::from_millis(50);
-
-/// What a node answers a metadata change that was forwarded to it as the manager when it is not.
-const NOT_THE_MANAGER: &str = "this node is no longer the cluster manager";
 
 /// Carries out `request`, a metadata change or a read of the manager's memory: here when this node is the manager,
 /// else on the manager. The answer waits until this node holds the state a change made, so the client's next request
@@ -61,7 +60,7 @@ async fn attempt(context: &Arc<Context>, request: Request) -> Option<Response> {
         if !context.cluster.caught_up() {
             return None;
         }
-        return Some(as_manager(context, request).await);
+        return unless_refused(as_manager(context, request).await).await;
     }
     let manager = context.cluster.manager()?;
     let response = match send(context, &manager, request, FORWARD_TIMEOUT).await {
@@ -69,9 +68,7 @@ async fn attempt(context: &Arc<Context>, request: Request) -> Option<Response> {
         Err(failed) if failed.unreachable => return None,
         Err(failed) => return Some(failed.response),
     };
-    if response.status() == StatusCode::SERVICE_UNAVAILABLE {
-        return unless_refused(response).await;
-    }
+    let response = unless_refused(response).await?;
     if let Some(version) = super::state_version(response.headers())
         && !context.cluster.wait_synced(version).await
     {
@@ -82,8 +79,12 @@ async fn attempt(context: &Arc<Context>, request: Request) -> Option<Response> {
     Some(response)
 }
 
-/// `response`, unless it says that the node asked is not the manager.
+/// `response`, unless it says that the node asked is not the manager, or lost its election before it could make the
+/// change: nothing was changed.
 async fn unless_refused(response: Response) -> Option<Response> {
+    if response.status() != StatusCode::SERVICE_UNAVAILABLE {
+        return Some(response);
+    }
     let (parts, body) = response.into_parts();
     let body = to_bytes(body, usize::MAX).await.unwrap_or_default();
     let refused = serde_json::from_slice::<serde_json::Value>(&body)
@@ -131,6 +132,10 @@ async fn change(context: &Context, request: Request) -> Response {
             }
             response
         }
+        Err(reason) if reason == NOT_THE_MANAGER => unavailable(NOT_THE_MANAGER),
         Err(reason) => unavailable(&format!("the cluster did not accept the change: {reason}")),
     }
 }
+
+#[cfg(test)]
+mod tests;
