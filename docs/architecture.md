@@ -96,8 +96,9 @@ column scans in `column`), collects and orders hits (`collect`, `sort`) and coun
 (`values`), collects per shard (`state`, with `tdigest`, `distinct` for `cardinality` (ADR 0020) and `calendar`), reduces the shards (`Reduction`) and renders
 the response (`render`). `search::search` runs its `Matching` collector next to the hits collector.
 `date_render` writes dates in a field's format. For Grafana (M11, ADR 0027): `extended` renders `extended_stats`;
-`pipeline` computes the pipeline aggregations over rendered buckets, with `moving` (OpenSearch's
-`MovingFunctions`) and `script` (the arithmetic subset of `moving_fn` and `bucket_script`).
+`pipeline` runs the pipeline aggregations over the finished answer (ADR 0148): `arrange` orders and checks them, `path`
+reads a `buckets_path`, `parent` changes the buckets it stands in and `sibling` sums up those beside it, with `moving`
+(OpenSearch's `MovingFunctions`), `script` (a subset of Painless) and `decimal` (Java's `DecimalFormat`).
 
 `filter` runs the queries of `filter` and `filters` beside the search's own, block by block, and collects `missing` and
 `global` (ADR 0149); `include` decides which `terms` get a bucket, `empty_terms` adds those without documents, and
