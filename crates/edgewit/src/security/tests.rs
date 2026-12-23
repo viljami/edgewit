@@ -453,6 +453,7 @@ mod fixture;
 mod hidden;
 mod lockout;
 mod masked;
+mod metrics;
 mod pipelines;
 mod remote_reindex;
 mod restricted;

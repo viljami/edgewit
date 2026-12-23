@@ -29,6 +29,7 @@ mod import;
 mod inactive;
 mod index_blocks;
 mod ism_actions;
+mod metrics;
 mod narrowing;
 mod next_copy;
 mod pending;

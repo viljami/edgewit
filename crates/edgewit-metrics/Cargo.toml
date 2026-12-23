@@ -15,3 +15,6 @@ base64 = "0.22"
 edgewit-core = { path = "../edgewit-core" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["raw_value"] }
+
+[dev-dependencies]
+rstest = "0.26"
