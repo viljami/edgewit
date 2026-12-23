@@ -3,14 +3,11 @@
 
 use std::{
     fs::{self, File},
-    io::{self, Read, Write},
+    io::{self, Write},
     path::Path,
 };
 
-use crate::vault::{
-    self,
-    format::{HEADER, Header},
-};
+use crate::vault;
 
 /// Replaces `dir/name` with `bytes` atomically and durably, sealed when `dir` is.
 ///
@@ -33,24 +30,6 @@ pub fn read(path: &Path) -> io::Result<Vec<u8>> {
     let bytes = fs::read(path)?;
     vault::content(vault::of(path).as_deref(), bytes)
         .map_err(|err| io::Error::new(err.kind(), format!("{}: {err}", path.display())))
-}
-
-/// The bytes of content of the file at `path` that [`write`] wrote.
-///
-/// # Errors
-///
-/// Any I/O failure, or a sealed file that was cut.
-pub fn content_len(path: &Path) -> io::Result<u64> {
-    let mut file = File::open(path)?;
-    let len = file.metadata()?.len();
-    let mut start = Vec::with_capacity(HEADER);
-    Read::by_ref(&mut file)
-        .take(HEADER as u64)
-        .read_to_end(&mut start)?;
-    match Header::read(&start)? {
-        Some(_) => vault::format::content_len(len),
-        None => Ok(len),
-    }
 }
 
 /// [`read`], as text.

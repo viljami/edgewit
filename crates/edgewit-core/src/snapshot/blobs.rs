@@ -141,7 +141,8 @@ pub fn read(location: &dyn Store, ids: &[String]) -> io::Result<Vec<Record>> {
     let mut records = Vec::new();
     for id in ids {
         let bytes = location.read(&key(id)?)?.ok_or_else(|| missing(id))?;
-        if hash(&bytes) != *id {
+        // By its hash in a snapshot from before the repository was encrypted.
+        if location.chunk_id(&bytes)? != *id && hash(&bytes) != *id {
             return Err(damaged(id));
         }
         for line in bytes.lines() {
@@ -202,10 +203,10 @@ fn listed(location: &dyn Store) -> io::Result<HashSet<String>> {
     Ok(ids)
 }
 
-/// Stores `chunk` under its hash, unless it is there already in full; then it is marked as just used, so a cleanup
+/// Stores `chunk` under its id, unless it is there already in full; then it is marked as just used, so a cleanup
 /// running meanwhile keeps it. Returns its id, and whether it was new.
 fn store(location: &dyn Store, chunk: &[u8]) -> io::Result<(String, bool)> {
-    let id = hash(chunk);
+    let id = location.chunk_id(chunk)?;
     let key = key(&id)?;
     let whole = u64::try_from(chunk.len()).ok();
     let new = location.size(&key)? != whole || !location.touch(&key)?;
@@ -215,17 +216,21 @@ fn store(location: &dyn Store, chunk: &[u8]) -> io::Result<(String, bool)> {
     Ok((id, new))
 }
 
-/// The id of `chunk`: its SHA-256 in hexadecimal.
-fn hash(chunk: &[u8]) -> String {
-    Sha256::digest(chunk)
-        .iter()
-        .fold(String::with_capacity(64), |mut id, byte| {
-            let _ = write!(id, "{byte:02x}");
-            id
-        })
+/// The id of `chunk` in a repository that is not encrypted: its SHA-256.
+pub(super) fn hash(chunk: &[u8]) -> String {
+    hex(&Sha256::digest(chunk))
 }
 
-/// The key of chunk `id`, which must be a hash.
+/// `bytes` in hexadecimal digits.
+pub(super) fn hex(bytes: &[u8]) -> String {
+    let digits = String::with_capacity(2 * bytes.len());
+    bytes.iter().fold(digits, |mut id, byte| {
+        let _ = write!(id, "{byte:02x}");
+        id
+    })
+}
+
+/// The key of chunk `id`, which must look like a hash.
 fn key(id: &str) -> io::Result<String> {
     if id.len() == 64 && id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         Ok(format!("{DIR}/{id}.json"))

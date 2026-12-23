@@ -25,6 +25,7 @@ const KEYS: &[&str] = &[
     "index_definitions_dir",
     "writer_memory_mb",
     "encryption.key_file",
+    "encryption.repository_key_file",
     "limits.max_body_bytes",
     "limits.max_concurrent_streams",
     "limits.max_connections",

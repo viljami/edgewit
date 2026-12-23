@@ -15,7 +15,11 @@ use std::{
 use edgewit_core::{
     engine::Engine,
     error::IndexError,
-    snapshot::{self, layout, store::FsStore},
+    snapshot::{
+        self, layout,
+        store::{FsStore, sealed::SealedStore},
+    },
+    vault,
 };
 
 use super::route::Context;
@@ -40,7 +44,7 @@ pub fn prepare(engine: &Engine, data_dir: &Path) -> io::Result<bool> {
     engine.recover()?;
     let indices = engine.catalog().list();
     let failed = |err: IndexError| io::Error::other(err.reason);
-    let store = FsStore::new(&dir);
+    let store = store(&dir);
     snapshot::write_primaries(engine, &store, SNAPSHOT, &indices).map_err(failed)?;
     let info = layout::Info {
         snapshot: SNAPSHOT.to_owned(),
@@ -66,6 +70,11 @@ pub fn prepare(engine: &Engine, data_dir: &Path) -> io::Result<bool> {
         names.len()
     );
     Ok(true)
+}
+
+/// The repository in `dir`, encrypted as the rest of `data_dir` is.
+fn store(dir: &Path) -> SealedStore {
+    SealedStore::new(Arc::new(FsStore::new(dir)), vault::of(dir))
 }
 
 /// After the node joined: restores the import into the cluster, then removes it. Retries until it is done.
@@ -109,7 +118,7 @@ pub async fn run(context: Arc<Context>, data_dir: PathBuf) {
 /// Restores every planned index, taking each off the plan once its documents are in. Returns the names left out
 /// because the cluster already had an index of that name when the import began.
 fn restore(engine: &Engine, dir: &Path) -> Result<Vec<String>, IndexError> {
-    let store = FsStore::new(dir);
+    let store = store(dir);
     let info = layout::read_info(&store, DIR, SNAPSHOT)?;
     let mut plan = read_plan(dir)?;
     let started = plan.iter().any(|entry| entry.started);

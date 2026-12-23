@@ -16,21 +16,22 @@ use std::{
 
 use cache::Cache;
 use format::{Cipher, FileKey, HEADER, Header, Kind, Sealer};
-use keyring::{Keyring, MasterKey};
+use keyring::{Keyring, Keys, MasterKey};
 
 /// How many bytes of decrypted index files are kept in memory, for all indices of the node.
 const CACHE_BYTES: usize = 64 << 20;
 
-/// The data keys of one directory.
+/// What seals and opens files: a directory's data keys, or a key that is shared.
 pub struct Vault {
-    keys: Keyring,
+    pub keys: Keys,
     cipher: Cipher,
     /// Decrypted parts of index files.
     pub cache: Cache,
 }
 
 impl Vault {
-    fn new(keys: Keyring) -> Self {
+    #[must_use]
+    pub fn new(keys: Keys) -> Self {
         Self {
             keys,
             cipher: Cipher::fastest(),
@@ -152,8 +153,8 @@ pub fn unlock(data_dir: &Path, master: &MasterKey, except: &[PathBuf]) -> io::Re
         plain.extend(dir.strip_prefix(data_dir).map(|rest| resolved.join(rest)));
         plain.push(dir.clone());
     }
-    let keys = if let Some(keys) = Keyring::load(data_dir, master)? {
-        keys
+    let keyring = if let Some(keyring) = Keyring::load(data_dir, master)? {
+        keyring
     } else {
         if let Some(path) = convert::find_sealed(&resolved, &plain)? {
             return Err(io::Error::new(
@@ -167,9 +168,8 @@ pub fn unlock(data_dir: &Path, master: &MasterKey, except: &[PathBuf]) -> io::Re
         }
         Keyring::create(data_dir, master)?
     };
-    let converted = keys.is_converted();
-    let vault = Arc::new(Vault::new(keys));
-    if !converted {
+    let vault = Arc::new(Vault::new(keyring.keys()));
+    if !keyring.is_converted() {
         let files = convert::seal_all(&resolved, &plain, &vault)?;
         tracing::info!("encrypted {files} files in {}", data_dir.display());
         for name in convert::foreign(&resolved, &plain)? {
@@ -178,7 +178,7 @@ pub fn unlock(data_dir: &Path, master: &MasterKey, except: &[PathBuf]) -> io::Re
                 data_dir.join(name).display()
             );
         }
-        vault.keys.set_converted(data_dir)?;
+        keyring.set_converted(data_dir)?;
     }
     tracing::info!(
         "{} is encrypted with {}",
