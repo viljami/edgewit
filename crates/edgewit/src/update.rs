@@ -10,6 +10,7 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
+    alias::routing::of_document,
     data_stream::{Op, check_write},
     document::Rules,
     engine::Engine,
@@ -103,6 +104,7 @@ pub async fn update(
         let guarded = request
             .if_match
             .guard(&meta, &id, shard.primary_term(), Box::new(change));
+        let routing = of_document(&meta, &index, routing.as_deref())?;
         let written = shard.write_routed(&id, routing, guarded)?;
         if written.outcome != Outcome::Noop {
             refresh.apply(&shard)?;

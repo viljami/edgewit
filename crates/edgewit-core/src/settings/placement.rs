@@ -3,9 +3,9 @@
 use super::IndexSettings;
 use crate::{catalog::IndexMeta, error::IndexError, routing::Placement};
 
-/// The first version whose nodes place documents by `index.number_of_routing_shards` and
-/// `index.routing_partition_size`.
-pub const SINCE: (u64, u64) = (7, 5);
+/// The first version whose nodes place documents by `index.number_of_routing_shards`,
+/// `index.routing_partition_size` and the routing of an alias.
+pub const SINCE: (u64, u64) = (7, 6);
 
 impl IndexSettings {
     /// How the index spreads its documents over its shards.

@@ -226,11 +226,14 @@ pub(super) fn expand(mappings: &Mappings, patterns: &[(String, f32)]) -> Vec<(St
         patterns
     };
     let leaves = fields::leaves(mappings);
+    // As in OpenSearch, a pattern reaches the metadata field too, but `*` is every mapped field.
+    let routing = [fields::ROUTING.to_owned()];
     let mut resolved: Vec<(String, f32)> = Vec::new();
     for (pattern, weight) in patterns {
         let names: Vec<&str> = if pattern.contains('*') {
             leaves
                 .iter()
+                .chain(routing.iter().filter(|_| pattern != "*"))
                 .map(String::as_str)
                 .filter(|leaf| glob(pattern, leaf))
                 .collect()

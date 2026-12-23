@@ -317,7 +317,10 @@ fn check_field(targets: &[Target], field: &str) -> Result<(), IndexError> {
                 ))
                 .on_shard(&meta.name));
             }
-            Some(FieldType::Text(_) | FieldType::Object(_)) => {
+            Some(kind)
+                if field == fields::ROUTING
+                    || matches!(kind, FieldType::Text(_) | FieldType::Object(_)) =>
+            {
                 return Err(IndexError::illegal_argument(format!(
                     "unknown type for collapse field `{field}`, only keywords and numbers are accepted"
                 ))

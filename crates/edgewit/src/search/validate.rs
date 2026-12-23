@@ -20,7 +20,9 @@ use crate::{
     cluster::validate::{Shown, show},
     error::OpenSearchError,
     indices::{blocking, reject_path},
-    params, render,
+    params,
+    preference::Only,
+    render,
     security::{
         Caller,
         restrictions::{self, Reader},
@@ -191,6 +193,7 @@ async fn answer(
         let engine = state.engine;
         blocking(move || {
             let (targets, filters) = restrictions::targets_to_show(&engine, &reader, &index)?;
+            let targets = Only::default().keep(&engine, &index, targets);
             Ok(show(search::validate::validate(
                 &targets, &query, &filters, all_shards,
             )))

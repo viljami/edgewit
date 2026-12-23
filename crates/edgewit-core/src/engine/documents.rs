@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::Engine;
-use crate::{catalog::IndexMeta, error::IndexError, shard::Shard};
+use crate::{alias::routing::of_document, catalog::IndexMeta, error::IndexError, shard::Shard};
 
 impl Engine {
     /// The index named `name` and the shard document `id` lives in, for a document write.
@@ -15,7 +15,7 @@ impl Engine {
         self.index_routed(name, id, None)
     }
 
-    /// [`Engine::index_for`] with a custom `routing` (ADR 0097).
+    /// [`Engine::index_for`] with a custom `routing`, else that of the alias `name` ([`of_document`], ADR 0097).
     ///
     /// # Errors
     ///
@@ -27,7 +27,8 @@ impl Engine {
         routing: Option<&str>,
     ) -> Result<(IndexMeta, Arc<Shard>), IndexError> {
         let meta = self.index(name)?;
-        let shard = self.shard_routed(&meta, id, routing)?;
+        let routing = of_document(&meta, name, routing)?;
+        let shard = self.shard_routed(&meta, id, routing.as_deref())?;
         Ok((meta, shard))
     }
 
@@ -45,7 +46,7 @@ impl Engine {
         self.read_index_routed(name, id, None)
     }
 
-    /// [`Engine::read_index_for`] with a custom `routing` (ADR 0097).
+    /// [`Engine::read_index_for`] with a custom `routing`, else that of the alias `name` ([`of_document`], ADR 0097).
     ///
     /// # Errors
     ///
@@ -60,7 +61,8 @@ impl Engine {
             return Err(IndexError::recovering());
         }
         let meta = self.exact(&self.catalog.single_index(name)?)?;
-        let shard = self.shard_routed(&meta, id, routing)?;
+        let routing = of_document(&meta, name, routing)?;
+        let shard = self.shard_routed(&meta, id, routing.as_deref())?;
         Ok((meta, shard))
     }
 

@@ -11,6 +11,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::{Member, state::ShardState};
+use edgewit_core::alias::routing::of_document;
 use serde_json::{Map, Value, json};
 
 use super::route::{Context, forward, percent_decode, routing, run_here};
@@ -153,6 +154,7 @@ fn split(
                 .and_then(|name| catalog.get(&name))
                 .and_then(|meta| {
                     let placement = meta.settings.placement();
+                    let routing = of_document(&meta, &index, routing.as_deref()).ok()?;
                     let number = placement.shard(id, routing.as_deref());
                     match state.shard(&meta.uuid, number) {
                         ShardState::Started(member) => Some(member.clone()),

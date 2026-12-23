@@ -1,4 +1,4 @@
-//! Index aliases (T-147): a name that points to one or more indices, with an optional filter and write index. Aliases
+//! Index aliases (T-147): a name that points to one or more indices, with an optional filter, routing and write index. Aliases
 //! live on their indices in the catalog, so a change commits with them (ADR 0005).
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/alias/>
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/update-alias/>
@@ -11,6 +11,7 @@ use serde_json::{Map, Value, json};
 pub use self::actions::{Action, parse_actions};
 
 pub mod actions;
+pub mod routing;
 
 use crate::{
     catalog::{IndexMeta, glob_matches},
@@ -29,6 +30,12 @@ pub struct Alias {
     /// `Some(true)`: writes through the alias go to this index.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub is_write_index: Option<bool>,
+    /// The routing of every document written or read through the alias (ADR 0097).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub index_routing: Option<String>,
+    /// The routing values, comma-separated, whose shards a search through the alias reads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_routing: Option<String>,
 }
 
 impl Alias {
@@ -37,8 +44,8 @@ impl Alias {
     ///
     /// # Errors
     ///
-    /// `illegal_argument_exception` for an unknown key, a filter that is not a query, or a setting Edgewit does not
-    /// support (routing, `is_hidden`).
+    /// `illegal_argument_exception` for an unknown key, a filter that is not a query, several index routing values, or a setting Edgewit does not
+    /// support (`is_hidden`).
     pub fn parse(name: &str, body: &Value) -> Result<Self, IndexError> {
         let Value::Object(fields) = body else {
             return Err(IndexError::illegal_argument(format!(
@@ -73,7 +80,8 @@ impl Alias {
                     }
                 };
             }
-            "routing" | "index_routing" | "search_routing" | "is_hidden" => {
+            "routing" | "index_routing" | "search_routing" => self.set_routing(name, key, value)?,
+            "is_hidden" => {
                 return Err(IndexError::illegal_argument(format!(
                     "alias setting [{key}] is not supported by Edgewit"
                 )));
@@ -93,6 +101,14 @@ impl Alias {
         let mut out = Map::new();
         if let Some(filter) = &self.filter {
             out.insert("filter".into(), filter.clone());
+        }
+        for (key, routing) in [
+            ("index_routing", &self.index_routing),
+            ("search_routing", &self.search_routing),
+        ] {
+            if let Some(routing) = routing {
+                out.insert(key.into(), routing.as_str().into());
+            }
         }
         if let Some(flag) = self.is_write_index {
             out.insert("is_write_index".into(), flag.into());
@@ -297,18 +313,11 @@ pub fn filters(indices: &BTreeMap<String, IndexMeta>, expr: &str) -> BTreeMap<St
     let mut filters: BTreeMap<String, Vec<Query>> = BTreeMap::new();
     let mut unfiltered = BTreeSet::new();
     for part in expr.split(',') {
-        let pattern = part == "_all" || part.contains('*');
         for meta in indices.values() {
-            let streamed = meta
-                .stream()
-                .is_some_and(|name| name == part || pattern && glob_matches(part, name));
-            if meta.name == part || streamed || pattern && meta.shown_to(part) {
+            if names_index(meta, part) {
                 unfiltered.insert(meta.name.clone());
             }
-            let reached = meta.aliases.iter().filter(|(name, _)| {
-                *name == part || part.contains('*') && glob_matches(part, name)
-            });
-            for (_, alias) in reached {
+            for alias in reached(meta, part) {
                 match alias.query() {
                     Some(query) => filters.entry(meta.name.clone()).or_default().push(query),
                     None => {
@@ -335,6 +344,23 @@ pub fn filters(indices: &BTreeMap<String, IndexMeta>, expr: &str) -> BTreeMap<St
             (name, query)
         })
         .collect()
+}
+
+/// Whether `part` of an expression reaches `meta` by its own name or its data stream's, not through an alias.
+fn names_index(meta: &IndexMeta, part: &str) -> bool {
+    let pattern = part == "_all" || part.contains('*');
+    let streamed = meta
+        .stream()
+        .is_some_and(|name| name == part || pattern && glob_matches(part, name));
+    meta.name == part || streamed || pattern && meta.shown_to(part)
+}
+
+/// The aliases of `meta` that `part` of an expression names.
+fn reached<'a>(meta: &'a IndexMeta, part: &'a str) -> impl Iterator<Item = &'a Alias> {
+    meta.aliases
+        .iter()
+        .filter(move |(name, _)| *name == part || part.contains('*') && glob_matches(part, name))
+        .map(|(_, alias)| alias)
 }
 
 /// The `{"<index>": {"aliases": {…}}}` body of `GET /_alias`: for each of `names`, the aliases `wanted` keeps.

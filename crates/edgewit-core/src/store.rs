@@ -331,6 +331,11 @@ impl Store {
         // The schema is fixed per index, so the routing is a second value of `_source` (ADR 0097): no rebuild.
         if let Some(routing) = &doc.routing {
             document.add_bytes(self.source, routing.as_bytes());
+            let value = (
+                fields::ROUTING.to_owned(),
+                Indexed::Keyword(routing.clone()),
+            );
+            memory::add_values(&mut document, &self.schema_fields(), &[value]);
         }
         document.add_u64(self.version, doc.version);
         document.add_u64(self.seq_no, doc.seq_no);

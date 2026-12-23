@@ -51,7 +51,8 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
     };
     let (last, before) = words.split_last()?;
     let boost = if before.is_empty() { query.boost } else { 1.0 };
-    let last = if last_is_prefix {
+    // OpenSearch looks `_routing` up whole here too.
+    let last = if last_is_prefix && query.field != fields::ROUTING {
         Query::TermPattern(TermPattern {
             kind: Kind::Prefix,
             field: query.field.clone(),

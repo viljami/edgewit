@@ -88,10 +88,9 @@ pub async fn validate(
     body: &[u8],
     all_shards: bool,
 ) -> Result<Vec<Shown>, Response> {
-    let only = if all_shards {
-        crate::preference::Only::default()
-    } else {
-        crate::preference::Only::first()
+    let only = crate::preference::Only {
+        first: !all_shards,
+        ..crate::preference::Only::default()
     };
     let mut plan =
         plan(cluster, engine, index, &only, &Pick::Any).map_err(OpenSearchError::from)?;

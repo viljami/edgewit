@@ -24,9 +24,15 @@ pub enum Indexed {
     Text(String, Analyzer),
 }
 
-/// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included.
+/// The metadata field that holds a document's custom routing (ADR 0097), in every index: a keyword without doc values.
+pub const ROUTING: &str = "_routing";
+
+/// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included, or [`ROUTING`].
 #[must_use]
 pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
+    if path == ROUTING {
+        return Some(&FieldType::Keyword);
+    }
     let mut properties = &mappings.properties;
     let mut parts = path.split('.').peekable();
     while let Some(part) = parts.next() {
@@ -95,6 +101,9 @@ pub fn with_doc_values<'a>(
     path: &str,
 ) -> Result<Option<&'a FieldType>, IndexError> {
     match lookup(mappings, path) {
+        _ if path == ROUTING => Err(IndexError::illegal_argument(format!(
+            "Fielddata is not supported on field [{ROUTING}] of type [{ROUTING}]"
+        ))),
         Some(FieldType::Text(_)) => Err(fielddata_disabled(path)),
         Some(field) if !mappings.has_doc_values(path) => {
             Err(IndexError::illegal_argument(format!(

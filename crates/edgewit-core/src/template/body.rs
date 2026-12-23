@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 
 use super::{IndexTemplate, data_stream, hidden};
 use crate::{
+    alias,
     analysis::{definitions, params},
     create_body::CreateBody,
     error::{ErrorKind, IndexError},
@@ -120,7 +121,11 @@ pub(super) fn set_template(template: &mut IndexTemplate, node: &Node) -> Result<
         match field.name.as_str() {
             "settings" => template.settings = Some(flatten(&value)),
             "mappings" => template.mappings = Some(value),
-            "aliases" => template.aliases = value.as_object().cloned(),
+            "aliases" => {
+                let aliases = alias::parse_map(&value)?.into_iter();
+                let shown = aliases.map(|(name, alias)| (name, alias.render()));
+                template.aliases = Some(shown.collect());
+            }
             _ => {
                 return Err(IndexError::x_content(
                     field.pos,

@@ -12,6 +12,7 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
+    alias::routing::of_document,
     catalog::IndexMeta,
     data_stream::{Op, check_write},
     document::{self, Rules},
@@ -290,6 +291,7 @@ pub async fn delete(
             shard.primary_term(),
             Box::new(|_| Ok(Change::Delete)),
         );
+        let routing = of_document(&meta, &index, routing.as_deref())?;
         let written = shard.write_routed(&id, routing, delete)?;
         refresh.apply(&shard)?;
         Ok((meta, (id, written)))
@@ -375,6 +377,7 @@ async fn index_document(
             (meta, shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         }
         document::check(&Rules::of(&meta), &id, &fields)?;
+        let routing = of_document(&meta, &index, routing.as_deref())?;
         active.wait(&meta, &shard)?;
         let index = |current: Option<&StoredDoc>| match (mode, current) {
             (Mode::Create, Some(current)) => Err(IndexError::document_exists(
