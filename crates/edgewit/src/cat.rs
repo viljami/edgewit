@@ -1,16 +1,18 @@
-//! `GET /_cat/indices` and `GET /_cat/indices/{index}`: OpenSearch's index list, as JSON or as a text table, and the
-//! table rendering the other `_cat` APIs share ([`answer`]).
+//! `GET /_cat/indices` and `GET /_cat/indices/{index}`: OpenSearch's index list, as JSON or as a text table
+//! ([`table`]).
 //! <https://docs.opensearch.org/3.10/api-reference/cat/cat-indices/>
 
 pub mod allocation;
 pub mod attributes;
 pub mod cluster;
+mod columns;
 pub mod count;
 pub mod node_info;
 pub mod plugins;
 pub mod routes;
 pub mod segment_replication;
 pub mod segments;
+pub(crate) mod table;
 pub mod templates;
 
 use edgewit_core::settings::Level;
@@ -18,36 +20,19 @@ use std::sync::Arc;
 
 use axum::{
     extract::{Path, Query, State},
-    http::{Uri, header::CONTENT_TYPE},
+    http::Uri,
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::state::ShardState;
-use edgewit_core::{catalog::IndexMeta, engine::Engine, units::bytes_text};
-use serde_json::{Map, Value};
+use edgewit_core::{catalog::IndexMeta, date_render, engine::Engine};
 
+use self::{columns::INDICES, table::Cell};
 use crate::{
     cluster::{Cluster, shards::Figures},
     error::OpenSearchError,
     indices::blocking,
-    params, render,
+    params,
 };
-
-/// The parameters every `_cat` API takes besides the global ones.
-pub(crate) const PARAMS: &[&str] = &["format", "v", "h"];
-
-/// Every column, in OpenSearch's order.
-const COLUMNS: [&str; 10] = [
-    "health",
-    "status",
-    "index",
-    "uuid",
-    "pri",
-    "rep",
-    "docs.count",
-    "docs.deleted",
-    "store.size",
-    "pri.store.size",
-];
 
 /// Handles `GET /_cat/indices`: every index.
 ///
@@ -92,12 +77,6 @@ pub async fn some(
     indices(engine, cluster, index, &uri, &query).await
 }
 
-/// How the answer is rendered.
-enum Format {
-    Text { header: bool },
-    Json { pretty: bool },
-}
-
 /// An index, what its last refresh made searchable (in its primaries, and the bytes of all copies), and its health
 /// when a cluster gives it.
 struct Row {
@@ -114,98 +93,28 @@ async fn indices(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    params::check(
-        uri,
-        query,
-        &[PARAMS, &["bytes", params::EXPAND_WILDCARDS]].concat(),
-    )?;
+    if let Some(help) = INDICES.check(uri, query, &["bytes", params::EXPAND_WILDCARDS])? {
+        return Ok(help);
+    }
     let indices = match cluster {
         Some(cluster) => cluster_rows(&cluster, engine, &expr).await?,
         None => blocking(move || rows(&engine, &expr)).await?,
     };
-    let bytes = bytes(query);
-    answer(query, "indices", &COLUMNS, &indices, |row, column| {
-        cell(row, column, &bytes)
-    })
+    INDICES.answer(query, &indices, cell)
 }
 
-/// A `_cat` answer: `rows` in the columns `h` selects from `all` (every one without `h`), as a text table or as JSON
-/// with `format=json`. `cell` gives a row's value in a column.
-pub(crate) fn answer<R>(
-    query: &[(String, String)],
-    api: &str,
-    all: &[&'static str],
-    rows: &[R],
-    cell: impl Fn(&R, &str) -> Option<String>,
-) -> Result<Response, Response> {
-    answer_of(query, api, (all, all), rows, cell)
-}
-
-/// As [`answer`], with only the columns `shown` without `h`.
-pub(crate) fn answer_of<R>(
-    query: &[(String, String)],
-    api: &str,
-    (shown, all): (&[&'static str], &[&'static str]),
-    rows: &[R],
-    cell: impl Fn(&R, &str) -> Option<String>,
-) -> Result<Response, Response> {
-    let format = format(query)?;
-    let columns = match params::last(query, "h") {
-        None => shown.to_vec(),
-        selected => select(all, selected, api)?,
-    };
-    let rows: Vec<Vec<Option<String>>> = rows
-        .iter()
-        .map(|row| columns.iter().map(|column| cell(row, column)).collect())
-        .collect();
-    Ok(match format {
-        Format::Json { pretty } => render::json(&json_rows(&columns, &rows), pretty),
-        Format::Text { header } => {
-            let rows: Vec<Vec<String>> = rows
-                .into_iter()
-                .map(|row| row.into_iter().map(Option::unwrap_or_default).collect())
-                .collect();
-            text(&columns, &rows, header)
-        }
-    })
-}
-
-/// How `bytes` of a request shows a size: in whole units of the one it names, or as `4.5kb` without a known one.
-pub(crate) fn bytes(query: &[(String, String)]) -> impl Fn(u64) -> String + use<> {
-    let shift = match params::last(query, "bytes") {
-        Some("b") => Some(0),
-        Some("k" | "kb") => Some(10),
-        Some("m" | "mb") => Some(20),
-        Some("g" | "gb") => Some(30),
-        Some("t" | "tb") => Some(40),
-        Some("p" | "pb") => Some(50),
-        _ => None,
-    };
-    move |bytes| shift.map_or_else(|| bytes_text(bytes), |shift| (bytes >> shift).to_string())
-}
-
-/// How `time` of a request shows milliseconds: in whole units of the one it names, or as `1.5s` without a known one.
-pub(crate) fn times(query: &[(String, String)]) -> impl Fn(u64) -> String + use<> {
-    let unit = params::last(query, "time").map(str::to_owned);
-    move |ms| match unit.as_deref() {
-        Some("d") => (ms / 86_400_000).to_string(),
-        Some("h") => (ms / 3_600_000).to_string(),
-        Some("m") => (ms / 60_000).to_string(),
-        Some("s") => (ms / 1000).to_string(),
-        Some("ms") => ms.to_string(),
-        Some("micros") => ms.saturating_mul(1000).to_string(),
-        Some("nanos") => ms.saturating_mul(1_000_000).to_string(),
-        _ => node_info::duration_text(ms),
-    }
+/// A count as a figure.
+pub(crate) fn number(count: usize) -> u64 {
+    u64::try_from(count).unwrap_or(u64::MAX)
 }
 
 /// Epoch seconds and `HH:MM:SS` in UTC, as the `epoch` and `timestamp` columns show the time of the answer.
 #[must_use]
-pub(crate) fn epoch_and_time() -> (String, String) {
+pub(crate) fn epoch_and_time() -> (u64, String) {
     let seconds = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs());
-    (seconds.to_string(), time_of_day(seconds))
+    (seconds, time_of_day(seconds))
 }
 
 /// `HH:MM:SS` in UTC of an epoch second.
@@ -324,55 +233,9 @@ fn row(
     }))
 }
 
-fn format(query: &[(String, String)]) -> Result<Format, Response> {
-    let pretty = render::is_pretty(query)?;
-    // OpenSearch reads the format case-insensitively.
-    let format = params::last(query, "format").map(str::to_ascii_lowercase);
-    match format.as_deref() {
-        None | Some("text") => Ok(Format::Text {
-            header: params::boolean(query, "v")?.unwrap_or(false),
-        }),
-        Some("json") => Ok(Format::Json { pretty }),
-        Some(other) => Err(OpenSearchError::illegal_argument(format!(
-            "Edgewit supports format [text] and [json] for _cat APIs, got [{other}]"
-        ))
-        .into()),
-    }
-}
-
-/// The `_cat/indices` columns `h` selects, in its order; all of them without `h`.
-#[cfg(test)]
-fn columns(selected: Option<&str>) -> Result<Vec<&'static str>, OpenSearchError> {
-    select(&COLUMNS, selected, "indices")
-}
-
-/// The columns of `all` that `h` selects, in its order; all of them without `h`.
-fn select(
-    all: &[&'static str],
-    selected: Option<&str>,
-    api: &str,
-) -> Result<Vec<&'static str>, OpenSearchError> {
-    let Some(selected) = selected else {
-        return Ok(all.to_vec());
-    };
-    selected
-        .split(',')
-        .map(|name| {
-            all.iter()
-                .find(|column| **column == name)
-                .copied()
-                .ok_or_else(|| {
-                    OpenSearchError::illegal_argument(format!(
-                        "Edgewit does not support _cat/{api} column [{name}]"
-                    ))
-                })
-        })
-        .collect()
-}
-
 /// One cell. An index has its primaries assigned; it is yellow when it asks for replicas, which one node cannot
 /// assign (ADR 0019). A closed index shows no counts or sizes.
-fn cell(row: &Row, column: &str, bytes: impl Fn(u64) -> String) -> Option<String> {
+fn cell(row: &Row, column: &str) -> Option<Cell> {
     let Row {
         meta, primaries, ..
     } = row;
@@ -381,56 +244,24 @@ fn cell(row: &Row, column: &str, bytes: impl Fn(u64) -> String) -> Option<String
         "health" => row
             .health
             .unwrap_or_else(|| crate::health::index_status(meta))
-            .to_owned(),
-        "status" if closed => "close".to_owned(),
-        "status" => "open".to_owned(),
-        "index" => meta.name.clone(),
-        "uuid" => meta.uuid.clone(),
-        "pri" => meta.settings.number_of_shards.to_string(),
-        "rep" => meta.settings.number_of_replicas.to_string(),
+            .into(),
+        "status" if closed => "close".into(),
+        "status" => "open".into(),
+        "index" => meta.name.as_str().into(),
+        "uuid" => meta.uuid.as_str().into(),
+        "pri" => Cell::Number(meta.settings.number_of_shards.into()),
+        "rep" => Cell::Number(meta.settings.number_of_replicas.into()),
+        "creation.date" => Cell::Number(meta.creation_date),
+        "creation.date.string" => {
+            let created = i64::try_from(meta.creation_date).unwrap_or(i64::MAX);
+            date_render::render("strict_date_time", created).into()
+        }
         _ if closed => return None,
-        "docs.count" => primaries.docs.to_string(),
-        "docs.deleted" => primaries.deleted.to_string(),
-        "store.size" => bytes(row.bytes),
-        _ => bytes(primaries.bytes),
+        "docs.count" => Cell::Number(primaries.docs),
+        "docs.deleted" => Cell::Number(primaries.deleted),
+        "store.size" => Cell::Bytes(row.bytes),
+        _ => Cell::Bytes(primaries.bytes),
     })
-}
-
-fn json_rows(columns: &[&str], rows: &[Vec<Option<String>>]) -> Value {
-    rows.iter()
-        .map(|row| {
-            let object: Map<String, Value> = columns
-                .iter()
-                .zip(row)
-                .map(|(column, value)| {
-                    let value = value.as_deref().map_or(Value::Null, Value::from);
-                    ((*column).to_owned(), value)
-                })
-                .collect();
-            Value::Object(object)
-        })
-        .collect()
-}
-
-/// OpenSearch's text table: columns padded to their widest cell and joined by one space, one line per row, and a
-/// header line first with `v`.
-fn text(columns: &[&str], rows: &[Vec<String>], header: bool) -> Response {
-    let head: Vec<String> = columns.iter().map(|column| (*column).to_owned()).collect();
-    let lines: Vec<&Vec<String>> = header.then_some(&head).into_iter().chain(rows).collect();
-    let widths: Vec<usize> = (0..columns.len())
-        .map(|at| lines.iter().map(|line| line[at].len()).max().unwrap_or(0))
-        .collect();
-    let mut body = String::new();
-    for line in lines {
-        let cells: Vec<String> = line
-            .iter()
-            .zip(&widths)
-            .map(|(cell, width)| format!("{cell:<width$}"))
-            .collect();
-        body.push_str(cells.join(" ").trim_end());
-        body.push('\n');
-    }
-    ([(CONTENT_TYPE, "text/plain; charset=UTF-8")], body).into_response()
 }
 
 #[cfg(test)]

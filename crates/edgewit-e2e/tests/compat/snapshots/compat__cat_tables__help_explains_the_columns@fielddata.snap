@@ -1,0 +1,30 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat_tables.rs
+expression: known
+---
+{
+  "field": [
+    "f",
+    "field name"
+  ],
+  "host": [
+    "h",
+    "host name"
+  ],
+  "id": [
+    "",
+    "node id"
+  ],
+  "ip": [
+    "",
+    "ip address"
+  ],
+  "node": [
+    "n",
+    "node name"
+  ],
+  "size": [
+    "s",
+    "field data usage"
+  ]
+}

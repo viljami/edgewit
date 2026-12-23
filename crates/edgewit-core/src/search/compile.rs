@@ -241,6 +241,7 @@ pub(super) fn term(
         }
         FieldType::Ip => ip_term(ctx, path, value, boost)?,
         FieldType::GeoPoint => return Err(exact_geo(ctx, path)),
+        FieldType::Completion(_) => completion::lines(ctx, path, &[text(value)], boost),
         FieldType::Boolean => {
             let flag = boolean_value(ctx, value)?;
             let score = if ctx.mappings.is_indexed(path) {
@@ -364,6 +365,10 @@ fn terms(
             constant(Box::new(TermSetQuery::new(terms)), boost)
         }
         FieldType::GeoPoint => return Err(exact_geo(ctx, path)),
+        FieldType::Completion(_) => {
+            let lines: Vec<String> = values.iter().map(text).collect();
+            completion::lines(ctx, path, &lines, boost)
+        }
         FieldType::Boolean | FieldType::Date(_) | FieldType::Ip => {
             let clauses = values
                 .iter()
@@ -383,6 +388,7 @@ fn terms(
 }
 
 pub mod access;
+pub mod completion;
 mod context;
 mod exists;
 mod range;

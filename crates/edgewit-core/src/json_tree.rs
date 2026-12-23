@@ -36,6 +36,19 @@ pub struct Field {
     pub value: Node,
 }
 
+/// The name of the token that `value` starts with, as [`Node::token`].
+#[must_use]
+pub fn token_of(value: &Value) -> &'static str {
+    match value {
+        Value::Null => "VALUE_NULL",
+        Value::Bool(_) => "VALUE_BOOLEAN",
+        Value::Number(_) => "VALUE_NUMBER",
+        Value::String(_) => "VALUE_STRING",
+        Value::Array(_) => "START_ARRAY",
+        Value::Object(_) => "START_OBJECT",
+    }
+}
+
 impl Node {
     /// OpenSearch's (Jackson's) name for the token this value starts with.
     #[must_use]

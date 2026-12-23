@@ -201,6 +201,10 @@ against the settings of its index.
 finds those near a word, and `suggest::phrase` puts them together to texts. Each shard's entries travel with its
 aggregation states, and `suggest::reduce` makes one answer of them.
 
+`completion` turns a text of a `completion` field into terms (ADR 0166): `completion::forms` puts its words on a line,
+and the weight and the text follow. `suggest::completion` reads them back: `scan` walks the term dictionary, `near`
+follows a `fuzzy` prefix, and `best` keeps the texts that come first.
+
 ## Node and cluster APIs (ADR 0019)
 
 `crates/edgewit::node` is the node's identity (config names plus ids from `<data_dir>/node.json`, which `node::claim` checks and stamps with this version before anything else opens `data_dir`, ADR 0134) and holds the
@@ -302,7 +306,7 @@ them with a hyper-util client; `plugins::layer` sits inside `security::protect` 
 | Snapshot policies (ADR 0072) | `sm` | `sm`, `sm_jobs` |
 | Tasks (ADR 0041, 0098) | `progress` | `tasks`, `cluster::background`, `cluster::tasks` |
 | Remote clusters, search across them, replication (ADR 0085 to 0090, 0101) | | `remote`, `cluster::ccs`, `ccr` |
-| Change feed (ADR 0074, 0088) | `changes` | `changes`, `cluster::feed` |
+| Change feed (ADR 0074, 0088, 0164) | `changes`, `shard::feed`, `store::feed`, `search::among` | `changes`, `cluster::feed` |
 | Segment replication (ADR 0100) | `shard` | `cluster::segments` |
 | Remote-backed storage (ADR 0142) | `remote`, `shard::remote`, `engine::remote`, `settings::remote_store`, `snapshot::system` | `config::remote_store`, `remote_store` |
 | Searchable snapshots (ADR 0143) | `searchable`, `engine::searchable`, `settings::searchable`, `store::schema` | `searchable`, `restore::searchable`; `state::searchable` in `edgewit-cluster` |

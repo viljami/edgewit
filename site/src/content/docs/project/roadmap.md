@@ -22,9 +22,6 @@ These come beside the list above, one at a time:
 
 ## Smaller steps
 
-- **Change feed:** polls that skip unchanged documents, reads that wait for the next change, and document- and
-  field-level security.
-
 - **`nested` queries on large results:** one that matches 226,084 of a million documents takes 6 seconds today, because
   the objects are read from `_source`.
 

@@ -4,11 +4,11 @@
 
 use serde_json::{Map, Value};
 
+use self::numbers::{float, integer, single};
 use crate::{
     analysis::Analyzer,
-    date_format,
+    completion, date_format,
     error::IndexError,
-    java_number,
     mapping::{DEFAULT_DATE_FORMAT, FieldType, Mappings, Properties},
 };
 
@@ -129,6 +129,11 @@ pub fn fielddata_disabled(path: &str) -> IndexError {
     ))
 }
 
+fn no_fielddata(path: &str, kind: &str) -> IndexError {
+    let reason = format!("Fielddata is not supported on field [{path}] of type [{kind}]");
+    IndexError::illegal_argument(reason)
+}
+
 /// The mapped field at `path`, for sorting, aggregating or reading its doc values.
 ///
 /// # Errors
@@ -139,12 +144,11 @@ pub fn with_doc_values<'a>(
     path: &str,
 ) -> Result<Option<&'a FieldType>, IndexError> {
     if let Some(name) = metadata(path) {
-        return Err(IndexError::illegal_argument(format!(
-            "Fielddata is not supported on field [{name}] of type [{name}]"
-        )));
+        return Err(no_fielddata(name, name));
     }
     match lookup(mappings, path) {
         Some(FieldType::Text(_)) => Err(fielddata_disabled(path)),
+        Some(field @ FieldType::Completion(_)) => Err(no_fielddata(path, field.name())),
         Some(field) if !mappings.has_doc_values(path) => {
             Err(IndexError::illegal_argument(format!(
                 "Can't load fielddata on [{path}] because fielddata is unsupported on fields of type [{}]. Use doc \
@@ -199,51 +203,8 @@ pub fn coerce(field: &FieldType, value: &Value) -> Option<Indexed> {
             }
             _ => None,
         },
-        FieldType::Object(_) => None,
+        FieldType::Object(_) | FieldType::Completion(_) => None,
     }
-}
-
-fn integer(value: &Value, min: i64, max: i64) -> Option<Indexed> {
-    let whole = match value {
-        Value::Number(number) => number
-            .as_i64()
-            .or_else(|| number.as_f64().and_then(truncate)),
-        Value::String(text) => text
-            .parse::<i64>()
-            .ok()
-            .or_else(|| java_number::parse_double(text).and_then(truncate)),
-        _ => None,
-    }?;
-    (min..=max).contains(&whole).then_some(Indexed::Long(whole))
-}
-
-/// The whole part of `value` when an `i64` holds it.
-fn truncate(value: f64) -> Option<i64> {
-    let whole = value.trunc();
-    if whole.is_finite() {
-        format!("{whole:.0}").parse().ok()
-    } else {
-        None
-    }
-}
-
-/// A `float` field's value: the decimal text read straight to `f32`, as OpenSearch's parser does.
-fn single(value: &Value) -> Option<f32> {
-    let number = match value {
-        Value::Number(number) => number.to_string().parse().ok(),
-        Value::String(text) => java_number::parse_float(text),
-        _ => None,
-    };
-    number.filter(|number: &f32| number.is_finite())
-}
-
-fn float(value: &Value) -> Option<f64> {
-    let number = match value {
-        Value::Number(number) => number.as_f64(),
-        Value::String(text) => java_number::parse_double(text),
-        _ => None,
-    }?;
-    number.is_finite().then_some(number)
 }
 
 /// Whether `value` is one `geo_point` written as an array of numbers (`[lon, lat]`), not an array of points.
@@ -277,6 +238,8 @@ struct Found {
     values: Vec<(String, Indexed)>,
     /// The paths of the fields with a value that does not fit, once for each such value.
     malformed: Vec<String>,
+    /// The paths of the `completion` fields with a blank text.
+    blank: Vec<String>,
     /// The fields that conflict with the mapping.
     conflicts: Conflicts,
 }
@@ -296,6 +259,7 @@ impl Found {
         let conflicts = &self.conflicts;
         self.values.retain(|(path, _)| !conflicts.cover(path));
         self.malformed.retain(|path| !conflicts.cover(path));
+        self.blank.retain(|path| !conflicts.cover(path));
     }
 
     /// The values that `mappings` keep, as they are indexed.
@@ -310,6 +274,7 @@ impl Found {
     fn skipped(&mut self, mappings: &Mappings) -> Vec<String> {
         let mut names = std::mem::take(&mut self.malformed);
         names.retain(|path| mappings.skips_malformed(path));
+        names.append(&mut self.blank);
         names.extend(std::mem::take(&mut self.conflicts).into_paths());
         names.sort_unstable();
         names.dedup();
@@ -320,11 +285,21 @@ impl Found {
 /// The fields of the document `source` that `_ignored` names: those with a value that did not fit.
 #[must_use]
 pub fn ignored(mappings: &Mappings, source: &str) -> Vec<String> {
-    if mappings.may_skip_malformed() {
+    if mappings.may_skip_malformed() || completes(&mappings.properties) {
         Found::read(mappings, source).skipped(mappings)
     } else {
         Vec::new()
     }
+}
+
+/// Whether one of `properties`, at any depth, is a `completion` field.
+fn completes(properties: &Properties) -> bool {
+    properties.values().any(|field| match field {
+        FieldType::Completion(_) => true,
+        FieldType::Object(inner) => completes(inner),
+        FieldType::Text(text) => completes(&text.fields),
+        _ => false,
+    })
 }
 
 /// Every mapped value of a document `source` that passed [`crate::document::check`], with its dotted path.
@@ -433,6 +408,12 @@ fn objects(properties: &Properties, path: &str, value: &Value, out: &mut Found) 
 fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found) {
     match value {
         Value::Null => {}
+        _ if let FieldType::Completion(field) = field => {
+            let (terms, blank) = completion::terms(field, value);
+            let terms = terms.into_iter().map(Indexed::Keyword);
+            out.values.extend(terms.map(|term| (path.to_owned(), term)));
+            out.blank.extend(blank.then(|| path.to_owned()));
+        }
         // One bad point leaves out all of the field's points, as in OpenSearch.
         _ if matches!(field, FieldType::GeoPoint) => {
             let mut points = Vec::new();
@@ -484,6 +465,7 @@ fn is_malformed(field: &FieldType, value: &Value) -> bool {
 }
 
 mod conflicts;
+mod numbers;
 
 pub use conflicts::Conflicts;
 

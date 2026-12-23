@@ -1,0 +1,15 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/ranking.rs
+expression: shown
+---
+{
+  "s": [
+    "0+3 \"nob\"",
+    [
+      "Nob hill: 2 3.0",
+      "Nobel Prize: 0 1.0",
+      "Nobody: 6 1.0",
+      "noble-cause: 3 1.0"
+    ]
+  ]
+}

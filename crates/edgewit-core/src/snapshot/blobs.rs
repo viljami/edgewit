@@ -166,7 +166,12 @@ pub fn collect_garbage(location: &dyn Store, grace: Duration) -> io::Result<Free
             .key
             .strip_prefix(DIR)
             .and_then(|rest| rest.strip_prefix('/'))
-            .and_then(|name| name.strip_suffix(".json"))
+            .and_then(|name| match name.rsplit_once('.')? {
+                (id, "json") => Some(id),
+                // What a write that a crash stopped leaves; no list names it.
+                (_, "tmp") => Some(name),
+                _ => None,
+            })
         else {
             continue;
         };

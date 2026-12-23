@@ -53,7 +53,7 @@ deleted, but flash memory keeps deleted blocks for a while: for data that must n
 
 ## Encrypt snapshots
 
-A snapshot leaves the device, so it has a key of its own (since vNEXT). Make a second key as above and name it in
+A snapshot leaves the device, so it has a key of its own (since 8.2.0). Make a second key as above and name it in
 `encryption.repository_key_file`, or in `EDGEWIT_ENCRYPTION__REPOSITORY_KEY_FILE`. From then on everything Edgewit writes into
 [snapshot repositories](../backups/) of any type is encrypted, and so are indices kept in
 [object storage](../clustering/) and the files of searchable snapshots. The two keys work without each other.
@@ -96,7 +96,7 @@ A Raspberry Pi has no TPM of its own.
 
 ## Change a key
 
-**The key of the data directory** (since vNEXT): make a new key file, name it in `encryption.key_file` and the one from before in
+**The key of the data directory** (since 8.2.0): make a new key file, name it in `encryption.key_file` and the one from before in
 `encryption.old_key_file`, and restart the node. The log says `changed the key`. Then remove `encryption.old_key_file` and the
 old file. This takes no longer than any other start, because only the small key in `encryption.json` is encrypted again.
 
@@ -114,7 +114,7 @@ in that copy stay readable. To replace them on the device too, start with an emp
 
 ## Turn it off
 
-Set `encryption.decrypt` to `true` beside `encryption.key_file` and restart the node (since vNEXT). It decrypts every file before it
+Set `encryption.decrypt` to `true` beside `encryption.key_file` and restart the node (since 8.2.0). It decrypts every file before it
 listens and needs as much free space as the largest one. The log says when it is done. Then remove both settings.
 
 ## What is protected, and what is not

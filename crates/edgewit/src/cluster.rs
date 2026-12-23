@@ -21,6 +21,7 @@ pub mod import;
 pub mod ingest;
 pub mod jobs;
 pub mod launch;
+pub mod logins;
 pub mod mget;
 pub mod parts;
 pub mod pit;

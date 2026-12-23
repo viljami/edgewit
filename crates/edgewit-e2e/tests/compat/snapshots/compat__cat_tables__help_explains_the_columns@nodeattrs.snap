@@ -1,0 +1,34 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat_tables.rs
+expression: known
+---
+{
+  "attr": [
+    "attr.name",
+    "attribute description"
+  ],
+  "host": [
+    "h",
+    "host name"
+  ],
+  "id": [
+    "id,nodeId",
+    "unique node id"
+  ],
+  "ip": [
+    "i",
+    "ip address"
+  ],
+  "node": [
+    "name",
+    "node name"
+  ],
+  "port": [
+    "po",
+    "bound transport port"
+  ],
+  "value": [
+    "attr.value",
+    "attribute value"
+  ]
+}

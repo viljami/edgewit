@@ -178,6 +178,13 @@ impl Analyzer {
         self.0.chain.run(text).list
     }
 
+    /// The tokens of `text`, and the first position after it, which words left out at its end have too.
+    #[must_use]
+    pub fn analyze_to_end(&self, text: &str) -> (Vec<Token>, u32) {
+        let tokens = self.0.chain.run(text);
+        (tokens.list, tokens.end)
+    }
+
     /// Whether the analyzer can put two tokens at one position, or have one span several.
     #[must_use]
     pub fn stacks(&self) -> bool {

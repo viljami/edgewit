@@ -10,11 +10,8 @@ use axum::{
 };
 use edgewit_core::{engine::Engine, template::IndexTemplate};
 
-use super::{PARAMS, answer};
-use crate::{indices::blocking, params};
-
-/// `_cat/templates`' columns, in OpenSearch's order.
-const COLUMNS: [&str; 5] = ["name", "index_patterns", "order", "version", "composed_of"];
+use super::{columns::TEMPLATES, table::Cell};
+use crate::indices::blocking;
 
 /// Handles `GET /_cat/templates`: every index template.
 ///
@@ -60,7 +57,9 @@ async fn templates(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    params::check(uri, query, PARAMS)?;
+    if let Some(help) = TEMPLATES.check(uri, query, &[])? {
+        return Ok(help);
+    }
     let mut rows: Vec<(String, IndexTemplate)> =
         blocking(move || engine.templates().get(None)).await?;
     rows.retain(|(name, _)| {
@@ -69,17 +68,13 @@ async fn templates(
             .is_none_or(|pattern| edgewit_core::catalog::glob_matches(pattern, name))
     });
     rows.sort_by(|a, b| a.0.cmp(&b.0));
-    answer(
-        query,
-        "templates",
-        &COLUMNS,
-        &rows,
-        |(name, template), column| match column {
-            "name" => Some(name.clone()),
-            "index_patterns" => Some(format!("[{}]", template.index_patterns.join(", "))),
-            "order" => Some(template.priority.unwrap_or(0).to_string()),
-            "version" => template.version.map(|version| version.to_string()),
-            _ => Some("[]".to_owned()),
-        },
-    )
+    TEMPLATES.answer(query, &rows, |(name, template), column| {
+        Some(match column {
+            "name" => name.as_str().into(),
+            "index_patterns" => format!("[{}]", template.index_patterns.join(", ")).into(),
+            "order" => Cell::Number(template.priority.unwrap_or(0)),
+            "version" => Cell::Number(template.version?),
+            _ => "[]".into(),
+        })
+    })
 }

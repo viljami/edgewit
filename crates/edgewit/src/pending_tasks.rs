@@ -13,7 +13,7 @@ use axum::{
 use serde_json::{Value, json};
 
 use crate::{
-    cat::node_info::duration_text,
+    cat::table::duration_text,
     cluster::{Cluster, tasks::Pending},
     params, render,
 };

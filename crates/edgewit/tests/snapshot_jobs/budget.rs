@@ -1,4 +1,4 @@
-//! The disk budget of a policy (ADR 0158): the oldest indices go, and the one that is written to stays.
+//! The disk budget of a policy (ADR 0165): the oldest indices go, and the one that is written to stays.
 
 use rstest::rstest;
 use serde_json::{Value, json};

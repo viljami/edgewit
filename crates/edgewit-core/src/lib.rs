@@ -11,6 +11,7 @@ pub mod breaker;
 pub mod bulk;
 pub mod catalog;
 pub mod changes;
+pub mod completion;
 pub mod create_body;
 pub mod data_stream;
 pub mod date_format;

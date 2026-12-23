@@ -162,7 +162,10 @@ fn leaf_caps(mappings: &Mappings, path: &str, field: &FieldType) -> Caps {
         family: field.name(),
         searchable: mappings.is_indexed(path) || matches!(field, FieldType::GeoPoint),
         aggregatable: mappings.has_doc_values(path)
-            && !matches!(field, FieldType::Text(_) | FieldType::Object(_)),
+            && !matches!(
+                field,
+                FieldType::Text(_) | FieldType::Object(_) | FieldType::Completion(_)
+            ),
     }
 }
 

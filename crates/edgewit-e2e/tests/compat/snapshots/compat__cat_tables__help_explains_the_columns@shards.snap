@@ -1,0 +1,42 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat_tables.rs
+expression: known
+---
+{
+  "docs": [
+    "d,dc",
+    "number of docs in shard"
+  ],
+  "id": [
+    "",
+    "unique id of node where it lives"
+  ],
+  "index": [
+    "i,idx",
+    "index name"
+  ],
+  "ip": [
+    "",
+    "ip of node where it lives"
+  ],
+  "node": [
+    "n",
+    "name of node where it lives"
+  ],
+  "prirep": [
+    "p,pr,primaryOrReplica",
+    "primary or replica"
+  ],
+  "shard": [
+    "s,sh",
+    "shard name"
+  ],
+  "state": [
+    "st",
+    "shard state"
+  ],
+  "store": [
+    "sto",
+    "store size of shard (how much disk it uses)"
+  ]
+}

@@ -49,7 +49,7 @@ A cluster that [keeps its shards in object storage](../clustering/#keep-shards-i
 repositories too (7.13.0). They hold the latest state of each index, not its past: a deleted document or index is gone
 there as well, so take snapshots too.
 
-To encrypt what goes into a repository, see [Encrypt snapshots](../encryption/#encrypt-snapshots) (vNEXT).
+To encrypt what goes into a repository, see [Encrypt snapshots](../encryption/#encrypt-snapshots) (8.2.0).
 
 ## Take and restore a snapshot
 

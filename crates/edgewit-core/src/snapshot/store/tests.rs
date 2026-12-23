@@ -93,3 +93,34 @@ fn two_removals_of_one_prefix_both_succeed() {
         assert!(!dir.path().join("s1").exists());
     }
 }
+
+/// The nodes of a cluster share the directory. Each marks a new repository as encrypted at its first write, and equal
+/// documents of two shards are one chunk.
+#[test]
+fn writers_of_one_key_at_the_same_time_all_succeed() {
+    let (dir, _) = store();
+    let contents = b"abcd".map(|byte| vec![byte; 100_000]);
+    std::thread::scope(|scope| {
+        for content in &contents {
+            let node = FsStore::new(dir.path());
+            let contents = &contents;
+            scope.spawn(move || {
+                for _ in 0..50 {
+                    node.write("a.json", content).unwrap();
+                    let read = node.read("a.json").unwrap().unwrap();
+                    assert!(contents.contains(&read), "{} bytes", read.len());
+                }
+            });
+        }
+    });
+    let left = std::fs::read_dir(dir.path()).unwrap().count();
+    assert_eq!(left, 1, "no temporary file stays");
+}
+
+#[test]
+fn a_write_that_fails_leaves_no_temporary_file() {
+    let (dir, store) = store();
+    std::fs::create_dir(dir.path().join("a.json")).unwrap();
+    store.write("a.json", b"[]").unwrap_err();
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+}

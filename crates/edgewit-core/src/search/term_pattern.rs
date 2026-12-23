@@ -176,6 +176,13 @@ pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, Index
     Ok(Box::new(ConstScoreQuery::new(Box::new(scan), query.boost)))
 }
 
+/// The documents with a term of the field at `path` that starts with `prefix`.
+#[must_use]
+pub fn starting(ctx: &Context<'_>, path: &str, prefix: &str) -> Compiled {
+    let matcher = Matcher::starting(prefix);
+    Box::new(TermScan::new(ctx.schema.fields, path, matcher, None))
+}
+
 /// `range`, a range of tokens of a `text` field.
 #[must_use]
 pub fn between(ctx: &Context<'_>, range: &Range) -> Compiled {

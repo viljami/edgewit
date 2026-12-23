@@ -2,6 +2,7 @@
 //! its hits by the sort; they are merged across shards and indices, and paged with `from` and `size`. Search sees what the last
 //! refresh committed (D6).
 
+pub mod among;
 pub mod annotate;
 pub mod bm25;
 pub mod boolean;
@@ -162,9 +163,8 @@ fn suggested(
     let Some(suggest) = &request.suggest else {
         return Ok(None);
     };
-    let shards = targets
-        .iter()
-        .map(|target| suggest::on_shard(suggest, target))
+    let shards = (0..targets.len())
+        .map(|target| suggest::on_shard(suggest, (targets, target), request))
         .collect::<Result<_, _>>()?;
     suggest::reduce(suggest, shards)
 }

@@ -1,0 +1,30 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat_tables.rs
+expression: known
+---
+{
+  "alias": [
+    "a",
+    "alias name"
+  ],
+  "filter": [
+    "f,fi",
+    "filter"
+  ],
+  "index": [
+    "i,idx",
+    "index alias points to"
+  ],
+  "is_write_index": [
+    "w,isWriteIndex",
+    "write index"
+  ],
+  "routing.index": [
+    "ri,routingIndex",
+    "index routing"
+  ],
+  "routing.search": [
+    "rs,routingSearch",
+    "search routing"
+  ]
+}

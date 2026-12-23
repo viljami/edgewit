@@ -22,7 +22,11 @@ use super::{
     store::{self, Failure, OnError, Progress, Rule, State},
 };
 use crate::{
-    cluster::route::Context, error::OpenSearchError, indices::blocking, node::Node, security,
+    cluster::route::Context,
+    error::OpenSearchError,
+    indices::blocking,
+    node::Node,
+    security::{self, restrictions::Reader},
 };
 
 /// How often the rules run.
@@ -284,12 +288,19 @@ impl Source {
     /// The next page of the index `name`.
     async fn page(&self, name: &str, since: Option<&str>) -> Result<Page, Failure> {
         let read = if let Some(context) = &self.cluster {
-            crate::cluster::feed::changes(&context.cluster, &self.engine, name, since, MAX_SIZE)
-                .await
+            crate::cluster::feed::changes(
+                &context.cluster,
+                &self.engine,
+                name,
+                since,
+                MAX_SIZE,
+                &Reader::default(),
+            )
+            .await
         } else {
             let (engine, name) = (Arc::clone(&self.engine), name.to_owned());
             let since = since.map(str::to_owned);
-            blocking(move || engine.changes(&name, since.as_deref(), MAX_SIZE))
+            blocking(move || engine.changes(&name, since.as_deref(), MAX_SIZE, |_| Ok(None)))
                 .await
                 .map_err(axum::response::IntoResponse::into_response)
         };

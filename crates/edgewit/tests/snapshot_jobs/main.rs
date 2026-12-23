@@ -1,6 +1,6 @@
 //! Jobs that take snapshots through the node's own API, on the test's clock: snapshot management policies
 //! (ADR 0072), ISM's snapshot action (ADR 0073) the actions that change an index (ADR 0152)
-//! and the disk budget (ADR 0158).
+//! and the disk budget (ADR 0165).
 
 mod actions;
 mod budget;

@@ -1,0 +1,56 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/ranking.rs
+expression: shown
+---
+{
+  "each once": [
+    "0+1 \"a\"",
+    [
+      "a2: 10 5.0",
+      "a3: 11 5.0",
+      "a0: 8 4.0",
+      "a1: 9 4.0"
+    ]
+  ],
+  "each once, three": [
+    "0+1 \"a\"",
+    [
+      "a2: 10 5.0",
+      "a3: 11 5.0",
+      "a0: 8 4.0"
+    ]
+  ],
+  "five when it does not say": [
+    "0+1 \"a\"",
+    [
+      "a2: 10 5.0",
+      "a3: 11 5.0",
+      "a0: 8 4.0",
+      "a1: 9 4.0",
+      "a2: 6 3.0"
+    ]
+  ],
+  "three": [
+    "0+1 \"a\"",
+    [
+      "a2: 10 5.0",
+      "a3: 11 5.0",
+      "a0: 8 4.0"
+    ]
+  ],
+  "three as a text": [
+    "0+1 \"a\"",
+    [
+      "a2: 10 5.0",
+      "a3: 11 5.0",
+      "a0: 8 4.0"
+    ]
+  ],
+  "two a shard": [
+    "0+1 \"a\"",
+    [
+      "a2: 10 5.0",
+      "a3: 11 5.0"
+    ]
+  ]
+}

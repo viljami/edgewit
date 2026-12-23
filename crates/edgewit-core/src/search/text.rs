@@ -56,6 +56,22 @@ struct Analysis<'q> {
 fn analyze(ctx: &Context<'_>, query: &Analysis<'_>) -> Result<Analyzed, crate::error::IndexError> {
     let text_field = match fields::lookup(ctx.mappings, query.field) {
         Some(FieldType::Text(text)) => text,
+        Some(FieldType::Completion(field)) => {
+            let analyzer = match query.analyzer {
+                None => None,
+                Some(name) => Some(ctx.mappings.analyzers.analyzer(name).ok_or_else(|| {
+                    let why = format!("[{}] analyzer [{name}] not found", query.name);
+                    shard_error(ctx, why)
+                })?),
+            };
+            let text = compile::text(query.query);
+            return Ok(Analyzed::Done(compile::completion::matching(
+                ctx,
+                (query.field, field),
+                (&text, analyzer),
+                query.boost,
+            )));
+        }
         Some(_) => {
             return Ok(Analyzed::Done(
                 match compile::term(ctx, query.field, query.query, query.boost) {

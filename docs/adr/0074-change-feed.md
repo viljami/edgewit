@@ -1,7 +1,8 @@
 # 0074. A change feed: `GET /_edgewit/{index}/_changes`
 
 Status: accepted. Spec §5 (Edgewit-only endpoints). Builds on ADR 0052 (each shard keeps its deletes) and ADR 0040
-(document- and field-level security). Milestone 1 of the change feed plan below.
+(document- and field-level security). Milestone 1 of the change feed plan below; milestone 4 is ADR 0088, milestones 2, 3
+and 5 are ADR 0164.
 
 ## Context
 

@@ -99,6 +99,7 @@ impl Walk<'_> {
 fn takes(field: &FieldType, value: &Value) -> bool {
     match value {
         Value::Null => true,
+        _ if matches!(field, FieldType::Completion(_)) => true,
         Value::Array(items) if !is_coordinates(field, value) => {
             items.iter().all(|item| takes(field, item))
         }
