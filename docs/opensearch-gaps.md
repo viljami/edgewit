@@ -46,10 +46,10 @@ Still missing:
 | Date `format` names beyond the five built-ins, zone ids and localized offsets in patterns, `locale` | Java patterns are read since 3.35.0 (ADR 0075) |
 | The Thai one of the 35 language analyzers, normalizers, the filters `condition`, `min_hash`, `delimited_payload`, `hunspell`, `kstem` and the decompounders, word lists from files | Refused with a 400 today. Custom analyzers are done in 7.7.0 (ADR 0140), and the filters that add words, such as `synonym` and `ngram`, in vNEXT (ADR 0147) |
 | Queries: `terms_set`, `script_score`, `more_like_this`, `geo_shape`, `geo_polygon`, `span_*`, `intervals`, `distance_feature`, `rank_feature`, `hybrid`, `neural`, `knn` | |
-| Aggregations: `significant_terms`, `rare_terms`, `auto_date_histogram`, `variable_width_histogram`, `ip_range`, `geo_*`, `children`, `sampler`, `diversified_sampler`, `percentile_ranks`, `median_absolute_deviation`, `weighted_avg`, `scripted_metric`, `adjacency_matrix`, `bucket_selector`, `bucket_sort`, `serial_diff`, `stats_bucket` family | `composite` with `missing_bucket` leaves documents without a value out |
+| Aggregations: `significant_terms`, `rare_terms`, `auto_date_histogram`, `variable_width_histogram`, `ip_range`, `geo_*`, `children`, `sampler`, `diversified_sampler`, `percentile_ranks`, `median_absolute_deviation`, `weighted_avg`, `scripted_metric`, `adjacency_matrix` | `composite` with `missing_bucket` leaves documents without a value out |
 | `routing` on `_delete_by_query`, `_update_by_query` and point in time, `dest.routing` other than `keep`, `routing_partition_size`, queries on `_routing` | Custom `routing` for documents, `_bulk`, `_mget` and searches is done (3.45.0, ADR 0097) |
 | Search body: `rescore`, `suggest`, `profile`, `ext` | Refused with a 400 |
-| Painless and every `script` | A non-goal; a few `bucket_script` arithmetic forms are taken |
+| Painless and every `script` | A non-goal; pipeline aggregations take arithmetic, comparisons, `if` and `Math` |
 
 ## 5. Other plugins
 

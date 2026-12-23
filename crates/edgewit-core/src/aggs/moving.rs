@@ -11,7 +11,8 @@ pub fn call(name: &str, values: &[f64], arg: f64) -> f64 {
     match name {
         "max" => values.iter().copied().reduce(f64::max).unwrap_or(f64::NAN),
         "min" => values.iter().copied().reduce(f64::min).unwrap_or(f64::NAN),
-        "sum" => finite().sum(),
+        // `sum()` of nothing is `-0.0`.
+        "sum" => finite().fold(0.0, |sum, value| sum + value),
         "unweightedAvg" => unweighted_avg(values),
         "linearWeightedAvg" => linear_weighted_avg(values),
         "stdDev" => {

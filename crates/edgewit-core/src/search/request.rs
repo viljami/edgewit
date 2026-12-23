@@ -195,8 +195,8 @@ pub fn search(
             }
             "track_scores" => request.track_scores = matches!(field.value.kind, Kind::Bool(true)),
             "aggs" | "aggregations" => {
-                let parsed = aggs::parse(field)?;
-                aggs::pipeline::check_parents(&parsed, None)?;
+                let mut parsed = aggs::parse(field)?;
+                aggs::pipeline::arrange(&mut parsed)?;
                 request.aggs = Some(aggs::composite::expand(parsed));
             }
             "collapse" => request.collapse = Some(super::collapse::parse(field)?),

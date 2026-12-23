@@ -32,11 +32,12 @@ type Scope<'a> = (
     &'a Left,
 );
 
-/// Adds each `top_hits` of `aggs` to the `aggregations` of `body`, the reduced answer of `raw`.
+/// Adds each `top_hits` of `aggs` to the `aggregations` of `body`, the reduced answer of `raw`, and runs the pipelines
+/// that waited for them.
 ///
 /// # Errors
 ///
-/// Those of the searches.
+/// Those of the searches and the pipelines.
 pub async fn fill(
     context: (&Arc<Cluster>, &Arc<Engine>, &Reader),
     (index, raw): (&str, &[u8]),
@@ -51,7 +52,9 @@ pub async fn fill(
         return Ok(());
     };
     let scope = (context, index, &raw, left);
-    level(scope, &[], &aggs, subs(&raw), rendered).await
+    level(scope, &[], &aggs, subs(&raw), rendered).await?;
+    edgewit_core::aggs::pipeline::run(&aggs, rendered)
+        .map_err(|err| OpenSearchError::from(err).into())
 }
 
 /// The sub-aggregations of a request body or of an aggregation, by name.

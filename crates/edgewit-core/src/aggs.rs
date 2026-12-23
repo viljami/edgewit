@@ -9,6 +9,7 @@ pub mod body;
 pub mod calendar;
 pub mod collect;
 pub mod composite;
+pub mod decimal;
 pub mod distinct;
 pub mod empty_terms;
 pub mod extended;

@@ -392,12 +392,17 @@ fn flatten(
             // Past the memory searches may use: the search fails once this returns.
             return;
         }
+        let text;
         // A date shows as text only when the source gives a `format`, else as epoch milliseconds; `multi_terms`
         // shows every value as its `terms` bucket shows it as text, when it does.
         let shown = match (&spec.kind, &spec.source.format) {
             (AggKind::DateHistogram { .. }, Some(_)) => bucket.get("key_as_string"),
             (AggKind::Terms { .. }, _) if composite.multi.is_some() => {
                 bucket.get("key_as_string").or_else(|| bucket.get("key"))
+            }
+            (AggKind::Terms { .. }, _) if is_boolean(bucket.get("key_as_string")) => {
+                text = Value::Bool(bucket["key_as_string"] == "true");
+                Some(&text)
             }
             _ => bucket.get("key"),
         };
@@ -419,6 +424,11 @@ fn flatten(
         }
     }
     key.remove(&spec.name);
+}
+
+/// Whether `text`, the key of a `terms` bucket as text, is that of a boolean, which `composite` shows as one.
+fn is_boolean(text: Option<&Value>) -> bool {
+    matches!(text.and_then(Value::as_str), Some("true" | "false"))
 }
 
 /// Orders two composite keys by each source's values in turn, each in its own direction.

@@ -354,24 +354,9 @@ fn listed(
     keyed: bool,
     charge: &Charge,
 ) -> Result<Value, IndexError> {
-    let entries: Vec<_> = entries.collect();
-    let piped = if agg
-        .subs
-        .iter()
-        .any(|sub| matches!(sub.kind, AggKind::Pipeline(_)))
-    {
-        let buckets: Vec<&Bucket> = entries.iter().map(|(_, _, bucket)| bucket).collect();
-        let keys: Vec<f64> = entries
-            .iter()
-            .map(|(key, _, _)| key.as_f64().unwrap_or(f64::NAN))
-            .collect();
-        super::pipeline::compute(&agg.subs, &buckets, &keys)
-    } else {
-        vec![Vec::new(); entries.len()]
-    };
     let mut list = Vec::new();
     let mut by_key = Map::new();
-    for ((key, text, bucket), piped) in entries.into_iter().zip(piped) {
+    for (key, text, bucket) in entries {
         if stop::shown() {
             break;
         }
@@ -387,7 +372,6 @@ fn listed(
         }
         out.insert("doc_count".into(), bucket.count.into());
         out.extend(render(&agg.subs, &plan.subs, bucket.subs, charge)?);
-        out.extend(piped);
         let shown = Value::Object(out);
         breaker::grew(shown.as_object().map_or(0, breaker::bucket));
         charge.check(&agg.name)?;
