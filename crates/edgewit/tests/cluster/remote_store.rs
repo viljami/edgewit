@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use http::{Method, StatusCode};
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::{Cluster, LOGS, REPLICATED};
@@ -27,6 +28,13 @@ fn storage(dir: &Path) -> Vec<(String, String)> {
     env
 }
 
+/// [`storage`], and a key each node encrypts its disk with (ADR 0160).
+fn encrypted_storage(dir: &Path) -> Vec<(String, String)> {
+    let mut env = storage(dir);
+    env.push(super::encryption::key_file(dir));
+    env
+}
+
 /// Asks node `at` to bring `logs` back, with `params`.
 async fn restore(cluster: &Cluster, at: usize, params: &str) -> (StatusCode, Value) {
     let path = format!("/_remotestore/_restore{params}");
@@ -46,9 +54,12 @@ async fn primaries(cluster: &Cluster, at: usize) -> Vec<(String, String)> {
         .collect()
 }
 
+#[rstest]
 #[tokio::test(flavor = "multi_thread")]
-async fn a_lost_nodes_shards_come_back_with_every_write() {
-    let mut cluster = Cluster::start_with(storage).await;
+async fn a_lost_nodes_shards_come_back_with_every_write(
+    #[values(storage, encrypted_storage)] env: fn(&Path) -> Vec<(String, String)>,
+) {
+    let mut cluster = Cluster::start_with(env).await;
     let at = cluster.logs(LOGS).await;
     // After the refresh, and so in the uploaded log alone.
     for n in 10..15 {

@@ -15,6 +15,7 @@ mod data_streams;
 mod disk;
 mod dynamic;
 mod elections;
+mod encryption;
 mod failover;
 mod faults;
 mod filters;
