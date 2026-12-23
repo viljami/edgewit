@@ -29,7 +29,7 @@
 
 | `_plugins/_replication/follower_stats`, `leader_stats` | The plugin's replication stats: followers by state and their counts on the cluster manager, leader counts summed over every node. Counted in memory; translog and throttle counts are 0 (3.45.0) |
 
-| `alias:index` in `_search`, `_count` and `_msearch` | Cross-cluster search in a cluster: remote hits named `alias:index`, `_clusters`, `skip_unavailable`, and the remote's own roles checked; reduced as `ccs_minimize_roundtrips=false`. Not with `collapse`, `top_hits`, `filters`, scroll or point in time (3.45.0; `_count` and `_msearch` 3.47.0) |
+| `alias:index` in `_search`, `_count` and `_msearch` | Cross-cluster search in a cluster: remote hits named `alias:index`, `_clusters`, `skip_unavailable`, and the remote's own roles checked; reduced as `ccs_minimize_roundtrips=false`. Not with `collapse`, `top_hits`, scroll or point in time (3.45.0; `_count` and `_msearch` 3.47.0) |
 
 | `GET`, `POST /_cluster/allocation/explain` | Why a shard copy is unassigned or stays where it is, with the deciders that say no (`same_shard`, `filter`, `disk_threshold`, `awareness`, ...) |
 
