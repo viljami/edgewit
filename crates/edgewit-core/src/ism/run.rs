@@ -33,8 +33,8 @@ pub trait Api: Snapshots + Merges {}
 
 impl<T: Snapshots + Merges> Api for T {}
 
-/// Steps every managed index once as of `now_ms`; snapshots and force merges go through `api`. Entries of deleted indices are
-/// dropped. Returns a line for each index whose step failed.
+/// Steps every managed index once as of `now_ms`; snapshots and force merges go through `api`. Entries of
+/// deleted indices are dropped. Returns a line for each index whose step failed.
 ///
 /// A repository may take minutes not to answer, so the snapshot actions run first, while others may change metadata:
 /// what they did to an index is kept if its entry is then still the same.
