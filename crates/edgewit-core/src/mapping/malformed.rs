@@ -66,6 +66,8 @@ pub(super) fn reset(options: &mut Options, path: &str) {
 pub struct Skips {
     /// Values that do not fit their field (`index.mapping.ignore_malformed`).
     pub malformed: bool,
+    /// Fields whose value the mapping cannot take (`index.mapping.ignore_conflicts`, [`crate::fields::Conflicts`]).
+    pub conflicts: bool,
 }
 
 impl Mappings {
@@ -79,10 +81,11 @@ impl Mappings {
             .unwrap_or(self.skips.malformed)
     }
 
-    /// Whether any field skips values that do not fit it.
+    /// Whether a document may have an `_ignored`.
     #[must_use]
     pub fn may_skip_malformed(&self) -> bool {
         self.skips.malformed
+            || self.skips.conflicts
             || self
                 .options
                 .values()

@@ -10,7 +10,7 @@ use super::{Nested, Nesting, candidates, is_under, levels};
 use crate::{
     breaker::{self, Charge},
     error::IndexError,
-    fields,
+    fields::{self, Conflicts},
     mapping::Mappings,
     search::{compile::Context, request::SearchRequest},
     stop,
@@ -56,10 +56,17 @@ struct Object {
     parent: DocAddress,
     /// Its place among the objects of each `nested` field from the root down to it.
     offsets: Vec<usize>,
-    /// The `_id` of its document.
-    id: Arc<str>,
+    /// The document it is in.
+    of: Arc<Whole>,
     /// Its JSON, when anything reads that.
     value: Value,
+}
+
+/// A document that objects are read from.
+struct Whole {
+    id: String,
+    /// The fields it ignored.
+    conflicts: Conflicts,
 }
 
 impl Objects {
@@ -81,7 +88,7 @@ impl Objects {
     }
 
     pub fn id(&self, object: DocId) -> &str {
-        &self.found[object as usize].id
+        &self.found[object as usize].of.id
     }
 
     pub fn value(&self, object: DocId) -> &Value {
@@ -235,21 +242,21 @@ impl<'a> Batch<'a> {
                 let object = &outer.found[parent.doc_id as usize];
                 self.read(
                     *parent,
-                    &object.id,
+                    &object.of,
                     &object.value,
                     0,
                     &mut object.offsets.clone(),
                 )?;
             } else {
-                let (id, source) = self.document(*parent)?;
-                self.read(*parent, &id, &source, 0, &mut Vec::new())?;
+                let (of, source) = self.document(*parent)?;
+                self.read(*parent, &of, &source, 0, &mut Vec::new())?;
             }
         }
         Ok(&[])
     }
 
-    /// The `_id` and `_source` of a document of the shard.
-    fn document(&self, address: DocAddress) -> Result<(Arc<str>, Value), IndexError> {
+    /// A document of the shard, and its `_source`.
+    fn document(&self, address: DocAddress) -> Result<(Arc<Whole>, Value), IndexError> {
         let doc: TantivyDocument = self
             .ctx
             .searcher
@@ -257,20 +264,25 @@ impl<'a> Batch<'a> {
             .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
         let id = doc.get_first(self.ctx.schema.id);
         let source = doc.get_first(self.ctx.schema.source);
-        Ok((
-            id.and_then(|id| id.as_str()).unwrap_or_default().into(),
-            source
-                .and_then(|source| source.as_bytes())
-                .and_then(|source| serde_json::from_slice(source).ok())
+        let source: Value = source
+            .and_then(|source| source.as_bytes())
+            .and_then(|source| serde_json::from_slice(source).ok())
+            .unwrap_or_default();
+        let whole = Whole {
+            id: id.and_then(|id| id.as_str()).unwrap_or_default().to_owned(),
+            conflicts: source
+                .as_object()
+                .map(|document| Conflicts::of(self.ctx.mappings, document))
                 .unwrap_or_default(),
-        ))
+        };
+        Ok((Arc::new(whole), source))
     }
 
     /// Adds the objects in `value`, an object `depth` `nested` fields down.
     fn read(
         &mut self,
         parent: DocAddress,
-        id: &Arc<str>,
+        of: &Arc<Whole>,
         value: &Value,
         depth: usize,
         offsets: &mut Vec<usize>,
@@ -278,14 +290,17 @@ impl<'a> Batch<'a> {
         let Some(step) = self.steps.get(depth) else {
             return Ok(());
         };
+        if of.conflicts.cover(self.path) {
+            return Ok(());
+        }
         let mut found = Vec::new();
         objects_at(value, step, &mut found);
         for (offset, object) in found.into_iter().enumerate() {
             offsets.push(offset);
             if depth + 1 == self.steps.len() {
-                self.add(parent, id, object, offsets.clone())?;
+                self.add(parent, of, object, offsets.clone())?;
             } else {
-                self.read(parent, id, object, depth + 1, offsets)?;
+                self.read(parent, of, object, depth + 1, offsets)?;
             }
             offsets.pop();
         }
@@ -295,13 +310,14 @@ impl<'a> Batch<'a> {
     fn add(
         &mut self,
         parent: DocAddress,
-        id: &Arc<str>,
+        of: &Arc<Whole>,
         object: &Value,
         offsets: Vec<usize>,
     ) -> Result<(), IndexError> {
         let path = self.path;
         let mut values = fields::of_object(self.ctx.mappings, path, object, &self.deeper);
-        let mut named = Some(&**id);
+        values.retain(|(path, _)| !of.conflicts.cover(path));
+        let mut named = Some(&*of.id);
         if let Some(fields) = &self.fields {
             values.retain(|(path, _)| {
                 let read = |field: &&str| *field == path || is_under(path, field);
@@ -314,7 +330,7 @@ impl<'a> Batch<'a> {
         self.objects.push(Object {
             parent,
             offsets,
-            id: Arc::clone(id),
+            of: Arc::clone(of),
             value: if self.kept {
                 object.clone()
             } else {

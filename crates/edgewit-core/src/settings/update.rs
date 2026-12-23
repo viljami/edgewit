@@ -77,7 +77,7 @@ impl IndexSettings {
     ///
     /// OpenSearch's `illegal_argument_exception` for a setting fixed at creation (`number_of_shards`, and
     /// `timestamp_field`, ADR 0012), those of [`IndexSettings::parse`] and of [`IndexSettings::check_mappings`].
-    /// The `index.analysis` settings and `index.mapping.ignore_malformed` change only while the index is `closed`.
+    /// The `index.analysis` settings and what an index ignores change only while the index is `closed`.
     pub fn update(
         &mut self,
         update: &Update,

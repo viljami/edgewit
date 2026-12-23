@@ -277,6 +277,8 @@ struct Found {
     values: Vec<(String, Indexed)>,
     /// The paths of the fields with a value that does not fit, once for each such value.
     malformed: Vec<String>,
+    /// The fields that conflict with the mapping.
+    conflicts: Conflicts,
 }
 
 impl Found {
@@ -284,8 +286,16 @@ impl Found {
         let mut found = Self::default();
         if let Ok(Value::Object(document)) = serde_json::from_str::<Value>(source) {
             object(&mappings.properties, "", &document, &mut found);
+            found.conflicts = Conflicts::of(mappings, &document);
+            found.leave_out_conflicts();
         }
         found
+    }
+
+    fn leave_out_conflicts(&mut self) {
+        let conflicts = &self.conflicts;
+        self.values.retain(|(path, _)| !conflicts.cover(path));
+        self.malformed.retain(|path| !conflicts.cover(path));
     }
 
     /// The values that `mappings` keep, as they are indexed.
@@ -299,9 +309,10 @@ impl Found {
     /// The fields whose values were skipped, each once.
     fn skipped(&mut self, mappings: &Mappings) -> Vec<String> {
         let mut names = std::mem::take(&mut self.malformed);
+        names.retain(|path| mappings.skips_malformed(path));
+        names.extend(std::mem::take(&mut self.conflicts).into_paths());
         names.sort_unstable();
         names.dedup();
-        names.retain(|path| mappings.skips_malformed(path));
         names
     }
 }
@@ -471,6 +482,10 @@ fn is_malformed(field: &FieldType, value: &Value) -> bool {
         _ => is_number(field) && !value.is_object() && value != "",
     }
 }
+
+mod conflicts;
+
+pub use conflicts::Conflicts;
 
 #[cfg(test)]
 mod tests;
