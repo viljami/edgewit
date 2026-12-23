@@ -48,7 +48,11 @@ impl Node {
             _dir: dir,
         };
         let started = Instant::now();
-        while node.try_post("/_refresh", "").await.is_err() {
+        // The node answers before it has recovered, and refuses the index until then.
+        while !matches!(
+            node.try_post("/_refresh", "").await,
+            Ok((StatusCode::OK, _))
+        ) {
             assert!(started.elapsed() < Duration::from_secs(30), "never started");
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
