@@ -1,0 +1,22 @@
+---
+source: crates/edgewit-e2e/tests/compat/bucket_refusals.rs
+expression: shown
+---
+{
+  "a block of no address": "400 x_content_parse_exception: [1:63] [ip_range] failed to parse field [ranges]",
+  "a format": "400 x_content_parse_exception: [1:40] [ip_range] unknown field [format]",
+  "a keyword": "400 illegal_argument_exception: Field [tag] of type [keyword] is not supported for aggregation [ip_range]",
+  "a list for the body": "400 parsing_exception: Expected [START_OBJECT] under [ip_range], but got a [START_ARRAY] in [x]",
+  "a long prefix": "400 x_content_parse_exception: [1:71] [ip_range] failed to parse field [ranges]",
+  "a missing value that is no address": "400 illegal_argument_exception: 'x' is not an IP string literal.",
+  "a number": "400 illegal_argument_exception: Field [n] of type [long] is not supported for aggregation [ip_range]",
+  "a prefix that is no number": "400 x_content_parse_exception: [1:70] [ip_range] failed to parse field [ranges]",
+  "a text for a range": "400 parsing_exception: [ranges] must contain objects, but hit a VALUE_STRING",
+  "a text for the ranges": "400 x_content_parse_exception: [1:49] [ip_range] ranges doesn't support values of type: VALUE_STRING",
+  "an unknown bound": "400 parsing_exception: Unexpected ip range parameter: [foo]",
+  "an unknown option": "400 x_content_parse_exception: [1:40] [ip_range] unknown field [foo]",
+  "no address": "400 x_content_parse_exception: [1:61] [ip_range] failed to parse field [ranges]",
+  "no field": "400 illegal_argument_exception: Required one of fields [field], but none were specified. ",
+  "no prefix": "400 x_content_parse_exception: [1:68] [ip_range] failed to parse field [ranges]",
+  "no ranges": "400 illegal_argument_exception: No [ranges] specified for the [x] aggregation"
+}

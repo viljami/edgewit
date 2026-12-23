@@ -34,6 +34,8 @@ mod analyze_thai;
 mod analyzed;
 mod auto_create;
 mod binary_fields;
+mod bucket_aggs;
+mod bucket_refusals;
 mod bulk;
 mod cardinality;
 mod cat;
