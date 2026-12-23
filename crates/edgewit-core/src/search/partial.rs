@@ -19,7 +19,9 @@ use super::{
     collect_target,
     highlight::Markers,
     nested::inner_hits,
-    now, render_hit,
+    now,
+    profile::{self, Profile},
+    render_hit,
     request::SearchRequest,
     sort::{Key, SortField, score_value},
     sort_specs, suggest,
@@ -136,10 +138,32 @@ fn timed(
                     }
                 }
             }
+            if request.profile == Profile::Shown {
+                for (target, partial) in partials.iter_mut().enumerate().take(targets.len()) {
+                    let profiled = profile::on_shard(targets, target, request)?;
+                    let states = partial.aggs.get_or_insert_default();
+                    states.push(State::Profiled(profiled.to_string()));
+                }
+            }
             Ok::<_, IndexError>(partials)
         })
     });
     Ok((partials?, late))
+}
+
+/// What the shards' parts took: each has it last, where [`timed`] put it.
+fn profiled(partials: &mut [ShardPartial], request: &SearchRequest) -> Option<Vec<Value>> {
+    let states = partials
+        .iter_mut()
+        .filter_map(|partial| partial.aggs.as_mut());
+    let shards = states.filter_map(|states| {
+        match states.pop_if(|state| matches!(state, State::Profiled(_))) {
+            Some(State::Profiled(profiled)) => serde_json::from_str(&profiled).ok(),
+            _ => None,
+        }
+    });
+    let shards: Vec<Value> = shards.collect();
+    (request.profile == Profile::Shown && !shards.is_empty()).then_some(shards)
 }
 
 /// What `request` asks to suggest: each shard has it last among its states, where [`timed`] put it.
@@ -205,6 +229,7 @@ fn placed(
             place: places.get(target).copied().unwrap_or(target),
             peers: &peers,
             charge: &charge,
+            clocks: None,
         };
         let started = std::time::Instant::now();
         let result = collect_target(meta, shard, request, engine_aggs.as_deref(), &plan);
@@ -257,12 +282,15 @@ fn placed(
 ///
 /// Those of [`super::search`] that only the whole search can find.
 pub fn reduce(
-    partials: Vec<ShardPartial>,
+    mut partials: Vec<ShardPartial>,
     metas: &BTreeMap<String, IndexMeta>,
     request: &SearchRequest,
 ) -> Result<SearchResult, IndexError> {
+    partials.sort_by(|a, b| a.index.cmp(&b.index).then(a.shard.cmp(&b.shard)));
+    let profile = profiled(&mut partials, request);
     let (result, timed_out) = stop::showing(request.timeout, || reduced(partials, metas, request));
     Ok(SearchResult {
+        profile,
         timed_out,
         ..result.map_err(IndexError::at_reduce)?
     })
@@ -274,7 +302,6 @@ fn reduced(
     request: &SearchRequest,
 ) -> Result<SearchResult, IndexError> {
     let charge = Charge::new();
-    partials.sort_by(|a, b| a.index.cmp(&b.index).then(a.shard.cmp(&b.shard)));
     let suggest = suggested(&mut partials, request)?;
     let window = request.from.saturating_add(request.size);
     let first = partials
@@ -372,6 +399,7 @@ fn reduced(
         shards: partials.len(),
         aggregations,
         suggest,
+        profile: None,
         timed_out: false,
         terminated_early: request.terminated_early(stopped),
     })

@@ -239,7 +239,13 @@ A user with this role finds only the tickets whose `owner` is their own name, an
 - **Fields:** one `fls` lists either fields to show or fields to hide. A name covers what is under it: `~customer`
   hides `customer.phone`, and `~title` also hides `title.keyword`. Wildcards work (`~internal_*`). A hidden field acts as
   unmapped: queries on it match nothing, it sorts and aggregates as a missing field, and it is absent from `_source`,
-  `fields` and highlights.
+  `fields` and highlights. `_ignored` acts as unmapped too, because it names fields.
+- **Both together:** the `dls` query can use a field that `fls` hides, such as
+  `{"bool": {"must_not": {"term": {"level": "secret"}}}}` with `~level`. **Before 9.0.0 such a `must_not` left nothing
+  out in searches and counts, and a query for the documents to show matched none:** update if you have such a role.
+- **Values that do not fit:** in an index with
+  [`ignore_malformed` or `ignore_conflicts`](../mappings/#one-bad-value), a value that was skipped is in no query, `dls`
+  included. Name the documents to show, not those to leave out: a document whose `level` was skipped is then hidden.
 - **Where it applies:** `_search`, `_msearch`, `_count`, `_cat/count`, scrolls, `GET /{index}/_doc/{id}`, `_mget` and
   `_field_caps`, on a single node and in a cluster, where each node applies the limits to its own shards. A get finds a document that has to match a query once it is refreshed, as a search does.
 - **The filter stays private:** `_validate/query?explain=true` shows a user their query without the role's
@@ -279,6 +285,7 @@ A user with this role sees `"ssn": "b1adc969…e090"`, the hash of the real valu
   a role masks fields without one.
 - **Where it applies:** string values in `_source`, `fields`, highlights and `top_hits` of searches, `_msearch` and
   scrolls, and in gets and `_mget`. Numbers, dates and booleans are shown as they are, as in OpenSearch.
+  If a document has an object where the masked field has a value, every string in it is masked.
 - **Queries see real values**, as in OpenSearch: `{"term": {"ssn": "123-45-6789"}}` finds the document. Hide with `fls`
   a field whose values a user may not even test.
 - **Refused with a 403:** aggregations, sorts, `collapse` and suggesters on a masked field, and scripts for a user with

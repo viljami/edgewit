@@ -316,6 +316,23 @@ impl Engine {
         shard.exclusive(|| send(shard.whole()?))
     }
 
+    /// Gives `compare` the next `_seq_no` of this node's primary of shard `number` of index `uuid`, while no write reaches
+    /// the shard.
+    ///
+    /// # Errors
+    ///
+    /// No such primary here, or `compare` fails.
+    pub fn with_end<T>(
+        &self,
+        uuid: &str,
+        number: u32,
+        compare: impl FnOnce(u64) -> Result<T, IndexError>,
+    ) -> Result<T, IndexError> {
+        let (meta, shard) = self.copy_of(uuid, number)?;
+        self.check_local(&meta, number)?;
+        shard.exclusive(|| compare(shard.checkpoint().next_seq_no))
+    }
+
     /// Replaces this node's copy of shard `number` of index `uuid` with a primary's snapshot.
     ///
     /// # Errors

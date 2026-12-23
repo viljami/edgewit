@@ -245,7 +245,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_plugins/_ism/policies/b
 | `"min_free_disk": "10%"` or `"20gb"` | The oldest indices of the policy on a disk with less free, as many as it takes |
 
 - The index that takes the writes stays, and so does the newest index of the policy. An alias of one index takes writes:
-  give an alias that you only read from `"is_write_index": false`, or its index stays too. (Before vNEXT, such an index
+  give an alias that you only read from `"is_write_index": false`, or its index stays too. (Before 9.0.0, such an index
   went unless its alias had `"is_write_index": true`.)
 - One index goes at a time, so roll over at about a tenth of the budget: 5 GB for 50 GB.
 - The policy looks every `ism.job_interval_secs` (5 minutes by default). Leave room for what arrives in between.
@@ -300,7 +300,7 @@ write to runs the pipelines and then sends the document to its shard, so spread 
 
 ### One document into many
 
-A gateway sends one message with 100 readings, and you want to search readings. `split_document` (vNEXT) makes a document of
+A gateway sends one message with 100 readings, and you want to search readings. `split_document` (9.0.0) makes a document of
 each. It is Edgewit's own: in OpenSearch a pipeline gives one document for each it gets.
 
 ```sh
@@ -334,7 +334,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT 'localhost:9200/sensors/_doc/m1?pipelin
   what became of each.
 - **Limits:** 10,000 documents and 64 MiB of repeated fields for a message (a 400), 256 MiB for a request (a 429: send fewer
   messages at a time). `if_seq_no` is a 400, and `foreach` cannot contain the processor.
-- **In a cluster,** every node must run vNEXT or later first.
+- **In a cluster,** every node must run 9.0.0 or later first.
 
 ### Parsing log lines
 

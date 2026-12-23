@@ -1,0 +1,87 @@
+//! What each aggregation of a search with `profile` took on a shard ([`crate::search::profile`]).
+
+use serde_json::Value;
+
+use super::{Agg, composite::chain_of, request::AggKind};
+use crate::search::profile::clocks::Clocks as Spent;
+
+pub(super) const OPEN: usize = 0;
+pub(super) const COLLECT: usize = 1;
+const WORK: [&str; 2] = ["build_leaf_collector", "collect"];
+/// What OpenSearch times too and Edgewit does not: making empty states and handing them over.
+const NEVER: [&str; 4] = [
+    "initialize",
+    "post_collection",
+    "build_aggregation",
+    "reduce",
+];
+
+/// A clock for each aggregation, those inside it included.
+#[derive(Debug)]
+pub struct Clocks(Vec<Spent<2>>);
+
+impl Clocks {
+    #[must_use]
+    pub fn of(aggs: &[Agg]) -> Self {
+        Self(aggs.iter().map(|_| Spent::default()).collect())
+    }
+
+    pub(super) fn on(&self, agg: usize) -> &Spent<2> {
+        &self.0[agg]
+    }
+
+    /// The nanoseconds of all of them.
+    #[must_use]
+    pub fn total(&self) -> u64 {
+        self.0.iter().map(Spent::total).sum()
+    }
+
+    /// Each of `aggs`, which these are the clocks of, as OpenSearch shows it.
+    #[must_use]
+    pub fn shown(&self, aggs: &[Agg]) -> Vec<Value> {
+        let asked = |agg: &&Agg| !matches!(agg.kind, AggKind::Pipeline(_)) && !agg.is_internal();
+        let shown = aggs.iter().filter(asked).map(|agg| {
+            // The chain beside a `composite` does its work.
+            let chain = chain_of(&agg.name);
+            let at = aggs.iter().position(|other| other.name == chain);
+            let at = at.or_else(|| aggs.iter().position(|other| other.name == agg.name));
+            let spent = &self.0[at.unwrap_or_default()];
+            let name = (collector(&agg.kind), agg.name.as_str());
+            Value::Object(spent.shown(name, WORK, &NEVER))
+        });
+        shown.collect()
+    }
+}
+
+/// OpenSearch's name for what collects `kind`: the name of the type and `Aggregator`.
+fn collector(kind: &AggKind) -> &'static str {
+    match kind.name() {
+        "avg" => "AvgAggregator",
+        "min" => "MinAggregator",
+        "max" => "MaxAggregator",
+        "sum" => "SumAggregator",
+        "stats" => "StatsAggregator",
+        "extended_stats" => "ExtendedStatsAggregator",
+        "value_count" => "ValueCountAggregator",
+        "percentiles" => "TDigestPercentilesAggregator",
+        "percentile_ranks" => "TDigestPercentileRanksAggregator",
+        "median_absolute_deviation" => "MedianAbsoluteDeviationAggregator",
+        "weighted_avg" => "WeightedAvgAggregator",
+        "geo_bounds" => "GeoBoundsAggregator",
+        "geo_centroid" => "GeoCentroidAggregator",
+        "cardinality" => "CardinalityAggregator",
+        "terms" => "TermsAggregator",
+        "histogram" => "NumericHistogramAggregator",
+        "date_histogram" => "DateHistogramAggregator",
+        "range" | "date_range" => "RangeAggregator",
+        "multi_terms" => "MultiTermsAggregator",
+        "composite" => "CompositeAggregator",
+        "filter" => "FilterAggregator",
+        "filters" => "FiltersAggregator",
+        "missing" => "MissingAggregator",
+        "global" => "GlobalAggregator",
+        "nested" => "NestedAggregator",
+        "reverse_nested" => "ReverseNestedAggregator",
+        _ => "Aggregator",
+    }
+}

@@ -6,9 +6,11 @@ use tantivy::{
     schema::{Field, IndexRecordOption},
 };
 
-use super::{Best, Found, near::Near};
+use tantivy_fst::Automaton;
+
+use super::{Best, Found, contexts::Wanted, near::Near};
 use crate::{
-    completion::Entry,
+    completion::{BETWEEN, Entry},
     search::{compile::Context, fuzzy::automaton::After, lucene_regex::Regex},
     stop::Pace,
 };
@@ -19,8 +21,47 @@ pub enum Finds {
     Starts(Vec<String>),
     /// Those that start with something like the prefix.
     Near(Near),
-    /// Those whose start matches.
-    Regex(Regex),
+    /// Those whose start matches. Behind a context, words may be read after a separator too, as Lucene has them.
+    Regex(Regex, bool),
+}
+
+impl Finds {
+    /// How many letters the words `form` have in common with a prefix that they are only near; `None` when they are not
+    /// found.
+    fn same(&self, form: &str) -> Option<usize> {
+        let is_found = match self {
+            Self::Starts(starts) => starts.iter().any(|start| form.starts_with(start.as_str())),
+            Self::Near(near) => return near.same(form),
+            Self::Regex(regex, separated) => {
+                regex.is_start(form) || *separated && regex.is_start(&format!("{BETWEEN}{form}"))
+            }
+        };
+        is_found.then_some(0)
+    }
+}
+
+/// What the terms of a field are searched for.
+pub struct Seeks {
+    pub finds: Finds,
+    /// For a field with contexts.
+    pub contexts: Option<Wanted>,
+}
+
+impl Seeks {
+    /// What `term` says, if it is one of the field's texts.
+    pub fn read<'t>(&self, term: &'t str) -> Option<Entry<'t>> {
+        Entry::read(term, self.contexts.is_some())
+    }
+
+    /// The score of `entry`; `None` when it is not found.
+    pub fn score(&self, entry: &Entry<'_>) -> Option<f32> {
+        let boost = match (&self.contexts, entry.context) {
+            (Some(wanted), Some(context)) => wanted.boost(context)?,
+            _ => 0,
+        };
+        let same = u32::try_from(self.finds.same(entry.form)?).unwrap_or(u32::MAX);
+        Some(score(entry.weight, float(boost) + float(same)))
+    }
 }
 
 /// A search of one field of a shard.
@@ -29,11 +70,11 @@ pub struct Scan<'a> {
     field: Field,
     /// What the terms of the field start with.
     base: Vec<u8>,
-    finds: &'a Finds,
+    seeks: &'a Seeks,
 }
 
 impl<'a> Scan<'a> {
-    pub fn of(ctx: &'a Context<'a>, path: &str, finds: &'a Finds) -> Self {
+    pub fn of(ctx: &'a Context<'a>, path: &str, seeks: &'a Seeks) -> Self {
         let field = ctx.schema.fields;
         let mut base = Term::from_field_json_path(field, path, true);
         base.append_type_and_str("");
@@ -41,7 +82,7 @@ impl<'a> Scan<'a> {
             ctx,
             field,
             base: base.serialized_value_bytes().to_vec(),
-            finds,
+            seeks,
         }
     }
 
@@ -51,6 +92,14 @@ impl<'a> Scan<'a> {
     ///
     /// Any tantivy failure.
     pub fn run(&self, best: &mut Best) -> tantivy::Result<()> {
+        // What the terms to read start with, and whether the words follow.
+        let starts: Vec<(Vec<u8>, bool)> = match &self.seeks.contexts {
+            Some(wanted) => wanted
+                .starts()
+                .map(|(start, is_whole)| ([&self.base, start.as_bytes()].concat(), is_whole))
+                .collect(),
+            None => vec![(self.base.clone(), true)],
+        };
         let mut before = 0;
         for (ord, reader) in (0..).zip(self.ctx.searcher.segment_readers()) {
             let mut segment = Segment {
@@ -61,60 +110,48 @@ impl<'a> Scan<'a> {
                 pace: Pace::default(),
                 best: &mut *best,
             };
-            match self.finds {
-                Finds::Starts(starts) => {
-                    for start in starts {
-                        self.starting(start, &mut segment, |entry| Some(score(entry.weight, 0)))?;
+            for (base, is_whole) in &starts {
+                match &self.seeks.finds {
+                    Finds::Starts(starts) if *is_whole => {
+                        for start in starts {
+                            let start = [base, start.as_bytes()].concat();
+                            self.starting(start, &mut segment)?;
+                        }
                     }
+                    Finds::Near(near) if *is_whole => {
+                        self.through(near.under(base), &mut segment)?;
+                    }
+                    _ => self.starting(base.clone(), &mut segment)?,
                 }
-                Finds::Regex(regex) => self.starting("", &mut segment, |entry| {
-                    let found = regex.is_start(entry.form);
-                    found.then(|| score(entry.weight, 0))
-                })?,
-                Finds::Near(near) => self.near(near, &mut segment)?,
             }
             before += u64::from(reader.max_doc());
         }
         Ok(())
     }
 
-    /// Adds the terms that start with `start`, with their `scored`.
-    fn starting(
+    /// Adds the texts whose terms start with `start`.
+    fn starting(&self, start: Vec<u8>, segment: &mut Segment<'_>) -> tantivy::Result<()> {
+        self.through(After { start, word: None }, segment)
+    }
+
+    /// Adds the texts whose terms `automaton` finds.
+    fn through(
         &self,
-        start: &str,
+        automaton: impl Automaton<State: Clone>,
         segment: &mut Segment<'_>,
-        scored: impl Fn(&Entry<'_>) -> Option<f32>,
     ) -> tantivy::Result<()> {
         let index = segment.reader.inverted_index(self.field)?;
-        let start = [&self.base[..], start.as_bytes()].concat();
-        let after = After { start, word: None };
-        let mut stream = index.terms().search(after).into_stream()?;
+        let mut stream = index.terms().search(automaton).into_stream()?;
         while !segment.pace.late() && stream.advance() {
-            if let Some(entry) = self.entry(stream.key())
-                && let Some(score) = scored(&entry)
+            let term = stream.key().get(self.base.len()..).unwrap_or_default();
+            if let Ok(term) = std::str::from_utf8(term)
+                && let Some(entry) = self.seeks.read(term)
+                && let Some(score) = self.seeks.score(&entry)
             {
                 segment.add(&entry, score, stream.value())?;
             }
         }
         Ok(())
-    }
-
-    fn near(&self, near: &Near, segment: &mut Segment<'_>) -> tantivy::Result<()> {
-        let index = segment.reader.inverted_index(self.field)?;
-        let mut stream = index.terms().search(near.under(&self.base)).into_stream()?;
-        while !segment.pace.late() && stream.advance() {
-            if let Some(entry) = self.entry(stream.key())
-                && let Some(same) = near.same(entry.form)
-            {
-                segment.add(&entry, score(entry.weight, same), stream.value())?;
-            }
-        }
-        Ok(())
-    }
-
-    fn entry<'k>(&self, key: &'k [u8]) -> Option<Entry<'k>> {
-        let term = std::str::from_utf8(key.get(self.base.len()..)?).ok()?;
-        Entry::read(term)
     }
 }
 
@@ -157,19 +194,16 @@ impl Segment<'_> {
     }
 }
 
-/// The score of a text of this `weight` that has the first `same` letters of the prefix, as Lucene's `CompletionScorer` has
-/// it: 0 of either does not count.
-fn score(weight: u32, same: usize) -> f32 {
-    let (weight, same) = (
-        float(weight),
-        float(u32::try_from(same).unwrap_or(u32::MAX)),
-    );
-    if same <= 0.0 {
+/// The score of a text of this `weight`, as Lucene's `CompletionScorer` has it: 0 of either does not count. `boost` is that
+/// of the context and how many of the prefix's first letters the text has.
+fn score(weight: u32, boost: f32) -> f32 {
+    let weight = float(weight);
+    if boost <= 0.0 {
         weight
     } else if weight <= 0.0 {
-        same
+        boost
     } else {
-        weight * same
+        weight * boost
     }
 }
 

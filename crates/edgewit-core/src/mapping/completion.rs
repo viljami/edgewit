@@ -4,11 +4,15 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+pub mod contexts;
+
+pub use contexts::{ContextField, ContextKind};
+
 use super::text::find;
 use crate::{
     analysis::{Analyzer, params, registry::Analyzers},
     completion::Reads,
-    error::IndexError,
+    error::{ErrorKind, IndexError},
 };
 
 /// The analyzer of a field that names none.
@@ -33,6 +37,9 @@ pub struct CompletionField {
     pub preserve_position_increments: bool,
     /// The longest text it keeps, in UTF-16 units.
     pub max_input_length: usize,
+    /// What its texts belong to.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contexts: Vec<ContextField>,
     #[serde(skip)]
     bound: Bound,
 }
@@ -60,6 +67,7 @@ impl Default for CompletionField {
             preserve_separators: true,
             preserve_position_increments: true,
             max_input_length: 50,
+            contexts: Vec::new(),
             bound: Bound::default(),
         }
     }
@@ -129,6 +137,7 @@ impl CompletionField {
             | "preserve_position_increments"
             | "max_input_length"
             | "max_input_len"
+            | "contexts"
                 if value.is_null() =>
             {
                 let name = path.rsplit('.').next().unwrap_or(path);
@@ -149,9 +158,10 @@ impl CompletionField {
                 })?;
             }
             "contexts" => {
-                return Err(IndexError::mapper_parsing(format!(
-                    "[contexts] on field [{path}] of type [completion] is not supported by Edgewit yet"
-                )));
+                self.contexts = contexts::parse(value).map_err(|err| match err.kind {
+                    ErrorKind::ParseException => IndexError::mapper_parsing(err.reason),
+                    _ => err,
+                })?;
             }
             _ => return Ok(false),
         }
@@ -173,6 +183,7 @@ impl CompletionField {
                 "preserve_position_increments",
                 self.preserve_position_increments.to_string(),
             ),
+            ("contexts", contexts::render(&self.contexts).to_string()),
         ]
     }
 
@@ -193,6 +204,9 @@ impl CompletionField {
             self.preserve_position_increments.into(),
         );
         out.insert("max_input_length".to_owned(), self.max_input_length.into());
+        if !self.contexts.is_empty() {
+            out.insert("contexts".to_owned(), contexts::render(&self.contexts));
+        }
         out.into()
     }
 }

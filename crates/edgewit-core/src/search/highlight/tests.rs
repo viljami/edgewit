@@ -1,5 +1,5 @@
 use rstest::rstest;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::*;
 use crate::{error::ErrorKind, json_tree, mapping::Mappings, search::query};
@@ -9,17 +9,29 @@ fn highlight(text: &str) -> Result<Highlight, IndexError> {
     parse(&node.fields().unwrap()[0])
 }
 
+mod offsets;
+
 fn marked(highlight_body: &str, query_body: &str, source: &Value) -> Option<Value> {
-    let highlight = self::highlight(highlight_body).unwrap();
-    let query = query::parse(&json_tree::parse(query_body).unwrap()).unwrap();
+    hit(highlight_body, query_body, source).remove("highlight")
+}
+
+/// What `highlight` adds to a hit.
+fn hit(highlight_body: &str, query_body: &str, source: &Value) -> Map<String, Value> {
     let text = json!({"type": "text"});
     let mappings = Mappings::parse(&json!({"properties": {
         "message": text, "level": text, "m": text, "other": text, "tags": text, "n": {"type": "long"},
         "http": {"properties": {"msg": text}}, "host": {"type": "keyword"},
     }}))
     .unwrap();
-    let marker = Marker::new(&highlight, &query, &mappings);
-    marker.render(source).map(Value::Object)
+    hit_in(&mappings, highlight_body, query_body, source)
+}
+
+fn hit_in(mappings: &Mappings, highlight: &str, query: &str, source: &Value) -> Map<String, Value> {
+    let highlight = self::highlight(highlight).unwrap();
+    let query = query::parse(&json_tree::parse(query).unwrap()).unwrap();
+    let mut hit = Map::new();
+    Marker::new(&highlight, &query, mappings).mark(source, &mut hit);
+    hit
 }
 
 /// A value is shown as its field's normalizer writes it, and an empty one is not marked.
@@ -42,10 +54,10 @@ fn keyword_values_are_shown_normalized(
     let query = json!({"terms": {field: ["foo bar", ""]}}).to_string();
     let query = query::parse(&json_tree::parse(&query).unwrap()).unwrap();
 
-    let marker = Marker::new(&highlight, &query, &mappings);
+    let mut hit = Map::new();
+    Marker::new(&highlight, &query, &mappings).mark(&json!({field: value}), &mut hit);
 
-    let shown = marker.render(&json!({field: value}));
-    assert_eq!(shown.map_or(Value::Null, Value::Object), expected);
+    assert_eq!(hit.remove("highlight").unwrap_or_default(), expected);
 }
 
 #[test]
@@ -60,6 +72,7 @@ fn defaults_are_em_tags_and_five_fragments_of_100() {
             pattern: "*".into(),
             fragment_size: 100,
             number_of_fragments: 5,
+            offsets: false,
         }]
     );
 }
@@ -90,6 +103,11 @@ fn field_settings_override_the_top_level_ones() {
     r#"{"fragment_size": "x", "fields": {}}"#,
     ErrorKind::XContentParseException,
     "[highlight] failed to parse field [fragment_size]"
+)]
+#[case::offsets_not_a_boolean(
+    r#"{"offsets": 1, "fields": {}}"#,
+    ErrorKind::XContentParseException,
+    "[highlight] failed to parse field [offsets]"
 )]
 #[case::pre_tags_alone(
     r#"{"pre_tags": ["<"], "fields": {}}"#,

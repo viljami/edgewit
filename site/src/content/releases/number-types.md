@@ -1,5 +1,5 @@
 ---
-version: 8.4.0
+version: 9.0.0
 ---
 
 Three more number types: [`half_float` and `scaled_float`](../../guides/mappings/#decimals-in-less-space) keep prices and ratings in

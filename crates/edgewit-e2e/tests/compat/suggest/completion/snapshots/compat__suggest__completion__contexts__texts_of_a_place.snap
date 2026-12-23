@@ -1,0 +1,208 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/contexts.rs
+expression: all
+---
+{
+  "GeoJSON": [
+    [
+      "nad three",
+      "2",
+      1.0,
+      {
+        "g": "[u4pruy]"
+      }
+    ]
+  ],
+  "a boost of 0": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "[1:15] [geo] failed to parse field [boost]"
+  ],
+  "a cell and those around it": [
+    [
+      "nab five",
+      "4",
+      2.0,
+      {
+        "g": "[u4prux]"
+      }
+    ],
+    [
+      "nad three",
+      "2",
+      1.0,
+      {
+        "g": "[u4pruy]"
+      }
+    ]
+  ],
+  "a distance": [
+    [
+      "nab five",
+      "4",
+      2.0,
+      {
+        "g": "[u4prux]"
+      }
+    ],
+    [
+      "nad three",
+      "2",
+      1.0,
+      {
+        "g": "[u4pruy]"
+      }
+    ]
+  ],
+  "a latitude of letters": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "[1:13] [geo] failed to parse field [lat]"
+  ],
+  "a number": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "geo context must be an object or string"
+  ],
+  "a point": [
+    [
+      "nad three",
+      "2",
+      1.0,
+      {
+        "g": "[u4pruy]"
+      }
+    ]
+  ],
+  "a point as the context": [
+    [
+      "nad three",
+      "2",
+      1.0,
+      {
+        "g": "[u4pruy]"
+      }
+    ]
+  ],
+  "an empty context": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "[1:18] [geo] failed to parse field [context]"
+  ],
+  "an empty geohash": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "empty geohash"
+  ],
+  "another option": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "[1:7] [geo] unknown field [x]"
+  ],
+  "cells around larger ones": [
+    [
+      "nab five",
+      "4",
+      6.0,
+      {
+        "g": "[ezs42e,u4prux]"
+      }
+    ],
+    [
+      "nad three",
+      "2",
+      3.0,
+      {
+        "g": "[u4pruy]"
+      }
+    ]
+  ],
+  "cells around smaller ones": [
+    [
+      "nad three",
+      "2",
+      1.0,
+      {
+        "g": "[u4pruy]"
+      }
+    ]
+  ],
+  "fewer letters": [
+    [
+      "nab five",
+      "4",
+      2.0,
+      {
+        "g": "[u4prux]"
+      }
+    ],
+    [
+      "nad three",
+      "2",
+      1.0,
+      {
+        "g": "[u4pruy]"
+      }
+    ]
+  ],
+  "letters that are no distance": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "[1:50] [geo] failed to parse field [precision]"
+  ],
+  "no geohash": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "unsupported symbol [!] in geohash [!!]"
+  ],
+  "no letters around": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "[1:53] [geo] failed to parse field [neighbours]"
+  ],
+  "text as the context": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "[1:17] [geo] context doesn't support values of type: VALUE_STRING"
+  ],
+  "too many letters": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "[1:50] [geo] failed to parse field [precision]"
+  ],
+  "too short a distance": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "[1:50] [geo] failed to parse field [precision]"
+  ],
+  "two places": [
+    [
+      "nab five",
+      "4",
+      18.0,
+      {
+        "g": "[ezs42e,u4prux]"
+      }
+    ],
+    [
+      "nad three",
+      "2",
+      4.0,
+      {
+        "g": "[u4pruy]"
+      }
+    ]
+  ]
+}

@@ -1,0 +1,110 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/contexts.rs
+expression: all
+---
+{
+  "a distance": [
+    {
+      "name": "g",
+      "precision": 5,
+      "type": "GEO"
+    }
+  ],
+  "a fraction": [
+    {
+      "name": "g",
+      "precision": 7,
+      "type": "GEO"
+    }
+  ],
+  "a list": [
+    {
+      "name": "c",
+      "type": "CATEGORY"
+    },
+    {
+      "name": "g",
+      "precision": 6,
+      "type": "GEO"
+    }
+  ],
+  "a number as text": [
+    {
+      "name": "g",
+      "precision": 9,
+      "type": "GEO"
+    }
+  ],
+  "a path": [
+    {
+      "name": "g",
+      "path": "place",
+      "precision": 6,
+      "type": "GEO"
+    }
+  ],
+  "a path of no field": [
+    400,
+    "parse_exception",
+    "field [nowhere] referenced in context [g] is not defined in the mapping"
+  ],
+  "a path of words": [
+    400,
+    "parse_exception",
+    "field [word] referenced in context [g] must be mapped to geo_point, found [keyword]"
+  ],
+  "an empty list": [
+    400,
+    "mapper_parsing_exception",
+    "Failed to parse mapping [_doc]: expected at least one context mapping"
+  ],
+  "another parameter": [
+    400,
+    "mapper_parsing_exception",
+    "Failed to parse mapping [_doc]: Mapping definition for [c] has unsupported parameters:  [precision : 1]"
+  ],
+  "another type": [
+    400,
+    "mapper_parsing_exception",
+    "Failed to parse mapping [_doc]: No context type for [x]"
+  ],
+  "letters": [
+    {
+      "name": "g",
+      "precision": 12,
+      "type": "GEO"
+    }
+  ],
+  "no distance": [
+    400,
+    "mapper_parsing_exception",
+    "Failed to parse mapping [_doc]: For input string: \"x\""
+  ],
+  "no name": [
+    400,
+    "mapper_parsing_exception",
+    "Failed to parse mapping [_doc]: missing [name] in context mapping"
+  ],
+  "no type": [
+    400,
+    "mapper_parsing_exception",
+    "Failed to parse mapping [_doc]: missing [type] in context mapping"
+  ],
+  "null": [
+    400,
+    "mapper_parsing_exception",
+    "Failed to parse mapping [_doc]: [contexts] on mapper [s] of type [completion] must not have a [null] value"
+  ],
+  "one": [
+    {
+      "name": "c",
+      "path": "nowhere",
+      "type": "CATEGORY"
+    }
+  ],
+  "text": [
+    400,
+    "mapper_parsing_exception",
+    "Failed to parse mapping [_doc]: expected a list or an entry of context mapping"
+  ]
+}

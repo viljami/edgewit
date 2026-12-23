@@ -337,7 +337,7 @@ goes on:
 - **The node's memory** is the machine's, or the limit of its container or systemd unit when that is lower. With 512 MB,
   document writes in flight may hold 51 MB together, and a single larger `_bulk` is always refused.
 - **Every aggregation inside every other** is tested on nodes with 512 MB and 1 GB, over 100,000 different values and with
-  four clients (vNEXT): each search gets its result or a refusal, and the node stays up.
+  four clients (9.0.0): each search gets its result or a refusal, and the node stays up.
 - **A 429 is safe to send again** after a pause.
 - **`timed_out: true`** means the total and the aggregations cover only the documents seen so far. Scrolls and `_count`
   ignore `search.default_search_timeout`.

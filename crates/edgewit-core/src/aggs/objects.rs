@@ -66,6 +66,7 @@ impl Source {
             uuid: &self.meta.uuid,
             limits: &self.meta.settings.limits,
             peers: &[],
+            profile: None,
             nesting: level
                 .inside
                 .as_ref()

@@ -3,18 +3,66 @@
 //! only when given, as in OpenSearch.
 //! <https://docs.opensearch.org/3.10/mappings/#dynamic-mapping-settings>
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{
-    FieldType, Properties,
+    FieldType, Mappings, Options, Properties, Skips,
     templates::{self, DynamicTemplate},
 };
 use crate::{
+    analysis::registry::Analyzers,
     date_format::{self, FormatError},
     error::IndexError,
     fields,
 };
+
+impl Default for Mappings {
+    /// No fields, and OpenSearch's default `dynamic` without having been given it.
+    fn default() -> Self {
+        Self {
+            dynamic: Dynamic::default(),
+            dynamic_set: false,
+            properties: Properties::new(),
+            meta: None,
+            options: Options::new(),
+            detection: Detection::default(),
+            routing_required: false,
+            follows_options: true,
+            analyzers: Analyzers::builtin(),
+            skips: Skips::default(),
+            restricted: None,
+        }
+    }
+}
+
+/// For a user with field-level security or masks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Restricted {
+    /// The mappings with everything that the user may not see.
+    pub all: Arc<Mappings>,
+    /// Whether that is more than other names of masked fields.
+    pub hides_fields: bool,
+}
+
+impl Mappings {
+    /// These mappings with the fields that the user of a search may not see, and their other names.
+    #[must_use]
+    pub fn all_fields(&self) -> &Self {
+        match &self.restricted {
+            Some(restricted) => &restricted.all,
+            None => self,
+        }
+    }
+
+    /// Whether the user of a search may not see some of the fields.
+    #[must_use]
+    pub fn hides_fields(&self) -> bool {
+        matches!(&self.restricted, Some(restricted) if restricted.hides_fields)
+    }
+}
 
 /// OpenSearch's `dynamic_date_formats` when a mapping gives none.
 const DEFAULT_DATE_FORMATS: [&str; 2] = [

@@ -105,11 +105,9 @@ pub(super) fn render_hit<'a>(
             out.insert("fields".into(), Value::Object(shown));
         }
     }
-    if let Some(marked) = markers.on(hit.target, &meta.mappings).and_then(|marker| {
+    if let Some(marker) = markers.on(hit.target, &meta.mappings) {
         let source = serde_json::from_slice(bytes).unwrap_or(Value::Null);
-        marker.render(&source)
-    }) {
-        out.insert("highlight".into(), Value::Object(marked));
+        marker.mark(&source, &mut out);
     }
     if !(request.sort.is_empty() || fields.len() == 1 && fields[0].kind == SortKind::Score) {
         let sort = fields

@@ -31,6 +31,7 @@ such a document could contradict its own metadata.
 - Upgrade every node of a cluster before using either: an older node keeps the parameter and refuses the value.
 - **Documented divergences:**
   - A `term` or `match` on `_ignored` scores 1.0, as on `_routing`, where OpenSearch scores with BM25.
-  - Field-level security leaves hidden fields out of `_ignored`. OpenSearch shows their names.
+  - Field-level security leaves hidden fields out of `_ignored`, and for its users no query on `_ignored` matches.
+    OpenSearch shows their names.
   - `GET` shows `_ignored` at any time. OpenSearch leaves it out of a changed document until the next refresh.
   - `fields` on a `boolean` with a skipped value leaves it out, where OpenSearch fails the search.

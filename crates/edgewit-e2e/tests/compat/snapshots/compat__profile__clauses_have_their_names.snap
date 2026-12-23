@@ -1,0 +1,54 @@
+---
+source: crates/edgewit-e2e/tests/compat/profile.rs
+expression: shown
+---
+[
+  [
+    "ConstantScoreQuery",
+    "ConstantScore(k:a)"
+  ],
+  [
+    "TermQuery",
+    "t:fox"
+  ],
+  [
+    "BooleanQuery",
+    "t:red t:fox"
+  ],
+  [
+    "BoostQuery",
+    "(t:fox)^3.0"
+  ],
+  [
+    "PhraseQuery",
+    "t:\"red fox\""
+  ],
+  [
+    "ApproximateScoreQuery",
+    "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=n:[3 TO 2147483647], dvQuery=n:[3 TO 2147483647]), approximationQuery=Approximate(n:[3 TO 2147483647]))"
+  ],
+  [
+    "ConstantScoreQuery",
+    "ConstantScore(FieldExistsQuery [field=late])"
+  ],
+  [
+    "ConstantScoreQuery",
+    "ConstantScore(t:fox)"
+  ],
+  [
+    "BooleanQuery",
+    "+t:fox -t:red"
+  ],
+  [
+    "DisjunctionMaxQuery",
+    "(t:red | t:fox)~0.5"
+  ],
+  [
+    "BooleanQuery",
+    "+t:red +t:fox"
+  ],
+  [
+    "ApproximateScoreQuery",
+    "ApproximateScoreQuery(originalQuery=*:*, approximationQuery=Approximate(*:*))"
+  ]
+]
