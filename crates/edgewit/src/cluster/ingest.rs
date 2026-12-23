@@ -35,7 +35,7 @@ pub const DONE: &str = "x-edgewit-ingested";
 
 /// The first version whose nodes know [`DONE`]. Until every node does, the node with the shard runs the pipelines, and
 /// none may move a document.
-pub const SINCE: (u64, u64) = (7, 14);
+pub const SINCE: (u64, u64) = (7, 13);
 
 /// Whether the pipelines of the write with `headers` ran.
 #[must_use]
