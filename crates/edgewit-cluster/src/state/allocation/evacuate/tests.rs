@@ -302,3 +302,21 @@ fn a_forced_zone_without_nodes_leaves_new_replicas_unassigned() {
     );
     assert!(moves(&state).is_empty());
 }
+
+/// The only copy of a shard is on the node that left: no other node could copy it.
+#[test]
+fn a_primary_on_a_node_that_left_stays() {
+    let (mut state, mut version) = settled();
+    let mut metadata = state.metadata.clone();
+    metadata.indices.get_mut("u1").unwrap().replicas = 0;
+    state.apply(&Command::Metadata(metadata), version);
+    version += 1;
+    let filter = ("cluster.routing.allocation.exclude._name", "other");
+    cluster_filters(&mut state, &[filter], &mut version);
+    assert_eq!(held_by(&state, "a"), 1);
+
+    let live = ["b", "c"].map(str::to_owned);
+    state.apply(&Command::Live(live.into()), version);
+    assert_eq!(held_by(&state, "a"), 1);
+    assert!(moves(&state).is_empty());
+}
