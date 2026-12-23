@@ -273,17 +273,19 @@ impl Cluster {
         .await
     }
 
-    /// The name of the elected cluster manager, as node `at` sees it.
+    /// The name of the elected cluster manager, once node `at` knows one: on a busy machine a manager can lose its
+    /// election right after the cluster formed.
     async fn manager(&self, at: usize) -> String {
-        let nodes = self
-            .get(at, "/_cat/nodes?format=json&h=name,cluster_manager")
-            .await;
-        nodes
-            .as_array()
-            .and_then(|rows| rows.iter().find(|row| row["cluster_manager"] == "*"))
-            .and_then(|row| row["name"].as_str())
-            .expect("an elected cluster manager")
-            .to_owned()
+        let path = "/_cat/nodes?format=json&h=name,cluster_manager";
+        let name = |nodes: &Value| {
+            let row = nodes
+                .as_array()?
+                .iter()
+                .find(|row| row["cluster_manager"] == "*")?;
+            row["name"].as_str().map(str::to_owned)
+        };
+        let nodes = self.wait(at, path, |nodes| name(nodes).is_some()).await;
+        name(&nodes).expect("an elected cluster manager")
     }
 
     async fn stop(&mut self, at: usize) {
