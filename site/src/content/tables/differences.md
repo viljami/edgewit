@@ -143,6 +143,8 @@
 
 | `fields` | shows unmapped fields with `include_unmapped`; `format` on numbers | mapped fields only; a `format` on a field that is not a date is a 400 |
 
+| `_mapping/field` | `include_defaults=true` adds the parameters that were not set | a 400 (vNEXT) |
+
 | `_field_caps` | `index_filter` in the body | no `index_filter` (a body is a 400) |
 
 | `_cluster/allocation/explain`, `_cluster/reroute` | allocation ids, shard sizes, `retry_failed` | no `store` or `allocation_id` in explain, shard sizes count as 0, `retry_failed` does nothing |
