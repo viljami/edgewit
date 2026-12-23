@@ -8,11 +8,7 @@
 //! its primary's new node. A node that is working on as many bytes of writes as it takes refuses its operations: a client
 //! gets a 429 for each of them, and Edgewit's own writes, which no client sends again, are sent again here (ADR 0131).
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::Arc,
-    time::Duration,
-};
+use std::{collections::BTreeSet, sync::Arc, time::Duration};
 
 use axum::{
     body::{Body, Bytes, to_bytes},
@@ -25,8 +21,14 @@ use edgewit_core::{alias::routing::of_document, bulk::Parser, engine::Engine};
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
-use super::route::{Context, forward, metadata, percent_decode, routing, run_here, unavailable};
-use crate::{active_shards::WriteTimeout, auto_create::wanted, pressure::FromClient, render};
+use super::{
+    ingest::Pipelines,
+    route::{Context, metadata, percent_decode, rewritten, routing, unavailable},
+};
+use crate::{
+    active_shards::WriteTimeout, auto_create::wanted, params, pressure::FromClient, render,
+    security::audit::carried,
+};
 
 /// How long to wait for a newer cluster state before sending such operations again anyway.
 const RETRY_PAUSE: Duration = Duration::from_secs(1);
@@ -34,10 +36,6 @@ const RETRY_PAUSE: Duration = Duration::from_secs(1);
 /// How long an index another node created may take to reach this node, and how often to look.
 const ARRIVAL: Duration = Duration::from_secs(30);
 const ARRIVAL_PAUSE: Duration = Duration::from_millis(20);
-
-/// The operations of a `_bulk` that go to one node (`None`: this node, for those without a started shard): the
-/// node, and the operations' positions in the request.
-type Group = (Option<Member>, Vec<usize>);
 
 /// One operation. A bulk is held until every node has answered, so its lines share memory: with the request's body at
 /// first, and from the first send on with what was sent.
@@ -49,6 +47,8 @@ struct Operation {
     shard: Option<(String, u32)>,
     /// The missing index it asks for (ADR 0124).
     creates: Option<String>,
+    /// The item of one that its pipelines ended: it is not sent.
+    ended: Option<Value>,
 }
 
 /// The name an operation writes to, and the id and routing that select its shard.
@@ -59,6 +59,20 @@ struct Target {
 }
 
 impl Operation {
+    fn ended(item: Value) -> Self {
+        Self {
+            lines: [Bytes::new(), Bytes::new()],
+            target: Target {
+                name: String::new(),
+                id: String::new(),
+                routing: None,
+            },
+            shard: None,
+            creates: None,
+            ended: Some(item),
+        }
+    }
+
     /// The node holding the started primary of its shard in `state`; `None` runs it here.
     fn node(&self, state: &ClusterState) -> Option<Member> {
         let (uuid, number) = self.shard.as_ref()?;
@@ -80,45 +94,18 @@ fn shard_of(engine: &Engine, target: &Target) -> Option<(String, u32)> {
     Some((meta.uuid, number))
 }
 
-/// The body with the lines of the operations at `positions`, which from now on are parts of it.
-fn gather(operations: &mut [Operation], positions: &[usize]) -> Bytes {
-    let size = positions
-        .iter()
-        .flat_map(|&position| &operations[position].lines)
-        .map(|line| line.len() + 1)
-        .sum();
-    let mut body = Vec::with_capacity(size);
-    let mut ends = Vec::with_capacity(positions.len());
-    for &position in positions {
-        for line in &operations[position].lines {
-            body.extend_from_slice(line);
-            // The lines of an operation sent before end with their newline.
-            if !line.is_empty() && !line.ends_with(b"\n") {
-                body.push(b'\n');
-            }
-        }
-        ends.push(body.len());
-    }
-    let body = Bytes::from(body);
-    let mut start = 0;
-    for (&position, end) in positions.iter().zip(ends) {
-        operations[position].lines = [body.slice(start..end), Bytes::new()];
-        start = end;
-    }
-    body
-}
-
 /// Runs a `_bulk` request over the nodes.
 pub async fn run(context: &Arc<Context>, request: Request) -> Response {
-    let (parts, body) = request.into_parts();
+    let (mut parts, body) = request.into_parts();
     let Ok(body) = to_bytes(body, usize::MAX).await else {
         return StatusCode::BAD_REQUEST.into_response();
     };
     let Parsed {
         mut operations,
+        ingest_took,
         pretty,
         timeout,
-    } = match parsed(context, &parts, &body) {
+    } = match parsed(context, &mut parts, &body).await {
         Ok(parsed) => parsed,
         Err(refused) => return refused,
     };
@@ -145,12 +132,17 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
     let from_client = parts.extensions.get::<FromClient>().is_some();
     let again = |item: &Value| moved(item) || !from_client && refused(item);
     let deadline = Instant::now() + timeout.limit;
-    let mut items: Vec<Value> = vec![Value::Null; operations.len()];
-    let mut pending: Vec<usize> = (0..operations.len()).collect();
+    let mut pending: Vec<usize> = (0..operations.len())
+        .filter(|&position| operations[position].ended.is_none())
+        .collect();
+    let mut items: Vec<Value> = operations
+        .iter_mut()
+        .map(|operation| operation.ended.take().unwrap_or_default())
+        .collect();
     let mut took = 0;
     loop {
         let state = context.cluster.state();
-        let answered = match send(context, &parts, &mut operations, &pending, &state).await {
+        let answered = match send::send(context, &parts, &mut operations, &pending, &state).await {
             Ok(answered) => answered,
             Err(response) => return response,
         };
@@ -184,25 +176,40 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
             .and_then(|item| item.values().next())
             .is_some_and(|result| result.get("error").is_some())
     });
-    let body = json!({"took": took, "errors": errors, "items": items});
+    let ingest_took = ingest_took.map(|took| u64::try_from(took.as_millis()).unwrap_or(u64::MAX));
+    let mut body = json!({
+        "took": took + ingest_took.unwrap_or_default(),
+        "errors": errors,
+        "items": items,
+    });
+    if let Some(ingest_took) = ingest_took {
+        body["ingest_took"] = ingest_took.into();
+    }
     render::json(&body, pretty)
 }
 
 /// A `_bulk` request.
 struct Parsed {
     operations: Vec<Operation>,
+    /// How long their pipelines took, when any ran here.
+    ingest_took: Option<Duration>,
     /// Whether its answer is.
     pretty: bool,
     /// How long it waits for the shards it writes to.
     timeout: WriteTimeout,
 }
 
-/// The request `parts` and `body` make.
+/// The request `parts` and `body` make, after its pipelines. From then on each operation says its own routing, so
+/// `parts` say none.
 ///
 /// # Errors
 ///
 /// The answer of a single node to a request that it refuses as a whole.
-fn parsed(context: &Context, parts: &Parts, body: &Bytes) -> Result<Parsed, Response> {
+async fn parsed(
+    context: &Arc<Context>,
+    parts: &mut Parts,
+    body: &Bytes,
+) -> Result<Parsed, Response> {
     let index = parts
         .uri
         .path()
@@ -214,8 +221,28 @@ fn parsed(context: &Context, parts: &Parts, body: &Bytes) -> Result<Parsed, Resp
     crate::bulk::check(&parts.method, index.as_deref(), &parts.uri, &query)?;
     let pretty = render::is_pretty(&query)?;
     let parser = Parser::new(index).with_routing(routing(&parts.uri));
+    let pipelines = super::ingest::of(context, parts).map(|ingest| Pipelines {
+        ingest,
+        requested: params::last(&query, "pipeline").map(str::to_owned),
+    });
+    let split = if let Some(pipelines) = pipelines {
+        super::ingest::mark(&mut parts.headers);
+        let (context, body) = (Arc::clone(context), body.clone());
+        // Pipelines may work for long.
+        let split = carried(move || split::split(&context, &body, parser, Some(&pipelines)));
+        match tokio::task::spawn_blocking(split).await {
+            Ok(split) => split?,
+            Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
+        }
+    } else {
+        split::split(context, body, parser, None)?
+    };
+    if let Some(uri) = rewritten(&parts.uri, parts.uri.path(), &["routing"], &[]) {
+        parts.uri = uri;
+    }
     Ok(Parsed {
-        operations: split::split(context, body, parser)?,
+        operations: split.operations,
+        ingest_took: split.ingest_took,
         pretty,
         timeout: WriteTimeout::parse(&query)?,
     })
@@ -298,106 +325,6 @@ pub(super) fn creation_path(engine: &Engine, name: &str) -> String {
     }
 }
 
-/// Sends the operations at `positions` to their nodes in `state`, all nodes at once. Returns the longest `took` and
-/// each operation's item, or the first response that failed as a whole.
-async fn send(
-    context: &Arc<Context>,
-    parts: &Parts,
-    operations: &mut [Operation],
-    positions: &[usize],
-    state: &ClusterState,
-) -> Result<(u64, Vec<(usize, Value)>), Response> {
-    let mut groups: BTreeMap<Option<String>, Group> = BTreeMap::new();
-    for &position in positions {
-        let operation = &operations[position];
-        let node = operation.node(state);
-        let key = node.as_ref().map(|member| member.id.clone());
-        let group = groups.entry(key).or_insert_with(|| (node, Vec::new()));
-        group.1.push(position);
-    }
-    let query = parts
-        .uri
-        .query()
-        .map(|query| format!("?{query}"))
-        .unwrap_or_default();
-    let groups: Vec<_> = groups
-        .into_values()
-        .map(|(node, positions)| {
-            let body = gather(operations, &positions);
-            (node, positions, body)
-        })
-        .collect();
-    let sends = groups.into_iter().map(|(node, positions, body)| {
-        let mut request = Request::new(Body::from(body));
-        *request.method_mut() = Method::POST;
-        *request.uri_mut() = format!("/_bulk{query}").parse().unwrap_or_default();
-        *request.headers_mut() = parts.headers.clone();
-        async move {
-            let response = match &node {
-                Some(member) if member.id != context.cluster.local.id => {
-                    forward(context, member, request).await
-                }
-                _ => run_here(context, request).await,
-            };
-            (positions, response)
-        }
-    });
-    let mut items = Vec::new();
-    let mut took = 0;
-    for (positions, response) in futures_util::future::join_all(sends).await {
-        let status = response.status();
-        if !status.is_success() && status != StatusCode::TOO_MANY_REQUESTS {
-            return Err(response);
-        }
-        let (head, body) = response.into_parts();
-        let Ok(bytes) = to_bytes(body, usize::MAX).await else {
-            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
-        };
-        let Ok(Value::Object(answer)) = serde_json::from_slice::<Value>(&bytes) else {
-            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
-        };
-        if status == StatusCode::TOO_MANY_REQUESTS {
-            if !nothing_written(&answer) {
-                return Err(Response::from_parts(head, Body::from(bytes)));
-            }
-            items.extend(positions.into_iter().map(|position| {
-                let item = refusal(&operations[position], &answer);
-                (position, item)
-            }));
-            continue;
-        }
-        took = took.max(answer.get("took").and_then(Value::as_u64).unwrap_or(0));
-        let answered = answer
-            .get("items")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-        items.extend(positions.into_iter().zip(answered));
-    }
-    Ok((took, items))
-}
-
-/// The item of `operation`, whose node refused all it was sent with the error `answer`.
-fn refusal(operation: &Operation, answer: &Map<String, Value>) -> Value {
-    let action = operation.lines[0].split(|byte| *byte == b'\n').next();
-    let action: Map<String, Value> = action
-        .and_then(|line| serde_json::from_slice(line).ok())
-        .unwrap_or_default();
-    let error = answer.get("error").unwrap_or(&Value::Null);
-    action
-        .into_iter()
-        .map(|(kind, meta)| {
-            let item = json!({
-                "_index": meta["_index"],
-                "_id": meta["_id"],
-                "status": StatusCode::TOO_MANY_REQUESTS.as_u16(),
-                "error": {"type": error["type"], "reason": error["reason"]},
-            });
-            (kind, item)
-        })
-        .collect()
-}
-
 /// Whether the 429 `answer`, or a 429 item, is that of a node with too many writes in flight, which refuses before it
 /// writes anything. Others, such as a cluster block's, are not.
 fn nothing_written(answer: &Map<String, Value>) -> bool {
@@ -445,6 +372,7 @@ pub(super) fn not_primary(error: &Value) -> bool {
         })
 }
 
+mod send;
 mod split;
 #[cfg(test)]
 mod tests;

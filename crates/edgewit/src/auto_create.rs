@@ -43,6 +43,14 @@ impl FromRef<AppState> for AutoCreate {
 }
 
 impl AutoCreate {
+    /// That of the coordinating node of a cluster, with the node's `settings`.
+    pub(crate) fn coordinating(settings: &Arc<Store>) -> Self {
+        Self {
+            settings: Arc::clone(settings),
+            clustered: true,
+        }
+    }
+
     /// Creates index `name`, with its matching template, when neither an index nor an alias has the name and the
     /// setting allows it. A setting of `false` creates nothing and is no error here: the write then finds no index.
     ///

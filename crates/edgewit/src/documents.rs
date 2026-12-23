@@ -16,24 +16,19 @@ use edgewit_core::{
     alias::routing::of_document,
     catalog::IndexMeta,
     data_stream::{Op, check_write},
-    document::{self, Rules},
     engine::Engine,
     error::IndexError,
     id,
     shard::{Change, Outcome, Shard, Written},
-    store::StoredDoc,
 };
 use serde_json::{Value, json};
 
-use self::op_type::Mode;
+use self::{index::IndexRequest, op_type::Mode};
 use crate::{
     active_shards::ActiveShards,
     error::OpenSearchError,
     indices::{blocking, reject_path},
-    ingest::{
-        Ingest,
-        apply::{Prepared, Write},
-    },
+    ingest::Ingest,
     params, render,
 };
 
@@ -103,7 +98,7 @@ pub async fn put(
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    index_document(
+    index::run(
         (engine, ingest),
         IndexRequest {
             method: Method::PUT,
@@ -137,7 +132,7 @@ pub async fn post(
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    index_document(
+    index::run(
         (engine, ingest),
         IndexRequest {
             method: Method::POST,
@@ -171,7 +166,7 @@ pub async fn post_auto_id(
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    index_document(
+    index::run(
         (engine, ingest),
         IndexRequest {
             method: Method::POST,
@@ -205,7 +200,7 @@ pub async fn create_put(
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    index_document(
+    index::run(
         (engine, ingest),
         IndexRequest {
             method: Method::PUT,
@@ -239,7 +234,7 @@ pub async fn create_post(
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    index_document(
+    index::run(
         (engine, ingest),
         IndexRequest {
             method: Method::POST,
@@ -302,113 +297,6 @@ pub async fn delete(
     Ok(written_response(
         &meta, &written.0, written.1, refresh, pretty, None,
     ))
-}
-
-/// An index request as the handlers receive it.
-struct IndexRequest {
-    method: Method,
-    index: String,
-    /// `None` asks for a generated id.
-    id: Option<String>,
-    uri: Uri,
-    query: Vec<(String, String)>,
-    body: Bytes,
-}
-
-/// Indexes the body as document `id` (generated when `None`), after its ingest pipelines.
-async fn index_document(
-    (engine, ingest): (Arc<Engine>, Ingest),
-    request: IndexRequest,
-    endpoint: Mode,
-) -> Result<Response, Response> {
-    let IndexRequest {
-        method,
-        index,
-        id,
-        uri,
-        query,
-        body,
-    } = request;
-    reject_path(&method, uri.path(), &index)?;
-    let accepted = [INDEX_PARAMS, if_match::PARAMS, &[op_type::PARAM]].concat();
-    params::check(&uri, &query, &accepted)?;
-    let mode = Mode::parse(endpoint, id.is_some(), &query)?;
-    let condition = if_match::parse(&query)?;
-    let pretty = render::is_pretty(&query)?;
-    let refresh = Refresh::parse(&query)?;
-    let active = ActiveShards::parse(&query)?;
-    let pipeline = params::last(&query, "pipeline").map(str::to_owned);
-    let routing = read::routing(&query);
-    let indexed = blocking(move || {
-        if let Some(id) = &id {
-            id::check(id)?;
-        }
-        condition.validate(mode == Mode::Create || id.is_none())?;
-        let write = Write {
-            index: &index,
-            id: id.as_deref(),
-            routing: routing.as_deref(),
-            source: &String::from_utf8_lossy(&body),
-            pipeline: pipeline.as_deref(),
-        };
-        let (index, id, routing, source) = match ingest.prepare(&engine, write)?.0 {
-            Prepared::Write {
-                index,
-                id,
-                routing,
-                source,
-            } => (index, id, routing, source),
-            Prepared::Dropped { index, id } => {
-                return Ok(Indexed::Dropped(index, id.unwrap_or_default()));
-            }
-        };
-        let id = match id {
-            Some(id) => {
-                id::check(&id)?;
-                id
-            }
-            None => id::document()?,
-        };
-        ingest.auto_create.ensure(&engine, &index)?;
-        let (mut meta, mut shard) = engine.index_routed(&index, &id, routing.as_deref())?;
-        check_write(&meta, &index, mode.op(&condition))?;
-        meta.settings.allow(&meta.name, Level::Write)?;
-        meta.settings.followed(&meta.name)?;
-        let fields = document::parse(source.as_bytes())?;
-        if engine.map_dynamic(&meta, &id, &fields)?.is_some() {
-            (meta, shard) = engine.index_routed(&index, &id, routing.as_deref())?;
-        }
-        document::check(&Rules::of(&meta), &id, &fields)?;
-        let routing = of_document(&meta, &index, routing.as_deref())?;
-        active.wait(&meta, &shard)?;
-        let index = |current: Option<&StoredDoc>| match (mode, current) {
-            (Mode::Create, Some(current)) => Err(IndexError::document_exists(
-                &id,
-                current.version,
-                &meta.name,
-                &meta.uuid,
-            )),
-            _ => Ok(Change::Index(source)),
-        };
-        let index = condition.guard(&meta, &id, shard.primary_term(), Box::new(index));
-        let written = shard.write_routed(&id, routing, index)?;
-        refresh.apply(&shard)?;
-        Ok(Indexed::Written(Box::new(meta), id, written))
-    })
-    .await?;
-    Ok(match indexed {
-        Indexed::Written(meta, id, written) => {
-            written_response(&meta, &id, written, refresh, pretty, None)
-        }
-        Indexed::Dropped(index, id) => render::json(&dropped(&index, &id), pretty),
-    })
-}
-
-/// What became of an indexed document.
-enum Indexed {
-    Written(Box<IndexMeta>, String, Written),
-    /// An ingest pipeline dropped it: the index and id it had.
-    Dropped(String, String),
 }
 
 /// OpenSearch's answer for a document an ingest pipeline dropped: a `noop` of version -3 that wrote no copy.
@@ -490,6 +378,7 @@ fn encode(segment: &str) -> String {
 }
 
 pub(crate) mod if_match;
+pub(crate) mod index;
 pub(crate) mod op_type;
 pub mod read;
 #[cfg(test)]

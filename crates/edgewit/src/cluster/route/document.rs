@@ -15,20 +15,41 @@ use tokio::time::Instant;
 
 use super::{Context, forward, percent_decode, routing, run_here};
 use crate::{
-    active_shards::WriteTimeout, cluster::bulk, documents::if_match, error::OpenSearchError,
+    active_shards::WriteTimeout,
+    cluster::{
+        bulk,
+        ingest::{self, Ready},
+    },
+    documents::if_match,
+    error::OpenSearchError,
 };
 
 /// How long to wait for the cluster state that made a node refuse a document, and how often to look.
 const NEWER_STATE: Duration = Duration::from_secs(1);
 const NEWER_STATE_PAUSE: Duration = Duration::from_millis(20);
 
-/// A request on one document: on the node holding its shard.
+/// A request on one document: on the node holding its shard, which for a write depends on its pipelines.
 pub(super) async fn document(
     context: &Arc<Context>,
     request: Request,
     index: &str,
     id: &str,
 ) -> Response {
+    match ingest::document(context, request, index, Some(id)).await {
+        Ok(Ready {
+            request,
+            moved: None,
+        }) => routed(context, request, index, id).await,
+        Ok(Ready {
+            request,
+            moved: Some((index, id)),
+        }) => routed(context, request, &index, &id).await,
+        Err(answer) => answer,
+    }
+}
+
+/// [`document`], after the pipelines of a write.
+async fn routed(context: &Arc<Context>, request: Request, index: &str, id: &str) -> Response {
     let name = percent_decode(index);
     // As in OpenSearch, an update creates an index but no data stream.
     let updates = request.uri().path().contains("/_update/");
@@ -46,7 +67,7 @@ pub(super) async fn document(
         name
     };
     let routing = routing(request.uri());
-    let routed = (id, routing.as_deref());
+    let selected = (id, routing.as_deref());
     let (parts, body) = request.into_parts();
     let Ok(body) = to_bytes(body, usize::MAX).await else {
         return StatusCode::BAD_REQUEST.into_response();
@@ -60,7 +81,7 @@ pub(super) async fn document(
         + waits
             .as_ref()
             .map_or(NEWER_STATE, |waits| waits.timeout.limit);
-    let mut place = place(context, &name, routed).await;
+    let mut place = place(context, &name, selected).await;
     loop {
         let request = Request::from_parts(parts.clone(), Body::from(body.clone()));
         let response = match &place {
@@ -83,7 +104,7 @@ pub(super) async fn document(
             return response;
         }
         let look_until = deadline.min(Instant::now() + NEWER_STATE);
-        let newer = moved(context, &name, routed, &place, look_until).await;
+        let newer = moved(context, &name, selected, &place, look_until).await;
         if Instant::now() >= deadline {
             return match (waits, place) {
                 (Some(waits), Some((unavailable, _))) => waits.over(unavailable).into_response(),
@@ -209,6 +230,17 @@ pub(super) async fn auto_id(context: &Arc<Context>, request: Request, index: &st
         // Refused as on a single node: a document without an id has no version to compare with.
         return run_here(context, request).await;
     }
+    let request = match ingest::document(context, request, index, None).await {
+        Ok(Ready {
+            request,
+            moved: None,
+        }) => request,
+        Ok(Ready {
+            request,
+            moved: Some((index, id)),
+        }) => return routed(context, request, &index, &id).await,
+        Err(answer) => return answer,
+    };
     let id = match edgewit_core::id::document() {
         Ok(id) => id,
         Err(err) => return OpenSearchError::from(IndexError::from(err)).into_response(),
@@ -228,7 +260,7 @@ pub(super) async fn auto_id(context: &Arc<Context>, request: Request, index: &st
         Err(_) => return StatusCode::BAD_REQUEST.into_response(),
     }
     parts.method = Method::PUT;
-    document(context, Request::from_parts(parts, body), index, &id).await
+    routed(context, Request::from_parts(parts, body), index, &id).await
 }
 
 /// Whether the write to `uri` carries a condition, or one that cannot be read.

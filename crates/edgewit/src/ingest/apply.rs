@@ -19,10 +19,10 @@ use edgewit_core::{
     },
     settings::IndexSettings,
 };
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
-use super::Ingest;
-use crate::{auto_create::AutoCreate, security::bodies};
+use super::{Ingest, Stage};
+use crate::{auto_create::AutoCreate, documents::Refresh, security::bodies};
 
 /// What a write does after its pipelines.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,13 +55,16 @@ impl Ingest {
     ///
     /// # Errors
     ///
-    /// A missing pipeline, a source that is not an object, a processor's failure, a final pipeline that changes the
+    /// A missing pipeline, a source that is not an object, a processor's failure, an empty id, a final pipeline that changes the
     /// index, or an index that the caller may not write to.
     pub fn prepare(
         &self,
         engine: &Engine,
         write: Write<'_>,
     ) -> Result<(Prepared, bool), IndexError> {
+        if self.stage == Stage::Done {
+            return Ok((unchanged(write), false));
+        }
         let settings = settings_for(engine, write.index);
         let first = match write.pipeline {
             Some(named) => Some(named.to_owned()),
@@ -125,18 +128,24 @@ impl Ingest {
             .take_metadata("_index")
             .unwrap_or_else(|| write.index.to_owned());
         let id = doc.take_metadata("_id");
+        if id.as_deref() == Some("") {
+            return Err(IndexError::illegal_argument(
+                "if _id is specified it must not be empty",
+            ));
+        }
         let routing = doc
             .take_metadata("_routing")
             .filter(|routing| !routing.is_empty());
-        // In a cluster this node holds the shard of the request's routing, which therefore stays (ADR 0097).
-        let routing = if self.clustered {
+        // This node holds the shard of the request's routing, which therefore stays (ADR 0097).
+        let routed = self.stage == Stage::Shard;
+        let routing = if routed {
             write.routing.map(str::to_owned)
         } else {
             routing
         };
-        if self.clustered && (index != write.index || id.as_deref() != write.id) {
+        if routed && (index != write.index || id.as_deref() != write.id) {
             return Err(IndexError::illegal_argument(
-                "an ingest pipeline that changes [_index] or [_id] is not supported by Edgewit in a cluster",
+                "an ingest pipeline that changes [_index] or [_id] needs every node of the cluster to run Edgewit 7.14 or later",
             ));
         }
         if index != write.index
@@ -211,16 +220,7 @@ impl Ingest {
                 }
                 Err(error) => {
                     ran = true;
-                    batch.done.push((
-                        position,
-                        Done::Failed(edgewit_core::bulk::Item {
-                            action: operation.action,
-                            index: operation.index,
-                            id: operation.id.unwrap_or_default(),
-                            copies: 0,
-                            result: Err(error),
-                        }),
-                    ));
+                    batch.done.push((position, Done::failed(operation, error)));
                 }
             }
         }
@@ -241,10 +241,25 @@ pub struct Batch {
 }
 
 impl Batch {
+    /// Fails the operations whose id, which a pipeline may have given, OpenSearch refuses: as a line of a `_bulk` body
+    /// it would refuse the others too.
+    pub(crate) fn check_ids(&mut self) {
+        for (position, operation) in std::mem::take(&mut self.write) {
+            let checked = operation
+                .id
+                .as_deref()
+                .map_or(Ok(()), edgewit_core::id::check);
+            match checked {
+                Ok(()) => self.write.push((position, operation)),
+                Err(error) => self.done.push((position, Done::failed(operation, error))),
+            }
+        }
+    }
+
     /// Creates the missing indices the operations ask for (ADR 0124). The operations on one that is refused fail,
     /// deletes included, as in OpenSearch; deletes alone ask for no index.
     pub(crate) fn create_missing(&mut self, engine: &Engine, auto_create: &AutoCreate) {
-        use edgewit_core::bulk::{Action, Item};
+        use edgewit_core::bulk::Action;
         let asked: BTreeSet<&str> = self
             .write
             .iter()
@@ -261,16 +276,9 @@ impl Batch {
         for (position, operation) in std::mem::take(&mut self.write) {
             match refused.get(&operation.index) {
                 None => self.write.push((position, operation)),
-                Some(error) => self.done.push((
-                    position,
-                    Done::Failed(Item {
-                        action: operation.action,
-                        index: operation.index,
-                        id: operation.id.unwrap_or_default(),
-                        copies: 0,
-                        result: Err(error.clone()),
-                    }),
-                )),
+                Some(error) => self
+                    .done
+                    .push((position, Done::failed(operation, error.clone()))),
             }
         }
     }
@@ -285,6 +293,31 @@ pub enum Done {
         index: String,
         id: String,
     },
+}
+
+impl Done {
+    fn failed(operation: edgewit_core::bulk::Operation, error: IndexError) -> Self {
+        Self::Failed(edgewit_core::bulk::Item {
+            action: operation.action,
+            index: operation.index,
+            id: operation.id.unwrap_or_default(),
+            copies: 0,
+            result: Err(error),
+        })
+    }
+
+    /// Its entry in the `items` of a `_bulk` answer.
+    pub(crate) fn render(self) -> Value {
+        match self {
+            // An error says nothing about a refresh.
+            Self::Failed(item) => crate::bulk::render_item(item, Refresh::No),
+            Self::Dropped { action, index, id } => {
+                let mut fields = crate::documents::dropped(&index, &id);
+                fields["status"] = 200.into();
+                json!({action.as_str(): fields})
+            }
+        }
+    }
 }
 
 /// Runs the stored pipeline `id` on `doc`.

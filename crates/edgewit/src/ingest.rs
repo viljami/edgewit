@@ -19,8 +19,13 @@ use edgewit_security::Subject;
 use serde_json::{Map, Value, json};
 
 use crate::{
-    auto_create::AutoCreate, error::OpenSearchError, indices::blocking, params, render,
-    security::Caller, state::AppState,
+    auto_create::AutoCreate,
+    cluster::{self, Cluster},
+    error::OpenSearchError,
+    indices::blocking,
+    params, render,
+    security::Caller,
+    state::AppState,
 };
 
 const PUT_PARAMS: &[&str] = &["timeout", "cluster_manager_timeout", "master_timeout"];
@@ -28,26 +33,54 @@ const GET_PARAMS: &[&str] = &["cluster_manager_timeout", "master_timeout"];
 
 type Params = Query<Vec<(String, String)>>;
 
-/// What writes and the pipeline APIs run with: the stored pipelines, and whether this node is in a cluster.
+/// What writes and the pipeline APIs run with: the stored pipelines, and who asks where.
 #[derive(Debug, Clone)]
 pub struct Ingest {
     pub pipelines: Arc<Pipelines>,
-    /// In a cluster a document is routed before its pipelines run, so a pipeline may not move it (ADR 0042).
-    pub clustered: bool,
+    /// Where the write is when its pipelines would run.
+    pub(crate) stage: Stage,
     /// Creates the index a document goes to when it is missing (ADR 0124).
     pub(crate) auto_create: AutoCreate,
     /// Who writes, when security is on: a pipeline may move a document only where they may write.
     pub(crate) caller: Option<Arc<Subject>>,
 }
 
+/// Where a write is when its pipelines would run (ADR 0157).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Stage {
+    /// On a single node, or on the node of a cluster that the client asked: a pipeline may move the document.
+    Unrouted,
+    /// On the node with the document's shard, while a node of the cluster is too old for [`Stage::Unrouted`]: a pipeline
+    /// may not move the document.
+    Shard,
+    /// On the node with the document's shard, after the node that the client asked ran the pipelines.
+    Done,
+}
+
 impl FromRef<AppState> for Ingest {
     fn from_ref(state: &AppState) -> Self {
         Self {
             pipelines: Arc::clone(&state.node.pipelines),
-            clustered: state.cluster.is_some(),
+            stage: if state.cluster.is_some() {
+                Stage::Shard
+            } else {
+                Stage::Unrouted
+            },
             auto_create: AutoCreate::from_ref(state),
             caller: None,
         }
+    }
+}
+
+impl Ingest {
+    /// That of a node of `cluster` which writes documents through the cluster's `_bulk`: it runs their pipelines before
+    /// they are routed, once every node knows such documents and when the user is known whose rights count.
+    pub(crate) fn before_routing(mut self, cluster: &Cluster) -> Self {
+        let known = self.caller.is_some() || cluster.security.get().is_none();
+        if known && cluster.state().all_have(cluster::ingest::SINCE) {
+            self.stage = Stage::Unrouted;
+        }
+        self
     }
 }
 
@@ -60,10 +93,14 @@ impl FromRequestParts<AppState> for Ingest {
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
         let caller = parts.extensions.get::<Caller>();
-        Ok(Self {
+        let mut ingest = Self {
             caller: caller.map(|caller| Arc::clone(&caller.0)),
             ..Self::from_ref(state)
-        })
+        };
+        if ingest.stage == Stage::Shard && cluster::ingest::is_done(&parts.headers) {
+            ingest.stage = Stage::Done;
+        }
+        Ok(ingest)
     }
 }
 

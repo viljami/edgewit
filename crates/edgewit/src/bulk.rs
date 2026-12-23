@@ -15,7 +15,7 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
-    bulk::{self, Action, Item, Operation, Parser},
+    bulk::{self, Item, Operation, Parser},
     engine::Engine,
     error::IndexError,
     shard::Outcome,
@@ -209,18 +209,15 @@ async fn run(
     };
     let parser = Parser::new(index).with_routing(crate::documents::read::routing(query));
     let (entries, ingest_took) = read(&writer, parser, body).await?;
-    let errors = entries
-        .iter()
-        .any(|entry| matches!(entry, Entry::Item(item) if item.result.is_err()));
+    let errors = entries.iter().any(|entry| match entry {
+        Entry::Item(item) | Entry::Done(Done::Failed(item)) => item.result.is_err(),
+        Entry::Done(Done::Dropped { .. }) => false,
+    });
     let items: Vec<Value> = entries
         .into_iter()
         .map(|entry| match entry {
             Entry::Item(item) => render_item(item, refresh),
-            Entry::Dropped { action, index, id } => {
-                let mut fields = crate::documents::dropped(&index, &id);
-                fields["status"] = 200.into();
-                json!({action.as_str(): fields})
-            }
+            Entry::Done(done) => done.render(),
         })
         .collect();
     let millis = |elapsed: Duration| u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
@@ -246,12 +243,8 @@ struct Writer {
 /// One entry of `items`.
 enum Entry {
     Item(Item),
-    /// An ingest pipeline dropped the document.
-    Dropped {
-        action: Action,
-        index: String,
-        id: String,
-    },
+    /// It ended before the write.
+    Done(Done),
 }
 
 /// Reads the body chunk by chunk and writes each full batch before reading on. Returns the entries, and how long
@@ -392,13 +385,8 @@ async fn write(
             .zip(written)
             .map(|(position, item)| (position, Entry::Item(item)))
             .collect();
-        entries.extend(batch.done.into_iter().map(|(position, done)| {
-            let entry = match done {
-                Done::Failed(item) => Entry::Item(item),
-                Done::Dropped { action, index, id } => Entry::Dropped { action, index, id },
-            };
-            (position, entry)
-        }));
+        let done = batch.done.into_iter();
+        entries.extend(done.map(|(position, done)| (position, Entry::Done(done))));
         entries.sort_by_key(|(position, _)| *position);
         Ok((entries, batch.took))
     })

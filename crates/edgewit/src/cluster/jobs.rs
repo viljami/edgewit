@@ -91,7 +91,7 @@ impl Peers for Gateway {
             lines.push_str(&doc.to_string());
             lines.push('\n');
         }
-        let answer = self.bulk(lines, true)?;
+        let answer = self.bulk(lines, true, false)?;
         let failure = answer
             .get("items")
             .and_then(Value::as_array)
@@ -104,8 +104,11 @@ impl Peers for Gateway {
         }
     }
 
-    fn bulk(&self, body: String, refresh: bool) -> Result<Value, String> {
-        let request = request(&format!("/_bulk?refresh={refresh}"), body);
+    fn bulk(&self, body: String, refresh: bool, ingested: bool) -> Result<Value, String> {
+        let mut request = request(&format!("/_bulk?refresh={refresh}"), body);
+        if ingested {
+            super::ingest::mark(request.headers_mut());
+        }
         block_on(answer(super::bulk::run(&self.context, request))).map(Value::Object)
     }
 
