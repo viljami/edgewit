@@ -325,6 +325,19 @@ curl 'localhost:9200/orders/_search?routing=tenant-7'
 Reads, updates and deletes of a routed document need its routing too. With `"_routing": {"required": true}` in the
 mappings, a write or read without one is refused, so a missing routing cannot put a document on the wrong shard.
 
+A large tenant fills one shard while the others stay small. `routing_partition_size` spreads each routing over several
+shards, and a search with the routing reads only those (vNEXT):
+
+```sh
+curl -X PUT 'localhost:9200/orders' -H 'content-type: application/json' -d '{
+  "settings": {"number_of_shards": 8, "number_of_routing_shards": 16, "routing_partition_size": 4},
+  "mappings": {"_routing": {"required": true}}
+}'
+```
+
+Here a tenant is on 2 or 3 of the 8 shards: 4 neighbouring routing shards, 2 to a shard. With the default 1024 routing
+shards, 128 to a shard, a partition of 4 would leave most tenants on one.
+
 Remove one tenant's documents without reading the others' shards (7.6.0):
 
 ```sh
