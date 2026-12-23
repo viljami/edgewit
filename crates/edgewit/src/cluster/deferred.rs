@@ -148,6 +148,13 @@ async fn top_hits(
 ) -> Result<Value, Response> {
     let mut body = options.as_object().cloned().unwrap_or_default();
     body.entry("size").or_insert(json!(3));
+    // Hits sorted by a field are not scored again, as on one node.
+    let sorted = body
+        .get("sort")
+        .is_some_and(|sort| sort.as_array().is_none_or(|sorts| !sorts.is_empty()));
+    if let Some(rescore) = scope.2.get("rescore").filter(|_| !sorted) {
+        body.insert("rescore".to_owned(), rescore.clone());
+    }
     let found = search(scope, conditions, body).await?;
     let hits = &found["hits"];
     Ok(

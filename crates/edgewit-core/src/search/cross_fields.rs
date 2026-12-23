@@ -2,10 +2,10 @@
 //! any of them and `operator` and `minimum_should_match` count words, not fields.
 //! <https://docs.opensearch.org/3.10/query-dsl/full-text/multi-match/#cross-fields>
 
-use std::borrow::Cow;
+use std::{borrow::Cow, convert::Infallible};
 
 use serde_json::Value;
-use tantivy::query::EmptyQuery;
+use tantivy::{Searcher, query::EmptyQuery};
 
 use super::{
     bm25::Stats,
@@ -16,6 +16,7 @@ use super::{
     places::{Place, Places},
     query::{Bool, Query},
     stacked::{self, Clauses, Leaves, Stacked},
+    statistics::Key,
     text::{stats_of, term_among, term_doc_freq},
 };
 use crate::{
@@ -311,6 +312,8 @@ pub fn compile(ctx: &Context<'_>, query: &Blended) -> Result<Compiled, IndexErro
             }
             return Err(refused);
         }
+        // Looked up for a word this shard lacks too: other nodes add these counts to theirs.
+        let stats = stats_of(ctx, field);
         let doc_freq = term_doc_freq(ctx, field, word);
         if doc_freq > 0 {
             found.push(Found {
@@ -318,19 +321,19 @@ pub fn compile(ctx: &Context<'_>, query: &Blended) -> Result<Compiled, IndexErro
                 word,
                 boost,
                 doc_freq,
-                stats: stats_of(ctx, field),
+                stats,
             });
         }
     }
+    let read = |searcher: &Searcher| {
+        let segments = searcher.segment_readers().iter();
+        let documents = segments.map(|reader| u64::from(reader.max_doc())).sum();
+        Ok::<_, Infallible>([documents, 0, 0])
+    };
+    let Ok([documents, ..]) = ctx.counted(|| Key::Documents, read);
     if found.len() > 1 {
-        let documents = ctx.weighed_by().iter().map(|searcher| {
-            let segments = searcher.segment_readers().iter();
-            segments
-                .map(|reader| u64::from(reader.max_doc()))
-                .sum::<u64>()
-        });
         let words = found.iter().map(|found| found.stats.sum_total_term_freq);
-        let most = words.chain([documents.sum()]).min().unwrap_or(0);
+        let most = words.chain([documents]).min().unwrap_or(0);
         let own: Vec<u64> = found.iter().map(|found| found.doc_freq).collect();
         for (found, doc_freq) in found.iter_mut().zip(blend(&own, most)) {
             found.doc_freq = doc_freq;

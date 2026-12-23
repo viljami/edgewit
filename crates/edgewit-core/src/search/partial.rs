@@ -24,7 +24,9 @@ use super::{
     render_hit,
     request::SearchRequest,
     sort::{Key, SortField, score_value},
-    sort_specs, suggest,
+    sort_specs,
+    statistics::{self, Peers},
+    suggest,
 };
 use crate::{
     aggs::{self, Reduction, state::State},
@@ -206,11 +208,7 @@ fn placed(
     let field_sorted = !request.sort.is_empty() && !specs.iter().any(|spec| spec.field == "_score");
     let scoring = !field_sorted || request.track_scores;
     let engine_aggs = request.aggs.as_deref().map(aggs::top_hits::strip);
-    let peers: Vec<tantivy::Searcher> = if request.dfs {
-        targets.iter().map(|(_, shard)| shard.searcher()).collect()
-    } else {
-        Vec::new()
-    };
+    let searchers = statistics::searchers(targets, request);
     let mut markers = Markers::of(request);
     let mut partials = Vec::with_capacity(targets.len());
     for (target, (meta, shard)) in targets.iter().enumerate() {
@@ -227,7 +225,7 @@ fn placed(
             now,
             target,
             place: places.get(target).copied().unwrap_or(target),
-            peers: &peers,
+            peers: Peers::of(request, &searchers),
             charge: &charge,
             clocks: None,
         };

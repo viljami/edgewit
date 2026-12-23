@@ -16,6 +16,7 @@ use crate::{
         compile::Context,
         knn::{Found, Near},
         request::SearchRequest,
+        statistics::Peers,
     },
     stop,
     store::memory::Memory,
@@ -147,10 +148,10 @@ pub fn each(
         )
     };
     let few = ctx.nesting.scope.is_some() || ctx.searcher.num_docs() <= WEIGHED_DOCS;
-    if weighed && few && ctx.peers.is_empty() {
+    if weighed && few && ctx.peers.searchers.is_empty() {
         let mut batch = batch()?;
         if batch.fill(&everything(ctx)?, WEIGHED_OBJECTS)?.is_empty() {
-            return batch.visit(&[], visit);
+            return batch.visit(Peers::default(), visit);
         }
     }
     let found;
@@ -167,10 +168,10 @@ pub fn each(
             &found
         }
     };
-    let peers = match ctx.peers {
-        [] if weighed => std::slice::from_ref(ctx.searcher),
-        peers => peers,
-    };
+    let mut peers = ctx.peers;
+    if weighed && peers.searchers.is_empty() {
+        peers.searchers = std::slice::from_ref(ctx.searcher);
+    }
     loop {
         let mut batch = batch()?;
         parents = batch.fill(parents, BATCH)?;
@@ -378,7 +379,7 @@ impl<'a> Batch<'a> {
     /// Calls `visit` with the objects, as a query scored with the statistics of `peers` sees them.
     fn visit(
         self,
-        peers: &[Searcher],
+        peers: Peers<'_>,
         visit: &mut dyn FnMut(&Context<'_>, &Objects) -> Result<(), IndexError>,
     ) -> Result<(), IndexError> {
         let unscored = self.unscored;

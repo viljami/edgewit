@@ -1,8 +1,10 @@
 //! Full-text queries for one shard (ADR 0011): query text analyzed with the field's search analyzer and scored with
 //! BM25 as OpenSearch scores it (`bm25`). On a field that is not `text`, `match` is a `term` query.
 
+use std::convert::Infallible;
+
 use tantivy::{
-    Term,
+    Searcher, Term,
     query::{AllQuery, ConstScoreQuery, EmptyQuery},
 };
 
@@ -13,6 +15,7 @@ use super::{
     compile::{self, Compiled, Context, shard_error},
     full_text::{Match, MatchPhrase, Operator},
     pairs,
+    statistics::Key,
 };
 use crate::{
     analysis::{Analyzer, Token, builtin},
@@ -427,26 +430,24 @@ pub(super) fn term_among(
 
 /// The collection statistics text scores with: this shard's, or with `dfs_query_then_fetch` every shard's summed.
 pub(super) fn stats_of(ctx: &Context<'_>, path: &str) -> Stats {
-    let none = Stats {
-        weighing: ctx.mappings.weighing(path),
-        ..Stats::default()
+    let read = |searcher: &Searcher| {
+        let stats = Stats::collect(searcher, path);
+        Ok::<_, Infallible>([stats.doc_count, stats.sum_total_term_freq, 0])
     };
-    ctx.weighed_by()
-        .iter()
-        .map(|searcher| Stats::collect(searcher, path))
-        .fold(none, |sum, stats| Stats {
-            weighing: sum.weighing,
-            doc_count: sum.doc_count + stats.doc_count,
-            sum_total_term_freq: sum.sum_total_term_freq + stats.sum_total_term_freq,
-        })
+    let Ok([doc_count, sum_total_term_freq, _]) = ctx.counted(|| Key::Text(path.to_owned()), read);
+    Stats {
+        weighing: ctx.mappings.weighing(path),
+        doc_count,
+        sum_total_term_freq,
+    }
 }
 
 /// How many documents hold `term`: on this shard, or with `dfs_query_then_fetch` on every shard.
 pub(super) fn doc_freq(ctx: &Context<'_>, term: &Term) -> u64 {
-    ctx.weighed_by()
-        .iter()
-        .map(|searcher| searcher.doc_freq(term).unwrap_or(0))
-        .sum()
+    let read =
+        |searcher: &Searcher| Ok::<_, Infallible>([searcher.doc_freq(term).unwrap_or(0), 0, 0]);
+    let Ok([holding, ..]) = ctx.counted(|| Key::Term(term.clone()), read);
+    holding
 }
 
 /// The tokens of `text` for the `text` field at `path`, with their positions: what a phrase query on it

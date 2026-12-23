@@ -68,7 +68,7 @@ impl Source {
             index: &self.meta.name,
             uuid: &self.meta.uuid,
             limits: &self.meta.settings.limits,
-            peers: &[],
+            peers: crate::search::statistics::Peers::default(),
             profile: None,
             nesting: Nesting::default(),
         }

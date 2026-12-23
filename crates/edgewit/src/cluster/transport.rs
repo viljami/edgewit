@@ -30,6 +30,7 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
             super::search::secured::PATH,
             post(super::search::secured::endpoint),
         )
+        .route(super::search::dfs::PATH, post(super::search::dfs::endpoint))
         .route(super::shards::PATH, post(super::shards::endpoint))
         .route(super::report::PATH, post(super::report::endpoint))
         .route(
@@ -82,6 +83,10 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
         .route(
             super::replication::REFRESH,
             post(super::replication::refresh),
+        )
+        .route(
+            super::shards::segments::PATH,
+            post(super::shards::segments::endpoint),
         )
         .route(super::segments::COMMIT, post(super::segments::commit))
         .route(

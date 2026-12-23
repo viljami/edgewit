@@ -1,7 +1,7 @@
 //! A `_search` or `_count` request body and the URL's `from` and `size`, with OpenSearch's checks (spec §5).
 //! <https://docs.opensearch.org/3.10/api-reference/search-apis/search/>
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use serde_json::Value;
 
@@ -48,6 +48,8 @@ pub struct SearchRequest {
     pub filters: super::Filters,
     /// `search_type=dfs_query_then_fetch` (ADR 0019): score text with the statistics of every shard searched.
     pub dfs: bool,
+    /// With `dfs`, what every node of the cluster counted (ADR 0213); not part of the body.
+    pub statistics: Option<Arc<super::statistics::Statistics>>,
     /// `version` and `seq_no_primary_term`.
     pub hit_meta: HitMeta,
     /// `post_filter`, `min_score`, `terminate_after` and `indices_boost`.
@@ -112,6 +114,7 @@ impl Default for SearchRequest {
             collapse: None,
             filters: super::Filters::new(),
             dfs: false,
+            statistics: None,
             hit_meta: HitMeta::default(),
             narrow: super::narrow::Narrow::default(),
             named: NamedQueries::default(),

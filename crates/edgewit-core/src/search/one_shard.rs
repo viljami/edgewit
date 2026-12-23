@@ -17,6 +17,7 @@ use super::{
     request::SearchRequest,
     rescore, slice,
     sort::{Key, SortField},
+    statistics::Peers,
 };
 use crate::{
     aggs::{self, state::State},
@@ -36,7 +37,7 @@ pub(super) struct Plan<'a> {
     pub target: usize,
     /// The shard's place for `_shard_doc` ([`collect::TopHits::place`]).
     pub place: usize,
-    pub peers: &'a [tantivy::Searcher],
+    pub peers: Peers<'a>,
     /// What the whole search keeps in memory.
     pub charge: &'a Arc<Charge>,
     /// With `profile`, what times each aggregation.
