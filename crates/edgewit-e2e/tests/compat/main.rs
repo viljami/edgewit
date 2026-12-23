@@ -107,6 +107,8 @@ mod occ;
 mod open_close;
 mod params;
 mod phrase;
+mod pipeline_aggs;
+mod pipeline_refusals;
 mod point_in_time;
 mod ppl;
 mod protective_settings;

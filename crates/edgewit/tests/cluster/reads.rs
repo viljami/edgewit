@@ -254,3 +254,54 @@ async fn nested_queries_and_aggregations_reach_the_objects_on_every_node() {
         }})
     );
 }
+
+/// Pipelines read the buckets of the whole cluster, also when `top_hits` fills those buckets in later searches.
+#[tokio::test(flavor = "multi_thread")]
+async fn pipelines_read_the_buckets_of_every_node() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(LOGS).await;
+    let sort = json!({"bucket_sort": {"sort": [{"sum": "desc"}], "size": 2}});
+    for with_hits in [false, true] {
+        let mut subs = json!({"sum": {"sum": {"field": "n"}}, "order": sort});
+        if with_hits {
+            subs["best"] =
+                json!({"top_hits": {"size": 1, "sort": [{"n": "desc"}], "_source": false}});
+        }
+        let body = json!({"size": 0, "aggs": {
+            "tags": {"terms": {"field": "tag"}, "aggs": subs},
+            "most": {"max_bucket": {"buckets_path": "tags>sum"}},
+        }})
+        .to_string();
+        let (status, found) = cluster
+            .call(at, Method::POST, "/logs/_search", Some(&body))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{found}");
+        let aggs = &found["aggregations"];
+        let tags: Vec<Value> = aggs["tags"]["buckets"]
+            .as_array()
+            .expect("buckets")
+            .iter()
+            .map(|tag| {
+                json!([
+                    tag["key"],
+                    tag["sum"]["value"],
+                    tag["best"]["hits"]["hits"][0]["_id"]
+                ])
+            })
+            .collect();
+        let best = |id: &str| if with_hits { json!(id) } else { Value::Null };
+        assert_eq!(
+            tags,
+            [
+                json!(["t0", 18.0, best("9")]),
+                json!(["t2", 15.0, best("8")])
+            ],
+            "{found}"
+        );
+        assert_eq!(
+            aggs["most"],
+            json!({"value": 18.0, "keys": ["t0"]}),
+            "{found}"
+        );
+    }
+}

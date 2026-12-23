@@ -1,0 +1,246 @@
+---
+source: crates/edgewit-e2e/tests/compat/pipeline_aggs.rs
+expression: shown
+---
+{
+  "composite": {
+    "b": {
+      "after_key": {
+        "flag": true,
+        "k": "apple"
+      },
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": {
+            "flag": true,
+            "k": "cherry"
+          },
+          "s": {
+            "value": -4.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": {
+            "flag": true,
+            "k": "apple"
+          },
+          "s": {
+            "value": 1.0
+          }
+        }
+      ]
+    }
+  },
+  "filters selects": {
+    "b": {
+      "buckets": [
+        {
+          "best": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "5",
+                  "_index": "[index]",
+                  "_score": null,
+                  "sort": [
+                    5
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 7
+              }
+            }
+          },
+          "doc_count": 7,
+          "s": {
+            "value": 9.0
+          }
+        }
+      ]
+    }
+  },
+  "filters sorts": {
+    "b": {
+      "buckets": [
+        {
+          "best": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "5",
+                  "_index": "[index]",
+                  "_score": null,
+                  "sort": [
+                    5
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 7
+              }
+            }
+          },
+          "doc_count": 7,
+          "s": {
+            "value": 9.0
+          }
+        },
+        {
+          "best": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_index": "[index]",
+                  "_score": null,
+                  "sort": [
+                    1
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 3
+              }
+            }
+          },
+          "doc_count": 3,
+          "s": {
+            "value": -3.0
+          }
+        }
+      ]
+    }
+  },
+  "multi_terms": {
+    "b": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": [
+            "cherry",
+            -4
+          ],
+          "key_as_string": "cherry|-4",
+          "s": {
+            "value": -4.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": [
+            "apple",
+            1
+          ],
+          "key_as_string": "apple|1",
+          "s": {
+            "value": 1.0
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "range selects": {
+    "b": {
+      "buckets": [
+        {
+          "best": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "5",
+                  "_index": "[index]",
+                  "_score": null,
+                  "sort": [
+                    5
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 3
+              }
+            }
+          },
+          "doc_count": 3,
+          "from": 2.0,
+          "key": "2.0-*",
+          "s": {
+            "value": 12.0
+          }
+        }
+      ]
+    }
+  },
+  "range sorts": {
+    "b": {
+      "buckets": [
+        {
+          "best": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "5",
+                  "_index": "[index]",
+                  "_score": null,
+                  "sort": [
+                    5
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 3
+              }
+            }
+          },
+          "doc_count": 3,
+          "from": 2.0,
+          "key": "2.0-*",
+          "s": {
+            "value": 12.0
+          }
+        },
+        {
+          "best": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_index": "[index]",
+                  "_score": null,
+                  "sort": [
+                    1
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 2
+              }
+            }
+          },
+          "doc_count": 2,
+          "key": "*-2.0",
+          "s": {
+            "value": -3.0
+          },
+          "to": 2.0
+        }
+      ]
+    }
+  }
+}

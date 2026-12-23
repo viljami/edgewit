@@ -177,3 +177,19 @@ async fn a_bad_request_is_refused(#[case] aggs: &str, #[case] kind: &str, #[case
         "{answer}"
     );
 }
+
+/// The values of a `boolean` source are booleans, in `after_key` too, which finds the next page.
+#[tokio::test]
+async fn a_boolean_source_pages_by_booleans() {
+    let index = crate::filter_aggs::index().await;
+    let mut pages = Vec::new();
+    let mut composite = json!({"size": 1, "sources": [{"b": {"terms": {"field": "b"}}}]});
+    for _ in 0..3 {
+        let shown = aggregate(&index, &json!({"c": {"composite": composite}})).await;
+        composite["after"] = shown["c"]["after_key"].clone();
+        pages.push(shown["c"]["buckets"].clone());
+    }
+    delete_index_quietly(&index).await;
+    let page = |value: bool, count: u32| json!([{"key": {"b": value}, "doc_count": count}]);
+    assert_eq!(pages, [page(false, 1), page(true, 2), json!([])]);
+}

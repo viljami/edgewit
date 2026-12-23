@@ -1,0 +1,50 @@
+---
+source: crates/edgewit-e2e/tests/compat/pipeline_aggs.rs
+expression: shown
+---
+[
+  {
+    "buckets": "apple: -, avocado: -, banana: -",
+    "script": "params.s > 1"
+  },
+  {
+    "buckets": "avocado: -, banana: -",
+    "script": "params.s >= 2 && params.c != 2"
+  },
+  {
+    "buckets": "apple: -, avocado: -",
+    "script": "params.s == 2 || !(params.c < 2)"
+  },
+  {
+    "buckets": "apple: -, avocado: -, banana: -",
+    "script": {
+      "params": {
+        "least": 1.5
+      },
+      "source": "params.s > params.least"
+    }
+  },
+  {
+    "buckets": "apple: -, Beet: -, avocado: -, banana: -, cherry: -",
+    "script": "params.nope == null"
+  },
+  {
+    "buckets": "",
+    "script": "false"
+  },
+  {
+    "buckets": "400 search_phase_execution_exception  < script_exception  < class_cast_exception ",
+    "script": "params.s"
+  },
+  {
+    "buckets": "400 search_phase_execution_exception  < script_exception  < null_pointer_exception ",
+    "script": "params.nope > 1"
+  },
+  {
+    "buckets": "apple: -, avocado: -, banana: -",
+    "script": {
+      "lang": "expression",
+      "source": "s > c"
+    }
+  }
+]

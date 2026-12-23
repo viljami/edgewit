@@ -1,0 +1,42 @@
+---
+source: crates/edgewit-e2e/tests/compat/pipeline_aggs.rs
+expression: shown
+---
+{
+  "avg": {
+    "counts": {
+      "value": 1.2
+    },
+    "format": {
+      "value": 2.25,
+      "value_as_string": "2.25"
+    },
+    "gaps as zeros": {
+      "value": 1.8
+    },
+    "no buckets": {
+      "value": null
+    },
+    "sums": {
+      "value": 1.8
+    }
+  },
+  "sum": {
+    "counts": {
+      "value": 6.0
+    },
+    "format": {
+      "value": 9.0,
+      "value_as_string": "9.00"
+    },
+    "gaps as zeros": {
+      "value": 9.0
+    },
+    "no buckets": {
+      "value": 0.0
+    },
+    "sums": {
+      "value": 9.0
+    }
+  }
+}

@@ -1,0 +1,255 @@
+---
+source: crates/edgewit-e2e/tests/compat/pipeline_aggs.rs
+expression: shown
+---
+{
+  "a missing value last": {
+    "b": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": "avocado",
+          "m": {
+            "value": 2.5
+          },
+          "s": {
+            "value": 2.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "apple",
+          "m": {
+            "value": 1.5
+          },
+          "s": {
+            "value": 6.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": "cherry",
+          "m": {
+            "value": 0.0
+          },
+          "s": {
+            "value": -4.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": "Beet",
+          "m": {
+            "value": null
+          },
+          "s": {
+            "value": 0.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": "banana",
+          "m": {
+            "value": null
+          },
+          "s": {
+            "value": 5.0
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "by key": {
+    "b": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": "banana",
+          "s": {
+            "value": 5.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": "avocado",
+          "s": {
+            "value": 2.0
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "descending": {
+    "b": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": "apple",
+          "s": {
+            "value": 6.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": "banana",
+          "s": {
+            "value": 5.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": "avocado",
+          "s": {
+            "value": 2.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": "Beet",
+          "s": {
+            "value": 0.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": "cherry",
+          "s": {
+            "value": -4.0
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "gaps are left out": {
+    "b": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": -4.0,
+          "s": {
+            "value": -4.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0,
+          "s": {
+            "value": 1.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 4.0,
+          "s": {
+            "value": 5.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": 2.0,
+          "s": {
+            "value": 7.0
+          }
+        }
+      ]
+    }
+  },
+  "gaps as zeros": {
+    "b": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": -4.0,
+          "s": {
+            "value": -4.0
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": -2.0,
+          "s": {
+            "value": 0.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0,
+          "s": {
+            "value": 1.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 4.0,
+          "s": {
+            "value": 5.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": 2.0,
+          "s": {
+            "value": 7.0
+          }
+        }
+      ]
+    }
+  },
+  "only a page": {
+    "b": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": "Beet",
+          "s": {
+            "value": 0.0
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "past the end": {
+    "b": {
+      "buckets": [],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "short forms": {
+    "b": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": "banana",
+          "s": {
+            "value": 5.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": "avocado",
+          "s": {
+            "value": 2.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": "Beet",
+          "s": {
+            "value": 0.0
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  }
+}

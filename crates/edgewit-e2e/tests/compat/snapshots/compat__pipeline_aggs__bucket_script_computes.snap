@@ -1,0 +1,86 @@
+---
+source: crates/edgewit-e2e/tests/compat/pipeline_aggs.rs
+expression: shown
+---
+[
+  {
+    "buckets": "apple: 3.0, Beet: 0.0, avocado: 2.0, banana: 5.0, cherry: -4.0",
+    "script": "params.s / params.c"
+  },
+  {
+    "buckets": "apple: 5.0, Beet: -1.0, avocado: 1.0, banana: 4.0, cherry: -5.0",
+    "script": "params['s'] - 1"
+  },
+  {
+    "buckets": "apple: 4.0, Beet: 2.0, avocado: 2.0, banana: 2.0, cherry: 2.0",
+    "script": "5 / 2 * params.c"
+  },
+  {
+    "buckets": "apple: 3.0, Beet: 2.0, avocado: 2.0, banana: 2.0, cherry: 2.0",
+    "script": {
+      "params": {
+        "k": 3
+      },
+      "source": "params.k / 2 + params.c"
+    }
+  },
+  {
+    "buckets": "apple: 6.0, Beet: 0.0, avocado: 0.0, banana: 0.0, cherry: 0.0",
+    "script": "params.c > 1 ? params.s : 0"
+  },
+  {
+    "buckets": "apple: 6.0, Beet: 0.0, avocado: 2.0, banana: 5.0, cherry: 0.0",
+    "script": "if (params.s < 0) { return 0 } return params.s;"
+  },
+  {
+    "buckets": "apple: -, Beet: -, avocado: -, banana: -, cherry: 0.0",
+    "script": "if (params.s < 0) { return 0 }"
+  },
+  {
+    "buckets": "apple: 0.86, Beet: 0.0, avocado: 0.29, banana: 0.71, cherry: -0.57",
+    "script": "Math.round(params.s / 7 * 100) / 100.0"
+  },
+  {
+    "buckets": "apple: 7.0, Beet: 3.0, avocado: 3.0, banana: 6.0, cherry: 3.0",
+    "script": "Math.max(params.s, 2) + Math.abs(-1)"
+  },
+  {
+    "buckets": "apple: null, Beet: null, avocado: null, banana: null, cherry: null",
+    "script": "params.c / 0"
+  },
+  {
+    "buckets": "apple: -, Beet: -, avocado: -, banana: -, cherry: -",
+    "script": "params.nope"
+  },
+  {
+    "buckets": "400 search_phase_execution_exception  < script_exception  < null_pointer_exception ",
+    "script": "params.nope + 1"
+  },
+  {
+    "buckets": "400 search_phase_execution_exception  < script_exception  < class_cast_exception ",
+    "script": "params.c > 1"
+  },
+  {
+    "buckets": "400 search_phase_execution_exception  < script_exception  < arithmetic_exception / by zero",
+    "script": {
+      "params": {
+        "k": 3
+      },
+      "source": "1 / (params.k - 3)"
+    }
+  },
+  {
+    "buckets": "apple: 13.0, Beet: 0.5, avocado: 4.5, banana: 10.5, cherry: -7.5",
+    "script": {
+      "lang": "expression",
+      "source": "s * 2 + c / 2"
+    }
+  },
+  {
+    "buckets": "apple: 6.0, Beet: 0.0, avocado: 0.0, banana: 0.0, cherry: 0.0",
+    "script": {
+      "lang": "expression",
+      "source": "max(s, 2) * (c > 1)"
+    }
+  }
+]

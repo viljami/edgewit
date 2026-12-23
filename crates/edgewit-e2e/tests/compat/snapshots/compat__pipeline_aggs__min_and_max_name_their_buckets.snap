@@ -1,0 +1,71 @@
+---
+source: crates/edgewit-e2e/tests/compat/pipeline_aggs.rs
+expression: shown
+---
+{
+  "max": {
+    "counts": {
+      "keys": [
+        "apple"
+      ],
+      "value": 2.0
+    },
+    "format": {
+      "keys": [
+        "2.0"
+      ],
+      "value": 7.0,
+      "value_as_string": "7.00"
+    },
+    "gaps as zeros": {
+      "keys": [
+        "2.0"
+      ],
+      "value": 7.0
+    },
+    "no buckets": {
+      "keys": [],
+      "value": null
+    },
+    "sums": {
+      "keys": [
+        "apple"
+      ],
+      "value": 6.0
+    }
+  },
+  "min": {
+    "counts": {
+      "keys": [
+        "Beet",
+        "avocado",
+        "banana",
+        "cherry"
+      ],
+      "value": 1.0
+    },
+    "format": {
+      "keys": [
+        "-4.0"
+      ],
+      "value": -4.0,
+      "value_as_string": "-4.00"
+    },
+    "gaps as zeros": {
+      "keys": [
+        "-4.0"
+      ],
+      "value": -4.0
+    },
+    "no buckets": {
+      "keys": [],
+      "value": null
+    },
+    "sums": {
+      "keys": [
+        "cherry"
+      ],
+      "value": -4.0
+    }
+  }
+}
