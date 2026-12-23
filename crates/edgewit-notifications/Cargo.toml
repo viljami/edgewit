@@ -1,0 +1,25 @@
+[package]
+name = "edgewit-notifications"
+description = "Notification channels as OpenSearch's notifications plugin models them: their configuration, the messages that Slack, Microsoft Teams, Amazon Chime, webhooks and mail servers get, and an SMTP client, without HTTP (library)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Mail bodies, and passwords as SMTP takes them. Already in the tree through edgewit.
+base64 = "0.22"
+# URLs, methods and headers. Already in the tree through axum.
+http = "1"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+# Reads and writes the connection to a mail server.
+tokio = { version = "1", features = ["io-util"] }
+
+[dev-dependencies]
+rstest = "0.26"
+tokio = { version = "1", features = ["io-util", "macros", "rt"] }

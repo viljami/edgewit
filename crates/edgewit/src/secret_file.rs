@@ -1,6 +1,8 @@
 //! Files that hold secrets (TLS private keys): a startup warning when other users may read them,
 //! or anyone but their owner may change them.
 
+pub mod password;
+
 use std::{os::unix::fs::PermissionsExt, path::Path};
 
 /// The permission bits that expose a secret file: read for others, write for the group or others.

@@ -117,6 +117,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         | ["_aliases"]
         | ["_plugins", "_ism" | "_rollup" | "_sm" | "_replication", ..]
         | ["_edgewit", "_forward", ..]
+        | ["_plugins", "_notifications", "configs", ..]
             if write =>
         {
             Kind::Metadata

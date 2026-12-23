@@ -21,6 +21,8 @@ axum = { version = "0.8.9", default-features = false, features = [
 base64 = "0.22"
 edgewit-cluster = { path = "../edgewit-cluster" }
 edgewit-core = { path = "../edgewit-core" }
+# Notification channels: their configuration, messages and mail (ADR 0194).
+edgewit-notifications = { path = "../edgewit-notifications" }
 edgewit-objectstore = { path = "../edgewit-objectstore" }
 edgewit-crypto = { path = "../edgewit-crypto" }
 # Users, roles and permissions when `security.enabled` is on (ADR 0030).

@@ -45,6 +45,7 @@ pub mod msearch;
 pub mod node;
 pub mod nodes;
 pub mod nodes_stats;
+pub mod notifications;
 pub mod open_close;
 pub mod openapi;
 pub mod params;
@@ -335,7 +336,7 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 
 /// The cluster and node APIs (ADR 0019), the `_cat` APIs, and multi-get.
 fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    cat::routes::routes(forward::routes(ccr::routes(router)))
+    cat::routes::routes(notifications::routes(forward::routes(ccr::routes(router))))
         .routes(documented(
             &[Method::GET, Method::POST],
             routes!(explain::explain, explain::explain_post),
