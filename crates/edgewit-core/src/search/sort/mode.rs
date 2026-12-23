@@ -28,6 +28,24 @@ pub(super) fn whole(values: impl Iterator<Item = i64>, mode: SortMode) -> Option
     }
 }
 
+/// The `unsigned_long` `mode` makes of `values`; `None` without values. A sum past the end wraps, also the one that an
+/// average or a median is made of, and a half rounds up, as in OpenSearch.
+pub(super) fn unsigned(values: impl Iterator<Item = u64>, mode: SortMode) -> Option<u64> {
+    match mode {
+        SortMode::Min => values.min(),
+        SortMode::Max => values.max(),
+        SortMode::Sum => total(values, u64::wrapping_add).map(|(total, _)| total),
+        SortMode::Avg => total(values, u64::wrapping_add).map(|(total, count)| {
+            let count: u64 = count.as_();
+            total / count + u64::from(total % count * 2 >= count)
+        }),
+        SortMode::Median => middle(values, u64::cmp).map(|(low, high)| match high {
+            None => low,
+            Some(high) => low.wrapping_add(high).div_ceil(2),
+        }),
+    }
+}
+
 /// The decimal number `mode` makes of `values`; `None` without values.
 pub(super) fn decimal(values: impl Iterator<Item = f64>, mode: SortMode) -> Option<f64> {
     match mode {

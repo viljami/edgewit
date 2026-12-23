@@ -223,8 +223,11 @@ impl Decay {
             | FieldType::Integer
             | FieldType::Short
             | FieldType::Byte
+            | FieldType::UnsignedLong
             | FieldType::Double
-            | FieldType::Float => {
+            | FieldType::Float
+            | FieldType::HalfFloat
+            | FieldType::ScaledFloat(_) => {
                 let (Some(origin), Some(scale)) = (params.origin, params.scale) else {
                     return Err(IndexError::parse(
                         "both [scale] and [origin] must be set for numeric fields.",

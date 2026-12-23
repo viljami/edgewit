@@ -1,0 +1,101 @@
+//! The field types by name: those Edgewit has, and OpenSearch's others.
+
+use super::{CompletionField, FieldType, Properties, TextField};
+use crate::{decimal::Factor, error::IndexError};
+
+/// OpenSearch 3.10's field types that Edgewit does not support.
+/// <https://docs.opensearch.org/3.10/field-types/supported-field-types/index/>
+pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
+    "alias",
+    "binary",
+    "constant_keyword",
+    "date_nanos",
+    "date_range",
+    "derived",
+    "double_range",
+    "flat_object",
+    "float_range",
+    "geo_point",
+    "geo_shape",
+    "integer_range",
+    "ip",
+    "ip_range",
+    "join",
+    "knn_vector",
+    "long_range",
+    "match_only_text",
+    "percolator",
+    "rank_feature",
+    "rank_features",
+    "search_as_you_type",
+    "semantic",
+    "sparse_vector",
+    "star_tree",
+    "token_count",
+    "wildcard",
+    "xy_point",
+    "xy_shape",
+];
+
+impl FieldType {
+    /// The type OpenSearch spells `name`; a date starts with the default format, an object without fields, and a
+    /// `scaled_float` with a factor of 1.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "keyword" => Self::Keyword,
+            "long" => Self::Long,
+            "integer" => Self::Integer,
+            "short" => Self::Short,
+            "byte" => Self::Byte,
+            "double" => Self::Double,
+            "float" => Self::Float,
+            "unsigned_long" => Self::UnsignedLong,
+            "half_float" => Self::HalfFloat,
+            "scaled_float" => Self::ScaledFloat(Factor::default()),
+            "boolean" => Self::Boolean,
+            "date" => Self::Date(None),
+            "ip" => Self::Ip,
+            "geo_point" => Self::GeoPoint,
+            "text" => Self::Text(TextField::default()),
+            "completion" => Self::Completion(CompletionField::default()),
+            "object" => Self::Object(Properties::new()),
+            _ => return None,
+        })
+    }
+
+    /// The type name as OpenSearch spells it.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Keyword => "keyword",
+            Self::Long => "long",
+            Self::Integer => "integer",
+            Self::Short => "short",
+            Self::Byte => "byte",
+            Self::Double => "double",
+            Self::Float => "float",
+            Self::UnsignedLong => "unsigned_long",
+            Self::HalfFloat => "half_float",
+            Self::ScaledFloat(_) => "scaled_float",
+            Self::Boolean => "boolean",
+            Self::Date(_) => "date",
+            Self::Ip => "ip",
+            Self::GeoPoint => "geo_point",
+            Self::Text(_) => "text",
+            Self::Completion(_) => "completion",
+            Self::Object(_) => "object",
+        }
+    }
+}
+
+/// The error for a type Edgewit does not map: its own message for an OpenSearch type it does not support (spec §4),
+/// OpenSearch's for a type that does not exist.
+pub(super) fn unsupported(kind: &str, field: &str) -> IndexError {
+    let reason = if UNSUPPORTED_OPENSEARCH_TYPES.contains(&kind) {
+        format!("type [{kind}] on field [{field}] is not supported by Edgewit")
+    } else {
+        format!("No handler for type [{kind}] declared on field [{field}]")
+    };
+    IndexError::mapper_parsing(reason)
+}

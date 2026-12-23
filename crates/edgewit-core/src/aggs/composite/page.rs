@@ -107,7 +107,9 @@ impl<'a> Levels<'a> {
     /// Orders two keys of source `depth` as the values they show.
     fn compare(&self, depth: usize, a: &Key, b: &Key) -> Ordering {
         match self.levels[depth].1.typed {
-            Typed::Keyword | Typed::Integer | Typed::Double | Typed::Float => a.cmp(b),
+            Typed::Keyword | Typed::Integer | Typed::Unsigned | Typed::Double | Typed::Float => {
+                a.cmp(b)
+            }
             _ => value_order(Some(&self.shown(depth, a)), Some(&self.shown(depth, b))),
         }
     }

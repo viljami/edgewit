@@ -230,6 +230,13 @@ impl Walk<'_> {
                 }
                 _ => Ok(()),
             },
+            // OpenSearch's `scaled_float` skips a bad number, and refuses an object all the same.
+            Value::Object(_)
+                if matches!(field, FieldType::ScaledFloat(_))
+                    && self.mappings.skips_malformed(full) =>
+            {
+                Err(IndexError::mapper_parsing("failed to parse"))
+            }
             _ if self.mappings.skips_malformed(full) => Ok(()),
             _ => Err(self.refusal(full, field.name(), value)),
         }
@@ -239,7 +246,10 @@ impl Walk<'_> {
     fn refusal(&self, full: &str, kind: &str, value: &Value) -> IndexError {
         let shown = match value.as_f64() {
             // Java has made it a `float` by then.
-            Some(number) if kind == "float" && number.abs() > f64::from(f32::MAX) => {
+            Some(number)
+                if ["float", "half_float"].contains(&kind)
+                    && number.abs() > f64::from(f32::MAX) =>
+            {
                 let sign = if number < 0.0 { "-" } else { "" };
                 format!("{sign}Infinity")
             }
@@ -322,8 +332,9 @@ pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
         FieldType::Integer => integer(value, i32::MIN.into(), i32::MAX.into()),
         FieldType::Short => integer(value, i16::MIN.into(), i16::MAX.into()),
         FieldType::Byte => integer(value, i8::MIN.into(), i8::MAX.into()),
-        FieldType::Double => float(value, f64::MAX),
+        FieldType::Double | FieldType::ScaledFloat(_) => float(value, f64::MAX),
         FieldType::Float => float(value, f64::from(f32::MAX)),
+        FieldType::HalfFloat | FieldType::UnsignedLong => fields::coerce(field, value).is_some(),
         FieldType::Boolean => {
             matches!(value, Value::Bool(_)) || matches!(value.as_str(), Some("true" | "false" | ""))
         }

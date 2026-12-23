@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use tantivy::schema::OwnedValue;
 
-use crate::fields::Indexed;
+use crate::{decimal::half, fields::Indexed};
 
 /// The `_fields` value: one key per dotted path (expanded by tantivy), an array when a path has several values;
 /// `None` without such values. `text` values go to [`super::text::json_objects`].
@@ -14,7 +14,9 @@ pub(super) fn json_object(values: &[(String, Indexed)]) -> Option<OwnedValue> {
         let value = match value {
             Indexed::Keyword(text) => OwnedValue::Str(text.clone()),
             Indexed::Long(number) | Indexed::Date(number) => OwnedValue::I64(*number),
+            Indexed::Unsigned(number) => OwnedValue::U64(*number),
             Indexed::Double(number) => OwnedValue::F64(*number),
+            Indexed::Half(number) => OwnedValue::F64(half(*number).unwrap_or_default()),
             Indexed::Bool(flag) => OwnedValue::Bool(*flag),
             Indexed::Text(..) => continue,
         };

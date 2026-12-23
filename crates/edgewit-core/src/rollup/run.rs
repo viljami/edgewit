@@ -409,7 +409,13 @@ fn ensure_target(engine: &Engine, job: &Job, source: &IndexMeta) -> Result<(), S
                     Some(
                         FieldType::Long | FieldType::Integer | FieldType::Short | FieldType::Byte,
                     ) => "long",
-                    Some(FieldType::Double | FieldType::Float) => "double",
+                    Some(FieldType::UnsignedLong) => "unsigned_long",
+                    Some(
+                        FieldType::Double
+                        | FieldType::Float
+                        | FieldType::HalfFloat
+                        | FieldType::ScaledFloat(_),
+                    ) => "double",
                     _ => "keyword",
                 }
             }

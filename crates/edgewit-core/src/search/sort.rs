@@ -11,7 +11,10 @@ use super::{
     column::Num,
     request::{Missing, SortMode, SortSpec},
 };
-use crate::{error::IndexError, mapping::Mappings};
+use crate::{
+    error::{ErrorKind, IndexError},
+    mapping::Mappings,
+};
 
 mod keys;
 mod mode;
@@ -23,6 +26,7 @@ pub use keys::SegmentKeys;
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Key {
     Long(i64),
+    Unsigned(u64),
     Double(f64),
     /// A keyword; `None` when the document has none.
     Text(Option<String>),
@@ -32,6 +36,16 @@ pub enum Key {
 }
 
 impl Key {
+    /// The number a field's value sorts by.
+    pub(super) fn number(&self) -> Option<Num> {
+        match self {
+            Self::Long(n) => Some(Num::Int(*n)),
+            Self::Unsigned(n) => Some(Num::of(*n)),
+            Self::Double(n) => Some(Num::Float(*n)),
+            _ => None,
+        }
+    }
+
     /// Where a key goes among keys of other kinds.
     fn place(&self) -> u8 {
         match self {
@@ -66,6 +80,8 @@ pub enum SortKind {
     Long,
     /// `integer`, `short`, `byte` and `boolean`: missing values as `i32::MAX` or `i32::MIN`.
     Int,
+    /// `unsigned_long`: a missing value sorts as `u64::MAX` or 0.
+    Unsigned,
     Double,
     /// A `float`: its values render at `f32` precision.
     Float,
@@ -75,7 +91,10 @@ impl SortKind {
     /// Whether the values are numbers, dates and booleans included.
     #[must_use]
     pub fn numeric(self) -> bool {
-        matches!(self, Self::Long | Self::Int | Self::Double | Self::Float)
+        matches!(
+            self,
+            Self::Long | Self::Int | Self::Unsigned | Self::Double | Self::Float
+        )
     }
 }
 
@@ -123,9 +142,6 @@ impl SortField {
         let natural = match (a, b) {
             (Key::Long(a), Key::Long(b)) => a.cmp(b),
             (Key::Double(a), Key::Double(b)) => a.total_cmp(b),
-            // An index may hold the field as whole numbers and another as decimals.
-            (Key::Long(a), Key::Double(b)) => Num::Int(*a).compare(Num::Float(*b)),
-            (Key::Double(a), Key::Long(b)) => Num::Float(*a).compare(Num::Int(*b)),
             (Key::Score(a), Key::Score(b)) => a.total_cmp(b),
             (Key::Doc(a), Key::Doc(b)) => a.cmp(b),
             (Key::Index(a), Key::Index(b)) => a.cmp(b),
@@ -139,8 +155,12 @@ impl SortField {
                     (Some(_), None) => Ordering::Less,
                 };
             }
-            // One index holds the field as text or lacks it, another as numbers: nothing, numbers, then text.
-            (a, b) => a.place().cmp(&b.place()),
+            // An index may hold the field as one type of number and another as another, or one as text or not at all:
+            // nothing, numbers, then text.
+            (a, b) => match (a.number(), b.number()) {
+                (Some(a), Some(b)) => a.compare(b),
+                _ => a.place().cmp(&b.place()),
+            },
         };
         self.directed(natural)
     }
@@ -186,6 +206,10 @@ impl SortField {
             SortKind::Long | SortKind::Int => {
                 Key::Long(number().and_then(|n| n.as_i64()).ok_or_else(bad)?)
             }
+            SortKind::Unsigned => Key::Unsigned(resolve::unsigned_key(
+                value,
+                ErrorKind::IllegalArgumentException,
+            )?),
             SortKind::Doc | SortKind::ShardDoc => {
                 Key::Doc(number().and_then(|n| n.as_u64()).ok_or_else(bad)?)
             }
@@ -231,7 +255,7 @@ impl SortField {
             }
             Key::Text(text) => text.clone().map_or(Value::Null, Value::String),
             Key::Score(score) => score_value(*score),
-            Key::Doc(n) => Value::from(*n),
+            Key::Unsigned(n) | Key::Doc(n) => Value::from(*n),
             Key::Index(name) => Value::String(name.clone()),
         }
     }

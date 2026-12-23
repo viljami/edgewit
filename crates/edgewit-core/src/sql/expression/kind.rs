@@ -188,8 +188,9 @@ fn core_name(kind: &FieldType) -> &'static str {
         FieldType::Integer => "INTEGER",
         FieldType::Short => "SHORT",
         FieldType::Byte => "BYTE",
-        FieldType::Double => "DOUBLE",
-        FieldType::Float => "FLOAT",
+        FieldType::UnsignedLong => "UNSIGNED_LONG",
+        FieldType::Double | FieldType::ScaledFloat(_) => "DOUBLE",
+        FieldType::Float | FieldType::HalfFloat => "FLOAT",
         FieldType::Boolean => "BOOLEAN",
         FieldType::Date(_) => "TIMESTAMP",
         FieldType::Ip => "IP",
@@ -206,8 +207,8 @@ fn rank(kind: &FieldType) -> Option<u8> {
         FieldType::Short => 1,
         FieldType::Integer => 2,
         FieldType::Long => 3,
-        FieldType::Float => 4,
-        FieldType::Double => 5,
+        FieldType::Float | FieldType::HalfFloat => 4,
+        FieldType::Double | FieldType::ScaledFloat(_) => 5,
         _ => return None,
     })
 }

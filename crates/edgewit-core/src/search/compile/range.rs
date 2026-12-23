@@ -8,7 +8,7 @@ use tantivy::query::EmptyQuery;
 
 use super::{
     Compiled, Context, access::searched, boolean_value, column, exists, not_an_ip, number,
-    shard_error, text,
+    shard_error, text, unsigned_number,
 };
 use crate::{
     date_math,
@@ -21,6 +21,7 @@ use crate::{
         query::Range,
         term_pattern,
     },
+    unsigned::Unsigned,
 };
 
 /// The bounds of `range`, whose values `read` gives; its second argument is whether a partial date stands for its end.
@@ -98,6 +99,20 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
                     .map(Num::Int)
             })?;
             Test::Between(lower, upper)
+        }
+        FieldType::UnsignedLong => {
+            let (lower, upper) = bounds(range, |value, _| unsigned_number(ctx, value))?;
+            // A fraction lies between its whole part and the next number.
+            let lower = match lower {
+                Bound::Included(read) if read.fraction => Bound::Excluded(read),
+                lower => lower,
+            };
+            let upper = match upper {
+                Bound::Excluded(read) if read.fraction => Bound::Included(read),
+                upper => upper,
+            };
+            let number = |read: Unsigned| Num::of(read.whole);
+            Test::Between(lower.map(number), upper.map(number))
         }
         _ => {
             let (lower, upper) = bounds(range, |value, _| number(ctx, field, value))?;

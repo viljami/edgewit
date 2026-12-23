@@ -4,10 +4,9 @@
 
 use serde_json::{Map, Value};
 
-use self::numbers::{float, integer, single};
 use crate::{
     analysis::Analyzer,
-    completion, date_format,
+    completion,
     error::IndexError,
     mapping::{DEFAULT_DATE_FORMAT, FieldType, Mappings, Properties},
 };
@@ -17,7 +16,11 @@ use crate::{
 pub enum Indexed {
     Keyword(String),
     Long(i64),
+    /// An `unsigned_long`.
+    Unsigned(u64),
     Double(f64),
+    /// A `half_float` as it was given; the index has [`crate::decimal::half`] of it.
+    Half(f32),
     Bool(bool),
     Date(i64),
     /// A `text` value and the analyzer that indexes it.
@@ -169,44 +172,6 @@ pub fn date_format(field: &FieldType) -> &str {
     }
 }
 
-/// One scalar value (not null, not an array, not an object) as `field` indexes it, with OpenSearch's coercions;
-/// `None` when it does not fit.
-#[must_use]
-pub fn coerce(field: &FieldType, value: &Value) -> Option<Indexed> {
-    match field {
-        FieldType::Keyword => match value {
-            Value::String(text) => Some(Indexed::Keyword(text.clone())),
-            Value::Number(_) | Value::Bool(_) => Some(Indexed::Keyword(value.to_string())),
-            _ => None,
-        },
-        FieldType::Long => integer(value, i64::MIN, i64::MAX),
-        FieldType::Integer => integer(value, i32::MIN.into(), i32::MAX.into()),
-        FieldType::Short => integer(value, i16::MIN.into(), i16::MAX.into()),
-        FieldType::Byte => integer(value, i8::MIN.into(), i8::MAX.into()),
-        FieldType::Double => float(value).map(Indexed::Double),
-        FieldType::Float => single(value).map(|number| Indexed::Double(f64::from(number))),
-        FieldType::Boolean => match value {
-            Value::Bool(flag) => Some(Indexed::Bool(*flag)),
-            Value::String(text) if text == "true" => Some(Indexed::Bool(true)),
-            Value::String(text) if text == "false" || text.is_empty() => Some(Indexed::Bool(false)),
-            _ => None,
-        },
-        FieldType::Date(_) => date_format::millis(date_format(field), value).map(Indexed::Date),
-        FieldType::Ip => crate::ip::encode(value.as_str()?).map(Indexed::Keyword),
-        FieldType::GeoPoint => {
-            crate::geo::parse_wrapped(value).map(|point| Indexed::Keyword(point.indexed()))
-        }
-        FieldType::Text(text) => match value {
-            Value::String(string) => Some(Indexed::Text(string.clone(), text.index_analyzer())),
-            Value::Number(_) | Value::Bool(_) => {
-                Some(Indexed::Text(value.to_string(), text.index_analyzer()))
-            }
-            _ => None,
-        },
-        FieldType::Object(_) | FieldType::Completion(_) => None,
-    }
-}
-
 /// Whether `value` is one `geo_point` written as an array of numbers (`[lon, lat]`), not an array of points.
 #[must_use]
 pub fn is_coordinates(field: &FieldType, value: &Value) -> bool {
@@ -228,6 +193,9 @@ pub fn is_number(field: &FieldType) -> bool {
             | FieldType::Byte
             | FieldType::Double
             | FieldType::Float
+            | FieldType::UnsignedLong
+            | FieldType::HalfFloat
+            | FieldType::ScaledFloat(_)
     )
 }
 
@@ -456,17 +424,20 @@ fn read_points(field: &FieldType, value: &Value, out: &mut Vec<Indexed>) -> bool
 }
 
 /// Whether [`IGNORED`] names `field` for a `value` that does not fit it: OpenSearch leaves objects out without a word, and
-/// what `keyword`, `text` and `boolean` fields skip.
+/// what `keyword`, `text`, `boolean` and `scaled_float` fields skip, and numbers (not texts) out of `unsigned_long`'s range.
 fn is_malformed(field: &FieldType, value: &Value) -> bool {
     match field {
         FieldType::Date(_) | FieldType::Ip => !value.is_object(),
+        FieldType::ScaledFloat(_) => false,
+        FieldType::UnsignedLong if value.is_number() => false,
         _ => is_number(field) && !value.is_object() && value != "",
     }
 }
 
+mod coerce;
 mod conflicts;
-mod numbers;
 
+pub use coerce::coerce;
 pub use conflicts::Conflicts;
 
 #[cfg(test)]
