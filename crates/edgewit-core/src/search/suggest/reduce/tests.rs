@@ -25,7 +25,10 @@ fn reduced(suggester: &Value, shards: Vec<Vec<Entry>>) -> Result<Value, IndexErr
     let body = json!({"suggest": {"s": suggester}}).to_string();
     let body = json_tree::parse(&body).unwrap();
     let suggest = parse(&body.fields().unwrap()[0]).unwrap();
-    let shards = shards.into_iter().map(|entries| vec![entries]).collect();
+    let shards = shards
+        .into_iter()
+        .map(|entries| (vec![entries], Vec::new()))
+        .collect();
     super::reduce(&suggest, shards).map(|shown| shown.unwrap()["s"].clone())
 }
 

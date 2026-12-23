@@ -1,0 +1,118 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/field.rs
+expression: all
+---
+[
+  [
+    200,
+    {
+      "s": {
+        "analyzer": "simple",
+        "max_input_length": 9,
+        "preserve_position_increments": true,
+        "preserve_separators": true,
+        "type": "completion"
+      },
+      "t": {
+        "type": "text"
+      }
+    }
+  ],
+  [
+    200,
+    {
+      "s": {
+        "analyzer": "simple",
+        "max_input_length": 50,
+        "preserve_position_increments": true,
+        "preserve_separators": true,
+        "search_analyzer": "standard",
+        "type": "completion"
+      },
+      "t": {
+        "type": "text"
+      }
+    }
+  ],
+  [
+    200,
+    {
+      "s": {
+        "analyzer": "simple",
+        "max_input_length": 50,
+        "preserve_position_increments": true,
+        "preserve_separators": true,
+        "type": "completion"
+      },
+      "t": {
+        "type": "text"
+      }
+    }
+  ],
+  [
+    [
+      400,
+      "illegal_argument_exception",
+      "Mapper for [s] conflicts with existing mapper:\n\tCannot update parameter [analyzer] from [simple] to [standard]\n\tCannot update parameter [preserve_separators] from [true] to [false]",
+      null,
+      null
+    ],
+    {
+      "s": {
+        "analyzer": "simple",
+        "max_input_length": 50,
+        "preserve_position_increments": true,
+        "preserve_separators": true,
+        "type": "completion"
+      },
+      "t": {
+        "type": "text"
+      }
+    }
+  ],
+  [
+    [
+      400,
+      "illegal_argument_exception",
+      "mapper [s] cannot be changed from type [completion] to [text]",
+      null,
+      null
+    ],
+    {
+      "s": {
+        "analyzer": "simple",
+        "max_input_length": 50,
+        "preserve_position_increments": true,
+        "preserve_separators": true,
+        "type": "completion"
+      },
+      "t": {
+        "type": "text"
+      }
+    }
+  ],
+  [
+    200,
+    {
+      "s": {
+        "analyzer": "simple",
+        "max_input_length": 50,
+        "preserve_position_increments": true,
+        "preserve_separators": true,
+        "type": "completion"
+      },
+      "t": {
+        "fields": {
+          "s": {
+            "analyzer": "simple",
+            "max_input_length": 50,
+            "preserve_position_increments": true,
+            "preserve_separators": true,
+            "type": "completion"
+          }
+        },
+        "type": "text"
+      }
+    }
+  ]
+]

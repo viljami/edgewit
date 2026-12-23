@@ -1,0 +1,27 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/field.rs
+expression: all
+---
+{
+  "a term": [
+    "0"
+  ],
+  "a word of it": [],
+  "another analyzer": [],
+  "another analyzer, one word": [
+    "1"
+  ],
+  "every field": [
+    "1"
+  ],
+  "match": [
+    "0"
+  ],
+  "match_phrase": [
+    "1"
+  ],
+  "no words": [],
+  "query_string": [
+    "0"
+  ]
+}

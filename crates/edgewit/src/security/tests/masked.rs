@@ -212,3 +212,35 @@ async fn a_masked_fields_entry_that_cannot_be_read_is_refused() {
         "masked_fields (field masking) [ssn::NOPE]: Invalid algorithm NOPE"
     );
 }
+
+/// A completion shows its document as a search does, and one from a masked field is refused.
+#[tokio::test]
+async fn a_completion_shows_masked_values() {
+    let (fixture, (name, value)) = patients().await;
+    let server = &fixture.server;
+    let seek = json!({"type": "completion"});
+    let mappings = json!({"properties": {"seek": seek}});
+    admin(server, "PUT", "/patients/_mapping", &mappings).await;
+    let doc = json!({"seek": "patient of ward east", "ssn": "123-45-6789"});
+    admin(server, "PUT", "/patients/_doc/2?refresh=true", &doc).await;
+    let body = json!({"suggest": {"s": {"prefix": "pat", "completion": {"field": "seek"}}}});
+
+    let answer: Value = server
+        .post("/patients/_search")
+        .add_header(name.clone(), value.clone())
+        .json(&body)
+        .await
+        .json();
+
+    let option = &answer["suggest"]["s"][0]["options"][0];
+    assert_eq!(option["text"], "patient of ward east", "{answer}");
+    assert_eq!(option["_source"]["ssn"], SSN);
+
+    let body = json!({"suggest": {"s": {"prefix": "1", "completion": {"field": "ssn"}}}});
+    let refused = server
+        .post("/patients/_search")
+        .add_header(name, value)
+        .json(&body)
+        .await;
+    refused.assert_status(StatusCode::FORBIDDEN);
+}
