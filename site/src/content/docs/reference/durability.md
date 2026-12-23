@@ -21,6 +21,8 @@ Edgewit keeps what OpenSearch keeps with its default `index.translog.durability:
   without the writes in it, and [restore the index](../../guides/backups/) from a snapshot if you need them. Before
   6.1.0, recovery dropped every write behind the damage and only logged it. Damage to the last append still looks like a
   torn write.
+- **Encryption changes none of this.** With [encryption on disk](../../guides/encryption/) an append is encrypted, written and
+  fsync'd before it is acknowledged, and damage is told from a torn write in the same way.
 - **A full disk loses nothing acknowledged.** Writes and refreshes fail with a `500` until there is space again. The
   documents acknowledged before stay in the WAL, and the first refresh that succeeds makes them searchable. Before
   5.1.0, a full disk could lose documents: [update](../../getting-started/installation/) if yours has ever run out of
