@@ -173,3 +173,21 @@ async fn buckets_show_their_error() {
         json!({"key": "apple", "doc_count": 2, "doc_count_error_upper_bound": 0})
     );
 }
+
+/// A bucket of another aggregation shows them as well, also one without documents.
+#[tokio::test]
+async fn values_without_documents_show_inside_buckets() {
+    let index = index().await;
+    let inner = json!({"k": {"terms": {"field": "k", "min_doc_count": 0}}});
+    let ranges = json!([{"to": 2}, {"from": 100}]);
+    let body = json!({
+        "by_boolean": {"terms": {"field": "b"}, "aggs": inner},
+        "by_range": {"range": {"field": "n", "ranges": ranges}, "aggs": inner},
+        "by_filter": {"filter": {"match": {"t": "red"}}, "aggs": inner},
+    });
+    let shown = aggregated(&index, &all(), &body).await;
+    delete_index_quietly(&index).await;
+    let filled = shown["by_range"]["buckets"][1]["k"]["buckets"].as_array();
+    assert!(filled.is_some_and(|buckets| !buckets.is_empty()));
+    insta::assert_json_snapshot!(shown);
+}
