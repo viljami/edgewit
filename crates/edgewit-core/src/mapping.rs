@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 
 use crate::{analysis::registry::Analyzers, error::IndexError};
 
-pub use completion::CompletionField;
+pub use completion::{CompletionField, ContextField, ContextKind};
 pub use malformed::Skips;
 pub use options::Options;
 use render::render_properties;

@@ -2,12 +2,14 @@
 //! the index: the words that find it ([`forms`]), its weight and the text itself.
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/completion/>
 
+pub mod contexts;
 mod forms;
 
 use serde_json::{Map, Value};
 
-pub use forms::{Reads, forms};
+pub use forms::{BETWEEN, Reads, forms};
 
+use self::contexts::Contexts;
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree,
@@ -26,24 +28,38 @@ const RESERVED: [char; 3] = [END, forms::HOLE, forms::BETWEEN];
 struct Input {
     text: String,
     weight: u32,
+    contexts: Contexts,
 }
 
-/// What a term says: the words that find a text, its weight, and the text.
+/// What a term says: the context of a text, the words that find it, its weight, and the text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Entry<'a> {
+    /// The number of the context in the field and its value; `None` for a field without contexts.
+    pub context: Option<(usize, &'a str)>,
     pub form: &'a str,
     pub weight: u32,
     pub text: &'a str,
 }
 
 impl<'a> Entry<'a> {
-    /// Reads a term of [`terms`]; `None` for the one of a value without texts.
+    /// Reads a term of [`terms`], one of a field `with_contexts` or without; `None` for that of a value without texts.
     #[must_use]
-    pub fn read(term: &'a str) -> Option<Self> {
+    pub fn read(term: &'a str, with_contexts: bool) -> Option<Self> {
+        let (context, term) = if with_contexts {
+            let (context, term) = contexts::read(term)?;
+            (Some(context), term)
+        } else {
+            (None, term)
+        };
         let (form, rest) = term.split_once(END)?;
         let (weight, text) = rest.split_at_checked(DIGITS)?;
         let weight = u32::from_str_radix(weight, 16).ok()?;
-        Some(Self { form, weight, text })
+        Some(Self {
+            context,
+            form,
+            weight,
+            text,
+        })
     }
 }
 
@@ -60,7 +76,7 @@ pub fn start(form: &str) -> String {
 /// OpenSearch's `mapper_parsing_exception` for a value that is no text and no object with an `input` and a `weight`, and
 /// for a text with a character that it keeps to itself.
 pub fn check(field: &CompletionField, path: &str, value: &Value) -> Result<(), IndexError> {
-    let inputs = inputs(path, value).map_err(failed)?;
+    let inputs = inputs(field, path, value).map_err(failed)?;
     let mut texts = inputs
         .iter()
         .filter_map(|input| kept(&input.text, field.max_input_length));
@@ -79,25 +95,53 @@ pub fn check_text(field: &CompletionField, text: &str) -> Result<(), IndexError>
     }
 }
 
-/// The terms of `value`, and whether one of its texts is blank. A value without texts has the empty term, so that `exists`
+/// Checks the contexts of `value`, one of the field at `path`, which has contexts `of_document` too.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception` for a text without contexts, and for a character that Lucene keeps to itself.
+pub fn check_contexts(
+    field: &CompletionField,
+    path: &str,
+    value: &Value,
+    of_document: &Contexts,
+) -> Result<(), IndexError> {
+    for mut input in read_all(field, value) {
+        if let Some(text) = kept(&input.text, field.max_input_length) {
+            input.contexts.extend(of_document.iter().cloned());
+            contexts::check(path, text, &input.contexts)?;
+        }
+    }
+    Ok(())
+}
+
+/// The terms of `value`, which has the contexts `of_document` besides its own, and whether one of its texts is blank. A value without texts has the empty term, so that `exists`
 /// finds it.
 #[must_use]
-pub fn terms(field: &CompletionField, value: &Value) -> (Vec<String>, bool) {
-    let inputs = match value {
-        // Of the field that this is a multi-field of.
-        Value::Number(_) | Value::Bool(_) => vec![Input::of(&value.to_string())],
-        _ => inputs("", value).unwrap_or_default(),
-    };
+pub fn terms(
+    field: &CompletionField,
+    value: &Value,
+    of_document: &Contexts,
+) -> (Vec<String>, bool) {
     let analyzer = field.index_analyzer();
     let mut terms = Vec::new();
     let mut blank = false;
-    for input in &inputs {
+    for input in read_all(field, value) {
         let Some(text) = kept(&input.text, field.max_input_length) else {
             blank = true;
             continue;
         };
-        let forms = forms(&analyzer, field.reads(), text).into_iter();
-        terms.extend(forms.map(|form| format!("{form}{END}{:0DIGITS$x}{text}", input.weight)));
+        let mut starts: Vec<String> = Vec::new();
+        for (of, value) in input.contexts.union(of_document) {
+            starts.push(contexts::start(*of, value) + contexts::ENDS);
+        }
+        if field.contexts.is_empty() {
+            starts.push(String::new());
+        }
+        for form in forms(&analyzer, field.reads(), text) {
+            let term = format!("{form}{END}{:0DIGITS$x}{text}", input.weight);
+            terms.extend(starts.iter().map(|start| format!("{start}{term}")));
+        }
     }
     if terms.is_empty() {
         terms.push(String::new());
@@ -105,27 +149,37 @@ pub fn terms(field: &CompletionField, value: &Value) -> (Vec<String>, bool) {
     (terms, blank)
 }
 
+/// The texts of a `value` that was checked.
+fn read_all(field: &CompletionField, value: &Value) -> Vec<Input> {
+    match value {
+        // Of the field that this is a multi-field of.
+        Value::Number(_) | Value::Bool(_) => vec![Input::of(&value.to_string())],
+        _ => inputs(field, "", value).unwrap_or_default(),
+    }
+}
+
 impl Input {
     fn of(text: &str) -> Self {
         Self {
             text: text.to_owned(),
             weight: 1,
+            contexts: Contexts::new(),
         }
     }
 }
 
-fn inputs(path: &str, value: &Value) -> Result<Vec<Input>, IndexError> {
+fn inputs(field: &CompletionField, path: &str, value: &Value) -> Result<Vec<Input>, IndexError> {
     let mut found = Vec::new();
     match value {
         Value::Null => {}
         Value::Array(items) => {
             for item in items {
-                read(path, None, item, &mut found)?;
+                read(field, (path, None), item, &mut found)?;
             }
         }
         _ => {
             let name = path.rsplit('.').next();
-            read(path, name, value, &mut found)?;
+            read(field, (path, name), value, &mut found)?;
         }
     }
     Ok(found)
@@ -133,14 +187,14 @@ fn inputs(path: &str, value: &Value) -> Result<Vec<Input>, IndexError> {
 
 /// Reads one text or object of the field at `path`, whose `name` a list does not know.
 fn read(
-    path: &str,
-    name: Option<&str>,
+    field: &CompletionField,
+    (path, name): (&str, Option<&str>),
     value: &Value,
     found: &mut Vec<Input>,
 ) -> Result<(), IndexError> {
     match value {
         Value::String(text) => found.push(Input::of(text)),
-        Value::Object(fields) => object(path, fields, found)?,
+        Value::Object(fields) => object(field, path, fields, found)?,
         _ => {
             return Err(IndexError::of(
                 ErrorKind::ParsingException,
@@ -156,12 +210,13 @@ fn read(
 }
 
 fn object(
+    field: &CompletionField,
     path: &str,
     fields: &Map<String, Value>,
     found: &mut Vec<Input>,
 ) -> Result<(), IndexError> {
     let refused = |reason: String| Err(IndexError::illegal_argument(reason));
-    let (mut texts, mut weight) = (Vec::new(), 1);
+    let (mut texts, mut weight, mut of) = (Vec::new(), 1, Contexts::new());
     for (name, value) in fields {
         let token = json_tree::token_of(value);
         match (name.as_str(), value) {
@@ -183,6 +238,9 @@ fn object(
                 ));
             }
             ("weight", _) => weight = weight_of(value)?,
+            ("contexts", _) if !field.contexts.is_empty() => {
+                of = contexts::given(&field.contexts, value)?;
+            }
             ("contexts", _) => {
                 return refused(format!(
                     "contexts field is not supported for field: [{path}]"
@@ -198,6 +256,7 @@ fn object(
     found.extend(texts.into_iter().map(|text| Input {
         text: text.clone(),
         weight,
+        contexts: of.clone(),
     }));
     Ok(())
 }
