@@ -423,9 +423,14 @@ async fn ism_scheduler(
             continue;
         }
         let (engine, api, merges) = (Arc::clone(&engine), api.clone(), Arc::clone(&merges));
+        let node = Arc::clone(&node);
         let now_ms = edgewit_core::search::now();
         match tokio::task::spawn_blocking(move || {
-            edgewit::sm_jobs::ism_tick(&engine, &api, &merges, now_ms)
+            let disk = || {
+                let disk = edgewit::sm_jobs::local_storage(&engine, &node.data_dir);
+                Ok(vec![disk])
+            };
+            edgewit::sm_jobs::ism_tick(&engine, &api, &merges, &disk, now_ms)
         })
         .await
         {

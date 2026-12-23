@@ -5,6 +5,7 @@
 //! <https://docs.opensearch.org/3.10/im-plugin/ism/policies/>
 
 mod actions;
+pub mod budget;
 pub mod force_merge;
 pub mod indices;
 pub mod managed;
@@ -190,6 +191,23 @@ pub enum Condition {
     MinDocCount(u64),
     MinSize(String),
     MinRolloverAge(String),
+    /// Edgewit's: the indices of the policy take more than this, and this index is the oldest of them, or old enough
+    /// that those after it alone take more (ADR 0158).
+    MaxTotalSize(String),
+    /// Edgewit's: a disk with a copy of the index has less than this free, a size or a percentage, and the older
+    /// indices of the policy do not make up for it (ADR 0158).
+    MinFreeDisk(String),
+}
+
+impl Condition {
+    /// Its name in a policy, when releases before [`budget::SINCE`] cannot read it.
+    pub(crate) fn budget(&self) -> Option<&'static str> {
+        match self {
+            Self::MaxTotalSize(_) => Some("max_total_size"),
+            Self::MinFreeDisk(_) => Some("min_free_disk"),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -398,6 +416,8 @@ impl Transition {
                 Condition::MinDocCount(docs) => json!({"min_doc_count": docs}),
                 Condition::MinSize(text) => json!({"min_size": text}),
                 Condition::MinRolloverAge(text) => json!({"min_rollover_age": text}),
+                Condition::MaxTotalSize(text) => json!({"max_total_size": text}),
+                Condition::MinFreeDisk(text) => json!({"min_free_disk": text}),
             };
         }
         out

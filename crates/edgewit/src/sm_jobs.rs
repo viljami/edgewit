@@ -5,6 +5,7 @@
 use std::{
     collections::BTreeMap,
     fmt::Write as _,
+    path::Path,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
@@ -16,7 +17,10 @@ use axum::{
 };
 use edgewit_core::{
     engine::Engine,
-    ism::force_merge::{Merge, Merges},
+    ism::{
+        budget::{Disks, Storage},
+        force_merge::{Merge, Merges},
+    },
     sm::{
         random_suffix,
         run::{Listed, Snapshots, step},
@@ -47,6 +51,26 @@ impl ForceMerges {
 struct IsmApi<'a> {
     api: Api<'a>,
     merges: &'a Arc<ForceMerges>,
+    storage: &'a ReadStorage<'a>,
+}
+
+/// Reads what the indices take on every disk.
+pub type ReadStorage<'a> = dyn Fn() -> Result<Vec<Storage>, String> + 'a;
+
+impl Disks for IsmApi<'_> {
+    fn storage(&self) -> Result<Vec<Storage>, String> {
+        (self.storage)()
+    }
+}
+
+/// What the indices of `engine` take on the disk under `data_dir`, that of a single node.
+#[must_use]
+pub fn local_storage(engine: &Engine, data_dir: &Path) -> Storage {
+    let disk = crate::cluster::disk::usage(data_dir);
+    Storage {
+        disk: disk.map(|disk| (disk.total, disk.free)),
+        indices: engine.sizes(),
+    }
 }
 
 impl Merges for IsmApi<'_> {
@@ -217,11 +241,25 @@ pub fn tick(engine: &Engine, api: &Router, now: i64) -> bool {
 }
 
 /// Steps every index an ISM policy manages once at `now` (ADR 0016), with snapshots and force merges through `api`;
-/// `merges` keeps the force merges from one run to the next. Blocking: it waits on the API. Answers a line for each
+/// `merges` keeps the force merges from one run to the next, and `storage` tells how full the disks are. Blocking: it waits on the API. Answers a line for each
 /// index whose step failed.
-pub fn ism_tick(engine: &Engine, api: &Router, merges: &Arc<ForceMerges>, now: i64) -> Vec<String> {
+pub fn ism_tick(
+    engine: &Engine,
+    api: &Router,
+    merges: &Arc<ForceMerges>,
+    storage: &ReadStorage<'_>,
+    now: i64,
+) -> Vec<String> {
     let api = Api { router: api };
-    edgewit_core::ism::run::run_all(engine, now, &IsmApi { api, merges })
+    edgewit_core::ism::run::run_all(
+        engine,
+        now,
+        &IsmApi {
+            api,
+            merges,
+            storage,
+        },
+    )
 }
 
 /// Runs the policies of a single node every [`EVERY`].

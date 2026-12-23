@@ -278,13 +278,11 @@ pub async fn run(context: Arc<Context>, api: axum::Router, ism_every: Duration) 
         }
         ism_due = Instant::now() + ism_every;
         // It takes the metadata lock itself, once its snapshots are taken.
-        let (engine, router, merges) = (
-            Arc::clone(&context.engine),
-            api.clone(),
-            Arc::clone(&merges),
-        );
+        let (nodes, router, merges) = (Arc::clone(&context), api.clone(), Arc::clone(&merges));
         let failures = join(tokio::task::spawn_blocking(move || {
-            crate::sm_jobs::ism_tick(&engine, &router, &merges, edgewit_core::search::now())
+            let storage = || block_on(super::disk::storage(&nodes));
+            let now = edgewit_core::search::now();
+            crate::sm_jobs::ism_tick(&nodes.engine, &router, &merges, &storage, now)
         }))
         .await;
         for failure in failures {

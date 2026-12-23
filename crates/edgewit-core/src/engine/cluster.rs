@@ -1,7 +1,11 @@
 //! The engine on a node of a cluster (ADR 0022): it opens only the shards allocated to it, and takes the metadata
 //! files the cluster manager publishes.
 
-use std::{collections::HashSet, fs, io, path::Path};
+use std::{
+    collections::{BTreeMap, HashSet},
+    fs, io,
+    path::Path,
+};
 
 use super::Engine;
 use crate::{catalog::IndexMeta, error::IndexError};
@@ -72,6 +76,18 @@ impl Engine {
                 tracing::warn!("cannot remove {}: {err}", dir.display());
             }
         }
+    }
+
+    /// The bytes each index takes on this node, by uuid.
+    #[must_use]
+    pub fn sizes(&self) -> BTreeMap<String, u64> {
+        let indices = self.catalog.list().into_iter();
+        indices
+            .map(|meta| {
+                let size = dir_size(&self.indices_dir.join(&meta.uuid));
+                (meta.uuid, size)
+            })
+            .collect()
     }
 }
 

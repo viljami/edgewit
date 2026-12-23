@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 use self::fields::nothing;
 use super::{
     Action, ActionKind, Condition, IsmTemplate, Retry, Rollover, Snapshot, State, Transition,
+    budget,
 };
 use crate::{error::IndexError, units};
 
@@ -237,6 +238,8 @@ pub(super) fn parse_condition(conditions: &Map<String, Value>) -> Result<Conditi
         "min_doc_count" => Condition::MinDocCount(count(value)?),
         "min_size" => Condition::MinSize(size(key, value)?),
         "min_rollover_age" => Condition::MinRolloverAge(time(key, value)?),
+        "max_total_size" => Condition::MaxTotalSize(size(key, value)?),
+        "min_free_disk" => Condition::MinFreeDisk(budget::free(key, value)?),
         "cron" => {
             return Err(invalid(
                 "Edgewit does not support the [cron] transition condition",
