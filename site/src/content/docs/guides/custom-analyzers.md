@@ -10,7 +10,7 @@ OpenSearch (7.7.0):
 
 1. **One tokenizer** splits it into tokens.
 
-1. **Token filters** change or drop tokens, in the order you list them.
+1. **Token filters** change, drop or add tokens, in the order you list them.
 
 ## A product catalog
 
@@ -69,20 +69,74 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/_analyze?pretty' -H 'content-t
 | Tokenizers | `standard`, `whitespace`, `letter`, `lowercase`, `keyword`, `pattern`, `simple_pattern`, `simple_pattern_split`, `char_group`, `ngram`, `edge_ngram`, `path_hierarchy` |
 | Filters on letters | `lowercase` (also `greek`, `irish`, `turkish`), `uppercase`, `asciifolding`, `scandinavian_folding`, `decimal_digit`, `cjk_width`, `trim`, `truncate`, `reverse`, `pattern_replace`, `elision`, `apostrophe`, `classic`, and the `*_normalization` of 9 languages |
 | Filters that drop or join tokens | `stop`, `keep`, `keep_types`, `length`, `limit`, `unique`, `fingerprint`, `cjk_bigram` |
+| Filters that add tokens (vNEXT) | `synonym_graph`, `synonym`, `ngram`, `edge_ngram`, `shingle`, `word_delimiter_graph`, `word_delimiter`, `common_grams`, `keyword_repeat`, `multiplexer`, `pattern_capture`, with `flatten_graph` and `remove_duplicates` to tidy up after them |
 | Stemmers | `stemmer` and `snowball`, `porter_stem`, `arabic_stem`, `brazilian_stem`, `czech_stem`, `persian_stem`, with `keyword_marker` and `stemmer_override` for the words they get wrong |
 | Built-in analyzers with settings | `standard`, `stop`, `pattern`, `fingerprint`, and the 34 languages with `stopwords` and `stem_exclusion` |
 
 `stopwords` takes your own words, and lists by name such as `_finnish_`.
 
-Not there yet: the filters that add words (`synonym`, `ngram`, `edge_ngram`, `shingle`, `word_delimiter` and their
-like), normalizers for `keyword` fields, and word lists from files (`stopwords_path`). Edgewit refuses each with a 400
-when you create the index.
+Not there yet: normalizers for `keyword` fields, word lists from files (`stopwords_path`, `synonyms_path`), and the
+filters under Analysis in [what is not supported](../../reference/compatibility/). Edgewit refuses each with a 400 when
+you create the index.
+
+## Synonyms
+
+Since vNEXT. Give the synonyms to the queries, not to the documents: you can then change them without a reindex, and
+a synonym of several words is found as a phrase.
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/offices -H 'content-type: application/json' -d '{
+  "settings": {"analysis": {
+    "filter": {"places": {"type": "synonym_graph", "synonyms": ["ny, nyc, new york", "hq => head office"]}},
+    "analyzer": {"with_synonyms": {"tokenizer": "standard", "filter": ["lowercase", "places"]}}
+  }},
+  "mappings": {"properties": {"about": {"type": "text", "search_analyzer": "with_synonyms"}}}
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/offices/_bulk?refresh=true' -H 'content-type: application/x-ndjson' \
+  -d '{"index": {"_id": "1"}}
+{"about": "Our office in New York"}
+{"index": {"_id": "2"}}
+{"about": "York has a new museum"}
+'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/offices/_search -H 'content-type: application/json' \
+  -d '{"query": {"match": {"about": "nyc"}}}'
+```
+
+It finds document 1 only: `new york` must stand side by side. With `"auto_generate_synonyms_phrase_query": false` in the
+`match`, both words anywhere are enough and document 2 is found too.
+
+`ny, nyc, new york` makes the names equal. `hq => head office` replaces the left side. To change the rules, close the index,
+send the filter again with `PUT /offices/_settings`, and open it.
+
+## Search as you type
+
+Index the starts of each word, and search for what was typed as it is:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/cities -H 'content-type: application/json' -d '{
+  "settings": {"analysis": {
+    "filter": {"starts": {"type": "edge_ngram", "min_gram": 2, "max_gram": 10}},
+    "analyzer": {"starts": {"tokenizer": "standard", "filter": ["lowercase", "starts"]}}
+  }},
+  "mappings": {"properties": {"name": {"type": "text", "analyzer": "starts", "search_analyzer": "standard"}}}
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/cities/_doc?refresh=true' -H 'content-type: application/json' \
+  -d '{"name": "Helsinki"}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/cities/_search -H 'content-type: application/json' \
+  -d '{"query": {"match": {"name": "hels"}}}'
+```
+
+`ngram` finds the middle of a word too. Its `max_gram` may be 1 more than its `min_gram`; the index setting
+`max_ngram_diff` raises that.
 
 ## Queries have an analyzer too
 
-A query's text goes through the analyzer of its field. Three settings change that, the first that exists wins:
+A query's text goes through the analyzer of its field. These change that, the first that exists wins:
 
 1. `analyzer` in the query.
+
+1. For a phrase, `search_quote_analyzer` on the field (vNEXT). With one that keeps stop words, `"to be or not to be"` is
+   found as it is written.
 
 1. `search_analyzer` on the field, for instance `standard` on a field indexed with `edge_ngram`, so that `int` finds
    `interval` and `interval` does not find `into`.
@@ -90,6 +144,9 @@ A query's text goes through the analyzer of its field. Three settings change tha
 1. An analyzer of the index named `default_search`.
 
 An analyzer named `default` is for the fields that name none.
+
+A phrase does not run from one value of a field into the next: 100 positions lie between them. `position_increment_gap` on
+the field changes that (vNEXT).
 
 ## Changing an analyzer
 
