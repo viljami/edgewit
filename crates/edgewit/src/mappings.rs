@@ -112,9 +112,10 @@ pub async fn put(
     body: Bytes,
 ) -> Result<Response, Response> {
     reject_path(&Method::PUT, uri.path(), &index)?;
-    params::check(&uri, &query, &[params::EXPAND_WILDCARDS])?;
+    params::check(&uri, &query, index_options::OPTIONS)?;
     let pretty = render::is_pretty(&query)?;
     let update = MappingUpdate::from_body(&body).map_err(OpenSearchError::from)?;
+    let index = index_options::needed(&catalog, &query, &index)?;
     blocking(move || {
         catalog.update_resolved(&index, Some(Level::MetadataWrite), |meta| {
             meta.merge_mappings(&update)

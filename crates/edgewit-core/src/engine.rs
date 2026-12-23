@@ -16,7 +16,7 @@ use std::{
 };
 
 use crate::{
-    catalog::{Catalog, IndexMeta},
+    catalog::{Catalog, IndexMeta, States},
     error::IndexError,
     rollup::jobs::Jobs,
     settings::Level,
@@ -197,10 +197,19 @@ impl Engine {
     /// # Errors
     ///
     /// `cluster_block_exception` before recovery ends, those of [`Catalog::resolve`], or `index_closed_exception` for
-    /// a closed index that `expr` names; one a pattern reaches is left out, as OpenSearch does.
+    /// a closed index that `expr` names or asks for with `expand_wildcards`; one that a pattern reaches otherwise is
+    /// left out, as OpenSearch does. `illegal_argument_exception` when a pattern asks for closed indices only.
     fn open_indices(&self, expr: &str) -> Result<Vec<IndexMeta>, IndexError> {
         if !self.is_recovered() {
             return Err(IndexError::recovering());
+        }
+        if expr
+            .split(',')
+            .any(|part| States::of(part) == Some(States::CLOSED))
+        {
+            return Err(IndexError::illegal_argument(
+                "To expand [CLOSE] wildcard, please set forbid_closed_indices to `false`",
+            ));
         }
         let mut names = self.catalog.resolve(expr)?;
         names.sort();
@@ -208,7 +217,8 @@ impl Engine {
         for meta in names.iter().filter_map(|name| self.catalog.get(name)) {
             if !meta.closed {
                 open.push(meta);
-            } else if expr.split(',').any(|part| meta.is_named(part)) {
+            } else if expr.split(',').any(|part| meta.is_named(part)) || meta.asked_for_closed(expr)
+            {
                 return Err(IndexError::closed(&meta.name, &meta.uuid));
             }
         }

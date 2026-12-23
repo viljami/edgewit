@@ -3,52 +3,8 @@
 
 use std::collections::BTreeSet;
 
-use super::{IndexMeta, Indices, glob_matches};
+use super::{Catalog, IndexMeta, Indices, States, as_sent, glob_matches, states::reaches_hidden};
 use crate::{alias, data_stream, error::IndexError};
-
-/// In a wildcard, two stars match what one does, and reach hidden indices too. [`with_hidden`] writes them.
-const HIDDEN_TOO: &str = "**";
-
-/// `expr` with wildcards that reach hidden indices too. The answer is an expression like any other, so everything
-/// that reads it, the permission check and the other nodes included, sees the same indices.
-#[must_use]
-pub fn with_hidden(expr: &str) -> String {
-    if expr == "_all" {
-        return HIDDEN_TOO.to_owned();
-    }
-    expr.replace('*', HIDDEN_TOO)
-}
-
-/// The part of an expression as the client sent it, for a message: without the mark of [`with_hidden`].
-#[must_use]
-pub fn as_sent(part: &str) -> String {
-    part.replace(HIDDEN_TOO, "*")
-}
-
-/// Whether `expand_wildcards` with the value `states` makes wildcards reach hidden indices: each state adds to the
-/// ones before it, and `none` takes them all back.
-///
-/// # Errors
-///
-/// OpenSearch's `illegal_argument_exception` for an unknown state.
-pub fn asks_for_hidden(states: &str) -> Result<bool, IndexError> {
-    let (mut open, mut hidden) = (false, false);
-    for state in states.split(',').filter(|state| !state.is_empty()) {
-        match state {
-            "open" => open = true,
-            "closed" => {}
-            "hidden" => hidden = true,
-            "all" => (open, hidden) = (true, true),
-            "none" => (open, hidden) = (false, false),
-            _ => {
-                return Err(IndexError::illegal_argument(format!(
-                    "No valid expand wildcard value [{state}]"
-                )));
-            }
-        }
-    }
-    Ok(open && hidden)
-}
 
 impl IndexMeta {
     /// The data stream this is a backing index of.
@@ -66,14 +22,52 @@ impl IndexMeta {
     }
 
     /// Whether the wildcard `pattern` reaches this index by its name. It reaches a hidden index when both start with a
-    /// dot, or when the pattern is [`with_hidden`].
+    /// dot, or when the pattern says so, and an index in another state than the pattern names never ([`States`]).
     #[must_use]
     pub fn shown_to(&self, pattern: &str) -> bool {
         glob_matches(pattern, &self.name)
+            && self.state_shown_to(pattern)
             && (!self.settings.hidden()
                 || pattern.starts_with('.') && self.name.starts_with('.')
-                || pattern.contains(HIDDEN_TOO))
+                || match States::of(pattern) {
+                    Some(states) => states.hidden,
+                    None => reaches_hidden(pattern),
+                })
     }
+
+    /// Whether the wildcard `pattern` reaches indices that are open or closed as this one is.
+    #[must_use]
+    pub fn state_shown_to(&self, pattern: &str) -> bool {
+        States::of(pattern).is_none_or(|states| states.include(self.closed))
+    }
+
+    /// Whether the wildcard `pattern` reaches this index by its name, or by an alias or a data stream when `reach`
+    /// says so. A pattern for `every` index reaches none by an alias.
+    fn reached_by(&self, pattern: &str, every: bool, reach: Reach) -> bool {
+        self.shown_to(pattern)
+            || self.state_shown_to(pattern)
+                && (!every
+                    && reach >= Reach::Aliases
+                    && self.aliases.keys().any(|name| glob_matches(pattern, name))
+                    || reach == Reach::Streams
+                        && self
+                            .stream()
+                            .is_some_and(|name| glob_matches(pattern, name)))
+    }
+
+    /// Whether a wildcard of `expr` asks for closed indices and reaches this one.
+    pub(crate) fn asked_for_closed(&self, expr: &str) -> bool {
+        self.closed
+            && expr.split(',').any(|part| {
+                States::of(part).is_some_and(|states| states.closed)
+                    && self.reached_by(part, is_every(expr), Reach::Streams)
+            })
+    }
+}
+
+/// Whether `expr` is nothing but a wildcard for every index.
+fn is_every(expr: &str) -> bool {
+    expr == "_all" || !expr.is_empty() && expr.chars().all(|c| c == '*')
 }
 
 /// Whether `part` of an expression is a wildcard, `_all` included.
@@ -91,6 +85,49 @@ pub(crate) enum Reach {
     Streams,
 }
 
+impl Catalog {
+    /// `expr` for a request that leaves closed indices out: without the names of closed ones, and with wildcards that
+    /// do not reach them. `None` when nothing is left.
+    #[must_use]
+    pub fn without_closed(&self, expr: &str) -> Option<String> {
+        let indices = self.lock();
+        let is_open = |name: &String| indices.get(name).is_some_and(|meta| !meta.closed);
+        let kept: Vec<String> = expr
+            .split(',')
+            .filter_map(|part| match States::of(part) {
+                Some(states) => Some(
+                    States {
+                        closed: false,
+                        ..states
+                    }
+                    .mark(part),
+                ),
+                None if is_glob(part) => Some(part.to_owned()),
+                None => resolve_in(&indices, part, Reach::Streams)
+                    .map_or(true, |names| names.iter().any(is_open))
+                    .then(|| part.to_owned()),
+            })
+            .collect();
+        (!kept.is_empty()).then(|| kept.join(","))
+    }
+}
+
+/// Refuses `expr` when one of its wildcards reaches no state (`expand_wildcards=none`), for a request that needs an
+/// index to apply to.
+///
+/// # Errors
+///
+/// `index_not_found_exception` for that wildcard.
+pub fn refuse_stateless(expr: &str) -> Result<(), IndexError> {
+    let stateless = |part: &&str| {
+        States::of(part).is_some_and(|states| !states.include(true) && !states.include(false))
+    };
+    match expr.split(',').find(stateless) {
+        Some(part) => Err(IndexError::not_found(&as_sent(part))),
+        None => Ok(()),
+    }
+}
+
 /// [`Catalog::resolve`] over `indices`, for callers that already hold the lock.
 pub(crate) fn resolve_in(
     indices: &Indices,
@@ -98,6 +135,7 @@ pub(crate) fn resolve_in(
     reach: Reach,
 ) -> Result<Vec<String>, IndexError> {
     let aliases = reach >= Reach::Aliases;
+    let every = is_every(expr);
     let mut names = BTreeSet::new();
     let is_list = expr.contains(',');
     for part in expr.split(',') {
@@ -105,28 +143,10 @@ pub(crate) fn resolve_in(
             return Err(IndexError::invalid_name(part, "must not start with '_'"));
         }
         if is_glob(part) {
-            names.extend(
-                indices
-                    .values()
-                    .filter(|meta| meta.shown_to(part))
-                    .map(|meta| meta.name.clone()),
-            );
-            if aliases && part != "_all" {
-                names.extend(
-                    indices
-                        .values()
-                        .filter(|meta| meta.aliases.keys().any(|name| glob_matches(part, name)))
-                        .map(|meta| meta.name.clone()),
-                );
-            }
-            if reach == Reach::Streams {
-                names.extend(
-                    indices
-                        .values()
-                        .filter(|meta| meta.stream().is_some_and(|name| glob_matches(part, name)))
-                        .map(|meta| meta.name.clone()),
-                );
-            }
+            let reached = indices
+                .values()
+                .filter(|meta| meta.reached_by(part, every, reach));
+            names.extend(reached.map(|meta| meta.name.clone()));
         } else if indices.contains_key(part) {
             names.insert(part.to_owned());
         } else if aliases && alias::exists(indices, part) {

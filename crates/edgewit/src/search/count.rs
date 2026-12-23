@@ -18,6 +18,7 @@ use super::{Request, Sent, in_body, run, searching, shards, timeout::with, url_q
 use crate::{
     cluster::{Cluster, ccs},
     error::OpenSearchError,
+    index_options::{Closed, available_or_none},
     indices::reject_path,
     params,
     preference::Preference,
@@ -39,6 +40,8 @@ const PARAMS: &[&str] = &[
     "analyzer",
     "analyze_wildcard",
     "lenient",
+    "ignore_unavailable",
+    "allow_no_indices",
     "expand_wildcards",
     "min_score",
     "terminate_after",
@@ -127,6 +130,17 @@ pub(super) async fn count(
     request.body = url_query::apply(&request.query, request.body)?;
     let pretty = render::is_pretty(&request.query)?;
     let preference = Preference::parse(&request.query)?;
+    let remote = cluster
+        .as_ref()
+        .is_some_and(|cluster| ccs::names_remote(cluster, &request.index));
+    if !remote {
+        request.index = available_or_none(
+            engine.catalog(),
+            &request.query,
+            &request.index,
+            Closed::LeftOut,
+        )?;
+    }
     let body = search::request::body(&request.body).map_err(OpenSearchError::from)?;
     let query = search::request::count(body.as_ref()).map_err(OpenSearchError::from)?;
     if let Some(body) = as_search(&request.query, &request.body)? {

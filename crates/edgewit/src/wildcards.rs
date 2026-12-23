@@ -1,6 +1,5 @@
-//! `expand_wildcards` and hidden indices (ADR 0110): before anything reads the path of a request, the permission check
-//! included, the wildcards of its index expression are made to reach hidden indices when it asks for them
-//! ([`with_hidden`]).
+//! `expand_wildcards` (ADRs 0110 and 0207): before anything reads the path of a request, the permission check included,
+//! the states that the request asks for are written into the wildcards of its index expression ([`States::mark`]).
 
 use axum::{
     Router,
@@ -9,7 +8,7 @@ use axum::{
     middleware,
 };
 use edgewit_core::{
-    catalog::{asks_for_hidden, with_hidden},
+    catalog::{States, with_hidden},
     error::IndexError,
 };
 use serde_json::{Map, Value};
@@ -44,13 +43,11 @@ async fn expand(mut request: Request) -> Request {
     request
 }
 
-/// `uri` with wildcards that reach hidden indices too, when it asks for them. An invalid `expand_wildcards` is
-/// refused where the parameters are checked ([`params::check`]).
+/// `uri` with wildcards that reach the states it asks for. An invalid `expand_wildcards` is refused where the
+/// parameters are checked ([`params::check`]).
 fn expanded(uri: &Uri) -> Option<Uri> {
     let Query(query) = Query::<Vec<(String, String)>>::try_from_uri(uri).ok()?;
-    if !asks_for_hidden(params::last(&query, EXPAND_WILDCARDS)?).ok()? {
-        return None;
-    }
+    let states = States::parse(params::last(&query, EXPAND_WILDCARDS)?).ok()?;
     let mut segments: Vec<&str> = uri.path().strip_prefix('/')?.split('/').collect();
     let at = expression_at(&segments)?;
     if segments
@@ -59,7 +56,7 @@ fn expanded(uri: &Uri) -> Option<Uri> {
     {
         segments.insert(at, "_all");
     }
-    let expr = with_hidden(&segments[at].replace("%2A", "*").replace("%2a", "*"));
+    let expr = states.mark(&segments[at].replace("%2A", "*").replace("%2a", "*"));
     segments[at] = &expr;
     let query = uri.query().unwrap_or_default();
     format!("/{}?{query}", segments.join("/")).parse().ok()
@@ -87,8 +84,17 @@ pub fn hidden_by_default(query: &[(String, String)], expr: String) -> String {
     }
 }
 
-/// `index`, the indices a `_msearch` header names, with wildcards that reach hidden indices too when its
-/// `expand_wildcards` (a string or a list) asks for them.
+/// `expr` as a request whose wildcards reach only open indices by default reads it, as [`hidden_by_default`].
+#[must_use]
+pub fn open_by_default(query: &[(String, String)], expr: &str) -> String {
+    match params::last(query, EXPAND_WILDCARDS) {
+        Some(_) => expr.to_owned(),
+        None => States::OPEN.mark(expr),
+    }
+}
+
+/// `index`, the indices a `_msearch` header names, with wildcards that reach the states its `expand_wildcards` (a
+/// string or a list) asks for.
 ///
 /// # Errors
 ///
@@ -103,11 +109,7 @@ pub fn in_header(header: &Map<String, Value>, index: String) -> Result<String, I
             .join(","),
         _ => return Ok(index),
     };
-    Ok(if asks_for_hidden(&states)? {
-        with_hidden(&index)
-    } else {
-        index
-    })
+    Ok(States::parse(&states)?.mark(&index))
 }
 
 #[cfg(test)]

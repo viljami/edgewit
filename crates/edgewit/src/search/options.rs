@@ -7,7 +7,11 @@ use axum::{body::Bytes, http::Uri, response::Response};
 use edgewit_core::engine::Engine;
 use serde_json::{Map, Value, json};
 
-use crate::{error::OpenSearchError, index_options, params, render};
+use crate::{
+    error::OpenSearchError,
+    index_options::{self, Closed},
+    params, render,
+};
 
 /// The parameters this module reads.
 pub(super) const PARAMS: &[&str] = &[
@@ -150,7 +154,7 @@ pub(super) fn available(
     expr: &str,
 ) -> Result<Option<String>, OpenSearchError> {
     index_options::flag(query, "ignore_throttled")?;
-    index_options::available(engine.catalog(), query, expr)
+    index_options::available(engine.catalog(), query, expr, Closed::LeftOut)
 }
 
 /// The answer of a search whose expression names no available index.

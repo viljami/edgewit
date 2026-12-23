@@ -17,6 +17,7 @@ use serde_json::{Map, Value, json};
 
 use crate::{
     cluster::{Cluster, recovery::log::PeerRecovery},
+    index_options::{Closed, available_or_none},
     indices::blocking,
     node::Node,
     params, render,
@@ -146,6 +147,7 @@ async fn answer(
     let pretty = render::is_pretty(query)?;
     let active_only = params::boolean(query, "active_only")?.unwrap_or(false);
     params::boolean(query, "detailed")?;
+    let expr = available_or_none(engine.catalog(), query, &expr, Closed::LeftOut)?;
     let own = Arc::clone(&engine);
     let indices = blocking(move || {
         let catalog = own.catalog();

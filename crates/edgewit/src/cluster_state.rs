@@ -14,7 +14,12 @@ use edgewit_cluster::state::{ClusterState, Kind, ShardState};
 use edgewit_core::{catalog::IndexMeta, engine::Engine, render};
 use serde_json::{Map, Value, json};
 
-use crate::{cluster::Cluster, node::Node, params};
+use crate::{
+    cluster::Cluster,
+    index_options::{Closed, available_or_none},
+    node::Node,
+    params,
+};
 
 type Params = Query<Vec<(String, String)>>;
 
@@ -461,5 +466,10 @@ pub async fn metric_index(
     uri: Uri,
     Query(query): Params,
 ) -> Result<Response, Response> {
+    params::check(&uri, &query, &ACCEPTED)?;
+    let index = crate::wildcards::open_by_default(&query, &index);
+    let mut options = vec![("ignore_unavailable".to_owned(), "true".to_owned())];
+    options.extend(query.iter().cloned());
+    let index = available_or_none(engine.catalog(), &options, &index, Closed::Kept)?;
     answer(engine, node, cluster, metric, index, &uri, &query).await
 }

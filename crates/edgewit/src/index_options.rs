@@ -5,13 +5,23 @@ use std::sync::Arc;
 
 use axum::response::Response;
 use edgewit_core::{
-    catalog::{Catalog, IndexMeta, as_sent},
+    catalog::{Catalog, IndexMeta, States, as_sent, refuse_stateless},
     error::IndexError,
     restrict,
     settings::Level,
 };
 
-use crate::{error::OpenSearchError, indices::blocking, params, security::restrictions::Reader};
+use crate::{
+    error::OpenSearchError, indices::blocking, params, security::restrictions::Reader,
+    wildcards::open_by_default,
+};
+
+/// The parameters this module reads.
+pub(crate) const OPTIONS: &[&str] = &[
+    "ignore_unavailable",
+    "allow_no_indices",
+    params::EXPAND_WILDCARDS,
+];
 
 /// The parameters of a request for index metadata. `local` changes nothing: a node always answers from its own copy
 /// of the metadata.
@@ -22,17 +32,26 @@ pub(crate) const PARAMS: &[&str] = &[
     "local",
 ];
 
-/// The comma-separated `expr` without the concrete names that name nothing, when `ignore_unavailable` is set;
-/// `None` when nothing is left, so the request matches no index.
+/// What `ignore_unavailable` does with the closed indices a request names.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Closed {
+    /// They are there like any other: the request reads or changes metadata.
+    Kept,
+    /// They are as unavailable as a missing one: the request reads documents or shards.
+    LeftOut,
+}
+
+/// The comma-separated `expr` without the names that `ignore_unavailable` leaves out; `None` when nothing is left.
 ///
 /// # Errors
 ///
-/// A 400 for a non-boolean index option, and with `allow_no_indices=false`
-/// a 404 for a wildcard that matches no index.
+/// A 400 for a non-boolean index option, and with `allow_no_indices=false` a 404 for a wildcard that matches no index
+/// and for an expression of which nothing is left.
 pub(crate) fn available(
     catalog: &Catalog,
     query: &[(String, String)],
     expr: &str,
+    closed: Closed,
 ) -> Result<Option<String>, OpenSearchError> {
     let allow_no_indices = flag(query, "allow_no_indices")?.unwrap_or(true);
     let ignore_unavailable = flag(query, "ignore_unavailable")?.unwrap_or(false);
@@ -46,11 +65,58 @@ pub(crate) fn available(
     if !ignore_unavailable {
         return Ok(Some(expr.to_owned()));
     }
-    let kept: Vec<&str> = expr
+    let known: Vec<&str> = expr
         .split(',')
         .filter(|part| part.contains('*') || part.starts_with('-') || catalog.resolve(part).is_ok())
         .collect();
-    Ok((!kept.is_empty()).then(|| kept.join(",")))
+    let mut kept = (!known.is_empty()).then(|| known.join(","));
+    if closed == Closed::LeftOut {
+        kept = kept.and_then(|expr| catalog.without_closed(&expr));
+    }
+    if kept.is_none() && !allow_no_indices {
+        return Err(IndexError::not_found(&as_sent(expr)).into());
+    }
+    Ok(kept)
+}
+
+/// As [`available`], with an expression that reaches nothing when nothing is left.
+///
+/// # Errors
+///
+/// Those of [`available`].
+pub(crate) fn available_or_none(
+    catalog: &Catalog,
+    query: &[(String, String)],
+    expr: &str,
+    closed: Closed,
+) -> Result<String, OpenSearchError> {
+    let kept = available(catalog, query, expr, closed)?;
+    Ok(kept.unwrap_or_else(nothing))
+}
+
+/// As [`available`] for a request that needs an index to apply to, and takes closed ones.
+///
+/// # Errors
+///
+/// Those of [`available`], and a 404 when a wildcard reaches no state, or with `ignore_unavailable` no index is left.
+pub(crate) fn needed(
+    catalog: &Catalog,
+    query: &[(String, String)],
+    expr: &str,
+) -> Result<String, OpenSearchError> {
+    let missing = || IndexError::not_found(&as_sent(expr));
+    let kept = available(catalog, query, expr, Closed::Kept)?.ok_or_else(missing)?;
+    refuse_stateless(&kept)?;
+    let ignoring = flag(query, "ignore_unavailable")? == Some(true);
+    if ignoring && catalog.resolve(&kept)?.is_empty() {
+        return Err(missing().into());
+    }
+    Ok(kept)
+}
+
+/// An expression that reaches no index.
+pub(crate) fn nothing() -> String {
+    States::NONE.mark("_all")
 }
 
 /// An index option's boolean, refused with OpenSearch's message for these options.
@@ -72,7 +138,8 @@ pub(crate) fn flag(
     }
 }
 
-/// The indices `expr` names whose metadata may be read, without the fields that `reader`'s roles hide.
+/// The indices `expr` names whose metadata may be read, without the fields that `reader`'s roles hide. A wildcard
+/// reaches open indices when the request does not say which.
 ///
 /// # Errors
 ///
@@ -85,7 +152,8 @@ pub(crate) async fn metadata(
     expr: &str,
 ) -> Result<Vec<IndexMeta>, Response> {
     params::boolean(query, "local")?;
-    let Some(expr) = available(&catalog, query, expr)? else {
+    let expr = open_by_default(query, expr);
+    let Some(expr) = available(&catalog, query, &expr, Closed::Kept)? else {
         return Ok(Vec::new());
     };
     let metas = blocking(move || {

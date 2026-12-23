@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 
 use crate::{
     error::OpenSearchError,
+    index_options::{Closed, available_or_none},
     indices::{blocking, reject_path},
     params, render,
     settings::change,
@@ -55,6 +56,7 @@ pub async fn put(
 ) -> Result<Response, Response> {
     reject_path(&Method::PUT, uri.path(), &index)?;
     params::check(&uri, &query, PARAMS)?;
+    let index = available_or_none(engine.catalog(), &query, &index, Closed::Kept)?;
     let pretty = render::is_pretty(&query)?;
     let update = Update::block(&block).map_err(OpenSearchError::from)?;
     let blocked = blocking(move || {

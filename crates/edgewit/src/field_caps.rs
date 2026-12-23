@@ -14,13 +14,14 @@ use axum::{
 };
 use edgewit_core::{
     catalog::{Catalog, IndexMeta},
-    error::{ErrorKind, IndexError},
+    error::IndexError,
     restrict,
 };
 use serde_json::Value;
 
 use crate::{
     error::OpenSearchError,
+    index_options::{Closed, available_or_none},
     indices::{blocking, reject_path},
     params, render,
     security::{Caller, restrictions::Reader},
@@ -146,8 +147,7 @@ async fn field_caps(
     params::check(uri, query, PARAMS)?;
     let pretty = render::is_pretty(query)?;
     let unmapped = params::boolean(query, "include_unmapped")?.unwrap_or(false);
-    let lenient = params::boolean(query, "ignore_unavailable")?.unwrap_or(false);
-    params::boolean(query, "allow_no_indices")?;
+    let index = available_or_none(&catalog, query, &index, Closed::LeftOut)?;
     let fields: Vec<String> = query
         .iter()
         .filter(|(name, _)| name == "fields")
@@ -168,22 +168,9 @@ async fn field_caps(
         .into());
     }
     let indices = blocking(move || {
-        let names = if lenient {
-            let mut names = Vec::new();
-            for part in index.split(',') {
-                match catalog.resolve(part) {
-                    Ok(found) => names.extend(found),
-                    Err(err) if err.kind == ErrorKind::IndexNotFoundException => {}
-                    Err(err) => return Err(err),
-                }
-            }
-            names.sort_unstable();
-            names.dedup();
-            names
-        } else {
-            catalog.resolve(&index)?
-        };
-        let metas: Vec<IndexMeta> = names.iter().filter_map(|name| catalog.get(name)).collect();
+        let names = catalog.resolve(&index)?;
+        let metas = names.iter().filter_map(|name| catalog.get(name));
+        let metas: Vec<IndexMeta> = metas.filter(|meta| !meta.closed).collect();
         let restrictions = reader.restrictions(&metas)?;
         Ok::<_, IndexError>(
             metas

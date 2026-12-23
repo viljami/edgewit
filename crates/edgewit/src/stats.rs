@@ -10,7 +10,12 @@ use axum::{
 };
 use edgewit_core::{engine::Engine, index_stats};
 
-use crate::{error::OpenSearchError, rollups::answer};
+use crate::{
+    error::OpenSearchError,
+    index_options::{Closed, available_or_none},
+    params,
+    rollups::answer,
+};
 
 /// The URL parameters `_stats` takes; they change nothing here.
 const PARAMS: &[&str] = &[
@@ -21,6 +26,8 @@ const PARAMS: &[&str] = &[
     "groups",
     "include_segment_file_sizes",
     "include_unloaded_segments",
+    "ignore_unavailable",
+    "allow_no_indices",
     "expand_wildcards",
     "forbid_closed_indices",
 ];
@@ -34,6 +41,8 @@ async fn run(
 ) -> Result<Response, Response> {
     let metrics =
         index_stats::metrics(uri.path(), metric.as_deref()).map_err(OpenSearchError::from)?;
+    params::check(&uri, &query, PARAMS)?;
+    let index = available_or_none(engine.catalog(), &query, &index, Closed::LeftOut)?;
     answer(&uri, &query, PARAMS, move || {
         index_stats::stats(&engine, &index, &metrics)
     })

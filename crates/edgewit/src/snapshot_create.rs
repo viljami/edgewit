@@ -14,7 +14,7 @@ use axum::{
 };
 use edgewit_core::snapshot::store::Store;
 use edgewit_core::{
-    catalog::{IndexMeta, glob_matches},
+    catalog::{IndexMeta, States, glob_matches, with_hidden},
     engine::Engine,
     error::{ErrorKind, IndexError},
     snapshot::{self, layout},
@@ -247,14 +247,9 @@ fn selected(engine: &Engine, body: &Value) -> Result<Vec<IndexMeta>, IndexError>
     };
     let ignore_unavailable = flag(body, "ignore_unavailable", false)?;
     let catalog = engine.catalog();
-    let hidden = match &body["expand_wildcards"] {
-        Value::String(states) => edgewit_core::catalog::asks_for_hidden(states)?,
-        _ => true,
-    };
-    let expr = if hidden {
-        edgewit_core::catalog::with_hidden(&expr)
-    } else {
-        expr
+    let expr = match &body["expand_wildcards"] {
+        Value::String(states) => States::parse(states)?.mark(&expr),
+        _ => with_hidden(&expr),
     };
     let mut names = Vec::new();
     for part in expr.split(',') {

@@ -7,7 +7,10 @@ use axum::{
     http::{Method, StatusCode, Uri, header::ALLOW},
     response::{IntoResponse, Response},
 };
-use edgewit_core::error::{IndexError, ResourceType};
+use edgewit_core::{
+    catalog::as_sent,
+    error::{IndexError, ResourceType},
+};
 use serde_json::{Map, Value, json};
 
 use crate::render;
@@ -356,9 +359,12 @@ impl From<OpenSearchError> for Response {
 }
 
 /// The request URI as OpenSearch echoes it: path and query string, as received.
-fn path_and_query(uri: &Uri) -> &str {
-    uri.path_and_query()
-        .map_or("/", |path_and_query| path_and_query.as_str())
+fn path_and_query(uri: &Uri) -> String {
+    let path = as_sent(uri.path());
+    match uri.query() {
+        Some(query) => format!("{path}?{query}"),
+        None => path,
+    }
 }
 
 /// `Router::fallback`: no route matches the path.

@@ -91,8 +91,10 @@ async fn show(
     }
     let indices = index_options::metadata(catalog, Reader::new(caller), query, index).await?;
     let patterns: Vec<&str> = fields.split(',').collect();
+    // OpenSearch asks a shard of each index, and a closed one has none to ask.
     let body: Map<_, _> = indices
         .iter()
+        .filter(|meta| !meta.closed)
         .map(|meta| {
             let found = by_field::matching(&data_streams::mappings(meta), &patterns);
             (meta.name.clone(), json!({ "mappings": found }))

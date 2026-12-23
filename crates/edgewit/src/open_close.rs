@@ -14,6 +14,7 @@ use edgewit_core::engine::Engine;
 use serde_json::{Map, Value, json};
 
 use crate::{
+    index_options::{Closed, available_or_none},
     indices::{blocking, reject_path},
     params, render,
 };
@@ -49,6 +50,7 @@ pub async fn close(
     reject_path(&Method::POST, uri.path(), &index)?;
     params::check(&uri, &query, PARAMS)?;
     let pretty = render::is_pretty(&query)?;
+    let index = available_or_none(engine.catalog(), &query, &index, Closed::Kept)?;
     let closed = blocking(move || engine.close(&index)).await?;
     let indices: Map<String, Value> = closed
         .iter()
@@ -82,6 +84,7 @@ pub async fn open(
     reject_path(&Method::POST, uri.path(), &index)?;
     params::check(&uri, &query, PARAMS)?;
     let pretty = render::is_pretty(&query)?;
+    let index = available_or_none(engine.catalog(), &query, &index, Closed::Kept)?;
     blocking(move || engine.open(&index)).await?;
     Ok(render::json(
         &json!({"acknowledged": true, "shards_acknowledged": true}),

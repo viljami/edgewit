@@ -453,6 +453,7 @@ mod blocks;
 mod limit;
 mod meta;
 mod resolve;
+mod states;
 mod streams;
 mod synonyms;
 
@@ -462,8 +463,9 @@ pub use synonyms::Changed;
 use synonyms::Synonyms;
 
 pub use meta::IndexMeta;
+pub use resolve::refuse_stateless;
 pub(crate) use resolve::{Reach, resolve_in};
-pub use resolve::{as_sent, asks_for_hidden, with_hidden};
+pub use states::{States, as_sent, with_hidden};
 
 #[cfg(test)]
 mod tests;

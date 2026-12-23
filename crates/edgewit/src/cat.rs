@@ -30,8 +30,8 @@ use crate::{
     cluster::{Cluster, shards::Figures},
     error::OpenSearchError,
     health::Health,
+    index_options::{self, Closed},
     indices::blocking,
-    params,
 };
 
 /// Handles `GET /_cat/indices`: every index.
@@ -93,9 +93,10 @@ async fn indices(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    if let Some(help) = INDICES.check(uri, query, &["bytes", params::EXPAND_WILDCARDS])? {
+    if let Some(help) = INDICES.check(uri, query, &[index_options::OPTIONS, &["bytes"]].concat())? {
         return Ok(help);
     }
+    let expr = index_options::available_or_none(engine.catalog(), query, &expr, Closed::Kept)?;
     let indices = match cluster {
         Some(cluster) => cluster_rows(&cluster, engine, &expr).await?,
         None => blocking(move || rows(&engine, &expr)).await?,
