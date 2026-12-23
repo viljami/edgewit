@@ -18,8 +18,8 @@ Done in 3.3.0, milestone 1 (ADR 0042): the pipeline API, `_simulate`, `?pipeline
 `index.default_pipeline` and `index.final_pipeline`, and 23 processors that need no scripting. `script` and `if` are
 refused. Done in 3.4.0, milestone 2 (ADR 0043): `grok` and `_ingest/processor/grok`, `dissect`, `kv`, `csv`,
 `html_strip`, `date_index_name`, `fingerprint`, `community_id` and `dest.pipeline` in `_reindex`. Done in vNEXT
-(ADR 0153): `user_agent`. Left: pipelines that move a document in a cluster (so `date_index_name` there), and `geoip`,
-which needs a database.
+(ADR 0153, ADR 0154): `user_agent` and `geoip`. Left: pipelines that move a document in a cluster (so
+`date_index_name` there).
 
 ## 3. Index operations
 
