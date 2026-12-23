@@ -50,7 +50,8 @@ deleted, but flash memory keeps deleted blocks for a while: for data that must n
 
 **A link in the data directory,** such as `indices` that leads to a larger disk, is followed. Before vNEXT, the first start with a
 key left the files behind it readable, and their indices could not be searched any more. If that happened to you, start once with
-[`encryption.decrypt`](#turn-it-off) on vNEXT or later, and then with the key alone.
+[`encryption.decrypt`](#turn-it-off) on vNEXT or later, and then with the key alone. Do not decrypt such a node with 8.2 or 8.3:
+they leave newer files behind the link encrypted and remove their key.
 
 **In a cluster** each node has its own setting, and they may differ. Turn it on one node at a time, as in
 [an upgrade](../upgrading-a-cluster/). What nodes send each other is encrypted by `transport.tls.*`.
