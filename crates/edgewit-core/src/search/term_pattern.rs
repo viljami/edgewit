@@ -23,7 +23,7 @@ use super::{
     column::{self, Columns, Ords, Test},
     compile::{Compiled, Context, shard_error},
     full_text::{flag, one_field, text},
-    limits, lucene_regex,
+    limits, lucene_regex, normalized,
     query::{Query, Range, boost, unsupported},
 };
 use crate::stop::Pace;
@@ -168,7 +168,7 @@ pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, Index
         }
     };
     super::compile::access::searched(ctx, &query.field)?;
-    let matcher = Matcher::new(query)
+    let matcher = Matcher::new(&normalized::pattern(ctx.mappings, query))
         .map_err(|reason| shard_error(ctx, format!("failed to create query: {reason}")))?;
     // A keyword's column can stand in for its postings when a pattern matches many documents.
     let column = (field == ctx.schema.fields).then(|| query.field.clone());

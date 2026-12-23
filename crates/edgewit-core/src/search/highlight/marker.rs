@@ -98,6 +98,36 @@ impl<'a> Marker<'a> {
         (!out.is_empty()).then_some(out)
     }
 
+    /// The `values` of the `keyword` field at `path` that its index has, as it has them.
+    fn known<'v>(&self, path: &str, values: &'v [Cow<'_, str>]) -> Vec<Cow<'v, str>> {
+        let normalizer = self.mappings.normalizer(path);
+        let values = values.iter();
+        let kept = values.filter(|value| !self.mappings.ignores(path, value));
+        kept.map(|value| match &normalizer {
+            Some(normalizer) => Cow::Owned(normalizer.normalize(value)),
+            None => Cow::Borrowed(value.as_ref()),
+        })
+        .collect()
+    }
+
+    /// The `values` of [`Marker::known`], each one token: OpenSearch normalizes them once more to look for them.
+    fn whole<'v>(&self, path: &str, values: &'v [Cow<'_, str>]) -> Vec<Token<'v>> {
+        let normalizer = self.mappings.normalizer(path);
+        let values = values.iter().enumerate();
+        values
+            .map(|(value, text)| Token {
+                text: match &normalizer {
+                    Some(normalizer) => Cow::Owned(normalizer.normalize(text)),
+                    None => Cow::Borrowed(text),
+                },
+                position: value,
+                value,
+                start: 0,
+                end: text.len(),
+            })
+            .collect()
+    }
+
     /// Adds the fragments of the field at `path` to `out`, if it has any.
     fn field(
         &self,
@@ -122,9 +152,16 @@ impl<'a> Marker<'a> {
         if matchers.is_empty() {
             return;
         }
+        let known: Vec<Cow<'_, str>>;
+        let values = if matches!(field, FieldType::Keyword) {
+            known = self.known(path, values);
+            &known
+        } else {
+            values
+        };
         let tokens = match field {
             FieldType::Text(field) => words(values, field),
-            FieldType::Keyword => whole(values, |value| !self.mappings.ignores(path, value)),
+            FieldType::Keyword => self.whole(path, values),
             _ => return,
         };
         let mut marked = vec![false; tokens.len()];
@@ -132,7 +169,10 @@ impl<'a> Marker<'a> {
             matcher.mark(&tokens, &mut marked);
         }
         let mut spans = vec![Vec::new(); values.len()];
-        let found = tokens.iter().zip(marked).filter(|(_, marked)| *marked);
+        let found = tokens
+            .iter()
+            .zip(marked)
+            .filter(|(token, marked)| *marked && token.start < token.end);
         let mut found: Vec<&Token<'_>> = found.map(|(token, _)| token).collect();
         found.sort_by_key(|token| (token.value, token.start, token.end));
         for token in found {
@@ -230,20 +270,6 @@ fn words<'a>(values: &[Cow<'a, str>], field: &TextField) -> Vec<Token<'a>> {
             value,
             start: token.start,
             end: token.end,
-        })
-        .collect()
-}
-
-/// The values of a `keyword` field that `keep` accepts, each one token.
-fn whole<'a>(values: &'a [Cow<'_, str>], keep: impl Fn(&str) -> bool) -> Vec<Token<'a>> {
-    let kept = values.iter().enumerate().filter(|(_, text)| keep(text));
-    kept.enumerate()
-        .map(|(position, (value, text))| Token {
-            text: Cow::Borrowed(text),
-            position,
-            value,
-            start: 0,
-            end: text.len(),
         })
         .collect()
 }

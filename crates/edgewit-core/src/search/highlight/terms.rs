@@ -1,13 +1,15 @@
 //! What a query looks for, by field, to mark in a hit's `highlight` ([`super`]): tokens of a `text` field, and the
 //! values of a `keyword` one, as the query searches the index for them.
 
+use serde_json::Value;
+
 use super::{
     super::{
         by_word::{self, by_word},
         compile::text,
         full_text::MatchPhrase,
         fuzzy::{Fuzzy, Rule, edits},
-        multi_match,
+        multi_match, normalized,
         phrase_prefix::PhrasePrefix,
         places::Places,
         query::Query,
@@ -104,10 +106,10 @@ struct Collector<'a> {
 impl Collector<'_> {
     fn collect(&mut self, query: &Query) {
         match query {
-            Query::Term { field, value, .. } => self.word(field, Word::Exact(text(value))),
+            Query::Term { field, value, .. } => self.exact(field, value),
             Query::Terms { field, values, .. } => {
                 for value in values {
-                    self.word(field, Word::Exact(text(value)));
+                    self.exact(field, value);
                 }
             }
             Query::Bool(bool) => {
@@ -148,7 +150,9 @@ impl Collector<'_> {
             Query::Fuzzy(query) => self.fuzzy(query),
             Query::TermPattern(query) => {
                 // One that does not parse marks nothing.
-                if let Ok(matcher) = term_pattern::Matcher::new(query) {
+                if let Ok(matcher) =
+                    term_pattern::Matcher::new(&normalized::pattern(self.mappings, query))
+                {
                     self.word(&query.field, Word::Pattern(matcher));
                 }
             }
@@ -163,7 +167,7 @@ impl Collector<'_> {
             Query::FunctionScore(query) => self.collect(&query.query),
             Query::Nested(nested) => self.collect(&nested.query),
             Query::Range(range) => {
-                let (low, high) = range.texts();
+                let (low, high) = normalized::range(self.mappings, range).texts();
                 let matcher = term_pattern::Matcher::between(low, high);
                 self.word(&range.field, Word::Pattern(matcher));
             }
@@ -184,6 +188,11 @@ impl Collector<'_> {
                 find,
             });
         }
+    }
+
+    fn exact(&mut self, field: &str, value: &Value) {
+        let word = self.mappings.normalize(field, text(value));
+        self.word(field, Word::Exact(word));
     }
 
     fn word(&mut self, field: &str, word: Word) {

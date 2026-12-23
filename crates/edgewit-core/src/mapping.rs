@@ -6,11 +6,7 @@ use std::{collections::BTreeMap, sync::Arc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::{
-    analysis::registry::Analyzers,
-    date_format::{self, FormatError},
-    error::IndexError,
-};
+use crate::{analysis::registry::Analyzers, error::IndexError};
 
 pub use options::Options;
 pub(super) use root::parse_dynamic;
@@ -405,7 +401,7 @@ fn parse_field(
             }
             (_, FieldType::Object(_)) => options::object_param(options, path, param, value)?,
             ("format", FieldType::Date(format)) => {
-                *format = parse_date_format(name, value)?;
+                *format = date::format(name, value)?;
                 true
             }
             ("print_format", FieldType::Date(_)) => {
@@ -413,6 +409,10 @@ fn parse_field(
             }
             (_, FieldType::Text(text)) => {
                 text.set(param, value, path, options)?
+                    || options::leaf_param(options, path, param, value)?
+            }
+            (_, FieldType::Keyword) => {
+                normalizer::set(options, path, name, param, value)?
                     || options::leaf_param(options, path, param, value)?
             }
             _ => options::leaf_param(options, path, param, value)?,
@@ -425,23 +425,6 @@ fn parse_field(
         }
     }
     text::checked(field, path, options)
-}
-
-/// A date `format`: built-in names and Java patterns joined with `||` ([`date_format::check`]). The default is
-/// stored as `None`, so GET leaves it out.
-fn parse_date_format(field: &str, value: &Value) -> Result<Option<String>, IndexError> {
-    let format = value
-        .as_str()
-        .map_or_else(|| value.to_string(), str::to_owned);
-    date_format::check(&format).map_err(|error| match error {
-        FormatError::Invalid(reason) => IndexError::illegal_argument(format!(
-            "Error parsing [format] on field [{field}]: {reason}"
-        )),
-        FormatError::Unsupported => IndexError::mapper_parsing(format!(
-            "date format [{format}] on field [{field}] is not supported by Edgewit"
-        )),
-    })?;
-    Ok((format != DEFAULT_DATE_FORMAT).then_some(format))
 }
 
 /// The error for a type Edgewit does not map: its own message for an OpenSearch type it does not support (spec §4),
@@ -486,9 +469,11 @@ fn render_properties(properties: &Properties, prefix: &str, options: &Options) -
 }
 
 mod access;
+mod date;
 mod dynamic;
 mod limits;
 mod merge;
+mod normalizer;
 mod options;
 mod root;
 pub mod routing;

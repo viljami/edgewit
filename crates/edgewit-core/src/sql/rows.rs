@@ -9,7 +9,7 @@ use super::{
     parser::{Columns, Function, Item, Select},
 };
 use crate::{
-    date_format, date_render, fields, geo,
+    date_format, date_render, fields, geo, java_hash,
     mapping::{DEFAULT_DATE_FORMAT, FieldType, Mappings},
 };
 
@@ -167,22 +167,11 @@ pub fn type_name(kind: &FieldType) -> &'static str {
     }
 }
 
-/// `names`, inserted in name order, in the order a Java `HashMap` of them iterates: by bucket of `String.hashCode`,
-/// spread as `HashMap.hash` does, in a table grown from 16 by doubling while more than three quarters full.
+/// `names`, inserted in name order, in the order a Java `HashMap` of them iterates.
 #[must_use]
 pub fn hash_order(mut names: Vec<String>) -> Vec<String> {
     names.sort();
-    let mut capacity: u32 = 16;
-    while names.len() * 4 > usize::try_from(capacity).unwrap_or(usize::MAX) * 3 {
-        capacity *= 2;
-    }
-    let bucket = |name: &String| {
-        let hash = name.encode_utf16().fold(0_u32, |hash, unit| {
-            hash.wrapping_mul(31).wrapping_add(u32::from(unit))
-        });
-        (hash ^ (hash >> 16)) & (capacity - 1)
-    };
-    names.sort_by_key(bucket);
+    java_hash::in_map_order(&mut names, String::as_str);
     names
 }
 

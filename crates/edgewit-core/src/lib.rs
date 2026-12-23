@@ -31,6 +31,7 @@ pub mod index_stats;
 pub mod ingest;
 pub mod ip;
 pub mod ism;
+mod java_hash;
 pub mod java_number;
 mod java_regex;
 pub mod java_time;

@@ -14,6 +14,7 @@ pub mod definitions;
 pub mod differences;
 pub mod filter;
 pub mod language;
+pub mod normalizer;
 pub mod offsets;
 pub mod params;
 mod porter;

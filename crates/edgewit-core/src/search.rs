@@ -30,6 +30,7 @@ pub mod match_none;
 pub mod multi_match;
 pub mod narrow;
 pub mod nested;
+mod normalized;
 mod one_shard;
 pub mod partial;
 pub mod phrase_prefix;

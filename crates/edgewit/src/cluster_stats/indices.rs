@@ -171,7 +171,7 @@ fn analysis(metas: &[IndexMeta]) -> Value {
         })
         .render()
     };
-    // What the index's own analyzers and normalizers are made of and the index does not define.
+    // What the index's own analyzers are made of and the index does not define.
     let parts = |part: &'static str| {
         Uses::of(metas, move |meta| {
             let own = defined(meta, part);

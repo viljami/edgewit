@@ -3,7 +3,7 @@
 //! `IndexOrDocValuesQuery` and `ApproximateScoreQuery` that OpenSearch builds for numbers. Queries whose Lucene form
 //! Edgewit does not reproduce are shown by their OpenSearch name and body fields instead.
 
-use std::borrow::Cow;
+use std::{borrow::Cow, collections::BTreeSet};
 
 use serde_json::Value;
 
@@ -11,6 +11,8 @@ use super::{
     by_word::{self, by_word},
     compile::Context,
     full_text::{Match, MatchPhrase, Operator},
+    fuzzy::Fuzzy,
+    normalized,
     phrase_prefix::PhrasePrefix,
     places::{Place, Places},
     query::{Bool, Query, Range},
@@ -53,11 +55,11 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             field,
             values,
             boost,
-        } => {
-            let listed: Vec<String> = values.iter().map(text).collect();
-            boosted(format!("{field}:({})", listed.join(" ")), *boost)
+        } => boosted(terms(mappings, field, values), *boost),
+        Query::Range(range) => {
+            let range = normalized::range(mappings, range);
+            boosted(self::range(mappings, &range), range.boost)
         }
-        Query::Range(range) => boosted(self::range(mappings, range), range.boost),
         Query::Exists { field, boost } => boosted(
             format!("ConstantScore(FieldExistsQuery [field={field}])"),
             *boost,
@@ -69,16 +71,8 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             Some(query) => describe(&query, mappings),
             None => phrase(mappings, query),
         },
-        Query::TermPattern(query) => pattern(query),
-        Query::Fuzzy(query) => {
-            let edits = query.options.fuzziness.distance(&query.value);
-            let shown: Vec<String> = query
-                .fields
-                .iter()
-                .map(|(field, _)| format!("{field}:{}~{edits}", query.value_on(mappings, field)))
-                .collect();
-            boosted(shown.join(" | "), query.boost)
-        }
+        Query::TermPattern(query) => pattern(&normalized::pattern(mappings, query)),
+        Query::Fuzzy(query) => boosted(near(mappings, query), query.boost),
         Query::ConstantScore { filter, boost } => boosted(
             format!("ConstantScore({})", describe(filter, mappings)),
             *boost,
@@ -142,6 +136,25 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
     }
 }
 
+/// The terms of a `terms` query, each once and in order.
+fn terms(mappings: &Mappings, field: &str, values: &[Value]) -> String {
+    let values = values.iter();
+    let listed: BTreeSet<String> = values
+        .map(|value| mappings.normalize(field, text(value)))
+        .collect();
+    let listed: Vec<String> = listed.into_iter().collect();
+    format!("{field}:({})", listed.join(" "))
+}
+
+fn near(mappings: &Mappings, query: &Fuzzy) -> String {
+    let edits = query.options.fuzziness.distance(&query.value);
+    let fields = query.fields.iter();
+    let shown: Vec<String> = fields
+        .map(|(field, _)| format!("{field}:{}~{edits}", query.value_on(mappings, field)))
+        .collect();
+    shown.join(" | ")
+}
+
 /// `query` with its boost, as Lucene's `BoostQuery` shows it: `(query)^2.0`.
 fn boosted(query: String, boost: f32) -> String {
     if (boost - 1.0).abs() < f32::EPSILON {
@@ -189,7 +202,10 @@ fn term(mappings: &Mappings, field: &str, value: &Value) -> String {
     match fields::lookup(mappings, field) {
         Some(FieldType::Text(_)) => format!("{field}:{value}"),
         Some(kind) if integer_bounds(kind).is_some() => points(field, &value, &value),
-        _ => format!("ConstantScore({field}:{value})"),
+        _ => format!(
+            "ConstantScore({field}:{})",
+            mappings.normalize(field, value)
+        ),
     }
 }
 
@@ -222,7 +238,8 @@ fn range(mappings: &Mappings, range: &Range) -> String {
         low.as_deref().unwrap_or("*"),
         high.as_deref().unwrap_or("*")
     );
-    if matches!(fields::lookup(mappings, field), Some(FieldType::Text(_))) {
+    let is_text = matches!(fields::lookup(mappings, field), Some(FieldType::Text(_)));
+    if is_text || !mappings.has_doc_values(field) {
         return shown;
     }
     format!("IndexOrDocValuesQuery(indexQuery={shown}, dvQuery={shown})")
@@ -308,8 +325,11 @@ fn tokens(
 }
 
 fn matched(mappings: &Mappings, query: &Match) -> String {
-    if let Some(words) = by_word(mappings, query) {
-        return describe(&words, mappings);
+    match by_word(mappings, query) {
+        Some(Query::Ids { .. }) => return wordless(false, query.boost),
+        Some(Query::MatchAll { .. }) => return wordless(true, query.boost),
+        Some(words) => return describe(&words, mappings),
+        None => {}
     }
     let field = &query.field;
     let Some(words) = tokens(

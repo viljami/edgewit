@@ -13,7 +13,7 @@ use tantivy::{
 use crate::{
     aggs::render::java_double,
     error::IndexError,
-    fields,
+    fields, java_hash,
     json_tree::{Field as Param, Kind},
     mapping::FieldType,
     search::{
@@ -57,7 +57,7 @@ pub fn parse(params: &[Param]) -> Result<Random, IndexError> {
                 let seed = number.as_i64();
                 random.seed = Some(hash(seed.ok_or_else(|| refused("int, long or string"))?));
             }
-            ("seed", Kind::String(seed)) => random.seed = Some(java_hash(seed)),
+            ("seed", Kind::String(seed)) => random.seed = Some(java_hash::hash(seed)),
             ("seed", _) => return Err(refused("int/long or string")),
             ("field", _) => random.field = Some(text(&param.value.to_value())),
             (name, _) => {
@@ -79,13 +79,6 @@ fn hash(n: i64) -> i32 {
 fn long_hash(n: i64) -> i32 {
     let bytes = (n ^ (n.cast_unsigned() >> 32).cast_signed()).to_le_bytes();
     i32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
-}
-
-/// Java's `String.hashCode`.
-fn java_hash(text: &str) -> i32 {
-    text.encode_utf16().fold(0, |hash: i32, unit| {
-        hash.wrapping_mul(31).wrapping_add(i32::from(unit))
-    })
 }
 
 /// HPPC's `BitMixer.mix(int, int)`.
@@ -147,7 +140,7 @@ impl Random {
         };
         let seed = self.seed.unwrap_or_else(|| long_hash(ctx.now));
         let shard = i32::try_from(ctx.shard).unwrap_or(0);
-        let salt = java_hash(ctx.index).wrapping_shl(10) | shard;
+        let salt = java_hash::hash(ctx.index).wrapping_shl(10) | shard;
         Ok(OnShard {
             seed,
             salted: mix(seed, salt),
