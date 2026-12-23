@@ -80,3 +80,27 @@ fn leaves_list_every_field_with_multi_fields() {
     .unwrap();
     assert_eq!(leaves(&mappings), ["k", "o.n", "t", "t.raw"]);
 }
+
+#[test]
+fn what_nothing_reads_is_not_indexed() {
+    let mut mappings = Mappings::parse(&json!({"properties": {
+        "gone": {"type": "keyword", "index": false, "doc_values": false},
+        "column": {"type": "keyword", "index": false},
+        "term": {"type": "keyword", "doc_values": false},
+        "words": {"type": "text", "index": false},
+        "day": {"type": "date", "index": false, "doc_values": false},
+        "o": {"type": "nested", "properties": {
+            "gone": {"type": "keyword", "index": false, "doc_values": false}, "n": {"type": "long"}
+        }}
+    }}))
+    .unwrap();
+    mappings.follows_options = true;
+    let source = json!({"gone": "a", "column": "b", "term": "c", "words": "d", "day": 0, "o": {"gone": "e", "n": 1}});
+    let paths = |values: Vec<(String, Indexed)>| -> Vec<String> {
+        values.into_iter().map(|(path, _)| path).collect()
+    };
+    let mut found = paths(indexed(&mappings, &source.to_string()));
+    found.sort();
+    assert_eq!(found, ["column", "day", "o.n", "term"]);
+    assert_eq!(paths(of_object(&mappings, "o", &source["o"], &[])), ["o.n"]);
+}
