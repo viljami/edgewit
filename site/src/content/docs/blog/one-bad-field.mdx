@@ -1,0 +1,64 @@
+---
+title: 'One bad field'
+description: 'A log line with one odd value is no longer lost: Edgewit indexes the rest of it and says which field it left out.'
+date: 2026-12-23T20:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Of 100,000 log lines, OpenSearch''s defaults refuse 700 for one odd value each. With two settings, Edgewit keeps all 100,000.'
+---
+
+A service logs `"duration_ms": 41`. One day it logs `"duration_ms": "timeout"`. The field is a number, so the whole line is
+refused, and it is the line you want to read.
+
+Another service logs `"user": {"name": "anna"}`, and `"user": "anonymous"` when nobody is signed in. An object and a value
+cannot share a name in one index. Users have
+[asked for a way out](https://github.com/elastic/elasticsearch/issues/12366) since 2015.
+
+## 100,000 lines
+
+We wrote 100,000 such lines: 500 with a text for the duration, 200 with a text for the user.
+
+| Settings | Indexed | Refused |
+|---|---|---|
+| None | 99,300 | 700 |
+| `index.mapping.ignore_malformed: true` | 99,800 | 200 |
+| and `index.mapping.ignore_conflicts: true` | 100,000 | 0 |
+
+The first setting is OpenSearch's own. The second is new: OpenSearch users have
+[proposed it](https://github.com/opensearch-project/OpenSearch/issues/23745), and no release has it yet.
+
+```json
+PUT /logs
+{
+  "settings": {
+    "index.mapping.ignore_malformed": true,
+    "index.mapping.ignore_conflicts": true
+  }
+}
+```
+
+## Nothing is hidden
+
+A hit says what was left out, and its source is what you sent:
+
+```json
+{
+  "_id": "AaKjLZ532AfSfqQABB67",
+  "_ignored": ["user"],
+  "_source": {"service": "web-1", "level": "error", "duration_ms": 130, "user": "anonymous"}
+}
+```
+
+`{"exists": {"field": "_ignored"}}` finds all 700. `{"term": {"_ignored": "user"}}` finds the 200 that need a fix in the
+service.
+
+## What it leaves out
+
+- `ignore_malformed` skips one value. In `"codes": [200, "x"]` the 200 stays.
+- `ignore_conflicts` skips the whole field in that document. Half a list, chosen by the order of the writes, would be worse
+  than none.
+- A field under `dynamic: strict` that the mapping does not have is still refused: you asked for that.
+
+The [mappings guide](../../guides/mappings/#one-bad-value) has the details. Both settings came with 8.0, which also refuses
+documents with a field named like metadata, such as `_id`, as OpenSearch does. See
+[Upgrading to 8.0](../../project/upgrading-to-8/).
