@@ -1,0 +1,79 @@
+---
+title: 'A stolen device shows nothing'
+description: 'Encryption on disk: Edgewit encrypts indices, the write-ahead log, users and snapshots with a key file, so a lost SD card or a leaked bucket cannot be read.'
+date: 2026-12-23T18:00:00+02:00
+authors: edgewit
+tags: [release, security]
+excerpt: 'Passwords protect a running node. They do nothing for an SD card that somebody puts into a laptop.'
+---
+
+A server sits in a locked room. An edge device sits in a van, a barn or a shop window. Whoever takes it does not need a
+password: they copy the data directory to a laptop, start Edgewit on it with security off, and search.
+
+With a key file, that ends here:
+
+```text
+edgewit: /data is encrypted: set encryption.key_file to the file with its key
+```
+
+## One key file
+
+```sh
+openssl rand -hex 32 > edgewit.key
+chmod 600 edgewit.key
+export EDGEWIT_ENCRYPTION__KEY_FILE=$PWD/edgewit.key
+```
+
+Restart the node. If it has data already, it encrypts that first: indices, the write-ahead log, users, templates and
+pipelines. Nothing has to be reindexed, and clients notice nothing.
+
+Keep a copy of the key somewhere safe. Without it, the data is lost for you too.
+
+## Snapshots have their own key
+
+A snapshot leaves the device, and has to be opened on another one. So it gets a second key, in
+`encryption.repository_key_file`, which the devices of a site can share. It covers every repository type: a directory, S3,
+Azure and Google Cloud. It also covers indices kept in object storage.
+
+A node without that key cannot write into an encrypted repository, so a forgotten setting does not leave a readable snapshot
+between the encrypted ones.
+
+## The key must live somewhere else
+
+A key on the same SD card protects nothing. Edgewit reads the file once, at the start, so it can come from a TPM, from a
+server that stops answering when a device is reported stolen, or from a USB stick.
+[The guide](../../guides/encryption/#where-to-keep-the-key) has the steps for a TPM with systemd.
+
+It does not protect a device that is running: whoever is root there can read Edgewit's memory.
+
+## What it costs
+
+200,000 log lines on a 4-core x86-64 virtual machine:
+
+| | Plain | Encrypted |
+|---|---|---|
+| Bulk indexing | 41,000 documents a second | the same, within the noise |
+| Median word search | 0.6 ms | 0.7 ms |
+| Memory after 600 searches | 27 MB | 66 MB |
+| Disk | 47.6 MB | 47.8 MB |
+
+Memory is the real price. Edgewit keeps up to 64 MB of decrypted index data for the next search, which on a plain disk is the
+operating system's job. We have not measured a processor without AES instructions, such as the Raspberry Pi 4's.
+
+## Change the key, or turn it off
+
+Name the new key file, and the old one beside it in `encryption.old_key_file`. The next start changes the key without
+rewriting the data. Setting `encryption.decrypt` to `true` turns encryption off again.
+
+## Where it differs from OpenSearch
+
+The OpenSearch you download leaves this to the disk. Encryption in the engine is
+[a much wanted feature](https://github.com/opensearch-project/OpenSearch/issues/3469) there, a plugin
+[encrypts snapshot repositories](https://github.com/aiven/encrypted-repository-opensearch), and Amazon's hosted service
+encrypts the data it keeps for you. The settings here are therefore Edgewit's own.
+
+If your device already runs on an encrypted disk, you may not need this. It is for containers on hardware that somebody else
+set up.
+
+[Encryption on disk](../../guides/encryption/) is the guide. The data directory is encrypted since 7.14.0; snapshots, and new
+keys, since vNEXT.
