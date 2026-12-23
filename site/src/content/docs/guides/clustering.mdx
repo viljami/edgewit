@@ -117,7 +117,7 @@ curl -s 'localhost:9200/_cat/shards?v'
 
 Without replicas, a shard exists only on its node. While that node is gone, searches report the shard in
 `_shards.failed`, and a write to it waits for the shard up to its `timeout` (one minute by default) before it answers
-`503`. The data comes back with the node.
+`503`. The data comes back with the node, or from [object storage](#keep-shards-in-object-storage).
 
 CI tests this for every change, on three nodes under constant writes. It cuts the cluster manager off from the others,
 slows a disk, kills each node during bulks, sets clocks an hour wrong, and kills and freezes nodes at random moments, at
@@ -171,6 +171,53 @@ is fixed at creation, as in OpenSearch.
 ```sh
 curl -s 'localhost:9200/_cat/segment_replication/logs?v'
 ```
+
+## Keep shards in object storage
+
+Without replicas, the documents of a lost disk are lost. With remote-backed storage (vNEXT), every shard is in a
+repository too: a write is acknowledged once the repository holds it, and another node can start the shard from there.
+Give every node the same attributes, which are OpenSearch's:
+
+```yaml
+    environment:
+      node.attr.remote_store.segment.repository: shards
+      node.attr.remote_store.translog.repository: shards
+      node.attr.remote_store.state.repository: shards
+      node.attr.remote_store.repository.shards.type: s3
+      node.attr.remote_store.repository.shards.settings.bucket: edgewit-shards
+      node.attr.remote_store.repository.shards.settings.region: eu-north-1
+```
+
+The types and settings are those of [snapshot repositories](../backups/#register-a-repository): `s3`, `azure`, `gcs`, or
+`fs` on a directory all nodes share. Credentials come from the same
+[environment variables](../configuration/#variable-names). `state.repository` is required, as in OpenSearch, and nothing
+is written there.
+
+Indices created from then on use the repositories, with [segment replication](#segment-replication). Older ones stay
+where they are; `POST /{index}/_clone/{target}` copies one into a new index that uses them.
+
+When a node is gone for good, its shards without a replica are red. Bring them back:
+
+```sh
+curl -X POST localhost:9200/_remotestore/_restore -H 'content-type: application/json' \
+  -d '{"indices": ["orders"]}'
+```
+
+The answer comes at once. `_cluster/health` is green as soon as the shards have a node, and requests to a shard wait
+while it downloads. It then holds every acknowledged write, and `GET /_recovery` shows it with type `REMOTE_STORE`. If the lost node returns, it drops its old copy.
+
+| To know | |
+|---|---|
+| How a write gets slower | It waits for one upload. Writes that arrive meanwhile share the next one, so send large `_bulk` requests from several clients |
+| How far uploads are behind | `GET /_remotestore/stats/orders`: `segment` counts what is not uploaded yet, `translog` the uploads of writes |
+| What happens when the repository is down | Writes fail with an error, searches go on. Segments are uploaded once it is back |
+| How to go back to the uploaded state | Close the index, then `POST /_remotestore/_restore?restore_all_shards=true`: it replaces every shard and opens the index |
+| What a deleted index leaves | Nothing: its objects are removed in the background |
+
+The repository is no backup: a document you delete is deleted there too. Keep taking [snapshots](../backups/).
+
+A node whose attributes differ from the cluster's cannot join. To turn storage on in a cluster you have, stop every node,
+give all of them the attributes, and start them again.
 
 ## Adding a node
 
@@ -270,7 +317,8 @@ curl -s -XDELETE 'localhost:9200/_cluster/voting_config_exclusions'
 
 The `DELETE` waits until the excluded node has left, forgets it, and clears the exclusions. Its replicas are rebuilt
 on the other nodes. If the node held the only copy of a shard (an index without replicas), Edgewit refuses to forget it
-and says which index: start the node again, or add replicas first.
+and says which index: start the node again, add replicas first, or bring the shard back from
+[object storage](#keep-shards-in-object-storage).
 
 ## Securing the transport
 

@@ -15,7 +15,7 @@
 
 | Index APIs | legacy `_template`, `_segments`, `_search_shards`, `_termvectors`, `/{index}/_source/{id}` |
 
-| Cluster APIs | `detailed` in `_cat/segment_replication` |
+| Cluster APIs | `detailed` in `_cat/segment_replication`; the cluster state in a repository (`cluster.remote_store.state.enabled`), `remote_store.compatibility_mode` |
 
 | Scripts | Painless everywhere, `_scripts`, search templates; pipeline aggregations take a subset |
 

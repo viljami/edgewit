@@ -98,6 +98,7 @@ edgewit --config edgewit.toml
 | `node.name` | `EDGEWIT_NODE__NAME` or `node.name` | `edgewit` | The node's name in `GET /` and the node APIs |
 | `node.roles` | `EDGEWIT_NODE__ROLES` or `node.roles` | `cluster_manager`, `data`, `ingest`, `remote_cluster_client` | OpenSearch's roles; one node must hold `data` and `cluster_manager`. Comma-separated in a variable |
 | `node.attr.*` | `node.attr.<name>` | none | Free-form attributes, reported by `_nodes` and matched by allocation filters and awareness (such as `node.attr.zone`) |
+| `node.attr.remote_store.*` | `node.attr.remote_store.<name>` | none | The repositories that [keep every new index's shards](../clustering/#keep-shards-in-object-storage) (vNEXT) |
 | `discovery.type` | `EDGEWIT_DISCOVERY__TYPE` or `discovery.type` | `single-node`; `zen` when seed hosts or initial cluster managers are set | `single-node` or `zen` (a cluster). See [Running a cluster](../clustering/) |
 | `discovery.seed_hosts` | the same pattern | empty | `host` or `host:port` (port 9300) of nodes of the cluster |
 | `cluster.initial_cluster_manager_nodes` | the same pattern | empty | The `node.name`s that bootstrap a new cluster |
