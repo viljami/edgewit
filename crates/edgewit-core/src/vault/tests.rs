@@ -162,6 +162,27 @@ fn an_unlocked_directory_opens_again_with_its_key() {
 }
 
 #[test]
+fn a_decrypted_directory_opens_without_a_key() {
+    let sealed = unlocked();
+    fill(sealed.path());
+    // Under a path that this process has not unlocked, as after a restart.
+    let parent = tempfile::tempdir().unwrap();
+    let dir = parent.path().join("data");
+    fs::rename(sealed.path(), &dir).unwrap();
+
+    decrypt(&dir, &master(8), &[]).unwrap_err();
+    assert_eq!(holding(&dir, "secret"), [] as [PathBuf; 0]);
+    // The second time there is nothing to do.
+    for _ in 0..2 {
+        decrypt(&dir, &master(7), &[]).unwrap();
+        assert!(!is_encrypted(&dir));
+        assert!(!dir.join(keyring::FILE).exists());
+        assert!(!holding(&dir, "secret").is_empty());
+    }
+    assert_filled(&dir);
+}
+
+#[test]
 fn another_key_does_not_open_a_directory() {
     let dir = unlocked();
     let err = unlock(dir.path(), &master(8), &[]).unwrap_err();
