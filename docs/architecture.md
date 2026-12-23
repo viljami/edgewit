@@ -197,6 +197,9 @@ gathers the queries with a `_name` while `search::query` parses the body, and `s
 `matched_queries` and `_explanation` to the hits that are answered. `search::limits` checks the windows of a search
 against the settings of its index.
 
+`search::profile` runs a shard's part of a search again to time it (ADR 0182): `profile::clauses` puts a clock
+(`profile::timed`) around every clause that `search::compile` makes, and `aggs::clocks` one on each aggregation.
+
 `search::suggest` finds other spellings (ADR 0164). `suggest::words` reads the words of a field, `suggest::spelling`
 finds those near a word, and `suggest::phrase` puts them together to texts. Each shard's entries travel with its
 aggregation states, and `suggest::reduce` makes one answer of them.
