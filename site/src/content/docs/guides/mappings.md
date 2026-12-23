@@ -124,7 +124,7 @@ OpenSearch's 35. The 35th, `thai`, is refused with a 400:
 
 | Since | Analyzers |
 |---|---|
-| vNEXT | `brazilian`, `cjk`, `galician`, `greek` |
+| 7.1.0 | `brazilian`, `cjk`, `galician`, `greek` |
 | 4.1.0 | `arabic`, `bengali`, `bulgarian`, `czech`, `hindi`, `indonesian`, `latvian`, `persian`, `sorani` |
 | 4.0.0 | `french`, `german`, `italian`, `portuguese`, `spanish`, `swedish` |
 | 3.58.0 | `armenian`, `basque`, `catalan`, `estonian`, `lithuanian` |

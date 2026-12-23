@@ -139,7 +139,7 @@ curl -s 'localhost:9200/logs/_search?preference=session-42' -H 'content-type: ap
   -d '{"query": {"match": {"message": "timeout"}}}'
 ```
 
-Scroll and point in time follow `preference` and `routing` too (vNEXT).
+Scroll and point in time follow `preference` and `routing` too (7.1.0).
 
 Each copy refreshes on its own `refresh_interval`, so two searches in a row may differ by a second's writes.
 `?refresh=true` on a write and `POST /{index}/_refresh` refresh the replicas too.
