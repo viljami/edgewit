@@ -19,6 +19,8 @@
 
 | A node that dies during searches | the next copy of its shards is asked; a shard without one is in `_shards.failed` | the same (7.2.0), after looking for a copy for up to 2 seconds |
 
+| A refresh that fails on a copy | in `_shards.failed`, with the failure's status; a failed primary counts its replicas as failed too | the same (vNEXT), but each copy is counted by its own result; copies on a node that does not answer fail with a 503 |
+
 | Shard balance | rebalanced by count, shard size, disk and awareness | rebalanced by copy count, one move at a time; disk watermarks, allocation filters and awareness decide where copies may go, but shard sizes are not weighed; no `total_shards_per_node` |
 
 | Transport | OpenSearch's binary protocol on 9300 | HTTP on 9300, mutual TLS with `transport.tls.*`; nodes talk only to Edgewit nodes |
