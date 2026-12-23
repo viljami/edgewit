@@ -1,0 +1,308 @@
+---
+source: crates/edgewit-e2e/tests/compat/flat_object.rs
+expression: shown
+---
+[
+  [
+    {
+      "term": {
+        "f.a b": "x"
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "term": {
+        "f.a b": {
+          "case_insensitive": true,
+          "value": "X"
+        }
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "term": {
+        "f.a b": {
+          "boost": 3,
+          "value": "x"
+        }
+      }
+    },
+    {
+      "08": 3.0
+    }
+  ],
+  [
+    {
+      "term": {
+        "f.a b": 1
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "term": {
+        "f.a b": true
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "term": {
+        "f.a b": ""
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "terms": {
+        "f.a b": [
+          "x",
+          "y"
+        ]
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "match": {
+        "f.a b": "x"
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "match": {
+        "f.a b": "hello world"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "match": {
+        "f.a b": "Hello World"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "match_phrase": {
+        "f.a b": "x"
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "prefix": {
+        "f.a b": "x"
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "prefix": {
+        "f.a b": {
+          "case_insensitive": true,
+          "value": "X"
+        }
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "wildcard": {
+        "f.a b": "*x*"
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "wildcard": {
+        "f.a b": "?"
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "regexp": {
+        "f.a b": "x.?"
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "range": {
+        "f.a b": {
+          "gte": "x",
+          "lt": "z"
+        }
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "range": {
+        "f.a b": {
+          "gt": "x"
+        }
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "range": {
+        "f.a b": {
+          "lte": "x"
+        }
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "range": {
+        "f.a b": {}
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "exists": {
+        "field": "f.a b"
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "query_string": {
+        "fields": [
+          "f.a b"
+        ],
+        "query": "x"
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "query_string": {
+        "fields": [
+          "f.a b"
+        ],
+        "query": "x*"
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "query_string": {
+        "fields": [
+          "f.a b"
+        ],
+        "query": "x y"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "simple_query_string": {
+        "fields": [
+          "f.a b"
+        ],
+        "query": "x | y"
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "multi_match": {
+        "fields": [
+          "f.a b",
+          "k"
+        ],
+        "query": "x"
+      }
+    },
+    {
+      "08": 1.0
+    }
+  ],
+  [
+    {
+      "bool": {
+        "filter": [
+          {
+            "exists": {
+              "field": "f.a b"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "term": {
+              "f.a b": "x"
+            }
+          }
+        ]
+      }
+    },
+    {}
+  ]
+]

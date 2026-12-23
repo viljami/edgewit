@@ -1,0 +1,164 @@
+---
+source: crates/edgewit-e2e/tests/compat/flat_object.rs
+expression: shown
+---
+[
+  [
+    {
+      "f": "x"
+    },
+    null,
+    "mapper_parsing_exception",
+    "failed to parse field [f] of type [flat_object] in document with id '1'. Preview of field's value: 'x'",
+    "parsing_exception",
+    "[f] unexpected token [VALUE_STRING] in flat_object field value",
+    "parsing_exception"
+  ],
+  [
+    {
+      "f": 5
+    },
+    null,
+    "mapper_parsing_exception",
+    "failed to parse field [f] of type [flat_object] in document with id '1'. Preview of field's value: '5'",
+    "parsing_exception",
+    "[f] unexpected token [VALUE_NUMBER] in flat_object field value",
+    "parsing_exception"
+  ],
+  [
+    {
+      "f": true
+    },
+    null,
+    "mapper_parsing_exception",
+    "failed to parse field [f] of type [flat_object] in document with id '1'. Preview of field's value: 'true'",
+    "parsing_exception",
+    "[f] unexpected token [VALUE_BOOLEAN] in flat_object field value",
+    "parsing_exception"
+  ],
+  [
+    {
+      "f": [
+        "x"
+      ]
+    },
+    null,
+    "mapper_parsing_exception",
+    "failed to parse field [f] of type [flat_object] in document with id '1'. Preview of field's value: 'x'",
+    "parsing_exception",
+    "[f] unexpected token [VALUE_STRING] in flat_object field value",
+    "parsing_exception"
+  ],
+  [
+    {
+      "f": [
+        {
+          "a": "x"
+        },
+        5
+      ]
+    },
+    null,
+    "mapper_parsing_exception",
+    "failed to parse field [f] of type [flat_object] in document with id '1'. Preview of field's value: '5'",
+    "parsing_exception",
+    "[f] unexpected token [VALUE_NUMBER] in flat_object field value",
+    "parsing_exception"
+  ],
+  [
+    {
+      "f": null
+    },
+    "created",
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  [
+    {
+      "f.a": "x"
+    },
+    null,
+    "mapper_parsing_exception",
+    "Could not dynamically add mapping for field [f.a]. Existing mapping for [f] must be of type object but found [flat_object].",
+    null,
+    null,
+    "mapper_parsing_exception"
+  ],
+  [
+    {
+      "f": {
+        "a": "x"
+      },
+      "f.b": "y"
+    },
+    null,
+    "mapper_parsing_exception",
+    "Could not dynamically add mapping for field [f.b]. Existing mapping for [f] must be of type object but found [flat_object].",
+    null,
+    null,
+    "mapper_parsing_exception"
+  ],
+  [
+    {
+      "o.f": {
+        "a": "x"
+      }
+    },
+    "updated",
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  [
+    {
+      "o.f.a": "x"
+    },
+    null,
+    "mapper_parsing_exception",
+    "Could not dynamically add mapping for field [o.f.a]. Existing mapping for [o.f] must be of type object but found [flat_object].",
+    null,
+    null,
+    "mapper_parsing_exception"
+  ],
+  [
+    {
+      "whole": {
+        "a": "x"
+      }
+    },
+    null,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "illegal_argument_exception",
+    "Cannot write to a field alias [whole].",
+    "mapper_parsing_exception"
+  ],
+  {
+    "f": {
+      "type": "flat_object"
+    },
+    "k": {
+      "type": "keyword"
+    },
+    "n": {
+      "index": false,
+      "type": "flat_object"
+    },
+    "o": {
+      "properties": {
+        "f": {
+          "type": "flat_object"
+        }
+      }
+    },
+    "whole": {
+      "path": "f",
+      "type": "alias"
+    }
+  }
+]

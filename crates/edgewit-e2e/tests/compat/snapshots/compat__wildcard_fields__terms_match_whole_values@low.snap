@@ -1,0 +1,169 @@
+---
+source: crates/edgewit-e2e/tests/compat/wildcard_fields.rs
+expression: shown
+---
+[
+  [
+    {
+      "term": {
+        "low": "quick brown fox"
+      }
+    },
+    [
+      "00 1.0"
+    ]
+  ],
+  [
+    {
+      "term": {
+        "low": "Quick"
+      }
+    },
+    [
+      "01 1.0"
+    ]
+  ],
+  [
+    {
+      "term": {
+        "low": "QUICK"
+      }
+    },
+    [
+      "01 1.0"
+    ]
+  ],
+  [
+    {
+      "term": {
+        "low": {
+          "boost": 3,
+          "value": "Quick"
+        }
+      }
+    },
+    [
+      "01 3.0"
+    ]
+  ],
+  [
+    {
+      "term": {
+        "low": {
+          "case_insensitive": true,
+          "value": "QUICK"
+        }
+      }
+    },
+    [
+      "01 1.0"
+    ]
+  ],
+  [
+    {
+      "term": {
+        "low": 5
+      }
+    },
+    [
+      "03 1.0"
+    ]
+  ],
+  [
+    {
+      "term": {
+        "low": true
+      }
+    },
+    [
+      "04 1.0"
+    ]
+  ],
+  [
+    {
+      "term": {
+        "low": "a*b"
+      }
+    },
+    [
+      "06 1.0"
+    ]
+  ],
+  [
+    {
+      "terms": {
+        "low": [
+          "ab",
+          "abc"
+        ]
+      }
+    },
+    [
+      "08 1.0",
+      "09 1.0"
+    ]
+  ],
+  [
+    {
+      "terms": {
+        "boost": 2,
+        "low": [
+          "ab",
+          "abc"
+        ]
+      }
+    },
+    [
+      "08 2.0",
+      "09 2.0"
+    ]
+  ],
+  [
+    {
+      "match": {
+        "low": "quick brown fox"
+      }
+    },
+    [
+      "00 1.0"
+    ]
+  ],
+  [
+    {
+      "match": {
+        "low": "ab abc"
+      }
+    },
+    []
+  ],
+  [
+    {
+      "match_phrase": {
+        "low": "quick brown fox"
+      }
+    },
+    [
+      "00 1.0"
+    ]
+  ],
+  [
+    {
+      "exists": {
+        "field": "low"
+      }
+    },
+    [
+      "00 1.0",
+      "01 1.0",
+      "02 1.0",
+      "03 1.0",
+      "04 1.0",
+      "06 1.0",
+      "07 1.0",
+      "08 1.0",
+      "09 1.0",
+      "10 1.0",
+      "11 1.0"
+    ]
+  ]
+]

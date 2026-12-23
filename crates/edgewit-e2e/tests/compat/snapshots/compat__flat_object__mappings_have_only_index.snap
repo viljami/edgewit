@@ -1,0 +1,86 @@
+---
+source: crates/edgewit-e2e/tests/compat/flat_object.rs
+expression: shown
+---
+[
+  [
+    {},
+    {
+      "properties": {
+        "f": {
+          "type": "flat_object"
+        }
+      }
+    }
+  ],
+  [
+    {
+      "index": true
+    },
+    {
+      "properties": {
+        "f": {
+          "type": "flat_object"
+        }
+      }
+    }
+  ],
+  [
+    {
+      "index": "false"
+    },
+    {
+      "properties": {
+        "f": {
+          "index": false,
+          "type": "flat_object"
+        }
+      }
+    }
+  ],
+  [
+    {
+      "doc_values": false
+    },
+    "Failed to parse mapping [_doc]: Mapping definition for [f] has unsupported parameters:  [doc_values : false]"
+  ],
+  [
+    {
+      "ignore_above": 3,
+      "index": false
+    },
+    "Failed to parse mapping [_doc]: Mapping definition for [f] has unsupported parameters:  [ignore_above : 3]"
+  ],
+  [
+    {
+      "fields": {
+        "k": {
+          "type": "keyword"
+        }
+      }
+    },
+    "Failed to parse mapping [_doc]: Mapping definition for [f] has unsupported parameters:  [fields : {k={type=keyword}}]"
+  ],
+  [
+    {
+      "properties": {
+        "a": {
+          "type": "keyword"
+        }
+      }
+    },
+    "Failed to parse mapping [_doc]: Mapping definition for [f] has unsupported parameters:  [properties : {a={type=keyword}}]"
+  ],
+  [
+    {
+      "depth_limit": 2
+    },
+    "Failed to parse mapping [_doc]: Mapping definition for [f] has unsupported parameters:  [depth_limit : 2]"
+  ],
+  [
+    {
+      "dynamic": false
+    },
+    "Failed to parse mapping [_doc]: Mapping definition for [f] has unsupported parameters:  [dynamic : false]"
+  ]
+]

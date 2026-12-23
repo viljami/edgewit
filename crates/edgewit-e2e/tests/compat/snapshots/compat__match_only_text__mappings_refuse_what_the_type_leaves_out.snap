@@ -1,0 +1,111 @@
+---
+source: crates/edgewit-e2e/tests/compat/match_only_text.rs
+expression: shown
+---
+[
+  [
+    {
+      "x": {
+        "norms": true,
+        "type": "match_only_text"
+      }
+    },
+    "mapper_parsing_exception",
+    "Norms cannot be enabled on for match_only_text field"
+  ],
+  [
+    {
+      "x": {
+        "index_options": "positions",
+        "type": "match_only_text"
+      }
+    },
+    "mapper_parsing_exception",
+    "Unknown value [positions] for field [index_options] - accepted values are [docs]"
+  ],
+  [
+    {
+      "x": {
+        "index_phrases": true,
+        "type": "match_only_text"
+      }
+    },
+    "mapper_parsing_exception",
+    "Index phrases cannot be enabled on for match_only_text field. Use text field instead"
+  ],
+  [
+    {
+      "x": {
+        "index_prefixes": {},
+        "type": "match_only_text"
+      }
+    },
+    "mapper_parsing_exception",
+    "Index prefixes cannot be enabled on for match_only_text field. Use text field instead"
+  ],
+  [
+    {
+      "x": {
+        "ignore_above": 3,
+        "type": "match_only_text"
+      }
+    },
+    "mapper_parsing_exception",
+    "unknown parameter [ignore_above] on mapper [x] of type [match_only_text]"
+  ],
+  [
+    {
+      "x": {
+        "analyzer": null,
+        "type": "match_only_text"
+      }
+    },
+    "mapper_parsing_exception",
+    "[analyzer] on mapper [x] of type [match_only_text] must not have a [null] value"
+  ],
+  [
+    {
+      "m": {
+        "type": "text"
+      }
+    },
+    "illegal_argument_exception",
+    "mapper [m] cannot be changed from type [match_only_text] to [text]"
+  ],
+  [
+    {
+      "t": {
+        "type": "match_only_text"
+      }
+    },
+    "illegal_argument_exception",
+    "mapper [t] cannot be changed from type [text] to [match_only_text]"
+  ],
+  [
+    {
+      "e": {
+        "type": "match_only_text"
+      }
+    },
+    "illegal_argument_exception",
+    "Mapper for [e] conflicts with existing mapper:\n\tCannot update parameter [analyzer] from [english] to [default]"
+  ],
+  [
+    {
+      "x": {
+        "index_options": "docs",
+        "index_phrases": false,
+        "index_prefixes": null,
+        "norms": false,
+        "position_increment_gap": 5,
+        "type": "match_only_text"
+      }
+    },
+    null,
+    null
+  ],
+  {
+    "position_increment_gap": 5,
+    "type": "match_only_text"
+  }
+]
