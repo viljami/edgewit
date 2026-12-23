@@ -20,7 +20,7 @@ fn own_documents() -> Value {
             "index_patterns": ["people"],
             "dls": r#"{"term": {"owner": "${user.name}"}}"#,
             "fls": ["~ssn"],
-            "allowed_actions": ["crud", "indices:admin/validate/query"]
+            "allowed_actions": ["crud", "indices:admin/resize", "indices:admin/validate/query"]
         }]
     })
 }
@@ -341,6 +341,7 @@ async fn a_get_finds_only_own_documents_without_hidden_fields() {
 
 #[rstest]
 #[case::update("/people/_update/1", json!({"doc": {"note": "x"}}), "Update is not supported when FLS or DLS or Fieldmasking is activated")]
+#[case::clone("/people/_clone/people", json!({}), "Resize is not supported when FLS or DLS or Fieldmasking is activated")]
 #[case::delete_by_query("/people/_delete_by_query", json!({"query": {"match_all": {}}}), "indices:data/write/delete/byquery is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields) on [people]")]
 #[case::update_by_query("/people/_update_by_query", json!({}), "indices:data/write/update/byquery is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields) on [people]")]
 #[case::point_in_time("/people/_search/point_in_time?keep_alive=1m", json!({}), "indices:data/read/point_in_time/create is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields) on [people]")]

@@ -19,6 +19,15 @@ fn index(action: &'static str, expression: &str, creates: bool) -> Access {
     })
 }
 
+/// A resize needs its permission on both indices.
+fn resize() -> Access {
+    let on = |name: &str| ("indices:admin/resize", name.to_owned());
+    Access::Check(Required {
+        indices: vec![on("logs"), on("copy")],
+        ..Required::default()
+    })
+}
+
 #[rstest]
 #[case::root("GET", "/", cluster(&["cluster:monitor/main"]))]
 #[case::health("GET", "/_cluster/health", cluster(&["cluster:monitor/health"]))]
@@ -159,6 +168,9 @@ fn index(action: &'static str, expression: &str, creates: bool) -> Access {
     "/logs/_block/write",
     index("indices:admin/block/add", "logs", false)
 )]
+#[case::clone("POST", "/logs/_clone/copy", resize())]
+#[case::split("PUT", "/logs/_split/copy", resize())]
+#[case::shrink("POST", "/logs/_shrink/copy", resize())]
 #[case::component_template("PUT", "/_component_template/c", cluster(&["cluster:admin/component_template/put"]))]
 #[case::flush("POST", "/logs/_flush", index("indices:admin/flush", "logs", false))]
 #[case::forcemerge("POST", "/_forcemerge", index("indices:admin/forcemerge", "*", false))]

@@ -165,3 +165,67 @@ async fn global_state_restores_everywhere(cluster: &Cluster) {
         ok(cluster, at, Method::DELETE, "/_ingest/pipeline/tag", None).await;
     }
 }
+
+/// A restored index is the one in the snapshot: no template adds to it, and no pipeline runs over its documents again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restored_index_is_the_one_in_the_snapshot() {
+    let cluster = Cluster::start_with(|dir| {
+        let repo = dir.join("repo").to_string_lossy().into_owned();
+        vec![("EDGEWIT_PATH__REPO".to_owned(), repo)]
+    })
+    .await;
+    let at = cluster.logs(REPLICATED).await;
+    let restored = r#"{"rename_pattern":"logs","rename_replacement":"back"}"#;
+    for (method, path, body) in [
+        (
+            Method::PUT,
+            "/_ingest/pipeline/mark",
+            r#"{"processors":[{"set":{"field":"tag","value":"marked"}}]}"#,
+        ),
+        (
+            Method::PUT,
+            "/logs/_settings",
+            r#"{"index.default_pipeline":"mark"}"#,
+        ),
+        (
+            Method::PUT,
+            "/_index_template/back",
+            r#"{"index_patterns":["back"],"template":{"aliases":{"from-template":{}}}}"#,
+        ),
+        (
+            Method::PUT,
+            "/_snapshot/backups",
+            r#"{"type":"fs","settings":{"location":"b"}}"#,
+        ),
+        (
+            Method::PUT,
+            "/_snapshot/backups/one?wait_for_completion=true",
+            "{}",
+        ),
+        (
+            Method::POST,
+            "/_snapshot/backups/one/_restore?wait_for_completion=true",
+            restored,
+        ),
+        (Method::POST, "/back/_refresh", ""),
+    ] {
+        ok(
+            &cluster,
+            at,
+            method,
+            path,
+            (!body.is_empty()).then_some(body),
+        )
+        .await;
+    }
+    let back = &cluster.get(at, "/back").await["back"];
+    assert_eq!(back["aliases"], serde_json::json!({}), "{back}");
+    assert_eq!(
+        back["settings"]["index"]["default_pipeline"], "mark",
+        "{back}"
+    );
+    let marked = cluster.get(at, "/back/_count?q=tag:marked").await;
+    assert_eq!(marked["count"], 0, "{marked}");
+    let all = cluster.get(at, "/back/_count").await;
+    assert_eq!(all["count"], 10, "{all}");
+}

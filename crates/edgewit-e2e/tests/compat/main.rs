@@ -110,6 +110,8 @@ mod refresh;
 mod refresh_interval;
 mod regexp;
 mod reindex;
+mod resize;
+mod resize_refusals;
 mod rollover;
 mod rollup_api;
 mod root;

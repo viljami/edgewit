@@ -12,6 +12,7 @@ use crate::{
     catalog::{Catalog, IndexMeta},
     engine::Engine,
     error::IndexError,
+    progress::Progress,
     routing::Placement,
 };
 
@@ -36,7 +37,15 @@ impl Peers for Oldest {
         unreachable!()
     }
 
-    fn create_index(&self, _: &str, _: Vec<u8>) -> Result<(), String> {
+    fn create_index(&self, _: &str, _: Vec<u8>, _: bool) -> Result<(), String> {
+        unreachable!()
+    }
+
+    fn copy(&self, _: &str, _: &str, _: &Progress) -> Result<(), IndexError> {
+        unreachable!()
+    }
+
+    fn delete_index(&self, _: &str) -> Result<(), IndexError> {
         unreachable!()
     }
 
