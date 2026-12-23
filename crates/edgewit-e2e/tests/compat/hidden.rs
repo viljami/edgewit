@@ -146,7 +146,7 @@ impl Names {
 #[case::stats("/ID-*/_stats", Names::Keys("/indices"), &["seen"])]
 #[case::stats_all("/ID-*/_stats?expand_wildcards=all", Names::Keys("/indices"), &["hid", "seen"])]
 #[case::one_stat_all("/ID-*/_stats/docs?expand_wildcards=all", Names::Keys("/indices"), &["hid", "seen"])]
-#[case::every_stat_all("/_stats/docs?expand_wildcards=all", Names::Keys("/indices"), &["dot", "hid", "seen"])]
+#[case::every_stat_all("/_stats/docs?expand_wildcards=all&ignore_unavailable=true", Names::Keys("/indices"), &["dot", "hid", "seen"])]
 #[case::recovery("/ID-*/_recovery", Names::Keys(""), &["seen"])]
 #[case::recovery_all("/ID-*/_recovery?expand_wildcards=all", Names::Keys(""), &["hid", "seen"])]
 #[case::resolve("/_resolve/index/ID-*", Names::Column("/indices", "name"), &["seen"])]

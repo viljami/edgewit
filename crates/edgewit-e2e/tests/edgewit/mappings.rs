@@ -122,8 +122,8 @@ async fn put_mapping_rejects_unsupported_mapping() {
             "type [percolator] on field [m] is not supported by Edgewit",
         ),
         (
-            json!({"properties": {"q": {"type": "keyword", "copy_to": "z"}}}),
-            "unknown parameter [copy_to] on mapper [q] of type [keyword]",
+            json!({"properties": {"q": {"type": "keyword", "analyzer": "z"}}}),
+            "unknown parameter [analyzer] on mapper [q] of type [keyword]",
         ),
     ];
 

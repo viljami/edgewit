@@ -4,7 +4,7 @@ use rstest::{fixture, rstest};
 use serde_json::json;
 use tempfile::TempDir;
 
-use super::{super::Catalog, IndexMeta, States};
+use super::{super::Catalog, IndexMeta, States, refuse_stateless};
 use crate::catalog::with_hidden;
 use crate::{alias::Alias, settings::IndexSettings};
 
@@ -111,10 +111,14 @@ fn closed_indices_can_be_left_out(
 }
 
 #[rstest]
-fn a_change_through_a_wildcard_of_no_state_is_refused(states: (TempDir, Catalog)) {
-    let expr = States::parse("none").unwrap().mark("u*");
+#[case::none("none", Some("no such index [u*]"))]
+#[case::hidden("hidden", Some("no such index [u*]"))]
+#[case::open("open", None)]
+#[case::closed("closed", None)]
+fn a_wildcard_of_no_state_can_be_refused(#[case] states: &str, #[case] refused: Option<&str>) {
+    let expr = States::parse(states).unwrap().mark("u*");
 
-    let refused = states.1.update_resolved(&expr, None, |_| Ok(()));
+    let answer = refuse_stateless(&format!("a,{expr}"));
 
-    assert_eq!(refused.unwrap_err().reason, "no such index [u*]");
+    assert_eq!(answer.err().map(|error| error.reason).as_deref(), refused);
 }
