@@ -10,6 +10,7 @@ fn spec(name: &str, descending: bool) -> SourceSpec {
             size: 10,
             min_doc_count: 1,
             order: Vec::new(),
+            options: Box::default(),
         },
         source: Source::default(),
         descending,

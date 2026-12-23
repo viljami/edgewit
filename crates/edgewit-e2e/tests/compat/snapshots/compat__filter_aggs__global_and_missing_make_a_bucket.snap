@@ -1,0 +1,96 @@
+---
+source: crates/edgewit-e2e/tests/compat/filter_aggs.rs
+expression: shown
+---
+{
+  "global": {
+    "g": {
+      "c": {
+        "doc_count": 4,
+        "u": {
+          "buckets": [
+            {
+              "doc_count": 2,
+              "key": "x"
+            },
+            {
+              "doc_count": 1,
+              "key": "y"
+            },
+            {
+              "doc_count": 1,
+              "key": "z"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      },
+      "doc_count": 7,
+      "f": {
+        "doc_count": 3
+      },
+      "k": {
+        "buckets": [
+          {
+            "doc_count": 2,
+            "key": "apple"
+          },
+          {
+            "doc_count": 1,
+            "key": "Beet"
+          },
+          {
+            "doc_count": 1,
+            "key": "avocado"
+          },
+          {
+            "doc_count": 1,
+            "key": "banana"
+          },
+          {
+            "doc_count": 1,
+            "key": "cherry"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "meta": {
+        "x": 1
+      }
+    },
+    "n": {
+      "value": 6.0
+    }
+  },
+  "missing": {
+    "at": {
+      "doc_count": 4
+    },
+    "b": {
+      "doc_count": 4
+    },
+    "d": {
+      "doc_count": 4
+    },
+    "filled": {
+      "doc_count": 0
+    },
+    "id": {
+      "doc_count": 0
+    },
+    "ip": {
+      "doc_count": 4
+    },
+    "k": {
+      "doc_count": 2,
+      "s": {
+        "value": 5.0
+      }
+    },
+    "unmapped": {
+      "doc_count": 7
+    }
+  }
+}

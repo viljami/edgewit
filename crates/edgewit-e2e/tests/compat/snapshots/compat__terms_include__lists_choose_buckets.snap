@@ -1,0 +1,78 @@
+---
+source: crates/edgewit-e2e/tests/compat/terms_include.rs
+expression: shown
+---
+[
+  {
+    "buckets": "\"apple\": 2, \"banana\": 1",
+    "terms": "{\"field\":\"k\",\"include\":[\"apple\",\"nope\",\"banana\"]}"
+  },
+  {
+    "buckets": "\"Beet\": 1, \"avocado\": 1, \"banana\": 1, \"cherry\": 1",
+    "terms": "{\"exclude\":[\"apple\"],\"field\":\"k\"}"
+  },
+  {
+    "buckets": "\"banana\": 1",
+    "terms": "{\"exclude\":[\"apple\"],\"field\":\"k\",\"include\":[\"apple\",\"banana\"]}"
+  },
+  {
+    "buckets": "",
+    "terms": "{\"field\":\"k\",\"include\":[]}"
+  },
+  {
+    "buckets": "\"apple\": 2, \"Beet\": 1, \"avocado\": 1, \"banana\": 1, \"cherry\": 1",
+    "terms": "{\"exclude\":[],\"field\":\"k\"}"
+  },
+  {
+    "buckets": "2: 2, 3: 1",
+    "terms": "{\"field\":\"n\",\"include\":[2,\"3\"]}"
+  },
+  {
+    "buckets": "-4: 1, 1: 1, 3: 1, 5: 1",
+    "terms": "{\"exclude\":[2],\"field\":\"n\"}"
+  },
+  {
+    "buckets": "2: 2",
+    "terms": "{\"field\":\"n\",\"include\":[2.5]}"
+  },
+  {
+    "buckets": "2: 2, -4: 1, 1: 1, 3: 1, 5: 1",
+    "terms": "{\"field\":\"n\",\"include\":[]}"
+  },
+  {
+    "buckets": "400 number_format_exception: For input string: \"x\"",
+    "terms": "{\"field\":\"n\",\"include\":[\"x\"]}"
+  },
+  {
+    "buckets": "0.0: 1, 1.5: 1",
+    "terms": "{\"field\":\"d\",\"include\":[1.5,0]}"
+  },
+  {
+    "buckets": "\"2026-01-01T00:00:00.000Z\": 1",
+    "terms": "{\"field\":\"at\",\"include\":[\"2026-01-01\"]}"
+  },
+  {
+    "buckets": "\"2026-01-01T00:00:00.000Z\": 1",
+    "terms": "{\"field\":\"at\",\"include\":[1767225600000]}"
+  },
+  {
+    "buckets": "\"01.01.2026\": 1",
+    "terms": "{\"field\":\"at\",\"format\":\"dd.MM.yyyy\",\"include\":[\"01.01.2026\"]}"
+  },
+  {
+    "buckets": "\"true\": 2",
+    "terms": "{\"field\":\"b\",\"include\":[true]}"
+  },
+  {
+    "buckets": "400 illegal_argument_exception: Cannot parse boolean [1], expected either [true] or [false]",
+    "terms": "{\"field\":\"b\",\"include\":[1]}"
+  },
+  {
+    "buckets": "\"10.0.0.1\": 1",
+    "terms": "{\"field\":\"ip\",\"include\":[\"10.0.0.1\"]}"
+  },
+  {
+    "buckets": "400 illegal_argument_exception: 'x' is not an IP string literal.",
+    "terms": "{\"field\":\"ip\",\"include\":[\"x\"]}"
+  }
+]

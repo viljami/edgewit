@@ -1,0 +1,27 @@
+---
+source: crates/edgewit-e2e/tests/compat/filter_aggs.rs
+expression: result
+---
+{
+  "a": {
+    "doc_count": 3,
+    "k": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": "Beet"
+        },
+        {
+          "doc_count": 1,
+          "key": "apple"
+        },
+        {
+          "doc_count": 1,
+          "key": "cherry"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  }
+}

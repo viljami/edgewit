@@ -1,0 +1,56 @@
+---
+source: crates/edgewit-e2e/tests/compat/filter_aggs.rs
+expression: result
+---
+{
+  "f": {
+    "c": {
+      "after_key": {
+        "k": "apple"
+      },
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": {
+            "k": "Beet"
+          },
+          "s": {
+            "value": 0.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": {
+            "k": "apple"
+          },
+          "s": {
+            "value": 1.0
+          }
+        }
+      ]
+    },
+    "doc_count": 3,
+    "m": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": [
+            "apple",
+            1
+          ],
+          "key_as_string": "apple|1"
+        },
+        {
+          "doc_count": 1,
+          "key": [
+            "cherry",
+            -4
+          ],
+          "key_as_string": "cherry|-4"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  }
+}
