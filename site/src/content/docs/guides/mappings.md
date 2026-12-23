@@ -185,7 +185,7 @@ index, give the field a higher `ignore_above`, or map it without one.
 ## One bad value
 
 A sensor that sends `"n/a"` for a temperature loses the whole reading: the value does not fit a `float`, and the document
-is refused. With `ignore_malformed`, the value is skipped and the rest is indexed (vNEXT):
+is refused. With `ignore_malformed`, the value is skipped and the rest is indexed (8.0.0):
 
 ```json
 PUT /readings
@@ -226,7 +226,7 @@ In a cluster, upgrade every node before you use it.
 ### Conflicts with the mapping
 
 Two services write to one index. One logs `"user": {"name": "kirk"}`, the other `"user": "spock"`. The first document
-makes `user` an object, and OpenSearch refuses every document of the second. Edgewit can keep them (vNEXT):
+makes `user` an object, and OpenSearch refuses every document of the second. Edgewit can keep them (8.0.0):
 
 ```json
 PUT /logs

@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 8.0.0
 ---
 
 [Synonyms that change with a request](../../guides/custom-analyzers/#change-synonyms-with-a-request): `PUT /_synonyms/{set}`

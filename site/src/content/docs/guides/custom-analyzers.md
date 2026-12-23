@@ -109,7 +109,7 @@ while the index is closed.
 
 ### Change synonyms with a request
 
-Since vNEXT, and only in Edgewit. Keep the rules in a set, and let the filter name it:
+Since 8.0.0, and only in Edgewit. Keep the rules in a set, and let the filter name it:
 
 ```sh
 curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_synonyms/shop -H 'content-type: application/json' -d '{

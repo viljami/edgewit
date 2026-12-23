@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 8.0.0
 ---
 
 [`index.mapping.ignore_conflicts`](../../guides/mappings/#conflicts-with-the-mapping): a document with a value where the
