@@ -4,7 +4,7 @@
 use serde_json::Value;
 
 use super::{
-    IndexSettings, REPLICATION_TYPE, SHARDS, TIMESTAMP_FIELD, analysis, flat, without_effect,
+    IndexSettings, PARTITION_SIZE, REPLICATION_TYPE, SHARDS, TIMESTAMP_FIELD, analysis, flat, without_effect,
 };
 use crate::{analysis::definitions, error::IndexError, mapping::Mappings};
 
@@ -82,7 +82,7 @@ impl IndexSettings {
             .iter()
             .map(|(key, _)| key.as_str())
             .filter(|key| {
-                [SHARDS, TIMESTAMP_FIELD, REPLICATION_TYPE].contains(key)
+                [SHARDS, TIMESTAMP_FIELD, REPLICATION_TYPE, PARTITION_SIZE].contains(key)
                     || without_effect::is_fixed(key)
                     || (!closed && key.starts_with(definitions::PREFIX))
             })

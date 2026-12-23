@@ -133,6 +133,10 @@ impl Peers for Gateway {
         block_on(super::global::send(&self.context, files))
     }
 
+    fn all_have(&self, since: (u64, u64)) -> bool {
+        self.context.cluster.state().all_have(since)
+    }
+
     fn change(&self, change: &mut dyn FnMut() -> Result<(), String>) -> Result<(), String> {
         let context = &self.context;
         let _metadata = block_on(context.cluster.lock_metadata());

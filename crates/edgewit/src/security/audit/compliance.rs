@@ -12,12 +12,9 @@ use axum::{
     body::{Body, to_bytes},
     response::Response,
 };
-use edgewit_core::{
-    routing,
-    shard::{
-        Outcome,
-        watch::{self, Write},
-    },
+use edgewit_core::shard::{
+    Outcome,
+    watch::{self, Write},
 };
 use edgewit_security::audit::{
     Category, Event, Origin,
@@ -297,16 +294,14 @@ impl Scope {
             self.rules
                 .compliance()
                 .add_read(&mut event.0, index, id, &fields);
-            let shards = self
+            let placement = self
                 .catalog
                 .as_ref()
                 .and_then(|catalog| catalog.get(index))
-                .map(|meta| meta.settings.number_of_shards);
-            if let Some(shards) = shards {
-                let routing = text("_routing").unwrap_or(id);
-                event
-                    .0
-                    .set("audit_trace_shard_id", routing::shard_of(routing, shards));
+                .map(|meta| meta.settings.placement());
+            if let Some(placement) = placement {
+                let shard = placement.shard(id, text("_routing"));
+                event.0.set("audit_trace_shard_id", shard);
             }
             self.auditor.record(event);
         }

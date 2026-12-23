@@ -36,6 +36,8 @@ pub const ROUTING_ALLOCATION: &str = "index.routing.allocation.";
 /// Amazon OpenSearch Serverless's retention and timestamp settings (ADR 0012).
 const RETENTION: &str = "index.data.retention";
 const TIMESTAMP_FIELD: &str = "index.timestamp_field";
+/// Over how many routing shards the documents of one routing are spread (ADR 0097).
+const PARTITION_SIZE: &str = "index.routing_partition_size";
 /// The alias the ISM rollover action rolls over (ADR 0016).
 const ROLLOVER_ALIAS: &str = "index.plugins.index_state_management.rollover_alias";
 const DEFAULT_TIMESTAMP_FIELD: &str = "@timestamp";
@@ -47,6 +49,13 @@ pub struct IndexSettings {
     /// 1 to 1024, fixed at creation (ADR 0019). Indices from before multi-shard support have 1.
     #[serde(default = "one")]
     pub number_of_shards: u32,
+    /// The routing shards that place documents ([`Placement`]), when not OpenSearch's default. Indices created before
+    /// 7.5.0 with an `index.number_of_routing_shards` have none: their documents are where the default puts them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub routing_shards: Option<u32>,
+    /// `index.routing_partition_size`, when given ([`Placement`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub routing_partition_size: Option<u32>,
     /// Stored and reported. A single node cannot hold a copy of its own shards, so replicas stay unassigned and
     /// health is `yellow` when this is above 0, as on a one-node OpenSearch (ADR 0019).
     pub number_of_replicas: u32,
@@ -109,6 +118,8 @@ impl Default for IndexSettings {
     fn default() -> Self {
         Self {
             number_of_shards: 1,
+            routing_shards: None,
+            routing_partition_size: None,
             number_of_replicas: 1,
             refresh_interval: None,
             retention_days: None,
@@ -205,7 +216,7 @@ impl IndexSettings {
         for (key, value) in analysis(value) {
             settings.analysis.set(&key, &value);
         }
-        without_effect::check_routing_shards(&settings)?;
+        settings.routing_shards = without_effect::routing_shards(&settings)?;
         settings.expand_replicas();
         Ok(settings)
     }
@@ -233,6 +244,11 @@ impl IndexSettings {
                             crate::routing::MAX_SHARDS
                         ))
                     })?;
+            }
+            (PARTITION_SIZE, value) => {
+                self.routing_partition_size = value
+                    .map(|value| at_least(PARTITION_SIZE, value, 1))
+                    .transpose()?;
             }
             (REPLICAS, None) => self.number_of_replicas = default.number_of_replicas,
             (REPLICAS, Some(value)) => self.number_of_replicas = at_least(REPLICAS, value, 0)?,
@@ -418,6 +434,7 @@ fn boolean(value: &str) -> Result<bool, IndexError> {
 pub mod defaults;
 mod follower;
 mod limits;
+pub mod placement;
 mod replicas;
 mod time;
 mod update;
