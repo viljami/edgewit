@@ -58,6 +58,7 @@ export default defineConfig({
 						{ label: 'Configuration', slug: 'guides/configuration' },
 						{ label: 'Authentication', slug: 'guides/authentication' },
 						{ label: 'Users and roles', slug: 'guides/users-and-roles' },
+						{ label: 'Encryption on disk', slug: 'guides/encryption' },
 						{ label: 'Audit logs', slug: 'guides/audit-logs' },
 						{ label: 'Mappings', slug: 'guides/mappings' },
 						{ label: 'Custom analyzers', slug: 'guides/custom-analyzers' },

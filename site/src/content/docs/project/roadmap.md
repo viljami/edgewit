@@ -9,6 +9,9 @@ on the [releases page](../releases/).
 
 ## Next
 
+1. **Encrypted snapshots, and a new key.** Snapshot repositories encrypted like the [data directory](../../guides/encryption/),
+   and a way to change its key.
+
 1. **Thai.** The last of OpenSearch's 35 [language analyzers](../../guides/mappings/#searching-in-your-language). It needs
    the Java runtime's dictionary.
 
