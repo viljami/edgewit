@@ -190,7 +190,7 @@ impl Reader {
             None => source,
         };
         Ok(Some(match restriction.masks {
-            Some(masks) => restrict::mask::source(&*masks.0, shown),
+            Some(masks) => restrict::mask::source(&*masks.0, &meta.mappings, shown),
             None => shown,
         }))
     }

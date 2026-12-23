@@ -153,6 +153,11 @@ impl Counter<'_> {
                 boosted: boost.to_bits() != 1.0_f32.to_bits(),
                 ..self.any(queries, scores)?
             },
+            Query::AllFields(query) => Counter {
+                ctx: &self.ctx.all_fields(),
+                ..*self
+            }
+            .shape(query, scores)?,
             Query::MatchNone => Shape::whole(Vec::new()),
             Query::Boosting(query) => Shape {
                 form: Form::Whole,

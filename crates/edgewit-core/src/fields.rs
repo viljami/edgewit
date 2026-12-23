@@ -66,12 +66,14 @@ pub fn metadata(path: &str) -> Option<&'static str> {
     METADATA.into_iter().find(|name| *name == path)
 }
 
-/// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included, or one of [`METADATA`]. An alias
-/// is the field it stands for.
+/// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included, or one of [`METADATA`] that
+/// the user may read. An alias is the field it stands for.
 #[must_use]
 pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
-    if metadata(path).is_some() {
-        return Some(&FieldType::Keyword);
+    if let Some(name) = metadata(path) {
+        // It names fields, also those that the user may not see.
+        let hidden = name == IGNORED && mappings.hides_fields;
+        return (!hidden).then_some(&FieldType::Keyword);
     }
     match lookup_in(&mappings.properties, path)? {
         FieldType::Alias(target) => lookup_in(&mappings.properties, target),

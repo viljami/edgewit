@@ -7,14 +7,43 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{
-    FieldType, Properties,
+    FieldType, Mappings, Options, Properties, Skips,
     templates::{self, DynamicTemplate},
 };
 use crate::{
+    analysis::registry::Analyzers,
     date_format::{self, FormatError},
     error::IndexError,
     fields,
 };
+
+impl Default for Mappings {
+    /// No fields, and OpenSearch's default `dynamic` without having been given it.
+    fn default() -> Self {
+        Self {
+            dynamic: Dynamic::default(),
+            dynamic_set: false,
+            properties: Properties::new(),
+            meta: None,
+            options: Options::new(),
+            detection: Detection::default(),
+            routing_required: false,
+            follows_options: true,
+            analyzers: Analyzers::builtin(),
+            skips: Skips::default(),
+            unrestricted: None,
+            hides_fields: false,
+        }
+    }
+}
+
+impl Mappings {
+    /// These mappings with the fields that the user of a search may not see.
+    #[must_use]
+    pub fn all_fields(&self) -> &Self {
+        self.unrestricted.as_deref().unwrap_or(self)
+    }
+}
 
 /// OpenSearch's `dynamic_date_formats` when a mapping gives none.
 const DEFAULT_DATE_FORMATS: [&str; 2] = [

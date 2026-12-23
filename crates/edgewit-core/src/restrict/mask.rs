@@ -9,6 +9,11 @@ use std::{fmt, sync::Arc};
 
 use serde_json::{Map, Value};
 
+use crate::{
+    fields,
+    mapping::{FieldType, Mappings},
+};
+
 /// How the string values of some fields are masked.
 pub trait Mask: fmt::Debug + Send + Sync {
     /// Whether the field at the dotted `path` is masked.
@@ -30,13 +35,21 @@ impl PartialEq for Masked {
 
 impl Eq for Masked {}
 
-/// `source` with the string values of masked fields masked. Arrays keep their field's path.
+/// `source`, a document of an index with `mappings`, with the string values of masked fields masked. Arrays keep their
+/// field's path, and so does an object where the mapping has a value, which an index can leave out (ADR 0163).
 #[must_use]
-pub fn source(mask: &dyn Mask, source: Map<String, Value>) -> Map<String, Value> {
-    object(mask, source, "")
+pub fn source(
+    mask: &dyn Mask,
+    mappings: &Mappings,
+    source: Map<String, Value>,
+) -> Map<String, Value> {
+    object((mask, mappings), source, "")
 }
 
-fn object(mask: &dyn Mask, object: Map<String, Value>, prefix: &str) -> Map<String, Value> {
+/// What masks a document, and the mappings of its index.
+type Masking<'a> = (&'a dyn Mask, &'a Mappings);
+
+fn object(masking: Masking<'_>, object: Map<String, Value>, prefix: &str) -> Map<String, Value> {
     object
         .into_iter()
         .map(|(name, value)| {
@@ -45,21 +58,49 @@ fn object(mask: &dyn Mask, object: Map<String, Value>, prefix: &str) -> Map<Stri
             } else {
                 format!("{prefix}.{name}")
             };
-            let value = masked(mask, value, &path);
+            let value = masked(masking, value, &path);
             (name, value)
         })
         .collect()
 }
 
-fn masked(mask: &dyn Mask, value: Value, path: &str) -> Value {
+fn masked(masking: Masking<'_>, value: Value, path: &str) -> Value {
+    let (mask, mappings) = masking;
     match value {
-        Value::Object(inner) => Value::Object(object(mask, inner, path)),
+        Value::Object(inner) if is_value(mappings, path) && mask.masks(path) => Value::Object(
+            inner
+                .into_iter()
+                .map(|(name, value)| (name, all_masked(mask, value, path)))
+                .collect(),
+        ),
+        Value::Object(inner) => Value::Object(object(masking, inner, path)),
         Value::Array(items) => Value::Array(
             items
                 .into_iter()
-                .map(|item| masked(mask, item, path))
+                .map(|item| masked(masking, item, path))
                 .collect(),
         ),
+        Value::String(text) => Value::String(mask.mask(path, &text).unwrap_or(text)),
+        other => other,
+    }
+}
+
+/// Whether the field at `path` is mapped, and not as an object.
+fn is_value(mappings: &Mappings, path: &str) -> bool {
+    fields::lookup(mappings, path).is_some_and(|field| !matches!(field, FieldType::Object(_)))
+}
+
+/// `value`, inside the field at `path`, with every string in it masked as that field is.
+fn all_masked(mask: &dyn Mask, value: Value, path: &str) -> Value {
+    match value {
+        Value::Object(inner) => inner
+            .into_iter()
+            .map(|(name, value)| (name, all_masked(mask, value, path)))
+            .collect(),
+        Value::Array(items) => items
+            .into_iter()
+            .map(|item| all_masked(mask, item, path))
+            .collect(),
         Value::String(text) => Value::String(mask.mask(path, &text).unwrap_or(text)),
         other => other,
     }

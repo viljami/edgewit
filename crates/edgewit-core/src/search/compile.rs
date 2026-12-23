@@ -79,6 +79,7 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::ConstantScore { filter, boost } => {
             constant(compile(filter, &ctx.unscored())?, *boost)
         }
+        Query::AllFields(query) => compile(query, &ctx.all_fields())?,
         Query::DisMax {
             queries,
             tie_breaker,
