@@ -233,7 +233,9 @@ pub(super) fn read_points(field: &FieldType, value: &Value, out: &mut Vec<Indexe
     match value {
         Value::Null => true,
         Value::Array(items) if !is_coordinates(field, value) => {
-            items.iter().all(|item| read_points(field, item, out))
+            // One `null` among others is no point.
+            let mut items = items.iter();
+            items.all(|item| !item.is_null() && read_points(field, item, out))
         }
         _ => coerce(field, value).map(|point| out.push(point)).is_some(),
     }

@@ -151,11 +151,7 @@ pub fn parse_any(value: &Value) -> Result<Point, Refusal> {
                 lon: number(lon)
                     .ok_or_else(|| Refusal::Malformed("numeric value expected".into()))?,
             },
-            _ => {
-                return Err(Refusal::Malformed(
-                    "[geo_point] field type does not accept > 3 dimensions".into(),
-                ));
-            }
+            _ => return Err(Refusal::Malformed("geo_point expected".into())),
         },
         Value::String(text) => text_point(text.trim())?,
         _ => return Err(Refusal::Malformed("geo_point expected".into())),
@@ -177,34 +173,38 @@ fn number(value: &Value) -> Option<f64> {
     .filter(|number: &f64| number.is_finite())
 }
 
+/// A point in a text: WKT, `lat,lon` with an altitude or without, or a geohash.
 fn text_point(text: &str) -> Result<Point, Refusal> {
-    if let Some(inner) = text
-        .strip_prefix("POINT")
-        .map(str::trim)
-        .and_then(|rest| rest.strip_prefix('('))
-        .and_then(|rest| rest.strip_suffix(')'))
-    {
-        let mut parts = inner.split_whitespace().map(str::parse::<f64>);
-        if let (Some(Ok(lon)), Some(Ok(lat)), None) = (parts.next(), parts.next(), parts.next()) {
-            return if lat.abs() <= 90.0 && lon.abs() <= 180.0 {
-                Ok(Point { lat, lon })
-            } else {
-                Err(Refusal::Malformed("Invalid WKT format".into()))
-            };
-        }
-        return Err(Refusal::Malformed(format!(
-            "expected number but found: {inner}"
-        )));
+    let refused = |why: String| Err(Refusal::Malformed(why));
+    if text.to_lowercase().contains("point") {
+        return wkt(text).ok_or_else(|| Refusal::Malformed("Invalid WKT format".into()));
     }
-    if let Some((lat, lon)) = text.split_once(',') {
-        return match (lat.trim().parse::<f64>(), lon.trim().parse::<f64>()) {
-            (Ok(lat), Ok(lon)) if lat.is_finite() && lon.is_finite() => Ok(Point { lat, lon }),
-            _ => Err(Refusal::Malformed(format!(
-                "unsupported symbol [,] in geohash [{text}]"
-            ))),
-        };
+    let parts: Vec<&str> = text.split(',').map(str::trim).collect();
+    let number = |part: &str| part.parse().ok().filter(|number: &f64| number.is_finite());
+    match parts.as_slice() {
+        [_] => hash::corner(text),
+        [lat, lon] | [lat, lon, _] => match (number(lat), number(lon)) {
+            (Some(lat), Some(lon)) => Ok(Point { lat, lon }),
+            (None, _) => refused("latitude must be a number".into()),
+            _ => refused("longitude must be a number".into()),
+        },
+        _ => refused(format!(
+            "failed to parse [{text}], expected 2 or 3 coordinates but found: [{}]",
+            parts.len()
+        )),
     }
-    hash::centre(text)
+}
+
+/// The point of `POINT (lon lat)`, with an altitude or without.
+fn wkt(text: &str) -> Option<Point> {
+    let (kind, rest) = text.split_once('(')?;
+    let numbers = rest.trim_end().strip_suffix(')')?.split_whitespace();
+    let numbers: Vec<f64> = numbers.map(str::parse).collect::<Result<_, _>>().ok()?;
+    let ([lon, lat] | [lon, lat, _]) = *numbers.as_slice() else {
+        return None;
+    };
+    let is_point = kind.trim().eq_ignore_ascii_case("point");
+    (is_point && lat.abs() <= 90.0 && lon.abs() <= 180.0).then_some(Point { lat, lon })
 }
 
 /// The area a geo query matches.

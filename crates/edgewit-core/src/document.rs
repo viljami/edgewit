@@ -228,13 +228,13 @@ impl Walk<'_> {
                 self.sub_fields(field.fields(), full, at, &value)
             });
         }
-        if matches!(field, FieldType::GeoPoint) && !value.is_null() && !value.is_array()
-            || fields::is_coordinates(field, value)
+        if matches!(field, FieldType::GeoPoint)
+            && let Some(value) = one_point(field, value)
         {
             return if self.mappings.skips_malformed(full) {
                 Ok(())
             } else {
-                geo_point(full, value)
+                cause::geo_point(full, value)
             };
         }
         if let FieldType::Completion(field) = field {
@@ -292,7 +292,13 @@ impl Walk<'_> {
             _ if matches!(field, FieldType::FlatObject) => Err(self
                 .refusal(full, field.name(), value)
                 .rooted_in(flat::not_an_object(full, value))),
-            _ => Err(self.refusal(full, field.name(), value)),
+            _ => {
+                let error = self.refusal(full, field.name(), value);
+                Err(match cause::of(field, value) {
+                    Some(cause) => error.with_caused_by(cause),
+                    None => error,
+                })
+            }
         }
     }
 
@@ -377,23 +383,15 @@ fn parent(path: &str) -> &str {
     if path.is_empty() { "_doc" } else { path }
 }
 
-/// Checks one `geo_point`, with OpenSearch's error and its cause.
-fn geo_point(full: &str, value: &Value) -> Result<(), IndexError> {
-    let error = IndexError::mapper_parsing(format!(
-        "failed to parse field [{full}] of type [geo_point]"
-    ));
-    match crate::geo::parse(value, full) {
-        Ok(_) => Ok(()),
-        // OpenSearch's root cause is the parse error; a coordinate out of range is a plain Java exception, which
-        // never becomes the root cause, so the mapper error stands alone.
-        Err(crate::geo::Refusal::Malformed(cause)) => Err(IndexError {
-            detail: Some(Box::new(crate::error::Detail {
-                cause: Some(IndexError::parse(cause)),
-                ..crate::error::Detail::default()
-            })),
-            ..error
-        }),
-        Err(crate::geo::Refusal::OutOfRange(_)) => Err(error),
+/// What of a `geo_point` field's `value` is read as one point; `None` for a list of points and for no value. A `null` in a
+/// list is one, and no point.
+fn one_point<'a>(field: &FieldType, value: &'a Value) -> Option<&'a Value> {
+    match value {
+        Value::Null => None,
+        Value::Array(items) if !fields::is_coordinates(field, value) => {
+            items.iter().find(|item| item.is_null())
+        }
+        _ => Some(value),
     }
 }
 
@@ -492,6 +490,7 @@ pub(crate) fn preview(value: &Value) -> String {
     }
 }
 
+mod cause;
 mod level;
 mod shapes;
 mod too_long;

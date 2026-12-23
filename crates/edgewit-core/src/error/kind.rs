@@ -134,6 +134,10 @@ pub enum ErrorKind {
     ChangesExpiredException,
     /// What the security plugin refuses a user (403), such as a search on a masked field (ADR 0040).
     SecurityException,
+    /// What OpenSearch's JSON parser says of a value of another type, under a [`ErrorKind::MapperParsingException`].
+    InputCoercionException,
+    /// A date in none of a field's formats, under an [`ErrorKind::IllegalArgumentException`].
+    DateTimeParseException,
 }
 
 impl ErrorKind {
@@ -219,6 +223,8 @@ impl ErrorKind {
             Self::FindMatch => "find_match",
             Self::ChangesExpiredException => "changes_expired_exception",
             Self::SecurityException => "security_exception",
+            Self::InputCoercionException => "input_coercion_exception",
+            Self::DateTimeParseException => "date_time_parse_exception",
         }
     }
 }

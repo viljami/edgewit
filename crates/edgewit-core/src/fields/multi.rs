@@ -11,7 +11,7 @@ use crate::{completion, geo, mapping::FieldType};
 /// geohash of a point and the texts of a `completion` field; `None` when there is none, as for a shape.
 #[must_use]
 pub(crate) fn seen<'a>(field: &FieldType, value: &'a Value) -> Option<Cow<'a, Value>> {
-    let mut texts = match field {
+    let texts = match field {
         FieldType::GeoShape(_) => return None,
         FieldType::GeoPoint => {
             let mut points = Vec::new();
@@ -29,11 +29,7 @@ pub(crate) fn seen<'a>(field: &FieldType, value: &'a Value) -> Option<Cow<'a, Va
         FieldType::Completion(field) => completion::texts(field, value),
         _ => return Some(Cow::Borrowed(value)),
     };
-    match texts.len() {
-        0 => None,
-        1 => texts.pop().map(|text| Cow::Owned(text.into())),
-        _ => Some(Cow::Owned(texts.into())),
-    }
+    Some(Cow::Owned(texts.into()))
 }
 
 fn geohash(point: &Indexed) -> Option<String> {

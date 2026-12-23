@@ -68,6 +68,8 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::JsonParseException
         | ErrorKind::ParsingException
         | ErrorKind::NumberFormatException
+        | ErrorKind::InputCoercionException
+        | ErrorKind::DateTimeParseException
         | ErrorKind::ClassNotFoundException
         | ErrorKind::DecommissioningFailedException
         | ErrorKind::QueryShardException

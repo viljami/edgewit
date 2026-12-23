@@ -171,7 +171,7 @@ fn place(node: &Node, length: usize) -> Result<Named, IndexError> {
     let mut boosted = 1;
     let (mut precision, mut neighbours) = (hash::LONGEST, Vec::new());
     let point = match &node.kind {
-        Kind::String(text) => hash::centre(text).map_err(malformed)?,
+        Kind::String(text) => hash::corner(text).map_err(malformed)?,
         Kind::Object(params) => {
             let on = Parser("geo");
             let (mut point, mut lat, mut lon) = (None, None, None);

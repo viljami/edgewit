@@ -126,9 +126,7 @@ impl Typed {
         match self {
             Self::Shape => None,
             Self::Unmapped | Self::Keyword => Some(Val::Text(text)),
-            Self::GeoPoint => geo::hash::corner(&text)
-                .or_else(|| geo::parse(&text.into(), "missing").ok())
-                .map(Val::Point),
+            Self::GeoPoint => geo::parse(&text.into(), "missing").ok().map(Val::Point),
             Self::Ip => crate::ip::encode(&text).map(Val::Text),
             Self::Bool => match text.as_str() {
                 "true" => Some(Val::Int(1)),

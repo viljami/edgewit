@@ -6,6 +6,8 @@
 
 use std::borrow::Cow;
 
+use crate::error::IndexError;
+
 /// `text` as `Long.parseLong` reads it.
 #[must_use]
 pub fn parse_long(text: &str) -> Option<i64> {
@@ -26,6 +28,23 @@ pub fn parse_double(text: &str) -> Option<f64> {
 #[must_use]
 pub fn parse_float(text: &str) -> Option<f32> {
     decimal(text)?.parse().ok()
+}
+
+/// The error of `Double.parseDouble` for a `text` that it does not read.
+#[must_use]
+pub fn refusal(text: &str) -> IndexError {
+    let trimmed = text.trim_matches(|ch: char| ch <= ' ');
+    let digits = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
+    let digits = digits.trim_start_matches(|ch: char| ch.is_ascii_digit());
+    let fraction = digits.strip_prefix('.');
+    let rest = fraction.map(|rest| rest.trim_start_matches(|ch: char| ch.is_ascii_digit()));
+    let mut error = IndexError::number_format(text);
+    if rest.is_some_and(|rest| rest.starts_with('.')) {
+        "multiple points".clone_into(&mut error.reason);
+    } else if trimmed.is_empty() {
+        "empty String".clone_into(&mut error.reason);
+    }
+    error
 }
 
 /// `text` in the form Rust's parser reads, when Java reads it as a double.
