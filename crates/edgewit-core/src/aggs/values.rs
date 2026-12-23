@@ -70,7 +70,8 @@ impl Typed {
                 | FieldType::Text(_)
                 | FieldType::Completion(_)
                 | FieldType::FlatObject
-                | FieldType::Alias(_),
+                | FieldType::Alias(_)
+                | FieldType::Multi(_),
             )
             | None => Self::Unmapped,
         }

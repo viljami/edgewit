@@ -4,7 +4,9 @@ use std::borrow::Cow;
 
 use serde_json::{Map, Value};
 
-use super::{Conflicts, Indexed, coerce, is_coordinates, is_ignored, is_number, normalize};
+use super::{
+    Conflicts, Indexed, coerce, is_coordinates, is_ignored, is_number, multi::seen, normalize,
+};
 use crate::{
     completion::contexts::Contexts,
     mapping::{FieldType, Mappings, Properties, flat, uncoerced},
@@ -143,6 +145,14 @@ pub(super) fn objects(properties: &Properties, path: &str, value: &Value, out: &
 }
 
 fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
+    if let FieldType::Multi(_) = field {
+        let main = field.main();
+        values(main, path, value, out);
+        if let Some(value) = seen(main, value) {
+            each(&value, &mut |item| sub_fields(field, path, item, out));
+        }
+        return;
+    }
     match value {
         Value::Null => {
             out.null(field, path);
@@ -203,17 +213,23 @@ fn scalar(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
     sub_fields(field, path, value, out);
 }
 
-/// Adds what the multi-fields of `text` index of `value`.
+/// Calls `read` with `value`, or with every item of it when it is a list: a multi-field gets one item at a time.
+fn each(value: &Value, read: &mut dyn FnMut(&Value)) {
+    match value {
+        Value::Array(items) => items.iter().for_each(|item| each(item, read)),
+        _ => read(value),
+    }
+}
+
+/// Adds what the multi-fields of `field` index of `value`.
 fn sub_fields(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
-    if let FieldType::Text(text) = field {
-        for (name, sub) in &text.fields {
-            values(sub, &format!("{path}.{name}"), value, out);
-        }
+    for (name, sub) in field.fields() {
+        values(sub, &format!("{path}.{name}"), value, out);
     }
 }
 
 /// Adds the points of a `geo_point` field's `value` to `out`; `false` when one is no point.
-fn read_points(field: &FieldType, value: &Value, out: &mut Vec<Indexed>) -> bool {
+pub(super) fn read_points(field: &FieldType, value: &Value, out: &mut Vec<Indexed>) -> bool {
     match value {
         Value::Null => true,
         Value::Array(items) if !is_coordinates(field, value) => {

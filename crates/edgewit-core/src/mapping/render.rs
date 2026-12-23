@@ -12,7 +12,7 @@ pub(super) fn render_properties(properties: &Properties, prefix: &str, options: 
         .map(|(name, field)| {
             let path = format!("{prefix}{name}");
             let given = options.get(&path);
-            let mut shown = match field {
+            let mut shown = match field.main() {
                 FieldType::Object(inner) if inner.is_empty() => json!({ "type": "object" }),
                 FieldType::Object(inner) => {
                     json!({ "properties": render_properties(inner, &format!("{path}."), options) })
@@ -32,14 +32,15 @@ pub(super) fn render_properties(properties: &Properties, prefix: &str, options: 
                 leaf => json!({ "type": leaf.name() }),
             };
             if let (Some(given), Value::Object(shown)) = (given, &mut shown) {
-                if let FieldType::Binary(_) = field {
+                if let FieldType::Binary(_) = field.main() {
                     shown.extend(binary::shown(given));
                     shown.extend(shared::shown(given));
-                    return (name.clone(), Value::Object(std::mem::take(shown)));
+                } else {
+                    shown.extend(given.clone());
                 }
-                for (param, value) in given {
-                    shown.insert(param.clone(), value.clone());
-                }
+            }
+            if let FieldType::Multi(_) = field {
+                shown["fields"] = render_properties(field.fields(), &format!("{path}."), options);
             }
             (name.clone(), shown)
         })

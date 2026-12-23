@@ -94,7 +94,17 @@ pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
 
 /// The field at a dotted `path` under `properties`; the `flat_object` for a path inside one.
 #[must_use]
-pub fn lookup_in<'a>(mut properties: &'a Properties, path: &str) -> Option<&'a FieldType> {
+pub fn lookup_in<'a>(properties: &'a Properties, path: &str) -> Option<&'a FieldType> {
+    whole(properties, path).map(FieldType::main)
+}
+
+/// The multi-fields of the field at a dotted `path`.
+pub(crate) fn multi_fields<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a Properties> {
+    whole(&mappings.properties, path).map(FieldType::fields)
+}
+
+/// As [`lookup_in`], with the field's multi-fields.
+fn whole<'a>(mut properties: &'a Properties, path: &str) -> Option<&'a FieldType> {
     let mut parts = path.split('.').peekable();
     while let Some(part) = parts.next() {
         let field = properties.get(part)?;
@@ -103,9 +113,8 @@ pub fn lookup_in<'a>(mut properties: &'a Properties, path: &str) -> Option<&'a F
         }
         properties = match field {
             FieldType::Object(inner) => inner,
-            FieldType::Text(text) => &text.fields,
             FieldType::FlatObject => return Some(field),
-            _ => return None,
+            field => field.fields(),
         };
     }
     None
@@ -129,11 +138,11 @@ pub fn leaves_of(properties: &Properties) -> Vec<String> {
             };
             match field {
                 FieldType::Object(inner) => walk(inner, &path, out),
-                FieldType::Text(text) => {
+                field if field.fields().is_empty() => out.push(path),
+                field => {
                     out.push(path.clone());
-                    walk(&text.fields, &path, out);
+                    walk(field.fields(), &path, out);
                 }
-                _ => out.push(path),
             }
         }
     }
@@ -322,11 +331,13 @@ pub fn of_object(
 mod coerce;
 mod completions;
 mod conflicts;
+mod multi;
 mod walk;
 
 pub use coerce::coerce;
 pub use completions::{check_contexts, completions};
 pub use conflicts::Conflicts;
+pub(crate) use multi::seen;
 
 #[cfg(test)]
 mod tests;

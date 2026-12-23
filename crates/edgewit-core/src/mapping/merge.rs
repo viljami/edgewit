@@ -56,7 +56,8 @@ impl Mappings {
 
 fn bind_properties(properties: &mut Properties, analyzers: &Analyzers) -> Result<(), IndexError> {
     for field in properties.values_mut() {
-        match field {
+        let (main, fields) = field.parts_mut();
+        match main {
             FieldType::Object(inner) => bind_properties(inner, analyzers)?,
             FieldType::Text(text) => {
                 text.bind(analyzers)?;
@@ -64,6 +65,9 @@ fn bind_properties(properties: &mut Properties, analyzers: &Analyzers) -> Result
             }
             FieldType::Completion(field) => field.bind(analyzers)?,
             _ => {}
+        }
+        if let Some(fields) = fields {
+            bind_properties(fields, analyzers)?;
         }
     }
     Ok(())
@@ -80,7 +84,14 @@ fn merge_properties(
             None => {
                 existing.insert(name.clone(), field.clone());
             }
-            Some(current) => merge_field(current, field, &path)?,
+            Some(current) => {
+                merge_field(current.parts_mut().0, field.main(), &path)?;
+                let mut fields = current.fields().clone();
+                merge_properties(&mut fields, field.fields(), &format!("{path}."))?;
+                if fields != *current.fields() {
+                    *current = current.clone().with_fields(fields);
+                }
+            }
         }
     }
     Ok(())
@@ -116,7 +127,7 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
             current
                 .search_quote_analyzer
                 .clone_from(&added.search_quote_analyzer);
-            merge_properties(&mut current.fields, &added.fields, &format!("{path}."))
+            Ok(())
         }
         (FieldType::Completion(current), FieldType::Completion(added)) => {
             unchanged(path, &current.fixed_params(), &added.fixed_params())?;

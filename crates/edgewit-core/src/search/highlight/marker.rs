@@ -87,11 +87,12 @@ impl<'a> Marker<'a> {
                 continue;
             };
             self.named(path, field, values, &mut out);
-            // The fields in a `text` field have its values too.
-            if let FieldType::Text(outer) = field {
-                for (name, field) in &outer.fields {
-                    self.named(&format!("{path}.{name}"), field, values, &mut out);
-                }
+            // Its multi-fields have its values too.
+            for (name, field) in fields::multi_fields(self.mappings, path)
+                .into_iter()
+                .flatten()
+            {
+                self.named(&format!("{path}.{name}"), field.main(), values, &mut out);
             }
         }
         for (name, fields) in [

@@ -85,10 +85,9 @@ pub fn completions(mappings: &Mappings, source: &str, path: &str) -> Vec<String>
 
 /// Whether one of `properties`, at any depth, is a `completion` field.
 pub(super) fn completes(properties: &Properties) -> bool {
-    properties.values().any(|field| match field {
+    properties.values().any(|field| match field.main() {
         FieldType::Completion(_) => true,
         FieldType::Object(inner) => completes(inner),
-        FieldType::Text(text) => completes(&text.fields),
-        _ => false,
+        _ => completes(field.fields()),
     })
 }

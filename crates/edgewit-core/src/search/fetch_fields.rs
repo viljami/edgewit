@@ -207,7 +207,7 @@ fn bytes(value: &Indexed) -> Option<Vec<u8>> {
 fn as_given(mappings: &Mappings, source: &str, path: &str) -> Vec<Value> {
     let whole = path.rsplit_once('.').and_then(|(outer, _)| {
         let of = fields::lookup(mappings, outer)?;
-        matches!(of, FieldType::Text(_)).then_some(outer)
+        (!matches!(of, FieldType::Object(_))).then_some(outer)
     });
     let source = serde_json::from_str(source).unwrap_or(Value::Null);
     match value_at(&source, whole.unwrap_or(path)) {

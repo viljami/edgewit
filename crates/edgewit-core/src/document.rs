@@ -221,6 +221,13 @@ impl Walk<'_> {
         at: Level,
         value: &Value,
     ) -> Result<(), IndexError> {
+        if let FieldType::Multi(_) = field {
+            let main = field.main();
+            self.leaf(main, full, at, value)?;
+            return fields::seen(main, value).map_or(Ok(()), |value| {
+                self.sub_fields(field.fields(), full, at, &value)
+            });
+        }
         if matches!(field, FieldType::GeoPoint) && !value.is_null() && !value.is_array()
             || fields::is_coordinates(field, value)
         {
@@ -262,12 +269,7 @@ impl Walk<'_> {
                     {
                         return Err(too_long::error(full, &why));
                     }
-                    text.fields.iter().try_for_each(|(name, sub)| match sub {
-                        FieldType::Completion(sub) => {
-                            completion::check_text(sub, &params::text(value))
-                        }
-                        _ => self.leaf(sub, &join(full, name), at, value),
-                    })
+                    self.sub_fields(&text.fields, full, at, value)
                 }
                 FieldType::FlatObject => self.paths.borrow_mut().add(full, value),
                 _ => Ok(()),
@@ -291,6 +293,26 @@ impl Walk<'_> {
                 .refusal(full, field.name(), value)
                 .rooted_in(flat::not_an_object(full, value))),
             _ => Err(self.refusal(full, field.name(), value)),
+        }
+    }
+
+    /// The multi-fields `fields` of the field at `full`, which has `value`.
+    fn sub_fields(
+        &self,
+        fields: &Properties,
+        full: &str,
+        at: Level,
+        value: &Value,
+    ) -> Result<(), IndexError> {
+        match value {
+            Value::Null => Ok(()),
+            Value::Array(items) => items
+                .iter()
+                .try_for_each(|item| self.sub_fields(fields, full, at, item)),
+            _ => fields.iter().try_for_each(|(name, sub)| match sub {
+                FieldType::Completion(sub) => completion::check_text(sub, &params::text(value)),
+                _ => self.leaf(sub, &join(full, name), at, value),
+            }),
         }
     }
 
@@ -399,6 +421,7 @@ pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
         FieldType::GeoPoint => crate::geo::parse(value, "").is_ok(),
         FieldType::Binary(true) => value.as_str().and_then(binary::decode).is_some(),
         FieldType::FlatObject => value.is_object(),
+        FieldType::Multi(_) => fits(field.main(), value),
         FieldType::Object(_)
         | FieldType::Completion(_)
         | FieldType::Alias(_)

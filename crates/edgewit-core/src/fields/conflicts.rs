@@ -71,7 +71,8 @@ impl Walk<'_> {
             (None, _) => {}
             (Some(FieldType::Object(inner)), Some(rest)) => self.field(inner, &full, rest, value),
             (Some(FieldType::Object(inner)), None) => self.objects(inner, &full, value),
-            (Some(leaf), None) if self.mappings.skips_malformed(&full) || takes(leaf, value) => {}
+            (Some(leaf), None)
+                if self.mappings.skips_malformed(&full) || takes(leaf.main(), value) => {}
             (Some(_), _) => {
                 self.found.insert(full);
             }

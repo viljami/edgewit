@@ -187,6 +187,8 @@ pub enum FieldType {
     FlatObject,
     /// Points, lines and areas on the map ([`crate::geo::shape`]).
     GeoShape(ShapeField),
+    /// One of the others but `text` and objects, with multi-fields ([`multi`]).
+    Multi(Box<multi::MultiField>),
 }
 
 impl Mappings {
@@ -351,9 +353,16 @@ fn parse_field(
         flat::read(options, path, name, params)?;
         return Ok(field);
     }
+    let mut fields = Properties::new();
     for (param, value) in params {
         let known = match (param.as_str(), &mut field) {
             ("type", _) => true,
+            (multi::PARAM, field)
+                if !matches!(field, FieldType::Object(_) | FieldType::Text(_)) =>
+            {
+                fields = multi::parse(value, path, options)?;
+                true
+            }
             (_, field)
                 if !matches!(field, FieldType::Object(_))
                     && given::set(options, path, (name, field), param, value)? =>
@@ -421,7 +430,11 @@ fn parse_field(
     if let FieldType::Binary(kept) = &mut field {
         *kept = binary::settle(options, path);
     }
-    text::checked(field, path, options)
+    if fields.is_empty() {
+        text::checked(field, path, options)
+    } else {
+        Ok(field.with_fields(fields))
+    }
 }
 
 mod access;
@@ -437,6 +450,7 @@ mod limits;
 mod malformed;
 mod match_only;
 mod merge;
+pub mod multi;
 mod normalizer;
 mod options;
 mod render;

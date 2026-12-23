@@ -200,6 +200,7 @@ fn core_name(kind: &FieldType) -> &'static str {
         FieldType::Binary(_) => "BINARY",
         FieldType::Completion(_) => "UNKNOWN",
         FieldType::Alias(_) => "ALIAS",
+        FieldType::Multi(_) => core_name(kind.main()),
     }
 }
 
