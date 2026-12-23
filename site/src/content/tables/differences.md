@@ -13,7 +13,7 @@
 
 | Highlighting | the `unified` highlighter cuts fragments at sentences | marks the same words of a `text` value, those of a phrase only inside the phrase (7.0.0), and a `keyword` value as a whole (6.0.1), but cuts fragments at word boundaries; a value shorter than `fragment_size` is one fragment, as in OpenSearch |
 
-| `terminate_after` with `top_hits`, `filters` or `collapse` | all of them see the documents before the stop | the counts do; the best hit is that of the whole bucket or group |
+| `terminate_after` with `top_hits` or `collapse` | all of them see the documents before the stop | the counts do; the best hit is that of the whole bucket or group |
 
 | `explain` in a search body | an `_explanation` in each hit | accepted, and changes nothing; ask `_explain` for one document |
 
@@ -50,7 +50,7 @@
 
 | `fuzziness` | each word finds the terms near it, scored with the largest document frequency among them | the same terms and scores (3.55.0); a term that two words of one query find at different distances scores with each word's own frequency, where OpenSearch's choice changes when it restarts; `fuzzy_rewrite` has no `scoring_boolean`, `top_terms_N` or `top_terms_boost_N` |
 
-| Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error in `regexp` and `query_string` (3.51.0); `terms` has no `include` or `exclude` |
+| Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error (3.51.0; `terms` vNEXT) |
 
 | Mapping limits | 1000 fields, 20 levels, 50 `nested` fields, 10,000 `nested` objects per document (`index.mapping.*.limit`) | the same limits, settings and errors (3.52.0); an index from an older release that is over a limit keeps working and refuses only new fields; restored indices and followers get limits that fit them; no `ignore_dynamic_beyond_limit` |
 
@@ -102,7 +102,7 @@
 
 | Scripts in `moving_fn` and `bucket_script` | Painless | arithmetic only: numbers, `params.name`, `+ - * / %`, parentheses and `MovingFunctions` on `values`, every number a double; anything else is a 400 |
 
-| `filters` aggregation | one pass over the documents | one search per bucket, so a few filters are cheap and hundreds are slow; works across the nodes of a cluster, but not in a point in time search in a cluster nor in a search across clusters |
+| `min_doc_count: 0` in `terms` | shows every value of the field, also through an alias with a filter | through such an alias, and for a user whose role filters documents, only the values of the documents they can see (vNEXT) |
 
 | `fields` | shows unmapped fields with `include_unmapped`; `format` on numbers | mapped fields only; a `format` on a field that is not a date is a 400 |
 
