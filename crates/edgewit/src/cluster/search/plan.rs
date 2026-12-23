@@ -14,9 +14,12 @@ use tokio::time::Instant;
 
 use super::failed::{Elsewhere, FailedShard, Refusal, elsewhere};
 use crate::{
+    adaptive::Ranks,
     cluster::Cluster,
-    cluster_settings::STRICT_SEARCH,
+    cluster_settings::{ADAPTIVE, STRICT_SEARCH},
+    nodes::selects_member,
     preference::{Candidate, Only, Pick, Preference},
+    weighted::Shares,
 };
 
 /// How long a search looks for a copy of a shard that none of the nodes it asked holds: a node may know the newest
@@ -68,6 +71,11 @@ pub(crate) struct Plan {
 struct Choice {
     pick: Pick,
     turn: usize,
+    /// The order of the copies of a search without a preference, unless `cluster.routing.use_adaptive_replica_selection`
+    /// is off.
+    ranks: Option<Ranks>,
+    /// How the weights of the nodes share the copies, which comes before `ranks`.
+    shares: Option<Shares>,
     /// `cluster.routing.search_replica.strict`.
     strict: bool,
     /// The copies that were not there: node id, index uuid and shard number.
@@ -81,7 +89,7 @@ struct Choice {
 impl Choice {
     /// The node of the copy to read shard `number` of index `uuid` from, and whether that is the primary.
     fn copy<'a>(
-        &self,
+        &mut self,
         state: &'a ClusterState,
         local: &str,
         (uuid, number): (&str, u32),
@@ -121,9 +129,51 @@ impl Choice {
                 !self.missing.contains(&copy)
             })
             .collect();
-        let copy = self.pick.pick(&candidates, local, number, self.turn)?;
+        let ranks = self.ranks.as_mut().filter(|_| self.pick == Pick::Any);
+        let copy = if let Some(shares) = &self.shares {
+            let attributes = |node: &str| Some(&state.members.get(node)?.attributes);
+            let point = self.pick.point(number, self.turn);
+            shares.pick(&candidates, attributes, point)?
+        } else if let Some(ranks) = ranks.filter(|_| !candidates.is_empty()) {
+            let mut candidates = candidates;
+            let turn = self.turn.wrapping_add(number as usize) % candidates.len();
+            candidates.rotate_left(turn);
+            let nodes: Vec<&str> = candidates.iter().map(|copy| copy.node).collect();
+            candidates[ranks.best(&nodes)?]
+        } else {
+            self.pick.pick(&candidates, local, number, self.turn)?
+        };
         Some((state.members.get(copy.node)?, copy.primary))
     }
+}
+
+/// How many live nodes hold shards.
+fn holders(state: &ClusterState) -> usize {
+    let members = state.members.values();
+    members
+        .filter(|member| member.is_data() && state.live.contains(&member.id))
+        .count()
+}
+
+/// `pick` with the ids of the live nodes that the names, ids, patterns and attributes of `_only_nodes` select.
+/// `manager` is the id of the cluster manager.
+fn resolved(pick: &Pick, state: &ClusterState, local: &str, manager: Option<&str>) -> Pick {
+    let Pick::OnlyNodes(asked) = pick else {
+        return pick.clone();
+    };
+    if asked.is_empty() {
+        return pick.clone();
+    }
+    let asked = asked.join(",");
+    let nodes = state
+        .live_members()
+        .filter(|member| selects_member(member, manager == Some(&member.id), local, &asked));
+    let mut nodes: Vec<String> = nodes.map(|member| member.id.clone()).collect();
+    if nodes.is_empty() {
+        // An empty list is `_only_local`.
+        nodes.push(asked);
+    }
+    Pick::OnlyNodes(nodes)
 }
 
 /// Which copy of each shard of `index` this node searches: among the live primary, in-sync replicas and search copies,
@@ -138,9 +188,12 @@ pub(crate) fn plan(
     if !engine.is_recovered() {
         return Err(IndexError::recovering());
     }
+    let shares = Shares::of(&cluster.weighted, &cluster.settings, pick)?;
     let mut names = engine.catalog().resolve_for(index, Level::Read)?;
     names.sort();
     let state = cluster.state();
+    let manager = cluster.manager().map(|member| member.id);
+    let resolved = resolved(pick, &state, &cluster.local.id, manager.as_deref());
     let routes = only.routes(engine, index);
     let mut plan = Plan {
         by_node: BTreeMap::new(),
@@ -148,8 +201,13 @@ pub(crate) fn plan(
         metas: BTreeMap::new(),
         replicas: false,
         choice: Choice {
-            pick: pick.clone(),
+            pick: resolved,
             turn: Preference::turn(),
+            ranks: cluster
+                .settings
+                .is_on(ADAPTIVE)
+                .then(|| cluster.adaptive.ranks(holders(&state))),
+            shares,
             strict: cluster.settings.is_on(STRICT_SEARCH),
             missing: BTreeSet::new(),
             refusals: BTreeMap::new(),
@@ -170,6 +228,15 @@ pub(crate) fn plan(
                         .or_insert_with(|| (member.clone(), Vec::new()))
                         .1
                         .push((meta.uuid.clone(), number));
+                }
+                None if let Pick::OnlyNodes(asked) = pick
+                    && !asked.is_empty() =>
+                {
+                    return Err(IndexError::illegal_argument(format!(
+                        "no data nodes with criteria [{}] found for shard: [{}][{number}]",
+                        asked.join(","),
+                        meta.name
+                    )));
                 }
                 None => plan.failed.push(FailedShard {
                     index: meta.name.clone(),

@@ -105,7 +105,6 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             "_replication",
             "autofollow_stats" | "follower_stats",
         ] if method == Method::GET => Kind::Manager,
-        ["_cluster", "voting_config_exclusions"] | ["_snapshot", _] if write => Kind::Metadata,
         ["_ingest", "pipeline", _] | ["_synonyms", _] | ["_synonyms", _, _]
             if matches!(*method, Method::PUT | Method::DELETE) =>
         {
@@ -130,6 +129,9 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             ..,
         ]
         | ["_aliases"]
+        | ["_cluster", "voting_config_exclusions"]
+        | ["_cluster", "routing" | "decommission", ..]
+        | ["_snapshot", _]
         | ["_plugins", "_ism" | "_rollup" | "_sm" | "_replication", ..]
         | ["_edgewit", "_forward", ..]
         | ["_plugins", "_notifications", "configs", ..]

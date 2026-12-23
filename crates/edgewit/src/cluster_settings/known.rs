@@ -1,7 +1,7 @@
 //! The cluster settings Edgewit accepts, their defaults and the values they take.
 
 use edgewit_cluster::state::{disk::Watermark, enable, limit};
-use edgewit_core::{error::IndexError, units};
+use edgewit_core::{error::IndexError, java_number, units};
 
 use super::lookup::MAX_SHARDS;
 use crate::{
@@ -17,6 +17,8 @@ pub(super) enum Kind {
     Bool,
     /// A whole number at least this, no larger than Java's `int`.
     Int(i32),
+    /// A number at least this.
+    Double(f64),
     /// One of these words.
     OneOf(&'static [&'static str]),
     /// A time value such as `30s`, or `-1`.
@@ -40,6 +42,21 @@ pub(super) const REQUEST_LIMIT: &str = "indices.breaker.request.limit";
 /// Whether a search without a preference reads only the copies that only search, of an index that has them (ADR 0144).
 pub const STRICT_SEARCH: &str = "cluster.routing.search_replica.strict";
 
+/// Whether a search without a preference reads the copies likely to answer first (ADR 0210).
+pub const ADAPTIVE: &str = "cluster.routing.use_adaptive_replica_selection";
+
+/// Whether weighted routing (ADR 0211) is out of effect, although weights are set.
+pub const IGNORE_WEIGHTS: &str = "cluster.routing.ignore_weighted_routing";
+
+/// The weight of a node without the attribute the weights are for.
+pub const DEFAULT_WEIGHT: &str = "cluster.routing.weighted.default_weight";
+
+/// Whether a search reads a copy of weight 0 when no other is left.
+pub const FAIL_OPEN: &str = "cluster.routing.weighted.fail_open";
+
+/// Whether weights refuse a preference that names nodes.
+pub const STRICT_WEIGHTS: &str = "cluster.routing.weighted.strict";
+
 /// The settings Edgewit accepts, with OpenSearch 3.10.1's defaults.
 pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (auto_create::SETTING, Kind::AutoCreate, "true"),
@@ -49,6 +66,11 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     ("cluster.info.update.interval", Kind::Time, "30s"),
     (MAX_SHARDS, Kind::Int(1), "1000"),
     (STRICT_SEARCH, Kind::Bool, "true"),
+    (ADAPTIVE, Kind::Bool, "true"),
+    (IGNORE_WEIGHTS, Kind::Bool, "false"),
+    (DEFAULT_WEIGHT, Kind::Double(1.0), "1.0"),
+    (FAIL_OPEN, Kind::Bool, "true"),
+    (STRICT_WEIGHTS, Kind::Bool, "true"),
     (
         "cluster.routing.allocation.disk.threshold_enabled",
         Kind::Bool,
@@ -98,6 +120,15 @@ pub(super) fn default_of(name: &str) -> &'static str {
         .map_or("", |(.., default)| default)
 }
 
+/// The refusal of a value that is no number.
+fn unreadable(name: &str, text: &str) -> OpenSearchError {
+    IndexError::illegal_argument(format!(
+        "Failed to parse value [{text}] for setting [{name}]"
+    ))
+    .with_caused_by(IndexError::number_format(text))
+    .into()
+}
+
 /// Refuses a value its setting does not take, with OpenSearch's wording.
 pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearchError> {
     let refused = |reason: String| Err(OpenSearchError::illegal_argument(reason));
@@ -106,15 +137,18 @@ pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearch
             "Failed to parse value [{text}] as only [true] or [false] are allowed."
         )),
         Kind::Int(min) => match text.parse::<i32>() {
-            Err(_) => Err(IndexError::illegal_argument(format!(
-                "Failed to parse value [{text}] for setting [{name}]"
-            ))
-            .with_caused_by(IndexError::number_format(text))
-            .into()),
+            Err(_) => Err(unreadable(name, text)),
             Ok(number) if number < min => refused(format!(
                 "Failed to parse value [{text}] for setting [{name}] must be >= {min}"
             )),
             Ok(_) => Ok(()),
+        },
+        Kind::Double(min) => match java_number::parse_double(text) {
+            None => Err(unreadable(name, text)),
+            Some(number) if number < min => refused(format!(
+                "Failed to parse value [{text}] for setting [{name}] must be >= {min:?}"
+            )),
+            Some(_) => Ok(()),
         },
         // OpenSearch names the setting without `cluster.routing.` and the value in upper case.
         Kind::OneOf(words) if !words.contains(&text.to_ascii_lowercase().as_str()) => {

@@ -185,23 +185,10 @@ fn aliases_of(method: &str, target: &str, alias: Option<&str>) -> Access {
 fn system(method: &str, segments: &[&str]) -> Access {
     let reading = matches!(method, "GET" | "HEAD");
     match segments {
-        ["_cluster", "settings"] if reading => cluster(&["cluster:monitor/state"]),
-        ["_cluster", "state", ..] => cluster(&["cluster:monitor/state"]),
-        ["_cluster", "health", ..] => cluster(&["cluster:monitor/health"]),
-        ["_cluster", "stats", ..] => cluster(&["cluster:monitor/stats"]),
-        ["_cluster", "allocation", "explain"] => cluster(&["cluster:monitor/allocation/explain"]),
-        ["_cluster", "reroute"] => cluster(&["cluster:admin/reroute"]),
+        ["_cluster", rest @ ..] => cluster_api::action(method, rest),
         ["_remotestore", "_restore"] => cluster(&["cluster:admin/remotestore/restore"]),
         ["_remotestore", "stats", ..] => cluster(&["cluster:monitor/_remotestore/stats"]),
-        ["_cluster", "pending_tasks"] => cluster(&["cluster:monitor/task"]),
         ["_remote", "info"] => cluster(&["cluster:monitor/remote/info"]),
-        ["_cluster", "settings"] => cluster(&["cluster:admin/settings/update"]),
-        ["_cluster", "voting_config_exclusions"] if method == "DELETE" => {
-            cluster(&["cluster:admin/voting_config/clear_exclusions"])
-        }
-        ["_cluster", "voting_config_exclusions"] => {
-            cluster(&["cluster:admin/voting_config/add_exclusions"])
-        }
         ["_nodes", rest @ ..] if rest.contains(&"stats") => {
             cluster(&["cluster:monitor/nodes/stats"])
         }
@@ -411,6 +398,7 @@ pub fn percent_decode(segment: &str) -> String {
     String::from_utf8(out).unwrap_or_else(|_| segment.to_owned())
 }
 
+mod cluster_api;
 mod metrics;
 mod plugins;
 pub use metrics::METRICS;

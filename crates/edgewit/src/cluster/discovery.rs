@@ -84,8 +84,15 @@ impl Cluster {
     /// # Errors
     ///
     /// This node is not the manager, or the change cannot be committed, or `member` would move a node that still
-    /// answers at its old address.
+    /// answers at its old address, or is in a zone that is out of service.
     pub async fn admit(&self, member: Member) -> Result<(), String> {
+        let going = self.decommission.get();
+        if let Some(out) = going.as_ref().filter(|out| out.cuts(&member.attributes)) {
+            return Err(format!(
+                "node [{}] has decommissioned attribute [{out}]",
+                member.name
+            ));
+        }
         let membership = self
             .raft
             .metrics()
@@ -121,7 +128,8 @@ impl Cluster {
                 .map_err(|err| err.to_string())?;
         }
         let voter = membership.voter_ids().any(|id| id == member.raft_id);
-        let excluded = self.state().voting_exclusions.contains(&member.id);
+        let excluded = self.state().voting_exclusions.contains(&member.id)
+            || going.is_some_and(|going| going.covers(&member.attributes));
         if member.is_manager() && !voter && !excluded {
             self.raft
                 .change_membership(
@@ -323,7 +331,7 @@ fn clocked(state: &edgewit_cluster::ClusterState) -> bool {
 }
 
 /// This manager's clock: milliseconds since the Unix epoch.
-fn now_ms() -> u64 {
+pub(super) fn now_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| {
@@ -331,7 +339,8 @@ fn now_ms() -> u64 {
         })
 }
 
-/// The members this manager heard from within [`LIVENESS`], itself included, by node id.
+/// The members this manager heard from within [`LIVENESS`], itself included, by node id. Those of a zone that is out of
+/// service are left out (ADR 0212).
 fn live(cluster: &Cluster) -> BTreeSet<String> {
     use openraft::Instant as _;
     let heard: BTreeSet<u64> = cluster
@@ -347,10 +356,12 @@ fn live(cluster: &Cluster) -> BTreeSet<String> {
                 .collect()
         })
         .unwrap_or_default();
+    let out = cluster.decommission.get();
     cluster
         .state()
         .members
         .values()
+        .filter(|member| out.as_ref().is_none_or(|out| !out.cuts(&member.attributes)))
         .filter(|member| member.id == cluster.local.id || heard.contains(&member.raft_id))
         .map(|member| member.id.clone())
         .collect()

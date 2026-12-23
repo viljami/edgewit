@@ -168,8 +168,8 @@ pub(crate) fn selects(node: &Node, list: &str) -> bool {
     })
 }
 
-/// Whether a comma list of node ids, names and patterns selects `member` of a cluster: `_local` is the answering
-/// node, `_cluster_manager` the elected manager.
+/// Whether a comma list of node ids, names, patterns and attributes such as `zone:a` selects `member` of a cluster:
+/// `_local` is the answering node, `_cluster_manager` the elected manager.
 pub(crate) fn selects_member(member: &Member, is_manager: bool, local: &str, list: &str) -> bool {
     list.split(',').any(|entry| match entry {
         "_all" => true,
@@ -179,6 +179,10 @@ pub(crate) fn selects_member(member: &Member, is_manager: bool, local: &str, lis
             entry == member.id
                 || glob_matches(entry, &member.name)
                 || glob_matches(entry, &member.id)
+                || entry.split_once(':').is_some_and(|(name, value)| {
+                    let mut attributes = member.attributes.iter();
+                    attributes.any(|(has, of)| glob_matches(name, has) && glob_matches(value, of))
+                })
         }
     })
 }

@@ -1,6 +1,7 @@
 //! Edgewit HTTP server: the axum router shared by the binary and the integration tests (ADR 0001).
 
 pub mod active_shards;
+pub mod adaptive;
 pub mod alerting;
 pub mod aliases;
 pub mod analyze;
@@ -18,6 +19,7 @@ pub mod config;
 pub mod contexts;
 pub(crate) mod copies;
 pub mod data_streams;
+pub mod decommission;
 mod definition_routes;
 pub mod delete_by_query;
 pub mod documents;
@@ -105,6 +107,7 @@ pub mod tls;
 pub mod update;
 pub mod update_by_query;
 pub mod voting;
+pub mod weighted;
 pub mod wildcards;
 
 pub use serve::{Connections, serve, serve_limited, serve_tls};
@@ -345,6 +348,7 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 
 /// The cluster and node APIs (ADR 0019), the `_cat` APIs, and multi-get.
 fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    let router = decommission::routes(weighted::routes(router));
     cat::routes::routes(alerting::routes(notifications::routes(forward::routes(
         ccr::routes(router),
     ))))

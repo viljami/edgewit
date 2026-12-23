@@ -98,6 +98,15 @@ impl Engine {
         self.is_local(uuid, number) || self.is_replica(uuid, number)
     }
 
+    /// As [`Engine::targets`], with the replicas on this node too.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Engine::targets`].
+    pub fn held(&self, expr: &str) -> Result<Vec<crate::search::Target>, IndexError> {
+        self.targets_where(expr, |uuid, number| self.holds(uuid, number))
+    }
+
     /// Every copy this node holds of an open index, primaries and replicas, opened.
     ///
     /// # Errors

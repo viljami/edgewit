@@ -84,6 +84,7 @@ pub async fn launch(config: &Config, engine: Arc<Engine>, node: Arc<Node>) -> io
         std::time::Duration::from_secs(config.ism.job_interval_secs),
     ));
     tokio::spawn(super::disk::run(Arc::clone(&context)));
+    tokio::spawn(super::decommission::run(Arc::clone(&context)));
     tokio::spawn(crate::ccr::follow::run(Arc::clone(&context)));
     tokio::spawn(crate::ccr::watch::run(Arc::clone(&context)));
     let source = crate::forward::run::Source {

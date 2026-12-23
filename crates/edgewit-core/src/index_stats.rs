@@ -168,36 +168,42 @@ fn add(sum: &mut Value, more: &Value) {
     }
 }
 
-/// The `_stats` answer for the indices `expr` names.
+/// The `_stats` answer for the indices `expr` names: `primaries` sums the primaries on this node, `total` every copy.
 ///
 /// # Errors
 ///
 /// 404 `index_not_found_exception` for a missing concrete index; `i_o_exception`.
 pub fn stats(engine: &Engine, expr: &str, metrics: &[&str]) -> Result<Value, IndexError> {
     engine.catalog().resolve_for(expr, Level::MetadataRead)?;
-    let targets = engine.targets(expr)?;
-    let mut all = Value::Object(Map::new());
+    let targets = engine.held(expr)?;
+    let mut all = json!({"primaries": {}, "total": {}});
     let mut indices = Map::new();
     let mut shards = 0;
     for target in &targets {
         let meta = &target.0;
         let section = Value::Object(of_shard(target, metrics));
-        add(&mut all, &section);
-        shards += meta.settings.copies();
+        let primary = engine.is_local(&meta.uuid, target.1.number());
+        if primary {
+            shards += meta.settings.copies();
+        }
         let entry = indices
             .entry(meta.name.clone())
             .or_insert_with(|| json!({"uuid": meta.uuid, "primaries": {}, "total": {}}));
-        add(&mut entry["primaries"], &section);
-        add(&mut entry["total"], &section);
+        for sums in [&mut all, entry] {
+            if primary {
+                add(&mut sums["primaries"], &section);
+            }
+            add(&mut sums["total"], &section);
+        }
     }
     Ok(json!({
         "_shards": {"total": shards, "successful": targets.len(), "failed": 0},
-        "_all": {"primaries": all, "total": all},
+        "_all": all,
         "indices": indices,
     }))
 }
 
-/// The `indices` section of `_nodes/stats`: the metrics `metrics` names, summed over every shard on this node, and
+/// The `indices` section of `_nodes/stats`: the metrics `metrics` names, summed over every copy on this node, and
 /// zero when there is none.
 ///
 /// # Errors
@@ -205,7 +211,7 @@ pub fn stats(engine: &Engine, expr: &str, metrics: &[&str]) -> Result<Value, Ind
 /// `i_o_exception` when an index cannot be read.
 pub fn node_totals(engine: &Engine, metrics: &[&str]) -> Result<Value, IndexError> {
     let every = crate::catalog::with_hidden("_all");
-    let targets = engine.targets(&every)?;
+    let targets = engine.held(&every)?;
     let mut all = Value::Object(section(&Figures::default(), metrics));
     for target in &targets {
         add(&mut all, &Value::Object(of_shard(target, metrics)));

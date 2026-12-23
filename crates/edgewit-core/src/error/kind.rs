@@ -74,6 +74,12 @@ pub enum ErrorKind {
     IllegalStateException,
     /// A missing index template on `GET` (404).
     ResourceNotFoundException,
+    /// A change of the weights of the zones that another change went before (409).
+    UnsupportedWeightedRoutingStateException,
+    /// A zone that cannot be taken out of service (400).
+    DecommissioningFailedException,
+    /// A search that names nodes while the zones have weights (403).
+    PreferenceBasedSearchNotAllowedException,
     /// A missing index template on `DELETE` (404).
     IndexTemplateMissingException,
     /// A template body OpenSearch refuses as invalid (400).
@@ -178,6 +184,13 @@ impl ErrorKind {
             Self::InvalidAliasNameException => "invalid_alias_name_exception",
             Self::AliasesNotFoundException => "aliases_not_found_exception",
             Self::IllegalStateException => "illegal_state_exception",
+            Self::UnsupportedWeightedRoutingStateException => {
+                "unsupported_weighted_routing_state_exception"
+            }
+            Self::DecommissioningFailedException => "decommissioning_failed_exception",
+            Self::PreferenceBasedSearchNotAllowedException => {
+                "preference_based_search_not_allowed_exception"
+            }
             Self::ResourceNotFoundException => "resource_not_found_exception",
             Self::IndexTemplateMissingException => "index_template_missing_exception",
             Self::InvalidIndexTemplateException => "invalid_index_template_exception",
