@@ -70,6 +70,7 @@ export default defineConfig({
 						{ label: 'Following an index', slug: 'guides/change-feed' },
 						{ label: 'Moving from OpenSearch', slug: 'guides/moving-from-opensearch' },
 						{ label: 'Forwarding to OpenSearch', slug: 'guides/forwarding' },
+						{ label: 'Notifications', slug: 'guides/notifications' },
 						{ label: 'Plugins', slug: 'guides/plugins' },
 						{ label: 'Running a cluster', slug: 'guides/clustering' },
 						{ label: 'Upgrading a cluster', slug: 'guides/upgrading-a-cluster' },

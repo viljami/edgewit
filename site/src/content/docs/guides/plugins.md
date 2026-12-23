@@ -104,6 +104,6 @@ runtime too, but the runtime itself is compiled into Edgewit, so it would be a b
 | --- | --- | --- |
 | Runs | In its own process | Inside Edgewit, sandboxed |
 | Called | Once per request to `/_plugins/<name>` | Per document, token or bucket |
-| Good for | Alerting, notifications, anomaly detection, ML, bridges to other systems | Ingest processors, scripts, analyzers |
+| Good for | Alerting, anomaly detection, ML, bridges to other systems | Ingest processors, scripts, analyzers |
 | Language | Any | Any that compiles to WebAssembly |
 | Cost in Edgewit | A forwarding layer, already in every image | A runtime of about 2 MB or more, as a build option |

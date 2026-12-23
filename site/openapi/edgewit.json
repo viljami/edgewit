@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "6.0.1"
+    "version": "8.4.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -51,7 +51,7 @@
             "description": "Every index and its aliases."
           }
         },
-        "summary": "Handles `GET /_alias`: every index with its aliases."
+        "summary": "Handles `GET /_alias`: every index, and every data stream that has aliases, with its aliases."
       }
     },
     "/_alias/{name}": {
@@ -253,7 +253,30 @@
             "description": "Shards and disk per node."
           }
         },
-        "summary": "Handles `GET /_cat/allocation`: this node's shard copies and disk, and a row for unassigned replicas."
+        "summary": "Handles `GET /_cat/allocation`: a row for each data node, and one for the copies on no node."
+      }
+    },
+    "/_cat/allocation/{nodes}": {
+      "get": {
+        "description": "# Errors\n\nAs [`allocation`].",
+        "operationId": "allocation_of",
+        "parameters": [
+          {
+            "description": "Node ids, names or patterns.",
+            "in": "path",
+            "name": "nodes",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shards and disk of the matching nodes."
+          }
+        },
+        "summary": "Handles `GET /_cat/allocation/{nodes}`: the rows of some nodes."
       }
     },
     "/_cat/cluster_manager": {
@@ -301,6 +324,41 @@
           }
         },
         "summary": "Handles `GET /_cat/count/{index}`: the searchable documents of the indices an expression resolves to, through\nalias filters."
+      }
+    },
+    "/_cat/fielddata": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or column.",
+        "operationId": "fielddata",
+        "responses": {
+          "200": {
+            "description": "No rows: Edgewit has no field data cache."
+          }
+        },
+        "summary": "Handles `GET /_cat/fielddata`: no row, as Edgewit loads no field data; values are read from disk."
+      }
+    },
+    "/_cat/fielddata/{fields}": {
+      "get": {
+        "description": "# Errors\n\nAs [`fielddata`].",
+        "operationId": "fielddata_of",
+        "parameters": [
+          {
+            "description": "A comma list of fields.",
+            "in": "path",
+            "name": "fields",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No rows: Edgewit has no field data cache."
+          }
+        },
+        "summary": "Handles `GET /_cat/fielddata/{fields}`."
       }
     },
     "/_cat/health": {
@@ -363,6 +421,18 @@
           }
         },
         "summary": "Handles `GET /_cat/master`, the old name of `_cat/cluster_manager`."
+      }
+    },
+    "/_cat/nodeattrs": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or column.",
+        "operationId": "nodeattrs",
+        "responses": {
+          "200": {
+            "description": "The nodes' own attributes."
+          }
+        },
+        "summary": "Handles `GET /_cat/nodeattrs`: a row for each `node.attr.*` of each node."
       }
     },
     "/_cat/nodes": {
@@ -448,6 +518,41 @@
         "summary": "Handles `GET /_cat/repositories`."
       }
     },
+    "/_cat/segment_replication": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or column.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "How far each segment replica is behind."
+          }
+        },
+        "summary": "Handles `GET /_cat/segment_replication`: a row for each replica that copies its primary's segments."
+      }
+    },
+    "/_cat/segment_replication/{index}": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`], and a 404 for a missing index.",
+        "operationId": "some",
+        "parameters": [
+          {
+            "description": "A comma list of index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How far each segment replica is behind."
+          }
+        },
+        "summary": "Handles `GET /_cat/segment_replication/{index}`."
+      }
+    },
     "/_cat/segments": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter or column.",
@@ -516,6 +621,21 @@
           }
         },
         "summary": "Handles `GET /_cat/shards/{index}`: the shard copies of the indices an expression resolves to."
+      }
+    },
+    "/_cat/snapshots": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, and without `help`.",
+        "operationId": "snapshots_of_none",
+        "responses": {
+          "200": {
+            "description": "The columns, with `help`."
+          },
+          "400": {
+            "description": "The repository is missing."
+          }
+        },
+        "summary": "Handles `GET /_cat/snapshots`, which only has `help`: the snapshots are those of a repository."
       }
     },
     "/_cat/snapshots/{repository}": {
@@ -777,6 +897,114 @@
           }
         },
         "summary": "Handles `GET /_cluster/state/{metric}/{index}`: the parts `metric` lists, for the indices `index` names."
+      }
+    },
+    "/_cluster/stats": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or a `timeout` that is not a time.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "The cluster's statistics."
+          }
+        },
+        "summary": "Handles `GET /_cluster/stats`: every node and every metric."
+      }
+    },
+    "/_cluster/stats/nodes/{node_id}": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`].",
+        "operationId": "some_nodes",
+        "parameters": [
+          {
+            "description": "Node ids, names or patterns.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The statistics of the matching nodes."
+          }
+        },
+        "summary": "Handles `GET /_cluster/stats/nodes/{node_id}`: the shards and machines of some nodes."
+      }
+    },
+    "/_cluster/stats/{metric}/nodes/{node_id}": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`], and a 400 for an unknown metric.",
+        "operationId": "metric",
+        "parameters": [
+          {
+            "description": "A comma list of metrics, or `_all`.",
+            "in": "path",
+            "name": "metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Node ids, names or patterns.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The metrics named."
+          }
+        },
+        "summary": "Handles `GET /_cluster/stats/{metric}/nodes/{node_id}`."
+      }
+    },
+    "/_cluster/stats/{metric}/{index_metric}/nodes/{node_id}": {
+      "get": {
+        "description": "# Errors\n\nAs [`metric`], and a 400 for index metrics without `indices`.",
+        "operationId": "index_metric",
+        "parameters": [
+          {
+            "description": "A comma list of metrics, with `indices`, or `_all`.",
+            "in": "path",
+            "name": "metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A comma list of index metrics, or `_all`.",
+            "in": "path",
+            "name": "index_metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Node ids, names or patterns.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The metrics named."
+          }
+        },
+        "summary": "Handles `GET /_cluster/stats/{metric}/{index_metric}/nodes/{node_id}`."
       }
     },
     "/_cluster/voting_config_exclusions": {
@@ -1315,6 +1543,24 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "description": "Whether a read that finds no change waits for one (default false).",
+            "in": "query",
+            "name": "wait_for_changes",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "How long it waits, up to `5m` (default `30s`), then answers without changes.",
+            "in": "query",
+            "name": "timeout",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1322,13 +1568,13 @@
             "content": {
               "application/json": {}
             },
-            "description": "`_index`, `changes` and `next`."
+            "description": "`_index`, `changes` and `next`; for a user with document-level security also `hidden`."
           },
           "410": {
             "description": "The cursor needs deletes the shard no longer keeps."
           }
         },
-        "summary": "Handles `GET /_edgewit/{index}/_changes`: each document last written since the cursor `since` and each delete\nsince, in `(_seq_no, _shard)` order, as the last refresh left the index, and `next`, the cursor to read from next."
+        "summary": "Handles `GET /_edgewit/{index}/_changes`: each document last written since the cursor `since` and each delete\nsince, in `(_seq_no, _shard)` order, as the last refresh left the index, and `next`, the cursor to read from next.\nWith `wait_for_changes=true` a read that finds nothing answers once there is a change, or after `timeout`."
       }
     },
     "/_field_caps": {
@@ -2192,6 +2438,212 @@
         "summary": "Handles `POST /_plugins/_ism/remove/{index}`: takes the indices out of ISM."
       }
     },
+    "/_plugins/_notifications/channels": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "channels",
+        "responses": {
+          "200": {
+            "description": "`channel_list`."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_notifications/channels`: the names of the channels, without their addresses."
+      }
+    },
+    "/_plugins/_notifications/configs": {
+      "delete": {
+        "description": "# Errors\n\n400 when it names no id, 404 for one that is not there.",
+        "operationId": "delete_many",
+        "parameters": [
+          {
+            "description": "The configurations, separated by commas.",
+            "in": "query",
+            "name": "config_id_list",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`delete_response_list`."
+          },
+          "400": {
+            "description": "No id."
+          },
+          "404": {
+            "description": "One of them is not there."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_notifications/configs?config_id_list=…`: removes all of them, or none."
+      },
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter, 404 for an id that is not there.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "description": "`config_list`, a page of the `total_hits` that fit."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_notifications/configs`: the configurations that the parameters ask for."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a configuration that cannot be used, 409 for an id that is taken.",
+        "operationId": "create",
+        "responses": {
+          "200": {
+            "description": "`config_id`."
+          },
+          "400": {
+            "description": "A configuration that cannot be used."
+          },
+          "409": {
+            "description": "The id is taken."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_notifications/configs`: makes a channel, a mail server or a group of addresses."
+      }
+    },
+    "/_plugins/_notifications/configs/{id}": {
+      "delete": {
+        "description": "# Errors\n\n404 without the id.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The configuration.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`delete_response_list`."
+          },
+          "404": {
+            "description": "No such configuration."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_notifications/configs/{id}`."
+      },
+      "get": {
+        "description": "# Errors\n\n404 without the id.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The configuration.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`config_list` with this one."
+          },
+          "404": {
+            "description": "No such configuration."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_notifications/configs/{id}`."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a configuration that cannot be used, 404 without the id, 409 for another type.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "The configuration.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`config_id`."
+          },
+          "404": {
+            "description": "No such configuration."
+          },
+          "409": {
+            "description": "The type is another one."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_notifications/configs/{id}`: replaces a configuration by one of the same type."
+      }
+    },
+    "/_plugins/_notifications/feature/test/{id}": {
+      "get": {
+        "description": "# Errors\n\nThose of `POST`.",
+        "operationId": "test",
+        "parameters": [
+          {
+            "description": "The channel.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It arrived: `event_source` and `status_list`."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_notifications/feature/test/{id}`, which does what `POST` does."
+      },
+      "post": {
+        "description": "# Errors\n\nThe message did not arrive; the reason says how each address did.",
+        "operationId": "test_post",
+        "parameters": [
+          {
+            "description": "The channel.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It arrived: `event_source` and `status_list`."
+          },
+          "404": {
+            "description": "No such channel."
+          },
+          "423": {
+            "description": "The channel is turned off."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_notifications/feature/test/{id}`: sends a message that says it is a test."
+      }
+    },
+    "/_plugins/_notifications/features": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "features",
+        "responses": {
+          "200": {
+            "description": "`allowed_config_type_list` and `plugin_features`."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_notifications/features`: the types of configurations there are."
+      }
+    },
     "/_plugins/_ppl": {
       "post": {
         "description": "# Errors\n\nThe plugin's errors: 400 for a query that does not parse or names unknown fields, 404 for a missing index.",
@@ -2872,6 +3324,82 @@
         "summary": "Handles `GET /_remote/info`."
       }
     },
+    "/_remotestore/_restore": {
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter or body; 500 when all shards of an open index are to be restored; 503 when the cluster\ndoes not accept the change.",
+        "operationId": "restore",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The indices restored, and their shards."
+          }
+        },
+        "summary": "Handles `POST /_remotestore/_restore`."
+      }
+    },
+    "/_remotestore/stats/{index}": {
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing index.",
+        "operationId": "index",
+        "parameters": [
+          {
+            "description": "An index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "What each remote-backed primary uploaded and downloaded."
+          }
+        },
+        "summary": "Handles `GET /_remotestore/stats/{index}`."
+      }
+    },
+    "/_remotestore/stats/{index}/{shard}": {
+      "get": {
+        "description": "# Errors\n\nAs [`index`].",
+        "operationId": "shard",
+        "parameters": [
+          {
+            "description": "An index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A shard number.",
+            "in": "path",
+            "name": "shard",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "What the primary uploaded and downloaded."
+          }
+        },
+        "summary": "Handles `GET /_remotestore/stats/{index}/{shard}`."
+      }
+    },
     "/_resolve/index/{name}": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter. A name that is neither an index, an alias nor a data stream is left out, as OpenSearch\ndoes, and `_all` is a name like any other.",
@@ -3510,6 +4038,175 @@
         "summary": "Handles `GET /_stats/{metric}`: the metrics named, of every index."
       }
     },
+    "/_synonyms": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "get_all",
+        "responses": {
+          "200": {
+            "description": "`count`: how many sets there are, and `results`: the name and the number of rules of each."
+          }
+        },
+        "summary": "Handles `GET /_synonyms`: the sets by name, `from` and `size` of them."
+      }
+    },
+    "/_synonyms/{set}": {
+      "delete": {
+        "description": "# Errors\n\n400 while an index uses the set, 404 `resource_not_found_exception` without it.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The set's name.",
+            "in": "path",
+            "name": "set",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The set was deleted."
+          }
+        },
+        "summary": "Handles `DELETE /_synonyms/{set}`."
+      },
+      "get": {
+        "description": "# Errors\n\n404 `resource_not_found_exception` without such a set.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The set's name.",
+            "in": "path",
+            "name": "set",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`count`: how many rules it has, and `synonyms_set`: the rules asked for."
+          }
+        },
+        "summary": "Handles `GET /_synonyms/{set}`: the rules of the set, `from` and `size` of them."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a body that is no list of rules, and for rules that an index with the set cannot use.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "The set's name.",
+            "in": "path",
+            "name": "set",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`result`: `created` or `updated`, and `reloaded_indices`: those that use the set."
+          }
+        },
+        "summary": "Handles `PUT /_synonyms/{set}`: creates the set or replaces all its rules."
+      }
+    },
+    "/_synonyms/{set}/{rule}": {
+      "delete": {
+        "description": "# Errors\n\n404 `resource_not_found_exception` without such a set or rule.",
+        "operationId": "delete_rule",
+        "parameters": [
+          {
+            "description": "The set's name.",
+            "in": "path",
+            "name": "set",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The rule's id.",
+            "in": "path",
+            "name": "rule",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`result`: `deleted`, and `reloaded_indices`: those that use the set."
+          }
+        },
+        "summary": "Handles `DELETE /_synonyms/{set}/{rule}`."
+      },
+      "get": {
+        "description": "# Errors\n\n404 `resource_not_found_exception` without such a set or rule.",
+        "operationId": "get_rule",
+        "parameters": [
+          {
+            "description": "The set's name.",
+            "in": "path",
+            "name": "set",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The rule's id.",
+            "in": "path",
+            "name": "rule",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rule: its `id` and `synonyms`."
+          }
+        },
+        "summary": "Handles `GET /_synonyms/{set}/{rule}`."
+      },
+      "put": {
+        "description": "# Errors\n\n404 `resource_not_found_exception` without the set, and those of [`put`].",
+        "operationId": "put_rule",
+        "parameters": [
+          {
+            "description": "The set's name.",
+            "in": "path",
+            "name": "set",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The rule's id.",
+            "in": "path",
+            "name": "rule",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`result`: `created` or `updated`, and `reloaded_indices`: those that use the set."
+          }
+        },
+        "summary": "Handles `PUT /_synonyms/{set}/{rule}`: adds the rule to the set or replaces it."
+      }
+    },
     "/_tasks": {
       "get": {
         "description": "# Errors\n\nA 400 for an unknown parameter or `group_by` value.",
@@ -4024,6 +4721,47 @@
         "summary": "Handles `POST /{index}/_analyze`, as `GET`."
       }
     },
+    "/{index}/_block/{block}": {
+      "put": {
+        "description": "# Errors\n\n400 for a bad parameter or block, 403 when a block of an index refuses a change of its settings, 404 for a missing\nindex.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`write`, `read`, `read_only` or `metadata`.",
+            "in": "path",
+            "name": "block",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`indices`: each index blocked now."
+          },
+          "400": {
+            "description": "An unknown block."
+          },
+          "403": {
+            "description": "A block of an index refuses the change."
+          }
+        },
+        "summary": "Handles `PUT /{index}/_block/{block}`. `indices` lists the indices that did not have the block."
+      }
+    },
     "/{index}/_bulk": {
       "post": {
         "description": "# Errors\n\nThose of `POST /_bulk`.",
@@ -4111,6 +4849,92 @@
           }
         },
         "summary": "Handles `POST /{index}/_cache/clear`."
+      }
+    },
+    "/{index}/_clone/{target}": {
+      "post": {
+        "description": "# Errors\n\nThose of [`run`].",
+        "operationId": "clone",
+        "parameters": [
+          {
+            "description": "The index to copy, with a write block.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The name of the new index.",
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The new index has every document."
+          },
+          "400": {
+            "description": "A bad body, name or parameter, or `target` exists."
+          },
+          "404": {
+            "description": "No such index."
+          },
+          "500": {
+            "description": "The index takes writes, or a document could not be copied."
+          }
+        },
+        "summary": "Handles `POST` and `PUT /{index}/_clone/{target}`: a copy with as many shards."
+      },
+      "put": {
+        "description": "# Errors\n\nThose of [`run`].",
+        "operationId": "clone",
+        "parameters": [
+          {
+            "description": "The index to copy, with a write block.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The name of the new index.",
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The new index has every document."
+          },
+          "400": {
+            "description": "A bad body, name or parameter, or `target` exists."
+          },
+          "404": {
+            "description": "No such index."
+          },
+          "500": {
+            "description": "The index takes writes, or a document could not be copied."
+          }
+        },
+        "summary": "Handles `POST` and `PUT /{index}/_clone/{target}`: a copy with as many shards."
       }
     },
     "/{index}/_close": {
@@ -5057,6 +5881,178 @@
           }
         },
         "summary": "Handles `GET /{index}/_settings/{name}`: the settings whose full dotted names match `name`, a comma list of\nnames or `*` wildcards. An index with none of them is left out."
+      }
+    },
+    "/{index}/_shrink/{target}": {
+      "post": {
+        "description": "# Errors\n\nThose of [`run`].",
+        "operationId": "shrink",
+        "parameters": [
+          {
+            "description": "The index to shrink, with a write block.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The name of the new index.",
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The new index has every document."
+          },
+          "400": {
+            "description": "A bad body, name, parameter or number of shards, or `target` exists."
+          },
+          "404": {
+            "description": "No such index."
+          },
+          "500": {
+            "description": "The index takes writes, or a document could not be copied."
+          }
+        },
+        "summary": "Handles `POST` and `PUT /{index}/_shrink/{target}`: a copy with a factor of the shards, one by default."
+      },
+      "put": {
+        "description": "# Errors\n\nThose of [`run`].",
+        "operationId": "shrink",
+        "parameters": [
+          {
+            "description": "The index to shrink, with a write block.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The name of the new index.",
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The new index has every document."
+          },
+          "400": {
+            "description": "A bad body, name, parameter or number of shards, or `target` exists."
+          },
+          "404": {
+            "description": "No such index."
+          },
+          "500": {
+            "description": "The index takes writes, or a document could not be copied."
+          }
+        },
+        "summary": "Handles `POST` and `PUT /{index}/_shrink/{target}`: a copy with a factor of the shards, one by default."
+      }
+    },
+    "/{index}/_split/{target}": {
+      "post": {
+        "description": "# Errors\n\nThose of [`run`].",
+        "operationId": "split",
+        "parameters": [
+          {
+            "description": "The index to split, with a write block.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The name of the new index.",
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The new index has every document."
+          },
+          "400": {
+            "description": "A bad body, name, parameter or number of shards, or `target` exists."
+          },
+          "404": {
+            "description": "No such index."
+          },
+          "500": {
+            "description": "The index takes writes, or a document could not be copied."
+          }
+        },
+        "summary": "Handles `POST` and `PUT /{index}/_split/{target}`: a copy with a multiple of the shards."
+      },
+      "put": {
+        "description": "# Errors\n\nThose of [`run`].",
+        "operationId": "split",
+        "parameters": [
+          {
+            "description": "The index to split, with a write block.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The name of the new index.",
+            "in": "path",
+            "name": "target",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The new index has every document."
+          },
+          "400": {
+            "description": "A bad body, name, parameter or number of shards, or `target` exists."
+          },
+          "404": {
+            "description": "No such index."
+          },
+          "500": {
+            "description": "The index takes writes, or a document could not be copied."
+          }
+        },
+        "summary": "Handles `POST` and `PUT /{index}/_split/{target}`: a copy with a multiple of the shards."
       }
     },
     "/{index}/_stats": {
