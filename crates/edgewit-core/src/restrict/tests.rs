@@ -116,7 +116,8 @@ fn people() -> People {
     meta.mappings = Mappings::parse(&json!({"properties": {
         "owner": {"type": "keyword"},
         "ssn": {"type": "keyword"},
-        "note": {"type": "text"}
+        "note": {"type": "text"},
+        "age": {"type": "long", "ignore_malformed": true}
     }}))
     .unwrap();
     engine.catalog().create(meta).unwrap();
@@ -185,6 +186,46 @@ fn the_query_leaves_other_documents_out(people: People) {
 #[case::prefix(json!({"query": {"prefix": {"ssn": "1"}}}))]
 fn a_hidden_field_matches_nothing(people: People, #[case] body: Value) {
     assert_eq!(people.search(&body, hidden_ssn()).hits, Vec::<Value>::new());
+}
+
+/// A role can leave documents out by a field that it hides too.
+#[rstest]
+fn the_query_reads_hidden_fields(people: People) {
+    let without = query::Query::Bool(query::Bool {
+        must_not: vec![query::Query::Term {
+            field: "ssn".to_owned(),
+            value: json!("111"),
+            boost: 1.0,
+        }],
+        boost: 1.0,
+        ..query::Bool::default()
+    });
+    let restriction = || Restriction::new(vec![without.clone()], &[vec!["~ssn".to_owned()]]);
+    let nothing = json!({"query": {"term": {"ssn": "222"}}});
+
+    let every = people.search(&json!({}), restriction());
+
+    assert_eq!(ids(&every), ["2", "3"]);
+    assert_eq!(every.total, Some((2, true)));
+    assert!(people.search(&nothing, restriction()).hits.is_empty());
+}
+
+/// `_ignored` names fields, also those that a rule hides.
+#[rstest]
+#[case::term(json!({"term": {"_ignored": "age"}}))]
+#[case::wildcard(json!({"wildcard": {"_ignored": "a*"}}))]
+#[case::exists(json!({"exists": {"field": "_ignored"}}))]
+#[case::query_string(json!({"query_string": {"query": "_ignored:age"}}))]
+#[case::multi_match(json!({"multi_match": {"query": "age", "fields": ["_ig*"]}}))]
+fn queries_do_not_tell_what_was_ignored(people: People, #[case] query: Value) {
+    let (_, shard) = people.engine.index_for("people", "4").unwrap();
+    let source = json!({"age": "old"}).to_string();
+    shard.write("4", |_| Ok(Change::Index(source))).unwrap();
+    people.engine.refresh("people").unwrap();
+    let body = json!({"query": query});
+
+    assert_eq!(ids(&people.search(&body, Restriction::default())), ["4"]);
+    assert!(people.search(&body, hidden_ssn()).hits.is_empty());
 }
 
 #[rstest]
