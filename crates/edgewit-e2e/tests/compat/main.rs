@@ -123,6 +123,7 @@ mod pipeline_aggs;
 mod pipeline_refusals;
 mod point_in_time;
 mod ppl;
+mod profile;
 mod protective_settings;
 mod ql_functions;
 mod query_limits;
