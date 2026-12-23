@@ -27,6 +27,10 @@ fn too_long(parts: &Value, text: &str) -> Option<TooLong> {
 /// Each would take gigabytes.
 #[rstest]
 #[case::every_start_of_a_text(json!({"tokenizer": {"type": "edge_ngram", "max_gram": 1_000_000}}), 40_000)]
+#[case::the_rest_of_the_text_as_a_token_for_each_letter(
+    json!({"tokenizer": {"type": "pattern", "pattern": "(?=(.*)).", "group": 1}}),
+    100_000
+)]
 #[case::a_filter_on_each_letter(
     json!({"filter": {"type": "pattern_replace", "pattern": ".", "replacement": "x".repeat(50_000)}}),
     100_000
