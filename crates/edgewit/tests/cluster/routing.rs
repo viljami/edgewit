@@ -177,14 +177,16 @@ async fn by_query_requests_follow_their_routing() {
     let (status, deleted) = call(Method::POST, &path, all).await;
     assert_eq!(status, StatusCode::OK, "{deleted}");
     assert_eq!(deleted["deleted"], on_shard, "{deleted}");
-    let left = cluster.get(at, "/logs/_count").await["count"].clone();
-    assert_eq!(
-        left.as_u64(),
-        whole
-            .as_u64()
-            .zip(on_shard.as_u64())
-            .map(|(whole, gone)| whole - gone)
-    );
+    let left = whole
+        .as_u64()
+        .zip(on_shard.as_u64())
+        .map(|(whole, gone)| whole - gone);
+    // `refresh` covers the replicas too.
+    for preference in ["_primary", "_replica"] {
+        let path = format!("/logs/_count?preference={preference}");
+        let count = cluster.get(at, &path).await;
+        assert_eq!(count["count"].as_u64(), left, "{preference}: {count}");
+    }
 }
 
 /// Every node finds a document of a partitioned index, whose shard its id and its routing pick together.
