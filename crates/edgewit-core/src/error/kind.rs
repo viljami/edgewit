@@ -39,6 +39,8 @@ pub enum ErrorKind {
     NumberFormatException,
     /// Java's `DateTimeException`, such as for a time zone's offset that is too large.
     DateTimeException,
+    /// Java's `UnsupportedOperationException`, such as for the significant values of a field of fractions.
+    UnsupportedOperationException,
     /// And its `ZoneRulesException` for a time zone that there is not.
     ZoneRulesException,
     /// A script that fails, with why as its cause (400).
@@ -164,6 +166,7 @@ impl ErrorKind {
             Self::SocketTimeoutException => "socket_timeout_exception",
             Self::SslException => "s_s_l_exception",
             Self::NumberFormatException => "number_format_exception",
+            Self::UnsupportedOperationException => "unsupported_operation_exception",
             Self::DateTimeException => "date_time_exception",
             Self::ZoneRulesException => "zone_rules_exception",
             Self::ClassNotFoundException => "class_not_found_exception",

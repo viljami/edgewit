@@ -73,7 +73,15 @@ pub fn parse(kind: &str, name: &str, node: &Node) -> Result<Option<AggKind>, Ind
 ///
 /// Edgewit's `illegal_argument_exception`.
 pub fn check_subs(kind: &AggKind, subs: &[Agg]) -> Result<(), IndexError> {
-    if (is_nested(kind) || matches!(kind, AggKind::Varied(_))) && top_hits::has_deferred(subs) {
+    if is_nested(kind)
+        && let Some(name) = background_in(subs)
+    {
+        return Err(IndexError::illegal_argument(format!(
+            "[{name}] under [{}] is not supported by Edgewit",
+            kind.name()
+        )));
+    }
+    if (is_apart(kind) || matches!(kind, AggKind::Varied(_))) && top_hits::has_deferred(subs) {
         return Err(IndexError::illegal_argument(format!(
             "[top_hits] under [{}] is not supported by Edgewit",
             kind.name()
@@ -82,10 +90,25 @@ pub fn check_subs(kind: &AggKind, subs: &[Agg]) -> Result<(), IndexError> {
     Ok(())
 }
 
+/// The type of one of `aggs`, at any depth, that compares the documents of its bucket with others of the index or with
+/// each other.
+fn background_in(aggs: &[Agg]) -> Option<&'static str> {
+    aggs.iter().find_map(|agg| match &agg.kind {
+        AggKind::Significant(_) | AggKind::Sampler(_) => Some(agg.kind.name()),
+        _ => background_in(&agg.subs),
+    })
+}
+
 /// Whether the documents of the bucket are others than those the aggregation gets.
 #[must_use]
 pub fn is_nested(kind: &AggKind) -> bool {
     matches!(kind, AggKind::Nested(_) | AggKind::ReverseNested(_))
+}
+
+/// Whether the aggregations inside collect documents of their own, not those of the block that the one of `kind` gets.
+#[must_use]
+pub fn is_apart(kind: &AggKind) -> bool {
+    is_nested(kind) || matches!(kind, AggKind::Sampler(_))
 }
 
 /// Whether any of `aggs`, at any depth, reads objects.

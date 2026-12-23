@@ -79,7 +79,7 @@ fn with_value(agg: &Agg, field: &str, bucket: &Value, length: Option<&str>) -> O
         json!({"range": {field: bounds}})
     };
     Some(match &agg.kind {
-        AggKind::Terms { .. } | AggKind::RareTerms(_) => {
+        AggKind::Terms { .. } | AggKind::RareTerms(_) | AggKind::Significant(_) => {
             let value = match (bucket.get("key_as_string"), key?) {
                 // Boolean keys show as 0 and 1, with the value as text.
                 (Some(Value::String(text)), Value::Number(_))
@@ -146,7 +146,7 @@ fn holds(agg: &Agg, bucket: &Value, length: Option<&str>, missing: &Value) -> bo
     let key = &bucket["key"];
     let place = || geo::parse_any(&text.as_str().into()).ok();
     match &agg.kind {
-        AggKind::Terms { .. } | AggKind::RareTerms(_) => match key {
+        AggKind::Terms { .. } | AggKind::RareTerms(_) | AggKind::Significant(_) => match key {
             Value::String(key) => {
                 *key == text || ip::encode(key).is_some_and(|key| ip::encode(&text) == Some(key))
             }

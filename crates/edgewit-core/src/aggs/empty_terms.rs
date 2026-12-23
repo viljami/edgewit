@@ -10,7 +10,7 @@ use tantivy::{
 };
 
 use super::{
-    nested::is_nested,
+    nested::is_apart,
     plan::Plan,
     request::{Agg, AggKind, Order},
     state::{Bucket, State},
@@ -36,24 +36,28 @@ pub fn fill(
     if !has(aggs) {
         return Ok(());
     }
-    let shown = match filter {
-        Some(filter) => Some(
-            clauses::compile(filter, &ctx.unscored())?
-                .weight(EnableScoring::disabled_from_searcher(ctx.searcher))
-                .map_err(std::io::Error::other)?,
-        ),
-        None => None,
-    };
+    let shown = filter.map(|filter| matching(filter, ctx)).transpose()?;
     level(aggs, plans, vec![states], (ctx, shown.as_deref()))
 }
 
+/// What finds the documents of the shard `ctx` is on that `query` matches.
+///
+/// # Errors
+///
+/// Those of the query.
+pub(super) fn matching(query: &Query, ctx: &Context<'_>) -> Result<Box<dyn Weight>, IndexError> {
+    Ok(clauses::compile(query, &ctx.unscored())?
+        .weight(EnableScoring::disabled_from_searcher(ctx.searcher))
+        .map_err(std::io::Error::other)?)
+}
+
 /// A shard, and what matches the documents of it that may show; `None` for all.
-type Shown<'a> = (&'a Context<'a>, Option<&'a dyn Weight>);
+pub(super) type Shown<'a> = (&'a Context<'a>, Option<&'a dyn Weight>);
 
 /// Whether any of `aggs`, at any depth, shows empty terms. Those on objects do not.
 fn has(aggs: &[Agg]) -> bool {
     aggs.iter()
-        .any(|agg| shows_empty(agg) || !is_nested(&agg.kind) && has(&agg.subs))
+        .any(|agg| shows_empty(agg) || !is_apart(&agg.kind) && has(&agg.subs))
 }
 
 fn shows_empty(agg: &Agg) -> bool {
@@ -66,6 +70,17 @@ fn shows_empty(agg: &Agg) -> bool {
     )
 }
 
+/// The states of each of `aggs`, `places` being those that each bucket above holds for all of them.
+pub(super) fn rows<'a>(aggs: &[Agg], places: Vec<&'a mut [State]>) -> Vec<Vec<&'a mut State>> {
+    let mut rows: Vec<Vec<&mut State>> = aggs.iter().map(|_| Vec::new()).collect();
+    for states in places {
+        for (row, state) in rows.iter_mut().zip(states) {
+            row.push(state);
+        }
+    }
+    rows
+}
+
 /// Fills one level of aggregations, `places` being the states each bucket above holds for it.
 fn level(
     aggs: &[Agg],
@@ -73,14 +88,8 @@ fn level(
     places: Vec<&mut [State]>,
     shown: Shown<'_>,
 ) -> Result<(), IndexError> {
-    let mut rows: Vec<Vec<&mut State>> = aggs.iter().map(|_| Vec::new()).collect();
-    for states in places {
-        for (row, state) in rows.iter_mut().zip(states) {
-            row.push(state);
-        }
-    }
-    for ((agg, plan), mut row) in aggs.iter().zip(plans).zip(rows) {
-        if is_nested(&agg.kind) {
+    for ((agg, plan), mut row) in aggs.iter().zip(plans).zip(rows(aggs, places)) {
+        if is_apart(&agg.kind) {
             continue;
         }
         if has(&agg.subs) {
@@ -123,7 +132,7 @@ fn is_full(agg: &Agg, count: usize) -> bool {
 }
 
 /// Every value of the field of `plan` on the shard that may get a bucket.
-fn values(plan: &Plan, (ctx, shown): Shown<'_>) -> Result<BTreeSet<Key>, IndexError> {
+pub(super) fn values(plan: &Plan, (ctx, shown): Shown<'_>) -> Result<BTreeSet<Key>, IndexError> {
     let mut keys = BTreeSet::new();
     if plan.path.is_empty() {
         return Ok(keys);

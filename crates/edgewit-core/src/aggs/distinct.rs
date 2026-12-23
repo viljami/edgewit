@@ -202,7 +202,7 @@ fn hash(key: &Key) -> u64 {
 }
 
 /// `MurmurHash3` x64 128 with seed 0, first 64 bits.
-fn murmur3(bytes: &[u8]) -> u64 {
+pub(super) fn murmur3(bytes: &[u8]) -> u64 {
     const C1: u64 = 0x87c3_7b91_1142_53d5;
     const C2: u64 = 0x4cf5_ad43_2745_937f;
     let word = |chunk: &[u8]| {

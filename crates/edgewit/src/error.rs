@@ -357,7 +357,8 @@ fn status(error: &IndexError) -> StatusCode {
         | ErrorKind::MapperException
         | ErrorKind::PatternParse
         | ErrorKind::KeyParse
-        | ErrorKind::FindMatch => StatusCode::INTERNAL_SERVER_ERROR,
+        | ErrorKind::FindMatch
+        | ErrorKind::UnsupportedOperationException => StatusCode::INTERNAL_SERVER_ERROR,
         ErrorKind::InvalidIndexNameException
         | ErrorKind::ResourceAlreadyExistsException
         | ErrorKind::IndexClosedException

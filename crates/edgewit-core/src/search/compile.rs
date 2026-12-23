@@ -21,7 +21,11 @@ use super::{
     query::Query,
 };
 use crate::{
-    aggs::{render::java_double, zone::Zone},
+    aggs::{
+        render::java_double,
+        values::{Key, Typed},
+        zone::Zone,
+    },
     date_math, decimal,
     error::{ErrorKind, IndexError},
     fields::{self, Indexed},
@@ -144,6 +148,16 @@ fn number_term<T: FastValue>(ctx: &Context<'_>, path: &str, n: T) -> Term {
     let mut term = Term::from_field_json_path(ctx.schema.fields, path, true);
     term.append_type_and_fast_value(n);
     term
+}
+
+/// The term of the documents with the value `key` at `path`; `None` for a type whose values only the columns hold.
+#[must_use]
+pub fn indexed_term(ctx: &Context<'_>, path: &str, typed: &Typed, key: &Key) -> Option<Term> {
+    match (typed, key) {
+        (Typed::Keyword | Typed::Ip, Key::Text(text)) => Some(keyword_term(ctx, path, text)),
+        (Typed::Integer, Key::Long(number)) => Some(number_term(ctx, path, *number)),
+        _ => None,
+    }
 }
 
 /// Documents with a number equal to one of `wanted`: through the postings of their terms when all are whole numbers,
