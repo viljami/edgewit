@@ -1,7 +1,7 @@
 //! What the change feed reads from one shard (ADR 0074): the documents last written at or after a position and the
 //! deletes kept since, as the last refresh left them.
 
-use std::io;
+use std::{collections::HashMap, io};
 
 use tantivy::DocAddress;
 
@@ -60,14 +60,23 @@ impl Shard {
                 visible,
             }));
         }
-        let mut found: Vec<(u64, Found)> = inner
+        let deletes = inner
             .history
             .deletes_since(position.seq_no.max(oldest))
-            .unwrap_or_default()
+            .unwrap_or_default();
+        // Each document appears once, at its last operation: a page sent twice then has nothing older than the first
+        // time.
+        let last: HashMap<String, Record> = deletes
             .into_iter()
             .filter(|record| record.seq_no < visible)
-            .map(|record| (record.seq_no, Found::Delete(record)))
+            .map(|record| (record.id.clone(), record))
             .collect();
+        let mut found = Vec::with_capacity(last.len());
+        for (id, record) in last {
+            if inner.store.lookup(&id)?.is_none() {
+                found.push((record.seq_no, Found::Delete(record)));
+            }
+        }
         let searcher = inner.store.searcher();
         found.extend(
             inner
