@@ -34,7 +34,8 @@ impl Mappings {
             mappings: self,
             error: None,
         };
-        walk.object(&self.properties, "", self.dynamic, &mut added, document);
+        let document = self.with_copies(document);
+        walk.object(&self.properties, "", self.dynamic, &mut added, &document);
         if let Some(error) = walk.error {
             return Err(error);
         }

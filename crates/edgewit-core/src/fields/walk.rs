@@ -1,0 +1,236 @@
+//! The walk over a document that finds the values of its mapped fields.
+
+use std::borrow::Cow;
+
+use serde_json::{Map, Value};
+
+use super::{Conflicts, Indexed, coerce, is_coordinates, is_ignored, is_number, normalize};
+use crate::{
+    completion::contexts::Contexts,
+    mapping::{FieldType, Mappings, Properties, flat, uncoerced},
+};
+
+/// What reads the values: the index, or the `fields` of a search, which show what `_source` has. Those are without
+/// copies ([`Mappings::with_copies`]), and without the `null_value` of a `geo_point` or a `scaled_float`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Reads {
+    Index,
+    Source,
+}
+
+/// What a walk over a document finds.
+pub(super) struct Found<'a> {
+    mappings: &'a Mappings,
+    reads: Reads,
+    /// The values, each with its field's dotted path.
+    pub(super) values: Vec<(String, Indexed)>,
+    /// The paths of the fields with a value that does not fit, once for each such value.
+    malformed: Vec<String>,
+    /// The paths of the `completion` fields with a blank text.
+    pub(super) blank: Vec<String>,
+    /// The values of `completion` fields with contexts, which may be those of other fields.
+    pub(super) waiting: Vec<(String, Value)>,
+    /// The fields that conflict with the mapping.
+    conflicts: Conflicts,
+}
+
+impl<'a> Found<'a> {
+    pub(super) fn nothing(mappings: &'a Mappings, reads: Reads) -> Self {
+        Self {
+            mappings,
+            reads,
+            values: Vec::new(),
+            malformed: Vec::new(),
+            blank: Vec::new(),
+            waiting: Vec::new(),
+            conflicts: Conflicts::default(),
+        }
+    }
+
+    pub(super) fn read(mappings: &'a Mappings, source: &str, reads: Reads) -> Self {
+        let mut found = Self::nothing(mappings, reads);
+        if let Ok(Value::Object(document)) = serde_json::from_str::<Value>(source) {
+            found = Self::of(mappings, &document, reads);
+            found.complete(mappings);
+        }
+        found
+    }
+
+    /// What `document` has, but for the texts to complete in a context.
+    pub(super) fn of(mappings: &'a Mappings, document: &Map<String, Value>, reads: Reads) -> Self {
+        let mut found = Self::nothing(mappings, reads);
+        let document = match reads {
+            Reads::Index => mappings.with_copies(document),
+            Reads::Source => Cow::Borrowed(document),
+        };
+        object(&mappings.properties, "", &document, &mut found);
+        found.conflicts = Conflicts::of(mappings, &document);
+        found.leave_out_conflicts();
+        found
+    }
+
+    fn leave_out_conflicts(&mut self) {
+        let conflicts = &self.conflicts;
+        self.values.retain(|(path, _)| !conflicts.cover(path));
+        self.malformed.retain(|path| !conflicts.cover(path));
+        self.blank.retain(|path| !conflicts.cover(path));
+        self.waiting.retain(|(path, _)| !conflicts.cover(path));
+    }
+
+    /// The values that `mappings` keep, as they are indexed.
+    pub(super) fn kept(mut self, mappings: &Mappings) -> Vec<(String, Indexed)> {
+        self.values
+            .retain(|(path, value)| !is_ignored(mappings, path, value));
+        normalize(mappings, &mut self.values);
+        self.values
+    }
+
+    /// Adds what the index has of a `null`.
+    fn null(&mut self, field: &FieldType, path: &str) {
+        let is_shown = !matches!(field, FieldType::GeoPoint | FieldType::ScaledFloat(_));
+        if (self.reads == Reads::Index || is_shown)
+            && let Some(value) = self.mappings.null_value(path)
+            && let Some(indexed) = coerce(field, value)
+        {
+            self.values.push((path.to_owned(), indexed));
+        }
+    }
+
+    /// The fields whose values were skipped, each once.
+    pub(super) fn skipped(&mut self, mappings: &Mappings) -> Vec<String> {
+        let mut names = std::mem::take(&mut self.malformed);
+        names.retain(|path| mappings.skips_malformed(path));
+        names.append(&mut self.blank);
+        names.extend(std::mem::take(&mut self.conflicts).into_paths());
+        names.sort_unstable();
+        names.dedup();
+        names
+    }
+}
+
+fn object(properties: &Properties, path: &str, object: &Map<String, Value>, out: &mut Found<'_>) {
+    for (key, value) in object {
+        field(properties, path, key, value, out);
+    }
+}
+
+fn field(properties: &Properties, path: &str, key: &str, value: &Value, out: &mut Found<'_>) {
+    let (head, rest) = match key.split_once('.') {
+        Some((head, rest)) => (head, Some(rest)),
+        None => (key, None),
+    };
+    let full = if path.is_empty() {
+        head.to_owned()
+    } else {
+        format!("{path}.{head}")
+    };
+    match (properties.get(head), rest) {
+        (Some(FieldType::Object(inner)), Some(rest)) => field(inner, &full, rest, value, out),
+        (Some(FieldType::Object(inner)), None) => objects(inner, &full, value, out),
+        (Some(leaf), None) => values(leaf, &full, value, out),
+        _ => {}
+    }
+}
+
+pub(super) fn objects(properties: &Properties, path: &str, value: &Value, out: &mut Found<'_>) {
+    match value {
+        Value::Object(inner) => object(properties, path, inner, out),
+        Value::Array(items) => items
+            .iter()
+            .for_each(|item| objects(properties, path, item, out)),
+        _ => {}
+    }
+}
+
+fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
+    match value {
+        Value::Null => {
+            out.null(field, path);
+            sub_fields(field, path, value, out);
+        }
+        _ if let FieldType::Completion(field) = field => {
+            if field.contexts.is_empty() {
+                out.complete_with(field, path, value, &Contexts::new());
+            } else {
+                out.waiting.push((path.to_owned(), value.clone()));
+            }
+        }
+        Value::Object(_) if matches!(field, FieldType::FlatObject) => {
+            flat::walk(path, value, &mut |of, text| {
+                out.values
+                    .push((of.to_owned(), Indexed::Keyword(text.clone())));
+                if of != path {
+                    out.values.push((path.to_owned(), Indexed::Keyword(text)));
+                }
+            });
+        }
+        // One bad point leaves out all of the field's points, as in OpenSearch.
+        _ if matches!(field, FieldType::GeoPoint) => {
+            let mut points = Vec::new();
+            if read_points(field, value, &mut points) {
+                let points = points.into_iter().map(|point| (path.to_owned(), point));
+                out.values.extend(points);
+            } else {
+                out.malformed.push(path.to_owned());
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                values(field, path, item, out);
+            }
+        }
+        _ => scalar(field, path, value, out),
+    }
+}
+
+/// Adds what `field` indexes of `value`, which is no array, and the multi-fields of `text`.
+fn scalar(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
+    if is_number(field) && !out.mappings.coerces(path) && uncoerced(field, value).is_some() {
+        if !matches!(field, FieldType::ScaledFloat(_)) {
+            out.malformed.push(path.to_owned());
+        }
+        return;
+    }
+    if is_number(field) && value == "" {
+        out.null(field, path);
+        return;
+    }
+    match coerce(field, value) {
+        Some(indexed) => out.values.push((path.to_owned(), indexed)),
+        None if is_malformed(field, value) => out.malformed.push(path.to_owned()),
+        None => {}
+    }
+    sub_fields(field, path, value, out);
+}
+
+/// Adds what the multi-fields of `text` index of `value`.
+fn sub_fields(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
+    if let FieldType::Text(text) = field {
+        for (name, sub) in &text.fields {
+            values(sub, &format!("{path}.{name}"), value, out);
+        }
+    }
+}
+
+/// Adds the points of a `geo_point` field's `value` to `out`; `false` when one is no point.
+fn read_points(field: &FieldType, value: &Value, out: &mut Vec<Indexed>) -> bool {
+    match value {
+        Value::Null => true,
+        Value::Array(items) if !is_coordinates(field, value) => {
+            items.iter().all(|item| read_points(field, item, out))
+        }
+        _ => coerce(field, value).map(|point| out.push(point)).is_some(),
+    }
+}
+
+/// Whether [`IGNORED`] names `field` for a `value` that does not fit it: OpenSearch leaves objects out without a word, and
+/// what `keyword`, `text`, `boolean` and `scaled_float` fields skip, and numbers (not texts) out of `unsigned_long`'s range.
+fn is_malformed(field: &FieldType, value: &Value) -> bool {
+    match field {
+        FieldType::Date(_) | FieldType::DateNanos(_) | FieldType::Ip => !value.is_object(),
+        FieldType::GeoShape(_) => true,
+        FieldType::ScaledFloat(_) => false,
+        FieldType::UnsignedLong if value.is_number() => false,
+        _ => is_number(field) && !value.is_object() && value != "",
+    }
+}

@@ -49,6 +49,12 @@ pub(crate) fn not_writable(path: &str) -> IndexError {
     IndexError::mapper_parsing("failed to parse").with_caused_by(cause)
 }
 
+/// The error for a value that `copy_to` sends to the alias at `path`.
+pub(crate) fn no_copy(path: &str) -> IndexError {
+    let cause = IndexError::illegal_argument(format!("Cannot copy to a field alias [{path}]."));
+    IndexError::mapper_parsing("failed to parse").with_caused_by(cause)
+}
+
 impl Mappings {
     /// The path of the field that `path` stands for: that of its target for an alias, or for a path inside the
     /// `flat_object` that an alias names, and its own for any other.

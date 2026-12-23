@@ -6,7 +6,11 @@ use std::{collections::BTreeMap, sync::Arc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::{analysis::registry::Analyzers, decimal::Factor, error::IndexError};
+use crate::{
+    analysis::{params, registry::Analyzers},
+    decimal::Factor,
+    error::IndexError,
+};
 
 pub use completion::{CompletionField, ContextField, ContextKind};
 pub use malformed::Skips;
@@ -17,6 +21,7 @@ pub use root::{Detection, Dynamic, Restricted};
 pub use shape::ShapeField;
 pub use templates::DynamicTemplate;
 pub use text::{Seeks, TextField};
+pub(crate) use values::uncoerced;
 
 /// OpenSearch's date format when a date field gives none; GET does not show it.
 pub const DEFAULT_DATE_FORMAT: &str = "strict_date_optional_time||epoch_millis";
@@ -288,19 +293,14 @@ fn insert_field(
     }
 }
 
-/// One field at `path`: its `type` (an object when only `properties` is given) and the parameters its type has.
-fn parse_field(
+/// The type that `params` give the field at `path`, without its other parameters.
+fn field_type(
     name: &str,
     path: &str,
-    value: &Value,
+    params: &Map<String, Value>,
     options: &mut Options,
 ) -> Result<FieldType, IndexError> {
-    let params = value.as_object().ok_or_else(|| {
-        IndexError::mapper_parsing(format!(
-            "Expected map for property [fields] on field [{name}] but got [{value}]"
-        ))
-    })?;
-    let mut field = match params.get("type") {
+    Ok(match params.get("type") {
         None if params.contains_key("properties")
             || params.contains_key("dynamic")
             || params.contains_key("enabled") =>
@@ -316,9 +316,6 @@ fn parse_field(
             let kind = kind
                 .as_str()
                 .map_or_else(|| kind.to_string(), str::to_owned);
-            if kind == alias::ALIAS {
-                return alias::parse(name, params);
-            }
             if kind == options::NESTED {
                 options::mark_nested(options, path);
                 FieldType::Object(Properties::new())
@@ -329,7 +326,27 @@ fn parse_field(
                 FieldType::named(&kind).ok_or_else(|| types::unsupported(&kind, name))?
             }
         }
-    };
+    })
+}
+
+/// One field at `path`: its `type` (an object when only `properties` is given) and the parameters its type has.
+fn parse_field(
+    name: &str,
+    path: &str,
+    value: &Value,
+    options: &mut Options,
+) -> Result<FieldType, IndexError> {
+    let params = value.as_object().ok_or_else(|| {
+        IndexError::mapper_parsing(format!(
+            "Expected map for property [fields] on field [{name}] but got [{value}]"
+        ))
+    })?;
+    if let Some(kind) = params.get("type")
+        && params::text(kind) == alias::ALIAS
+    {
+        return alias::parse(name, params);
+    }
+    let mut field = field_type(name, path, params, options)?;
     if let FieldType::FlatObject = field {
         flat::read(options, path, name, params)?;
         return Ok(field);
@@ -337,6 +354,12 @@ fn parse_field(
     for (param, value) in params {
         let known = match (param.as_str(), &mut field) {
             ("type", _) => true,
+            (_, field)
+                if !matches!(field, FieldType::Object(_))
+                    && given::set(options, path, (name, field), param, value)? =>
+            {
+                true
+            }
             ("properties", FieldType::Object(properties)) => {
                 *properties = parse_properties(value, &format!("{path}."), options)?;
                 true
@@ -382,6 +405,10 @@ fn parse_field(
             ));
         }
         if !known {
+            if let FieldType::GeoPoint = field {
+                let given = Map::from_iter([(param.clone(), value.clone())]);
+                return Err(options::unsupported(name, &given, &[]));
+            }
             let kind = wildcard::name_of(options, path, &field);
             return Err(options::unknown(param, name, kind));
         }
@@ -401,9 +428,11 @@ mod access;
 pub(crate) mod alias;
 pub(crate) mod binary;
 mod completion;
+mod copies;
 mod date;
 mod dynamic;
 pub(crate) mod flat;
+mod given;
 mod limits;
 mod malformed;
 mod match_only;
@@ -420,4 +449,5 @@ mod templates;
 mod tests;
 mod text;
 mod types;
+mod values;
 mod wildcard;
