@@ -228,3 +228,58 @@ async fn a_partitioned_index_is_routed_alike_by_every_node() {
         assert!(found.all(|doc| doc["found"] == true), "{mget}");
     }
 }
+
+/// Every node applies the routing of an alias: to its documents, wherever their shards are, and to its searches.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_node_follows_the_routing_of_an_alias() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(REPLICATED).await;
+    let alias = r#"{"routing":"user-1"}"#;
+    let path = "/logs/_alias/user-1";
+    let (status, added) = cluster.call(at, Method::PUT, path, Some(alias)).await;
+    assert_eq!(status, StatusCode::OK, "{added}");
+    for node in 0..3 {
+        let call = async |method: Method, path: &str, body: &str| {
+            cluster.call(node, method, path, Some(body)).await
+        };
+        let path = format!("/user-1/_doc/one-{node}");
+        let (status, one) = call(Method::PUT, &path, r#"{"tag":"routed"}"#).await;
+        assert_eq!(status, StatusCode::CREATED, "node {node}: {one}");
+        let action = json!({"index": {"_index": "user-1", "_id": format!("many-{node}")}});
+        let bulk = format!("{action}\n{{\"tag\":\"routed\"}}\n");
+        let (_, bulk) = call(Method::POST, "/_bulk?refresh=true", &bulk).await;
+        assert_eq!(bulk["errors"], false, "node {node}: {bulk}");
+        let docs = ["one", "many"]
+            .map(|kind| json!({"_index": "user-1", "_id": format!("{kind}-{node}")}));
+        let docs = json!({ "docs": docs }).to_string();
+        let (_, mget) = call(Method::POST, "/_mget", &docs).await;
+        let direct = format!("/logs/_doc/one-{node}?routing=user-1");
+        let direct = cluster.get(node, &direct).await;
+        for found in [&mget["docs"][0], &mget["docs"][1], &direct] {
+            assert_eq!(found["_routing"], "user-1", "node {node}: {found}");
+        }
+        let (status, refused) = call(Method::PUT, &format!("{path}?routing=user-2"), "{}").await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "node {node}: {refused}");
+        let explain = format!("/user-1/_explain/one-{node}?routing=user-1");
+        let (status, explained) =
+            call(Method::POST, &explain, r#"{"query":{"match_all":{}}}"#).await;
+        assert_eq!(status, StatusCode::OK, "node {node}: {explained}");
+    }
+    let refresh = cluster.call(at, Method::POST, "/logs/_refresh", None).await;
+    assert_eq!(refresh.0, StatusCode::OK);
+    for node in 0..3 {
+        let found = cluster
+            .get(node, "/user-1/_search?q=tag:routed&size=20")
+            .await;
+        assert_eq!(found["_shards"]["total"], 1, "{found}");
+        assert_eq!(routings(&found), vec![json!("user-1"); 6], "{found}");
+        let query = "/user-1/_validate/query?all_shards=true&explain=true";
+        let valid = cluster.get(node, query).await;
+        let shards = valid["explanations"].as_array().map(Vec::len);
+        assert_eq!(shards, Some(1), "{valid}");
+    }
+    let path = "/user-1/_delete_by_query?refresh=true";
+    let query = r#"{"query":{"term":{"tag":"routed"}}}"#;
+    let (_, deleted) = cluster.call(at, Method::POST, path, Some(query)).await;
+    assert_eq!(deleted["deleted"], 6, "{deleted}");
+}

@@ -1,11 +1,13 @@
 //! What an index keeps of its placement settings while the cluster still has nodes that do not know them.
 
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 
+use rstest::rstest;
 use serde_json::{Map, Value};
 
 use super::Peers;
 use crate::{
+    alias::parse_actions,
     catalog::{Catalog, IndexMeta},
     engine::Engine,
     error::IndexError,
@@ -58,15 +60,18 @@ impl Peers for Oldest {
     }
 }
 
+/// The engine of a node in a cluster whose oldest node runs `version`.
+fn engine(dir: &Path, version: (u64, u64)) -> Engine {
+    let catalog = Arc::new(Catalog::open(dir).unwrap());
+    let engine = Engine::new(catalog, dir, 15 << 20);
+    engine.set_peers(Arc::new(Oldest(version.0, version.1)));
+    engine
+}
+
 /// How a cluster whose oldest node runs `version` places the documents of an index created with `body`.
 fn created(version: (u64, u64), body: &str) -> Result<Placement, IndexError> {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new(
-        Arc::new(Catalog::open(dir.path()).unwrap()),
-        dir.path(),
-        15 << 20,
-    );
-    engine.set_peers(Arc::new(Oldest(version.0, version.1)));
+    let engine = engine(dir.path(), version);
     engine.create_index(&engine.new_index("logs", body.as_bytes())?)?;
     Ok(engine.catalog().get("logs").unwrap().settings.placement())
 }
@@ -74,6 +79,34 @@ fn created(version: (u64, u64), body: &str) -> Result<Placement, IndexError> {
 const ROUTING_SHARDS: &str = r#"{"settings":{"number_of_shards":2,"number_of_routing_shards":4}}"#;
 const PARTITION: &str = r#"{"settings":{"number_of_shards":2,"routing_partition_size":2},
     "mappings":{"_routing":{"required":true}}}"#;
+
+const ROUTED_ALIAS: &str = r#"{"aliases":{"tenant-7":{"routing":"7"}}}"#;
+
+/// A new index with a routed alias, and such an alias of an index that exists.
+#[rstest]
+#[case::an_older_node((7, 4), Some("the routing of an alias needs every node of the cluster to run Edgewit"))]
+#[case::new_nodes_only((u64::MAX, 0), None)]
+fn alias_routing_needs_every_node(#[case] version: (u64, u64), #[case] refused: Option<&str>) {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path(), version);
+    let routed = engine.new_index("routed", ROUTED_ALIAS.as_bytes()).unwrap();
+    let plain = engine.new_index("plain", b"{}").unwrap();
+    engine.create_index(&plain).unwrap();
+    let action = br#"{"actions":[{"add":{"index":"plain","alias":"a","search_routing":"1,2"}}]}"#;
+    let results = [
+        engine.create_index(&routed),
+        engine.update_aliases(&parse_actions(action).unwrap()),
+    ];
+    for result in results {
+        let reason = result.err().map(|error| error.reason);
+        assert_eq!(reason.is_some(), refused.is_some(), "{reason:?}");
+        assert!(
+            reason
+                .unwrap_or_default()
+                .starts_with(refused.unwrap_or_default())
+        );
+    }
+}
 
 #[test]
 fn an_older_node_keeps_new_indices_on_the_default_placement() {

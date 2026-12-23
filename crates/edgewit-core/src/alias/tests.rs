@@ -10,6 +10,7 @@ fn alias(filter: Option<serde_json::Value>, is_write_index: Option<bool>) -> Ali
     Alias {
         filter,
         is_write_index,
+        ..Alias::default()
     }
 }
 
@@ -133,10 +134,10 @@ fn actions_parse_lists_and_single_names() {
     ErrorKind::IllegalArgumentException,
     "[alias_action] unknown field [bogus]"
 )]
-#[case::routing(
-    r#"{"actions":[{"add":{"index":"a","alias":"x","routing":"1"}}]}"#,
+#[case::hidden(
+    r#"{"actions":[{"add":{"index":"a","alias":"x","is_hidden":true}}]}"#,
     ErrorKind::IllegalArgumentException,
-    "alias setting [routing] is not supported by Edgewit"
+    "alias setting [is_hidden] is not supported by Edgewit"
 )]
 fn actions_refuse_bad_bodies(#[case] body: &str, #[case] kind: ErrorKind, #[case] reason: &str) {
     let err = parse_actions(body.as_bytes()).unwrap_err();

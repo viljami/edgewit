@@ -98,11 +98,11 @@ async fn get_shows_index_identity_settings() {
     );
 }
 
-/// Spec §4: bodies OpenSearch accepts but Edgewit refuses (no alias routing).
+/// Spec §4: bodies OpenSearch accepts but Edgewit refuses (no hidden aliases).
 #[rstest]
-#[case::alias_routing(
-    r#"{"aliases":{"a":{"routing":"1"}}}"#,
-    "alias setting [routing] is not supported by Edgewit"
+#[case::hidden_alias(
+    r#"{"aliases":{"a":{"is_hidden":true}}}"#,
+    "alias setting [is_hidden] is not supported by Edgewit"
 )]
 #[tokio::test]
 async fn create_rejects_body_beyond_edgewit_limits(#[case] body: &str, #[case] reason: &str) {
