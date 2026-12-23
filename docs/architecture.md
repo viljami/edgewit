@@ -111,6 +111,9 @@ reads a `buckets_path`, `parent` changes the buckets it stands in and `sibling` 
 (ADR 0187). `plan::place` turns a point into its distance or cell, `reader::known` reads a segment's addresses and points
 once, and `top_hits::condition` writes the query of a bucket's documents.
 
+`auto_dates` widens the buckets of an `auto_date_histogram` while it collects, `varied` clusters the numbers of a
+`variable_width_histogram`, and the `reduce` of each brings the shards' buckets together (ADR 0188).
+
 `digests` answers `percentiles`, `percentile_ranks` and `median_absolute_deviation` from a `tdigest`, `points` holds
 `geo_bounds` and `geo_centroid`, `weighted` holds `weighted_avg`, and `measure` gives the one number of a metric that
 orders buckets. `decimal` writes and reads numbers in a `format` (ADR 0156).
