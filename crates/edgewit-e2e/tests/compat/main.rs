@@ -36,6 +36,7 @@ mod cardinality;
 mod cat;
 mod cat_cluster;
 mod cat_more;
+mod cat_tables;
 mod cluster_apis;
 mod cluster_state;
 mod cluster_stats;

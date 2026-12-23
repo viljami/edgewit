@@ -1,0 +1,26 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat_tables.rs
+expression: known
+---
+{
+  "composed_of": [
+    "c",
+    "component templates comprising index template"
+  ],
+  "index_patterns": [
+    "t",
+    "template index patterns"
+  ],
+  "name": [
+    "n",
+    "template name"
+  ],
+  "order": [
+    "o,p",
+    "template application order/priority number"
+  ],
+  "version": [
+    "v",
+    "version"
+  ]
+}
