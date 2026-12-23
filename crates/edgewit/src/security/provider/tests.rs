@@ -144,8 +144,11 @@ async fn keys_are_fetched_once_and_again_when_a_token_names_another() {
     assert!(takes(&providers, &old.token()).await);
     assert_eq!(answers.asked(), 1);
 
+    pass(Duration::from_secs(600)).await;
+    assert!(takes(&providers, &old.token()).await);
+    assert_eq!(answers.asked(), 1, "kept for an hour");
+
     // A key that the provider does not have makes one more request, not one for each token.
-    pass(SHORTEST).await;
     for _ in 0..3 {
         assert!(!takes(&providers, &new.token()).await);
     }
@@ -250,6 +253,10 @@ async fn an_https_provider_is_checked(
 
 #[rstest]
 #[case::no_file(json!({"pemtrustedcas_filepath": "none.pem"}), "authc.id: cannot read pemtrustedcas_filepath")]
+#[case::no_certificate(
+    json!({"enable_ssl_client_auth": true, "pemcert_filepath": "a.pem", "pemkey_filepath": "b.pem"}),
+    "cannot read pemcert_filepath"
+)]
 #[case::no_identity(json!({"enable_ssl_client_auth": true}), "enable_ssl_client_auth needs pemcert_filepath")]
 fn files_that_are_missing_stop_the_start(#[case] tls: Value, #[case] why: &str) {
     let dir = tempfile::tempdir().unwrap();
