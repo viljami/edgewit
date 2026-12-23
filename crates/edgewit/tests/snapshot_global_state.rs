@@ -1,5 +1,5 @@
-//! A snapshot's global state (ADR 0067): templates, component templates, ingest pipelines and persistent cluster
-//! settings go into a snapshot, and a restore with `include_global_state` puts them back.
+//! A snapshot's global state (ADR 0067): templates, component templates, ingest pipelines, synonyms sets and persistent
+//! cluster settings go into a snapshot, and a restore with `include_global_state` puts them back.
 
 use std::sync::Arc;
 
@@ -50,6 +50,10 @@ async fn global_state(server: &TestServer) {
             json!({"processors": [{"set": {"field": "t", "value": "x"}}]}),
         ),
         (
+            "/_synonyms/shop",
+            json!({"synonyms_set": [{"id": "tv", "synonyms": "tv, television"}]}),
+        ),
+        (
             "/_cluster/settings",
             json!({"persistent": {"search.max_buckets": "1234"}}),
         ),
@@ -64,6 +68,7 @@ async fn change_global_state(server: &TestServer) {
         "/_index_template/logs",
         "/_component_template/base",
         "/_ingest/pipeline/tag",
+        "/_synonyms/shop",
     ] {
         server.delete(path).await.assert_status_ok();
     }
@@ -113,6 +118,7 @@ async fn a_restore_with_the_global_state_puts_it_back() {
         "/_index_template/logs",
         "/_component_template/base",
         "/_ingest/pipeline/tag",
+        "/_synonyms/shop",
     ] {
         server.get(path).await.assert_status_ok();
     }

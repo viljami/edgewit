@@ -31,9 +31,17 @@ use crate::{
     json!({"filter": {"f": {"type": "synonym_graph", "synonyms_path": "synonyms.txt"}}}),
     "[synonyms_path] is not supported by Edgewit: see the compatibility page"
 )]
-#[case::synonyms_read_again(
-    json!({"filter": {"f": {"type": "synonym", "synonyms": ["a, b"], "updateable": true}}}),
-    "[updateable] of [true] is not supported by Edgewit: it is for word lists in files, which Edgewit does not read"
+#[case::synonyms_in_a_set_and_here(
+    json!({"filter": {"f": {"type": "synonym", "synonyms": ["a, b"], "synonyms_set": "s"}}}),
+    "a synonym filter has either [synonyms] or [synonyms_set], not both"
+)]
+#[case::synonyms_set_for_indexing(
+    json!({"filter": {"f": {"type": "synonym", "synonyms_set": "s", "updateable": false}}}),
+    "[updateable] of a filter with [synonyms_set] cannot be [false]: the rules can change at any time"
+)]
+#[case::synonyms_set_that_does_not_exist(
+    json!({"filter": {"f": {"type": "synonym", "synonyms_set": "no-such-set"}}}),
+    "the synonyms set [no-such-set] does not exist: create it first with PUT /_synonyms/no-such-set"
 )]
 #[case::gap_below_0(
     json!({"analyzer": {"a": {"tokenizer": "standard", "position_increment_gap": -1}}}),

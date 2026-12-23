@@ -22,6 +22,7 @@ mod analysis_char_filters;
 mod analysis_errors;
 mod analysis_filters;
 mod analysis_index;
+mod analysis_search_only;
 mod analysis_stemmers;
 mod analysis_tokenizers;
 mod analysis_word_filters;
