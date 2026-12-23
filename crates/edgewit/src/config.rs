@@ -39,6 +39,7 @@ const KEYS: &[&str] = &[
     "cluster.initial_cluster_manager_nodes",
     "node.name",
     "node.roles",
+    "node.search.cache.size",
     "discovery.type",
     "discovery.seed_hosts",
     "transport.port",
@@ -366,6 +367,7 @@ pub fn load(
         ));
     }
     if let Some((key, reason)) = cluster::check(&config.cluster, &config.node, &config.discovery)
+        .or_else(|| crate::searchable::check(&config.node))
         .or_else(|| config.transport.tls.check())
         .or_else(|| {
             security::check(

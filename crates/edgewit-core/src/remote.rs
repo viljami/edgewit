@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::{snapshot::store::Store, store::CommitPoint};
 
 /// The bytes of a segment file in one object, so no node holds a whole file in memory.
-const PART: u64 = 8 << 20;
+pub(crate) const PART: u64 = 8 << 20;
 
 /// How long a file stays after the newest commit stopped naming it. A primary that takes over may be about to name it.
 const GRACE: Duration = Duration::from_secs(600);
@@ -205,6 +205,39 @@ impl Segments {
         Ok((manifest, Some(sent)))
     }
 
+    /// Uploads `commit` as the only one, unless there is one. Of two nodes that do so at once, both leave their files, and
+    /// the manifest of either names its own.
+    ///
+    /// # Errors
+    ///
+    /// The commit cannot be read, or the repository cannot be read or written.
+    pub fn add_first(&self, commit: &dyn Commit) -> io::Result<()> {
+        let point = commit.point()?;
+        let mut files = Vec::with_capacity(point.files.len());
+        for (name, size) in point.files {
+            let file = File {
+                name,
+                size,
+                term: 1,
+            };
+            self.upload_file(commit, &file)?;
+            files.push(file);
+        }
+        if self.latest()?.is_some() {
+            return Ok(());
+        }
+        let manifest = Manifest {
+            term: 1,
+            seq_no: point.seq_no,
+            meta: point.meta,
+            files,
+            dropped: Vec::new(),
+        };
+        let bytes = serde_json::to_vec(&manifest).map_err(io::Error::other)?;
+        self.store
+            .write(&self.commit_key(1, manifest.seq_no), &bytes)
+    }
+
     /// Part `part` of `file`, from 0; `None` after the last.
     ///
     /// # Errors
@@ -301,7 +334,7 @@ impl Segments {
         format!("{}/data/{}-{}", self.base, file.term, file.name)
     }
 
-    fn part_key(&self, file: &File, part: u64) -> String {
+    pub(crate) fn part_key(&self, file: &File, part: u64) -> String {
         format!("{}/{part}", self.file_key(file))
     }
 }

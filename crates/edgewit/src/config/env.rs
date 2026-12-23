@@ -36,6 +36,7 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
     ("cluster.name", "cluster.name"),
     ("node.name", "node.name"),
     ("node.roles", "node.roles"),
+    ("node.search.cache.size", "node.search.cache.size"),
     ("discovery.type", "discovery.type"),
     ("discovery.seed_hosts", "discovery.seed_hosts"),
     (

@@ -374,7 +374,9 @@ fn status(error: &IndexError) -> StatusCode {
         | ErrorKind::TooManyClauses
         | ErrorKind::TooManyNestedClauses
         | ErrorKind::InvalidSnapshotNameException => StatusCode::BAD_REQUEST,
-        ErrorKind::VersionConflictEngineException => StatusCode::CONFLICT,
+        ErrorKind::VersionConflictEngineException | ErrorKind::SnapshotInUseDeletionException => {
+            StatusCode::CONFLICT
+        }
         ErrorKind::RejectedExecutionException | ErrorKind::CircuitBreakingException => {
             StatusCode::TOO_MANY_REQUESTS
         }

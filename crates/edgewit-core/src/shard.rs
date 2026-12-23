@@ -76,6 +76,8 @@ pub struct Shard {
     term: term::Term,
     /// Where a remote-backed index's primary uploads to (ADR 0142).
     remote: Option<remote::Backup>,
+    /// The bytes of the segments it reads from a snapshot's repository (ADR 0143).
+    elsewhere: u64,
 }
 
 #[derive(Debug)]
@@ -110,7 +112,20 @@ impl Shard {
     ///
     /// Any tantivy or I/O failure.
     pub fn open(dir: &Path, writer_memory: usize, mappings: &Mappings) -> io::Result<Self> {
-        let (store, committed) = Store::open(&dir.join("tantivy"), writer_memory, mappings)?;
+        let opened = Store::open(&dir.join("tantivy"), writer_memory, mappings)?;
+        Self::over(dir, opened, mappings)
+    }
+
+    /// [`Shard::open`] with a store that is `opened`, as [`Store::open`] answers it, wherever its files are.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy or I/O failure.
+    pub(crate) fn over(
+        dir: &Path,
+        (store, committed): (Store, u64),
+        mappings: &Mappings,
+    ) -> io::Result<Self> {
         let (wal, records) = Wal::open(&dir.join(WAL_DIR))?;
         let mappings = Arc::new(mappings.clone());
         let mut inner = Inner {
@@ -165,6 +180,7 @@ impl Shard {
             watch: None,
             term: term::Term::default(),
             remote: None,
+            elsewhere: 0,
         })
     }
 
@@ -189,10 +205,20 @@ impl Shard {
         self.number
     }
 
-    /// The bytes the shard holds on disk: its tantivy index and its WAL.
+    /// This shard, `bytes` of whose segments are in a repository.
+    #[must_use]
+    pub(crate) fn with_elsewhere(self, bytes: u64) -> Self {
+        Self {
+            elsewhere: bytes,
+            ..self
+        }
+    }
+
+    /// The bytes of the shard: its tantivy index, on disk or in a snapshot's repository, and its WAL.
     #[must_use]
     pub fn size_on_disk(&self) -> u64 {
-        crate::engine::dir_size(&self.dir.join("tantivy"))
+        self.elsewhere
+            + crate::engine::dir_size(&self.dir.join("tantivy"))
             + crate::engine::dir_size(&self.dir.join(WAL_DIR))
     }
 

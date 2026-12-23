@@ -88,6 +88,7 @@ pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
                             .map(|(key, value)| (key.as_str(), value.as_str())),
                     ),
                     per_node: PerNode(meta.settings.shards_per_node.unwrap_or(-1)),
+                    searchable: meta.settings.searchable.is_some(),
                 },
             )
         })

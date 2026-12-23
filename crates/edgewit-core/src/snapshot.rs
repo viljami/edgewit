@@ -17,6 +17,7 @@ use crate::{
     catalog::IndexMeta,
     engine::{Engine, remote::deleted::Deleted},
     error::{ErrorKind, IndexError},
+    searchable::place::Place,
 };
 
 pub mod blobs;
@@ -61,6 +62,8 @@ pub struct Repositories {
     system: OnceLock<BTreeMap<String, Repository>>,
     /// What deleted indices left in them.
     pub(crate) deleted: Deleted,
+    /// The parts of snapshots that this node searches (ADR 0143).
+    pub cache: Place,
 }
 
 impl Repositories {
@@ -72,6 +75,7 @@ impl Repositories {
             remote: RwLock::new(None),
             system: OnceLock::new(),
             deleted: Deleted::default(),
+            cache: Place::new(data_dir),
         }
     }
 
@@ -265,7 +269,7 @@ impl Repositories {
 }
 
 /// The body that creates an index like `meta`: its `GET /{index}` rendering without the settings OpenSearch sets
-/// itself (`uuid`, `creation_date`, `provided_name`, `version`, `replication`, `remote_store`).
+/// itself (`uuid`, `creation_date`, `provided_name`, `version`, `replication`, `remote_store`, `searchable_snapshot`, `store`).
 #[must_use]
 pub fn create_body(meta: &IndexMeta) -> Value {
     let mut body = crate::render::index(meta);
@@ -277,6 +281,8 @@ pub fn create_body(meta: &IndexMeta) -> Value {
             "version",
             "replication",
             "remote_store",
+            "searchable_snapshot",
+            "store",
         ] {
             settings.remove(private);
         }

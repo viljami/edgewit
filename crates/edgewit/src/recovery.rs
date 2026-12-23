@@ -12,7 +12,7 @@ use axum::{
     response::Response,
 };
 use edgewit_cluster::Member;
-use edgewit_core::{catalog::IndexMeta, engine::Engine};
+use edgewit_core::{catalog::IndexMeta, engine::Engine, settings::searchable::Searchable};
 use serde_json::{Map, Value, json};
 
 use crate::{
@@ -40,6 +40,8 @@ pub enum Source {
     ExistingStore,
     /// The index's repositories (ADR 0142).
     RemoteStore,
+    /// The snapshot the index is searched from (ADR 0143).
+    Snapshot(Searchable),
     /// Another node's copy: the record of that recovery.
     Peer(PeerRecovery),
 }
@@ -64,7 +66,7 @@ impl Entry {
     pub fn done(&self) -> bool {
         match &self.source {
             Source::Peer(peer) => peer.done,
-            Source::EmptyStore | Source::ExistingStore | Source::RemoteStore => true,
+            _ => true,
         }
     }
 
@@ -200,7 +202,9 @@ pub(crate) fn local(node: &Node) -> Member {
 
 /// The store a primary recovered from, by when its index was created.
 fn store(meta: &IndexMeta, started: u64) -> Source {
-    if meta.creation_date >= started {
+    if let Some(of) = &meta.settings.searchable {
+        Source::Snapshot(of.clone())
+    } else if meta.creation_date >= started {
         Source::EmptyStore
     } else {
         Source::ExistingStore
@@ -258,7 +262,7 @@ pub fn in_cluster(
             };
             let from = match &source {
                 Source::Peer(peer) => state.members.get(&peer.source).cloned(),
-                Source::EmptyStore | Source::ExistingStore | Source::RemoteStore => None,
+                _ => None,
             };
             entries.push(Entry {
                 shard,
@@ -322,12 +326,19 @@ pub fn render_entry(entry: &Entry) -> Value {
         Source::EmptyStore => ("EMPTY_STORE", 0, 0),
         Source::ExistingStore => ("EXISTING_STORE", 0, 0),
         Source::RemoteStore => ("REMOTE_STORE", 0, 0),
+        Source::Snapshot(_) => ("SNAPSHOT", 0, 0),
         Source::Peer(peer) if peer.catch_up => ("PEER", peer.ops, 0),
         Source::Peer(peer) => ("PEER", 0, peer.bytes),
     };
     let source = match (&entry.source, &entry.from) {
         (_, Some(from)) => describe(from),
         (Source::Peer(peer), None) => json!({ "id": peer.source }),
+        (Source::Snapshot(of), None) => json!({
+            "repository": of.repository,
+            "snapshot": of.snapshot,
+            "index": of.index,
+            "isSearchableSnapshot": true,
+        }),
         _ => json!({}),
     };
     let total_time = entry.stop_ms.saturating_sub(entry.start_ms);

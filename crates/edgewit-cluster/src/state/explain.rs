@@ -68,7 +68,7 @@ impl<'a> Deciders<'a> {
         let data: Vec<&String> = state
             .members
             .values()
-            .filter(|member| member.is_data() && state.live.contains(&member.id))
+            .filter(|member| state.is_holder(member))
             .map(|member| &member.id)
             .collect();
         let levels = state
@@ -124,8 +124,9 @@ impl<'a> Deciders<'a> {
             deciders.push(self.enable(copy));
             deciders.push(self.same_shard(uuid, shard, copies, node));
         }
+        deciders.extend(self.pool(uuid, node));
         deciders.push(self.filter(uuid, node));
-        deciders.push(self.disk(node, ask));
+        deciders.push(self.disk(uuid, node, ask));
         let placing = match ask {
             Ask::Allocate { .. } => Placing::New,
             Ask::Remain => Placing::Stays,
@@ -191,6 +192,13 @@ impl<'a> Deciders<'a> {
         )
     }
 
+    /// The refusal of a node without the role for the index.
+    fn pool(&self, uuid: &str, node: &str) -> Option<Decider> {
+        let index = self.state.metadata.indices.get(uuid)?;
+        let refusal = index.misfit(self.state.members.get(node)?)?;
+        Some(Decider::new("target_pool", Some(refusal), ""))
+    }
+
     fn filter(&self, uuid: &String, node: &String) -> Decider {
         let refusal = self
             .state
@@ -217,8 +225,17 @@ impl<'a> Deciders<'a> {
         )
     }
 
-    fn disk(&self, node: &String, ask: Ask<'_>) -> Decider {
-        let thresholds = &self.state.metadata.disk;
+    fn disk(&self, uuid: &String, node: &String, ask: Ask<'_>) -> Decider {
+        let metadata = &self.state.metadata;
+        if metadata
+            .indices
+            .get(uuid)
+            .is_some_and(|index| index.searchable)
+        {
+            let why = "a shard searched from a snapshot takes no room but in the node's cache";
+            return Decider::new("disk_threshold", None, why);
+        }
+        let thresholds = &metadata.disk;
         let free = self.state.disk.get(node).map_or(0, |disk| disk.free);
         let Some(level) = self.levels.get(node) else {
             let why = if !thresholds.enabled {

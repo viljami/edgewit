@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use crate::catalog::IndexMeta;
+use crate::{catalog::IndexMeta, settings::searchable::Searchable};
 
 /// What OpenSearch 3.10.1 reports as `index.version.created`; not stored, since it never varies (ADR 0005).
 const VERSION_CREATED: &str = "137317927";
@@ -29,6 +29,9 @@ pub fn index(meta: &IndexMeta) -> Value {
             "segment": { "repository": remote.segments },
             "translog": { "repository": remote.translog },
         });
+    }
+    for (key, value) in meta.settings.searchable.iter().flat_map(Searchable::render) {
+        settings[key] = value;
     }
     if let Some(expand) = &meta.settings.auto_expand_replicas {
         settings["auto_expand_replicas"] = expand.as_str().into();

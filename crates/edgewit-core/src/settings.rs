@@ -113,6 +113,9 @@ pub struct IndexSettings {
     /// Where a remote-backed index keeps its segments and its write-ahead log (ADR 0142).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remote_store: Option<remote_store::RemoteStore>,
+    /// The snapshot the index is searched from, without a copy of its own (ADR 0143).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub searchable: Option<searchable::Searchable>,
     /// How large a query, the mappings and a document may be ([`Limits`]).
     #[serde(flatten)]
     pub limits: Limits,
@@ -148,6 +151,7 @@ impl Default for IndexSettings {
             follower_of: None,
             segment_replication: false,
             remote_store: None,
+            searchable: None,
             limits: Limits::default(),
             without_effect: std::collections::BTreeMap::new(),
             analysis: Definitions::default(),
@@ -212,7 +216,11 @@ impl IndexSettings {
     /// `illegal_argument_exception` for what spec §4 refuses beyond OpenSearch.
     pub fn parse(value: &Value) -> Result<Self, IndexError> {
         let mut settings = Self::default();
-        let (private, own): (Vec<_>, Vec<_>) = flat(value)
+        let (snapshot, given): (Vec<_>, Vec<_>) = flat(value)
+            .into_iter()
+            .partition(|(key, value)| searchable::is_known(key, value.as_deref()));
+        settings.searchable = searchable::parse(&snapshot)?;
+        let (private, own): (Vec<_>, Vec<_>) = given
             .into_iter()
             .partition(|(key, _)| remote_store::is_known(key));
         for (key, value) in own {
@@ -458,6 +466,7 @@ mod limits;
 pub mod placement;
 pub mod remote_store;
 mod replicas;
+pub mod searchable;
 mod time;
 mod update;
 mod without_effect;
