@@ -137,7 +137,7 @@ The remote can be OpenSearch, Elasticsearch 7 or later, or another Edgewit. The 
 
 ## Copy back to OpenSearch
 
-The same request works the other way (vNEXT). List Edgewit in the `opensearch.yml` of the OpenSearch node:
+The same request works the other way (7.4.0). List Edgewit in the `opensearch.yml` of the OpenSearch node:
 
 ```yaml
 reindex.remote.allowlist: ["edge.example.com:9200"]
