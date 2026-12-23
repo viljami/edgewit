@@ -146,6 +146,10 @@ async fn a_restricted_user_reads_only_what_the_roles_leave_on_every_node() {
     let (status, searched) = cluster
         .call(coordinator, Method::POST, "/people/_search", Some(&body))
         .await;
+    let dfs = "/people/_search?search_type=dfs_query_then_fetch";
+    let (_, weighed) = cluster
+        .call(coordinator, Method::POST, dfs, Some(&body))
+        .await;
     let count = cluster.get(coordinator, "/people/_count").await;
     let by_ssn = json!({"query": {"term": {"ssn": "ssn-1"}}}).to_string();
     let (_, hidden) = cluster
@@ -169,6 +173,7 @@ async fn a_restricted_user_reads_only_what_the_roles_leave_on_every_node() {
         searched["aggregations"]["owners"]["buckets"],
         json!([{"key": "kirk", "doc_count": 3}])
     );
+    assert_eq!(weighed["hits"]["hits"], searched["hits"]["hits"]);
     assert_eq!(count["count"], 3);
     assert_eq!(hidden["hits"]["total"]["value"], 0, "{hidden}");
     assert_restricted(&mine["_source"]);

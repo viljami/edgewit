@@ -4,7 +4,7 @@ use axum::http::Uri;
 use rstest::rstest;
 use serde_json::json;
 
-use super::{action, asked, last, merged, replaced};
+use super::{action, asked, counted, last, merged, replaced};
 
 #[rstest]
 #[case::delete("/logs/_delete_by_query?wait_for_completion=false", true)]
@@ -73,4 +73,15 @@ fn the_parts_add_up_and_the_first_error_wins() {
         merged(failed),
         Err(json!({"type": "index_not_found_exception"}))
     );
+}
+
+#[test]
+fn the_status_has_the_counters_of_the_merged_response() {
+    let response = json!({
+        "total": 7, "created": 1, "updated": 2, "deleted": 3, "batches": 4, "version_conflicts": 5, "noops": 6
+    });
+    let status = counted(&response);
+    assert_eq!((status.total, status.created, status.updated), (7, 1, 2));
+    assert_eq!((status.deleted, status.batches), (3, 4));
+    assert_eq!((status.version_conflicts, status.noops), (5, 6));
 }

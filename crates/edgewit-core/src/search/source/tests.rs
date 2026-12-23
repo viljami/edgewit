@@ -35,3 +35,12 @@ fn a_pattern_cannot_be_both_included_and_excluded() {
         "The same entry [a] cannot be both included and excluded in _source."
     );
 }
+
+#[rstest]
+#[case::disabled(json!(false))]
+#[case::both(json!({"includes": ["b"], "excludes": ["b.d"]}))]
+fn a_filter_reads_back_from_its_value(#[case] asked: Value) {
+    let filter = SourceFilter::parse(&asked).unwrap();
+    assert_eq!(filter.as_value(), asked);
+    assert_eq!(SourceFilter::parse(&filter.as_value()).unwrap(), filter);
+}

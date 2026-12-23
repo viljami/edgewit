@@ -72,6 +72,12 @@ async fn a_background_request_runs_on_every_node_and_any_node_reads_its_result()
         (Some(5), Some(5)),
         "{updated}"
     );
+    let status = &updated["task"]["status"];
+    assert_eq!(status["updated"], 5, "{updated}");
+    assert_eq!(
+        status["batches"], updated["response"]["batches"],
+        "{updated}"
+    );
     assert_eq!(
         (
             copied["response"]["total"].as_u64(),
