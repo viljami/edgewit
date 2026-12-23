@@ -30,9 +30,8 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::ParseException => IndexError::parse("unknown key [foo] for create index"),
         ErrorKind::SettingsException => IndexError::settings("unknown setting [index.foo]"),
         ErrorKind::ResourceAlreadyExistsException => IndexError::already_exists("logs"),
-        ErrorKind::MapperParsingException => {
-            IndexError::mapper_parsing("No handler for type [nope] declared on field [f]")
-        }
+        ErrorKind::MapperParsingException => IndexError::mapper_parsing("no handler for [nope]"),
+        ErrorKind::MapperException => IndexError::of(kind, "analyzer [a] is not allowed"),
         ErrorKind::IoException => IndexError::from(std::io::Error::other("disk full")),
         ErrorKind::StrictDynamicMappingException => {
             IndexError::strict_dynamic_mapping("strict", "x", "_doc")
@@ -142,6 +141,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::class_not_found(ErrorKind::ClassNotFoundException, StatusCode::BAD_REQUEST)]
 #[case::parse(ErrorKind::ParseException, StatusCode::BAD_REQUEST)]
 #[case::mapper_parsing(ErrorKind::MapperParsingException, StatusCode::BAD_REQUEST)]
+#[case::mapper(ErrorKind::MapperException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::settings(ErrorKind::SettingsException, StatusCode::BAD_REQUEST)]
 #[case::io(ErrorKind::IoException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::strict(ErrorKind::StrictDynamicMappingException, StatusCode::BAD_REQUEST)]

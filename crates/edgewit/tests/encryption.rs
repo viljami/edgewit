@@ -167,6 +167,10 @@ impl Running {
                 r#"{"processors":[{"set":{"field":"a","value":"secretvalue"}}]}"#,
             ),
             (
+                "/_synonyms/secretset",
+                r#"{"synonyms_set":[{"id":"a","synonyms":"secretword, b"}]}"#,
+            ),
+            (
                 "/_index_template/secrettemplate",
                 r#"{"index_patterns":["secret*"]}"#,
             ),
@@ -181,6 +185,7 @@ impl Running {
         for (path, text) in [
             ("/_cluster/settings", "secretnode"),
             ("/_ingest/pipeline/secretpipeline", "secretvalue"),
+            ("/_synonyms/secretset", "secretword"),
             ("/_index_template/secrettemplate", "secret*"),
             (
                 "/secretindex/_search?q=secretfield:secretvalue",

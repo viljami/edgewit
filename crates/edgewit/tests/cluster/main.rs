@@ -54,6 +54,7 @@ mod silent_store;
 mod slow;
 mod snapshots;
 mod stats;
+mod synonyms;
 mod tasks;
 mod tls;
 mod transport;
