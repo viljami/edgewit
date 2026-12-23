@@ -35,5 +35,8 @@ subtle = { version = "2.6", default-features = false }
 zxcvbn = { version = "3.1.2", default-features = false }
 
 [dev-dependencies]
+edgewit-testkit-saml = { path = "../edgewit-testkit-saml" }
+# An RSA key that signs requests, made when the tests run (ADR 0176).
+rsa = { version = "0.10", features = ["pkcs1v15"] }
 rstest = "0.26"
 tempfile = "3.27.0"

@@ -2,7 +2,11 @@
 
 use std::{
     path::Path,
-    sync::atomic::{AtomicUsize, Ordering},
+    sync::{
+        RwLock,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
 };
 
 use axum::{Router, extract::State, http::StatusCode, routing::get};
@@ -16,7 +20,10 @@ use rstest::rstest;
 use serde_json::json;
 
 use super::*;
-use crate::security::tests::fixture::{file, fixture_with};
+use crate::security::{
+    fetch::{LONGEST, SHORTEST},
+    tests::fixture::{file, fixture_with},
+};
 
 /// A key of the provider.
 struct Signer {

@@ -97,6 +97,7 @@ workspace = true
 h2 = "0.4"
 http = "1"
 edgewit-testkit-ports = { path = "../edgewit-testkit-ports" }
+edgewit-testkit-saml = { path = "../edgewit-testkit-saml" }
 edgewit-testkit-snapshot = { path = "../edgewit-testkit-snapshot" }
 axum-test = "21.1.0"
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }

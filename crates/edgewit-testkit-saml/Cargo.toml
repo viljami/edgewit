@@ -1,0 +1,17 @@
+[package]
+name = "edgewit-testkit-saml"
+description = "A SAML identity provider for tests: its metadata, and signed answers about a user (test helper)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = "0.22"
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
+ring = "0.17.14"
