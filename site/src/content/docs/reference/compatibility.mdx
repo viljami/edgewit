@@ -48,7 +48,8 @@ or the OpenSearch Docker image's environment variables.
 `keyword`, `text`, `long`, `integer`, `short`, `byte`, `double`, `float`, [`half_float` and `scaled_float`](../../guides/mappings/#decimals-in-less-space) (vNEXT), [`unsigned_long`](../../guides/mappings/#counters-past-a-long) (vNEXT), `boolean`, `date` (with all of OpenSearch's
 [built-in formats](../../guides/mappings/#date-formats), vNEXT, and Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or
 `dd.MM.yyyy[ HH:mm]`, joined with `||`), [`date_nanos`](../../guides/mappings/#dates-to-the-nanosecond) (vNEXT), `ip`
-(IPv4 and IPv6), `geo_point` (every OpenSearch input form), `completion` (vNEXT; without `contexts`), and `object`, flattened to dotted paths. `text` fields may have sub-fields, such as a `keyword` under `request.raw`.
+(IPv4 and IPv6), `geo_point` (every OpenSearch input form), `completion` (vNEXT; without `contexts`), `object`, flattened to dotted paths, and
+[`alias`](../../guides/mappings/#a-second-name-for-a-field) (vNEXT). `text` fields may have sub-fields, such as a `keyword` under `request.raw`.
 
 ## Queries
 
