@@ -899,6 +899,7 @@ dependencies = [
  "md-5",
  "num-traits",
  "regex-automata",
+ "ring",
  "rstest",
  "serde",
  "serde_json",

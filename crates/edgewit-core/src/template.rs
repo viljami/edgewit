@@ -297,7 +297,7 @@ impl Templates {
         guard: &'a mut MutexGuard<'_, Option<BTreeMap<String, IndexTemplate>>>,
     ) -> Result<&'a BTreeMap<String, IndexTemplate>, IndexError> {
         if guard.is_none() {
-            let map = match std::fs::read(self.dir.join(self.file)) {
+            let map = match crate::atomic_file::read(&self.dir.join(self.file)) {
                 Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other)?,
                 Err(err) if err.kind() == io::ErrorKind::NotFound => BTreeMap::new(),
                 Err(err) => return Err(err.into()),

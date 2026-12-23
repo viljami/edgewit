@@ -4,7 +4,7 @@
 //! In a cluster the file is the same on every node: a change is published through the cluster state (ADR 0099).
 
 use std::{
-    fs, io,
+    io,
     path::{Path, PathBuf},
     sync::{PoisonError, RwLock},
     time::{SystemTime, UNIX_EPOCH},
@@ -108,7 +108,7 @@ impl Tokens {
 /// The keys kept in `dir`.
 fn read(dir: &Path) -> Result<Vec<ApiToken>, String> {
     let path = dir.join(FILE);
-    match fs::read(&path) {
+    match edgewit_core::atomic_file::read(&path) {
         Ok(bytes) => serde_json::from_slice(&bytes)
             .map_err(|err| format!("cannot parse {}: {err}", path.display())),
         Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),

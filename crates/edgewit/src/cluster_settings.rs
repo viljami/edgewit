@@ -129,11 +129,12 @@ impl Store {
     ///
     /// The file cannot be read or parsed.
     pub fn load(dir: &Path) -> io::Result<Self> {
-        let mut persistent: Map<String, Value> = match std::fs::read(dir.join(FILE)) {
-            Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other)?,
-            Err(err) if err.kind() == io::ErrorKind::NotFound => Map::new(),
-            Err(err) => return Err(err),
-        };
+        let mut persistent: Map<String, Value> =
+            match edgewit_core::atomic_file::read(&dir.join(FILE)) {
+                Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other)?,
+                Err(err) if err.kind() == io::ErrorKind::NotFound => Map::new(),
+                Err(err) => return Err(err),
+            };
         // Releases before 6.0 kept it, though it changed nothing.
         if persistent.remove(RECOVERY_RATE).is_some() {
             tracing::warn!("ignoring the cluster setting [{RECOVERY_RATE}]: {NOT_THROTTLED}");

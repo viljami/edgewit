@@ -11,7 +11,9 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use tantivy::directory::{Directory as _, FileHandle, MmapDirectory, OwnedBytes};
+use tantivy::directory::{Directory, FileHandle, OwnedBytes};
+
+use crate::{store::sealed, vault};
 
 /// How many parts are read from repositories at once: requests for the same one always wait for each other.
 const LANES: usize = 16;
@@ -21,7 +23,7 @@ const LANES: usize = 16;
 pub struct Cache {
     dir: PathBuf,
     /// Maps the files into memory, so the kernel decides what of them stays there.
-    files: MmapDirectory,
+    files: Box<dyn Directory>,
     size: u64,
     parts: Mutex<Parts>,
     lanes: [Mutex<()>; LANES],
@@ -118,7 +120,7 @@ impl Cache {
         }
         let cache = Self {
             dir: dir.to_owned(),
-            files: MmapDirectory::open(dir).map_err(io::Error::other)?,
+            files: sealed::open(dir)?,
             size,
             parts: Mutex::new(parts),
             lanes: Default::default(),
@@ -184,6 +186,8 @@ impl Cache {
     /// Writes the part `name` and maps it, so it stays readable when it has to go at once.
     fn keep(&self, name: &str, bytes: &[u8]) -> io::Result<Arc<dyn FileHandle>> {
         let new = self.dir.join(format!("{name}.new"));
+        let sealed = vault::of(&new).map(|vault| vault.seal(bytes)).transpose()?;
+        let bytes = sealed.as_deref().unwrap_or(bytes);
         fs::write(&new, bytes)?;
         fs::rename(&new, self.dir.join(name))?;
         let part = self.files.get_file_handle(Path::new(name));

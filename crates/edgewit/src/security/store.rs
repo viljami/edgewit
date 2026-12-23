@@ -127,7 +127,7 @@ impl Store {
         let Some(dir) = &self.dir else {
             return Ok(None);
         };
-        match fs::read(dir.join(file)) {
+        match atomic_file::read(&dir.join(file)) {
             Ok(bytes) => Ok(Some(bytes)),
             Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(err) => Err(err.to_string()),
@@ -190,7 +190,7 @@ pub fn load_audit(security: &Security, store: &Store) -> Result<AuditConfig, Str
         return from_files();
     };
     let stored = dir.join(AUDIT_FILE);
-    match fs::read(&stored) {
+    match atomic_file::read(&stored) {
         Ok(bytes) => serde_json::from_slice::<serde_json::Value>(&bytes)
             .map_err(|err| err.to_string())
             .and_then(audit_config::from_value)
@@ -225,7 +225,7 @@ pub fn load(
         dir: Some(data_dir.join(DIR)),
     };
     let stored = data_dir.join(DIR).join(FILE);
-    let config = match fs::read(&stored) {
+    let config = match atomic_file::read(&stored) {
         Ok(bytes) => {
             let mut config: SecurityConfig = serde_json::from_slice(&bytes)
                 .map_err(|err| format!("cannot parse {}: {err}", stored.display()))?;

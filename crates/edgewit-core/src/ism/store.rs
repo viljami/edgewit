@@ -426,7 +426,7 @@ impl Store {
         guard: &'a mut MutexGuard<'_, Option<Registry>>,
     ) -> Result<&'a Registry, IndexError> {
         if guard.is_none() {
-            let registry = match std::fs::read(self.dir.join(FILE)) {
+            let registry = match crate::atomic_file::read(&self.dir.join(FILE)) {
                 Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other)?,
                 Err(err) if err.kind() == io::ErrorKind::NotFound => Registry::default(),
                 Err(err) => return Err(err.into()),

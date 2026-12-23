@@ -188,7 +188,7 @@ impl RaftLogStorage<TypeConfig> for LogStore {
 
 /// `path` parsed, or `None` when it does not exist.
 pub(crate) fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> io::Result<Option<T>> {
-    match std::fs::read(path) {
+    match edgewit_core::atomic_file::read(path) {
         Ok(bytes) => serde_json::from_slice(&bytes).map(Some).map_err(|err| {
             io::Error::new(
                 io::ErrorKind::InvalidData,
