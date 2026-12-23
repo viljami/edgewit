@@ -15,6 +15,7 @@ use super::{
 use crate::{
     breaker::{self, Charge},
     error::IndexError,
+    search::column::Num,
     stop,
 };
 
@@ -282,16 +283,13 @@ fn listed(
 }
 
 fn as_f64(key: &Key) -> f64 {
-    match key {
-        Key::Long(n) => to_f64(*n),
-        Key::Double(x) => *x,
-        Key::Text(_) => f64::NAN,
-    }
+    key.number().map_or(f64::NAN, Num::as_f64)
 }
 
 fn key_value(key: &Key) -> Value {
     match key {
         Key::Long(n) => Value::from(*n),
+        Key::Big(n) => Value::from(*n),
         Key::Double(x) => number(*x),
         Key::Text(text) => Value::String(text.to_string()),
     }

@@ -260,7 +260,9 @@ fn cast(kind: &FieldType, value: Value) -> Value {
                 .parse::<i64>()
                 .map_or(Value::Null, Value::from),
         },
-        FieldType::Double | FieldType::Float => Num::Real(number.real()).value(),
+        FieldType::Double | FieldType::Float | FieldType::HalfFloat | FieldType::ScaledFloat(_) => {
+            Num::Real(number.real()).value()
+        }
         _ => value,
     }
 }

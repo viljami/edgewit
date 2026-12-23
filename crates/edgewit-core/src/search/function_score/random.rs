@@ -218,9 +218,19 @@ impl OnShard {
 
     /// The first of the values of `doc` as texts, which OpenSearch sorts as such.
     fn first(&self, columns: &Columns, doc: DocId) -> Option<String> {
-        let is_float = matches!(self.by, By::Value(_, FieldType::Double | FieldType::Float));
+        let is_float = matches!(
+            self.by,
+            By::Value(
+                _,
+                FieldType::Double
+                    | FieldType::Float
+                    | FieldType::HalfFloat
+                    | FieldType::ScaledFloat(_)
+            )
+        );
         let numbers = columns.numbers(doc).map(|number| match number {
             Num::Int(n) if !is_float => n.to_string(),
+            Num::Big(n) => n.to_string(),
             number => java_double(number.as_f64()),
         });
         let flags = columns.bools(doc).map(|flag| u8::from(flag).to_string());

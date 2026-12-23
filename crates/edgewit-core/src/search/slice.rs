@@ -159,8 +159,11 @@ pub fn restrict(
                 | FieldType::Integer
                 | FieldType::Short
                 | FieldType::Byte
+                | FieldType::UnsignedLong
                 | FieldType::Double
                 | FieldType::Float
+                | FieldType::HalfFloat
+                | FieldType::ScaledFloat(_)
                 | FieldType::Date(_),
             ) if ctx.mappings.has_doc_values(&slice.field) => By::Number(slice.field.clone()),
             Some(_) => {
@@ -319,6 +322,7 @@ fn floor_mod(value: i64, max: i64) -> i64 {
 fn sortable(value: Num) -> i64 {
     match value {
         Num::Int(n) => n,
+        Num::Big(n) => n.cast_signed(),
         Num::Float(f) => {
             let bits = i64::from_ne_bytes(f.to_bits().to_ne_bytes());
             bits ^ ((bits >> 63) & i64::MAX)

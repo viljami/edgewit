@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use super::{DEFAULT_DATE_FORMAT, FieldType, MappingUpdate, Mappings, Properties};
-use crate::{analysis::registry::Analyzers, error::IndexError};
+use crate::{aggs::render::java_double, analysis::registry::Analyzers, error::IndexError};
 
 impl Mappings {
     /// Applies `update`: its `dynamic` when given, and its fields, added at any depth. On an error `self` may be
@@ -128,6 +128,14 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
                 "Mapper for [{path}] conflicts with existing mapper:\n\tCannot update parameter [format] from [{}] to [{}]",
                 shown(current),
                 shown(added)
+            )))
+        }
+        (FieldType::ScaledFloat(current), FieldType::ScaledFloat(added)) if current != added => {
+            Err(IndexError::illegal_argument(format!(
+                "Mapper for [{path}] conflicts with existing mapper:\n\tCannot update parameter [scaling_factor] from \
+                 [{}] to [{}]",
+                java_double(current.get()),
+                java_double(added.get())
             )))
         }
         (current, added) if current.name() != added.name() => {

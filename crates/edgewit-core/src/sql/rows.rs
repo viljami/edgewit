@@ -11,6 +11,7 @@ use super::{
 use crate::{
     date_format, date_render, fields, geo, java_hash,
     mapping::{DEFAULT_DATE_FORMAT, FieldType, Mappings},
+    unsigned,
 };
 
 /// One column of the answer.
@@ -224,11 +225,14 @@ pub fn cell(kind: &FieldType, value: &Value) -> Value {
             Value::String(text) => text.parse::<i64>().map_or(Value::Null, Value::from),
             other => other.clone(),
         },
-        FieldType::Double | FieldType::Float => match value {
-            Value::String(text) => text.parse::<f64>().map_or(Value::Null, Value::from),
-            Value::Number(number) => number.as_f64().map_or(Value::Null, Value::from),
-            other => other.clone(),
-        },
+        FieldType::UnsignedLong => unsigned::cut(value).map_or(Value::Null, Value::from),
+        FieldType::Double | FieldType::Float | FieldType::HalfFloat | FieldType::ScaledFloat(_) => {
+            match value {
+                Value::String(text) => text.parse::<f64>().map_or(Value::Null, Value::from),
+                Value::Number(number) => number.as_f64().map_or(Value::Null, Value::from),
+                other => other.clone(),
+            }
+        }
         FieldType::GeoPoint => geo::parse_wrapped(value).map_or(
             Value::Null,
             |point| json!({"lat": point.lat, "lon": point.lon}),

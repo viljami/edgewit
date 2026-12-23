@@ -32,8 +32,11 @@ pub fn numeric(ctx: &Context<'_>, field: &str) -> Result<(), IndexError> {
             | FieldType::Integer
             | FieldType::Short
             | FieldType::Byte
+            | FieldType::UnsignedLong
             | FieldType::Double
             | FieldType::Float
+            | FieldType::HalfFloat
+            | FieldType::ScaledFloat(_)
             | FieldType::Date(_)
             | FieldType::Boolean,
         )

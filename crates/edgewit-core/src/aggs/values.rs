@@ -16,6 +16,7 @@ use crate::{
     geo::{self, Point, Refusal},
     mapping::FieldType,
     search::column::{Columns, Num},
+    unsigned,
 };
 
 /// How a field's values read and show.
@@ -30,6 +31,8 @@ pub enum Typed {
     Ip,
     /// `long`, `integer`, `short` and `byte`.
     Integer,
+    /// `unsigned_long`.
+    Unsigned,
     Double,
     /// A `float`: values at `f32` precision, widened.
     Float,
@@ -49,8 +52,9 @@ impl Typed {
             Some(FieldType::Long | FieldType::Integer | FieldType::Short | FieldType::Byte) => {
                 Self::Integer
             }
-            Some(FieldType::Double) => Self::Double,
-            Some(FieldType::Float) => Self::Float,
+            Some(FieldType::UnsignedLong) => Self::Unsigned,
+            Some(FieldType::Double | FieldType::ScaledFloat(_)) => Self::Double,
+            Some(FieldType::Float | FieldType::HalfFloat) => Self::Float,
             Some(FieldType::Boolean) => Self::Bool,
             Some(date @ FieldType::Date(_)) => Self::Date(
                 format
@@ -87,10 +91,13 @@ impl Typed {
                 out.extend(points.iter().map(|point| Val::Point(point.stored())));
             }
             Self::Bool => out.extend(columns.bools(doc).map(|b| Val::Int(i64::from(b)))),
-            Self::Integer | Self::Date(_) => out.extend(columns.numbers(doc).map(|n| match n {
-                Num::Int(n) => Val::Int(n),
-                Num::Float(f) => Val::Float(f),
-            })),
+            Self::Integer | Self::Unsigned | Self::Date(_) => {
+                out.extend(columns.numbers(doc).map(|n| match n {
+                    Num::Int(n) => Val::Int(n),
+                    Num::Big(n) => Val::Big(n),
+                    Num::Float(f) => Val::Float(f),
+                }));
+            }
             Self::Double | Self::Float => {
                 out.extend(columns.numbers(doc).map(|n| Val::Float(n.as_f64())));
             }
@@ -124,6 +131,7 @@ impl Typed {
                     None => Val::Float(f),
                 })
             }),
+            Self::Unsigned => unsigned::read(&text).ok().map(|read| Val::of(read.whole)),
             Self::Double | Self::Float => java_double(&text).map(Val::Float),
             Self::Date(format) => date_format::parse(format, &text, Fill::Start).map(Val::Int),
         }
@@ -151,7 +159,9 @@ impl Typed {
             Self::Bool => Some(IndexError::illegal_argument(format!(
                 "Cannot parse boolean [{text}], expected either [true] or [false]"
             ))),
-            Self::Integer | Self::Double | Self::Float => Some(IndexError::number_format(&text)),
+            Self::Integer | Self::Unsigned | Self::Double | Self::Float => {
+                Some(IndexError::number_format(&text))
+            }
             Self::Date(format) => Some(crate::date_math::unparsable(&text, format)),
         }
     }
@@ -207,6 +217,8 @@ impl Typed {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Val {
     Int(i64),
+    /// A whole number past the end of an `i64`.
+    Big(u64),
     Float(f64),
     Text(String),
     /// A `geo_point`.
@@ -214,11 +226,17 @@ pub enum Val {
 }
 
 impl Val {
+    #[must_use]
+    pub fn of(number: u64) -> Self {
+        i64::try_from(number).map_or(Self::Big(number), Self::Int)
+    }
+
     /// The value as a number; keywords have none.
     #[must_use]
     pub fn number(&self) -> Option<f64> {
         match self {
             Self::Int(n) => Some(to_f64(*n)),
+            Self::Big(n) => Some(n.as_()),
             Self::Float(f) => Some(*f),
             Self::Text(_) | Self::Point(_) => None,
         }
@@ -229,6 +247,7 @@ impl Val {
     pub fn key(&self) -> Key {
         match self {
             Self::Int(n) => Key::Long(*n),
+            Self::Big(n) => Key::Big(*n),
             Self::Float(f) => Key::Double(*f),
             Self::Text(text) => Key::Text(text.as_str().into()),
             Self::Point(point) => Key::Text(point.indexed().into()),
@@ -243,12 +262,25 @@ pub enum Key {
     Double(f64),
     /// Shared by the buckets of one value.
     Text(Arc<str>),
+    /// A whole number past the end of an `i64`. Last, because nodes send each other keys by their place here.
+    Big(u64),
 }
 
 impl Key {
+    /// The key as a number; a text is none.
+    #[must_use]
+    pub fn number(&self) -> Option<Num> {
+        match self {
+            Self::Long(n) => Some(Num::Int(*n)),
+            Self::Big(n) => Some(Num::Big(*n)),
+            Self::Double(n) => Some(Num::Float(*n)),
+            Self::Text(_) => None,
+        }
+    }
+
     fn rank(&self) -> u8 {
         match self {
-            Self::Long(_) | Self::Double(_) => 0,
+            Self::Long(_) | Self::Big(_) | Self::Double(_) => 0,
             Self::Text(_) => 1,
         }
     }
@@ -259,10 +291,10 @@ impl Ord for Key {
         match (self, other) {
             (Self::Long(a), Self::Long(b)) => a.cmp(b),
             (Self::Text(a), Self::Text(b)) => a.as_bytes().cmp(b.as_bytes()),
-            (Self::Double(a), Self::Double(b)) => a.total_cmp(b),
-            (Self::Long(a), Self::Double(b)) => to_f64(*a).total_cmp(b),
-            (Self::Double(a), Self::Long(b)) => a.total_cmp(&to_f64(*b)),
-            _ => self.rank().cmp(&other.rank()),
+            (a, b) => match (a.number(), b.number()) {
+                (Some(a), Some(b)) => a.compare(b),
+                _ => a.rank().cmp(&b.rank()),
+            },
         }
     }
 }

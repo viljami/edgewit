@@ -128,12 +128,15 @@ impl Bounds {
     ) -> Option<Self> {
         let column = columns.only_i64()?;
         let ranges = match test {
-            super::Test::Between(lower, upper) => vec![super::int_range(lower, upper)?],
+            super::Test::Between(lower, upper) => {
+                let range = super::whole_range(lower, upper)?;
+                super::clip(range, i64::MIN, i64::MAX).into_iter().collect()
+            }
             super::Test::AnyOf(values) => values
                 .iter()
                 .map(|value| match value {
                     super::Num::Int(n) => Some(*n..=*n),
-                    super::Num::Float(_) => None,
+                    super::Num::Big(_) | super::Num::Float(_) => None,
                 })
                 .collect::<Option<_>>()?,
             _ => return None,

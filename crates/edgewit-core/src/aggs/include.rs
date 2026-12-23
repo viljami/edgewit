@@ -314,6 +314,7 @@ fn hash(key: &Key, is_ip: bool) -> i64 {
             None => murmur3(text.as_bytes(), SEED).into(),
         },
         Key::Long(n) => mix(*n),
+        Key::Big(n) => mix(n.cast_signed()),
         Key::Double(x) => {
             // `NumericUtils.doubleToSortableLong`.
             let bits = x.to_bits().cast_signed();

@@ -394,6 +394,7 @@ pub fn bucket_key(agg: &Agg, value: &Val) -> Option<Key> {
         } => {
             let millis = match value {
                 Val::Int(n) => *n,
+                Val::Big(_) => i64::MAX,
                 Val::Float(f) => super::values::to_i64(*f),
                 Val::Text(_) | Val::Point(_) => return None,
             };

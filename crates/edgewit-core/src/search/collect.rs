@@ -18,7 +18,7 @@ use tantivy::{
 };
 
 use super::{
-    column::{Num, Test},
+    column::Test,
     request::Missing,
     sort::{Key, SegmentKeys, SortField, SortKind},
 };
@@ -310,10 +310,10 @@ impl SegmentHits {
                 return false;
             }
 
-            Some(key @ Key::Long(n)) if *key != field.missing => Num::Int(*n),
-            Some(key @ Key::Double(n)) if *key != field.missing => Num::Float(*n),
-            _ => return false,
+            Some(key) if *key != field.missing => key.number(),
+            _ => None,
         };
+        let Some(bound) = bound else { return false };
         if self.block.as_ref().is_none_or(|(end, _)| doc >= *end) {
             let end = doc.saturating_add(BLOCK).min(self.max_doc);
             let test = if field.spec.descending {

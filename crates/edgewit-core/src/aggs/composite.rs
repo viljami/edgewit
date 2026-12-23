@@ -16,6 +16,7 @@ use crate::{
     breaker,
     error::IndexError,
     json_tree::{Field, Kind, Node},
+    search::column::Num,
 };
 
 /// OpenSearch's default `size`.
@@ -456,8 +457,7 @@ fn compare(composite: &Composite, a: &Map<String, Value>, b: &Map<String, Value>
 pub fn value_order(a: Option<&Value>, b: Option<&Value>) -> Ordering {
     match (a, b) {
         (Some(Value::Number(a)), Some(Value::Number(b))) => {
-            let (a, b) = (a.as_f64().unwrap_or(0.0), b.as_f64().unwrap_or(0.0));
-            a.total_cmp(&b)
+            Num::of_json(a).compare(Num::of_json(b))
         }
         (Some(Value::String(a)), Some(Value::String(b))) => a.as_bytes().cmp(b.as_bytes()),
         (Some(Value::Bool(a)), Some(Value::Bool(b))) => a.cmp(b),

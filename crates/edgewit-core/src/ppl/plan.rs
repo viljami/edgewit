@@ -108,7 +108,7 @@ pub fn columns(select: &Select, mappings: &Mappings) -> Result<Vec<rows::Column>
     }
     let mut columns = rows::columns(select, mappings)?;
     for (column, sum) in columns.iter_mut().zip(sums) {
-        if sum && column.kind == FieldType::Float {
+        if sum && matches!(column.kind, FieldType::Float | FieldType::HalfFloat) {
             column.kind = FieldType::Double;
         }
     }
