@@ -309,6 +309,8 @@ impl IndexError {
                     cause.kind,
                     ErrorKind::IllegalArgumentException
                         | ErrorKind::NumberFormatException
+                        | ErrorKind::DateTimeException
+                        | ErrorKind::ZoneRulesException
                         | ErrorKind::NullPointerException
                 ) =>
             {

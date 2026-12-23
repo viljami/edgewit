@@ -86,15 +86,7 @@ fn level(
         if has(&agg.subs) {
             let mut below: Vec<&mut [State]> = Vec::new();
             for state in &mut row {
-                match &mut **state {
-                    State::Buckets(buckets) => {
-                        below.extend(buckets.iter_mut().map(|bucket| &mut *bucket.subs));
-                    }
-                    State::Ranges(buckets) => {
-                        below.extend(buckets.iter_mut().map(|bucket| &mut *bucket.subs));
-                    }
-                    _ => {}
-                }
+                below.extend(state.buckets_mut().map(|bucket| &mut *bucket.subs));
             }
             level(&agg.subs, &plan.subs, below, shown)?;
         }

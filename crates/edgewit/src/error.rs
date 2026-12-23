@@ -381,6 +381,8 @@ fn status(error: &IndexError) -> StatusCode {
         | ErrorKind::JsonParseException
         | ErrorKind::ParsingException
         | ErrorKind::NumberFormatException
+        | ErrorKind::DateTimeException
+        | ErrorKind::ZoneRulesException
         | ErrorKind::ClassNotFoundException
         | ErrorKind::QueryShardException
         | ErrorKind::TooManyClauses

@@ -78,6 +78,8 @@ fn collector(kind: &AggKind) -> &'static str {
         "geohash_grid" => "GeoHashGridAggregator",
         "geotile_grid" => "GeoTileGridAggregator",
         "rare_terms" => "RareTermsAggregator",
+        "auto_date_histogram" => "FromSingle",
+        "variable_width_histogram" => "VariableWidthHistogramAggregator",
         "adjacency_matrix" => "AdjacencyMatrixAggregator",
         "multi_terms" => "MultiTermsAggregator",
         "composite" => "CompositeAggregator",

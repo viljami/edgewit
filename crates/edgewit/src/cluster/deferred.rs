@@ -11,7 +11,7 @@ use edgewit_core::{
         adjacency::Matrix,
         filters::Filters,
         request::{Agg, AggKind},
-        top_hits::{condition_dsl, has_deferred, in_order, keep_first},
+        top_hits::{condition_dsl, has_deferred, in_order, keep_first, length},
     },
     engine::Engine,
     search::request,
@@ -93,7 +93,7 @@ async fn level(
             kind if kind.is_single() => {
                 let condition = match kind {
                     AggKind::Filter(_) => Some(raw["filter"].clone()),
-                    _ => condition_dsl(agg, &Value::Null),
+                    _ => condition_dsl(agg, &Value::Null, None),
                 };
                 if let (Some(condition), Some(Value::Object(bucket))) =
                     (condition, rendered.get_mut(&agg.name))
@@ -104,6 +104,7 @@ async fn level(
                 }
             }
             kind => {
+                let length = length(rendered.get(&agg.name));
                 let buckets = match rendered
                     .get_mut(&agg.name)
                     .and_then(|value| value.get_mut("buckets"))
@@ -124,7 +125,7 @@ async fn level(
                     let condition = match kind {
                         AggKind::Filters(spec) => filter_at(spec, raw, place),
                         AggKind::Adjacency(matrix) => shared_at(matrix, raw, bucket),
-                        _ => condition_dsl(agg, bucket),
+                        _ => condition_dsl(agg, bucket, length.as_deref()),
                     };
                     let Some(condition) = condition else {
                         continue;

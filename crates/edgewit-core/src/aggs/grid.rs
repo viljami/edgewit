@@ -93,7 +93,7 @@ pub(super) fn parse(grid: Grid, called: &str, fields: &[&Field]) -> Result<AggKi
 }
 
 /// The whole number `field` gives, a fraction cut off, or why its text is none; `None` for a value of another type.
-fn whole(field: &Field) -> Option<Result<i64, IndexError>> {
+pub(super) fn whole(field: &Field) -> Option<Result<i64, IndexError>> {
     match &field.value.kind {
         Kind::Number(number) => Some(Ok(number
             .as_i64()
