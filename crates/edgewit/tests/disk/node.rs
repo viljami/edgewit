@@ -59,6 +59,7 @@ fn command(dir: &Path, address: SocketAddr) -> Command {
         .env("DISK_DIR", dir)
         .env("DISABLE_SECURITY_PLUGIN", "true")
         .env("EDGEWIT_DATA_DIR", dir.join("data"))
+        .env("EDGEWIT_PATH__REPO", dir.join("backups"))
         .env("EDGEWIT_BIND", address.to_string())
         .stdin(Stdio::null())
         .stdout(Stdio::null());
