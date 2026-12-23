@@ -264,15 +264,30 @@ fn analyzer(
     name: Option<&str>,
     field: &TextField,
 ) -> Result<Analyzer, crate::error::IndexError> {
-    match name {
-        None => Ok(field.search_analyzer()),
-        Some(name) if Analyzer::opensearch_only(name) => Err(shard_error(
+    name.map_or_else(
+        || Ok(field.search_analyzer()),
+        |name| named_analyzer(ctx, query, name),
+    )
+}
+
+/// The analyzer `name` of the query `query`.
+///
+/// # Errors
+///
+/// `query_shard_exception` when there is none.
+pub(super) fn named_analyzer(
+    ctx: &Context<'_>,
+    query: &str,
+    name: &str,
+) -> Result<Analyzer, crate::error::IndexError> {
+    if Analyzer::opensearch_only(name) {
+        return Err(shard_error(
             ctx,
             format!("[{query}] analyzer [{name}] is not supported by Edgewit"),
-        )),
-        Some(name) => Analyzer::named(name)
-            .ok_or_else(|| shard_error(ctx, format!("[{query}] analyzer [{name}] not found"))),
+        ));
     }
+    Analyzer::named(name)
+        .ok_or_else(|| shard_error(ctx, format!("[{query}] analyzer [{name}] not found")))
 }
 
 /// Each distinct token text, in first-seen order, with how often it occurs.
@@ -320,6 +335,35 @@ fn clause(
         doc_freqs,
         slop: 0,
     }
+}
+
+/// How many documents hold `word` at `path`.
+pub(super) fn term_doc_freq(ctx: &Context<'_>, path: &str, word: &str) -> u64 {
+    doc_freq(ctx, &text_term(ctx, path, word))
+}
+
+/// `word` at `path`, weighed as if `doc_freq` documents held it.
+pub(super) fn term_among(
+    ctx: &Context<'_>,
+    path: &str,
+    word: &str,
+    (doc_freq, stats): (u64, Stats),
+    boost: f32,
+) -> Compiled {
+    Box::new(TextQuery {
+        field: ctx.schema.text,
+        path: path.to_owned(),
+        clauses: vec![Clause {
+            terms: vec![(text_term(ctx, path, word), 0)],
+            others: Vec::new(),
+            boost,
+            idf: stats.idf(doc_freq),
+            doc_freqs: vec![doc_freq],
+            slop: 0,
+        }],
+        minimum: 1,
+        stats,
+    })
 }
 
 /// The collection statistics text scores with: this shard's, or with `dfs_query_then_fetch` every shard's summed.

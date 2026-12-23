@@ -41,6 +41,8 @@ pub enum Query {
     Match(super::full_text::Match),
     MatchPhrase(super::full_text::MatchPhrase),
     MultiMatch(super::multi_match::MultiMatch),
+    /// A word of a `cross_fields` query.
+    Blended(super::cross_fields::Blended),
     /// `prefix`, `wildcard` and `regexp`.
     TermPattern(super::term_pattern::TermPattern),
     /// `fuzzy`, and the `term~2` of `query_string`.

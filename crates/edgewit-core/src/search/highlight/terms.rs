@@ -124,6 +124,11 @@ impl Collector<'_> {
                     self.collect(query);
                 }
             }
+            Query::Blended(query) => {
+                for (field, _) in &query.fields {
+                    self.word(field, Word::Exact(query.word.clone()));
+                }
+            }
             Query::Fuzzy(query) => self.fuzzy(query),
             Query::TermPattern(query) => {
                 // One that does not parse marks nothing.

@@ -29,7 +29,13 @@ impl TextField {
     /// The analyzer for query text: `search_analyzer`, else `analyzer`.
     #[must_use]
     pub fn search_analyzer(&self) -> Analyzer {
-        resolve(self.search_analyzer.as_deref().or(self.analyzer.as_deref()))
+        resolve(self.named_search_analyzer())
+    }
+
+    /// The name the mapping gives the analyzer for query text, if it gives one.
+    #[must_use]
+    pub fn named_search_analyzer(&self) -> Option<&str> {
+        self.search_analyzer.as_deref().or(self.analyzer.as_deref())
     }
 
     /// Whether its values or the queries on it are stemmed.

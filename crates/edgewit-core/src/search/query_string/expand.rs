@@ -11,6 +11,7 @@ use crate::{
     fields,
     mapping::{FieldType, Mappings},
     search::{
+        cross_fields,
         full_text::{Match, Operator as MatchOperator},
         fuzzy::{Fuzziness, Fuzzy},
         lucene_regex,
@@ -94,14 +95,23 @@ impl Expander<'_> {
     }
 
     /// Whether each of neighbouring words is a clause that `minimum_should_match` counts, as Lucene has it on one
-    /// text field; on several fields, or on a keyword, the words are one clause.
+    /// text field, or on the like text fields of `cross_fields`; on others, or on a keyword, the words are one clause.
     fn counts_words(&self, field: Option<&str>) -> bool {
         self.query.minimum_should_match.is_some()
             && !self.query.kind.is_phrase()
-            && matches!(
-                &self.weighted(field, |_| true)[..],
-                [(name, _)] if matches!(fields::lookup(self.mappings, name), Some(FieldType::Text(_)))
-            )
+            && match self.weighted(field, |_| true).as_slice() {
+                [(name, _)] => {
+                    matches!(
+                        fields::lookup(self.mappings, name),
+                        Some(FieldType::Text(_))
+                    )
+                }
+                several => {
+                    let analyzer = self.query.analyzer.as_deref();
+                    self.query.kind == Type::CrossFields
+                        && cross_fields::by_word(self.mappings, several, analyzer)
+                }
+            }
     }
 
     fn node(&self, node: &Node, inherited: Option<&str>) -> Result<Query, String> {
