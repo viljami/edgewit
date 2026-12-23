@@ -133,7 +133,7 @@ about exposure and cleartext passwords. `edgewit-core::definitions` reads `index
 `edgewit-core::analysis` tokenizes text as Lucene's analyzers do; `mapping::text` holds a `text` field's analyzers
 and multi-fields. `store::text` writes analyzed tokens with positions to the `_text` JSON field and lengths to
 `_norms`, through a tokenizer that reads the tokens back. `search::full_text` parses `match` and `match_phrase`, `search::multi_match`
-parses and compiles `multi_match` (with `dis_max`), `search::term_pattern` does `prefix` and `wildcard`;
+parses and compiles `multi_match` (with `dis_max`, and `cross_fields` for that type), `search::term_pattern` does `prefix` and `wildcard`;
 `search::text` compiles them per shard into a `bm25::TextQuery`, which scores as Lucene's BM25 (`sloppy` for
 phrases with `slop`); `search::boolean` combines clauses
 with Lucene's sums and rewrites; `search::hit_count` applies Lucene's `exists` count shortcut.
