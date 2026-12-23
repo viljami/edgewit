@@ -1,8 +1,14 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
 
 use axum::{
     body::{Body, to_bytes},
-    http::Request,
+    http::{Request, StatusCode},
 };
 use edgewit_core::{catalog::Catalog, engine::Engine};
 use edgewit_security::audit::{Category, Event, Node, Origin};
@@ -47,7 +53,7 @@ async fn internal_opensearch_writes_events_into_the_days_index(#[case] read_only
     });
     let mut event = Event::new(
         Category::FailedLogin,
-        Origin::Rest,
+        Some(Origin::Rest),
         Some(Origin::Rest),
         &Node::default(),
         "t".into(),
@@ -83,6 +89,47 @@ async fn internal_opensearch_writes_events_into_the_days_index(#[case] read_only
     assert_eq!(
         hits[0]["_source"]["audit_request_effective_user"],
         "mallory"
+    );
+}
+
+/// A cluster that has just started has no manager yet, or has not recovered its state.
+#[rstest]
+#[case::until_the_cluster_is_ready(60, true)]
+#[case::but_not_forever(61, false)]
+#[tokio::test(start_paused = true)]
+async fn internal_opensearch_waits_for_a_cluster_that_answers_503(
+    #[case] unavailable: usize,
+    #[case] written: bool,
+) {
+    let (sent, mut bulks) = tokio::sync::mpsc::unbounded_channel();
+    let requests = Arc::new(AtomicUsize::new(0));
+    let api = axum::Router::new().fallback(move |request: Request<Body>| {
+        let (sent, requests) = (sent.clone(), Arc::clone(&requests));
+        async move {
+            if requests.fetch_add(1, Ordering::Relaxed) < unavailable {
+                return (StatusCode::SERVICE_UNAVAILABLE, "{}");
+            }
+            if request.uri().path() == "/_bulk" {
+                let body = to_bytes(request.into_body(), usize::MAX).await;
+                let _ = sent.send(body.unwrap_or_default());
+            }
+            (StatusCode::OK, "{}")
+        }
+    });
+    let send = spawn(Target::Index {
+        pattern: "'audit'".to_owned(),
+        api,
+    });
+
+    let event = failed_login("mallory");
+    let millis = MILLIS;
+    send.send(Record { millis, event }).await.expect("queued");
+    drop(send);
+
+    let bulk = bulks.recv().await;
+    assert_eq!(
+        bulk.is_some_and(|body| String::from_utf8_lossy(&body).contains("mallory")),
+        written
     );
 }
 
@@ -157,7 +204,7 @@ pub(super) fn failed_login(user: &str) -> Event {
     };
     let mut event = Event::new(
         Category::FailedLogin,
-        Origin::Rest,
+        Some(Origin::Rest),
         Some(Origin::Rest),
         &node,
         "2026-12-21T06:10:12.123+00:00".into(),
