@@ -367,8 +367,6 @@ async fn reads(#[case] name: &str, #[case] requests: &[&str]) {
 /// The index APIs on a stream and its backing index.
 #[rstest]
 #[case("index_apis_aliases", &[
-    r#"POST /_aliases {"actions":[{"add":{"index":"$S","alias":"zz-ID"}}]}"#,
-    "PUT /$S/_alias/zz-ID",
     "PUT /$B/_alias/zz-ID",
     r#"POST /_aliases {"actions":[{"add":{"index":"$B","alias":"zz-ID"}}]}"#,
     "GET /$S/_alias",

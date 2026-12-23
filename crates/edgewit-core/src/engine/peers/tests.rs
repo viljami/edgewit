@@ -1,7 +1,7 @@
 //! What an index may have, and what it keeps of its placement settings, while the cluster still has nodes that do not
 //! know them.
 
-use std::{path::Path, sync::Arc};
+use std::{collections::BTreeMap, path::Path, sync::Arc};
 
 use rstest::rstest;
 use serde_json::{Map, Value, json};
@@ -10,11 +10,13 @@ use super::Peers;
 use crate::{
     alias::parse_actions,
     catalog::{Catalog, IndexMeta},
+    data_stream::Backing,
     engine::Engine,
     error::IndexError,
     ism::Policy,
     progress::Progress,
     routing::Placement,
+    settings::HIDDEN,
 };
 
 /// A cluster whose oldest node runs this version; it is asked nothing else.
@@ -207,4 +209,40 @@ fn a_cluster_of_new_nodes_places_documents_as_asked() {
     let now = (u64::MAX, 0);
     assert_eq!(created(now, ROUTING_SHARDS).unwrap().routing_shards, 4);
     assert_eq!(created(now, PARTITION).unwrap().partition, 2);
+}
+
+/// An older node would forget the alias when it rolls the stream over.
+#[rstest]
+#[case::a_stream((8, 0), "s", Some("an alias of a data stream needs every node of the cluster to run Edgewit 8.1 or later"))]
+#[case::a_wildcard((8, 0), "s*", Some("an alias of a data stream needs every node of the cluster to run Edgewit 8.1 or later"))]
+#[case::an_index((8, 0), "i", None)]
+#[case::a_wildcard_that_takes_the_index((8, 0), "*", None)]
+#[case::new_nodes_only((8, 1), "s", None)]
+fn aliases_of_streams_need_every_node(
+    #[case] version: (u64, u64),
+    #[case] target: &str,
+    #[case] refused: Option<&str>,
+) {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path(), version);
+    let mut backing = IndexMeta::new(".ds-s-000001").unwrap();
+    let hidden = (HIDDEN.to_owned(), "true".to_owned());
+    backing.settings.without_effect.extend([hidden]);
+    backing.data_stream = Some(Backing {
+        stream: "s".to_owned(),
+        timestamp_field: "@timestamp".to_owned(),
+        aliases: BTreeMap::new(),
+    });
+    for meta in [backing, IndexMeta::new("i").unwrap()] {
+        engine.catalog().create(meta).unwrap();
+    }
+    let body = format!(r#"{{"actions":[{{"add":{{"index":"{target}","alias":"a"}}}}]}}"#);
+    let actions = parse_actions(body.as_bytes()).unwrap();
+
+    let reason = engine
+        .update_aliases(&actions)
+        .err()
+        .map(|error| error.reason);
+
+    assert_eq!(reason.as_deref(), refused);
 }

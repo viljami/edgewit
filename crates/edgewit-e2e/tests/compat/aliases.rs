@@ -317,3 +317,37 @@ async fn aliases_refuse_what_opensearch_refuses() {
         assert_eq!(got, (code, kind.to_owned(), reason));
     }
 }
+
+/// Each wildcard must match an index, also beside one that does and beside other actions; a list of aliases needs none.
+#[tokio::test]
+async fn a_wildcard_without_an_index_is_missing() {
+    let p = unique_name("alias-wildcard");
+    let (index, none) = (format!("{p}-a"), format!("{p}-none*"));
+    create(&index, json!({})).await;
+    let action =
+        |kind: &str, indices: Value| json!({kind: {"indices": indices, "alias": format!("{p}-x")}});
+    let add = action("add", json!([&index]));
+    let both = json!({"actions": [action("add", json!([&index, &none]))]});
+    let after = json!({"actions": [add, action("remove", json!([&none]))]});
+    let deletes = json!({"actions": [{"remove_index": {"index": &none}}]});
+
+    let refusals = [
+        refused("PUT", &format!("/{none}/_alias/{p}-x"), None).await,
+        refused("PUT", &format!("/{index},{none}/_alias/{p}-x"), None).await,
+        refused("DELETE", &format!("/{none}/_alias/{p}-x"), None).await,
+        refused("POST", "/_aliases", Some(&both.to_string())).await,
+        refused("POST", "/_aliases", Some(&after.to_string())).await,
+        refused("POST", "/_aliases", Some(&deletes.to_string())).await,
+    ];
+    let shown = ok("GET", &format!("/{index}/_alias"), None).await;
+    let listed = ok("GET", &format!("/{none}/_alias"), None).await;
+    delete_index_quietly(&index).await;
+
+    for refusal in refusals {
+        let reason = format!("no such index [{none}]");
+        let expected = (404, "index_not_found_exception".to_owned(), reason);
+        assert_eq!(refusal, expected);
+    }
+    assert_eq!(shown, json!({&index: {"aliases": {}}}));
+    assert_eq!(listed, json!({}));
+}
