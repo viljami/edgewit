@@ -8,7 +8,7 @@ use axum::{
 };
 use axum_test::TestServer;
 use edgewit_core::{catalog::Catalog, engine::Engine};
-use edgewit_security::{Security, apitoken};
+use edgewit_security::{Security, apitoken, authc};
 use tempfile::TempDir;
 
 use super::{HASH, MAPPING, ROLES, Settings, USERS};
@@ -90,7 +90,10 @@ pub fn fixture_with_tokens(
     engine.recover().expect("recover");
     let security = Arc::new(Security::new(config, settings.policy()));
     let tokens = Tokens::load(&data_dir.path().join(store::DIR), tokens).expect("tokens");
-    let mut layer = Layer::new(security, Arc::clone(&engine), store, &settings).with_tokens(tokens);
+    let authc = authc::read(config_dir.path(), &|_| None).expect("sign-in domains");
+    let mut layer = Layer::new(security, Arc::clone(&engine), store, &settings)
+        .with_authc(authc)
+        .with_tokens(tokens);
     if let Some(auditor) = audit(audit_config) {
         layer = layer.with_auditor(auditor);
     }

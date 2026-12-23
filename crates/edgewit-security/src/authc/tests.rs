@@ -1,0 +1,121 @@
+use rstest::rstest;
+
+use super::*;
+
+const META: &str = "_meta: {type: config, config_version: 2}\n";
+
+fn parsed(text: &str) -> Result<Authc, String> {
+    parse(&format!("{META}{text}"), &|name| {
+        (name == "KEY").then(|| "Y2hhbmdlbWUtY2hhbmdlbWUtY2hhbmdlbWUtY2hhbmdlbWU=".to_owned())
+    })
+    .map_err(|err| err.0)
+}
+
+/// A shortened copy of the file that OpenSearch 3.10.1 ships: everything but internal users is off.
+const SHIPPED: &str = "
+config:
+  dynamic:
+    http:
+      anonymous_auth_enabled: false
+      xff: {enabled: false, internalProxies: '192\\.168\\.0\\.10'}
+    authc:
+      kerberos_auth_domain:
+        http_enabled: false
+        transport_enabled: false
+        order: 6
+        http_authenticator: {type: kerberos, challenge: true, config: {krb_debug: false}}
+        authentication_backend: {type: noop}
+      basic_internal_auth_domain:
+        description: \"Authenticate via HTTP Basic against internal users database\"
+        http_enabled: true
+        transport_enabled: true
+        order: 4
+        http_authenticator: {type: basic, challenge: true}
+        authentication_backend: {type: intern}
+    authz:
+      roles_from_another_ldap:
+        http_enabled: false
+        authorization_backend: {type: ldap}
+";
+
+#[test]
+fn the_file_opensearch_ships_means_internal_users() {
+    let authc = parsed(SHIPPED).expect("the shipped file");
+    assert_eq!(authc.unread, ["authz"]);
+    let [domain] = authc.domains.as_slice() else {
+        panic!("{:?}", authc.domains);
+    };
+    assert_eq!(domain.name, "basic_internal_auth_domain");
+    assert!(domain.challenge);
+    assert!(matches!(domain.method, Method::Internal));
+}
+
+#[test]
+fn domains_are_tried_in_order_and_ask_as_told() {
+    let authc = parsed(
+        "
+config:
+  dynamic:
+    kibana: {multitenancy_enabled: false}
+    authc:
+      a: {order: 2, http_authenticator: {type: basic, challenge: false}, authentication_backend: {type: internal}}
+      b: {order: 1, http_authenticator: {type: jwt, config: {signing_key: '${env.KEY}'}}, authentication_backend: {type: noop}}
+",
+    )
+    .expect("two domains");
+    let domains: Vec<_> = authc
+        .domains
+        .iter()
+        .map(|domain| (domain.name.as_str(), domain.challenge))
+        .collect();
+    assert_eq!(domains, [("b", true), ("a", false)]);
+    assert_eq!(authc.unread, ["kibana"]);
+}
+
+#[rstest]
+#[case::anonymous(
+    "{http: {anonymous_auth_enabled: true}}",
+    "http.anonymous_auth_enabled is not supported"
+)]
+#[case::proxies("{http: {xff: {enabled: true}}}", "http.xff.enabled is not supported")]
+#[case::off("{disable_rest_auth: true}", "disable_rest_auth is not supported")]
+#[case::none("{authc: {}}", "no authentication domain in authc is on")]
+#[case::kerberos(
+    "{authc: {k: {http_authenticator: {type: kerberos}, authentication_backend: {type: noop}}}}",
+    "authc.k: the http_authenticator [kerberos] with the authentication_backend [noop] is not supported"
+)]
+#[case::tokens_of_internal_users(
+    "{authc: {j: {http_authenticator: {type: jwt}}}}",
+    "authc.j: the http_authenticator [jwt] with the authentication_backend [intern] is not supported"
+)]
+#[case::no_key(
+    "{authc: {j: {http_authenticator: {type: jwt}, authentication_backend: {type: noop}}}}",
+    "authc.j: signing_key is missing"
+)]
+#[case::unset(
+    "{authc: {j: {http_authenticator: {type: jwt, config: {signing_key: '${env.NONE}'}}, authentication_backend: {type: noop}}}}",
+    "authc.j: the environment variable NONE is not set"
+)]
+fn what_edgewit_does_not_have_is_refused(#[case] dynamic: &str, #[case] why: &str) {
+    let refusal = parsed(&format!("config: {{dynamic: {dynamic}}}")).expect_err("refused");
+    assert!(refusal.starts_with("config.yml: "), "{refusal}");
+    assert!(refusal.contains(why), "{refusal}");
+}
+
+#[test]
+fn a_file_needs_its_header_and_a_missing_file_means_internal_users() {
+    let refusal = parse("config: {}", &|_| None).expect_err("refused");
+    assert!(refusal.0.contains("config.yml has no _meta"), "{refusal}");
+
+    let dir = tempfile::tempdir().expect("a directory");
+    let authc = read(dir.path(), &|_| None).expect("no file");
+    assert!(matches!(authc.domains[0].method, Method::Internal));
+    fs::write(dir.path().join(FILE), format!("{META}{SHIPPED}")).expect("a file");
+    let authc = read(dir.path(), &|_| None).expect("the file");
+    assert_eq!(authc.unread, ["authz"]);
+
+    fs::remove_file(dir.path().join(FILE)).expect("no file");
+    fs::create_dir(dir.path().join(FILE)).expect("a directory in its place");
+    let refusal = read(dir.path(), &|_| None).expect_err("refused");
+    assert!(refusal.0.starts_with("cannot read "), "{refusal}");
+}
