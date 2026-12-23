@@ -36,7 +36,7 @@
 
 | `script_fields` | Painless | only an empty `script_fields` is accepted |
 
-| Encryption on disk | none; the file system or a cloud service encrypts | `encryption.key_file` encrypts everything in the data directory (7.14.0, see [Encryption on disk](../../guides/encryption/)). Snapshots are not encrypted yet |
+| Encryption on disk | none; the file system or a cloud service encrypts | `encryption.key_file` encrypts everything in the data directory (vNEXT, see [Encryption on disk](../../guides/encryption/)). `encryption.repository_key_file` encrypts snapshot repositories of every type; `crypto_settings` of a repository is not read |
 
 | Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned, written synchronously and searched like primaries (round robin, no adaptive replica selection) |
 

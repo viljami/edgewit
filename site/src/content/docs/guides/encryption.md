@@ -1,6 +1,6 @@
 ---
 title: Encryption on disk
-description: Encrypt indices, the write-ahead log and users with one key file, so a stolen device shows nothing.
+description: Encrypt indices, the write-ahead log, users and snapshots with key files, so a stolen device or a leaked bucket shows nothing.
 ---
 
 A device in the field can be stolen, and its disk or SD card read somewhere else. Give Edgewit a key file (since 7.14.0), and
@@ -51,6 +51,23 @@ deleted, but flash memory keeps deleted blocks for a while: for data that must n
 **In a cluster** each node has its own setting, and they may differ. Turn it on one node at a time, as in
 [an upgrade](../upgrading-a-cluster/). What nodes send each other is encrypted by `transport.tls.*`.
 
+## Encrypt snapshots
+
+A snapshot leaves the device, so it has a key of its own (since vNEXT). Make a second key as above and name it in
+`encryption.repository_key_file`, or in `EDGEWIT_ENCRYPTION__REPOSITORY_KEY_FILE`. From then on everything Edgewit writes into
+[snapshot repositories](../backups/) of any type is encrypted, and so are indices kept in
+[object storage](../clustering/) and the files of searchable snapshots. The two keys work without each other.
+
+- **To restore on another device,** give it the same key file and register the repository there. Keep a copy of the key away from
+  the devices: without it the snapshots are lost.
+- **In a cluster** every node needs the same file. A node without it cannot write into the encrypted repository, so nothing gets
+  there readable by mistake.
+- **A repository with snapshots** can be encrypted at any time. The old snapshots stay restorable, and stay readable to others
+  until you delete them. The next snapshot is a full one.
+- **For many devices,** use a key and a bucket path for each site. A stolen device's key opens the snapshots it can reach.
+
+Anyone who can list the bucket still sees the names of snapshots and indices, and sizes and times.
+
 ## Where to keep the key
 
 The key must not be on the disk it protects. Edgewit refuses a key file inside the data directory, but it cannot tell whether
@@ -83,7 +100,7 @@ A Raspberry Pi has no TPM of its own.
 |---|---|
 | Encrypted | everything in `data_dir`, but for what follows |
 | Readable | the node's id and version (`node.json`), the sizes and times of files, `geoip` databases, and files you put in `data_dir` yourself, such as certificates |
-| Not yet encrypted | [snapshots](../backups/), and indices kept in [object storage](../clustering/). Use a bucket with encryption, or an encrypted disk |
+| With a key of their own | [snapshots](#encrypt-snapshots), and indices kept in object storage |
 | Not protected | a running device: whoever is root there can read Edgewit's memory. Turn swap off, or encrypt it |
 
 Each file is encrypted with AES-256-GCM, or with ChaCha20-Poly1305 on processors without AES instructions, such as the
@@ -119,3 +136,6 @@ instructions was not measured.
 | `… must hold 32 random bytes …` | The file holds something else, such as a password. Make a key as above |
 | `… must be outside data_dir …` | Move the key file off the data directory, and off its disk |
 | `… encryption.json, which holds its key, is missing` | Put the file back from a copy of the data directory |
+
+A request to a repository says `the repository is encrypted: set encryption.repository_key_file` when this node has no key for
+it, and `… with another key …` when it has a different one.
