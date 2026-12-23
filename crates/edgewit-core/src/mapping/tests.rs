@@ -395,3 +395,56 @@ fn a_date_print_format_is_kept_and_shown() {
     let mappings = parsed(&json!({"properties": {"d": field}}));
     assert_eq!(mappings.render()["properties"]["d"], field);
 }
+
+/// The field's own parameter goes before the index's setting.
+#[test]
+fn a_field_says_whether_it_skips_what_does_not_fit() {
+    let mut mappings = parsed(&json!({"properties": {
+        "yes": {"type": "long", "ignore_malformed": true},
+        "no": {"type": "date", "ignore_malformed": "false"},
+        "unsaid": {"type": "ip"}
+    }}));
+    let skips =
+        |mappings: &Mappings| ["yes", "no", "unsaid"].map(|path| mappings.skips_malformed(path));
+    assert_eq!(skips(&mappings), [true, false, false]);
+    assert!(mappings.may_skip_malformed());
+
+    mappings.skips.malformed = true;
+    assert_eq!(skips(&mappings), [true, false, true]);
+
+    let mut strict =
+        parsed(&json!({"properties": {"no": {"type": "long", "ignore_malformed": false}}}));
+    assert!(!strict.may_skip_malformed());
+    strict.skips.malformed = true;
+    assert!(strict.may_skip_malformed());
+}
+
+#[test]
+fn an_update_that_does_not_mention_ignore_malformed_forgets_it() {
+    let field = |field: Value| MappingUpdate::parse(&json!({"properties": {"n": field}})).unwrap();
+    let mut mappings =
+        parsed(&json!({"properties": {"n": {"type": "long", "ignore_malformed": true}}}));
+
+    mappings.merge(&field(json!({"type": "long"}))).unwrap();
+    assert!(!mappings.skips_malformed("n"));
+
+    mappings
+        .merge(&field(json!({"type": "long", "ignore_malformed": true})))
+        .unwrap();
+    assert!(mappings.skips_malformed("n"));
+}
+
+#[rstest]
+#[case::metadata_field(json!({"_ignored": {"type": "keyword"}}), "Field [_ignored] is defined more than once")]
+#[case::metadata_object(json!({"a": {"type": "long"}, "_id": {"type": "object"}}), "Field [_id] is defined both as an object and a field")]
+#[case::not_a_flag(json!({"n": {"type": "long", "ignore_malformed": 1}}), "Failed to parse value [1] as only [true] or [false] are allowed.")]
+#[case::null(json!({"n": {"type": "long", "ignore_malformed": null}}), "[ignore_malformed] on mapper [n] of type [long] must not have a [null] value")]
+#[case::keyword(json!({"k": {"type": "keyword", "ignore_malformed": true}}), "unknown parameter [ignore_malformed] on mapper [k] of type [keyword]")]
+#[case::flag(json!({"b": {"type": "boolean", "ignore_malformed": true}}), "unknown parameter [ignore_malformed] on mapper [b] of type [boolean]")]
+#[case::point(json!({"g": {"type": "geo_point", "ignore_malformed": null}}), "Could not convert [g.ignore_malformed] to boolean")]
+#[case::objects(json!({"o": {"type": "object", "dynamic": false, "a": {"b": [1]}, "c": "d"}}), "Mapping definition for [o] has unsupported parameters:  [a : {b=[1]}] [c : d]")]
+fn a_parameter_or_a_name_is_refused(#[case] properties: Value, #[case] reason: &str) {
+    let error = Mappings::parse(&json!({"properties": properties})).unwrap_err();
+
+    assert_eq!(error.reason, reason);
+}

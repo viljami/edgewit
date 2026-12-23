@@ -1,0 +1,905 @@
+---
+source: crates/edgewit-e2e/tests/compat/ignore_malformed.rs
+expression: "values(None, Some(true)).await"
+---
+[
+  {
+    "_ignored": null,
+    "field": "long",
+    "found_by": {
+      "f_long": [
+        1
+      ]
+    },
+    "value": 1
+  },
+  {
+    "_ignored": null,
+    "field": "long",
+    "found_by": {
+      "f_long": [
+        1
+      ]
+    },
+    "value": 1.5
+  },
+  {
+    "_ignored": null,
+    "field": "long",
+    "found_by": {
+      "f_long": [
+        7
+      ]
+    },
+    "value": "7"
+  },
+  {
+    "_ignored": null,
+    "field": "long",
+    "found_by": null,
+    "value": ""
+  },
+  {
+    "_ignored": [
+      "f_long"
+    ],
+    "field": "long",
+    "found_by": null,
+    "value": "x"
+  },
+  {
+    "_ignored": [
+      "f_long"
+    ],
+    "field": "long",
+    "found_by": null,
+    "value": true
+  },
+  {
+    "_ignored": [
+      "f_long"
+    ],
+    "field": "long",
+    "found_by": null,
+    "value": 10000000000000000000000000000000000000000.0
+  },
+  {
+    "_ignored": null,
+    "field": "long",
+    "found_by": null,
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "_ignored": null,
+    "field": "long",
+    "found_by": null,
+    "value": {}
+  },
+  {
+    "_ignored": null,
+    "field": "long",
+    "found_by": null,
+    "value": []
+  },
+  {
+    "_ignored": [
+      "f_long"
+    ],
+    "field": "long",
+    "found_by": {
+      "f_long": [
+        1,
+        3
+      ]
+    },
+    "value": [
+      "1",
+      "x",
+      3
+    ]
+  },
+  {
+    "_ignored": [
+      "f_long"
+    ],
+    "field": "long",
+    "found_by": {
+      "f_long": [
+        1
+      ]
+    },
+    "value": [
+      [
+        1,
+        "x"
+      ]
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "long",
+    "found_by": {
+      "f_long": [
+        2
+      ]
+    },
+    "value": [
+      {
+        "a": 1
+      },
+      2
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "long",
+    "found_by": null,
+    "value": null
+  },
+  {
+    "_ignored": [
+      "f_long"
+    ],
+    "field": "long",
+    "found_by": null,
+    "value": " "
+  },
+  {
+    "_ignored": null,
+    "field": "integer",
+    "found_by": {
+      "f_integer": [
+        1
+      ]
+    },
+    "value": 1
+  },
+  {
+    "_ignored": [
+      "f_integer"
+    ],
+    "field": "integer",
+    "found_by": null,
+    "value": 3000000000
+  },
+  {
+    "_ignored": [
+      "f_integer"
+    ],
+    "field": "integer",
+    "found_by": null,
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "integer",
+    "found_by": null,
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "_ignored": [
+      "f_integer"
+    ],
+    "field": "integer",
+    "found_by": {
+      "f_integer": [
+        4
+      ]
+    },
+    "value": [
+      3000000000,
+      4
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "short",
+    "found_by": {
+      "f_short": [
+        1
+      ]
+    },
+    "value": 1
+  },
+  {
+    "_ignored": [
+      "f_short"
+    ],
+    "field": "short",
+    "found_by": null,
+    "value": 40000
+  },
+  {
+    "_ignored": [
+      "f_short"
+    ],
+    "field": "short",
+    "found_by": null,
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "byte",
+    "found_by": {
+      "f_byte": [
+        1
+      ]
+    },
+    "value": 1
+  },
+  {
+    "_ignored": [
+      "f_byte"
+    ],
+    "field": "byte",
+    "found_by": null,
+    "value": 200
+  },
+  {
+    "_ignored": [
+      "f_byte"
+    ],
+    "field": "byte",
+    "found_by": null,
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "double",
+    "found_by": {
+      "f_double": [
+        1.5
+      ]
+    },
+    "value": 1.5
+  },
+  {
+    "_ignored": [
+      "f_double"
+    ],
+    "field": "double",
+    "found_by": null,
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "double",
+    "found_by": null,
+    "value": ""
+  },
+  {
+    "_ignored": [
+      "f_double"
+    ],
+    "field": "double",
+    "found_by": null,
+    "value": "NaN"
+  },
+  {
+    "_ignored": [
+      "f_double"
+    ],
+    "field": "double",
+    "found_by": null,
+    "value": false
+  },
+  {
+    "_ignored": null,
+    "field": "double",
+    "found_by": null,
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "_ignored": [
+      "f_double"
+    ],
+    "field": "double",
+    "found_by": {
+      "f_double": [
+        2.5
+      ]
+    },
+    "value": [
+      "x",
+      2.5
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "float",
+    "found_by": {
+      "f_float": [
+        1.5
+      ]
+    },
+    "value": 1.5
+  },
+  {
+    "_ignored": [
+      "f_float"
+    ],
+    "field": "float",
+    "found_by": null,
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "float",
+    "found_by": null,
+    "value": ""
+  },
+  {
+    "_ignored": [
+      "f_float"
+    ],
+    "field": "float",
+    "found_by": null,
+    "value": 10000000000000000000000000000000000000000.0
+  },
+  {
+    "_ignored": null,
+    "field": "float",
+    "found_by": null,
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "_ignored": [
+      "f_float"
+    ],
+    "field": "float",
+    "found_by": {
+      "f_float": [
+        2.5
+      ]
+    },
+    "value": [
+      "x",
+      2.5
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "date",
+    "found_by": {
+      "f_date": [
+        "1970-01-01T00:00:00.000Z"
+      ]
+    },
+    "value": 0
+  },
+  {
+    "_ignored": null,
+    "field": "date",
+    "found_by": {
+      "f_date": [
+        "2020-01-02T00:00:00.000Z"
+      ]
+    },
+    "value": "2020-01-02"
+  },
+  {
+    "_ignored": [
+      "f_date"
+    ],
+    "field": "date",
+    "found_by": null,
+    "value": "x"
+  },
+  {
+    "_ignored": [
+      "f_date"
+    ],
+    "field": "date",
+    "found_by": null,
+    "value": ""
+  },
+  {
+    "_ignored": [
+      "f_date"
+    ],
+    "field": "date",
+    "found_by": null,
+    "value": true
+  },
+  {
+    "_ignored": null,
+    "field": "date",
+    "found_by": null,
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "_ignored": [
+      "f_date"
+    ],
+    "field": "date",
+    "found_by": {
+      "f_date": [
+        "1970-01-01T00:00:00.005Z"
+      ]
+    },
+    "value": [
+      "x",
+      5
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "ip",
+    "found_by": {
+      "f_ip": [
+        "10.0.0.1"
+      ]
+    },
+    "value": "10.0.0.1"
+  },
+  {
+    "_ignored": [
+      "f_ip"
+    ],
+    "field": "ip",
+    "found_by": null,
+    "value": "x"
+  },
+  {
+    "_ignored": [
+      "f_ip"
+    ],
+    "field": "ip",
+    "found_by": null,
+    "value": ""
+  },
+  {
+    "_ignored": [
+      "f_ip"
+    ],
+    "field": "ip",
+    "found_by": null,
+    "value": 5
+  },
+  {
+    "_ignored": null,
+    "field": "ip",
+    "found_by": null,
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "_ignored": [
+      "f_ip"
+    ],
+    "field": "ip",
+    "found_by": {
+      "f_ip": [
+        "::1"
+      ]
+    },
+    "value": [
+      "x",
+      "::1"
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "boolean",
+    "found_by": {
+      "f_boolean": [
+        true
+      ]
+    },
+    "value": true
+  },
+  {
+    "error": "failed to parse field [f_boolean] of type [boolean] in document with id '53'. Preview of field's value: 'x'",
+    "field": "boolean",
+    "value": "x"
+  },
+  {
+    "error": "failed to parse field [f_boolean] of type [boolean] in document with id '54'. Preview of field's value: '1'",
+    "field": "boolean",
+    "value": 1
+  },
+  {
+    "error": "failed to parse field [f_boolean] of type [boolean] in document with id '55'. Preview of field's value: '{a=1}'",
+    "field": "boolean",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "failed to parse field [f_boolean] of type [boolean] in document with id '56'. Preview of field's value: 'x'",
+    "field": "boolean",
+    "value": [
+      "x",
+      false
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "keyword",
+    "found_by": {
+      "f_keyword": [
+        "a"
+      ]
+    },
+    "value": "a"
+  },
+  {
+    "_ignored": null,
+    "field": "keyword",
+    "found_by": {
+      "f_keyword": [
+        "1"
+      ]
+    },
+    "value": 1
+  },
+  {
+    "error": "failed to parse field [f_keyword] of type [keyword] in document with id '59'. Preview of field's value: '{a=1}'",
+    "field": "keyword",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "failed to parse field [f_keyword] of type [keyword] in document with id '60'. Preview of field's value: '{a=1}'",
+    "field": "keyword",
+    "value": [
+      {
+        "a": 1
+      },
+      "b"
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "text",
+    "found_by": "text",
+    "value": "a"
+  },
+  {
+    "_ignored": null,
+    "field": "text",
+    "found_by": "text",
+    "value": 1
+  },
+  {
+    "error": "failed to parse field [f_text] of type [text] in document with id '63'. Preview of field's value: '{a=1}'",
+    "field": "text",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "failed to parse field [f_text] of type [text] in document with id '64'. Preview of field's value: '{a=1}'",
+    "field": "text",
+    "value": [
+      {
+        "a": 1
+      },
+      "b"
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "object",
+    "found_by": null,
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "object mapping for [f_object] tried to parse field [f_object] as object, but found a concrete value",
+    "field": "object",
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "nested",
+    "found_by": null,
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "object mapping for [f_nested] tried to parse field [f_nested] as object, but found a concrete value",
+    "field": "nested",
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "geo_point",
+    "found_by": {
+      "f_geo_point": [
+        {
+          "coordinates": [
+            1.0,
+            2.0
+          ],
+          "type": "Point"
+        }
+      ]
+    },
+    "value": [
+      1,
+      2
+    ]
+  },
+  {
+    "_ignored": [
+      "f_geo_point"
+    ],
+    "field": "geo_point",
+    "found_by": null,
+    "value": "x!"
+  },
+  {
+    "_ignored": [
+      "f_geo_point"
+    ],
+    "field": "geo_point",
+    "found_by": null,
+    "value": ""
+  },
+  {
+    "_ignored": [
+      "f_geo_point"
+    ],
+    "field": "geo_point",
+    "found_by": null,
+    "value": true
+  },
+  {
+    "_ignored": [
+      "f_geo_point"
+    ],
+    "field": "geo_point",
+    "found_by": null,
+    "value": {
+      "lat": "x",
+      "lon": 1
+    }
+  },
+  {
+    "_ignored": [
+      "f_geo_point"
+    ],
+    "field": "geo_point",
+    "found_by": null,
+    "value": {
+      "lat": 1
+    }
+  },
+  {
+    "_ignored": [
+      "f_geo_point"
+    ],
+    "field": "geo_point",
+    "found_by": null,
+    "value": [
+      [
+        1,
+        2
+      ],
+      "x!"
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "geo_point",
+    "found_by": {
+      "f_geo_point": [
+        {
+          "coordinates": [
+            1.0,
+            2.0
+          ],
+          "type": "Point"
+        },
+        {
+          "coordinates": [
+            3.0,
+            4.0
+          ],
+          "type": "Point"
+        }
+      ]
+    },
+    "value": [
+      [
+        1,
+        2
+      ],
+      [
+        3,
+        4
+      ]
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "geo_point",
+    "found_by": {
+      "f_geo_point": [
+        {
+          "coordinates": [
+            -177.0,
+            80.0
+          ],
+          "type": "Point"
+        }
+      ]
+    },
+    "value": {
+      "lat": 100,
+      "lon": 3
+    }
+  },
+  {
+    "_ignored": null,
+    "field": "geo_point",
+    "found_by": {
+      "f_geo_point": [
+        {
+          "coordinates": [
+            -177.0,
+            -80.0
+          ],
+          "type": "Point"
+        }
+      ]
+    },
+    "value": {
+      "lat": -100,
+      "lon": 3
+    }
+  },
+  {
+    "_ignored": null,
+    "field": "geo_point",
+    "found_by": {
+      "f_geo_point": [
+        {
+          "coordinates": [
+            -179.0,
+            10.0
+          ],
+          "type": "Point"
+        }
+      ]
+    },
+    "value": {
+      "lat": 10,
+      "lon": 181
+    }
+  },
+  {
+    "_ignored": null,
+    "field": "geo_point",
+    "found_by": {
+      "f_geo_point": [
+        {
+          "coordinates": [
+            180.0,
+            10.0
+          ],
+          "type": "Point"
+        }
+      ]
+    },
+    "value": {
+      "lat": 10,
+      "lon": -540
+    }
+  },
+  {
+    "_ignored": null,
+    "field": "geo_point",
+    "found_by": {
+      "f_geo_point": [
+        {
+          "coordinates": [
+            0.0,
+            -90.0
+          ],
+          "type": "Point"
+        }
+      ]
+    },
+    "value": {
+      "lat": 270,
+      "lon": 0
+    }
+  },
+  {
+    "_ignored": null,
+    "field": "geo_point",
+    "found_by": {
+      "f_geo_point": [
+        {
+          "coordinates": [
+            180.0,
+            -90.0
+          ],
+          "type": "Point"
+        }
+      ]
+    },
+    "value": {
+      "lat": -90,
+      "lon": 540
+    }
+  },
+  {
+    "_ignored": null,
+    "field": "geo_point",
+    "found_by": {
+      "f_geo_point": [
+        {
+          "coordinates": [
+            -180.0,
+            90.0
+          ],
+          "type": "Point"
+        }
+      ]
+    },
+    "value": {
+      "lat": 90,
+      "lon": -180
+    }
+  },
+  {
+    "_ignored": null,
+    "field": "geo_point",
+    "found_by": {
+      "f_geo_point": [
+        {
+          "coordinates": [
+            20.0,
+            85.0
+          ],
+          "type": "Point"
+        }
+      ]
+    },
+    "value": [
+      200,
+      95
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "geo_point",
+    "found_by": {
+      "f_geo_point": [
+        {
+          "coordinates": [
+            20.0,
+            85.0
+          ],
+          "type": "Point"
+        }
+      ]
+    },
+    "value": "95,200"
+  },
+  {
+    "_ignored": [
+      "f_geo_point"
+    ],
+    "field": "geo_point",
+    "found_by": null,
+    "value": "POINT (200 95)"
+  }
+]

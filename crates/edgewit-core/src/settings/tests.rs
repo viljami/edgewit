@@ -397,3 +397,27 @@ fn settings_without_effect_are_absent_from_the_stored_form_until_set() {
         set
     );
 }
+
+/// The mappings of an index take `ignore_malformed` from here, and only a closed index changes it.
+#[test]
+fn ignore_malformed_changes_while_the_index_is_closed() {
+    let change = |settings: &mut IndexSettings, value: &str, closed: bool| {
+        let body = format!(r#"{{"index.mapping.ignore_malformed": {value}}}"#);
+        let mappings = mappings(&serde_json::json!({}));
+        settings.update(&update(&body)?, "logs", "uuid1", &mappings, closed)
+    };
+    let mut settings = IndexSettings::default();
+
+    let open = change(&mut settings, "true", false).unwrap_err();
+    assert_eq!(
+        open.reason,
+        "Can't update non dynamic settings [[index.mapping.ignore_malformed]] for open indices [[logs/uuid1]]"
+    );
+    assert!(!settings.lenient.skips().malformed);
+
+    change(&mut settings, "true", true).unwrap();
+    assert!(settings.lenient.skips().malformed);
+
+    change(&mut settings, "null", true).unwrap();
+    assert!(!settings.lenient.skips().malformed);
+}

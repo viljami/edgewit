@@ -1,0 +1,248 @@
+---
+source: crates/edgewit-e2e/tests/compat/ignore_malformed.rs
+expression: recorded
+---
+[
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "at": {
+              "ignore_malformed": false,
+              "type": "date"
+            },
+            "g": {
+              "ignore_malformed": true,
+              "type": "geo_point"
+            },
+            "n": {
+              "ignore_malformed": true,
+              "type": "long"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [at] of type [date] in document with id '1'. Preview of field's value: 'x'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [at] of type [date] in document with id '1'. Preview of field's value: 'x'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"n\": \"x\", \"at\": \"x\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\": {\"n\": {\"type\": \"long\"}, \"at\": {\"type\": \"date\", \"ignore_malformed\": true}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "at": {
+              "ignore_malformed": true,
+              "type": "date"
+            },
+            "g": {
+              "ignore_malformed": true,
+              "type": "geo_point"
+            },
+            "n": {
+              "type": "long"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [n] of type [long] in document with id '1'. Preview of field's value: 'x'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [n] of type [long] in document with id '1'. Preview of field's value: 'x'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"n\": \"x\", \"at\": \"x\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"index.mapping.ignore_malformed\":\"x\"}",
+    "status": 400
+  },
+  {
+    "body": {},
+    "location": null,
+    "request": "GET /{index}/_settings/index.mapping*",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true,
+      "indices": {
+        "{index}": {
+          "closed": true
+        }
+      },
+      "shards_acknowledged": true
+    },
+    "location": null,
+    "request": "POST /{index}/_close",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"index.mapping.ignore_malformed\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true,
+      "shards_acknowledged": true
+    },
+    "location": null,
+    "request": "POST /{index}/_open",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "settings": {
+          "index": {
+            "mapping": {
+              "ignore_malformed": "true"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_settings/index.mapping*",
+    "status": 200
+  },
+  {
+    "body": {
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1?filter_path=result {\"n\": \"x\", \"at\": \"x\"}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_ignored": [
+        "at",
+        "n"
+      ],
+      "_source": {
+        "at": "x",
+        "n": "x"
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?filter_path=_ignored,_source",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true,
+      "indices": {
+        "{index}": {
+          "closed": true
+        }
+      },
+      "shards_acknowledged": true
+    },
+    "location": null,
+    "request": "POST /{index}/_close",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"index.mapping.ignore_malformed\":null}",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true,
+      "shards_acknowledged": true
+    },
+    "location": null,
+    "request": "POST /{index}/_open",
+    "status": 200
+  },
+  {
+    "body": {},
+    "location": null,
+    "request": "GET /{index}/_settings/index.mapping*",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [n] of type [long] in document with id '1'. Preview of field's value: 'x'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [n] of type [long] in document with id '1'. Preview of field's value: 'x'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"n\": \"x\", \"at\": \"x\"}",
+    "status": 400
+  }
+]

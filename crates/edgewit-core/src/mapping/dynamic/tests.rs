@@ -227,3 +227,13 @@ fn a_template_type_that_does_not_exist_is_refused_as_opensearch_refuses_it() {
 
     assert_eq!(error.reason, "failed to find type parsed [nope] for [x]");
 }
+
+/// The document is refused for them, or keeps them in its `_source` only.
+#[test]
+fn metadata_names_are_not_added() {
+    let document = json!({"_id": "x", "_ignored": "y", "o": {"_id": 1}});
+    assert_eq!(
+        added(&json!({}), document),
+        Some(json!({"properties": {"o": {"properties": {"_id": {"type": "long"}}}}}))
+    );
+}

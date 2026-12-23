@@ -80,3 +80,21 @@ fn unmapped_or_missing_fields_are_left_out() {
     .unwrap();
     assert!(shown.is_empty());
 }
+
+/// `fields` leaves out a field that skipped any of its values; its doc values have the others.
+#[test]
+fn a_field_that_skipped_a_value_is_left_out() {
+    let mut mappings = mappings();
+    mappings.skips.malformed = true;
+    let source = r#"{"ratio":[1.5,"x"],"level":"warn"}"#;
+    let show = |requested: &[FieldSpec], docvalue: &[FieldSpec]| {
+        serde_json::Value::Object(render(&mappings, source, requested, docvalue).unwrap())
+    };
+
+    assert_eq!(show(&[spec("*", None)], &[]), json!({"level": ["warn"]}));
+    assert_eq!(show(&[], &[spec("ratio", None)]), json!({"ratio": [1.5]}));
+    assert_eq!(
+        show(&[spec("level", None)], &[spec("ratio", None)]),
+        json!({"level": ["warn"], "ratio": [1.5]})
+    );
+}

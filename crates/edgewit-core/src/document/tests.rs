@@ -157,3 +157,74 @@ fn a_dotted_key_cannot_walk_into_a_leaf() {
         error.reason
     );
 }
+
+#[rstest]
+#[case::long(json!({"l": "x"}))]
+#[case::object_for_a_number(json!({"l": {"a": 1}}))]
+#[case::date(json!({"ts": "x"}))]
+#[case::flag(json!({"flag": "x"}))]
+#[case::object_for_a_keyword(json!({"k": {"a": 1}}))]
+#[case::metadata(json!({"_ignored": "x"}))]
+fn an_index_may_skip_what_does_not_fit(#[case] document: Value) {
+    let mut index = index("strict");
+    let document = document.as_object().unwrap();
+    assert!(check(&Rules::of(&index), "1", document).is_err());
+
+    index.mappings.skips.malformed = true;
+
+    assert_eq!(check(&Rules::of(&index), "1", document), Ok(()));
+}
+
+#[rstest]
+#[case::object(json!({"meta": 1}), "object mapping for [meta] tried to parse field [meta] as object, but found a concrete value")]
+#[case::metadata(json!({"_ignored.a": 1}), "Could not dynamically add mapping for field [_ignored.a]. Existing mapping for [_ignored] must be of type object but found [_ignored].")]
+#[case::under_a_leaf(json!({"l.a": 1}), "Could not dynamically add mapping for field [l.a]. Existing mapping for [l] must be of type object but found [long].")]
+fn what_no_index_skips(#[case] document: Value, #[case] reason: &str) {
+    let mut index = index("false");
+    index.mappings.skips.malformed = true;
+
+    let error = check(&Rules::of(&index), "1", document.as_object().unwrap()).unwrap_err();
+
+    assert_eq!(error.reason, reason);
+}
+
+#[rstest]
+#[case::text(json!("x"), Some("x"))]
+#[case::null(json!(null), Some("null"))]
+#[case::nested_list(json!([[], [5]]), Some("5"))]
+#[case::empty(json!([]), None)]
+fn a_document_does_not_say_what_it_ignored(#[case] value: Value, #[case] shown: Option<&str>) {
+    let refused = check_json("true", &json!({"_ignored": value}))
+        .err()
+        .map(|error| (error.reason, error.root_cause));
+
+    let expected = shown.map(|shown| {
+        (
+            format!("failed to parse field [_ignored] of type [_ignored] in document with id '1'. Preview of field's value: '{shown}'"),
+            Some("Field [_ignored] is a metadata field and cannot be added inside a document. Use the index API request parameters.".to_owned()),
+        )
+    });
+    assert_eq!(refused, expected);
+}
+
+#[rstest]
+#[case::float(json!({"f": 1e40}), "Infinity")]
+#[case::negative_float(json!({"f": -1e40}), "-Infinity")]
+#[case::text(json!({"f": "x"}), "x")]
+#[case::in_a_long(json!({"l": 1e40}), "1e+40")]
+fn a_float_too_long_for_java_shows_as_infinite(#[case] document: Value, #[case] shown: &str) {
+    let error = check_json("true", &document).unwrap_err();
+
+    assert!(
+        error.reason.ends_with(&format!("value: '{shown}'")),
+        "{}",
+        error.reason
+    );
+}
+
+/// As OpenSearch has it, and a field of another type refuses it.
+#[test]
+fn an_empty_string_is_no_value_for_a_number() {
+    assert_eq!(check_json("true", &json!({"l": "", "f": ["", 1]})), Ok(()));
+    assert!(check_json("true", &json!({"ts": ""})).is_err());
+}

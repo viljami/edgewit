@@ -1,0 +1,671 @@
+---
+source: crates/edgewit-e2e/tests/compat/ignore_malformed.rs
+expression: "values(None, None).await"
+---
+[
+  {
+    "_ignored": null,
+    "field": "long",
+    "found_by": {
+      "f_long": [
+        1
+      ]
+    },
+    "value": 1
+  },
+  {
+    "_ignored": null,
+    "field": "long",
+    "found_by": {
+      "f_long": [
+        1
+      ]
+    },
+    "value": 1.5
+  },
+  {
+    "_ignored": null,
+    "field": "long",
+    "found_by": {
+      "f_long": [
+        7
+      ]
+    },
+    "value": "7"
+  },
+  {
+    "_ignored": null,
+    "field": "long",
+    "found_by": null,
+    "value": ""
+  },
+  {
+    "error": "failed to parse field [f_long] of type [long] in document with id '4'. Preview of field's value: 'x'",
+    "field": "long",
+    "value": "x"
+  },
+  {
+    "error": "failed to parse field [f_long] of type [long] in document with id '5'. Preview of field's value: 'true'",
+    "field": "long",
+    "value": true
+  },
+  {
+    "error": "failed to parse field [f_long] of type [long] in document with id '6'. Preview of field's value: '1e+40'",
+    "field": "long",
+    "value": 10000000000000000000000000000000000000000.0
+  },
+  {
+    "error": "failed to parse field [f_long] of type [long] in document with id '7'. Preview of field's value: '{a=1}'",
+    "field": "long",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "failed to parse field [f_long] of type [long] in document with id '8'. Preview of field's value: '{}'",
+    "field": "long",
+    "value": {}
+  },
+  {
+    "_ignored": null,
+    "field": "long",
+    "found_by": null,
+    "value": []
+  },
+  {
+    "error": "failed to parse field [f_long] of type [long] in document with id '10'. Preview of field's value: 'x'",
+    "field": "long",
+    "value": [
+      "1",
+      "x",
+      3
+    ]
+  },
+  {
+    "error": "failed to parse field [f_long] of type [long] in document with id '11'. Preview of field's value: 'x'",
+    "field": "long",
+    "value": [
+      [
+        1,
+        "x"
+      ]
+    ]
+  },
+  {
+    "error": "failed to parse field [f_long] of type [long] in document with id '12'. Preview of field's value: '{a=1}'",
+    "field": "long",
+    "value": [
+      {
+        "a": 1
+      },
+      2
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "long",
+    "found_by": null,
+    "value": null
+  },
+  {
+    "error": "failed to parse field [f_long] of type [long] in document with id '14'. Preview of field's value: ' '",
+    "field": "long",
+    "value": " "
+  },
+  {
+    "_ignored": null,
+    "field": "integer",
+    "found_by": {
+      "f_integer": [
+        1
+      ]
+    },
+    "value": 1
+  },
+  {
+    "error": "failed to parse field [f_integer] of type [integer] in document with id '16'. Preview of field's value: '3000000000'",
+    "field": "integer",
+    "value": 3000000000
+  },
+  {
+    "error": "failed to parse field [f_integer] of type [integer] in document with id '17'. Preview of field's value: 'x'",
+    "field": "integer",
+    "value": "x"
+  },
+  {
+    "error": "failed to parse field [f_integer] of type [integer] in document with id '18'. Preview of field's value: '{a=1}'",
+    "field": "integer",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "failed to parse field [f_integer] of type [integer] in document with id '19'. Preview of field's value: '3000000000'",
+    "field": "integer",
+    "value": [
+      3000000000,
+      4
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "short",
+    "found_by": {
+      "f_short": [
+        1
+      ]
+    },
+    "value": 1
+  },
+  {
+    "error": "failed to parse field [f_short] of type [short] in document with id '21'. Preview of field's value: '40000'",
+    "field": "short",
+    "value": 40000
+  },
+  {
+    "error": "failed to parse field [f_short] of type [short] in document with id '22'. Preview of field's value: 'x'",
+    "field": "short",
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "byte",
+    "found_by": {
+      "f_byte": [
+        1
+      ]
+    },
+    "value": 1
+  },
+  {
+    "error": "failed to parse field [f_byte] of type [byte] in document with id '24'. Preview of field's value: '200'",
+    "field": "byte",
+    "value": 200
+  },
+  {
+    "error": "failed to parse field [f_byte] of type [byte] in document with id '25'. Preview of field's value: 'x'",
+    "field": "byte",
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "double",
+    "found_by": {
+      "f_double": [
+        1.5
+      ]
+    },
+    "value": 1.5
+  },
+  {
+    "error": "failed to parse field [f_double] of type [double] in document with id '27'. Preview of field's value: 'x'",
+    "field": "double",
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "double",
+    "found_by": null,
+    "value": ""
+  },
+  {
+    "error": "failed to parse field [f_double] of type [double] in document with id '29'. Preview of field's value: 'NaN'",
+    "field": "double",
+    "value": "NaN"
+  },
+  {
+    "error": "failed to parse field [f_double] of type [double] in document with id '30'. Preview of field's value: 'false'",
+    "field": "double",
+    "value": false
+  },
+  {
+    "error": "failed to parse field [f_double] of type [double] in document with id '31'. Preview of field's value: '{a=1}'",
+    "field": "double",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "failed to parse field [f_double] of type [double] in document with id '32'. Preview of field's value: 'x'",
+    "field": "double",
+    "value": [
+      "x",
+      2.5
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "float",
+    "found_by": {
+      "f_float": [
+        1.5
+      ]
+    },
+    "value": 1.5
+  },
+  {
+    "error": "failed to parse field [f_float] of type [float] in document with id '34'. Preview of field's value: 'x'",
+    "field": "float",
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "float",
+    "found_by": null,
+    "value": ""
+  },
+  {
+    "error": "failed to parse field [f_float] of type [float] in document with id '36'. Preview of field's value: 'Infinity'",
+    "field": "float",
+    "value": 10000000000000000000000000000000000000000.0
+  },
+  {
+    "error": "failed to parse field [f_float] of type [float] in document with id '37'. Preview of field's value: '{a=1}'",
+    "field": "float",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "failed to parse field [f_float] of type [float] in document with id '38'. Preview of field's value: 'x'",
+    "field": "float",
+    "value": [
+      "x",
+      2.5
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "date",
+    "found_by": {
+      "f_date": [
+        "1970-01-01T00:00:00.000Z"
+      ]
+    },
+    "value": 0
+  },
+  {
+    "_ignored": null,
+    "field": "date",
+    "found_by": {
+      "f_date": [
+        "2020-01-02T00:00:00.000Z"
+      ]
+    },
+    "value": "2020-01-02"
+  },
+  {
+    "error": "failed to parse field [f_date] of type [date] in document with id '41'. Preview of field's value: 'x'",
+    "field": "date",
+    "value": "x"
+  },
+  {
+    "error": "failed to parse field [f_date] of type [date] in document with id '42'. Preview of field's value: ''",
+    "field": "date",
+    "value": ""
+  },
+  {
+    "error": "failed to parse field [f_date] of type [date] in document with id '43'. Preview of field's value: 'true'",
+    "field": "date",
+    "value": true
+  },
+  {
+    "error": "failed to parse field [f_date] of type [date] in document with id '44'. Preview of field's value: '{a=1}'",
+    "field": "date",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "failed to parse field [f_date] of type [date] in document with id '45'. Preview of field's value: 'x'",
+    "field": "date",
+    "value": [
+      "x",
+      5
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "ip",
+    "found_by": {
+      "f_ip": [
+        "10.0.0.1"
+      ]
+    },
+    "value": "10.0.0.1"
+  },
+  {
+    "error": "failed to parse field [f_ip] of type [ip] in document with id '47'. Preview of field's value: 'x'",
+    "field": "ip",
+    "value": "x"
+  },
+  {
+    "error": "failed to parse field [f_ip] of type [ip] in document with id '48'. Preview of field's value: ''",
+    "field": "ip",
+    "value": ""
+  },
+  {
+    "error": "failed to parse field [f_ip] of type [ip] in document with id '49'. Preview of field's value: '5'",
+    "field": "ip",
+    "value": 5
+  },
+  {
+    "error": "failed to parse field [f_ip] of type [ip] in document with id '50'. Preview of field's value: '{a=1}'",
+    "field": "ip",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "failed to parse field [f_ip] of type [ip] in document with id '51'. Preview of field's value: 'x'",
+    "field": "ip",
+    "value": [
+      "x",
+      "::1"
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "boolean",
+    "found_by": {
+      "f_boolean": [
+        true
+      ]
+    },
+    "value": true
+  },
+  {
+    "error": "failed to parse field [f_boolean] of type [boolean] in document with id '53'. Preview of field's value: 'x'",
+    "field": "boolean",
+    "value": "x"
+  },
+  {
+    "error": "failed to parse field [f_boolean] of type [boolean] in document with id '54'. Preview of field's value: '1'",
+    "field": "boolean",
+    "value": 1
+  },
+  {
+    "error": "failed to parse field [f_boolean] of type [boolean] in document with id '55'. Preview of field's value: '{a=1}'",
+    "field": "boolean",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "failed to parse field [f_boolean] of type [boolean] in document with id '56'. Preview of field's value: 'x'",
+    "field": "boolean",
+    "value": [
+      "x",
+      false
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "keyword",
+    "found_by": {
+      "f_keyword": [
+        "a"
+      ]
+    },
+    "value": "a"
+  },
+  {
+    "_ignored": null,
+    "field": "keyword",
+    "found_by": {
+      "f_keyword": [
+        "1"
+      ]
+    },
+    "value": 1
+  },
+  {
+    "error": "failed to parse field [f_keyword] of type [keyword] in document with id '59'. Preview of field's value: '{a=1}'",
+    "field": "keyword",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "failed to parse field [f_keyword] of type [keyword] in document with id '60'. Preview of field's value: '{a=1}'",
+    "field": "keyword",
+    "value": [
+      {
+        "a": 1
+      },
+      "b"
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "text",
+    "found_by": "text",
+    "value": "a"
+  },
+  {
+    "_ignored": null,
+    "field": "text",
+    "found_by": "text",
+    "value": 1
+  },
+  {
+    "error": "failed to parse field [f_text] of type [text] in document with id '63'. Preview of field's value: '{a=1}'",
+    "field": "text",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "failed to parse field [f_text] of type [text] in document with id '64'. Preview of field's value: '{a=1}'",
+    "field": "text",
+    "value": [
+      {
+        "a": 1
+      },
+      "b"
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "object",
+    "found_by": null,
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "object mapping for [f_object] tried to parse field [f_object] as object, but found a concrete value",
+    "field": "object",
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "nested",
+    "found_by": null,
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "object mapping for [f_nested] tried to parse field [f_nested] as object, but found a concrete value",
+    "field": "nested",
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "geo_point",
+    "found_by": {
+      "f_geo_point": [
+        {
+          "coordinates": [
+            1.0,
+            2.0
+          ],
+          "type": "Point"
+        }
+      ]
+    },
+    "value": [
+      1,
+      2
+    ]
+  },
+  {
+    "error": "failed to parse field [f_geo_point] of type [geo_point]",
+    "field": "geo_point",
+    "value": "x!"
+  },
+  {
+    "error": "failed to parse field [f_geo_point] of type [geo_point]",
+    "field": "geo_point",
+    "value": ""
+  },
+  {
+    "error": "failed to parse field [f_geo_point] of type [geo_point]",
+    "field": "geo_point",
+    "value": true
+  },
+  {
+    "error": "failed to parse field [f_geo_point] of type [geo_point]",
+    "field": "geo_point",
+    "value": {
+      "lat": "x",
+      "lon": 1
+    }
+  },
+  {
+    "error": "failed to parse field [f_geo_point] of type [geo_point]",
+    "field": "geo_point",
+    "value": {
+      "lat": 1
+    }
+  },
+  {
+    "error": "failed to parse field [f_geo_point] of type [geo_point]",
+    "field": "geo_point",
+    "value": [
+      [
+        1,
+        2
+      ],
+      "x!"
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "geo_point",
+    "found_by": {
+      "f_geo_point": [
+        {
+          "coordinates": [
+            1.0,
+            2.0
+          ],
+          "type": "Point"
+        },
+        {
+          "coordinates": [
+            3.0,
+            4.0
+          ],
+          "type": "Point"
+        }
+      ]
+    },
+    "value": [
+      [
+        1,
+        2
+      ],
+      [
+        3,
+        4
+      ]
+    ]
+  },
+  {
+    "error": "failed to parse field [f_geo_point] of type [geo_point]",
+    "field": "geo_point",
+    "value": {
+      "lat": 100,
+      "lon": 3
+    }
+  },
+  {
+    "error": "failed to parse field [f_geo_point] of type [geo_point]",
+    "field": "geo_point",
+    "value": {
+      "lat": -100,
+      "lon": 3
+    }
+  },
+  {
+    "error": "failed to parse field [f_geo_point] of type [geo_point]",
+    "field": "geo_point",
+    "value": {
+      "lat": 10,
+      "lon": 181
+    }
+  },
+  {
+    "error": "failed to parse field [f_geo_point] of type [geo_point]",
+    "field": "geo_point",
+    "value": {
+      "lat": 10,
+      "lon": -540
+    }
+  },
+  {
+    "error": "failed to parse field [f_geo_point] of type [geo_point]",
+    "field": "geo_point",
+    "value": {
+      "lat": 270,
+      "lon": 0
+    }
+  },
+  {
+    "error": "failed to parse field [f_geo_point] of type [geo_point]",
+    "field": "geo_point",
+    "value": {
+      "lat": -90,
+      "lon": 540
+    }
+  },
+  {
+    "_ignored": null,
+    "field": "geo_point",
+    "found_by": {
+      "f_geo_point": [
+        {
+          "coordinates": [
+            -180.0,
+            90.0
+          ],
+          "type": "Point"
+        }
+      ]
+    },
+    "value": {
+      "lat": 90,
+      "lon": -180
+    }
+  },
+  {
+    "error": "failed to parse field [f_geo_point] of type [geo_point]",
+    "field": "geo_point",
+    "value": [
+      200,
+      95
+    ]
+  },
+  {
+    "error": "failed to parse field [f_geo_point] of type [geo_point]",
+    "field": "geo_point",
+    "value": "95,200"
+  },
+  {
+    "error": "failed to parse field [f_geo_point] of type [geo_point]",
+    "field": "geo_point",
+    "value": "POINT (200 95)"
+  }
+]

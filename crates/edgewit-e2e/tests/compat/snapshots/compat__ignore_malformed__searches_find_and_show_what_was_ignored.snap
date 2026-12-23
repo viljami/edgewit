@@ -1,0 +1,385 @@
+---
+source: crates/edgewit-e2e/tests/compat/ignore_malformed.rs
+expression: shown
+---
+[
+  {
+    "error": null,
+    "hits": [
+      [
+        "0",
+        [
+          "list.x",
+          "at",
+          "t.n",
+          "n"
+        ]
+      ],
+      [
+        "2",
+        [
+          "n"
+        ]
+      ]
+    ],
+    "query": {
+      "exists": {
+        "field": "_ignored"
+      }
+    }
+  },
+  {
+    "error": null,
+    "hits": [
+      [
+        "0",
+        [
+          "list.x",
+          "at",
+          "t.n",
+          "n"
+        ]
+      ],
+      [
+        "2",
+        [
+          "n"
+        ]
+      ]
+    ],
+    "query": {
+      "term": {
+        "_ignored": "n"
+      }
+    }
+  },
+  {
+    "error": null,
+    "hits": [
+      [
+        "0",
+        [
+          "list.x",
+          "at",
+          "t.n",
+          "n"
+        ]
+      ],
+      [
+        "2",
+        [
+          "n"
+        ]
+      ]
+    ],
+    "query": {
+      "term": {
+        "_ignored": {
+          "case_insensitive": true,
+          "value": "N"
+        }
+      }
+    }
+  },
+  {
+    "error": null,
+    "hits": [
+      [
+        "0",
+        [
+          "list.x",
+          "at",
+          "t.n",
+          "n"
+        ]
+      ]
+    ],
+    "query": {
+      "terms": {
+        "_ignored": [
+          "at",
+          "zz"
+        ]
+      }
+    }
+  },
+  {
+    "error": null,
+    "hits": [
+      [
+        "0",
+        [
+          "list.x",
+          "at",
+          "t.n",
+          "n"
+        ]
+      ]
+    ],
+    "query": {
+      "match": {
+        "_ignored": "t.n"
+      }
+    }
+  },
+  {
+    "error": null,
+    "hits": [
+      [
+        "0",
+        [
+          "list.x",
+          "at",
+          "t.n",
+          "n"
+        ]
+      ]
+    ],
+    "query": {
+      "match_phrase": {
+        "_ignored": "list.x"
+      }
+    }
+  },
+  {
+    "error": null,
+    "hits": [
+      [
+        "0",
+        [
+          "list.x",
+          "at",
+          "t.n",
+          "n"
+        ]
+      ],
+      [
+        "2",
+        [
+          "n"
+        ]
+      ]
+    ],
+    "query": {
+      "match_bool_prefix": {
+        "_ignored": "n"
+      }
+    }
+  },
+  {
+    "error": "failed to create query: Can only use phrase prefix queries on text fields - not on [_ignored] which is of type [_ignored]",
+    "hits": null,
+    "query": {
+      "match_phrase_prefix": {
+        "_ignored": "n"
+      }
+    }
+  },
+  {
+    "error": null,
+    "hits": [
+      [
+        "0",
+        [
+          "list.x",
+          "at",
+          "t.n",
+          "n"
+        ]
+      ]
+    ],
+    "query": {
+      "prefix": {
+        "_ignored": "li"
+      }
+    }
+  },
+  {
+    "error": null,
+    "hits": [
+      [
+        "0",
+        [
+          "list.x",
+          "at",
+          "t.n",
+          "n"
+        ]
+      ]
+    ],
+    "query": {
+      "wildcard": {
+        "_ignored": "a*"
+      }
+    }
+  },
+  {
+    "error": null,
+    "hits": [
+      [
+        "0",
+        [
+          "list.x",
+          "at",
+          "t.n",
+          "n"
+        ]
+      ]
+    ],
+    "query": {
+      "regexp": {
+        "_ignored": "l.*"
+      }
+    }
+  },
+  {
+    "error": null,
+    "hits": [
+      [
+        "0",
+        [
+          "list.x",
+          "at",
+          "t.n",
+          "n"
+        ]
+      ]
+    ],
+    "query": {
+      "range": {
+        "_ignored": {
+          "gte": "o"
+        }
+      }
+    }
+  },
+  {
+    "error": null,
+    "hits": [
+      [
+        "0",
+        [
+          "list.x",
+          "at",
+          "t.n",
+          "n"
+        ]
+      ]
+    ],
+    "query": {
+      "query_string": {
+        "query": "_ignored:at"
+      }
+    }
+  },
+  {
+    "error": null,
+    "hits": [
+      [
+        "0",
+        [
+          "list.x",
+          "at",
+          "t.n",
+          "n"
+        ]
+      ],
+      [
+        "2",
+        [
+          "n"
+        ]
+      ]
+    ],
+    "query": {
+      "query_string": {
+        "query": "_exists_:_ignored"
+      }
+    }
+  },
+  {
+    "error": null,
+    "hits": [
+      [
+        "0",
+        [
+          "list.x",
+          "at",
+          "t.n",
+          "n"
+        ]
+      ],
+      [
+        "2",
+        [
+          "n"
+        ]
+      ]
+    ],
+    "query": {
+      "multi_match": {
+        "fields": [
+          "_ig*"
+        ],
+        "query": "n"
+      }
+    }
+  },
+  {
+    "error": null,
+    "hits": [],
+    "query": {
+      "query_string": {
+        "query": "list.x"
+      }
+    }
+  },
+  {
+    "error": null,
+    "hits": [
+      [
+        "1",
+        null
+      ]
+    ],
+    "query": {
+      "bool": {
+        "must_not": {
+          "exists": {
+            "field": "_ignored"
+          }
+        }
+      }
+    }
+  },
+  {
+    "error": null,
+    "hits": [
+      [
+        "0",
+        [
+          "list.x",
+          "at",
+          "t.n",
+          "n"
+        ]
+      ]
+    ],
+    "query": {
+      "bool": {
+        "filter": [
+          {
+            "exists": {
+              "field": "n"
+            }
+          },
+          {
+            "term": {
+              "_ignored": "n"
+            }
+          }
+        ]
+      }
+    }
+  }
+]

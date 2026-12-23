@@ -131,3 +131,81 @@ fn what_nothing_reads_is_not_indexed() {
     assert_eq!(found, ["column", "day", "o.n", "term"]);
     assert_eq!(paths(of_object(&mappings, "o", &source["o"], &[])), ["o.n"]);
 }
+
+/// The fields of every kind, skipping values that do not fit when `skips`.
+fn lenient(skips: bool) -> Mappings {
+    let mut mappings = Mappings::parse(&json!({"properties": {
+        "k": {"type": "keyword"},
+        "t": {"type": "text", "fields": {"n": {"type": "long"}}},
+        "n": {"type": "long"},
+        "p": {"type": "double"},
+        "f": {"type": "boolean"},
+        "at": {"type": "date"},
+        "ip": {"type": "ip"},
+        "g": {"type": "geo_point"},
+        "o": {"type": "nested", "properties": {"n": {"type": "long"}}}
+    }}))
+    .unwrap();
+    mappings.skips.malformed = skips;
+    mappings
+}
+
+#[rstest]
+#[case::number(json!({"n": "x"}), &["n"])]
+#[case::one_of_several(json!({"n": [1, "x", "y"]}), &["n"])]
+#[case::several_fields(json!({"p": "x", "at": "x", "ip": "x"}), &["at", "ip", "p"])]
+#[case::sub_field(json!({"t": "x"}), &["t.n"])]
+#[case::in_an_object(json!({"o": [{"n": 1}, {"n": "x"}]}), &["o.n"])]
+#[case::point(json!({"g": "x!"}), &["g"])]
+#[case::point_as_an_object(json!({"g": {"a": 1}}), &["g"])]
+#[case::fits(json!({"n": 1, "p": "1.5", "at": 0, "ip": "::1", "g": [1, 2]}), &[])]
+#[case::null(json!({"n": null, "g": null, "at": [null]}), &[])]
+#[case::null_among_points(json!({"g": [null, {"lat": 1, "lon": 2}]}), &[])]
+#[case::no_number(json!({"n": "", "p": ""}), &[])]
+#[case::no_date(json!({"at": "", "ip": ""}), &["at", "ip"])]
+#[case::objects(json!({"n": {"a": 1}, "at": {"a": 1}, "ip": {"a": 1}}), &[])]
+#[case::silent(json!({"k": {"a": 1}, "f": "x"}), &[])]
+fn a_document_names_the_fields_it_skipped(#[case] source: Value, #[case] names: &[&str]) {
+    let source = source.to_string();
+    let indexed: Vec<Indexed> = indexed(&lenient(true), &source)
+        .into_iter()
+        .filter_map(|(path, value)| (path == IGNORED).then_some(value))
+        .collect();
+    let expected: Vec<Indexed> = names
+        .iter()
+        .map(|name| Indexed::Keyword((*name).to_owned()))
+        .collect();
+
+    assert_eq!(ignored(&lenient(true), &source), names);
+    assert_eq!(indexed, expected);
+    assert_eq!(ignored(&lenient(false), &source), Vec::<String>::new());
+}
+
+/// The other values of the field stay, but one bad point leaves out all.
+#[test]
+fn what_fits_beside_a_skipped_value_is_kept() {
+    let source = json!({"n": [1, "x", 2], "g": [[1, 2], "x!"]}).to_string();
+    let values = extract(&lenient(true), &source);
+
+    assert_eq!(
+        values,
+        [
+            ("n".to_owned(), Indexed::Long(1)),
+            ("n".to_owned(), Indexed::Long(2))
+        ]
+    );
+}
+
+#[test]
+fn a_metadata_field_is_a_keyword_without_doc_values() {
+    let mappings = mappings();
+    for name in METADATA {
+        assert_eq!(metadata(name), Some(name));
+        assert_eq!(lookup(&mappings, name), Some(&FieldType::Keyword));
+        assert_eq!(
+            with_doc_values(&mappings, name).unwrap_err().reason,
+            format!("Fielddata is not supported on field [{name}] of type [{name}]")
+        );
+    }
+    assert_eq!(metadata("k"), None);
+}
