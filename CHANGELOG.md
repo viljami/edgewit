@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.11.0](https://github.com/viljami/edgewit/compare/v7.10.0...v7.11.0) - 2026-12-23
+
+### Added
+
+- the ISM actions read_only, read_write, force_merge, replica_count, index_priority, close and open
+
+### Fixed
+
+- ISM actions need 7.11
+- _forcemerge to one segment writes a segment with deleted documents again
+
 ## [7.10.0](https://github.com/viljami/edgewit/compare/v7.9.1...v7.10.0) - 2026-12-23
 
 ### Added
