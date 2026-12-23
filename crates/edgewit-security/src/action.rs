@@ -290,6 +290,8 @@ fn cat(rest: &[&str]) -> Access {
         ["snapshots", ..] => cluster(&["cluster:admin/snapshot/get"]),
         ["segments"] => index("indices:monitor/segments", "*"),
         ["segments", target] => index("indices:monitor/segments", target),
+        ["segment_replication"] => index("indices:monitor/segment_replication", "*"),
+        ["segment_replication", target] => index("indices:monitor/segment_replication", target),
         ["recovery"] => index("indices:monitor/recovery", "*"),
         ["recovery", target] => index("indices:monitor/recovery", target),
         ["templates", ..] => cluster(&[

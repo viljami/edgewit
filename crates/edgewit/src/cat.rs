@@ -9,6 +9,7 @@ pub mod count;
 pub mod node_info;
 pub mod plugins;
 pub mod routes;
+pub mod segment_replication;
 pub mod segments;
 pub mod templates;
 
@@ -180,6 +181,21 @@ pub(crate) fn bytes(query: &[(String, String)]) -> impl Fn(u64) -> String + use<
         _ => None,
     };
     move |bytes| shift.map_or_else(|| bytes_text(bytes), |shift| (bytes >> shift).to_string())
+}
+
+/// How `time` of a request shows milliseconds: in whole units of the one it names, or as `1.5s` without a known one.
+pub(crate) fn times(query: &[(String, String)]) -> impl Fn(u64) -> String + use<> {
+    let unit = params::last(query, "time").map(str::to_owned);
+    move |ms| match unit.as_deref() {
+        Some("d") => (ms / 86_400_000).to_string(),
+        Some("h") => (ms / 3_600_000).to_string(),
+        Some("m") => (ms / 60_000).to_string(),
+        Some("s") => (ms / 1000).to_string(),
+        Some("ms") => ms.to_string(),
+        Some("micros") => ms.saturating_mul(1000).to_string(),
+        Some("nanos") => ms.saturating_mul(1_000_000).to_string(),
+        _ => node_info::duration_text(ms),
+    }
 }
 
 /// Epoch seconds and `HH:MM:SS` in UTC, as the `epoch` and `timestamp` columns show the time of the answer.

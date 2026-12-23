@@ -7,7 +7,7 @@ use std::{
     collections::HashMap,
     io,
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use axum::body::Bytes;
@@ -25,6 +25,8 @@ use super::{
     replication::{REFRESH, ShardOf, block_on},
     route::Context,
 };
+
+pub mod lag;
 
 /// The transport path a replica asks its primary's last commit on.
 pub const COMMIT: &str = "/_cluster_internal/segments/commit";
@@ -87,13 +89,23 @@ pub fn published(cluster: &Arc<Cluster>, uuid: &str, shard: u32) {
     }
 }
 
+/// The primary of shard `shard` of index `uuid` has a new commit: this node's replica copies it.
+///
+/// # Errors
+///
+/// As [`fetch`].
+pub fn follow(cluster: &Cluster, engine: &Engine, uuid: &str, shard: u32) -> Result<(), String> {
+    cluster.lags.told(uuid, shard);
+    fetch(cluster, engine, uuid, shard)
+}
+
 /// Copies the last commit of the primary of shard `shard` of index `uuid` to this node's replica, which follows it.
 /// One copy at a time for each shard; a copy that finds the replica as new as the primary does nothing.
 ///
 /// # Errors
 ///
 /// The primary is not reachable, or the commit changed while it was copied (the next commit copies it).
-pub fn fetch(cluster: &Cluster, engine: &Engine, uuid: &str, shard: u32) -> Result<(), String> {
+fn fetch(cluster: &Cluster, engine: &Engine, uuid: &str, shard: u32) -> Result<(), String> {
     let serial = serial(&cluster.local.id, uuid, shard);
     let _one_at_a_time = serial
         .lock()
@@ -109,6 +121,7 @@ pub fn fetch(cluster: &Cluster, engine: &Engine, uuid: &str, shard: u32) -> Resu
         uuid: uuid.to_owned(),
         shard,
     };
+    let asked = Instant::now();
     let point: CommitPoint = block_on(cluster.client.post_json(
         &primary.transport,
         COMMIT,
@@ -120,18 +133,22 @@ pub fn fetch(cluster: &Cluster, engine: &Engine, uuid: &str, shard: u32) -> Resu
         .missing_files(uuid, shard, (&point, term))
         .map_err(|err| err.reason)?;
     let Some(missing) = missing else {
+        cluster.lags.caught_up(uuid, shard, asked);
         return Ok(());
     };
-    for name in missing {
+    let lacks = |file: &&(String, u64)| missing.contains(&file.0);
+    let mut left: u64 = point.files.iter().filter(lacks).map(|file| file.1).sum();
+    cluster.lags.left(uuid, shard, left);
+    for name in &missing {
         let size = point
             .files
             .iter()
-            .find(|(file, _)| *file == name)
+            .find(|(file, _)| file == name)
             .map_or(0, |(_, size)| *size);
         let mut offset = 0;
         let mut created = false;
         engine
-            .copy_segment_file((uuid, shard), &name, || {
+            .copy_segment_file((uuid, shard), name, || {
                 if offset >= size && created {
                     return Ok(None);
                 }
@@ -151,13 +168,17 @@ pub fn fetch(cluster: &Cluster, engine: &Engine, uuid: &str, shard: u32) -> Resu
                     return Err(io::Error::other(format!("[{name}] ended early")));
                 }
                 offset += bytes.len() as u64;
+                left = left.saturating_sub(bytes.len() as u64);
+                cluster.lags.left(uuid, shard, left);
                 Ok(Some(bytes.to_vec()))
             })
             .map_err(|err| err.reason)?;
     }
     engine
         .install(uuid, shard, (&point, term))
-        .map_err(|err| err.reason)
+        .map_err(|err| err.reason)?;
+    cluster.lags.caught_up(uuid, shard, asked);
+    Ok(())
 }
 
 /// A part of a segment file of the primary at `transport`.
