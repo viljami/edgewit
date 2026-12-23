@@ -147,3 +147,6 @@ impl Load {
         best.map(|(_, node)| node.clone())
     }
 }
+
+#[cfg(test)]
+mod tests;
