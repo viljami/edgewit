@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.3.0](https://github.com/viljami/edgewit/compare/v8.2.0...v8.3.0) - 2026-12-23
+
+### Added
+
+- _cat APIs sort with s, take short names and patterns in h, and answer help
+
 ## [8.2.0](https://github.com/viljami/edgewit/compare/v8.1.0...v8.2.0) - 2026-12-23
 
 ### Added
