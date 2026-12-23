@@ -7,7 +7,7 @@ use std::{io, path::Path};
 use base64::{Engine as _, prelude::BASE64_STANDARD};
 use ring::{
     aead::{AES_256_GCM, Aad, LessSafeKey, NONCE_LEN, Nonce, UnboundKey},
-    hkdf,
+    hkdf, hmac,
 };
 use serde::{Deserialize, Serialize};
 
@@ -25,23 +25,32 @@ const VERSION: u32 = 1;
 /// The key that encrypts the data keys.
 pub struct MasterKey(LessSafeKey);
 
+/// The key a key file holds: 32 bytes as 64 hexadecimal digits or in Base64, with or without white space around it.
+///
+/// # Errors
+///
+/// The text is no such key. The message never quotes it.
+fn parse(text: &str) -> Result<[u8; KEY], String> {
+    let text = text.trim();
+    from_hex(text)
+        .or_else(|| BASE64_STANDARD.decode(text).ok())
+        .and_then(|bytes| bytes.try_into().ok())
+        .ok_or_else(|| {
+            "must hold 32 random bytes as 64 hexadecimal digits or in Base64, as `openssl rand -hex 32` prints them"
+                .to_owned()
+        })
+}
+
 impl MasterKey {
-    /// The key a key file holds: 32 bytes as 64 hexadecimal digits or in Base64, with or without white space around it.
+    /// The key that `text`, a key file's content, holds.
     ///
     /// # Errors
     ///
     /// The text is no such key. The message never quotes it.
     pub fn parse(text: &str) -> Result<Self, String> {
-        let text = text.trim();
-        let bytes = from_hex(text).or_else(|| BASE64_STANDARD.decode(text).ok());
-        bytes
-            .filter(|bytes| bytes.len() == KEY)
-            .and_then(|bytes| UnboundKey::new(&AES_256_GCM, &bytes).ok())
-            .map(|key| Self(LessSafeKey::new(key)))
-            .ok_or_else(|| {
-                "must hold 32 random bytes as 64 hexadecimal digits or in Base64, as `openssl rand -hex 32` prints them"
-                    .to_owned()
-            })
+        let key = UnboundKey::new(&AES_256_GCM, &parse(text)?);
+        key.map(|key| Self(LessSafeKey::new(key)))
+            .map_err(|_| "cannot be used as a key".to_owned())
     }
 
     /// `data_key` encrypted as key `id`, after its random nonce.
@@ -108,11 +117,64 @@ struct Wrapped {
     key: String,
 }
 
-/// The data keys, ready to use.
+/// The keys that files' keys are derived from, by id, oldest first; never empty.
+#[derive(Clone)]
+pub struct Keys(Vec<(u32, hkdf::Prk)>);
+
+impl Keys {
+    /// The key in `text`, a key file's content, itself, for files that others who have the key read. Its id is derived
+    /// from it, so a file says which key it needs.
+    ///
+    /// # Errors
+    ///
+    /// The text is no key. The message never quotes it.
+    pub fn shared(text: &str) -> Result<Self, String> {
+        let key = prk(&parse(text)?);
+        let id = signer(&key, "key id")
+            .map(|signer| hmac::sign(&signer, b""))
+            .map_err(|err| err.to_string())?;
+        let id = id.as_ref().first_chunk().copied().unwrap_or_default();
+        Ok(Self(vec![(u32::from_le_bytes(id), key)]))
+    }
+
+    /// The id of the key that new files are sealed with.
+    #[must_use]
+    pub fn newest(&self) -> u32 {
+        self.0.last().map_or(0, |(id, _)| *id)
+    }
+
+    /// The key `id`.
+    #[must_use]
+    pub fn get(&self, id: u32) -> Option<&hkdf::Prk> {
+        self.0
+            .iter()
+            .find(|(known, _)| *known == id)
+            .map(|(_, key)| key)
+    }
+
+    /// A name for `content` that only those with the newest key can tell from its bytes.
+    ///
+    /// # Errors
+    ///
+    /// The key cannot be derived.
+    pub fn name(&self, content: &[u8]) -> io::Result<hmac::Tag> {
+        let key = self.0.last().map(|(_, key)| key);
+        let key = key.ok_or_else(|| io::Error::other("there is no key"))?;
+        Ok(hmac::sign(&signer(key, "content name")?, content))
+    }
+}
+
+/// The key derived from `key` to sign with for `purpose`.
+fn signer(key: &hkdf::Prk, purpose: &str) -> io::Result<hmac::Key> {
+    key.expand(&[b"edgewit ", purpose.as_bytes()], hmac::HMAC_SHA256)
+        .map(hmac::Key::from)
+        .map_err(|_| io::Error::other("cannot derive a key"))
+}
+
+/// The data keys of a directory, and the file they are in.
 pub struct Keyring {
     stored: Stored,
-    /// By id, oldest first; never empty.
-    keys: Vec<(u32, hkdf::Prk)>,
+    keys: Keys,
 }
 
 impl Keyring {
@@ -149,7 +211,10 @@ impl Keyring {
             })?;
             keys.push((wrapped.id, prk(&key)));
         }
-        Ok(Some(Self { stored, keys }))
+        Ok(Some(Self {
+            stored,
+            keys: Keys(keys),
+        }))
     }
 
     /// Makes the first data key of `data_dir` and saves it.
@@ -170,7 +235,7 @@ impl Keyring {
                     key: master.wrap(id, &key)?,
                 }],
             },
-            keys: vec![(id, prk(&key))],
+            keys: Keys(vec![(id, prk(&key))]),
         };
         save(data_dir, &ring.stored)?;
         Ok(ring)
@@ -197,19 +262,10 @@ impl Keyring {
         )
     }
 
-    /// The id of the key that new files are sealed with.
+    /// The data keys, ready to use.
     #[must_use]
-    pub fn newest(&self) -> u32 {
-        self.keys.last().map_or(0, |(id, _)| *id)
-    }
-
-    /// The data key `id`.
-    #[must_use]
-    pub fn get(&self, id: u32) -> Option<&hkdf::Prk> {
-        self.keys
-            .iter()
-            .find(|(known, _)| *known == id)
-            .map(|(_, key)| key)
+    pub fn keys(&self) -> Keys {
+        self.keys.clone()
     }
 }
 

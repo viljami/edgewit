@@ -18,6 +18,7 @@ use crate::{
     engine::{Engine, remote::deleted::Deleted},
     error::{ErrorKind, IndexError},
     searchable::place::Place,
+    vault::Vault,
 };
 
 pub mod blobs;
@@ -25,7 +26,7 @@ pub mod layout;
 pub mod store;
 pub mod system;
 
-use store::{FsStore, Store};
+use store::{FsStore, Store, sealed::SealedStore};
 
 /// The registry's file in the data directory.
 pub const FILE: &str = "repositories.json";
@@ -58,6 +59,8 @@ pub struct Repositories {
     dir: PathBuf,
     allowed: RwLock<Vec<PathBuf>>,
     remote: RwLock<Option<Arc<dyn Remote>>>,
+    /// What encrypts every repository's files, if anything does (ADR 0161).
+    vault: OnceLock<Arc<Vault>>,
     /// Those the node's configuration defines ([`system`]).
     system: OnceLock<BTreeMap<String, Repository>>,
     /// What deleted indices left in them.
@@ -73,6 +76,7 @@ impl Repositories {
             dir: data_dir.to_owned(),
             allowed: RwLock::new(Vec::new()),
             remote: RwLock::new(None),
+            vault: OnceLock::new(),
             system: OnceLock::new(),
             deleted: Deleted::default(),
             cache: Place::new(data_dir),
@@ -85,6 +89,11 @@ impl Repositories {
             .remote
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(remote);
+    }
+
+    /// Encrypts what is written into the repositories from now on with `vault`. Only the first call counts.
+    pub fn encrypt(&self, vault: Arc<Vault>) {
+        let _ = self.vault.set(vault);
     }
 
     /// Sets `path.repo`.
@@ -195,6 +204,16 @@ impl Repositories {
 
     /// The store of `repository`: its directory for `fs`, else what [`Remote`] opens.
     fn open(&self, name: &str, repository: &Repository) -> Result<Arc<dyn Store>, IndexError> {
+        let store = self.open_plain(name, repository)?;
+        Ok(Arc::new(SealedStore::new(store, self.vault.get().cloned())))
+    }
+
+    /// The store of `repository` as its files are.
+    fn open_plain(
+        &self,
+        name: &str,
+        repository: &Repository,
+    ) -> Result<Arc<dyn Store>, IndexError> {
         if repository.kind == "fs" {
             let location = self.location(name, repository)?;
             return Ok(Arc::new(FsStore::new(&location)));
