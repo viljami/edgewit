@@ -309,3 +309,81 @@ fn terms_on_a_field_of_many_values_count_each_document_once() {
     let common = json!([{"key": "000007", "doc_count": 3, "n": {"value": total}}]);
     assert_eq!(aggs["common"]["buckets"], common);
 }
+
+/// `filter`, `filters` and `missing` see the search's matches block by block, `global` every live document, each once.
+#[test]
+fn queries_make_buckets_over_many_blocks() {
+    let (_dir, engine) = many(COUNT);
+    let third = json!({"term": {"k": "x"}});
+    let sum = json!({"s": {"sum": {"field": "n"}}});
+    let body = json!({
+        "size": 0,
+        "query": {"range": {"n": {"gte": 1500}}},
+        "aggs": {
+            "f": {"filter": third, "aggs": sum},
+            "fs": {"filters": {"filters": [third, {"range": {"n": {"lt": 2000}}}], "other_bucket": true}},
+            "in": {"terms": {"field": "m", "size": 1}, "aggs": {"f": {"filter": third}}},
+            "g": {"global": {}, "aggs": {"f": {"filter": third, "aggs": sum}}},
+            "without": {"missing": {"field": "k"}},
+            "without_any": {"missing": {"field": "zz"}}
+        }
+    });
+    let (_, got) = search_many(&engine, &body);
+
+    let live = |test: &dyn Fn(i64) -> bool| -> Vec<i64> {
+        (0..COUNT).filter(|n| n % 7 != 0 && test(*n)).collect()
+    };
+    let total = |found: &[i64]| f64::from(i32::try_from(found.iter().sum::<i64>()).unwrap());
+    let thirds = live(&|n| n >= 1500 && n % 3 == 0);
+    let expected = json!({"doc_count": thirds.len(), "s": {"value": total(&thirds)}});
+    assert_eq!(got["f"], expected);
+    let early = live(&|n| (1500..2000).contains(&n)).len();
+    let rest = live(&|n| n >= 2000 && n % 3 != 0).len();
+    let filters = json!([{"doc_count": thirds.len()}, {"doc_count": early}, {"doc_count": rest}]);
+    assert_eq!(got["fs"]["buckets"], filters);
+    let bucket = &got["in"]["buckets"][0];
+    let m = bucket["key"].as_i64().unwrap();
+    let inside = live(&|n| n >= 1500 && n % 3 == 0 && n % 5 == m).len();
+    assert_eq!(bucket["f"]["doc_count"], inside);
+    let every = live(&|_| true).len();
+    let all_thirds = live(&|n| n % 3 == 0);
+    let global = json!({"doc_count": every, "f": {"doc_count": all_thirds.len(), "s": {"value": total(&all_thirds)}}});
+    assert_eq!(got["g"], global);
+    assert_eq!(got["without"]["doc_count"], 0);
+    assert_eq!(got["without_any"]["doc_count"], live(&|n| n >= 1500).len());
+}
+
+/// `min_doc_count: 0` shows the values no match has, unless `size` buckets that have some come first.
+#[rstest]
+#[case::all(json!({"field": "k"}), json!([["x", 1], ["y", 0]]))]
+#[case::included(json!({"field": "k", "include": ["y"]}), json!([["y", 0]]))]
+#[case::numbers(json!({"field": "n"}), json!([[4, 1], [1, 0], [2, 0]]))]
+#[case::full(json!({"field": "k", "size": 1}), json!([["x", 1]]))]
+#[case::fewest_first(json!({"field": "k", "size": 1, "order": {"_count": "asc"}}), json!([["y", 0]]))]
+#[case::unmapped(json!({"field": "zz"}), json!([]))]
+fn terms_without_documents_show(
+    indices: Indices,
+    #[case] mut terms: Value,
+    #[case] expected: Value,
+) {
+    terms["min_doc_count"] = json!(0);
+    let four = json!({"term": {"n": 4}});
+    for (path, aggs) in [
+        ("/t", json!({"t": {"terms": terms}})),
+        (
+            "/f/t",
+            json!({"f": {"filter": {"match_all": {}}, "aggs": {"t": {"terms": terms}}}}),
+        ),
+    ] {
+        let body = json!({"size": 0, "query": four, "aggs": aggs}).to_string();
+        let request = request::search(Some(&json_tree::parse(&body).unwrap()), None, None).unwrap();
+        let found = search::search(&indices.engine.targets("a").unwrap(), &request).unwrap();
+        let found = Value::Object(found.aggregations.unwrap());
+        let buckets = found.pointer(path).unwrap()["buckets"].as_array().unwrap();
+        let shown: Vec<Value> = buckets
+            .iter()
+            .map(|b| json!([b["key"], b["doc_count"]]))
+            .collect();
+        assert_eq!(Value::Array(shown), expected);
+    }
+}

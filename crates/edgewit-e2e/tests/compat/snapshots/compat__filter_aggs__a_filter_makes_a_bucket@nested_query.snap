@@ -1,0 +1,26 @@
+---
+source: crates/edgewit-e2e/tests/compat/filter_aggs.rs
+expression: result
+---
+{
+  "f": {
+    "c": {
+      "doc_count": 3,
+      "u": {
+        "buckets": [
+          {
+            "doc_count": 2,
+            "key": "x"
+          },
+          {
+            "doc_count": 1,
+            "key": "y"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      }
+    },
+    "doc_count": 2
+  }
+}
