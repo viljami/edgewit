@@ -1,0 +1,418 @@
+---
+source: crates/edgewit-e2e/tests/compat/sort_parameters.rs
+expression: sorted(sorts).await
+---
+[
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:31] [field_sort] unknown field [ordr] did you mean [order]?",
+      null
+    ],
+    "sort": {
+      "n": {
+        "ordr": "asc"
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:31] [field_sort] unknown field [modes] did you mean [mode]?",
+      null
+    ],
+    "sort": {
+      "n": {
+        "modes": "min"
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:31] [field_sort] unknown field [format]",
+      null
+    ],
+    "sort": {
+      "n": {
+        "format": "epoch_millis"
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:39] [field_sort] failed to parse field [order]",
+      null
+    ],
+    "sort": {
+      "n": {
+        "order": "up"
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:39] [field_sort] order doesn't support values of type: VALUE_NULL",
+      null
+    ],
+    "sort": {
+      "n": {
+        "order": null
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:38] [field_sort] failed to parse field [mode]",
+      null
+    ],
+    "sort": {
+      "n": {
+        "mode": "bogus"
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:38] [field_sort] mode doesn't support values of type: VALUE_NUMBER",
+      null
+    ],
+    "sort": {
+      "n": {
+        "mode": 3
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:38] [field_sort] mode doesn't support values of type: START_ARRAY",
+      null
+    ],
+    "sort": {
+      "n": {
+        "mode": [
+          "max"
+        ]
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:41] [field_sort] missing doesn't support values of type: START_ARRAY",
+      null
+    ],
+    "sort": {
+      "n": {
+        "missing": [
+          1
+        ]
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:41] [field_sort] missing doesn't support values of type: START_OBJECT",
+      null
+    ],
+    "sort": {
+      "n": {
+        "missing": {
+          "a": 1
+        }
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:47] [field_sort] unmapped_type doesn't support values of type: VALUE_NULL",
+      null
+    ],
+    "sort": {
+      "n": {
+        "unmapped_type": null
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:47] [field_sort] unmapped_type doesn't support values of type: VALUE_BOOLEAN",
+      null
+    ],
+    "sort": {
+      "n": {
+        "unmapped_type": true
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:46] [field_sort] failed to parse field [numeric_type]",
+      null
+    ],
+    "sort": {
+      "n": {
+        "numeric_type": "integer"
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:46] [field_sort] failed to parse field [numeric_type]",
+      null
+    ],
+    "sort": {
+      "n": {
+        "numeric_type": ""
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:46] [field_sort] numeric_type doesn't support values of type: VALUE_NUMBER",
+      null
+    ],
+    "sort": {
+      "n": {
+        "numeric_type": 3
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "illegal_argument_exception",
+      "trying to convert a known date time formatter to a nanosecond one, wrong field used?",
+      null
+    ],
+    "sort": {
+      "n": {
+        "numeric_type": "date_nanos"
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:36] [_score] unknown field [mode]",
+      null
+    ],
+    "sort": {
+      "_score": {
+        "mode": "min"
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:44] [_score] order doesn't support values of type: VALUE_NUMBER",
+      null
+    ],
+    "sort": {
+      "_score": {
+        "order": 3
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:39] [_score] Expected START_OBJECT but was: END_OBJECT",
+      null
+    ],
+    "sort": {
+      "_score": null
+    }
+  },
+  {
+    "answer": [
+      400,
+      "query_shard_exception",
+      "we only support AVG, MEDIAN and SUM on number based fields",
+      null
+    ],
+    "sort": {
+      "_index": {
+        "mode": "avg"
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "query_shard_exception",
+      "[numeric_type] option cannot be set on a non-numeric field, got _index",
+      null
+    ],
+    "sort": {
+      "_index": {
+        "numeric_type": "long"
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:34] [field_sort] unknown field [bogus]",
+      null
+    ],
+    "sort": {
+      "_doc": {
+        "bogus": 1
+      }
+    }
+  },
+  {
+    "answer": [
+      400,
+      "illegal_argument_exception",
+      "No enum constant org.opensearch.search.sort.SortOrder.UP",
+      null
+    ],
+    "sort": {
+      "n": "up"
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:34] [field_sort] Expected START_OBJECT but was: END_OBJECT",
+      null
+    ],
+    "sort": {
+      "n": null
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:44] [field_sort] Expected START_OBJECT but was: END_OBJECT",
+      null
+    ],
+    "sort": {
+      "i": "asc",
+      "n": null
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:31] [field_sort] Expected START_OBJECT but was: END_OBJECT",
+      null
+    ],
+    "sort": {
+      "n": 3
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:31] [field_sort] Expected START_OBJECT but was: VALUE_NUMBER",
+      null
+    ],
+    "sort": {
+      "n": [
+        1
+      ]
+    }
+  },
+  {
+    "answer": [
+      400,
+      "x_content_parse_exception",
+      "[1:31] [field_sort] Expected START_OBJECT but was: END_ARRAY",
+      null
+    ],
+    "sort": {
+      "n": []
+    }
+  },
+  {
+    "answer": [
+      400,
+      "illegal_argument_exception",
+      "malformed sort format, within the sort array, an object, or an actual string are allowed",
+      null
+    ],
+    "sort": [
+      3
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "illegal_argument_exception",
+      "malformed sort format, within the sort array, an object, or an actual string are allowed",
+      null
+    ],
+    "sort": [
+      null
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "illegal_argument_exception",
+      "malformed sort format, within the sort array, an object, or an actual string are allowed",
+      null
+    ],
+    "sort": [
+      [
+        "n"
+      ]
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "query_shard_exception",
+      "No mapping found for [3] in order to sort on",
+      null
+    ],
+    "sort": 3
+  },
+  {
+    "answer": [
+      400,
+      "parsing_exception",
+      "Unknown key for a VALUE_NULL in [sort].",
+      null
+    ],
+    "sort": null
+  }
+]

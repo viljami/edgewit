@@ -1,0 +1,370 @@
+---
+source: crates/edgewit-e2e/tests/compat/sort_parameters.rs
+expression: answers
+---
+[
+  {
+    "answer": [
+      "1: [-3.0]",
+      "0: [1.0]",
+      "4: [4.0]",
+      "3: [5.0]",
+      "2: [\"Infinity\"]"
+    ],
+    "sort": [
+      {
+        "n": {
+          "numeric_type": "double",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "3: [9.223372036854776e+18]",
+      "4: [4.0]",
+      "0: [2.0]",
+      "1: [-2.0]",
+      "2: [\"-Infinity\"]"
+    ],
+    "sort": [
+      {
+        "n": {
+          "numeric_type": "double",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "0: [-9.0]",
+      "1: [-2.0]",
+      "4: [3.0]",
+      "3: [5.0]",
+      "2: [\"Infinity\"]"
+    ],
+    "sort": [
+      {
+        "i": {
+          "numeric_type": "double",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "3: [2147483647.0]",
+      "0: [6.0]",
+      "4: [3.0]",
+      "1: [-2.0]",
+      "2: [\"-Infinity\"]"
+    ],
+    "sort": [
+      {
+        "i": {
+          "numeric_type": "double",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "1: [-2.75]",
+      "4: [-0.5]",
+      "0: [0.5]",
+      "3: [10000000000.0]",
+      "2: [\"Infinity\"]"
+    ],
+    "sort": [
+      {
+        "d": {
+          "numeric_type": "double",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "3: [10000000000.0]",
+      "1: [9.0]",
+      "0: [2.0]",
+      "4: [-0.5]",
+      "2: [\"-Infinity\"]"
+    ],
+    "sort": [
+      {
+        "d": {
+          "numeric_type": "double",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "3: [-3.0]",
+      "0: [0.10000000149011612]",
+      "4: [0.10000000149011612]",
+      "1: [16777216.0]",
+      "2: [\"Infinity\"]"
+    ],
+    "sort": [
+      {
+        "f": {
+          "numeric_type": "double",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "1: [16777216.0]",
+      "0: [0.20000000298023224]",
+      "4: [0.10000000149011612]",
+      "3: [-2.0]",
+      "2: [\"-Infinity\"]"
+    ],
+    "sort": [
+      {
+        "f": {
+          "numeric_type": "double",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "4: [1.0]",
+      "3: [5.0]",
+      "0: [1767225600000.0]",
+      "1: [1767312000000.0]",
+      "2: [\"Infinity\"]"
+    ],
+    "sort": [
+      {
+        "at": {
+          "numeric_type": "double",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "0: [1767484800000.0]",
+      "1: [1767312000000.0]",
+      "3: [5.0]",
+      "4: [2.0]",
+      "2: [\"-Infinity\"]"
+    ],
+    "sort": [
+      {
+        "at": {
+          "numeric_type": "double",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "0: [0.0]",
+      "4: [0.0]",
+      "1: [1.0]",
+      "3: [1.0]",
+      "2: [\"Infinity\"]"
+    ],
+    "sort": [
+      {
+        "b": {
+          "numeric_type": "double",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "0: [1.0]",
+      "1: [1.0]",
+      "3: [1.0]",
+      "4: [0.0]",
+      "2: [\"-Infinity\"]"
+    ],
+    "sort": [
+      {
+        "b": {
+          "numeric_type": "double",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "query_shard_exception",
+      "[numeric_type] option cannot be set on a non-numeric field, got keyword",
+      null
+    ],
+    "sort": [
+      {
+        "k": {
+          "numeric_type": "double",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "query_shard_exception",
+      "[numeric_type] option cannot be set on a non-numeric field, got keyword",
+      null
+    ],
+    "sort": [
+      {
+        "k": {
+          "numeric_type": "double",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "query_shard_exception",
+      "[numeric_type] option cannot be set on a non-numeric field, got ip",
+      null
+    ],
+    "sort": [
+      {
+        "ip": {
+          "numeric_type": "double",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "query_shard_exception",
+      "[numeric_type] option cannot be set on a non-numeric field, got ip",
+      null
+    ],
+    "sort": [
+      {
+        "ip": {
+          "numeric_type": "double",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "query_shard_exception",
+      "[numeric_type] option cannot be set on a non-numeric field, got geo_point",
+      null
+    ],
+    "sort": [
+      {
+        "g": {
+          "numeric_type": "double",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "query_shard_exception",
+      "[numeric_type] option cannot be set on a non-numeric field, got geo_point",
+      null
+    ],
+    "sort": [
+      {
+        "g": {
+          "numeric_type": "double",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "illegal_argument_exception",
+      "Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [t] in order to load field data by uninverting the inverted index. Note that this can use significant memory.",
+      null
+    ],
+    "sort": [
+      {
+        "t": {
+          "numeric_type": "double",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "illegal_argument_exception",
+      "Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [t] in order to load field data by uninverting the inverted index. Note that this can use significant memory.",
+      null
+    ],
+    "sort": [
+      {
+        "t": {
+          "numeric_type": "double",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "illegal_argument_exception",
+      "Can't load fielddata on [dv] because fielddata is unsupported on fields of type [keyword]. Use doc values instead.",
+      null
+    ],
+    "sort": [
+      {
+        "dv": {
+          "numeric_type": "double",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "illegal_argument_exception",
+      "Can't load fielddata on [dv] because fielddata is unsupported on fields of type [keyword]. Use doc values instead.",
+      null
+    ],
+    "sort": [
+      {
+        "dv": {
+          "numeric_type": "double",
+          "order": "desc"
+        }
+      }
+    ]
+  }
+]

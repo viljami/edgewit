@@ -3,11 +3,6 @@ use rstest::rstest;
 use super::*;
 use crate::error::ErrorKind;
 
-fn parsed(text: &str) -> Result<SearchRequest, IndexError> {
-    let node = body(text.as_bytes()).unwrap();
-    search(node.as_ref(), None, None)
-}
-
 #[test]
 fn an_empty_body_is_match_all_with_ten_hits() {
     assert_eq!(body(b"  ").unwrap(), None);
@@ -22,22 +17,6 @@ fn the_body_overrides_url_paging() {
     let node = body(br#"{"size": 3}"#).unwrap();
     let request = search(node.as_ref(), Some(4), Some(7)).unwrap();
     assert_eq!((request.from, request.size), (4, 3));
-}
-
-#[test]
-fn sort_accepts_names_and_objects() {
-    let request =
-        parsed(r#"{"sort": ["k", {"n": {"order": "desc", "missing": "_first"}}, {"at": "desc"}]}"#)
-            .unwrap();
-    let specs: Vec<_> = request
-        .sort
-        .iter()
-        .map(|spec| (spec.field.as_str(), spec.descending, spec.missing_first))
-        .collect();
-    assert_eq!(
-        specs,
-        [("k", false, false), ("n", true, true), ("at", true, false)]
-    );
 }
 
 #[rstest]

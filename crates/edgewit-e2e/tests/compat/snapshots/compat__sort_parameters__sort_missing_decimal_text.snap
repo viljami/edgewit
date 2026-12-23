@@ -1,0 +1,236 @@
+---
+source: crates/edgewit-e2e/tests/compat/sort_parameters.rs
+expression: answers
+---
+[
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "For input string: \" 1.5f \"",
+      null
+    ],
+    "sort": [
+      {
+        "n": {
+          "missing": " 1.5f ",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "For input string: \" 1.5f \"",
+      null
+    ],
+    "sort": [
+      {
+        "n": {
+          "missing": " 1.5f ",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "For input string: \" 1.5f \"",
+      null
+    ],
+    "sort": [
+      {
+        "i": {
+          "missing": " 1.5f ",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "For input string: \" 1.5f \"",
+      null
+    ],
+    "sort": [
+      {
+        "i": {
+          "missing": " 1.5f ",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "1: [-2.75]",
+      "4: [-0.5]",
+      "0: [0.5]",
+      "2: [1.5]",
+      "3: [10000000000.0]"
+    ],
+    "sort": [
+      {
+        "d": {
+          "missing": " 1.5f ",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "3: [10000000000.0]",
+      "1: [9.0]",
+      "0: [2.0]",
+      "2: [1.5]",
+      "4: [-0.5]"
+    ],
+    "sort": [
+      {
+        "d": {
+          "missing": " 1.5f ",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "3: [-3.0]",
+      "0: [0.1]",
+      "4: [0.1]",
+      "2: [1.5]",
+      "1: [16777216.0]"
+    ],
+    "sort": [
+      {
+        "f": {
+          "missing": " 1.5f ",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "1: [16777216.0]",
+      "2: [1.5]",
+      "0: [0.2]",
+      "4: [0.1]",
+      "3: [-2.0]"
+    ],
+    "sort": [
+      {
+        "f": {
+          "missing": " 1.5f ",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "For input string: \" 1.5f \"",
+      null
+    ],
+    "sort": [
+      {
+        "at": {
+          "missing": " 1.5f ",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "For input string: \" 1.5f \"",
+      null
+    ],
+    "sort": [
+      {
+        "at": {
+          "missing": " 1.5f ",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "For input string: \" 1.5f \"",
+      null
+    ],
+    "sort": [
+      {
+        "b": {
+          "missing": " 1.5f ",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "For input string: \" 1.5f \"",
+      null
+    ],
+    "sort": [
+      {
+        "b": {
+          "missing": " 1.5f ",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "2: [\" 1.5f \"]",
+      "1: [\"B\"]",
+      "3: [\"a\"]",
+      "0: [\"b\"]",
+      "4: [\"mm\"]"
+    ],
+    "sort": [
+      {
+        "k": {
+          "missing": " 1.5f ",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "3: [\"é\"]",
+      "0: [\"x\"]",
+      "4: [\"mm\"]",
+      "1: [\"B\"]",
+      "2: [\" 1.5f \"]"
+    ],
+    "sort": [
+      {
+        "k": {
+          "missing": " 1.5f ",
+          "order": "desc"
+        }
+      }
+    ]
+  }
+]

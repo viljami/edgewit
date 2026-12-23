@@ -1,0 +1,260 @@
+---
+source: crates/edgewit-e2e/tests/compat/sort_parameters.rs
+expression: answers
+---
+[
+  {
+    "answer": [
+      "b1: [2.5,\"{name}-b\"]",
+      "a1: [3,\"{name}-a\"]",
+      "a2: [2147483647,\"{name}-a\"]",
+      "b2: [\"Infinity\",\"{name}-b\"]"
+    ],
+    "sort": [
+      {
+        "v": {
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "a1: [3,\"{name}-a\"]",
+      "b1: [2.5,\"{name}-b\"]",
+      "a2: [-2147483648,\"{name}-a\"]",
+      "b2: [\"-Infinity\",\"{name}-b\"]"
+    ],
+    "sort": [
+      {
+        "v": {
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "a1: [0.1,\"{name}-a\"]",
+      "b1: [0.123456789012,\"{name}-b\"]",
+      "a2: [\"Infinity\",\"{name}-a\"]",
+      "b2: [\"Infinity\",\"{name}-b\"]"
+    ],
+    "sort": [
+      {
+        "f": {
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "b1: [0.123456789012,\"{name}-b\"]",
+      "a1: [0.1,\"{name}-a\"]",
+      "a2: [\"-Infinity\",\"{name}-a\"]",
+      "b2: [\"-Infinity\",\"{name}-b\"]"
+    ],
+    "sort": [
+      {
+        "f": {
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "b1: [2.5,\"{name}-b\"]",
+      "a1: [3.0,\"{name}-a\"]",
+      "a2: [\"Infinity\",\"{name}-a\"]",
+      "b2: [\"Infinity\",\"{name}-b\"]"
+    ],
+    "sort": [
+      {
+        "v": {
+          "numeric_type": "double",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "a1: [3.0,\"{name}-a\"]",
+      "b1: [2.5,\"{name}-b\"]",
+      "a2: [\"-Infinity\",\"{name}-a\"]",
+      "b2: [\"-Infinity\",\"{name}-b\"]"
+    ],
+    "sort": [
+      {
+        "v": {
+          "numeric_type": "double",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "a1: [0.10000000149011612,\"{name}-a\"]",
+      "b1: [0.123456789012,\"{name}-b\"]",
+      "a2: [\"Infinity\",\"{name}-a\"]",
+      "b2: [\"Infinity\",\"{name}-b\"]"
+    ],
+    "sort": [
+      {
+        "f": {
+          "numeric_type": "double",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "b1: [0.123456789012,\"{name}-b\"]",
+      "a1: [0.10000000149011612,\"{name}-a\"]",
+      "a2: [\"-Infinity\",\"{name}-a\"]",
+      "b2: [\"-Infinity\",\"{name}-b\"]"
+    ],
+    "sort": [
+      {
+        "f": {
+          "numeric_type": "double",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "a1: [1,\"{name}-a\"]",
+      "a2: [9223372036854775807,\"{name}-a\"]",
+      "b1: [9223372036854775807,\"{name}-b\"]",
+      "b2: [9223372036854775807,\"{name}-b\"]"
+    ],
+    "sort": [
+      {
+        "n": {
+          "order": "asc",
+          "unmapped_type": "long"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "a1: [1,\"{name}-a\"]",
+      "a2: [-9223372036854775808,\"{name}-a\"]",
+      "b1: [-9223372036854775808,\"{name}-b\"]",
+      "b2: [-9223372036854775808,\"{name}-b\"]"
+    ],
+    "sort": [
+      {
+        "n": {
+          "order": "desc",
+          "unmapped_type": "long"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "b1: [null,\"{name}-b\"]",
+      "b2: [null,\"{name}-b\"]",
+      "a1: [1,\"{name}-a\"]",
+      "a2: [9223372036854775807,\"{name}-a\"]"
+    ],
+    "sort": [
+      {
+        "n": {
+          "order": "asc",
+          "unmapped_type": "keyword"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "a1: [1,\"{name}-a\"]",
+      "a2: [-9223372036854775808,\"{name}-a\"]",
+      "b1: [null,\"{name}-b\"]",
+      "b2: [null,\"{name}-b\"]"
+    ],
+    "sort": [
+      {
+        "n": {
+          "order": "desc",
+          "unmapped_type": "keyword"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "a1: [\"x\",\"{name}-a\"]",
+      "a2: [null,\"{name}-a\"]",
+      "b1: [null,\"{name}-b\"]",
+      "b2: [null,\"{name}-b\"]"
+    ],
+    "sort": [
+      {
+        "k": {
+          "order": "asc",
+          "unmapped_type": "keyword"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "a1: [\"x\",\"{name}-a\"]",
+      "a2: [null,\"{name}-a\"]",
+      "b1: [null,\"{name}-b\"]",
+      "b2: [null,\"{name}-b\"]"
+    ],
+    "sort": [
+      {
+        "k": {
+          "order": "desc",
+          "unmapped_type": "keyword"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "a2: [null,\"{name}-a\"]",
+      "b1: [null,\"{name}-b\"]",
+      "b2: [null,\"{name}-b\"]",
+      "a1: [\"10.0.0.1\",\"{name}-a\"]"
+    ],
+    "sort": [
+      {
+        "ip": {
+          "missing": "_first",
+          "order": "asc",
+          "unmapped_type": "ip"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "a2: [null,\"{name}-a\"]",
+      "b1: [null,\"{name}-b\"]",
+      "b2: [null,\"{name}-b\"]",
+      "a1: [\"10.0.0.1\",\"{name}-a\"]"
+    ],
+    "sort": [
+      {
+        "ip": {
+          "missing": "_first",
+          "order": "desc",
+          "unmapped_type": "ip"
+        }
+      }
+    ]
+  }
+]

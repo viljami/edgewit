@@ -1,0 +1,274 @@
+---
+source: crates/edgewit-e2e/tests/compat/sort_parameters.rs
+expression: answers
+---
+[
+  {
+    "answer": [
+      "3: [-9223372036854775804]",
+      "1: [-5]",
+      "0: [3]",
+      "4: [4]",
+      "2: [9223372036854775807]"
+    ],
+    "sort": [
+      {
+        "n": {
+          "mode": "sum",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "4: [4]",
+      "0: [3]",
+      "1: [-5]",
+      "3: [-9223372036854775804]",
+      "2: [-9223372036854775808]"
+    ],
+    "sort": [
+      {
+        "n": {
+          "mode": "sum",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "1: [-2]",
+      "0: [1]",
+      "3: [3]",
+      "4: [3]",
+      "2: [2147483647]"
+    ],
+    "sort": [
+      {
+        "i": {
+          "mode": "sum",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "3: [3]",
+      "4: [3]",
+      "0: [1]",
+      "1: [-2]",
+      "2: [-2147483648]"
+    ],
+    "sort": [
+      {
+        "i": {
+          "mode": "sum",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "4: [-0.5]",
+      "0: [2.5]",
+      "1: [7.25]",
+      "3: [10000000000.0]",
+      "2: [\"Infinity\"]"
+    ],
+    "sort": [
+      {
+        "d": {
+          "mode": "sum",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "3: [10000000000.0]",
+      "1: [7.25]",
+      "0: [2.5]",
+      "4: [-0.5]",
+      "2: [\"-Infinity\"]"
+    ],
+    "sort": [
+      {
+        "d": {
+          "mode": "sum",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "3: [-5.0]",
+      "4: [0.1]",
+      "0: [0.3]",
+      "1: [16777216.0]",
+      "2: [\"Infinity\"]"
+    ],
+    "sort": [
+      {
+        "f": {
+          "mode": "sum",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "1: [16777216.0]",
+      "0: [0.3]",
+      "4: [0.1]",
+      "3: [-5.0]",
+      "2: [\"-Infinity\"]"
+    ],
+    "sort": [
+      {
+        "f": {
+          "mode": "sum",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "4: [3]",
+      "3: [5]",
+      "1: [1767312000000]",
+      "0: [3534710400000]",
+      "2: [9223372036854775807]"
+    ],
+    "sort": [
+      {
+        "at": {
+          "mode": "sum",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "0: [3534710400000]",
+      "1: [1767312000000]",
+      "3: [5]",
+      "4: [3]",
+      "2: [-9223372036854775808]"
+    ],
+    "sort": [
+      {
+        "at": {
+          "mode": "sum",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "4: [0]",
+      "0: [1]",
+      "1: [1]",
+      "3: [2]",
+      "2: [2147483647]"
+    ],
+    "sort": [
+      {
+        "b": {
+          "mode": "sum",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "3: [2]",
+      "0: [1]",
+      "1: [1]",
+      "4: [0]",
+      "2: [-2147483648]"
+    ],
+    "sort": [
+      {
+        "b": {
+          "mode": "sum",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "query_shard_exception",
+      "we only support AVG, MEDIAN and SUM on number based fields",
+      null
+    ],
+    "sort": [
+      {
+        "k": {
+          "mode": "sum",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "query_shard_exception",
+      "we only support AVG, MEDIAN and SUM on number based fields",
+      null
+    ],
+    "sort": [
+      {
+        "k": {
+          "mode": "sum",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "query_shard_exception",
+      "we only support AVG, MEDIAN and SUM on number based fields",
+      null
+    ],
+    "sort": [
+      {
+        "ip": {
+          "mode": "sum",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "query_shard_exception",
+      "we only support AVG, MEDIAN and SUM on number based fields",
+      null
+    ],
+    "sort": [
+      {
+        "ip": {
+          "mode": "sum",
+          "order": "desc"
+        }
+      }
+    ]
+  }
+]
