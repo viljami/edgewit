@@ -86,6 +86,20 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::replication_status(Method::GET, "/_plugins/_replication/copy/_status", Kind::Local)]
 #[case::sm_explain(Method::GET, "/_plugins/_sm/policies/p/_explain", Kind::Local)]
 #[case::exclude(Method::POST, "/_cluster/voting_config_exclusions", Kind::Metadata)]
+#[case::take_a_zone_out(Method::PUT, "/_cluster/decommission/awareness/zone/a", Kind::Metadata)]
+#[case::bring_a_zone_back(Method::DELETE, "/_cluster/decommission/awareness", Kind::Metadata)]
+#[case::read_how_far_it_is(
+    Method::GET,
+    "/_cluster/decommission/awareness/zone/_status",
+    Kind::Local
+)]
+#[case::weigh(
+    Method::PUT,
+    "/_cluster/routing/awareness/zone/weights",
+    Kind::Metadata
+)]
+#[case::clear_weights(Method::DELETE, "/_cluster/routing/awareness/weights", Kind::Metadata)]
+#[case::read_weights(Method::GET, "/_cluster/routing/awareness/zone/weights", Kind::Local)]
 #[case::clear_exclusions(Method::DELETE, "/_cluster/voting_config_exclusions", Kind::Metadata)]
 fn requests_are_routed_by_what_they_touch(
     #[case] method: Method,

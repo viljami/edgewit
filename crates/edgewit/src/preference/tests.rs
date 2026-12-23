@@ -143,3 +143,39 @@ fn a_copy_that_only_searches_is_asked_for_by_name() {
         [Some("n2"), Some("n3")]
     );
 }
+
+#[test]
+fn searches_that_name_no_copy_fill_the_copies_evenly() {
+    let mut tenths = [0; 10];
+    for turn in 0..1000 {
+        let point = Pick::Any.point(0, turn);
+        assert!((0.0..1.0).contains(&point), "{point}");
+        tenths[format!("{point:.3}").as_bytes()[2] as usize - usize::from(b'0')] += 1;
+    }
+    assert!(
+        tenths.iter().all(|count| (95..=105).contains(count)),
+        "{tenths:?}"
+    );
+    // The shards of one search spread too.
+    let (first, second) = (Pick::Any.point(0, 5), Pick::Any.point(1, 5));
+    assert!((first - second).abs() > 0.3, "{first} {second}");
+}
+
+#[test]
+fn a_custom_string_always_falls_on_the_same_point() {
+    let point = |value: &str, shard, turn| Pick::Custom(value.to_owned()).point(shard, turn);
+    assert!((point("me", 0, 1) - point("me", 0, 2)).abs() < f64::EPSILON);
+    assert!((point("me", 0, 1) - point("you", 0, 1)).abs() > f64::EPSILON);
+    assert!((point("me", 0, 1) - point("me", 1, 1)).abs() > f64::EPSILON);
+}
+
+/// Each turn, and each shard of a turn, is one step of the golden ratio further around the copies.
+#[rstest]
+#[case::first(0, 0, 0.0)]
+#[case::next_turn(0, 1, 0.618)]
+#[case::next_shard(1, 0, 0.618)]
+#[case::shard_and_turn(1, 2, 0.854)]
+fn a_search_falls_one_step_further(#[case] shard: u32, #[case] turn: usize, #[case] expected: f64) {
+    let point = Pick::Any.point(shard, turn);
+    assert!((point - expected).abs() < 0.001, "{point}");
+}

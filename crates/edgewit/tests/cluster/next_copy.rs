@@ -3,7 +3,7 @@
 use http::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use super::{Cluster, LOGS, REPLICATED};
+use super::{Cluster, REPLICATED};
 
 /// From the moment a node is killed until the cluster has noticed, every search still reads every document: the
 /// cluster state names the node as a holder of shards all that time.
@@ -67,24 +67,24 @@ async fn close(cluster: &Cluster, at: usize, answer: &Value) {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_search_without_any_copy_to_read_is_a_503() {
     let cluster = Cluster::start().await;
-    let at = cluster.logs(LOGS).await;
-    let nodes = cluster.get(at, "/_nodes/_local").await;
-    let here = nodes["nodes"].as_object().expect("nodes").keys().next();
-    // The coordinating node holds none of the shards.
-    let nowhere = format!("preference=_only_nodes:{}", here.expect("this node"));
+    let index = r#"{"settings":{"number_of_shards":2,"number_of_replicas":0,
+        "index.routing.allocation.require._name":"nobody"}}"#;
+    let create = "/logs?wait_for_active_shards=0";
+    let (status, created) = cluster.call(0, Method::PUT, create, Some(index)).await;
+    assert_eq!(status, StatusCode::OK, "{created}");
     let refusal = |phase: &str| -> Value {
         json!({"error": {"root_cause": [], "type": "search_phase_execution_exception",
             "reason": "all shards failed", "phase": phase, "grouped": true, "failed_shards": []},
             "status": 503})
     };
     for (path, phase) in [
-        ("_search?", "query"),
-        ("_count?", "query"),
-        ("_search?scroll=1m&", "query"),
-        ("_search/point_in_time?keep_alive=1m&", "create_pit"),
+        ("_search", "query"),
+        ("_count", "query"),
+        ("_search?scroll=1m", "query"),
+        ("_search/point_in_time?keep_alive=1m", "create_pit"),
     ] {
-        let path = format!("/logs/{path}{nowhere}");
-        let (status, answer) = cluster.call(at, Method::POST, &path, None).await;
+        let path = format!("/logs/{path}");
+        let (status, answer) = cluster.call(0, Method::POST, &path, None).await;
         assert_eq!(
             (status, answer),
             (StatusCode::SERVICE_UNAVAILABLE, refusal(phase)),

@@ -10,6 +10,10 @@ use common::{AppServer, server};
 use rstest::rstest;
 use serde_json::Value;
 
+const WEIGHTS: &str = "/_cluster/routing/awareness/{attribute}/weights";
+const ZONE: &str = "/_cluster/decommission/awareness/{attribute}/{value}";
+const STATUS: &str = "/_cluster/decommission/awareness/{attribute}/_status";
+
 /// The HTTP methods an `OpenAPI` path item may list. Other keys (`summary`, `parameters`, …) are not methods.
 const METHODS: [&str; 8] = [
     "get", "put", "post", "delete", "options", "head", "patch", "trace",
@@ -208,6 +212,11 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/_cluster/state/{metric}",
             "/_cluster/state/{metric}/{index}",
             "/_cluster/voting_config_exclusions",
+            "/_cluster/decommission/awareness",
+            STATUS,
+            ZONE,
+            "/_cluster/routing/awareness/weights",
+            WEIGHTS,
             "/_nodes",
             "/_nodes/{target}",
             "/_nodes/{node_id}/{metric}",
@@ -385,6 +394,11 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/_cluster/voting_config_exclusions",
             &["delete", "post"][..],
         ),
+        ("/_cluster/decommission/awareness", &["delete"][..]),
+        (STATUS, &["get"][..]),
+        (ZONE, &["put"][..]),
+        ("/_cluster/routing/awareness/weights", &["delete"][..]),
+        (WEIGHTS, &["delete", "get", "put"][..]),
         ("/_mget", &["get", "post"][..]),
         ("/{index}/_mget", &["get", "post"][..]),
         ("/_stats", &["get"][..]),

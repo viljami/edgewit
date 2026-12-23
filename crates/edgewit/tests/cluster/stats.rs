@@ -35,6 +35,18 @@ async fn every_node_is_counted_whichever_one_answers() {
     }
 
     for at in [at, cluster.node("n1")] {
+        let index = cluster.get(at, "/logs/_stats/docs").await;
+        assert_eq!(index["_shards"]["total"], 6, "{index}");
+        assert_eq!(index["_shards"]["successful"], 6, "{index}");
+        for sums in [&index["_all"], &index["indices"]["logs"]] {
+            assert_eq!(sums["primaries"]["docs"]["count"], 10, "{index}");
+            assert_eq!(sums["total"]["docs"]["count"], 20, "{index}");
+        }
+        let nodes = cluster.get(at, "/_nodes/stats/indices/docs").await;
+        let nodes = nodes["nodes"].as_object().expect("nodes").values();
+        let docs = nodes.filter_map(|node| node["indices"]["docs"]["count"].as_u64());
+        assert_eq!(docs.sum::<u64>(), 20);
+
         let summed = cluster.get(at, "/_cluster/stats").await;
         assert_eq!(summed["_nodes"]["successful"], 4, "{summed}");
         assert_eq!(summed["status"], "green", "{summed}");

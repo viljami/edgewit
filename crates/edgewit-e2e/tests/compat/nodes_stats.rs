@@ -107,6 +107,9 @@ async fn nodes_stats_count_the_documents_written() {
 async fn nodes_stats_answer_only_the_metrics_named() {
     let node = only_node(&ok("GET", "/_nodes/stats/os,fs", None).await).clone();
     assert!(node["os"].is_object() && node["fs"].is_object(), "{node}");
+    let selection = ok("GET", "/_nodes/stats/adaptive_selection", None).await;
+    let section = &only_node(&selection)["adaptive_selection"];
+    assert!(section.is_object(), "{selection}");
     for absent in ["indices", "process"] {
         assert!(node.get(absent).is_none(), "{absent} in {node}");
     }

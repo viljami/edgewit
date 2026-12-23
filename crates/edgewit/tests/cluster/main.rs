@@ -1,6 +1,7 @@
 //! A cluster of real `edgewit` processes on loopback (ADR 0022): three cluster-manager-eligible data nodes and one
 //! coordinating-only node, formed from seed hosts and `cluster.initial_cluster_manager_nodes`.
 
+mod adaptive;
 mod alerting;
 mod apis;
 mod auto_create;
@@ -13,6 +14,7 @@ mod ccr;
 mod central;
 mod conditions;
 mod data_streams;
+mod decommission;
 mod disk;
 mod disk_budget;
 mod dynamic;
@@ -64,6 +66,7 @@ mod synonyms;
 mod tasks;
 mod tls;
 mod transport;
+mod weighted;
 mod whole_results;
 
 use std::{
@@ -122,7 +125,8 @@ impl Cluster {
         Self::start_with(|_| Vec::new()).await
     }
 
-    /// As [`Cluster::start`], every node also getting the variables `env` gives for the cluster's directory.
+    /// As [`Cluster::start`], every node also getting the variables `env` gives for the cluster's directory;
+    /// `{name}` in a value is the node's name.
     async fn start_with(env: impl FnOnce(&Path) -> Vec<(String, String)>) -> Self {
         Self::start_as(env, None).await
     }
@@ -345,7 +349,10 @@ fn spawn(node: &Node, seeds: &str, cluster: &str, env: &[(String, String)]) -> C
         .env("discovery.seed_hosts", seeds)
         .env("cluster.initial_cluster_manager_nodes", "n1,n2,n3")
         .env("DISABLE_SECURITY_PLUGIN", "true")
-        .envs(env.iter().map(|(name, value)| (name, value)))
+        .envs(
+            env.iter()
+                .map(|(name, value)| (name, value.replace("{name}", &node.name))),
+        )
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(log_file(&node.data_dir))
