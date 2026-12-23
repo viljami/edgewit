@@ -94,7 +94,21 @@ fn an_update_changes_whether_queries_split(
 #[case::left_out(json!({"n": {"type": "keyword"}}), "Mapper for [n] conflicts with existing mapper:\n\tCannot update parameter [normalizer] from [low] to [default]")]
 #[case::another(json!({"n": {"type": "keyword", "normalizer": "up"}}), "Mapper for [n] conflicts with existing mapper:\n\tCannot update parameter [normalizer] from [low] to [up]")]
 #[case::first_one(json!({"k": {"type": "keyword", "normalizer": "up"}}), "Mapper for [k] conflicts with existing mapper:\n\tCannot update parameter [normalizer] from [default] to [up]")]
+#[case::with_others(json!({"k": {"type": "keyword", "normalizer": "up", "index": false}}), "Mapper for [k] conflicts with existing mapper:\n\tCannot update parameter [index] from [true] to [false]\n\tCannot update parameter [normalizer] from [default] to [up]")]
 #[case::unknown_before_changed(json!({"n": {"type": "keyword", "normalizer": "zz"}}), "normalizer [zz] not found for field [n]")]
 fn an_update_keeps_the_normalizer(#[case] update: Value, #[case] reason: &str) {
     assert_eq!(updated(&update).unwrap_err(), reason);
+}
+
+#[test]
+fn a_flag_is_true_or_false() {
+    let error = Mappings::parse(&json!({"properties": {
+        "f": {"type": "keyword", "split_queries_on_whitespace": "yes"},
+    }}))
+    .unwrap_err();
+
+    assert_eq!(
+        error.reason,
+        "Failed to parse value [yes] as only [true] or [false] are allowed."
+    );
 }

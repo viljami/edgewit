@@ -56,6 +56,7 @@ fn patterns_match_terms(
 #[rstest]
 #[case::prefix(Kind::Prefix, "qu", false, "qu")]
 #[case::wildcard(Kind::Wildcard, "fo?x*", false, "fo")]
+#[case::escaped(Kind::Wildcard, "f\\*x*", false, "f*x")]
 #[case::any_case(Kind::Wildcard, "fox", true, "")]
 #[case::regexp(Kind::Regexp(lucene_regex::ALL), "fox.*", false, "")]
 fn scans_start_at_the_literal_prefix(

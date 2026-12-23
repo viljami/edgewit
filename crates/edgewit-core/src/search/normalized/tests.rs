@@ -8,7 +8,7 @@ use crate::{create_body::CreateBody, search::lucene_regex};
 fn mappings() -> Mappings {
     let body = json!({
         "settings": {"analysis": {
-            "char_filter": {"and": {"type": "mapping", "mappings": ["&=>AND", "ab=>x"]}},
+            "char_filter": {"and": {"type": "mapping", "mappings": ["&=>AND", "ab=>x", "*=>star", "?=>mark"]}},
             "normalizer": {"n": {"char_filter": ["and"], "filter": ["lowercase"]}},
         }},
         "mappings": {"properties": {
@@ -27,7 +27,7 @@ fn mappings() -> Mappings {
 #[case::escaped_letters_stay("n", Kind::Wildcard, "A\\B\\*C", "a\\B\\*c")]
 #[case::text_is_normalized_apart("n", Kind::Wildcard, "a*b ab", "a*b x")]
 #[case::escape_at_the_end("n", Kind::Wildcard, "A*B\\", "a*b\\")]
-#[case::prefix("n", Kind::Prefix, "A*&", "a*and")]
+#[case::prefix("n", Kind::Prefix, "A&*", "aandstar")]
 #[case::regexp("n", Kind::Regexp(lucene_regex::ALL), "\\W[A&]", "\\w[aand]")]
 #[case::plain_field("k", Kind::Wildcard, "A&*", "A&*")]
 fn a_pattern_is_normalized(

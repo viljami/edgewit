@@ -41,6 +41,33 @@ fn documents_yield_their_mapped_values_by_path() {
     );
 }
 
+/// Only `keyword` values, after `ignore_above` has measured them as they were sent.
+#[test]
+fn keywords_are_normalized() {
+    let keyword = json!({"type": "keyword", "normalizer": "lowercase", "ignore_above": 3});
+    let mappings = Mappings::parse(&json!({"properties": {
+        "k": keyword, "t": {"type": "text", "fields": {"raw": keyword}}, "n": {"type": "long"},
+    }}))
+    .unwrap();
+
+    let mut values = extract(
+        &mappings,
+        r#"{"k": ["AB", "ABCD", true], "t": "Ab", "n": 5}"#,
+    );
+
+    values.sort_by(|a, b| a.0.cmp(&b.0));
+    values.retain(|(path, _)| path != "t");
+    let keyword = |path: &str, text: &str| (path.to_owned(), Indexed::Keyword(text.to_owned()));
+    assert_eq!(
+        values,
+        [
+            keyword("k", "ab"),
+            ("n".to_owned(), Indexed::Long(5)),
+            keyword("t.raw", "ab"),
+        ]
+    );
+}
+
 #[rstest]
 #[case("b", json!(300), None)]
 #[case("b", json!("-12"), Some(Indexed::Long(-12)))]

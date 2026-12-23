@@ -15,6 +15,10 @@ fn a_text_has_its_java_hash(#[case] text: &str, #[case] expected: i32) {
 #[rstest]
 #[case::small(&["b", "d", "f", "i", "k", "n", "o", "t", "ts"], &["b", "d", "t", "f", "i", "k", "n", "o", "ts"])]
 #[case::same_bucket(&["t", "d"], &["t", "d"])]
+#[case::full(
+    &["alpha", "beta", "delta", "epsilon", "eta", "g", "gamma", "iota", "ip", "kappa", "lambda", "mu"],
+    &["epsilon", "iota", "lambda", "eta", "alpha", "g", "ip", "delta", "mu", "kappa", "beta", "gamma"],
+)]
 #[case::grown(
     &["alpha", "beta", "delta", "epsilon", "eta", "g", "gamma", "iota", "ip", "kappa", "lambda", "mu", "nu", "t", "theta", "xi", "zeta"],
     &["zeta", "iota", "g", "ip", "nu", "delta", "mu", "theta", "epsilon", "xi", "lambda", "eta", "t", "alpha", "kappa", "beta", "gamma"],
