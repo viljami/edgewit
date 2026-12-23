@@ -5,7 +5,7 @@
 use super::{ClusterState, Copies, IndexShards, Member};
 
 /// The version that applies this.
-pub const SINCE: (u64, u64) = (7, 14);
+pub const SINCE: (u64, u64) = (7, 13);
 
 impl ClusterState {
     /// Whether `member` is live and may hold shards, of one kind of index at least. Before every member applies this, a
