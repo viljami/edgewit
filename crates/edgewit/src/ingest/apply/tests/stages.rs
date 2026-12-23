@@ -71,7 +71,7 @@ fn a_pipeline_changes_what_its_stage_allows(
     });
     let prepared = ingest.prepare(&engine, write);
     let found = prepared.map(|(prepared, _)| prepared).map_err(|error| {
-        assert!(error.reason.contains("7.14 or later"), "{}", error.reason);
+        assert!(error.reason.contains("7.13 or later"), "{}", error.reason);
     });
     assert_eq!(found, expected);
 }
