@@ -35,7 +35,10 @@ weights. tantivy has a term dictionary and nowhere to keep another structure in 
   state, so that the message between nodes keeps its shape.
 - **`suggest` stays refused for a user whose roles hide documents,** as in ADR 0164. For other users the `_source` of an
   option is filtered and masked as that of a hit.
-- **`contexts` are refused for now,** in the mapping and in the query.
+- **A context goes in front of the words:** a text has a term for each of its contexts, as in Lucene, so a category or a
+  place is a range of terms too. A place is its geohash. The contexts of an option come from its document, whose terms
+  are made again.
+- **Contexts from a field that a role hides or masks are refused** with a 403: they would show its values.
 
 ## Consequences
 
@@ -47,4 +50,9 @@ weights. tantivy has a term dictionary and nowhere to keep another structure in 
   - With `skip_duplicates`, two documents with the same text and the weights 0 and 1 have the same score for a `fuzzy`
     prefix. OpenSearch shows the one with weight 1, Edgewit the older one.
   - `term`, `terms` and `match` on a `completion` field find whole texts and score 1; OpenSearch scores them by BM25.
+  - An option lists every context of its document that was asked for. OpenSearch lists fewer when it stops early (235 of
+    5,500 random requests with contexts). One more had two documents with the same text and score in the other order; the
+    rest were the same.
+  - A context without a value, or a place without a point, is a 400; OpenSearch answers 500.
+  - The error for a change of `contexts` shows them as JSON, where OpenSearch shows the names of its Java objects.
   - `max_determinized_states` is checked and changes nothing: no automaton is built from the expression.
