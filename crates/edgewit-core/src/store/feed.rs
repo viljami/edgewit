@@ -12,7 +12,7 @@ use super::{SEQ_NO, Store, StoredDoc};
 
 impl Store {
     /// The documents of `searcher` whose `_seq_no` is `from` or more, as their `_seq_no` and address, in no
-    /// particular order. Reads the segments' `_seq_no` columns (ADR 0164). A segment without a whole one, of an index
+    /// particular order. Reads the segments' `_seq_no` columns (ADR 0171). A segment without a whole one, of an index
     /// made before there were any, has its stored documents read, unless an earlier read found them all older.
     ///
     /// # Errors
