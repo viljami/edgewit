@@ -261,12 +261,7 @@ async fn run_search(
     mut request: Request,
 ) -> Result<Response, Response> {
     reject_path(&request.method, request.uri.path(), &request.index)?;
-    let accepted: Vec<&str> = SEARCH_PARAMS
-        .iter()
-        .chain(options::PARAMS)
-        .copied()
-        .collect();
-    params::check(&request.uri, &request.query, &accepted)?;
+    options::check(&request.uri, &request.query, SEARCH_PARAMS)?;
     let pit = pit::take(&request.body)?;
     if let Some((rest, _, _)) = &pit {
         request.body = rest.clone();
@@ -283,6 +278,18 @@ async fn run_search(
     let mut parsed =
         search::request::search(body.as_ref(), from, size).map_err(OpenSearchError::from)?;
     parsed.dfs = dfs;
+    parsed.whole = whole::asked(&request.query)?;
+    let whole = parsed.whole;
+    let done = |mut body: Value| {
+        if whole {
+            whole::in_time(&body)?;
+        }
+        body["took"] = json!(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
+        if as_int {
+            options::plain_total(&mut body);
+        }
+        Ok(render::json(&body, pretty))
+    };
     if let Some(source) = options::source(&request.query)? {
         parsed.source = source;
     }
@@ -299,7 +306,7 @@ async fn run_search(
             engine,
             cluster,
         };
-        let mut body = match pit {
+        let body = match pit {
             Some(_) if !request.indexless => return Err(pit::on_index_path().into()),
             Some((_, id, keep)) => pit::search_in(held, (id, keep), parsed, &request.body).await?,
             None => {
@@ -309,16 +316,12 @@ async fn run_search(
                 scroll::start(held, owner, opened, parsed, (&keep, preference)).await?
             }
         };
-        body["took"] = json!(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
-        if as_int {
-            options::plain_total(&mut body);
-        }
-        return Ok(render::json(&body, pretty));
+        return done(body);
     }
     let remote = cluster
         .as_ref()
         .filter(|cluster| ccs::names_remote(cluster, &request.index));
-    let mut body = if let Some(cluster) = remote {
+    let body = if let Some(cluster) = remote {
         let ask = ccs::ask(&request.index, &request.body, from, size, dfs);
         ccs::search(cluster, &engine, ask, parsed, request.reader.user()).await?
     } else {
@@ -350,11 +353,7 @@ async fn run_search(
             .await?
         }
     };
-    body["took"] = json!(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
-    if as_int {
-        options::plain_total(&mut body);
-    }
-    Ok(render::json(&body, pretty))
+    done(body)
 }
 
 /// What a search runs on: the indices `index` names, as `reader` may read them, and only the shards `only` names
@@ -477,6 +476,7 @@ async fn run_count(
 
 pub mod all;
 pub mod explain;
+mod in_body;
 mod options;
 pub mod pit;
 pub mod pool;
@@ -485,6 +485,7 @@ pub(crate) mod timeout;
 mod url_query;
 pub mod validate;
 mod waiting;
+pub(crate) mod whole;
 
 #[cfg(test)]
 mod tests;

@@ -1,8 +1,9 @@
 //! URL parameters of `_search` that OpenSearch Dashboards sends with every search: `_source` and its include and
-//! exclude lists, `rest_total_hits_as_int`, `track_total_hits`, `timeout` ([`super::timeout`]), and the index options `ignore_unavailable`, `allow_no_indices` and `expand_wildcards`, and
-//! `ignore_throttled` (accepted: Edgewit has no frozen indices).
+//! exclude lists, `rest_total_hits_as_int`, `track_total_hits`, `timeout` ([`super::timeout`]), and the index options
+//! `ignore_unavailable`, `allow_no_indices` and `expand_wildcards`, and `ignore_throttled` (accepted: Edgewit has no
+//! frozen indices). Those that say what a body says too are in [`super::in_body`].
 
-use axum::body::Bytes;
+use axum::{body::Bytes, http::Uri, response::Response};
 use edgewit_core::{engine::Engine, error::IndexError};
 use serde_json::{Map, Value, json};
 
@@ -22,6 +23,16 @@ pub(super) const PARAMS: &[&str] = &[
     "ignore_throttled",
 ];
 
+/// Checks that `query` has no parameter besides `own`, those of this module and of the ones it calls.
+///
+/// # Errors
+///
+/// OpenSearch's 400 that names the others.
+pub(super) fn check(uri: &Uri, query: &[(String, String)], own: &[&str]) -> Result<(), Response> {
+    let accepted = [own, PARAMS, super::in_body::PARAMS, &[super::whole::PARAM]].concat();
+    Ok(params::check(uri, query, &accepted)?)
+}
+
 /// Whether `hits.total` is a plain number, as before OpenSearch 7.
 ///
 /// # Errors
@@ -32,7 +43,7 @@ pub(super) fn total_as_int(query: &[(String, String)]) -> Result<bool, OpenSearc
 }
 
 /// `body` with what the URL says in its place: `q`, `track_total_hits` (exact for a total `as_int` and in a
-/// scroll) and `timeout`.
+/// scroll), `timeout` and those of [`super::in_body`].
 ///
 /// # Errors
 ///
@@ -44,6 +55,7 @@ pub(super) fn with_url(
 ) -> Result<Bytes, OpenSearchError> {
     let body = super::url_query::apply(query, body)?;
     let body = track_total_hits(query, as_int, body)?;
+    let body = super::in_body::apply(query, body)?;
     super::timeout::from_url(query, body)
 }
 
@@ -172,7 +184,7 @@ fn flag(query: &[(String, String)], name: &str) -> Result<Option<bool>, OpenSear
 }
 
 /// The answer of a search whose expression names no available index.
-pub fn no_indices(size: u64, as_int: bool, pretty: bool) -> axum::response::Response {
+pub fn no_indices(size: u64, as_int: bool, pretty: bool) -> Response {
     let nothing = edgewit_core::search::SearchResult {
         total: Some((0, true)),
         max_score: Some(json!(0.0)),
