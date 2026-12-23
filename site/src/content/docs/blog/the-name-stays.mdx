@@ -1,0 +1,71 @@
+---
+title: 'The name stays, the index becomes a stream'
+description: 'Aliases of data streams: move an application from an index to a data stream with one request, and without a new name in its dashboards.'
+date: 2026-12-23T19:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Dashboards read “logs”. Behind it was an index, and now there is an index and a data stream, and soon only the stream. Nobody had to edit a dashboard.'
+---
+
+A data stream takes the work out of keeping logs: it rolls over, and its old indices go by policy. The hard part is to
+get there. The dashboards, the alerts and the log shipper all say `logs`, and `logs` is an alias of the index `logs-2026`.
+
+In OpenSearch 3.10.1 the alias cannot follow:
+
+```sh
+curl -X PUT localhost:9200/weblogs/_alias/logs
+# 404 index_not_found_exception: no such index [weblogs]
+```
+
+People [ask for it there](https://github.com/opensearch-project/OpenSearch/issues/2015), to move without breaking their
+dashboards. Edgewit now has it.
+
+## One request
+
+`logs-2026` holds 1,000 lines. We created the stream `weblogs` and sent this:
+
+```sh
+curl -X POST localhost:9200/_aliases -H 'content-type: application/json' -d '{
+  "actions": [
+    {"add": {"index": "logs-2026", "alias": "logs", "is_write_index": false}},
+    {"add": {"index": "weblogs", "alias": "logs", "is_write_index": true}}
+  ]
+}'
+```
+
+Then we wrote three lines to `logs`, with `POST /logs/_rollover` after each:
+
+| Request | Answer |
+|---|---|
+| First `POST /logs/_doc` | written to `.ds-weblogs-000001` |
+| Second | written to `.ds-weblogs-000002` |
+| Third | written to `.ds-weblogs-000003` |
+| `GET /logs/_count` | 1,003, from the old index and four backing indices |
+
+When the old lines are no longer needed, `logs-2026` leaves the alias, and `logs` is the stream alone.
+
+## A part of a stream
+
+An alias can have a filter. `errors` shows the 3 lines of level `error` in `weblogs`, those of the next backing index
+included:
+
+```json
+{"add": {"index": "weblogs", "alias": "errors", "filter": {"term": {"level.keyword": "error"}}}}
+```
+
+```text
+alias  index     filter routing.index routing.search is_write_index
+errors weblogs   *      -             -              -
+logs   logs-2026 -      -             -              false
+logs   weblogs   -      -             -              true
+```
+
+## Where we differ
+
+- **OpenSearch** lets a template give each backing index an alias, which nobody can change later. Edgewit does the same
+  with the template's aliases, and `DELETE /weblogs/_alias/{name}` removes them.
+- **Elasticsearch** has aliases of streams, and its requests work here. It does not let one alias name an index and a
+  stream together. We do, because the move needs it.
+
+A stream takes new documents only, by its own name and by an alias. If your shipper sends `index` in `_bulk`, change that to
+`create` before you switch. The [ingestion guide](../../guides/ingestion/#give-a-stream-an-alias) has the rest.
