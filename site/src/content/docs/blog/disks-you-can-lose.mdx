@@ -1,0 +1,77 @@
+---
+title: 'A disk you can afford to lose'
+description: 'Remote-backed storage: Edgewit keeps every shard in S3, Azure, Google Cloud or a shared directory, and another node brings it back with every acknowledged write.'
+date: 2026-12-23T15:00:00+02:00
+authors: edgewit
+tags: [release, clustering]
+excerpt: 'We killed the node that held the only copy of 100,000 orders and deleted its disk. One request brought all of them back on another node.'
+---
+
+Three nodes, one index with a single shard and no replica, 100,000 orders. We killed the node that held it and deleted its
+data directory:
+
+```text
+index  shard prirep state      docs store ip node
+orders 0     p      UNASSIGNED
+```
+
+Then one request to a node that was left:
+
+```sh
+curl -X POST localhost:9200/_remotestore/_restore -H 'content-type: application/json' \
+  -d '{"indices": ["orders"]}'
+curl localhost:9200/orders/_count
+```
+
+```json
+{"_shards":{"failed":0,"skipped":0,"successful":1,"total":1},"count":100000}
+```
+
+The other node had never held the shard. It read it from the repository.
+
+## A write waits for the store
+
+Each primary uploads its segments after a refresh. That alone would lose the last second of writes, so Edgewit also
+uploads the log: a write is acknowledged once its record is in the repository.
+
+| | One replica | Remote-backed storage | A snapshot every night |
+|---|---|---|---|
+| Copies of the data on the nodes' disks | 2 | 1 | 1 |
+| Acknowledged writes lost with a disk | none | none | up to a day |
+| After the loss | a replica takes over by itself | you ask for the restore | you ask for the restore |
+| A write waits for | the replica | the store | nothing more |
+
+The two go together: replicas for a cluster that never stops, the store for the day it loses more than one node.
+
+Writes that arrive during an upload share the next one. A single client that sends one document at a time pays for a round
+trip to the store with each, so send `_bulk` requests.
+
+## The settings you already have
+
+They are OpenSearch's, on every node:
+
+```yaml
+    environment:
+      node.attr.remote_store.segment.repository: shards
+      node.attr.remote_store.translog.repository: shards
+      node.attr.remote_store.state.repository: shards
+      node.attr.remote_store.repository.shards.type: s3
+      node.attr.remote_store.repository.shards.settings.bucket: edgewit-shards
+      node.attr.remote_store.repository.shards.settings.region: eu-north-1
+```
+
+Every index created from then on is kept there. `GET /_remotestore/stats/{index}` shows how far the uploads are behind.
+
+## An old primary cannot sneak in a write
+
+A node can be cut off without knowing it, and still accept writes while the shard starts elsewhere. So the new primary
+first leaves a mark in the store, then reads the log. The old one looks for such a mark after each upload, before it says
+yes to the client. Either the new primary finds the write, or the old one refuses it. It works on any store that lists
+what was just written, and needs no locks.
+
+## Where it differs from OpenSearch
+
+Replicas copy from their primary and not from the store, and the files are Edgewit's own, so neither reads the other's.
+The restore is a request in both.
+
+[Keep shards in object storage](../../guides/clustering/#keep-shards-in-object-storage) is the guide. The release is vNEXT.

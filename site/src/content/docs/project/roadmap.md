@@ -16,9 +16,6 @@ on the [releases page](../releases/).
 
 These come beside the list above, one at a time:
 
-1. **Remote-backed storage.** Segments and the write-ahead log in object storage, so a lost node's shards come back
-   without a live copy.
-
 1. **Searchable snapshots and search replicas.** Indices searched straight from a snapshot repository, and nodes that
    only search.
 

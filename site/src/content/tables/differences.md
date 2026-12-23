@@ -114,3 +114,5 @@
 | Ingest pipelines | every processor, `script` and `if` | 33 processors without scripts, `grok`, `dissect`, `user_agent` (with the built-in `regex_file` only) and `geoip` (with [databases you bring](../../guides/ingestion/#places-of-ip-addresses)) included; `script`, `if` and the others (such as `ip2geo`) are a 400; in a cluster a pipeline may not change `_index` or `_id`, so `date_index_name` does not run there; a `_routing` it sets is ignored; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
 
 | `time_zone` in a query | `europe/helsinki` and `EST` are a 400 in `range`, and an unknown zone is a 500 in `query_string` | both names are read; an unknown zone is a 400 (7.3.0) |
+
+| Remote-backed storage | replicas download from the repository; the log is uploaded every 650 ms (`translog.buffer_interval`); a node may join with other attributes in `mixed` mode | replicas copy from their primary and are not in `_remotestore/stats`; the log is uploaded at once, and writes that wait share the next upload; every node needs the same attributes; health is green while a restored shard downloads, and requests to it wait |

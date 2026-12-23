@@ -37,6 +37,8 @@
 
 | `GET /_recovery`, `GET /{index}/_recovery` | How each shard copy recovered: from its own files, copied whole, or caught up with the operations it missed |
 
+| `POST /_remotestore/_restore`, `GET /_remotestore/stats/{index}[/{shard}]` | [Shards kept in object storage](../../guides/clustering/#keep-shards-in-object-storage): bring back those of a lost node, with `restore_all_shards`; uploads and downloads of each primary, with `local` (vNEXT) |
+
 | `GET /_resolve/index/{name}` | The indices and aliases a list of names and patterns resolves to |
 
 | `GET /_cluster/state[/{metric}[/{index}]]` | Cluster state: nodes, metadata, templates, routing table, blocks |
