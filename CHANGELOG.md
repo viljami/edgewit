@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [9.0.1](https://github.com/viljami/edgewit/compare/v9.0.0...v9.0.1) - 2026-12-23
+
+### Fixed
+
+- a join gives up on a cluster manager that is silent
+- a primary that is back within 5 seconds brings its replicas up to date
+
 ## [9.0.0](https://github.com/viljami/edgewit/compare/v8.3.0...v9.0.0) - 2026-12-23
 
 ### Added
