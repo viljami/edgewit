@@ -63,4 +63,34 @@ product names with numbers, take `"analyzer": "standard"`.
 Edgewit reads every text that starts with the prefix. On 500,000 texts, one letter took 44 ms, three letters 1.7 ms and a
 whole word 0.9 ms. A box that asks from the third letter on asks for the fast ones.
 
-Not here yet: `contexts`, which limit the texts to a category or a place.
+## Complete in a category or near a place
+
+A field with `contexts` keeps each text for a category, a place, or both:
+
+```json
+PUT /cafes
+{"mappings": {"properties": {
+  "kind": {"type": "keyword"},
+  "seek": {"type": "completion", "contexts": [
+    {"name": "kind", "type": "category", "path": "kind"},
+    {"name": "near", "type": "geo", "precision": 5}
+  ]}
+}}}
+
+PUT /cafes/_doc/1?refresh=true
+{"kind": "roastery", "seek": {"input": "Kaffa", "contexts": {"near": {"lat": 60.16, "lon": 24.94}}}}
+```
+
+`path` takes the category from another field; without it, `contexts` in the document name it. `precision` is the length
+of a geohash, or a distance such as `"5km"`.
+
+```json
+POST /cafes/_search
+{"suggest": {"box": {"prefix": "ka", "completion": {"field": "seek", "contexts": {
+  "kind": [{"context": "roastery", "boost": 2}, "bar"],
+  "near": {"lat": 60.17, "lon": 24.95}
+}}}}}
+```
+
+A text comes up when it has one of the contexts, and `boost` multiplies its weight. A place covers its geohash cell and
+the eight around it. A suggestion on such a field must name a context.
