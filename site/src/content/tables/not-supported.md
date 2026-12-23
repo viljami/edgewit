@@ -1,7 +1,7 @@
 | Area | Missing |
 |---|---|
 
-| Queries | `script_score`, `terms_set`, `more_like_this`, `intervals`, `span_*`, `geo_polygon`, `geo_shape`, k-NN and neural queries; a scoring `rewrite` |
+| Queries | `script_score`, `terms_set`, `more_like_this`, `intervals`, `span_*`, k-NN and neural queries; a scoring `rewrite` |
 
 | Search body | `ext`; `collate` in `suggest`; `explain` in `inner_hits`; `nested`, `_geo_distance` and `_script` in `sort` |
 
@@ -9,7 +9,7 @@
 
 | Metric aggregations | `scripted_metric`; `hdr` in `percentiles` and `percentile_ranks`; `script` in `weighted_avg`; the `holt` models of `moving_avg` |
 
-| Field types | `geo_shape`, `knn_vector` |
+| Field types | `knn_vector` |
 
 | Analysis | the filters `condition`, `predicate_token_filter`, `min_hash`, `delimited_payload`, `delimited_term_freq`, `type_as_payload`, `concatenate_graph`, `dictionary_decompounder`, `hyphenation_decompounder`, `hunspell`, `dutch_stem`, `french_stem`, `german_stem`, `russian_stem`; the `light_` and `minimal_` stemmers of most languages, `kstem`; the tokenizers `classic` and `uax_url_email`; the `snowball` analyzer; word lists from files (`*_path`) |
 

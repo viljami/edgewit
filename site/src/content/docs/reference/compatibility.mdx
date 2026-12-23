@@ -48,7 +48,7 @@ or the OpenSearch Docker image's environment variables.
 `keyword`, `text`, `long`, `integer`, `short`, `byte`, `double`, `float`, [`half_float` and `scaled_float`](../../guides/mappings/#decimals-in-less-space) (9.0.0), [`unsigned_long`](../../guides/mappings/#counters-past-a-long) (9.0.0), `boolean`, `date` (with all of OpenSearch's
 [built-in formats](../../guides/mappings/#date-formats), 9.0.0, and Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or
 `dd.MM.yyyy[ HH:mm]`, joined with `||`), [`date_nanos`](../../guides/mappings/#dates-to-the-nanosecond) (9.0.0), `ip`
-(IPv4 and IPv6), `geo_point` (every OpenSearch input form), `completion` (8.3.0, `contexts` 9.0.0), `object`, flattened to dotted paths,
+(IPv4 and IPv6), `geo_point` (every OpenSearch input form), [`geo_shape`](../../guides/mappings/#shapes-on-the-map) (vNEXT), `completion` (8.3.0, `contexts` 9.0.0), `object`, flattened to dotted paths,
 [`flat_object`](../../guides/mappings/#an-object-with-unknown-keys) (vNEXT), [`match_only_text`](../../guides/mappings/#log-lines) (vNEXT),
 [`wildcard`](../../guides/mappings/#log-lines) (vNEXT), [`binary`](../../guides/mappings/#bytes) (vNEXT) and
 [`alias`](../../guides/mappings/#a-second-name-for-a-field) (9.0.0). `text` fields may have sub-fields, such as a `keyword` under `request.raw`.
@@ -59,7 +59,8 @@ or the OpenSearch Docker image's environment variables.
   `format`, and `time_zone` since 7.3.0), `exists`, `ids` and `bool` (`must`, `should`, `must_not`, `filter`). CIDR blocks in `term` on `ip` fields.
 - **Compound:** `constant_score`; `match_none`, `dis_max`, `boosting` and [`function_score`](../../blog/the-nearest-good-coffee/) (`weight`,
   `field_value_factor`, `random_score`, `gauss`, `exp`, `linear`; 7.9.0); and [`nested`](../../guides/mappings/#lists-of-objects) with `score_mode` and `inner_hits`.
-- **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` fields.
+- **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` and, since vNEXT, `geo_shape` fields; [`geo_shape`](../../guides/mappings/#shapes-on-the-map)
+  in every relation, with `indexed_shape`, and `geo_polygon` (vNEXT).
 - **Full text:** `match`, `match_phrase`, `multi_match`, `match_bool_prefix` (3.55.0), `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), BM25-scored as OpenSearch scores
   them, `match_phrase_prefix` (on `text` fields only since 7.0.0), with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers, and 35 language analyzers (see
   [Mappings](../../guides/mappings/#searching-in-your-language)), or [your own](../../guides/custom-analyzers/) (7.7.0), with [synonyms](../../guides/custom-analyzers/#synonyms) and n-grams (7.10.0). `fuzziness`, `prefix_length`,

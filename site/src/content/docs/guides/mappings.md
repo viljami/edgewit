@@ -170,6 +170,48 @@ such as `labels.app`, not by `labels` itself. After 10,000 different keys the ma
 A role whose field-level security hides `labels.secret` cannot search `labels` at all, because a search of `labels` would find the
 secret. It still sees the other labels in `_source`.
 
+## Shapes on the map
+
+A `geo_shape` field holds an area, a line or a point, as GeoJSON or as text (WKT). Give each delivery zone its area:
+
+```json
+PUT /zones
+{ "mappings": { "properties": { "area": { "type": "geo_shape" } } } }
+
+PUT /zones/_doc/harbour
+{ "area": "POLYGON ((24.94 60.15, 24.98 60.15, 24.98 60.17, 24.94 60.17, 24.94 60.15))" }
+```
+
+Then ask which zones have a place in them:
+
+```json
+GET /zones/_search
+{ "query": { "geo_shape": { "area": { "shape": { "type": "point", "coordinates": [24.955, 60.155] } } } } }
+```
+
+`relation` says how a document's shape lies to that of the query:
+
+| `relation` | The document's shape |
+|---|---|
+| `intersects` (default) | has a place in common with the query's |
+| `disjoint` | has none |
+| `within` | is all inside it |
+| `contains` | has all of it inside |
+
+It works the other way round too. With the place of each van in a `geo_point`, this finds the vans in the harbour zone,
+whose area Edgewit reads from the document:
+
+```json
+GET /vans/_search
+{ "query": { "geo_shape": { "place": { "indexed_shape": { "index": "zones", "id": "harbour", "path": "area" } } } } }
+```
+
+- Longitude comes first: `[24.955, 60.155]`, and `24.955 60.155` in a text.
+- The last place of an area's edge repeats the first. `"coerce": true` on the field closes an open edge.
+- An area whose sides cross each other is a 400. `"ignore_malformed": true` skips it and indexes the rest of the document.
+- Every match scores 0, as in OpenSearch, unless the query has a `boost`.
+- The caller needs the right to read the document of an `indexed_shape`, and sees no more of it than elsewhere.
+
 ## Log lines
 
 Two types come with templates made for logs, and work as they are:
