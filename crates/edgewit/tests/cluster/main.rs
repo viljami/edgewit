@@ -41,6 +41,7 @@ mod snapshots;
 mod tasks;
 mod tls;
 mod transport;
+mod whole_results;
 
 use std::{
     net::{SocketAddr, TcpListener},

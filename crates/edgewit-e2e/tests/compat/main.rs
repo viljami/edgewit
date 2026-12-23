@@ -107,6 +107,7 @@ mod scroll;
 mod search;
 mod search_queue;
 mod search_timeout;
+mod search_url;
 mod settings_api;
 mod settings_defaults;
 mod shards;

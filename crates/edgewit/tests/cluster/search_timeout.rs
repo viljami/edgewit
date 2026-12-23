@@ -31,6 +31,11 @@ async fn every_node_stops_at_the_timeout_and_when_the_client_leaves() {
         assert!(took < Duration::from_secs(2), "{path} took {took:?}");
     }
 
+    let path = "/slow/_search?allow_partial_search_results=false";
+    let (status, refused) = cluster.call(at, Method::POST, path, Some(&late)).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{refused}");
+    assert_eq!(refused["error"]["caused_by"]["reason"], "Time exceeded");
+
     let forever = slow::search(&json!({}));
     let left = cluster.try_call(at, Method::POST, "/slow/_search", Some(&forever));
     let left = tokio::time::timeout(Duration::from_millis(500), left).await;
