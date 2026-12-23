@@ -4,6 +4,8 @@
 //!
 //! Other tests' indices may exist on the shared server, so only this test's own indices are asserted.
 
+use std::time::Duration;
+
 use reqwest::StatusCode;
 use rstest::rstest;
 use serde_json::{Value, json};
@@ -228,16 +230,27 @@ async fn bytes_shows_sizes_in_one_unit(#[case] path: &str) {
     ok("POST", &bulk, Some(&doc)).await;
     let path = path.replace("{index}", &name);
 
-    let mut shown = Vec::new();
-    for unit in ["b", "k", "kb", "gb"] {
+    let size = async |unit: &str| {
         let answer = ok("GET", &format!("{path}&bytes={unit}&format=json"), None).await;
         let size = answer[0].as_object().and_then(|row| row.values().next());
         let size = size.and_then(Value::as_str).map(str::parse::<u64>);
-        shown.push(size.expect("a size").expect("a whole number"));
+        size.expect("a size").expect("a whole number")
+    };
+    // OpenSearch shows the size it last computed, up to 10 seconds ago (`index.store.stats_refresh_interval`): that of
+    // the index before the document, at first.
+    let written = async {
+        while size("b").await < 1024 {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+    };
+    let waited = tokio::time::timeout(Duration::from_mins(1), written).await;
+    let mut shown = Vec::new();
+    for unit in ["b", "k", "kb", "gb"] {
+        shown.push(size(unit).await);
     }
 
     delete_index_quietly(&name).await;
-    assert!(shown[0] > 0, "{shown:?}");
+    assert!(waited.is_ok(), "{shown:?}");
     assert_eq!(shown[1], shown[0] / 1024, "{shown:?}");
     assert_eq!(shown[2], shown[1], "{shown:?}");
     assert_eq!(shown[3], 0, "{shown:?}");
