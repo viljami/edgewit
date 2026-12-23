@@ -2,17 +2,18 @@
 //! `GET /_remote/info` says whether it answers. A cluster may name itself; an address nothing listens on is not
 //! connected.
 
+use edgewit_testkit_ports::free_port;
 use http::{Method, StatusCode};
 use serde_json::json;
 
-use super::{Cluster, LOGS, SEARCH, free_ports};
+use super::{Cluster, LOGS, SEARCH};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn remote_info_reports_which_remote_clusters_answer() {
     let cluster = Cluster::start().await;
     let at = cluster.node("c1");
     let seed = format!("127.0.0.1:{}", cluster.nodes[0].transport);
-    let nowhere = format!("127.0.0.1:{}", free_ports(1)[0]);
+    let nowhere = format!("127.0.0.1:{}", free_port());
     let settings = json!({"persistent": {
         "cluster.remote.self.seeds": [seed],
         "cluster.remote.gone.seeds": [nowhere],
@@ -54,7 +55,7 @@ async fn search_reaches_remote_clusters_and_skips_unavailable_ones() {
     let cluster = Cluster::start().await;
     let at = cluster.logs(LOGS).await;
     let seed = format!("127.0.0.1:{}", cluster.nodes[0].transport);
-    let nowhere = format!("127.0.0.1:{}", free_ports(1)[0]);
+    let nowhere = format!("127.0.0.1:{}", free_port());
     let settings = json!({"persistent": {
         "cluster.remote.self.seeds": [seed],
         "cluster.remote.gone.seeds": [nowhere],

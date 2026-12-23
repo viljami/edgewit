@@ -4,15 +4,14 @@
 //! leak in.
 
 use std::{
-    collections::BTreeSet, fs::Permissions, os::unix::fs::PermissionsExt, path::PathBuf,
-    process::Stdio, sync::Mutex, time::Duration,
+    fs::Permissions, os::unix::fs::PermissionsExt, path::PathBuf, process::Stdio, time::Duration,
 };
 
 use rstest::{fixture, rstest};
 use tempfile::TempDir;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
-    net::{TcpListener, TcpStream},
+    net::TcpStream,
     process::{Child, Command},
     time::{Instant, sleep, timeout},
 };
@@ -240,25 +239,8 @@ async fn t040_ac27_unusable_data_dir_fails_startup(
     assert_mentions(&stderr, &[path]);
 }
 
-/// Ports this test binary has handed out. The kernel may give a released port to the next `bind(0)`, and two
-/// servers started on one port would answer each other's `GET /`.
-static HANDED_OUT: Mutex<BTreeSet<u16>> = Mutex::new(BTreeSet::new());
-
 /// How often `start_server` tries a new port when something else took the previous one before the child bound it.
 const BIND_ATTEMPTS: usize = 3;
-
-/// A loopback port that is free right now and that no other test in this binary has been given.
-async fn free_port() -> u16 {
-    loop {
-        let listener = TcpListener::bind("127.0.0.1:0")
-            .await
-            .expect("bind ephemeral port");
-        let port = listener.local_addr().expect("local addr").port();
-        if HANDED_OUT.lock().expect("port registry").insert(port) {
-            return port;
-        }
-    }
-}
 
 /// The status line of `GET /` on `port`, or `None` while nothing answers.
 async fn get_root_status(port: u16) -> Option<String> {
@@ -308,7 +290,7 @@ struct Server {
 /// and waits until it answers `GET /` with 200. A port taken before the child could bind it is retried on another.
 async fn start_server(dir: &TempDir, config: &str, env: &[(&str, &str)]) -> Server {
     for _ in 0..BIND_ATTEMPTS {
-        let port = free_port().await;
+        let port = edgewit_testkit_ports::free_port();
         let bind = format!("127.0.0.1:{port}");
         let path = write_config(dir, &format!("bind = \"{bind}\"\n{config}"));
         let env: Vec<_> = [("DISABLE_SECURITY_PLUGIN", "true")]

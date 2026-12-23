@@ -27,11 +27,7 @@ pub struct Grafana {
 impl Grafana {
     /// Starts Grafana on a free port, waits for it, and adds the data source for `index`.
     pub async fn start(index: &str) -> Self {
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
+        let port = edgewit_testkit_ports::free_port();
         let image = std::env::var("GRAFANA_IMAGE").unwrap_or_else(|_| IMAGE.to_owned());
         let mut args: Vec<String> = ["run", "-d", "--network", "host"]
             .map(str::to_owned)

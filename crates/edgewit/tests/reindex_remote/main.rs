@@ -4,7 +4,6 @@
 mod source;
 
 use std::{
-    net::TcpListener,
     path::{Path, PathBuf},
     process::Stdio,
     time::{Duration, Instant},
@@ -45,11 +44,7 @@ impl Node {
     /// `None` when the node's port was taken.
     async fn try_start(env: &[(&str, &Path)]) -> Option<Self> {
         let dir = tempfile::tempdir().expect("a temp dir");
-        let port = TcpListener::bind("127.0.0.1:0")
-            .and_then(|listener| listener.local_addr())
-            .expect("a free port")
-            .port();
-        let address = format!("127.0.0.1:{port}");
+        let address = format!("127.0.0.1:{}", edgewit_testkit_ports::free_port());
         let log = dir.path().join("log");
         let child = Command::new(env!("CARGO_BIN_EXE_edgewit"))
             .env_clear()
