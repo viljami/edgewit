@@ -14,6 +14,7 @@ const PATH: &str = "body";
 
 fn clause(word: &str, boost: f32) -> Clause {
     Clause {
+        others: Vec::new(),
         terms: vec![(Term::from_field_text(Field::from_field_id(0), word), 0)],
         boost,
         idf: 1.0,

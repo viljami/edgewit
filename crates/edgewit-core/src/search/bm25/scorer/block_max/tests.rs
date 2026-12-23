@@ -6,7 +6,7 @@ use tantivy::{
 };
 
 use super::*;
-use crate::search::bm25::{Clause, impacts, norm_cache, scorer::TextScorer};
+use crate::search::bm25::{Clause, impacts, norm_cache, places::Place, scorer::TextScorer};
 
 /// Word, weight: `a` and `b` in thousands of documents (with blocks), `c` in few (bounded by its weight).
 const WORDS: [(&str, f32); 3] = [("a", 1.3), ("b", 2.1), ("c", 4.0)];
@@ -48,6 +48,7 @@ fn clauses(reader: &SegmentReader, field: Field, count: usize) -> Vec<Bounded> {
                 .into_iter()
                 .collect();
             let clause = Clause {
+                others: Vec::new(),
                 terms: vec![(term, 0)],
                 boost: 1.0,
                 idf: weight,
@@ -55,7 +56,7 @@ fn clauses(reader: &SegmentReader, field: Field, count: usize) -> Vec<Bounded> {
                 slop: 0,
             };
             Bounded {
-                docs: ClauseDocs::new(vec![postings], clause, weight),
+                docs: ClauseDocs::new(vec![Place::new([postings]).unwrap()], clause, weight),
                 blocks,
             }
         })
@@ -170,10 +171,8 @@ fn phrase(reader: &SegmentReader, field: Field) -> Bounded {
     let postings = terms
         .iter()
         .map(|(term, _)| {
-            inverted
-                .read_postings(term, IndexRecordOption::WithFreqsAndPositions)
-                .unwrap()
-                .unwrap()
+            let found = inverted.read_postings(term, IndexRecordOption::WithFreqsAndPositions);
+            Place::new(found.unwrap()).unwrap()
         })
         .collect();
     let blocks = terms
@@ -181,6 +180,7 @@ fn phrase(reader: &SegmentReader, field: Field) -> Bounded {
         .filter_map(|(term, _)| impacts::blocks(reader, term, None).unwrap())
         .collect();
     let clause = Clause {
+        others: Vec::new(),
         terms,
         boost: 1.0,
         idf: 2.5,

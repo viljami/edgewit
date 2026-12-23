@@ -5,7 +5,7 @@ use tantivy::{
 };
 
 use super::*;
-use crate::search::bm25::{Clause, scorer::TextScorer};
+use crate::search::bm25::{Clause, places::Place, scorer::TextScorer};
 
 /// Word, weight: `a` and `b` in most documents (common), `c` in an eleventh of them.
 const WORDS: [(&str, f32); 3] = [("a", 1.3), ("b", 2.1), ("c", 4.0)];
@@ -43,13 +43,14 @@ fn docs(reader: &SegmentReader, field: Field) -> Vec<ClauseDocs> {
                 .unwrap()
                 .unwrap();
             let clause = Clause {
+                others: Vec::new(),
                 terms: vec![(term, 0)],
                 boost: 1.0,
                 idf: weight,
                 doc_freqs: Vec::new(),
                 slop: 0,
             };
-            ClauseDocs::new(vec![postings], clause, weight)
+            ClauseDocs::new(vec![Place::new([postings]).unwrap()], clause, weight)
         })
         .collect()
 }

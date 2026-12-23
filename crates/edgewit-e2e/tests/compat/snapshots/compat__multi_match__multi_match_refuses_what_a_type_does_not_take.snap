@@ -1,0 +1,125 @@
+---
+source: crates/edgewit-e2e/tests/compat/multi_match.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "col": 111,
+        "line": 1,
+        "reason": "Fuzziness not allowed for type [phrase_prefix]",
+        "root_cause": [
+          {
+            "col": 111,
+            "line": 1,
+            "reason": "Fuzziness not allowed for type [phrase_prefix]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"title\"],\"fuzziness\":1,\"query\":\"fox\",\"type\":\"phrase_prefix\"}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Max expansions must be strictly great than zero.",
+        "root_cause": [
+          {
+            "reason": "Max expansions must be strictly great than zero.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"title\"],\"max_expansions\":0,\"query\":\"fox\",\"type\":\"phrase_prefix\"}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: Can only use phrase prefix queries on text fields - not on [k] which is of type [keyword]",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: Can only use phrase prefix queries on text fields - not on [k] which is of type [keyword]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"title\",\"k\"],\"query\":\"fox\",\"type\":\"phrase_prefix\"}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 104,
+        "line": 1,
+        "reason": "[slop] not allowed for type [bool_prefix]",
+        "root_cause": [
+          {
+            "col": 104,
+            "line": 1,
+            "reason": "[slop] not allowed for type [bool_prefix]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"title\"],\"query\":\"fox\",\"slop\":1,\"type\":\"bool_prefix\"}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 118,
+        "line": 1,
+        "reason": "[cutoff_frequency] not allowed for type [bool_prefix]",
+        "root_cause": [
+          {
+            "col": 118,
+            "line": 1,
+            "reason": "[cutoff_frequency] not allowed for type [bool_prefix]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"cutoff_frequency\":0.1,\"fields\":[\"title\"],\"query\":\"fox\",\"type\":\"bool_prefix\"}},\"size\":20}",
+    "status": 400
+  }
+]
