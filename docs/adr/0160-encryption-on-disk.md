@@ -53,4 +53,4 @@ running device, and someone who changes the disk and gives it back.
 - In a cluster each node has its own keys, and nodes with and without encryption work together. What they send each other is
   protected by `transport.tls.*`, as before.
 - A release before 7.14.0 cannot read the data (ADR 0134 already refuses it).
-- Snapshots, and shards kept in a repository (ADR 0142), have a key of their own (ADR 0161). A key cannot be changed yet.
+- Snapshots, and shards kept in a repository (ADR 0142), have a key of their own (ADR 0161). ADR 0162 changes keys and turns encryption off.
