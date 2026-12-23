@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.8.0](https://github.com/viljami/edgewit/compare/v7.7.0...v7.8.0) - 2026-12-23
+
+### Added
+
+- _cat/segment_replication
+
 ## [7.7.0](https://github.com/viljami/edgewit/compare/v7.6.0...v7.7.0) - 2026-12-23
 
 ### Added
