@@ -30,6 +30,21 @@ fn server() -> (TempDir, TestServer) {
     (data, TestServer::new(edgewit::app(Arc::new(engine))))
 }
 
+/// A server whose writes may take `limit` of memory at once.
+fn server_with_room(limit: &str) -> (TempDir, TestServer) {
+    let data = tempfile::tempdir().unwrap();
+    let catalog = Arc::new(Catalog::open(data.path()).unwrap());
+    let engine = Engine::new(catalog, data.path(), 15 << 20);
+    engine.recover().unwrap();
+    let limited = Arc::new(Pressure::new(limit));
+    let node = Node {
+        pressure: Arc::clone(&limited),
+        ..Node::default()
+    };
+    let app = edgewit::app_with(Arc::new(engine), Arc::new(node));
+    (data, TestServer::new(pressure::layer(app, limited)))
+}
+
 async fn send(server: &TestServer, path: &str, content_type: &str, body: &[u8]) -> TestResponse {
     let request = server.post(path).bytes(body.to_vec().into());
     request.content_type(content_type).await
@@ -344,17 +359,7 @@ async fn an_unpacked_body_counts_as_memory(
     #[case] size: usize,
     #[case] status: StatusCode,
 ) {
-    let data = tempfile::tempdir().unwrap();
-    let catalog = Arc::new(Catalog::open(data.path()).unwrap());
-    let engine = Engine::new(catalog, data.path(), 15 << 20);
-    engine.recover().unwrap();
-    let limited = Arc::new(Pressure::new("100000b"));
-    let node = Node {
-        pressure: Arc::clone(&limited),
-        ..Node::default()
-    };
-    let app = edgewit::app_with(Arc::new(engine), Arc::new(node));
-    let server = TestServer::new(pressure::layer(app, limited));
+    let (_data, server) = server_with_room("100000b");
     let mut body = b"{}".to_vec();
     body.resize(size, b' ');
     let mut request = server.post(OTLP).content_type(AS_JSON);
@@ -366,4 +371,33 @@ async fn an_unpacked_body_counts_as_memory(
     }
 
     request.bytes(body.into()).await.assert_status(status);
+}
+
+/// A pipeline can make many documents of one data point, so a small request can take much memory.
+#[rstest]
+#[case::more_than_there_is(200, StatusCode::TOO_MANY_REQUESTS)]
+#[case::less(20, StatusCode::OK)]
+#[tokio::test]
+async fn what_a_pipeline_splits_a_data_point_into_counts_as_memory(
+    #[case] parts: usize,
+    #[case] status: StatusCode,
+) {
+    let (_data, server) = server_with_room("100000b");
+    let pipeline = json!({"processors": [
+        {"set": {"field": "text", "value": "x".repeat(1000)}},
+        {"set": {"field": "parts", "value": vec![1; parts]}},
+        {"split_document": {"field": "parts"}},
+    ]});
+    let made = server.put("/_ingest/pipeline/split").json(&pipeline).await;
+    made.assert_status_ok();
+
+    let path = "/_otlp/v1/metrics?pipeline=split";
+    let answer = gauge(
+        &server,
+        path,
+        json!([{"asDouble": 1.0, "timeUnixNano": "1"}]),
+    )
+    .await;
+
+    answer.assert_status(status);
 }
