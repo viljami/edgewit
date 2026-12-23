@@ -16,33 +16,44 @@ use crate::{
 };
 
 /// The query that selects the documents of the bucket at `place`, from what made it or from its rendered key.
-pub(super) fn condition(agg: &Agg, place: usize, bucket: &Value) -> Option<Query> {
+pub(super) fn condition(
+    agg: &Agg,
+    place: usize,
+    bucket: &Value,
+    length: Option<&str>,
+) -> Option<Query> {
     match &agg.kind {
         AggKind::Filter(query) => return Some((**query).clone()),
         AggKind::Filters(filters) => return Some(filters.query(place)),
         AggKind::Adjacency(matrix) => return Some(matrix.query(bucket.get("key")?.as_str()?)),
         _ => {}
     }
-    let dsl = condition_dsl(agg, bucket)?;
+    let dsl = condition_dsl(agg, bucket, length)?;
     let node = json_tree::parse(&dsl.to_string()).ok()?;
     search::query::parse(&node).ok()
 }
 
 /// The query, as query DSL, that selects the documents of `bucket`, from its rendered key: a `term` for a `terms` bucket,
 /// a `range` for a histogram or range bucket, no value for a `missing`. The bucket of the `missing` value has the
-/// documents without one too.
+/// documents without one too. `length` is how long each bucket of an `auto_date_histogram` is ([`length`]).
 #[must_use]
-pub fn condition_dsl(agg: &Agg, bucket: &Value) -> Option<Value> {
+pub fn condition_dsl(agg: &Agg, bucket: &Value, length: Option<&str>) -> Option<Value> {
     let field = agg.source.field.as_deref()?;
-    let found = with_value(agg, field, bucket)?;
+    let found = with_value(agg, field, bucket, length)?;
     let missing = agg.source.missing.as_ref();
     Some(
-        if missing.is_some_and(|missing| holds(agg, bucket, missing)) {
+        if missing.is_some_and(|missing| holds(agg, bucket, length, missing)) {
             json!({"bool": {"should": [found, without(field)]}})
         } else {
             found
         },
     )
+}
+
+/// How long each bucket of the rendered aggregation `shown` is, such as `30m`, if it says so.
+#[must_use]
+pub fn length(shown: Option<&Value>) -> Option<String> {
+    Some(shown?.get("interval")?.as_str()?.to_owned())
 }
 
 /// The documents without a value in `field`.
@@ -51,7 +62,7 @@ fn without(field: &str) -> Value {
 }
 
 /// The documents with a value of `field` in `bucket`.
-fn with_value(agg: &Agg, field: &str, bucket: &Value) -> Option<Value> {
+fn with_value(agg: &Agg, field: &str, bucket: &Value, length: Option<&str>) -> Option<Value> {
     if matches!(agg.kind, AggKind::Missing) {
         return Some(if agg.source.missing.is_some() {
             json!({"match_none": {}})
@@ -89,6 +100,11 @@ fn with_value(agg: &Agg, field: &str, bucket: &Value) -> Option<Value> {
             let end = interval.map_or(start, |interval| calendar::next_in(interval, zone, start));
             range(Some(json!(start)), Some(json!(end)), Some("epoch_millis"))
         }
+        AggKind::AutoDates(asked) => {
+            let start = key?.as_i64()?;
+            let end = asked.end(start, length?)?;
+            range(Some(json!(start)), Some(json!(end)), Some("epoch_millis"))
+        }
         AggKind::GeoDistance(rings) => rings.condition(field, bucket),
         AggKind::Grid(cells) => {
             let bounds = cells.bounds.map(|bounds| {
@@ -118,7 +134,7 @@ fn with_value(agg: &Agg, field: &str, bucket: &Value) -> Option<Value> {
 }
 
 /// Whether the value `missing`, which documents without one count as, is in `bucket`.
-fn holds(agg: &Agg, bucket: &Value, missing: &Value) -> bool {
+fn holds(agg: &Agg, bucket: &Value, length: Option<&str>, missing: &Value) -> bool {
     let text = missing
         .as_str()
         .map_or_else(|| missing.to_string(), str::to_owned);
@@ -150,6 +166,18 @@ fn holds(agg: &Agg, bucket: &Value, missing: &Value) -> bool {
                 number >= as_f64(start) && number < as_f64(end(start))
             };
             key.as_i64().zip(number()).is_some_and(is_in)
+        }
+        AggKind::AutoDates(asked) => {
+            let start = key.as_i64();
+            let end = start
+                .zip(length)
+                .and_then(|(start, length)| asked.end(start, length));
+            start
+                .zip(end)
+                .zip(number())
+                .is_some_and(|((start, end), number)| {
+                    number >= as_f64(start) && number < as_f64(end)
+                })
         }
         AggKind::Range { .. } => number().is_some_and(between),
         AggKind::IpRange(_) => {

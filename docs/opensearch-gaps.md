@@ -46,7 +46,7 @@ Still missing:
 | Zone ids and localized offsets in date patterns, `locale` | All 83 built-in names are read since 9.0.0 (ADR 0179), Java patterns since 3.35.0 (ADR 0075) |
 | The filters `condition`, `min_hash`, `delimited_payload`, `hunspell` and `hyphenation_decompounder`, word lists from files | Refused with a 400 today. Custom analyzers are done in 7.7.0 (ADR 0140), and the filters that add words, such as `synonym` and `ngram`, in 7.10.0 (ADR 0147); normalizers in 7.12.0 (ADR 0155); every stemmer and `dictionary_decompounder` in 10.0.0 (ADR 0201) |
 | Queries: `terms_set`, `script_score`, `more_like_this`, `span_*`, `intervals`, `distance_feature`, `rank_feature`, `hybrid`, `neural`, `knn` | |
-| Aggregations: `significant_terms`, `auto_date_histogram`, `variable_width_histogram`, `children`, `sampler`, `diversified_sampler`, `scripted_metric` | `composite` with `missing_bucket` leaves documents without a value out |
+| Aggregations: `significant_terms`, `children`, `sampler`, `diversified_sampler`, `scripted_metric` | `composite` with `missing_bucket` leaves documents without a value out |
 | `routing` on `_delete_by_query`, `_update_by_query` and point in time, `dest.routing` other than `keep`, `routing_partition_size`, queries on `_routing` | Custom `routing` for documents, `_bulk`, `_mget` and searches is done (3.45.0, ADR 0097) |
 | Search body: `ext`; `collate` in `suggest` | Refused with a 400. `profile` is done (ADR 0183) |
 | Painless and every `script` | A non-goal; pipeline aggregations take arithmetic, comparisons, `if` and `Math` |

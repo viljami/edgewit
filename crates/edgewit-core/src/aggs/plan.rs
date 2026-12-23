@@ -105,7 +105,9 @@ impl Plan {
 ///
 /// OpenSearch's shard errors, to be wrapped as a search phase failure.
 pub fn resolve(aggs: &[Agg], mappings: &Mappings) -> Result<Vec<Plan>, IndexError> {
-    resolve_in(aggs, mappings, "")
+    let plans = resolve_in(aggs, mappings, "")?;
+    super::varied::check_place(aggs, false)?;
+    Ok(plans)
 }
 
 /// Resolves `aggs` on the objects at `scope`, empty for documents.
@@ -169,6 +171,8 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
         AggKind::IpRange(IpRanges { ranges, .. }) if ranges.is_empty() => {
             return Err(no_ranges(agg));
         }
+        AggKind::AutoDates(asked) => asked.check()?,
+        AggKind::Varied(asked) => asked.check(&agg.name)?,
         AggKind::GeoDistance(rings) => {
             if rings.rings.is_empty() {
                 return Err(no_ranges(agg));

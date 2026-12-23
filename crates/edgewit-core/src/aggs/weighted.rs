@@ -161,13 +161,8 @@ pub fn check(aggs: &[Agg], states: &[State]) -> Result<(), IndexError> {
                      weights-per-doc into a single value.",
                 ));
             }
-            State::Ranges(buckets) if has_weights(&agg.subs) => {
-                for bucket in buckets {
-                    check(&agg.subs, &bucket.subs)?;
-                }
-            }
-            State::Buckets(buckets) if has_weights(&agg.subs) => {
-                for (_, bucket) in buckets.iter() {
+            state if has_weights(&agg.subs) => {
+                for bucket in state.buckets() {
                     check(&agg.subs, &bucket.subs)?;
                 }
             }
