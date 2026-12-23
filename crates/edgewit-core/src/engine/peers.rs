@@ -76,12 +76,13 @@ pub trait Peers: Send + Sync + Debug {
     /// There is no manager, a file cannot be written, or the cluster did not accept them.
     fn put_files(&self, files: &[(String, String)]) -> Result<(), String>;
 
-    /// Publishes this node's metadata to the cluster, after a job changed it.
+    /// Runs `change`, which changes this node's metadata, while nothing else changes it, and publishes the result. The
+    /// node does not follow the cluster state meanwhile, so `change` must not wait for another node.
     ///
     /// # Errors
     ///
-    /// The cluster did not accept it.
-    fn publish(&self) -> Result<(), String>;
+    /// That of `change`, or the cluster did not accept it.
+    fn change(&self, change: &mut dyn FnMut() -> Result<(), String>) -> Result<(), String>;
 }
 
 /// The `aggregations` of the aggregation-only search `body` of `expr`: over the cluster of `peers`, else over
@@ -104,6 +105,21 @@ pub(crate) fn aggregate(
     let request = request::search(node.as_ref(), None, None).map_err(|err| err.reason)?;
     let result = search::search(targets, &request).map_err(|err| err.failure().to_owned())?;
     Ok(Value::Object(result.aggregations.unwrap_or_default()))
+}
+
+/// Runs `run`, which changes this node's metadata: published to the cluster of `peers`, when there is one.
+///
+/// # Errors
+///
+/// That of `run`, or the cluster did not accept the change.
+pub(crate) fn change(
+    peers: Option<&dyn Peers>,
+    run: &mut dyn FnMut() -> Result<(), String>,
+) -> Result<(), String> {
+    match peers {
+        Some(peers) => peers.change(run),
+        None => run(),
+    }
 }
 
 impl Engine {

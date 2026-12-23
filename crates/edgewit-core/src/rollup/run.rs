@@ -11,7 +11,7 @@ use crate::{
     bulk::{self, Action, Operation, Payload},
     catalog::IndexMeta,
     create_body::CreateBody,
-    engine::peers::aggregate,
+    engine::peers::{aggregate, change},
     engine::{Engine, peers::Peers},
     fields,
     if_match::IfMatch,
@@ -42,14 +42,10 @@ pub fn run(engine: &Engine, job: &Job, from: Option<i64>, now: i64) -> Result<Ou
     let floor = |t: i64| (t - offset).div_euclid(width) * width + offset;
     let source = Source::of(engine, &job.source_index)
         .ok_or_else(|| format!("No indices found for [{}]", job.source_index))?;
-    ensure_target(engine, job, &source.first)?;
-    if let Source {
-        peers: Some(peers), ..
-    } = &source
-    {
-        // The other nodes open the target's shards before its documents reach them.
-        peers.publish()?;
-    }
+    // In a cluster the other nodes open the target's shards before its documents reach them.
+    change(source.peers.as_deref(), &mut || {
+        ensure_target(engine, job, &source.first)
+    })?;
     let bounds = source.query(
         &json!({"size": 0, "aggs": {"min": {"min": {"field": field}}, "max": {"max": {"field": field}}}}),
     )?;
