@@ -4,10 +4,11 @@ use axum::http::Method;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    component_templates, documented, index_blocks, ingest, maintenance, open_close, state::AppState,
+    component_templates, documented, index_blocks, ingest, maintenance, open_close, resize,
+    state::AppState,
 };
 
-/// `_flush`, `_forcemerge`, `_cache/clear`, `_close`, `_open`, `_block`, component templates and ingest pipelines.
+/// `_flush`, `_forcemerge`, `_cache/clear`, `_close`, `_open`, `_block`, `_clone`, `_split`, `_shrink`, component templates and ingest pipelines.
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     router
         .routes(documented(
@@ -37,6 +38,18 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(&[Method::POST], routes!(open_close::close)))
         .routes(documented(&[Method::POST], routes!(open_close::open)))
         .routes(documented(&[Method::PUT], routes!(index_blocks::put)))
+        .routes(documented(
+            &[Method::POST, Method::PUT],
+            routes!(resize::clone),
+        ))
+        .routes(documented(
+            &[Method::POST, Method::PUT],
+            routes!(resize::split),
+        ))
+        .routes(documented(
+            &[Method::POST, Method::PUT],
+            routes!(resize::shrink),
+        ))
         .routes(documented(
             &[
                 Method::PUT,

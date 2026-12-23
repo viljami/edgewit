@@ -5,7 +5,7 @@ use crate::{catalog::IndexMeta, error::IndexError, routing::Placement};
 
 /// The first version whose nodes place documents by `index.number_of_routing_shards`,
 /// `index.routing_partition_size` and the routing of an alias.
-pub const SINCE: (u64, u64) = (7, 8);
+pub const SINCE: (u64, u64) = (7, 9);
 
 impl IndexSettings {
     /// How the index spreads its documents over its shards.

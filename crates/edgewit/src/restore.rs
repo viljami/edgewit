@@ -19,7 +19,7 @@ use edgewit_core::{
     catalog::glob_matches,
     create_body::raise_limits,
     data_stream::{self, Backing},
-    engine::Engine,
+    engine::{Engine, peers::Peers},
     error::{ErrorKind, IndexError},
     if_match::IfMatch,
     reindex::Applied,
@@ -169,7 +169,8 @@ pub(crate) fn adopt_streams<'a>(
 }
 
 /// Restores the snapshot index `source` as `target`: creates it from `body` unless it exists, then writes every
-/// document of the snapshot into it and turns its blocks on, so running it again after a failure completes it. Returns the shards written.
+/// document of the snapshot into it and gives it its blocks and
+/// pipelines, so running it again after a failure completes it. Returns the shards written.
 ///
 /// # Errors
 ///
@@ -183,16 +184,16 @@ pub(crate) fn restore_index(
     body: &Value,
 ) -> Result<u64, IndexError> {
     let mut body = body.clone();
-    let blocks = blocks::take(&mut body);
+    let held = last::take(&mut body);
     match engine.catalog().get(target) {
-        // The blocks come last, so the documents are in already.
-        Some(done) if done.settings.blocks.any() => {
+        // These come last, so the documents are in already.
+        Some(done) if last::any(&done.settings) => {
             return Ok(u64::from(info.indices[source].shards));
         }
         Some(_) => {}
         None => {
             raise_limits(&mut body)?;
-            create(engine, target, &body)?;
+            create_as_is(engine, target, &body)?;
         }
     }
     let mut shards = 0;
@@ -206,9 +207,7 @@ pub(crate) fn restore_index(
             shards += 1;
         }
     }
-    if let Some(blocks) = blocks {
-        blocks::put(engine, target, &blocks)?;
-    }
+    last::put(engine, target, &held)?;
     Ok(shards)
 }
 
@@ -346,15 +345,28 @@ fn ignored(value: &Value) -> Vec<&str> {
     }
 }
 
-/// Creates `name` from `body`: through the manager in a cluster, here otherwise.
+/// Creates `name` from `body`, and the matching index template: through the manager in a cluster, here otherwise.
 pub(crate) fn create(engine: &Engine, name: &str, body: &Value) -> Result<(), IndexError> {
     let bytes = body.to_string().into_bytes();
     match engine.peers() {
-        Some(peers) => peers
-            .create_index(name, bytes)
-            .map_err(|reason| IndexError::of(ErrorKind::IoException, reason)),
+        Some(peers) => by_manager(&*peers, name, bytes, false),
         None => crate::indices::create_index(engine, name, &bytes),
     }
+}
+
+/// [`create`] for an index that exists elsewhere already, which no template adds to.
+pub(crate) fn create_as_is(engine: &Engine, name: &str, body: &Value) -> Result<(), IndexError> {
+    let bytes = body.to_string().into_bytes();
+    match engine.peers() {
+        Some(peers) => by_manager(&*peers, name, bytes, true),
+        None => crate::indices::create_as_is(engine, name, &bytes),
+    }
+}
+
+fn by_manager(peers: &dyn Peers, name: &str, body: Vec<u8>, as_is: bool) -> Result<(), IndexError> {
+    peers
+        .create_index(name, body, as_is)
+        .map_err(|reason| IndexError::of(ErrorKind::IoException, reason))
 }
 
 /// Writes a shard's documents into `index`, a batch at a time.
@@ -396,4 +408,4 @@ fn write(
     Ok(())
 }
 
-mod blocks;
+pub(crate) mod last;

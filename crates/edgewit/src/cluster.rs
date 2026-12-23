@@ -27,6 +27,7 @@ pub mod reach;
 pub mod recovery;
 pub mod replication;
 pub mod report;
+mod resize;
 pub mod route;
 pub mod running;
 pub mod scroll;

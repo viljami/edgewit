@@ -25,8 +25,8 @@ use crate::{
 
 pub mod stats;
 
-/// Marks a request of a restore, which makes a data stream of the backing indices it put back ([`Adopted`]). Only a
-/// node sends it: a coordinating node removes it from a client's request, and a single node does not read it.
+/// Marks a request of a restore or a resize: a data stream is made of the backing indices it put back ([`Adopted`]),
+/// and an index is created as its body says, without a template's part. Only a node sends it: a coordinating node removes it from a client's request, and a single node does not read it.
 pub const ADOPT: &str = "x-edgewit-adopt";
 
 /// The first release whose nodes know data streams: an older one would drop them from the cluster state.

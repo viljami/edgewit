@@ -11,7 +11,7 @@ use crate::{
 };
 
 /// The first version whose nodes know the blocks other than `read_only_allow_delete`.
-pub const SINCE: (u64, u64) = (7, 8);
+pub const SINCE: (u64, u64) = (7, 9);
 
 const PREFIX: &str = "index.blocks.";
 

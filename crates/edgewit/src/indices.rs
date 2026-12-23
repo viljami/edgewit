@@ -10,13 +10,18 @@ use std::sync::Arc;
 use axum::{
     body::Bytes,
     extract::{Path, Query, State},
-    http::{Method, StatusCode, Uri, header},
+    http::{HeaderMap, Method, StatusCode, Uri, header},
     response::{IntoResponse, Response},
 };
-use edgewit_core::{catalog::Catalog, engine::Engine, error::IndexError};
+use edgewit_core::{
+    catalog::Catalog,
+    engine::{Engine, index_from},
+    error::IndexError,
+};
 use serde_json::{Map, json};
 
 use crate::{
+    cluster::Cluster,
     data_streams,
     error::{self, OpenSearchError},
     params,
@@ -49,16 +54,25 @@ const CREATE_PARAMS: &[&str] = &[
 )]
 pub async fn create(
     State(engine): State<Arc<Engine>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
+    headers: HeaderMap,
     body: Bytes,
 ) -> Result<Response, Response> {
     edgewit_core::name::validate(&index).map_err(OpenSearchError::from)?;
     params::check(&uri, &query, CREATE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let answer = json!({ "acknowledged": true, "shards_acknowledged": true, "index": index });
-    blocking(move || create_index(&engine, &index, &body)).await?;
+    let as_is = cluster.is_some() && headers.contains_key(data_streams::ADOPT);
+    blocking(move || {
+        if as_is {
+            return create_as_is(&engine, &index, &body);
+        }
+        create_index(&engine, &index, &body)
+    })
+    .await?;
     Ok(render::json(&answer, pretty))
 }
 
@@ -69,6 +83,15 @@ pub async fn create(
 /// Those of [`Engine::new_index`] and [`Catalog::create`].
 pub(crate) fn create_index(engine: &Engine, name: &str, body: &[u8]) -> Result<(), IndexError> {
     engine.create_index(&engine.new_index(name, body)?)
+}
+
+/// [`create_index`] without a template's part.
+///
+/// # Errors
+///
+/// Those of [`index_from`] and [`Catalog::create`].
+pub(crate) fn create_as_is(engine: &Engine, name: &str, body: &[u8]) -> Result<(), IndexError> {
+    engine.create_index(&index_from(name, body)?)
 }
 
 /// Handles `GET /{index}`.

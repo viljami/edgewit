@@ -12,6 +12,7 @@ use crate::{
     alias::Alias,
     catalog::IndexMeta,
     error::IndexError,
+    progress::Progress,
     search::{self, Target, request},
     settings::placement,
 };
@@ -47,12 +48,28 @@ pub trait Peers: Send + Sync + Debug {
     /// The request's failure reason.
     fn bulk(&self, body: String, refresh: bool) -> Result<Value, String>;
 
-    /// Creates index `name` from the create body `body` on the cluster manager, and waits until this node has it.
+    /// Creates index `name` from the create body `body` on the cluster manager, and waits until this node has it. With
+    /// `as_is`, no index template adds to the body.
     ///
     /// # Errors
     ///
     /// The creation's failure reason.
-    fn create_index(&self, name: &str, body: Vec<u8>) -> Result<(), String>;
+    fn create_index(&self, name: &str, body: Vec<u8>, as_is: bool) -> Result<(), String>;
+
+    /// Copies every document of index `source` into index `target` and refreshes it (ADR 0151). One that `target` has
+    /// already stays as it is.
+    ///
+    /// # Errors
+    ///
+    /// A document cannot be read or written, a shard of `source` is away, or `progress` is cancelled.
+    fn copy(&self, source: &str, target: &str, progress: &Progress) -> Result<(), IndexError>;
+
+    /// Deletes index `name` on the cluster manager, and waits until this node knows.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Peers::put_mapping`].
+    fn delete_index(&self, name: &str) -> Result<(), IndexError>;
 
     /// Has the cluster manager make a data stream `name` of restored indices, as `body` says, and waits until this node
     /// has it.

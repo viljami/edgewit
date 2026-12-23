@@ -10,6 +10,9 @@ pub const UNCLASSIFIED: &str = "cluster:admin/edgewit/unclassified";
 /// The index permission a write to a missing index also needs, since the write creates it.
 pub const CREATE_INDEX: &str = "indices:admin/create";
 
+/// The index permission `_clone`, `_split` and `_shrink` need on the source and on the new index.
+pub const RESIZE: &str = "indices:admin/resize";
+
 /// What a request needs before it may run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Access {
@@ -130,6 +133,10 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
         ("_flush", []) => index("indices:admin/flush", target),
         ("_close", []) => index("indices:admin/close", target),
         ("_block", [_]) => index("indices:admin/block/add", target),
+        ("_clone" | "_split" | "_shrink", [new]) => Access::Check(Required {
+            indices: [target, new].map(|name| (RESIZE, name.to_owned())).to_vec(),
+            ..Required::default()
+        }),
         ("_open", []) => index("indices:admin/open", target),
         ("_forcemerge", []) => index("indices:admin/forcemerge", target),
         ("_cache", ["clear"]) => index("indices:admin/cache/clear", target),

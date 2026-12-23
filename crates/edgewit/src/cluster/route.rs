@@ -172,7 +172,7 @@ async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
     request.headers_mut().remove(crate::snapshot_create::PART);
     // Only the cluster manager's replay writes to a follower index (ADR 0087).
     request.headers_mut().remove(crate::ccr::REPLAY);
-    // Only a node's restore makes a data stream of indices that exist (ADR 0130).
+    // Only a node's restore makes a data stream of indices that exist (ADR 0130), or an index without its template.
     request.headers_mut().remove(crate::data_streams::ADOPT);
     // Only a coordinating node runs a part of its task on another node (ADR 0098).
     request.headers_mut().remove(crate::tasks::PARENT);
