@@ -61,6 +61,8 @@ pub enum Query {
         shape: crate::geo::Shape,
         boost: f32,
     },
+    /// `geo_shape` and `geo_polygon`.
+    Shape(super::shape_query::ShapeQuery),
     /// Documents matching any of `queries`, scored by the best plus `tie_breaker` times the others: `dis_max`, or a
     /// pattern or a range of `query_string` on several fields.
     DisMax {
@@ -174,7 +176,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "range" => range(body),
         "exists" => exists(body),
         "ids" => ids(body),
-        "bool" => bool_query(body),
+        "bool" => bool_query::parse(body),
         "match" => super::full_text::match_query(body),
         "match_bool_prefix" => super::full_text::match_bool_prefix(body),
         "match_phrase" => super::full_text::match_phrase(body),
@@ -193,6 +195,8 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "constant_score" => super::constant_score::parse(body),
         "geo_bounding_box" => super::geo_query::bounding_box(body),
         "geo_distance" => super::geo_query::distance(body),
+        "geo_shape" => super::shape_query::parse(body),
+        "geo_polygon" => super::shape_query::parse_polygon(body),
         name => Err(IndexError::parsing(
             format!("unknown query [{name}]"),
             body.pos,
@@ -441,57 +445,6 @@ fn ids(body: &Node) -> Result<Query, IndexError> {
     })
 }
 
-fn bool_query(body: &Node) -> Result<Query, IndexError> {
-    let mut query = Bool {
-        boost: 1.0,
-        ..Bool::default()
-    };
-    for field in object("bool", body)? {
-        let clauses = match field.name.as_str() {
-            "must" => &mut query.must,
-            "should" => &mut query.should,
-            "must_not" | "mustNot" => &mut query.must_not,
-            "filter" => &mut query.filter,
-            "minimum_should_match" => {
-                query.minimum_should_match = Some(match field.value.to_value() {
-                    Value::String(text) => text,
-                    other => other.to_string(),
-                });
-                continue;
-            }
-            "boost" => {
-                query.boost = boost("bool", &field.value)?;
-                continue;
-            }
-            "_name" | "adjust_pure_negative" => continue,
-            name => {
-                return Err(IndexError::x_content(
-                    field.pos,
-                    "bool",
-                    &format!("unknown field [{name}]"),
-                    None,
-                ));
-            }
-        };
-        let items = match &field.value.kind {
-            Kind::Array(items) => items.iter().collect(),
-            _ => vec![&field.value],
-        };
-        for item in items {
-            let clause = parse(item).map_err(|err| {
-                let pos = err.position().unwrap_or(item.pos);
-                IndexError::x_content(
-                    pos,
-                    "bool",
-                    &format!("failed to parse field [{}]", field.name),
-                    Some(err),
-                )
-            })?;
-            clauses.push(clause);
-        }
-    }
-    Ok(Query::Bool(query))
-}
-
+mod bool_query;
 #[cfg(test)]
 mod tests;

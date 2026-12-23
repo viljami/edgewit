@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::{FieldType, Mappings, Options};
 use crate::{analysis::params, error::IndexError};
 
-const PARAM: &str = "ignore_malformed";
+pub(super) const PARAM: &str = "ignore_malformed";
 
 /// Reads `param` of the field `name` at `path` into `options`; `false` when it is not `ignore_malformed` or the field's
 /// type does not have it.

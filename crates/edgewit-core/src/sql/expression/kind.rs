@@ -195,6 +195,7 @@ fn core_name(kind: &FieldType) -> &'static str {
         FieldType::Date(_) | FieldType::DateNanos(_) => "TIMESTAMP",
         FieldType::Ip => "IP",
         FieldType::GeoPoint => "GEO_POINT",
+        FieldType::GeoShape(_) => "GEO_SHAPE",
         FieldType::Object(_) | FieldType::FlatObject => "STRUCT",
         FieldType::Binary(_) => "BINARY",
         FieldType::Completion(_) => "UNKNOWN",

@@ -9,6 +9,7 @@ use crate::{
     analysis::Analyzer,
     completion::contexts::Contexts,
     error::IndexError,
+    geo::shape::pieces::Indexable,
     mapping::{DEFAULT_DATE_FORMAT, FieldType, Mappings, Properties, flat},
 };
 
@@ -28,6 +29,8 @@ pub enum Indexed {
     Nanos(i64),
     /// A `text` value and the analyzer that indexes it.
     Text(String, Analyzer),
+    /// A shape, cut into the pieces that a query looks at.
+    Shape(Box<Indexable>),
 }
 
 /// The metadata field that holds a document's custom routing (ADR 0097), in every index: a keyword without doc values.
@@ -437,17 +440,20 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found) {
                 values(field, path, item, out);
             }
         }
-        _ => {
-            match coerce(field, value) {
-                Some(indexed) => out.values.push((path.to_owned(), indexed)),
-                None if is_malformed(field, value) => out.malformed.push(path.to_owned()),
-                None => {}
-            }
-            if let FieldType::Text(text) = field {
-                for (name, sub) in &text.fields {
-                    values(sub, &format!("{path}.{name}"), value, out);
-                }
-            }
+        _ => scalar(field, path, value, out),
+    }
+}
+
+/// Adds what `field` indexes of `value`, which is no array, and the multi-fields of `text`.
+fn scalar(field: &FieldType, path: &str, value: &Value, out: &mut Found) {
+    match coerce(field, value) {
+        Some(indexed) => out.values.push((path.to_owned(), indexed)),
+        None if is_malformed(field, value) => out.malformed.push(path.to_owned()),
+        None => {}
+    }
+    if let FieldType::Text(text) = field {
+        for (name, sub) in &text.fields {
+            values(sub, &format!("{path}.{name}"), value, out);
         }
     }
 }
@@ -468,6 +474,7 @@ fn read_points(field: &FieldType, value: &Value, out: &mut Vec<Indexed>) -> bool
 fn is_malformed(field: &FieldType, value: &Value) -> bool {
     match field {
         FieldType::Date(_) | FieldType::DateNanos(_) | FieldType::Ip => !value.is_object(),
+        FieldType::GeoShape(_) => true,
         FieldType::ScaledFloat(_) => false,
         FieldType::UnsignedLong if value.is_number() => false,
         _ => is_number(field) && !value.is_object() && value != "",

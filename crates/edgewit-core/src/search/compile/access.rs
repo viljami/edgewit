@@ -13,7 +13,10 @@ use crate::{
 pub fn is_searchable(mappings: &Mappings, path: &str, field: &FieldType) -> bool {
     match field {
         // OpenSearch searches geo points whatever their parameters say, and refuses `binary` fields itself.
-        FieldType::Object(_) | FieldType::GeoPoint | FieldType::Binary(_) => true,
+        FieldType::Object(_)
+        | FieldType::GeoPoint
+        | FieldType::GeoShape(_)
+        | FieldType::Binary(_) => true,
         FieldType::Text(_) => mappings.is_indexed(path),
         _ => mappings.is_indexed(path) || mappings.has_doc_values(path),
     }

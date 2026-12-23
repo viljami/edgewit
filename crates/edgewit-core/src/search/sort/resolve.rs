@@ -62,9 +62,12 @@ impl On<'_> {
         self.check(spec, field.name(), kind)?;
         let kind = kind.ok_or_else(|| {
             IndexError::illegal_argument(if let FieldType::Binary(_) = field {
-                "can't sort on binary field"
+                "can't sort on binary field".to_owned()
             } else {
-                "can't sort on geo_point field without using specific sorting feature, like geo_distance"
+                format!(
+                    "can't sort on {} field without using specific sorting feature, like geo_distance",
+                    field.name()
+                )
             })
         })?;
         let stored = Unit::of(field);
@@ -152,6 +155,7 @@ fn kind_of(field: &FieldType) -> Option<SortKind> {
         FieldType::Double | FieldType::ScaledFloat(_) => SortKind::Double,
         FieldType::Float | FieldType::HalfFloat => SortKind::Float,
         FieldType::GeoPoint
+        | FieldType::GeoShape(_)
         | FieldType::Text(_)
         | FieldType::Object(_)
         | FieldType::Completion(_)

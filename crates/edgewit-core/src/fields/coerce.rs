@@ -4,7 +4,9 @@ use serde_json::Value;
 
 use super::Indexed;
 use crate::{
-    date_format, decimal, java_number,
+    date_format, decimal,
+    geo::shape::{self, pieces::Indexable},
+    java_number,
     mapping::{FieldType, binary},
     unsigned,
 };
@@ -59,6 +61,13 @@ pub fn coerce(field: &FieldType, value: &Value) -> Option<Indexed> {
         FieldType::Binary(true) => {
             let bytes = binary::decode(value.as_str()?)?;
             Some(Indexed::Keyword(binary::encode(&bytes)))
+        }
+        FieldType::GeoShape(field) => {
+            let how = field.reading();
+            let shape = shape::read(value, how).ok()?;
+            Indexable::of(&shape, how.right)
+                .ok()
+                .map(|shape| Indexed::Shape(Box::new(shape)))
         }
         FieldType::Binary(false)
         | FieldType::Object(_)

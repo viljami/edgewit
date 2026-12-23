@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use super::{FieldType, MappingUpdate, Mappings, malformed, normalizer, wildcard};
+use super::{FieldType, MappingUpdate, Mappings, malformed, normalizer, shape, wildcard};
 use crate::{error::IndexError, fields};
 
 impl Mappings {
@@ -64,6 +64,10 @@ impl Mappings {
                     "Mapper for [{path}] conflicts with existing mapping:\n[mapper [{path}] has different [index] \
                      values, mapper [{path}] has different [index_options] values]"
                 )));
+            }
+            if let (Some(FieldType::GeoShape(_)), FieldType::GeoShape(_)) = (given, field) {
+                shape::unchanged(&self.options, &update.options, &path)?;
+                continue;
             }
             let mut fixed: Vec<(&str, String, String)> = Vec::new();
             let is_binary = |field: &FieldType| matches!(field, FieldType::Binary(_));

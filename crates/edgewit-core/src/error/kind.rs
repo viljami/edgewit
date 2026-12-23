@@ -43,6 +43,9 @@ pub enum ErrorKind {
     ArithmeticException,
     ClassCastException,
     NullPointerException,
+    /// A shape on the map that cannot be, as the cause of another error.
+    InvalidShapeException,
+    UnsupportedOperationException,
     /// A class that OpenSearch looks for by a name in a request, as the cause of another error.
     ClassNotFoundException,
     /// A missing rollup job, as the index-management plugin reports it (404, ADR 0013).
@@ -167,6 +170,8 @@ impl ErrorKind {
             Self::ArithmeticException => "arithmetic_exception",
             Self::ClassCastException => "class_cast_exception",
             Self::NullPointerException => "null_pointer_exception",
+            Self::InvalidShapeException => "invalid_shape_exception",
+            Self::UnsupportedOperationException => "unsupported_operation_exception",
             Self::SearchPhaseExecutionException => "search_phase_execution_exception",
             Self::AggregationExecutionException => "aggregation_execution_exception",
             Self::AggregationInitializationException => "aggregation_initialization_exception",

@@ -1,7 +1,10 @@
 //! The field types by name: those Edgewit has, and OpenSearch's others.
 
 use super::{
-    CompletionField, FieldType, Properties, TextField, flat::FLAT, match_only::MATCH_ONLY,
+    CompletionField, FieldType, Properties, TextField,
+    flat::FLAT,
+    match_only::MATCH_ONLY,
+    shape::{SHAPE, ShapeField},
     wildcard::WILDCARD,
 };
 use crate::{decimal::Factor, error::IndexError};
@@ -14,8 +17,6 @@ pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
     "derived",
     "double_range",
     "float_range",
-    "geo_point",
-    "geo_shape",
     "integer_range",
     "ip",
     "ip_range",
@@ -60,6 +61,7 @@ impl FieldType {
             "completion" => Self::Completion(CompletionField::default()),
             "binary" => Self::Binary(false),
             FLAT => Self::FlatObject,
+            SHAPE => Self::GeoShape(ShapeField::default()),
             "object" => Self::Object(Properties::new()),
             _ => return None,
         })
@@ -89,6 +91,7 @@ impl FieldType {
             Self::Object(_) => "object",
             Self::Binary(_) => "binary",
             Self::FlatObject => FLAT,
+            Self::GeoShape(_) => SHAPE,
             Self::Alias(_) => super::alias::ALIAS,
         }
     }

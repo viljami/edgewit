@@ -1,7 +1,10 @@
 //! What a document must be to be indexed (spec §4, ADR 0006): a JSON object whose fields the mapping allows, with
 //! values of the mapped types. Errors are OpenSearch's, as the oracle records them.
 
-use std::cell::Cell;
+use std::{
+    cell::{Cell, RefCell},
+    collections::BTreeSet,
+};
 
 use serde_json::{Map, Value};
 
@@ -81,6 +84,7 @@ pub fn check(rules: &Rules<'_>, id: &str, document: &Map<String, Value>) -> Resu
         rules,
         id,
         nested: Cell::new(0),
+        shapes: RefCell::default(),
     };
     walk.object(&rules.mappings.properties, "", Level::default(), document)?;
     fields::check_contexts(rules.mappings, document)?;
@@ -98,6 +102,8 @@ struct Walk<'a> {
     id: &'a str,
     /// The objects seen in `nested` fields.
     nested: Cell<u64>,
+    /// The `geo_shape` fields with a shape, in the object of the nearest `nested` field.
+    shapes: RefCell<BTreeSet<String>>,
 }
 
 impl Walk<'_> {
@@ -174,7 +180,13 @@ impl Walk<'_> {
         match value {
             Value::Null => Ok(()),
             Value::Object(object) => {
-                self.object(properties, full, self.enter_object(full, at)?, object)
+                let at = self.enter_object(full, at)?;
+                let check = || self.object(properties, full, at, object);
+                if self.mappings.is_nested(full) {
+                    self.apart(check)
+                } else {
+                    check()
+                }
             }
             Value::Array(items) => {
                 let at = self.enter_array(at)?;
@@ -215,6 +227,7 @@ impl Walk<'_> {
                     .iter()
                     .try_for_each(|item| self.leaf(field, full, at, item))
             }
+            _ if let FieldType::GeoShape(field) = field => self.shape(field, full, value),
             Value::String(text) if text.is_empty() && fields::is_number(field) => Ok(()),
             _ if fits(field, value) => match field {
                 FieldType::Text(text) => {
@@ -360,7 +373,10 @@ pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
         FieldType::GeoPoint => crate::geo::parse(value, "").is_ok(),
         FieldType::Binary(true) => value.as_str().and_then(binary::decode).is_some(),
         FieldType::FlatObject => value.is_object(),
-        FieldType::Object(_) | FieldType::Completion(_) | FieldType::Alias(_) => false,
+        FieldType::Object(_)
+        | FieldType::Completion(_)
+        | FieldType::Alias(_)
+        | FieldType::GeoShape(_) => false,
     }
 }
 
@@ -428,6 +444,7 @@ pub(crate) fn preview(value: &Value) -> String {
 }
 
 mod level;
+mod shapes;
 mod too_long;
 
 use level::Level;

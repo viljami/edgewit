@@ -27,16 +27,16 @@ pub fn check(
         (AggKind::GeoBounds { .. } | AggKind::GeoCentroid, Typed::GeoPoint | Typed::Unmapped) => {
             Typed::GeoPoint
         }
-        (AggKind::WeightedAvg(_), Typed::Keyword | Typed::Ip | Typed::GeoPoint) => {
+        (AggKind::WeightedAvg(_), Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape) => {
             return Err(not_a_number(path, field));
         }
         (AggKind::Cardinality { .. } | AggKind::Terms { .. }, typing)
-            if *typing != Typed::GeoPoint =>
+            if !matches!(typing, Typed::GeoPoint | Typed::Shape) =>
         {
             return Ok(typed);
         }
         (AggKind::GeoBounds { .. } | AggKind::GeoCentroid, _)
-        | (_, Typed::Keyword | Typed::Ip | Typed::GeoPoint)
+        | (_, Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape)
         | (AggKind::MedianAbsoluteDeviation { .. }, Typed::Bool | Typed::Date(_)) => {
             let kind = field.map_or("keyword", FieldType::name);
             return Err(IndexError::illegal_argument(format!(
@@ -61,7 +61,9 @@ pub fn check(
 /// OpenSearch's `illegal_argument_exception`.
 pub fn check_weight(path: &str, field: Option<&FieldType>) -> Result<(), IndexError> {
     match Typed::of(field, None) {
-        Typed::Keyword | Typed::Ip | Typed::GeoPoint => Err(not_a_number(path, field)),
+        Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape => {
+            Err(not_a_number(path, field))
+        }
         _ => Ok(()),
     }
 }
@@ -88,12 +90,13 @@ pub fn decimal(
         return Ok(None);
     };
     match (typed, field) {
-        (Typed::Bool | Typed::Keyword | Typed::Ip | Typed::GeoPoint, Some(field)) => {
-            Err(IndexError::illegal_argument(format!(
-                "Field [{path}] of type [{}] does not support custom formats",
-                field.name()
-            )))
-        }
+        (
+            Typed::Bool | Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape,
+            Some(field),
+        ) => Err(IndexError::illegal_argument(format!(
+            "Field [{path}] of type [{}] does not support custom formats",
+            field.name()
+        ))),
         (Typed::Date(_), _) if !matches!(agg.kind, AggKind::WeightedAvg(_)) => Ok(None),
         _ if matches!(
             agg.kind,

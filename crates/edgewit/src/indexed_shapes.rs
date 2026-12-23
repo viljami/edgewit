@@ -1,0 +1,145 @@
+//! `indexed_shape` (ADR 0199): a `geo_shape` query whose shape is in a document. The document is read before the search
+//! runs, by a `GET` of its own that goes the way of any other: whichever node has the document, and only as far as the
+//! caller may read it. The shape then goes with the request.
+
+use std::sync::Arc;
+
+use axum::{
+    Router,
+    body::{Body, to_bytes},
+    extract::{Request, State},
+    http::{HeaderMap, Method, StatusCode, header, request::Parts},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
+};
+use edgewit_core::{
+    error::{ErrorKind, IndexError},
+    search::shape_query::indexed::{self, Place},
+};
+use serde_json::Value;
+use tower::ServiceExt;
+
+use crate::{limits::is_too_large, sm_jobs::encode};
+
+/// `router` behind this module. It goes outside users and roles, which check each `GET` too.
+pub fn layer(router: Router) -> Router {
+    let reads = Arc::new(router.clone());
+    Router::new()
+        .fallback_service(router)
+        .layer(middleware::from_fn_with_state(reads, take))
+}
+
+async fn take(State(reads): State<Arc<Router>>, request: Request, next: Next) -> Response {
+    if !has_query(request.uri().path()) {
+        return next.run(request).await;
+    }
+    let (mut parts, body) = request.into_parts();
+    let body = match to_bytes(body, usize::MAX).await {
+        Ok(body) => body,
+        Err(error) if is_too_large(&error) => return StatusCode::PAYLOAD_TOO_LARGE.into_response(),
+        Err(_) => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    let text = match std::str::from_utf8(&body) {
+        Ok(text) if indexed::may_be_in(&body) => text,
+        _ => return next.run(Request::from_parts(parts, body.into())).await,
+    };
+    let filled = if parts.uri.path().ends_with("/_msearch") {
+        let mut lines = Vec::new();
+        for line in text.split('\n') {
+            match fill(&reads, &parts, line).await {
+                Ok(line) => lines.push(line),
+                Err(refused) => return refused,
+            }
+        }
+        lines.join("\n")
+    } else {
+        match fill(&reads, &parts, text).await {
+            Ok(text) => text,
+            Err(refused) => return refused,
+        }
+    };
+    parts.headers.remove(header::CONTENT_LENGTH);
+    next.run(Request::from_parts(parts, filled.into())).await
+}
+
+/// Whether a request to `path` has a query in its body.
+fn has_query(path: &str) -> bool {
+    let segments: Vec<&str> = path.trim_matches('/').split('/').collect();
+    matches!(
+        segments.as_slice(),
+        [
+            ..,
+            "_search" | "_count" | "_msearch" | "_delete_by_query" | "_update_by_query"
+        ] | [.., "_validate", "query"]
+            | [_, "_explain", _]
+    )
+}
+
+/// `text`, a search, with the shapes it asks for; the answer to a caller who is not known.
+async fn fill(reads: &Router, parts: &Parts, text: &str) -> Result<String, Response> {
+    let mut found = Vec::new();
+    for place in indexed::places(text) {
+        let shape = read(reads, parts, &place).await?;
+        found.push((place, shape));
+    }
+    Ok(indexed::fill(text, &found))
+}
+
+async fn read(
+    reads: &Router,
+    parts: &Parts,
+    place: &Place,
+) -> Result<Result<Value, IndexError>, Response> {
+    let mut uri = format!("/{}/_doc/{}", encode(&place.index), encode(&place.id));
+    if let Some(routing) = &place.routing {
+        uri = format!("{uri}?routing={}", encode(routing));
+    }
+    let mut request = Request::new(Body::empty());
+    *request.method_mut() = Method::GET;
+    *request.uri_mut() = uri.parse().unwrap_or_default();
+    *request.headers_mut() = without_body(&parts.headers);
+    *request.extensions_mut() = parts.extensions.clone();
+    let answer = match reads.clone().oneshot(request).await {
+        Ok(answer) => answer,
+        Err(never) => match never {},
+    };
+    if answer.status() == StatusCode::UNAUTHORIZED {
+        return Err(answer);
+    }
+    let answer = to_bytes(answer.into_body(), usize::MAX).await;
+    let answer: Value = answer
+        .ok()
+        .and_then(|body| serde_json::from_slice(&body).ok())
+        .unwrap_or_default();
+    if let Some(error) = answer.get("error") {
+        return Ok(Err(refusal(error, place)));
+    }
+    Ok(place.shape_in(answer.get("_source")))
+}
+
+/// The headers of a request that has no body.
+fn without_body(headers: &HeaderMap) -> HeaderMap {
+    let mut headers = headers.clone();
+    for name in [
+        header::CONTENT_LENGTH,
+        header::CONTENT_TYPE,
+        header::TRANSFER_ENCODING,
+        header::EXPECT,
+    ] {
+        headers.remove(name);
+    }
+    headers
+}
+
+/// The `error` that reading the document at `place` was answered with.
+fn refusal(error: &Value, place: &Place) -> IndexError {
+    let part = |name: &str| error.get(name).and_then(Value::as_str).unwrap_or_default();
+    match part("type") {
+        "index_not_found_exception" => IndexError::not_found(&place.index),
+        "security_exception" => IndexError::of(ErrorKind::SecurityException, part("reason")),
+        _ => IndexError::illegal_argument(part("reason")),
+    }
+}
+
+#[cfg(test)]
+mod tests;

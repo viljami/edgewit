@@ -27,6 +27,8 @@ pub enum Typed {
     Keyword,
     /// A `geo_point`: only counted ([`crate::geo`]).
     GeoPoint,
+    /// A `geo_shape`: whether there is one.
+    Shape,
     /// An `ip` field: keys are indexed texts that sort as the addresses do, and show as addresses ([`crate::ip`]).
     Ip,
     /// `long`, `integer`, `short` and `byte`.
@@ -49,6 +51,7 @@ impl Typed {
             Some(FieldType::Keyword | FieldType::Binary(_)) => Self::Keyword,
             Some(FieldType::Ip) => Self::Ip,
             Some(FieldType::GeoPoint) => Self::GeoPoint,
+            Some(FieldType::GeoShape(_)) => Self::Shape,
             Some(FieldType::Long | FieldType::Integer | FieldType::Short | FieldType::Byte) => {
                 Self::Integer
             }
@@ -95,7 +98,9 @@ impl Typed {
                 points.sort_by(|a, b| a.lat.total_cmp(&b.lat).then(a.lon.total_cmp(&b.lon)));
                 out.extend(points.iter().map(|point| Val::Point(point.stored())));
             }
-            Self::Bool => out.extend(columns.bools(doc).map(|b| Val::Int(i64::from(b)))),
+            Self::Bool | Self::Shape => {
+                out.extend(columns.bools(doc).map(|b| Val::Int(i64::from(b))));
+            }
             Self::Integer | Self::Unsigned | Self::Date(_) => {
                 out.extend(columns.numbers(doc).map(|n| match n {
                     Num::Int(n) => Val::Int(n),
@@ -118,6 +123,7 @@ impl Typed {
             _ => return None,
         };
         match self {
+            Self::Shape => None,
             Self::Unmapped | Self::Keyword => Some(Val::Text(text)),
             Self::GeoPoint => geo::hash::corner(&text)
                 .or_else(|| geo::parse(&text.into(), "missing").ok())
@@ -151,7 +157,7 @@ impl Typed {
             _ => return None,
         };
         match self {
-            Self::Unmapped | Self::Keyword => None,
+            Self::Unmapped | Self::Keyword | Self::Shape => None,
             Self::GeoPoint => match geo::parse(&text.into(), "missing") {
                 Err(Refusal::Malformed(why) | Refusal::OutOfRange(why)) => {
                     Some(IndexError::parse(why))

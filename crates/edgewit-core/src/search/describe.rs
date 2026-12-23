@@ -138,6 +138,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             query.boost,
         ),
         Query::Geo { field, .. } => format!("geo({field})"),
+        Query::Shape(query) => boosted(format!("geo_shape({})", query.field), query.boost),
     }
 }
 

@@ -14,6 +14,7 @@ pub use options::Options;
 use render::render_properties;
 pub(super) use root::parse_dynamic;
 pub use root::{Detection, Dynamic, Restricted};
+pub use shape::ShapeField;
 pub use templates::DynamicTemplate;
 pub use text::{Seeks, TextField};
 
@@ -179,6 +180,8 @@ pub enum FieldType {
     Binary(bool),
     /// An object of which each value is a `keyword` ([`flat`]).
     FlatObject,
+    /// Points, lines and areas on the map ([`crate::geo::shape`]).
+    GeoShape(ShapeField),
 }
 
 impl Mappings {
@@ -356,6 +359,9 @@ fn parse_field(
             }
             (_, FieldType::Binary(_)) => binary::set(options, path, param, value)?,
             (_, FieldType::Completion(field)) => field.set(param, value, path)?,
+            (_, FieldType::GeoShape(field)) => field
+                .set(options, (name, path), param, value)
+                .map(|()| true)?,
             (_, FieldType::Keyword) if wildcard::is_marked(options, path) => {
                 wildcard::set(options, path, name, param, value)?
             }
@@ -408,6 +414,7 @@ mod render;
 mod root;
 pub mod routing;
 mod scaled;
+mod shape;
 mod templates;
 #[cfg(test)]
 mod tests;

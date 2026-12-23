@@ -176,7 +176,8 @@ impl Collector<'_> {
             | Query::MatchNone
             | Query::Exists { .. }
             | Query::Ids { .. }
-            | Query::Geo { .. } => {}
+            | Query::Geo { .. }
+            | Query::Shape(_) => {}
         }
     }
 

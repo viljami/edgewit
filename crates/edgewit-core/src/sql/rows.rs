@@ -255,6 +255,7 @@ pub fn cell(kind: &FieldType, value: &Value) -> Value {
         FieldType::Boolean
         | FieldType::Object(_)
         | FieldType::FlatObject
+        | FieldType::GeoShape(_)
         | FieldType::Completion(_)
         | FieldType::Alias(_) => value.clone(),
     }
