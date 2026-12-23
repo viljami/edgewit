@@ -54,3 +54,42 @@ fn no_key_leaves_the_directory_and_the_root_is_not_removed() {
     assert_eq!(refused.to_string(), "will not remove the whole store");
     assert!(dir.path().is_dir());
 }
+
+/// A write goes through a temporary file, and a snapshot may be deleted at any time, so a listing meets files that
+/// are gone when it looks at them (issue #249).
+#[test]
+fn a_listing_passes_over_files_that_go_meanwhile() {
+    let (dir, store) = store();
+    let blobs = dir.path().join("_blobs");
+    std::fs::create_dir(&blobs).unwrap();
+    std::thread::scope(|scope| {
+        let writer = scope.spawn(|| {
+            for _ in 0..20_000 {
+                std::fs::write(blobs.join("a.json.tmp"), b"abc").unwrap();
+                std::fs::remove_file(blobs.join("a.json.tmp")).unwrap();
+            }
+        });
+        while !writer.is_finished() {
+            store.list("").unwrap();
+        }
+    });
+}
+
+/// The snapshot's own writer discards what is left of a deleted snapshot while the delete still removes it.
+#[test]
+fn two_removals_of_one_prefix_both_succeed() {
+    let (dir, store) = store();
+    for _ in 0..500 {
+        for index in 0..8 {
+            let index = dir.path().join(format!("s1/indices/{index}"));
+            std::fs::create_dir_all(&index).unwrap();
+            std::fs::write(index.join("0.blobs.json"), b"[]").unwrap();
+        }
+        std::thread::scope(|scope| {
+            let other = scope.spawn(|| store.remove_all("s1"));
+            store.remove_all("s1").unwrap();
+            other.join().unwrap().unwrap();
+        });
+        assert!(!dir.path().join("s1").exists());
+    }
+}

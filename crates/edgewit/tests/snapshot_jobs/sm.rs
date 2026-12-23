@@ -31,7 +31,10 @@ async fn a_policy_takes_snapshots_on_schedule_and_keeps_max_count() {
         .post("/_plugins/_sm/policies/hourly")
         .json(&json!({
             "creation": {"schedule": {"cron": {"expression": "0 * * * *", "timezone": "UTC"}}},
-            "deletion": {"condition": {"max_count": 2}},
+            "deletion": {
+                "schedule": {"cron": {"expression": "30 * * * *", "timezone": "UTC"}},
+                "condition": {"max_count": 2}
+            },
             "snapshot_config": {"repository": "backups", "indices": "logs", "include_global_state": "false"}
         }))
         .await
@@ -70,6 +73,11 @@ async fn a_policy_takes_snapshots_on_schedule_and_keeps_max_count() {
             explained["creation"]["latest_execution"]["status"], "SUCCESS",
             "{explained}"
         );
+        if hour < 2 {
+            tick(&node, at + HOUR / 2).await;
+            let kept = i64::try_from(snapshots(&node).await.len()).unwrap();
+            assert_eq!(kept, hour + 1, "no more than `max_count`");
+        }
     }
     let taken = snapshots(&node).await;
     assert_eq!(taken.len(), 3);
@@ -86,19 +94,9 @@ async fn a_policy_takes_snapshots_on_schedule_and_keeps_max_count() {
         assert_eq!(snapshot["include_global_state"], false);
     }
 
-    // The fourth hour: a fourth snapshot starts, and the oldest finished one goes.
-    tick(&node, first + 3 * HOUR).await;
-    settled(&node).await;
-    let names: Vec<String> = snapshots(&node)
-        .await
-        .iter()
-        .map(|snapshot| snapshot["snapshot"].as_str().unwrap().to_owned())
-        .collect();
-    assert_eq!(names.len(), 3, "{names:?}");
-    assert!(
-        !names.contains(&taken[0]["snapshot"].as_str().unwrap().to_owned()),
-        "{names:?}"
-    );
+    // Half past the third hour: the oldest of the three goes. No snapshot runs, so the count is exact.
+    tick(&node, first + 2 * HOUR + HOUR / 2).await;
+    assert_eq!(snapshots(&node).await, taken[1..]);
     let explained = explain(&node).await;
     assert_eq!(
         explained["deletion"]["latest_execution"]["status"], "SUCCESS",
