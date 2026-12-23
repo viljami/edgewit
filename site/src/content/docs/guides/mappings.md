@@ -91,10 +91,35 @@ Metrics such as `sum` and `max` answer with a double, which keeps about 16 digit
 
 Send the largest numbers as strings (`"18446744073709551615"`) if your client reads JSON numbers as doubles, as JavaScript does.
 
+## Dates to the nanosecond
+
+A `date` keeps milliseconds. Log lines written within the same millisecond keep their order in a `date_nanos` field:
+
+```json
+PUT /traces
+{
+  "mappings": {
+    "properties": {
+      "at": { "type": "date_nanos" }
+    }
+  }
+}
+```
+
+`{"range": {"at": {"gt": "2026-02-03T10:20:30.123456788Z"}}}` finds a line of `…789Z`, and a sort shows `1770114030123456789`.
+The dates go from 1970 to April 2262; one outside is refused.
+
+The default format shows milliseconds. Ask for more digits with
+`"docvalue_fields": [{"field": "at", "format": "strict_date_optional_time_nanos"}]`.
+Aggregations count in milliseconds, as in OpenSearch.
+
+To sort `date` and `date_nanos` indices together, add `"numeric_type": "date_nanos"` to the sort.
+
 ## Date formats
 
-A date field's `format` takes OpenSearch's built-in names `strict_date_optional_time`, `date_optional_time`,
-`strict_date_time`, `epoch_millis` and `epoch_second`, and Java patterns, joined with `||`:
+A date field's `format` takes OpenSearch's
+[built-in names](https://docs.opensearch.org/latest/field-types/supported-field-types/date/#built-in-formats) and Java patterns,
+joined with `||`:
 
 ```json
 PUT /readings
@@ -107,8 +132,21 @@ PUT /readings
 }
 ```
 
+Some of the 83 names, and what they write for the same instant:
+
+| Name | Writes |
+|---|---|
+| `strict_date_optional_time` (the default, with `epoch_millis`) | `2026-02-03T10:20:30.500Z` |
+| `basic_date` | `20260203` |
+| `date_hour_minute` | `2026-02-03T10:20` |
+| `ordinal_date` | `2026-034` |
+| `week_date` | `2026-W06-2` |
+| `epoch_second` | `1770114030.5` |
+
+A `strict_` name wants every digit (`2026-02-03`); the same name without it also reads `2026-2-3`.
+
 Patterns read and write dates exactly as OpenSearch does. `MM` is exactly two digits and `M` any number of digits,
-`MMM` is `Jan`, `[ HH:mm]` is an optional part, and `Z` is an offset such as `+0200` (`XXX` reads `+02:00` or `Z`).
+`MMM` is `Jan`, `YYYY-'W'ww` is a week such as `2026-W06`, `[ HH:mm]` is an optional part, and `Z` is an offset such as `+0200` (`XXX` reads `+02:00` or `Z`).
 A pattern Java would refuse gets OpenSearch's error, such as `Invalid format: [yyyy-bb]: Unknown pattern letter: b`.
 
 To detect your own date formats in new string fields, replace the defaults with `dynamic_date_formats`:

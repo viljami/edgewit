@@ -9,7 +9,7 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **The remaining field types.** `date_nanos`, `alias`, `binary`, `match_only_text`, `wildcard`, `flat_object` and
+1. **The remaining field types.** `alias`, `binary`, `match_only_text`, `wildcard`, `flat_object` and
    `geo_shape`, so that more templates and saved mappings work unchanged.
 
 ## Clustering
