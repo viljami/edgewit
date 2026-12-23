@@ -58,6 +58,7 @@ impl<'de> Deserialize<'de> for IndexMeta {
     /// Reads the index as it is stored, and builds the analyzers that its settings define for its mappings.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let mut meta = Self::deserialize(deserializer)?;
+        meta.mappings.skips = meta.settings.lenient.skips();
         meta.rebuild_analyzers().map_err(|error| {
             de::Error::custom(format!("index [{}]: {}", meta.name, error.reason))
         })?;
@@ -74,6 +75,7 @@ impl IndexMeta {
     pub fn update_settings(&mut self, update: &Update) -> Result<(), IndexError> {
         self.settings
             .update(update, &self.name, &self.uuid, &self.mappings, self.closed)?;
+        self.mappings.skips = self.settings.lenient.skips();
         if self.closed {
             self.mappings.bind(&self.settings.analyzers()?)
         } else {

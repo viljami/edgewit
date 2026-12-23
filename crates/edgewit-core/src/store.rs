@@ -17,8 +17,8 @@ use tantivy::{
     Index, IndexReader, IndexSettings, IndexWriter, ReloadPolicy, TantivyDocument, Term,
     collector::{Count, DocSetCollector},
     directory::Directory,
-    query::{BooleanQuery, Occur, Query, TermQuery},
-    schema::{Field, IndexRecordOption, Value},
+    query::{BooleanQuery, Occur, Query},
+    schema::{Field, Value},
     store::{Compressor, ZstdCompressor},
 };
 
@@ -222,24 +222,6 @@ impl Store {
             text: self.text,
             norms: self.norms,
         }
-    }
-
-    /// The committed document `id`, if any.
-    ///
-    /// # Errors
-    ///
-    /// Any tantivy failure.
-    pub fn lookup(&self, id: &str) -> io::Result<Option<StoredDoc>> {
-        let searcher = self.reader.searcher();
-        let query = TermQuery::new(self.term(id), IndexRecordOption::Basic);
-        let found = searcher
-            .search(&query, &DocSetCollector)
-            .map_err(io::Error::other)?;
-        let Some(address) = found.into_iter().next() else {
-            return Ok(None);
-        };
-        let doc: TantivyDocument = searcher.doc(address).map_err(io::Error::other)?;
-        self.stored(&doc).map(Some)
     }
 
     /// The stored fields of a tantivy document.
@@ -454,6 +436,8 @@ impl std::fmt::Debug for Store {
 mod export;
 mod feed;
 mod fields_value;
+pub mod ignored;
+mod lookup;
 mod lost;
 pub mod memory;
 mod merge;

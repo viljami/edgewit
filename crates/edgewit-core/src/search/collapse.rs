@@ -326,7 +326,7 @@ fn check_field(targets: &[Target], field: &str) -> Result<(), IndexError> {
                 .on_shard(&meta.name));
             }
             Some(kind)
-                if field == fields::ROUTING
+                if fields::metadata(field).is_some()
                     || matches!(kind, FieldType::Text(_) | FieldType::Object(_)) =>
             {
                 return Err(IndexError::illegal_argument(format!(

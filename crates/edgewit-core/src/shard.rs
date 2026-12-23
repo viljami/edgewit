@@ -8,6 +8,7 @@
 mod batch;
 pub mod counters;
 mod feed;
+mod get;
 mod history;
 mod lost;
 pub mod maintenance;
@@ -220,15 +221,6 @@ impl Shard {
         self.elsewhere
             + crate::engine::dir_size(&self.dir.join("tantivy"))
             + crate::engine::dir_size(&self.dir.join(WAL_DIR))
-    }
-
-    /// Document `id` as the last acknowledged write left it (D6: real-time).
-    ///
-    /// # Errors
-    ///
-    /// Any tantivy failure.
-    pub fn get(&self, id: &str) -> io::Result<Option<StoredDoc>> {
-        self.lock().current(id)
     }
 
     /// Writes document `id`: `decide` sees its current state and returns the change, or an error that leaves

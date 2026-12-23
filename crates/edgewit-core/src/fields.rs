@@ -27,10 +27,43 @@ pub enum Indexed {
 /// The metadata field that holds a document's custom routing (ADR 0097), in every index: a keyword without doc values.
 pub const ROUTING: &str = "_routing";
 
-/// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included, or [`ROUTING`].
+/// The metadata field that names the fields with values that did not fit them, in every index (ADR 0162): as [`ROUTING`].
+pub const IGNORED: &str = "_ignored";
+
+/// The metadata fields that queries look up as keywords.
+pub const METADATA: [&str; 2] = [IGNORED, ROUTING];
+
+/// OpenSearch's metadata fields that neither a document nor a mapping may give a value or a type. `_doc_count`, which a
+/// document may give, is a field like any other here.
+const RESERVED: [&str; 10] = [
+    "_data_stream_timestamp",
+    "_field_names",
+    "_id",
+    IGNORED,
+    "_index",
+    "_nested_path",
+    ROUTING,
+    "_seq_no",
+    "_source",
+    "_version",
+];
+
+/// Whether the field at `path` is one that OpenSearch keeps to itself: `_id` is, `user._id` is not.
+#[must_use]
+pub fn is_reserved(path: &str) -> bool {
+    RESERVED.contains(&path)
+}
+
+/// The metadata field at `path`.
+#[must_use]
+pub fn metadata(path: &str) -> Option<&'static str> {
+    METADATA.into_iter().find(|name| *name == path)
+}
+
+/// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included, or one of [`METADATA`].
 #[must_use]
 pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
-    if path == ROUTING {
+    if metadata(path).is_some() {
         return Some(&FieldType::Keyword);
     }
     lookup_in(&mappings.properties, path)
@@ -105,10 +138,12 @@ pub fn with_doc_values<'a>(
     mappings: &'a Mappings,
     path: &str,
 ) -> Result<Option<&'a FieldType>, IndexError> {
+    if let Some(name) = metadata(path) {
+        return Err(IndexError::illegal_argument(format!(
+            "Fielddata is not supported on field [{name}] of type [{name}]"
+        )));
+    }
     match lookup(mappings, path) {
-        _ if path == ROUTING => Err(IndexError::illegal_argument(format!(
-            "Fielddata is not supported on field [{ROUTING}] of type [{ROUTING}]"
-        ))),
         Some(FieldType::Text(_)) => Err(fielddata_disabled(path)),
         Some(field) if !mappings.has_doc_values(path) => {
             Err(IndexError::illegal_argument(format!(
@@ -154,9 +189,9 @@ pub fn coerce(field: &FieldType, value: &Value) -> Option<Indexed> {
         },
         FieldType::Date(_) => date_format::millis(date_format(field), value).map(Indexed::Date),
         FieldType::Ip => crate::ip::encode(value.as_str()?).map(Indexed::Keyword),
-        FieldType::GeoPoint => crate::geo::parse(value, "")
-            .ok()
-            .map(|point| Indexed::Keyword(point.indexed())),
+        FieldType::GeoPoint => {
+            crate::geo::parse_wrapped(value).map(|point| Indexed::Keyword(point.indexed()))
+        }
         FieldType::Text(text) => match value {
             Value::String(string) => Some(Indexed::Text(string.clone(), text.index_analyzer())),
             Value::Number(_) | Value::Bool(_) => {
@@ -221,18 +256,72 @@ pub fn is_coordinates(field: &FieldType, value: &Value) -> bool {
             .is_some_and(Value::is_number)
 }
 
+/// Whether `field` is of one of the number types.
+#[must_use]
+pub fn is_number(field: &FieldType) -> bool {
+    matches!(
+        field,
+        FieldType::Long
+            | FieldType::Integer
+            | FieldType::Short
+            | FieldType::Byte
+            | FieldType::Double
+            | FieldType::Float
+    )
+}
+
+/// What a walk over a document finds.
+#[derive(Default)]
+struct Found {
+    /// The values, each with its field's dotted path.
+    values: Vec<(String, Indexed)>,
+    /// The paths of the fields with a value that does not fit, once for each such value.
+    malformed: Vec<String>,
+}
+
+impl Found {
+    fn read(mappings: &Mappings, source: &str) -> Self {
+        let mut found = Self::default();
+        if let Ok(Value::Object(document)) = serde_json::from_str::<Value>(source) {
+            object(&mappings.properties, "", &document, &mut found);
+        }
+        found
+    }
+
+    /// The values that `mappings` keep, as they are indexed.
+    fn kept(mut self, mappings: &Mappings) -> Vec<(String, Indexed)> {
+        self.values
+            .retain(|(path, value)| !is_ignored(mappings, path, value));
+        normalize(mappings, &mut self.values);
+        self.values
+    }
+
+    /// The fields whose values were skipped, each once.
+    fn skipped(&mut self, mappings: &Mappings) -> Vec<String> {
+        let mut names = std::mem::take(&mut self.malformed);
+        names.sort_unstable();
+        names.dedup();
+        names.retain(|path| mappings.skips_malformed(path));
+        names
+    }
+}
+
+/// The fields of the document `source` that `_ignored` names: those with a value that did not fit.
+#[must_use]
+pub fn ignored(mappings: &Mappings, source: &str) -> Vec<String> {
+    if mappings.may_skip_malformed() {
+        Found::read(mappings, source).skipped(mappings)
+    } else {
+        Vec::new()
+    }
+}
+
 /// Every mapped value of a document `source` that passed [`crate::document::check`], with its dotted path.
 /// Unmapped fields (`dynamic: false`) are left out, as OpenSearch does not index them, and so are `keyword` values
 /// longer than `ignore_above`.
 #[must_use]
 pub fn extract(mappings: &Mappings, source: &str) -> Vec<(String, Indexed)> {
-    let mut out = Vec::new();
-    if let Ok(Value::Object(document)) = serde_json::from_str::<Value>(source) {
-        object(&mappings.properties, "", &document, &mut out);
-    }
-    out.retain(|(path, value)| !is_ignored(mappings, path, value));
-    normalize(mappings, &mut out);
-    out
+    Found::read(mappings, source).kept(mappings)
 }
 
 /// Writes each `keyword` value as its field's normalizer does.
@@ -252,11 +341,15 @@ fn is_ignored(mappings: &Mappings, path: &str, value: &Indexed) -> bool {
 
 /// The values of [`extract`] that a shard indexes: a `text` field with `index: false` has none, and neither has a
 /// `keyword` field without an index and doc values, which nothing reads. A keyword's terms are what a commit takes
-/// longest to write.
+/// longest to write. [`IGNORED`] comes last.
 #[must_use]
 pub fn indexed(mappings: &Mappings, source: &str) -> Vec<(String, Indexed)> {
-    let mut out = extract(mappings, source);
+    let mut found = Found::read(mappings, source);
+    let skipped = found.skipped(mappings);
+    let mut out = found.kept(mappings);
     out.retain(|(path, value)| is_indexed(mappings, path, value));
+    let names = skipped.into_iter().map(Indexed::Keyword);
+    out.extend(names.map(|name| (IGNORED.to_owned(), name)));
     out
 }
 
@@ -277,9 +370,9 @@ pub fn of_object(
     value: &Value,
     without: &[String],
 ) -> Vec<(String, Indexed)> {
-    let mut out = Vec::new();
+    let mut found = Found::default();
     if let Some(FieldType::Object(properties)) = lookup(mappings, path) {
-        objects(properties, path, value, &mut out);
+        objects(properties, path, value, &mut found);
     }
     let is_left_out = |path: &str| {
         without.iter().any(|field| {
@@ -287,33 +380,18 @@ pub fn of_object(
                 .is_some_and(|rest| rest.starts_with('.'))
         })
     };
-    out.retain(|(path, value)| {
-        !is_ignored(mappings, path, value)
-            && is_indexed(mappings, path, value)
-            && !is_left_out(path)
-    });
-    normalize(mappings, &mut out);
+    let mut out = found.kept(mappings);
+    out.retain(|(path, value)| is_indexed(mappings, path, value) && !is_left_out(path));
     out
 }
 
-fn object(
-    properties: &Properties,
-    path: &str,
-    object: &Map<String, Value>,
-    out: &mut Vec<(String, Indexed)>,
-) {
+fn object(properties: &Properties, path: &str, object: &Map<String, Value>, out: &mut Found) {
     for (key, value) in object {
         field(properties, path, key, value, out);
     }
 }
 
-fn field(
-    properties: &Properties,
-    path: &str,
-    key: &str,
-    value: &Value,
-    out: &mut Vec<(String, Indexed)>,
-) {
+fn field(properties: &Properties, path: &str, key: &str, value: &Value, out: &mut Found) {
     let (head, rest) = match key.split_once('.') {
         Some((head, rest)) => (head, Some(rest)),
         None => (key, None),
@@ -331,7 +409,7 @@ fn field(
     }
 }
 
-fn objects(properties: &Properties, path: &str, value: &Value, out: &mut Vec<(String, Indexed)>) {
+fn objects(properties: &Properties, path: &str, value: &Value, out: &mut Found) {
     match value {
         Value::Object(inner) => object(properties, path, inner, out),
         Value::Array(items) => items
@@ -341,17 +419,29 @@ fn objects(properties: &Properties, path: &str, value: &Value, out: &mut Vec<(St
     }
 }
 
-fn values(field: &FieldType, path: &str, value: &Value, out: &mut Vec<(String, Indexed)>) {
+fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found) {
     match value {
-        Value::Array(items) if !is_coordinates(field, value) => {
+        Value::Null => {}
+        // One bad point leaves out all of the field's points, as in OpenSearch.
+        _ if matches!(field, FieldType::GeoPoint) => {
+            let mut points = Vec::new();
+            if read_points(field, value, &mut points) {
+                let points = points.into_iter().map(|point| (path.to_owned(), point));
+                out.values.extend(points);
+            } else {
+                out.malformed.push(path.to_owned());
+            }
+        }
+        Value::Array(items) => {
             for item in items {
                 values(field, path, item, out);
             }
         }
-        Value::Null => {}
         _ => {
-            if let Some(indexed) = coerce(field, value) {
-                out.push((path.to_owned(), indexed));
+            match coerce(field, value) {
+                Some(indexed) => out.values.push((path.to_owned(), indexed)),
+                None if is_malformed(field, value) => out.malformed.push(path.to_owned()),
+                None => {}
             }
             if let FieldType::Text(text) = field {
                 for (name, sub) in &text.fields {
@@ -359,6 +449,26 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Vec<(String, I
                 }
             }
         }
+    }
+}
+
+/// Adds the points of a `geo_point` field's `value` to `out`; `false` when one is no point.
+fn read_points(field: &FieldType, value: &Value, out: &mut Vec<Indexed>) -> bool {
+    match value {
+        Value::Null => true,
+        Value::Array(items) if !is_coordinates(field, value) => {
+            items.iter().all(|item| read_points(field, item, out))
+        }
+        _ => coerce(field, value).map(|point| out.push(point)).is_some(),
+    }
+}
+
+/// Whether [`IGNORED`] names `field` for a `value` that does not fit it: OpenSearch leaves objects out without a word, and
+/// what `keyword`, `text` and `boolean` fields skip.
+fn is_malformed(field: &FieldType, value: &Value) -> bool {
+    match field {
+        FieldType::Date(_) | FieldType::Ip => !value.is_object(),
+        _ => is_number(field) && !value.is_object() && value != "",
     }
 }
 

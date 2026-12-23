@@ -17,6 +17,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("index.final_pipeline", "_none"),
     ("index.mapping.depth.limit", "20"),
     ("index.mapping.field_name_length.limit", "50000"),
+    ("index.mapping.ignore_malformed", "false"),
     ("index.mapping.nested_fields.limit", "50"),
     ("index.mapping.nested_objects.limit", "10000"),
     ("index.mapping.total_fields.limit", "1000"),

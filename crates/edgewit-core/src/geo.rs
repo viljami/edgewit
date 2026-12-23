@@ -34,6 +34,23 @@ impl Point {
         })
     }
 
+    /// The same place with coordinates in range, as OpenSearch's `GeoUtils.normalizePoint` has it: past a pole the point
+    /// comes down on the other side.
+    fn wrapped(self) -> Self {
+        let Self { mut lat, mut lon } = self;
+        if lat.abs() > 90.0 {
+            lat = around(lat);
+            if lat.abs() > 90.0 {
+                lat = 180.0_f64.copysign(lat) - lat;
+                lon += 180.0;
+            }
+            lon = around(lon);
+        } else if lon.abs() > 180.0 {
+            lon = around(lon);
+        }
+        Self { lat, lon }
+    }
+
     /// The point as `GeoJSON`, as the `fields` option shows it.
     #[must_use]
     pub fn geojson(&self) -> Value {
@@ -81,7 +98,32 @@ pub enum Refusal {
 ///
 /// [`Refusal`] for a value that is no point, or one with a coordinate out of range.
 pub fn parse(value: &Value, field: &str) -> Result<Point, Refusal> {
-    let point = match value {
+    let point = read(value)?;
+    if !(-90.0..=90.0).contains(&point.lat) {
+        return Err(Refusal::OutOfRange(format!(
+            "illegal latitude value [{:?}] for {field}",
+            point.lat
+        )));
+    }
+    if !(-180.0..=180.0).contains(&point.lon) {
+        return Err(Refusal::OutOfRange(format!(
+            "illegal longitude value [{:?}] for {field}",
+            point.lon
+        )));
+    }
+    Ok(point)
+}
+
+/// Reads a point as an index has it: one with a coordinate out of range, which only a field with `ignore_malformed` takes,
+/// is brought into it. `None` for a value that is no point.
+#[must_use]
+pub fn parse_wrapped(value: &Value) -> Option<Point> {
+    read(value).ok().map(Point::wrapped)
+}
+
+/// Reads a point in any of the forms, whatever its coordinates.
+fn read(value: &Value) -> Result<Point, Refusal> {
+    Ok(match value {
         Value::Object(object) => {
             let coordinate = |key: &str| object.get(key).and_then(number);
             match (coordinate("lat"), coordinate("lon")) {
@@ -108,20 +150,13 @@ pub fn parse(value: &Value, field: &str) -> Result<Point, Refusal> {
         },
         Value::String(text) => text_point(text.trim())?,
         _ => return Err(Refusal::Malformed("geo_point expected".into())),
-    };
-    if !(-90.0..=90.0).contains(&point.lat) {
-        return Err(Refusal::OutOfRange(format!(
-            "illegal latitude value [{:?}] for {field}",
-            point.lat
-        )));
-    }
-    if !(-180.0..=180.0).contains(&point.lon) {
-        return Err(Refusal::OutOfRange(format!(
-            "illegal longitude value [{:?}] for {field}",
-            point.lon
-        )));
-    }
-    Ok(point)
+    })
+}
+
+/// `degrees` on a circle of 360, from just above -180 to 180.
+fn around(degrees: f64) -> f64 {
+    let rest = degrees.rem_euclid(360.0);
+    if rest > 180.0 { rest - 360.0 } else { rest }
 }
 
 fn number(value: &Value) -> Option<f64> {
@@ -142,15 +177,19 @@ fn text_point(text: &str) -> Result<Point, Refusal> {
     {
         let mut parts = inner.split_whitespace().map(str::parse::<f64>);
         if let (Some(Ok(lon)), Some(Ok(lat)), None) = (parts.next(), parts.next(), parts.next()) {
-            return Ok(Point { lat, lon });
+            return if lat.abs() <= 90.0 && lon.abs() <= 180.0 {
+                Ok(Point { lat, lon })
+            } else {
+                Err(Refusal::Malformed("Invalid WKT format".into()))
+            };
         }
         return Err(Refusal::Malformed(format!(
             "expected number but found: {inner}"
         )));
     }
     if let Some((lat, lon)) = text.split_once(',') {
-        return match (lat.trim().parse(), lon.trim().parse()) {
-            (Ok(lat), Ok(lon)) => Ok(Point { lat, lon }),
+        return match (lat.trim().parse::<f64>(), lon.trim().parse::<f64>()) {
+            (Ok(lat), Ok(lon)) if lat.is_finite() && lon.is_finite() => Ok(Point { lat, lon }),
             _ => Err(Refusal::Malformed(format!(
                 "unsupported symbol [,] in geohash [{text}]"
             ))),

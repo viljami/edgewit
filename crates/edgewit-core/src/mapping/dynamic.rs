@@ -10,7 +10,7 @@ use super::{
     Dynamic, FieldType, MappingUpdate, Mappings, Properties, UNSUPPORTED_OPENSEARCH_TYPES,
     options::NESTED,
 };
-use crate::{date_format, error::IndexError, java_number};
+use crate::{date_format, error::IndexError, fields, java_number};
 
 /// The dynamic date format a detected `date` gets no `format` for: OpenSearch shows it as a plain `date`.
 const PLAIN_DATE: &str = "strict_date_optional_time";
@@ -101,6 +101,8 @@ impl Walk<'_> {
                 }
             }
             Some(_) => {}
+            // The document is refused for it.
+            None if fields::is_reserved(&full) => {}
             None => self.new_field(dynamic, &full, key, added, value),
         }
     }

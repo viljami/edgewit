@@ -11,7 +11,7 @@ use super::{
     request::SearchRequest,
     sort::{SortField, SortKind, score_value},
 };
-use crate::error::IndexError;
+use crate::{error::IndexError, store::ignored};
 
 pub(super) fn render_hit<'a>(
     targets: &'a [Target],
@@ -61,6 +61,15 @@ pub(super) fn render_hit<'a>(
             Value::Null
         },
     );
+    if !request.hit_meta.no_stored_fields {
+        let mut names = ignored::of(&searcher, hit.address)?;
+        if let Some(rule) = &meta.shown_fields {
+            names.retain(|name| rule.shows(name));
+        }
+        if !names.is_empty() {
+            out.insert("_ignored".into(), names.into());
+        }
+    }
     let mut sources = doc
         .get_all(source_field)
         .filter_map(|value| value.as_bytes());
