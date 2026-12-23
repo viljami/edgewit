@@ -124,6 +124,37 @@ fn a_change_to_a_set_that_does_not_exist_is_refused() {
     assert_eq!(tv(&catalog, "a"), ["tv", "telly"]);
 }
 
+/// A rule of `n` equal words lets one stand for another `n * (n - 1)` times. Reading it took minutes, and writes wait for it.
+#[test]
+fn a_rule_has_a_limited_number_of_equal_words() {
+    let (catalog, _dir) = catalog();
+    let equal = |count: usize| {
+        let words: Vec<String> = (0..count).map(|at| format!("w{at}")).collect();
+        format!("tv, {}", words.join(", "))
+    };
+
+    let refused = put(&catalog, "s", &equal(1000)).unwrap_err();
+
+    let refused = format!("{refused:?}");
+    assert!(refused.contains("more than 1000000 times"), "{refused}");
+    assert_eq!(tv(&catalog, "a"), ["tv", "television"]);
+    assert_eq!(put(&catalog, "s", &equal(999)).unwrap(), ["a", "b"]);
+    assert_eq!(tv(&catalog, "a").len(), 1000);
+}
+
+#[test]
+fn a_word_that_two_rules_give_is_there_once() {
+    let (catalog, _dir) = catalog();
+    let rules = ["tv, telly, telly", "telly, box, tv"].iter().enumerate();
+    let rules: Result<_, _> = rules
+        .map(|(id, rule)| Rule::new(&id.to_string(), rule))
+        .collect();
+    let rules = rules.unwrap();
+    let changed = catalog.change_synonyms("s", |sets| sets.put("s", rules));
+    changed.unwrap();
+    assert_eq!(tv(&catalog, "a"), ["tv", "telly", "box"]);
+}
+
 /// Restoring a snapshot's global state replaces the file of the sets: an index that uses a set must still open, and take
 /// other changes.
 #[rstest]
