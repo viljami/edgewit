@@ -51,14 +51,7 @@ impl Follower {
     /// per shard before any.
     #[must_use]
     pub fn follower_checkpoint(&self, shards: u32) -> i64 {
-        let next: u64 = self
-            .cursor
-            .as_deref()
-            .unwrap_or_default()
-            .split(',')
-            .filter_map(|entry| entry.split('~').next()?.parse::<u64>().ok())
-            .sum();
-        checkpoint(next, shards)
+        checkpoint(next_of(self.cursor.as_deref().unwrap_or_default()), shards)
     }
 
     /// The leader's checkpoint, counted as [`Follower::follower_checkpoint`].
@@ -66,6 +59,14 @@ impl Follower {
     pub fn leader_checkpoint(&self, shards: u32) -> i64 {
         checkpoint(self.leader_visible, shards)
     }
+}
+
+/// The next `_seq_no` of each shard in `cursor`, summed.
+#[must_use]
+pub fn next_of(cursor: &str) -> u64 {
+    let entries = cursor.split(',');
+    let numbers = entries.filter_map(|entry| entry.split('~').next()?.parse::<u64>().ok());
+    numbers.sum()
 }
 
 /// The last `_seq_no` of `shards` shards whose next ones sum to `next`, summed.

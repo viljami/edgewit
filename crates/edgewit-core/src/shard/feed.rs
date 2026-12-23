@@ -1,10 +1,7 @@
 //! What the change feed reads from one shard (ADR 0074): the documents last written at or after a position and the
 //! deletes kept since, as the last refresh left them.
 
-use std::{
-    collections::{HashMap, HashSet},
-    io,
-};
+use std::collections::{HashMap, HashSet};
 
 use tantivy::{DocAddress, Searcher};
 
@@ -42,7 +39,8 @@ enum Found {
 }
 
 impl Shard {
-    /// The first `size` changes from `position`, as the last refresh left the shard. With `shows`, each document it
+    /// The first `size` changes from `position`, or fewer once their documents have `bytes`, as the last refresh left the
+    /// shard. With `shows`, each document it
     /// does not show is a hidden change, and so is each delete: nothing tells whether the reader saw the document.
     ///
     /// # Errors
@@ -51,7 +49,7 @@ impl Shard {
     pub fn feed(
         &self,
         position: Position,
-        size: usize,
+        (size, bytes): (usize, usize),
         shows: Option<Shows<'_>>,
     ) -> Result<Feed, IndexError> {
         let mut inner = self.lock();
@@ -102,30 +100,36 @@ impl Shard {
                 .map(|(seq_no, address)| (seq_no, Found::Doc(address))),
         );
         found.sort_unstable_by_key(|(seq_no, _)| *seq_no);
-        let more = found.len() > size;
+        let mut more = found.len() > size;
         found.truncate(size);
         let hidden = match shows {
             Some(shows) => hidden(&found, shows, &searcher, inner.store.schema_fields())?,
             None => HashSet::new(),
         };
-        let records = found
-            .into_iter()
-            .map(|(seq_no, found)| match found {
-                _ if hidden.contains(&seq_no) => Ok(nothing(seq_no)),
-                Found::Delete(record) => Ok(record),
+        let mut records = Vec::with_capacity(found.len());
+        let (count, mut read) = (found.len(), 0);
+        for (seq_no, found) in found {
+            records.push(match found {
+                _ if hidden.contains(&seq_no) => nothing(seq_no),
+                Found::Delete(record) => record,
                 Found::Doc(address) => {
                     let (id, doc) = inner.store.doc_at(&searcher, address)?;
-                    Ok(Record {
+                    read += doc.source.len();
+                    Record {
                         seq_no: doc.seq_no,
                         op: Op::Index,
                         id,
                         version: doc.version,
                         source: Some(doc.source),
                         routing: doc.routing,
-                    })
+                    }
                 }
-            })
-            .collect::<io::Result<_>>()?;
+            });
+            if read >= bytes {
+                more |= records.len() < count;
+                break;
+            }
+        }
         Ok(Feed::Read(ShardRead {
             records,
             hidden,
