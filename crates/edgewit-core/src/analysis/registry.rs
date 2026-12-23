@@ -70,7 +70,8 @@ impl Analyzers {
                 Tokenizer::define(kind, params, differences.ngrams())
             })?,
             filters: parts(definitions, "filter", |name, kind, params| {
-                Defined::define(name, kind, params, &differences)
+                let params = definitions.with_rules(kind, params)?;
+                Defined::define(name, kind, &params, &differences)
             })?,
             defined: BTreeMap::new(),
             normalizers: BTreeMap::new(),
@@ -87,6 +88,10 @@ impl Analyzers {
         for (name, params) in definitions.components("normalizer")? {
             let normalizer = Normalizer::define(name, &params, &built)?;
             built.normalizers.insert(name.to_owned(), normalizer);
+        }
+        // As OpenSearch, which checks this one before it tells what cannot be built.
+        if let Some(default) = built.defined.get(DEFAULT) {
+            default.check_mode("all")?;
         }
         if !failed.is_empty() {
             return Err(cannot_build(failed));

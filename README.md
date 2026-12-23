@@ -16,7 +16,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Search:** structured, geo and full-text queries, `query_string`, regular expressions, misspelled words, `nested`
   with `inner_hits`, and `function_score`, which ranks by a rating, a date or a distance. BM25 scores as in OpenSearch,
   34 language analyzers, from Arabic to Turkish, Chinese, Japanese and Korean included, custom analyzers with
-  synonyms and n-grams, and normalizers for `keyword` fields. `ignore_malformed` and `ignore_conflicts` keep a document when a value does not fit the mapping. Scroll, point in time, `collapse`, `post_filter`, `rescore` and highlighting. SQL and PPL on a single node.
+  synonyms (which [change with a request](https://viljami.github.io/edgewit/guides/custom-analyzers/#change-synonyms-with-a-request)) and n-grams, and normalizers for `keyword` fields. `ignore_malformed` and `ignore_conflicts` keep a document when a value does not fit the mapping. Scroll, point in time, `collapse`, `post_filter`, `rescore` and highlighting. SQL and PPL on a single node.
 - **Aggregations:** `terms`, histograms, ranges, `filter`, `composite`, `multi_terms`, `nested`, percentiles and their ranks, `weighted_avg`, `geo_bounds`, `cardinality`,
   `top_hits` and pipelines such as `bucket_sort` and `max_bucket`. `terms` counts are exact on any number of shards.
 - **Ingest:** streamed `_bulk`, dynamic mappings and templates, pipelines with 31 processors such as `grok`.

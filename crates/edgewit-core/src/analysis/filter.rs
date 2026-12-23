@@ -11,6 +11,7 @@ use normalization::Normalization;
 use parts::Parts;
 use shingle::Shingles;
 use synonyms::Synonyms;
+pub use synonyms::rule;
 use words::Words;
 
 mod cjk;
@@ -260,6 +261,16 @@ impl Filter {
                 "Token filter [{name}] cannot be used to parse synonyms"
             ))),
             _ => Ok(Some(self.clone())),
+        }
+    }
+
+    /// Whether it has rules that can change, so that only searches can use it.
+    #[must_use]
+    pub fn is_updateable(&self) -> bool {
+        match self {
+            Self::Synonyms(synonyms) => synonyms.is_updateable(),
+            Self::Several(chains) => chains.iter().flatten().any(Self::is_updateable),
+            _ => false,
         }
     }
 

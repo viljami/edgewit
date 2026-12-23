@@ -46,11 +46,16 @@ impl CreateBody {
         let analyzers = parsed.settings.analyzers()?;
         parsed.mappings.skips = parsed.settings.lenient.skips();
         parsed.mappings.bind(&analyzers).map_err(|err| {
-            let cause = (err.kind == ErrorKind::IllegalArgumentException).then(|| err.clone());
-            let wrapped = err.wrapped("Failed to parse mapping [_doc]: ");
-            match cause {
-                Some(cause) => wrapped.with_caused_by(cause),
-                None => wrapped,
+            const PREFIX: &str = "Failed to parse mapping [_doc]: ";
+            let cause = err.clone();
+            match err.kind {
+                ErrorKind::IllegalArgumentException => err.wrapped(PREFIX).with_caused_by(cause),
+                ErrorKind::MapperException => {
+                    IndexError::mapper_parsing(format!("{PREFIX}{}", err.reason))
+                        .with_caused_by(cause.clone())
+                        .rooted_in(cause)
+                }
+                _ => err.wrapped(PREFIX),
             }
         })?;
         Ok(parsed)

@@ -6,6 +6,8 @@ use std::sync::{Arc, LazyLock};
 use chain::Chain;
 pub use token::Token;
 
+use crate::error::{ErrorKind, IndexError};
+
 pub mod budget;
 pub mod builtin;
 pub mod chain;
@@ -61,6 +63,31 @@ struct Built {
 }
 
 impl Analyzer {
+    /// Refuses the analyzer for `mode`, `index time` or `all`, when only searches can use some of its filters.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `mapper_exception` naming those filters.
+    pub fn check_mode(&self, mode: &str) -> Result<(), IndexError> {
+        let filters = &self.0.chain.filters;
+        let refused: Vec<&str> = filters
+            .iter()
+            .filter(|filter| filter.part.is_updateable())
+            .map(|filter| filter.name.as_str())
+            .collect();
+        if refused.is_empty() {
+            return Ok(());
+        }
+        Err(IndexError::of(
+            ErrorKind::MapperException,
+            format!(
+                "analyzer [{}] contains filters [{}] that are not allowed to run in {mode} mode.",
+                self.name(),
+                refused.join(", ")
+            ),
+        ))
+    }
+
     /// A built-in analyzer, under the name an index gives it.
     #[must_use]
     pub fn new(name: &str, chain: Chain, patterns: Option<Chain>) -> Self {

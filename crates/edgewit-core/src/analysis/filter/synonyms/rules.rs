@@ -1,6 +1,9 @@
 //! Synonym rules as they are written: `laptop, notebook`, `tv => television`, or as in `WordNet` `s(100000001,1,'fast',a,1,0).`
 
-use super::Phrase;
+use super::{
+    Phrase,
+    rule::{split, unescape},
+};
 use crate::analysis::{chain::Chain, params::Params, refusal::Refusal};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -134,43 +137,4 @@ impl Rules {
             self.lenient.then(Phrase::new)
         }
     }
-}
-
-/// The parts of `text` between `separator`s that no `\` is before, without the empty ones. A `\` stays.
-fn split(text: &str, separator: &str) -> Vec<String> {
-    let mut parts = vec![String::new()];
-    let mut rest = text;
-    while let Some(c) = rest.chars().next() {
-        if let Some(after) = rest.strip_prefix(separator) {
-            parts.push(String::new());
-            rest = after;
-            continue;
-        }
-        let mut taken = c.len_utf8();
-        if c == '\\' {
-            taken += rest[taken..].chars().next().map_or(0, char::len_utf8);
-        }
-        if let Some(part) = parts.last_mut() {
-            part.push_str(&rest[..taken]);
-        }
-        rest = &rest[taken..];
-    }
-    parts.retain(|part| !part.is_empty());
-    parts
-}
-
-/// `text` without the `\` before a character.
-fn unescape(text: &str) -> String {
-    let mut out = String::new();
-    let mut chars = text.chars();
-    while let Some(c) = chars.next() {
-        match (c, chars.clone().next()) {
-            ('\\', Some(next)) => {
-                out.push(next);
-                chars.next();
-            }
-            _ => out.push(c),
-        }
-    }
-    out
 }

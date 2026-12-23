@@ -42,6 +42,7 @@ pub struct Catalog {
     limit: Limit,
     /// Where new indices keep their segments and write-ahead log (ADR 0142).
     remote: OnceLock<RemoteStore>,
+    synonyms: Synonyms,
 }
 
 impl Catalog {
@@ -55,7 +56,9 @@ impl Catalog {
         let context =
             |err: io::Error| io::Error::new(err.kind(), format!("{}: {err}", data_dir.display()));
         fs::create_dir_all(data_dir).map_err(context)?;
-        let indices = load(&data_dir.join(CATALOG_FILE)).map_err(context)?;
+        let mut indices = load(&data_dir.join(CATALOG_FILE)).map_err(context)?;
+        let synonyms = Synonyms::default();
+        synonyms.reload(data_dir, &mut indices).map_err(context)?;
         commit(data_dir, &indices).map_err(context)?;
         Ok(Self {
             dir: data_dir.to_owned(),
@@ -63,17 +66,20 @@ impl Catalog {
             protected: Mutex::default(),
             limit: Limit::default(),
             remote: OnceLock::new(),
+            synonyms,
         })
     }
 
-    /// Reads `catalog.json` again, after another node's cluster manager replaced it (ADR 0022).
+    /// Reads `catalog.json` and the synonyms sets again, after another node's cluster manager replaced them (ADR 0022).
     ///
     /// # Errors
     ///
-    /// The file cannot be read or parsed; the indices in memory stay.
+    /// A file cannot be read or parsed; what is in memory stays.
     pub fn reload(&self) -> io::Result<()> {
-        let indices = load(&self.dir.join(CATALOG_FILE))?;
-        *self.lock() = indices;
+        let mut next = load(&self.dir.join(CATALOG_FILE))?;
+        let mut indices = self.lock();
+        self.synonyms.reload(&self.dir, &mut next)?;
+        *indices = next;
         Ok(())
     }
 
@@ -364,8 +370,9 @@ impl Catalog {
         lock(&self.indices)
     }
 
-    fn replace(&self, indices: &mut Indices, next: Indices) -> Result<(), IndexError> {
+    fn replace(&self, indices: &mut Indices, mut next: Indices) -> Result<(), IndexError> {
         self.limit.check(indices, &next)?;
+        synonyms::bind(indices, &mut next, &self.synonyms())?;
         commit(&self.dir, &next)?;
         *indices = next;
         Ok(())
@@ -446,9 +453,12 @@ mod limit;
 mod meta;
 mod resolve;
 mod streams;
+mod synonyms;
 
 pub(crate) use blocks::check_blocks;
 use limit::Limit;
+pub use synonyms::Changed;
+use synonyms::Synonyms;
 
 pub use meta::IndexMeta;
 pub(crate) use resolve::{Reach, resolve_in};

@@ -1,5 +1,5 @@
-//! A snapshot's global state (ADR 0067): the persistent cluster settings, the index and component templates and the
-//! ingest pipelines, as the files under `data_dir` that hold them. A snapshot keeps a copy of each file; a restore
+//! A snapshot's global state (ADR 0067): the persistent cluster settings, the index and component templates, the
+//! ingest pipelines and the synonyms sets, as the files under `data_dir` that hold them. A snapshot keeps a copy of each file; a restore
 //! with `include_global_state` puts each one it holds back in place of the current one, as OpenSearch replaces each
 //! kind of global metadata a snapshot holds.
 
@@ -16,6 +16,7 @@ pub const FILES: &[&str] = &[
     "templates.json",
     edgewit_core::template::COMPONENT_FILE,
     edgewit_core::ingest::store::FILE,
+    edgewit_core::synonyms::FILE,
 ];
 
 /// Copies the global state files under `data_dir` into `snapshot`.
