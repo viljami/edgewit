@@ -15,7 +15,7 @@ use edgewit_core::{
     error::IndexError,
     if_match::IfMatch,
     progress::Progress,
-    reindex::{Applied, Reindexed},
+    reindex::{Applied, Reindexed, Routing},
 };
 use serde_json::{Map, Value};
 use tokio::runtime::Handle;
@@ -72,6 +72,7 @@ pub struct Request {
     pub dest: String,
     pub create: bool,
     pub pipeline: Option<String>,
+    pub routing: Routing,
 }
 
 /// As OpenSearch describes the task: with the user, without the password and without the headers.
@@ -255,7 +256,7 @@ impl scroll::Hit {
             },
             index: request.dest.clone(),
             id: Some(self.id),
-            routing: self.routing,
+            routing: request.routing.of(self.routing),
             payload: Payload::Source(source.get().to_owned()),
             pipeline: request.pipeline.clone(),
             if_match: IfMatch::default(),

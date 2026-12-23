@@ -30,6 +30,8 @@ pub struct Write<'a> {
     pub generated: bool,
     /// The custom `routing` an indexed document keeps (ADR 0097).
     pub routing: Option<String>,
+    /// Whether the document keeps the routing it has, whatever `routing` says.
+    pub keeps_routing: bool,
 }
 
 impl<'a> Write<'a> {
@@ -41,6 +43,7 @@ impl<'a> Write<'a> {
             decide,
             generated: false,
             routing: None,
+            keeps_routing: false,
         }
     }
 
@@ -48,6 +51,13 @@ impl<'a> Write<'a> {
     #[must_use]
     pub fn routed(mut self, routing: Option<String>) -> Self {
         self.routing = routing;
+        self
+    }
+
+    /// The write, of a document that keeps the routing it has.
+    #[must_use]
+    pub fn keeping_routing(mut self) -> Self {
+        self.keeps_routing = true;
         self
     }
 }
@@ -77,11 +87,17 @@ impl super::Inner {
             decide,
             generated,
             routing,
+            keeps_routing,
         } = op;
         let current = match batch.docs.get(&id) {
             Some(doc) => doc.clone(),
             None if generated => None,
             None => self.current(&id)?,
+        };
+        let routing = if keeps_routing {
+            current.as_ref().and_then(|doc| doc.routing.clone())
+        } else {
+            routing
         };
         let change = decide(current.as_ref())?;
         let (op, source) = match change {

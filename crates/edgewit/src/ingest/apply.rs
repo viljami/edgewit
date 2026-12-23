@@ -31,6 +31,7 @@ pub enum Prepared {
     Write {
         index: String,
         id: Option<String>,
+        routing: Option<String>,
         source: String,
     },
     /// A pipeline dropped the document: nothing is written.
@@ -42,6 +43,8 @@ pub enum Prepared {
 pub struct Write<'a> {
     pub index: &'a str,
     pub id: Option<&'a str>,
+    /// The custom routing the request gives (ADR 0097).
+    pub routing: Option<&'a str>,
     pub source: &'a str,
     /// The pipeline the request names, if any.
     pub pipeline: Option<&'a str>,
@@ -84,6 +87,7 @@ impl Ingest {
             &[
                 ("_index", Some(write.index.to_owned())),
                 ("_id", write.id.map(str::to_owned)),
+                ("_routing", write.routing.map(str::to_owned)),
             ],
             edgewit_core::ingest::timestamp(),
         );
@@ -121,15 +125,28 @@ impl Ingest {
             .take_metadata("_index")
             .unwrap_or_else(|| write.index.to_owned());
         let id = doc.take_metadata("_id");
-        // Edgewit routes by `_id` only (spec §5), so a `_routing` a pipeline sets is not used.
-        doc.take_metadata("_routing");
+        let routing = doc
+            .take_metadata("_routing")
+            .filter(|routing| !routing.is_empty());
+        // In a cluster this node holds the shard of the request's routing, which therefore stays (ADR 0097).
+        let routing = if self.clustered {
+            write.routing.map(str::to_owned)
+        } else {
+            routing
+        };
         if self.clustered && (index != write.index || id.as_deref() != write.id) {
             return Err(IndexError::illegal_argument(
                 "an ingest pipeline that changes [_index] or [_id] is not supported by Edgewit in a cluster",
             ));
         }
         let source = Value::Object(doc.into_ctx()).to_string();
-        Ok((Prepared::Write { index, id, source }, true))
+        let prepared = Prepared::Write {
+            index,
+            id,
+            routing,
+            source,
+        };
+        Ok((prepared, true))
     }
 
     /// Runs [`Ingest::prepare`] on each `index` and `create` of `operations`. Returns the operations to write, and
@@ -157,6 +174,7 @@ impl Ingest {
             let write = Write {
                 index: &operation.index,
                 id: operation.id.as_deref(),
+                routing: operation.routing.as_deref(),
                 source,
                 pipeline: operation.pipeline.as_deref().or(requested),
             };
@@ -164,7 +182,13 @@ impl Ingest {
                 Ok((prepared, any)) => {
                     ran |= any;
                     match prepared {
-                        Prepared::Write { index, id, source } => {
+                        Prepared::Write {
+                            index,
+                            id,
+                            routing,
+                            source,
+                        } => {
+                            operation.routing = routing;
                             operation.index = index;
                             operation.id = id;
                             operation.payload = Payload::Source(source);
@@ -275,6 +299,7 @@ fn unchanged(write: Write<'_>) -> Prepared {
     Prepared::Write {
         index: write.index.to_owned(),
         id: write.id.map(str::to_owned),
+        routing: write.routing.map(str::to_owned),
         source: write.source.to_owned(),
     }
 }

@@ -343,11 +343,17 @@ async fn index_document(
         let write = Write {
             index: &index,
             id: id.as_deref(),
+            routing: routing.as_deref(),
             source: &String::from_utf8_lossy(&body),
             pipeline: pipeline.as_deref(),
         };
-        let (index, id, source) = match ingest.prepare(&engine, write)?.0 {
-            Prepared::Write { index, id, source } => (index, id, source),
+        let (index, id, routing, source) = match ingest.prepare(&engine, write)?.0 {
+            Prepared::Write {
+                index,
+                id,
+                routing,
+                source,
+            } => (index, id, routing, source),
             Prepared::Dropped { index, id } => {
                 return Ok(Indexed::Dropped(index, id.unwrap_or_default()));
             }

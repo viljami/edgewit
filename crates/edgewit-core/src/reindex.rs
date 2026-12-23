@@ -29,6 +29,31 @@ pub struct Request {
     pub create: bool,
     /// `dest.pipeline`: the ingest pipeline each copy runs.
     pub pipeline: Option<String>,
+    pub routing: Routing,
+}
+
+/// `dest.routing`: the routing of each copy (ADR 0097).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Routing {
+    /// `keep`: the one its document has.
+    #[default]
+    Keep,
+    /// `discard`: none.
+    Discard,
+    /// `=value`: this one.
+    Set(String),
+}
+
+impl Routing {
+    /// The routing of the copy of a document with `routing`.
+    #[must_use]
+    pub fn of(&self, routing: Option<String>) -> Option<String> {
+        match self {
+            Self::Keep => routing,
+            Self::Discard => None,
+            Self::Set(value) => Some(value.clone()),
+        }
+    }
 }
 
 /// What became of one copied document.
@@ -136,8 +161,7 @@ pub fn run(
                         },
                         index: request.dest.clone(),
                         id: Some(id.clone()),
-                        // OpenSearch's default `dest.routing`, `keep` (ADR 0097).
-                        routing: doc.routing,
+                        routing: request.routing.of(doc.routing),
                         payload: Payload::Source(doc.source),
                         pipeline: request.pipeline.clone(),
                         if_match: IfMatch::default(),

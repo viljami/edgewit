@@ -7,10 +7,9 @@
 use tantivy::{TantivyDocument, collector::DocSetCollector, schema::Value as _};
 
 use crate::{
-    engine::Engine,
     error::IndexError,
     progress::{Progress, Status},
-    search::{self, Filters, clauses, compile, nested::Nesting, query::Query},
+    search::{self, Filters, Target, clauses, compile, nested::Nesting, query::Query},
     shard::{Change, Decide, Outcome},
 };
 
@@ -67,25 +66,23 @@ pub struct Request {
     pub proceed: bool,
 }
 
-/// Deletes, or writes again, the documents `request.query` matches on this node's primaries of the indices `expr`
-/// resolves to (aliases with filters included). Refreshes each index afterwards when `refresh` is set. Keeps its
+/// Deletes, or writes again, the documents `request.query` matches in `targets`, this node's primaries of the
+/// indices the request names, through the `filters` of their aliases. Refreshes each index afterwards when `refresh` is set. Keeps its
 /// counters in `progress` after each batch, and stops before the next one once `progress` is cancelled.
 ///
 /// # Errors
 ///
-/// Those of a search on `expr`, or `i_o_exception` when a delete cannot be written.
+/// Those of a search, or `i_o_exception` when a delete cannot be written.
 pub fn run(
-    engine: &Engine,
-    expr: &str,
+    (targets, filters): (&[Target], &Filters),
     request: &Request,
     refresh: bool,
     progress: &Progress,
 ) -> Result<Deleted, IndexError> {
-    let (targets, filters) = engine.search_targets(expr)?;
     let mut outcome = Deleted::default();
     let mut left = request.max_docs.unwrap_or(u64::MAX);
     let mut batches = 0;
-    for (meta, shard) in &targets {
+    for (meta, shard) in targets {
         if left == 0 {
             break;
         }
@@ -93,7 +90,7 @@ pub fn run(
             meta.settings.writable(&meta.name)?;
         }
         meta.settings.followed(&meta.name)?;
-        let ids = matching_ids(meta, shard, &request.query, &filters, left)?;
+        let ids = matching_ids(meta, shard, &request.query, filters, left)?;
         let found = ids.len() as u64;
         left -= found;
         outcome.total += found;
