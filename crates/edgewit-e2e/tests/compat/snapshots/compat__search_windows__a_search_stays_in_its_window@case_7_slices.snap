@@ -1,0 +1,9 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_windows.rs
+expression: "json!([status.as_u16(), root[\"type\"], root[\"reason\"]])"
+---
+[
+  400,
+  "illegal_argument_exception",
+  "The number of slices [4] is too large. It must be less than [3]. This limit can be set by changing the [index.max_slices_per_scroll] index level setting."
+]

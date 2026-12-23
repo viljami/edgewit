@@ -1,0 +1,111 @@
+---
+source: crates/edgewit-e2e/tests/compat/rescore.rs
+expression: shown
+---
+{
+  "a list as query": [
+    400,
+    "parsing_exception",
+    "unexpected token [START_ARRAY] after [query]"
+  ],
+  "a malformed query": [
+    400,
+    "query_shard_exception",
+    "failed to create query: For input string: \"x\""
+  ],
+  "a number as score_mode": [
+    400,
+    "x_content_parse_exception",
+    "[1:176] [query] score_mode doesn't support values of type: VALUE_NUMBER"
+  ],
+  "a sort": [
+    400,
+    "illegal_argument_exception",
+    "Cannot use [sort] option in conjunction with [rescore]."
+  ],
+  "a text": [
+    400,
+    "parsing_exception",
+    "Unknown key for a VALUE_STRING in [rescore]."
+  ],
+  "a text as query": [
+    400,
+    "parsing_exception",
+    "rescore doesn't support [query]"
+  ],
+  "a text as rescore_query": [
+    400,
+    "x_content_parse_exception",
+    "[1:72] [query] rescore_query doesn't support values of type: VALUE_STRING"
+  ],
+  "a window alone": [
+    400,
+    "parsing_exception",
+    "missing rescore type"
+  ],
+  "a window too large": [
+    400,
+    "illegal_argument_exception",
+    "Rescore window [10001] is too large. It must be less than [10000]. This prevents allocating massive heaps for storing the results to be rescored. This limit can be set by changing the [index.max_rescore_window] index level setting."
+  ],
+  "a word as weight": [
+    400,
+    "x_content_parse_exception",
+    "[1:71] [query] failed to parse field [query_weight]"
+  ],
+  "a word as window": [
+    400,
+    "number_format_exception",
+    "For input string: \"many\""
+  ],
+  "an unknown option": [
+    400,
+    "x_content_parse_exception",
+    "[1:56] [query] unknown field [boost]"
+  ],
+  "an unknown query": [
+    400,
+    "parsing_exception",
+    "unknown query [nope]"
+  ],
+  "an unknown score_mode": [
+    400,
+    "x_content_parse_exception",
+    "[1:176] [query] failed to parse field [score_mode]"
+  ],
+  "an unknown value": [
+    400,
+    "parsing_exception",
+    "rescore doesn't support [size]"
+  ],
+  "another rescorer": [
+    400,
+    "named_object_not_found_exception",
+    "[1:57] unknown field [learned]"
+  ],
+  "collapse": [
+    500,
+    "search_exception",
+    "cannot use `collapse` in conjunction with `rescore`"
+  ],
+  "no rescore_query": [
+    400,
+    "illegal_argument_exception",
+    "rescore_query cannot be null"
+  ],
+  "nothing": [
+    400,
+    "parsing_exception",
+    "missing rescore type"
+  ],
+  "null": [
+    400,
+    "parsing_exception",
+    "Unknown key for a VALUE_NULL in [rescore]."
+  ],
+  "the worst first": [
+    400,
+    "illegal_argument_exception",
+    "Cannot use [sort] option in conjunction with [rescore]."
+  ]
+}
