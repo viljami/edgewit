@@ -11,6 +11,8 @@ fn shown(body: &Value) -> String {
         "t": {"type": "text"},
         "k": {"type": "keyword"},
         "n": {"type": "long"},
+        "low": {"type": "keyword", "normalizer": "lowercase"},
+        "plain": {"type": "keyword", "doc_values": false},
     }}))
     .expect("mappings");
     let node = json_tree::parse(&body.to_string()).expect("json");
@@ -30,6 +32,11 @@ fn shown(body: &Value) -> String {
     "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=n:[1 TO 9], dvQuery=n:[1 TO 9]), \
      approximationQuery=Approximate(n:[1 TO 9]))")]
 #[case(json!({"range": {"k": {"gte": "a"}}}), "IndexOrDocValuesQuery(indexQuery=k:[a TO *], dvQuery=k:[a TO *])")]
+#[case(json!({"range": {"plain": {"gte": "a"}}}), "plain:[a TO *]")]
+#[case(json!({"range": {"t": {"gte": "a"}}}), "t:[a TO *]")]
+#[case(json!({"terms": {"low": ["B", "a", "b"]}}), "low:(a b)")]
+#[case(json!({"match": {"k": {"query": " ", "analyzer": "whitespace"}}}),
+    "MatchNoDocsQuery(\"Matching no documents because no terms present\")")]
 #[case(json!({"exists": {"field": "k"}}), "ConstantScore(FieldExistsQuery [field=k])")]
 #[case(json!({"match": {"t": "Quick"}}), "t:quick")]
 #[case(json!({"match": {"t": {"query": "quick fox", "operator": "and"}}}), "+t:quick +t:fox")]

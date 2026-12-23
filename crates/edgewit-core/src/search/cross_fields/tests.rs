@@ -100,12 +100,22 @@ fn fields_with_one_normalizer_are_searched_together(
     let query = parsed(&json!({"query": "x y", "fields": fields, "operator": "and"}));
 
     let found = match rewrite(&mappings, &query) {
-        Query::Bool(found) => found.must.len(),
-        Query::DisMax { .. } => 1,
-        other => panic!("neither words nor a word: {other:?}"),
+        Query::Bool(found) => found.must,
+        word => vec![word],
     };
 
-    assert_eq!(found, clauses);
+    assert_eq!(found.len(), clauses);
+    for word in found {
+        let Query::DisMax { queries, .. } = word else {
+            panic!("not a word: {word:?}")
+        };
+        // No field splits it again.
+        let analyzers = queries.iter().map(|query| match query {
+            Query::Match(query) => query.analyzer.as_deref(),
+            other => panic!("not a match: {other:?}"),
+        });
+        assert_eq!(analyzers.collect::<Vec<_>>(), [Some("keyword"); 2]);
+    }
 }
 
 #[rstest]
