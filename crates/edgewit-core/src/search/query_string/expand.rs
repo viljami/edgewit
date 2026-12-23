@@ -113,13 +113,13 @@ impl Expander<'_> {
                 field.as_deref().or(inherited),
                 boost.unwrap_or(1.0),
             )?,
-            Node::Term { field, text, boost } => self.text(
-                field.as_deref().or(inherited),
-                text,
-                self.query.kind,
-                self.query.phrase_slop,
-                boost.unwrap_or(1.0),
-            ),
+            Node::Term { field, text, boost } => {
+                let (field, boost) = (field.as_deref().or(inherited), boost.unwrap_or(1.0));
+                self.local_day(field, text, boost).unwrap_or_else(|| {
+                    let (kind, slop) = (self.query.kind, self.query.phrase_slop);
+                    self.text(field, text, kind, slop, boost)
+                })
+            }
             Node::Words { words } => self.text(
                 inherited,
                 &words.join(" "),
@@ -214,11 +214,36 @@ impl Expander<'_> {
                     lt: upper.clone().filter(|_| !include_upper),
                     lte: upper.clone().filter(|_| *include_upper),
                     format: None,
+                    zone: self.query.zone.clone().unwrap_or_default(),
                     boost: boost * weight,
                 })
             })
             .collect();
         self.best_of(ranges)
+    }
+
+    /// A word on one date field as the range from its start to its end in the query's `time_zone`, if it has one.
+    fn local_day(&self, field: Option<&str>, text: &str, boost: f32) -> Option<Query> {
+        let zone = self.query.zone.clone()?;
+        let [(name, weight)] = &self.fields(field)[..] else {
+            return None;
+        };
+        let is_date = matches!(
+            fields::lookup(self.mappings, name),
+            Some(FieldType::Date(_))
+        );
+        if !is_date || (field.is_none() && self.query.listed) {
+            return None;
+        }
+        let value = Some(Value::String(text.to_owned()));
+        Some(self.best_of(vec![Query::Range(Range {
+            field: name.clone(),
+            gte: value.clone(),
+            lte: value,
+            zone,
+            boost: boost * weight,
+            ..Range::default()
+        })]))
     }
 
     /// A bound of a range of `field`, on text in the letters of its analyzer's tokens.

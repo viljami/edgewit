@@ -7,6 +7,7 @@ use std::ops::Bound;
 use serde_json::Value;
 
 use crate::{
+    aggs::zone::Zone,
     error::IndexError,
     json_tree::{Field, Kind, Node},
 };
@@ -76,6 +77,8 @@ pub struct Range {
     pub lt: Option<Value>,
     pub lte: Option<Value>,
     pub format: Option<String>,
+    /// Of the dates without an offset; UTC when not given.
+    pub zone: Zone,
     pub boost: f32,
 }
 
@@ -334,6 +337,10 @@ fn range(body: &Node) -> Result<Query, IndexError> {
             "lte" | "to" => range.lte = value(),
             "format" => range.format = param.value.as_str().map(str::to_owned),
             "boost" => range.boost = boost("range", &param.value)?,
+            "time_zone" => {
+                let id = super::full_text::no_null("range", param)?;
+                range.zone = Zone::of_query(&super::full_text::text(id))?;
+            }
             "_name" | "relation" | "include_lower" | "include_upper" => {}
             _ => return Err(unsupported("range", param)),
         }

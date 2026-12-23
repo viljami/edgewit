@@ -79,8 +79,7 @@ fn evaluate(expression: &str, now: i64) -> Option<String> {
         };
         (anchor, operations)
     };
-    let local = date_math::apply(anchor + zone.offset_at(anchor), operations, false)?;
-    let instant = zone.to_utc(local);
+    let instant = date_math::apply(anchor, operations, false, &zone)?;
     Some(pattern.format(instant, zone.offset_at(instant)))
 }
 
