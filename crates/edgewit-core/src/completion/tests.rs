@@ -1,7 +1,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{Entry, Reads, check, forms, kept, start, terms};
+use super::{Entry, Reads, check, contexts::Contexts, forms, kept, start, terms};
 use crate::{
     analysis::Analyzer,
     mapping::{CompletionField, FieldType, Mappings},
@@ -24,7 +24,7 @@ fn field(params: &Value) -> CompletionField {
 fn a_term_has_the_words_the_weight_and_the_text() {
     let value = json!(["Nobel Prize", {"input": ["A b"], "weight": 2_147_483_647}]);
 
-    let (terms, blank) = terms(&field(&json!({})), &value);
+    let (terms, blank) = terms(&field(&json!({})), &value, &Contexts::new());
 
     assert_eq!(
         terms,
@@ -35,11 +35,12 @@ fn a_term_has_the_words_the_weight_and_the_text() {
     );
     assert!(!blank);
     let entry = Entry {
+        context: None,
         form: "a\u{1f}b",
         weight: 2_147_483_647,
         text: "A b",
     };
-    assert_eq!(Entry::read(&terms[1]), Some(entry));
+    assert_eq!(Entry::read(&terms[1], false), Some(entry));
     assert!(terms[1].starts_with(&start("a\u{1f}b")));
 }
 
@@ -49,10 +50,10 @@ fn a_term_has_the_words_the_weight_and_the_text() {
 #[case::blank(json!(" \t"), true)]
 #[case::no_words(json!("42"), false)]
 fn a_value_without_words_has_the_empty_term(#[case] value: Value, #[case] is_blank: bool) {
-    let found = terms(&field(&json!({})), &value);
+    let found = terms(&field(&json!({})), &value, &Contexts::new());
 
     assert_eq!(found, (vec![String::new()], is_blank));
-    assert_eq!(Entry::read(""), None);
+    assert_eq!(Entry::read("", false), None);
 }
 
 #[rstest]
@@ -110,4 +111,23 @@ fn places_after_the_words(#[case] text: &str, #[case] expected: &[&str]) {
     };
 
     assert_eq!(forms(&analyzer, reads, text), expected);
+}
+
+/// Each context of a text makes a term of its own. Those of the document count once.
+#[test]
+fn a_term_starts_with_its_context() {
+    let contexts =
+        json!([{"name": "c", "type": "category"}, {"name": "g", "type": "geo", "precision": 2}]);
+    let field = field(&json!({"contexts": contexts}));
+    let value = json!({"input": "ab", "contexts": {"c": ["x", 5], "g": "u4pruy"}});
+    let of_document = Contexts::from([(0, "x".to_owned()), (0, "\0".to_owned())]);
+
+    let (terms, _) = terms(&field, &value, &of_document);
+
+    let entries = terms.iter().map(|term| Entry::read(term, true).unwrap());
+    let shown: Vec<_> = entries
+        .map(|entry| (entry.context.unwrap(), entry.form, entry.text))
+        .collect();
+    let expected = [(0, "\0"), (0, "5"), (0, "x"), (1, "u4")];
+    assert_eq!(shown, expected.map(|context| (context, "ab", "ab")));
 }

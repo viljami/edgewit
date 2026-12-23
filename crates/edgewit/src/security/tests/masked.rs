@@ -244,3 +244,34 @@ async fn a_completion_shows_masked_values() {
         .await;
     refused.assert_status(StatusCode::FORBIDDEN);
 }
+
+/// The contexts of a text would show the values of the field that they come from.
+#[tokio::test]
+async fn contexts_from_a_masked_field_are_refused() {
+    let (fixture, (name, value)) = patients().await;
+    let server = &fixture.server;
+    let contexts = |path: &str| {
+        let context = json!({"name": "c", "type": "category", "path": path});
+        json!({"type": "completion", "contexts": [context]})
+    };
+    let mappings = json!({"properties": {"by_ssn": contexts("ssn"), "by_ward": contexts("ward")}});
+    admin(server, "PUT", "/patients/_mapping", &mappings).await;
+    let doc =
+        json!({"by_ssn": "patient", "by_ward": "patient", "ssn": "123-45-6789", "ward": "east"});
+    admin(server, "PUT", "/patients/_doc/2?refresh=true", &doc).await;
+    let search = async |field: &str, context: &str| {
+        let completion =
+            json!({"field": field, "contexts": {"c": {"context": context, "prefix": true}}});
+        let body = json!({"suggest": {"s": {"prefix": "pat", "completion": completion}}});
+        let search = server.post("/patients/_search").json(&body);
+        search.add_header(name.clone(), value.clone()).await
+    };
+
+    let shown: Value = search("by_ward", "e").await.json();
+    let refused = search("by_ssn", "1").await;
+
+    let option = &shown["suggest"]["s"][0]["options"][0];
+    assert_eq!(option["contexts"], json!({"c": ["east"]}), "{shown}");
+    refused.assert_status(StatusCode::FORBIDDEN);
+    assert!(!refused.text().contains("123-45-6789"));
+}
