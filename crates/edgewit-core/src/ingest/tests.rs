@@ -44,11 +44,7 @@ fn the_pipeline_on_failure_handles_what_its_processors_did_not() {
     )
     .unwrap();
     let lookup = |_: &str| None;
-    let mut env = Env {
-        pipelines: &lookup,
-        running: Vec::new(),
-        trace: None,
-    };
+    let mut env = Env::new(&lookup);
     let mut doc = document(&json!({}));
     assert_eq!(
         pipeline.run("p", &mut doc, &mut env).ok(),

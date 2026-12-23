@@ -183,7 +183,7 @@ async fn a_restricted_user_reads_only_what_the_roles_leave_on_every_node() {
     }
 }
 
-/// Each node applies the user's roles to the change feed of its shards (ADR 0164).
+/// Each node applies the user's roles to the change feed of its shards (ADR 0171).
 #[tokio::test(flavor = "multi_thread")]
 async fn a_restricted_user_follows_only_what_the_roles_leave_from_every_node() {
     let mut cluster = Cluster::start_as(secured, Some(login("admin"))).await;

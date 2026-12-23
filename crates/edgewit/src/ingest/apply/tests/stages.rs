@@ -6,6 +6,7 @@ use edgewit_core::{
     bulk::{Action, Operation, Payload},
     catalog::Catalog,
     engine::Engine,
+    error::ErrorKind,
     if_match::IfMatch,
     ingest::store::Pipelines,
 };
@@ -17,7 +18,7 @@ use crate::{
     auto_create::AutoCreate,
     ingest::{
         Ingest, Stage,
-        apply::{Prepared, Write},
+        apply::{Ingested, Prepared, ROOM, Write},
     },
 };
 
@@ -63,13 +64,15 @@ fn a_pipeline_changes_what_its_stage_allows(
         source: r#"{"a":1}"#,
         pipeline: Some("p"),
     };
-    let expected = expected.map(|(index, id, routing, source)| Prepared::Write {
-        index: index.to_owned(),
-        id: Some(id.to_owned()),
-        routing: routing.map(str::to_owned),
-        source: source.to_owned(),
+    let expected = expected.map(|(index, id, routing, source)| {
+        Prepared::Write(Ingested {
+            index: index.to_owned(),
+            id: Some(id.to_owned()),
+            routing: routing.map(str::to_owned),
+            source: source.to_owned(),
+        })
     });
-    let prepared = ingest.prepare(&engine, write);
+    let prepared = ingest.prepare(&engine, write, &mut ROOM.clone());
     let found = prepared.map(|(prepared, _)| prepared).map_err(|error| {
         assert!(error.reason.contains("7.13 or later"), "{}", error.reason);
     });
@@ -95,11 +98,42 @@ fn an_id_that_is_refused_ends_its_operation_alone(#[case] id: &str, #[case] kept
 
     batch.check_ids();
 
-    let written: Vec<usize> = batch.write.iter().map(|(position, _)| *position).collect();
+    let written: Vec<usize> = batch
+        .write
+        .iter()
+        .map(|((position, _), _)| *position)
+        .collect();
     assert_eq!(written, if kept { vec![0, 1] } else { vec![0] });
     assert_eq!(batch.done.len(), usize::from(!kept));
     if let Some((position, done)) = batch.done.pop() {
-        assert_eq!(position, 1);
+        assert_eq!(position, (1, 0));
         assert_eq!(done.render()["index"]["status"], 400);
     }
+}
+
+/// What the documents of a request may be split into is shared by them.
+#[test]
+fn a_request_has_room_for_so_many_split_bytes() {
+    let split = json!([{"split_document": {"field": "parts"}}]);
+    let (ingest, engine, _dir) = ingest(Stage::Unrouted, &split);
+    let source = json!({"parts": [1, 2, 3], "text": "x".repeat(100)}).to_string();
+    let write = Write {
+        index: "logs",
+        id: Some("1"),
+        routing: None,
+        source: &source,
+        pipeline: Some("p"),
+    };
+    let mut room = 1000;
+    let first = ingest.prepare(&engine, write, &mut room);
+    assert!(matches!(first, Ok((Prepared::Split(parts), _)) if parts.len() == 3));
+    assert!((1..700).contains(&room), "{room} left");
+    let error = (0..3)
+        .find_map(|_| ingest.prepare(&engine, write, &mut room).err())
+        .expect("no room");
+    assert_eq!(
+        error.kind,
+        ErrorKind::RejectedExecutionException,
+        "{error:?}"
+    );
 }
