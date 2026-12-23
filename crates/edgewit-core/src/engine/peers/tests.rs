@@ -12,6 +12,7 @@ use crate::{
     catalog::{Catalog, IndexMeta},
     engine::Engine,
     error::IndexError,
+    ism::Policy,
     progress::Progress,
     routing::Placement,
 };
@@ -140,6 +141,28 @@ fn blocks_need_every_node(#[case] version: (u64, u64), #[case] refused: bool) {
         );
     }
     assert_eq!(engine.check_blocking(false), Ok(()));
+}
+
+/// An older node could not read a policy with an action it does not know, and with it none of the others.
+#[rstest]
+#[case::a_new_action((7, 9), "close", Some("the ISM action [close] needs every node of the cluster to run Edgewit 7.10 or later"))]
+#[case::an_old_action((7, 9), "delete", None)]
+#[case::new_nodes_only((7, 10), "close", None)]
+fn new_ism_actions_need_every_node(
+    #[case] version: (u64, u64),
+    #[case] action: &str,
+    #[case] refused: Option<&str>,
+) {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path(), version);
+    let body = format!(
+        r#"{{"policy":{{"description":"d","default_state":"s","states":[{{"name":"s","actions":[{{"{action}":{{}}}}]}}]}}}}"#
+    );
+    let policy = Policy::parse("p", body.as_bytes(), 0).unwrap();
+
+    let reason = engine.check_policy(&policy).err().map(|error| error.reason);
+
+    assert_eq!(reason.as_deref(), refused);
 }
 
 #[test]

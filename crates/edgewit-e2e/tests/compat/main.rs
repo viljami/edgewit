@@ -81,6 +81,7 @@ mod ingest_parsers;
 mod ingest_processors;
 mod ip;
 mod ism;
+mod ism_actions;
 mod latest;
 mod limits_envelope;
 mod limits_mapping;
