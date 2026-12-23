@@ -192,7 +192,7 @@ manager: uuid, own membership, live set) and `cluster::sync::run` (writes the pu
 catalog, templates and cluster settings, drops deleted indices, and tells the engine its local shards through
 `Engine::set_local_shards`). The API it returns is `cluster::route::router`: it classifies each request and runs it
 here, on the manager (`as_manager` publishes the result with `sync::publish`), on the node of the document's shard,
-split by node (`cluster::bulk`), or on every data node; everything else is the single-node router built with
+split by node (`cluster::bulk`, whose `split` checks the whole body first), or on every data node; everything else is the single-node router built with
 `app_in_cluster`, whose search handlers fan out through `cluster::search` (shard phase over the transport, postcard
 encoded; reduce with `edgewit_core::search::partial`). Health and the `_cat`, `_nodes` and `GET /` handlers read the
 `ClusterState` when the router state holds a cluster; `cluster::shards` gathers each node's shard statistics.
