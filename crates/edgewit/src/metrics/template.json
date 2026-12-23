@@ -1,0 +1,65 @@
+{
+  "index_patterns": [],
+  "data_stream": {},
+  "priority": 0,
+  "_meta": {"description": "Metrics from OpenTelemetry and Prometheus, made by Edgewit"},
+  "template": {
+    "settings": {"index.mapping.ignore_malformed": true, "index.mapping.ignore_conflicts": true},
+    "mappings": {
+      "date_detection": false,
+      "dynamic_templates": [{"text": {"match_mapping_type": "string", "mapping": {"type": "keyword", "ignore_above": 256}}}, {"decimals": {"match_mapping_type": "double", "mapping": {"type": "double"}}}],
+      "properties": {
+        "@timestamp": {"type": "date_nanos"},
+        "time": {"type": "date_nanos"},
+        "startTime": {"type": "date_nanos"},
+        "name": {"type": "keyword", "ignore_above": 256},
+        "description": {"type": "text", "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}},
+        "unit": {"type": "keyword", "ignore_above": 128},
+        "kind": {"type": "keyword", "ignore_above": 32},
+        "serviceName": {"type": "keyword", "ignore_above": 256},
+        "schemaUrl": {"type": "keyword", "ignore_above": 256},
+        "flags": {"type": "long"},
+        "value": {"type": "double"},
+        "isMonotonic": {"type": "boolean"},
+        "aggregationTemporality": {"type": "keyword", "ignore_above": 64},
+        "count": {"type": "long"},
+        "sum": {"type": "double"},
+        "min": {"type": "double"},
+        "max": {"type": "double"},
+        "bucketCounts": {"type": "long"},
+        "bucketCountsList": {"type": "long"},
+        "explicitBoundsCount": {"type": "long"},
+        "explicitBounds": {"type": "double"},
+        "buckets": {
+          "type": "nested",
+          "properties": {"count": {"type": "long"}, "max": {"type": "double"}, "min": {"type": "double"}}
+        },
+        "scale": {"type": "long"},
+        "zeroCount": {"type": "long"},
+        "zeroThreshold": {"type": "double"},
+        "positiveOffset": {"type": "integer"},
+        "positive": {"type": "long"},
+        "positiveBuckets": {
+          "type": "nested",
+          "properties": {"count": {"type": "long"}, "max": {"type": "double"}, "min": {"type": "double"}}
+        },
+        "negativeOffset": {"type": "integer"},
+        "negative": {"type": "long"},
+        "negativeBuckets": {
+          "type": "nested",
+          "properties": {"count": {"type": "long"}, "max": {"type": "double"}, "min": {"type": "double"}}
+        },
+        "quantiles": {"properties": {"quantile": {"type": "double"}, "value": {"type": "double"}}},
+        "quantileValuesCount": {"type": "long"},
+        "exemplars": {
+          "properties": {
+            "time": {"type": "date_nanos"},
+            "value": {"type": "double"},
+            "spanId": {"type": "keyword", "ignore_above": 256},
+            "traceId": {"type": "keyword", "ignore_above": 256}
+          }
+        }
+      }
+    }
+  }
+}

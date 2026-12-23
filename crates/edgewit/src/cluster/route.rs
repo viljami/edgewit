@@ -172,7 +172,9 @@ pub fn router(context: Arc<Context>) -> Router {
         async move { coordinate(&context, request).await }
     });
     let router = crate::guards::layer(router, engine, node);
-    crate::filter_path::layer(crate::manager_timeout::layer(router))
+    crate::metrics::layer(crate::filter_path::layer(crate::manager_timeout::layer(
+        router,
+    )))
 }
 
 /// Handles a client's request.

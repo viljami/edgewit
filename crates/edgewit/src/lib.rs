@@ -40,6 +40,7 @@ mod maintenance_routes;
 pub mod manager_timeout;
 pub mod mappings;
 mod memory;
+pub mod metrics;
 pub mod mget;
 pub mod msearch;
 pub mod node;
@@ -166,7 +167,7 @@ pub fn app_in_cluster(
     // In a cluster, the coordinating node's public router does this ([`cluster::route::router`]).
     if standalone {
         let router = guards::layer(router, guarded.0, guarded.1);
-        filter_path::layer(manager_timeout::layer(router))
+        metrics::layer(filter_path::layer(manager_timeout::layer(router)))
     } else {
         pressure::primary_layer(router, pressure)
     }
@@ -279,7 +280,7 @@ fn documented_routes() -> OpenApiRouter<AppState> {
 /// The maintenance and search routes.
 fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     data_streams::routes(plugin_routes::routes(search_routes::routes(
-        maintenance_routes::routes(router),
+        maintenance_routes::routes(metrics::routes(router)),
     )))
 }
 

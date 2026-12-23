@@ -1,0 +1,17 @@
+[package]
+name = "edgewit-metrics"
+description = "Reads the metrics that OpenTelemetry clients send, and makes a document of each data point (library)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = "0.22"
+edgewit-core = { path = "../edgewit-core" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
