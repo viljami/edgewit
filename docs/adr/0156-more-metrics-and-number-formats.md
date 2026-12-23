@@ -17,8 +17,8 @@ did nothing when the path led nowhere.
   lone shard's digest is read as it is, and every centroid's distance is added once per value it stands for. This
   follows the bytecode of 3.10.1.
 - **The weight is an aggregation of its own.** `weighted_avg` reads two fields, while a plan reads one. The weight
-  becomes a hidden sub-aggregation, collected beside the value. Several weights in one document are a 400, as in
-  OpenSearch.
+  becomes a hidden sub-aggregation, collected beside the value. Several weights in one document are
+  OpenSearch's 500.
 - **Points are sums and extremes.** `geo_bounds` keeps the extremes east and west of Greenwich, so it can choose the
   narrower box across the antimeridian. `geo_centroid` keeps two sums and a count.
 - **`format` is one module.** `aggs::decimal` writes a number as Java's `DecimalFormat` does, exponents included, and
