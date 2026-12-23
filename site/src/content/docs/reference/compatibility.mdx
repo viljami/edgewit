@@ -54,7 +54,8 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
 
 - **Structured:** `match_all`, `term` (with `case_insensitive`, 7.0.0), `terms`, `range` (both on the words of a `text` field too, 7.0.0; `gt`, `gte`, `lt`, `lte`, date math such as `now-7d`,
   `format`, and `time_zone` since 7.3.0), `exists`, `ids` and `bool` (`must`, `should`, `must_not`, `filter`). CIDR blocks in `term` on `ip` fields.
-- **Compound:** `constant_score`, and [`nested`](../../guides/mappings/#lists-of-objects) with `score_mode` and `inner_hits`.
+- **Compound:** `constant_score`; `match_none`, `dis_max`, `boosting` and [`function_score`](../../blog/the-nearest-good-coffee/) (`weight`,
+  `field_value_factor`, `random_score`, `gauss`, `exp`, `linear`; vNEXT); and [`nested`](../../guides/mappings/#lists-of-objects) with `score_mode` and `inner_hits`.
 - **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` fields.
 - **Full text:** `match`, `match_phrase`, `multi_match`, `match_bool_prefix` (3.55.0), `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), BM25-scored as OpenSearch scores
   them, `match_phrase_prefix` (on `text` fields only since 7.0.0), with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers, and 34 language analyzers (see
