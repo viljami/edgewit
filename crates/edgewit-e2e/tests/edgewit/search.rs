@@ -151,7 +151,7 @@ async fn match_refuses_what_edgewit_does_not_have() {
     delete_index_quietly(&index).await;
 }
 
-/// `offsets` of `highlight`, which OpenSearch does not have (ADR 0176), on a hit, its inner hits and `top_hits`.
+/// `offsets` of `highlight`, which OpenSearch does not have (ADR 0181), on a hit, its inner hits and `top_hits`.
 #[tokio::test]
 async fn hits_show_where_the_highlighted_words_stand() {
     let index = unique_name("search-offsets");
