@@ -201,7 +201,8 @@ against the settings of its index.
 finds those near a word, and `suggest::phrase` puts them together to texts. Each shard's entries travel with its
 aggregation states, and `suggest::reduce` makes one answer of them.
 
-`completion` turns a text of a `completion` field into terms (ADR 0166): `completion::forms` puts its words on a line,
+`completion` turns a text of a `completion` field into terms (ADR 0166): `completion::forms` puts its words on a line behind
+its context (`completion::contexts`),
 and the weight and the text follow. `suggest::completion` reads them back: `scan` walks the term dictionary, `near`
 follows a `fuzzy` prefix, and `best` keeps the texts that come first.
 
