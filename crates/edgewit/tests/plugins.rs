@@ -59,12 +59,6 @@ async fn sidecar() -> SocketAddr {
     address
 }
 
-/// A port nothing listens on now; another process may take it later.
-async fn free_port() -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    listener.local_addr().expect("address").port()
-}
-
 /// The running binary, its address and its data directory.
 struct Server {
     _child: Child,
@@ -80,7 +74,7 @@ async fn server(extra: &[(&str, &str)]) -> Server {
     let sidecars = format!("_echo=http://{echo},_down=http://127.0.0.1:1");
     for _ in 0..5 {
         let data = tempfile::tempdir().expect("data dir");
-        let address = SocketAddr::from(([127, 0, 0, 1], free_port().await));
+        let address = SocketAddr::from(([127, 0, 0, 1], edgewit_testkit_ports::free_port()));
         let name = format!("plugins-{}", address.port());
         let mut child = Command::new(env!("CARGO_BIN_EXE_edgewit"))
             .env_clear()

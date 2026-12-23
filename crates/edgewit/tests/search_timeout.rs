@@ -5,7 +5,7 @@
 mod slow;
 
 use std::{
-    net::{SocketAddr, TcpListener},
+    net::SocketAddr,
     process::Stdio,
     time::{Duration, Instant},
 };
@@ -44,9 +44,7 @@ impl Node {
     /// `None` when the node ended, as it does when its port was taken.
     async fn try_start() -> Option<Self> {
         let dir = tempfile::tempdir().expect("create temp dir");
-        let addr = TcpListener::bind("127.0.0.1:0")
-            .and_then(|listener| listener.local_addr())
-            .expect("a free port");
+        let addr = SocketAddr::from(([127, 0, 0, 1], edgewit_testkit_ports::free_port()));
         let child = Command::new(env!("CARGO_BIN_EXE_edgewit"))
             .env_clear()
             .env("EDGEWIT_DATA_DIR", dir.path())
