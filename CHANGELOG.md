@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.4.0](https://github.com/viljami/edgewit/compare/v7.3.0...v7.4.0) - 2026-12-23
+
+### Added
+
+- cross_fields in multi_match and query_string
+- phrase_prefix and bool_prefix in multi_match and query_string
+
+### Fixed
+
+- a change the cluster did not accept leaves no new metadata file
+- replication and forwarding copy a document with line breaks as one document
+- a keyword without an index and doc values writes no terms
+
 ## [7.3.0](https://github.com/viljami/edgewit/compare/v7.2.3...v7.3.0) - 2026-12-23
 
 ### Added
