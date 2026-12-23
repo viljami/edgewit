@@ -166,7 +166,7 @@ the new segments (only those they lack) and search them; `?refresh=true` and `_r
 spares each replica the CPU of indexing, at the cost of sending new and merged segments over the network. The setting
 is fixed at creation, as in OpenSearch.
 
-`_cat/segment_replication` (vNEXT) shows how far each replica is behind its primary:
+`_cat/segment_replication` (7.8.0) shows how far each replica is behind its primary:
 
 ```sh
 curl -s 'localhost:9200/_cat/segment_replication/logs?v'
