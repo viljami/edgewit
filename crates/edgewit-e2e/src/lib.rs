@@ -38,17 +38,3 @@ pub fn previous_image() -> String {
     std::env::var("EDGEWIT_PREVIOUS_IMAGE")
         .unwrap_or_else(|_| "ghcr.io/viljami/edgewit:latest".to_owned())
 }
-
-/// A free port for a server that takes some time to start. It is below the ports that systems give to connections, one of
-/// which could take it before the server does.
-///
-/// # Panics
-///
-/// When none is free.
-#[must_use]
-pub fn free_port() -> u16 {
-    let first = 20_000 + std::process::id() % 10_000;
-    let mut ports = (first..32_000).filter_map(|port| u16::try_from(port).ok());
-    let free = |port: &u16| std::net::TcpListener::bind(("0.0.0.0", *port)).is_ok();
-    ports.find(free).expect("a free port")
-}

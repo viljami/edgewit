@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use edgewit_e2e::{base_url, free_port, opensearch_version};
+use edgewit_e2e::{base_url, opensearch_version};
 use reqwest::{Client, StatusCode};
 use serde_json::{Value, json};
 use tokio::{process::Command, time::sleep};
