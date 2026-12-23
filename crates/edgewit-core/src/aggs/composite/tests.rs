@@ -1,6 +1,9 @@
+use std::cmp::Ordering;
+
+use rstest::rstest;
 use serde_json::{Map, Value, json};
 
-use super::{Composite, SourceSpec, collapse, compare};
+use super::{Composite, SourceSpec, collapse, compare, value_order};
 use crate::aggs::request::{Agg, AggKind, Source};
 
 fn spec(name: &str, descending: bool) -> SourceSpec {
@@ -130,4 +133,18 @@ fn numbers_compare_as_numbers_and_text_as_bytes() {
         |a: Value, b: Value| compare(&only, &object(json!({"x": a})), &object(json!({"x": b})));
     assert_eq!(order(json!(9), json!(10)), std::cmp::Ordering::Less);
     assert_eq!(order(json!("B"), json!("a")), std::cmp::Ordering::Less);
+}
+
+/// As `f64`s these are equal, which would put two rows in one, or leave one out of the next page.
+#[rstest]
+#[case::longs(json!(9_007_199_254_740_992_i64), json!(9_007_199_254_740_993_i64))]
+#[case::past_a_long(json!(u64::MAX - 1), json!(u64::MAX))]
+#[case::into_past_a_long(json!(i64::MAX), json!(1_u64 << 63))]
+#[case::fractions(json!(1.5), json!(2))]
+fn large_keys_are_told_apart(#[case] smaller: Value, #[case] larger: Value) {
+    assert_eq!(value_order(Some(&smaller), Some(&larger)), Ordering::Less);
+    assert_eq!(
+        value_order(Some(&larger), Some(&smaller)),
+        Ordering::Greater
+    );
 }

@@ -15,6 +15,8 @@ fn index(dynamic: &str) -> IndexMeta {
             "b": {"type": "byte"},
             "d": {"type": "double"},
             "f": {"type": "float"},
+            "h": {"type": "half_float"},
+            "scaled": {"type": "scaled_float", "scaling_factor": 100},
             "flag": {"type": "boolean"},
             "ts": {"type": "date"},
             "epoch": {"type": "date", "format": "epoch_millis"},
@@ -107,6 +109,9 @@ fn dynamic_false_still_checks_mapped_fields() {
 #[case::byte_fraction_overflow(json!({"b": "128.5"}), "b", "byte", "128.5")]
 #[case::double_text(json!({"d": "x"}), "d", "double", "x")]
 #[case::float_overflow(json!({"f": "1e39"}), "f", "float", "1e39")]
+#[case::half_float_overflow(json!({"h": 65520}), "h", "half_float", "65520")]
+#[case::scaled_float_text(json!({"scaled": "NaN"}), "scaled", "scaled_float", "NaN")]
+#[case::scaled_float_object(json!({"scaled": {"a": 1}}), "scaled", "scaled_float", "{a=1}")]
 #[case::boolean_word(json!({"flag": "yes"}), "flag", "boolean", "yes")]
 #[case::boolean_number(json!({"flag": 1}), "flag", "boolean", "1")]
 #[case::date_words(json!({"ts": "not-a-date"}), "ts", "date", "not-a-date")]
@@ -162,6 +167,7 @@ fn a_dotted_key_cannot_walk_into_a_leaf() {
 #[case::long(json!({"l": "x"}))]
 #[case::object_for_a_number(json!({"l": {"a": 1}}))]
 #[case::date(json!({"ts": "x"}))]
+#[case::scaled_float(json!({"scaled": "x"}))]
 #[case::flag(json!({"flag": "x"}))]
 #[case::object_for_a_keyword(json!({"k": {"a": 1}}))]
 #[case::metadata(json!({"_ignored": "x"}))]
@@ -179,6 +185,7 @@ fn an_index_may_skip_what_does_not_fit(#[case] document: Value) {
 #[case::object(json!({"meta": 1}), "object mapping for [meta] tried to parse field [meta] as object, but found a concrete value")]
 #[case::metadata(json!({"_ignored.a": 1}), "Could not dynamically add mapping for field [_ignored.a]. Existing mapping for [_ignored] must be of type object but found [_ignored].")]
 #[case::under_a_leaf(json!({"l.a": 1}), "Could not dynamically add mapping for field [l.a]. Existing mapping for [l] must be of type object but found [long].")]
+#[case::object_for_a_scaled_float(json!({"scaled": {"a": 1}}), "failed to parse")]
 fn what_no_index_skips(#[case] document: Value, #[case] reason: &str) {
     let mut index = index("false");
     index.mappings.skips.malformed = true;

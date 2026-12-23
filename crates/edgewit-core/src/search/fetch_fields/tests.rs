@@ -8,6 +8,8 @@ fn mappings() -> Mappings {
         "@timestamp": {"type": "date"},
         "level": {"type": "keyword"},
         "ratio": {"type": "float"},
+        "half": {"type": "half_float"},
+        "tenths": {"type": "scaled_float", "scaling_factor": 10},
         "message": {"type": "text", "fields": {"raw": {"type": "keyword"}}},
     }}))
     .unwrap()
@@ -96,5 +98,24 @@ fn a_field_that_skipped_a_value_is_left_out() {
     assert_eq!(
         show(&[spec("level", None)], &[spec("ratio", None)]),
         json!({"level": ["warn"], "ratio": [1.5]})
+    );
+}
+
+/// `fields` shows the digits as they were written, doc values the number that is kept.
+#[test]
+fn decimals_show_in_two_ways() {
+    let source = r#"{"half": 79.99, "tenths": 0.31}"#;
+    let specs = [spec("half", None), spec("tenths", None)];
+
+    let fields = render(&mappings(), source, &specs, &[]).unwrap();
+    let docvalues = render(&mappings(), source, &[], &specs).unwrap();
+
+    assert_eq!(
+        serde_json::Value::Object(fields),
+        json!({"half": [79.99], "tenths": [0.3]})
+    );
+    assert_eq!(
+        serde_json::Value::Object(docvalues),
+        json!({"half": [80.0], "tenths": [0.300_000_000_000_000_04]})
     );
 }

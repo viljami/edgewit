@@ -1,0 +1,126 @@
+---
+source: crates/edgewit-e2e/tests/compat/number_types.rs
+expression: shown
+---
+{
+  "aggregations": {
+    "count": {
+      "value": 10
+    },
+    "distinct": {
+      "value": 10
+    },
+    "histogram": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": -50.0
+        },
+        {
+          "doc_count": 6,
+          "key": 0.0
+        },
+        {
+          "doc_count": 1,
+          "key": 50.0
+        },
+        {
+          "doc_count": 1,
+          "key": 65500.0
+        }
+      ]
+    },
+    "max": {
+      "value": 65504.0
+    },
+    "min": {
+      "value": -2.5
+    },
+    "range": {
+      "buckets": [
+        {
+          "doc_count": 5,
+          "from": 0.1,
+          "key": "0.1-79.99",
+          "to": 79.99
+        }
+      ]
+    },
+    "terms": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": -2.5
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0
+        },
+        {
+          "doc_count": 1,
+          "key": 0.1
+        },
+        {
+          "doc_count": 1,
+          "key": 0.56
+        },
+        {
+          "doc_count": 1,
+          "key": 1.0
+        },
+        {
+          "doc_count": 1,
+          "key": 2.0
+        },
+        {
+          "doc_count": 1,
+          "key": 3.14
+        },
+        {
+          "doc_count": 1,
+          "key": 7.0
+        },
+        {
+          "doc_count": 1,
+          "key": 79.99
+        },
+        {
+          "doc_count": 1,
+          "key": 65504.0
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "sorted": [
+    {
+      "_id": "f",
+      "_score": null,
+      "sort": [
+        65504.0
+      ]
+    },
+    {
+      "_id": "b",
+      "_score": null,
+      "sort": [
+        79.99
+      ]
+    },
+    {
+      "_id": "i",
+      "_score": null,
+      "sort": [
+        7.0
+      ]
+    },
+    {
+      "_id": "c",
+      "_score": null,
+      "sort": [
+        3.14
+      ]
+    }
+  ]
+}
