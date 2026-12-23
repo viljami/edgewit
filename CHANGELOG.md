@@ -8,6 +8,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.9.0](https://github.com/viljami/edgewit/compare/v7.8.0...v7.9.0) - 2026-12-23
+
+### Added
+
+- _clone, _split and _shrink
+- index blocks and PUT /{index}/_block/{block}
+- alias routing, and queries on _routing
+- index.routing_partition_size, and number_of_routing_shards in effect
+- balance each index over the nodes, and total_shards_per_node
+- match_none, dis_max, boosting and function_score queries
+
+### Changed
+
+- a test module for the blocks of a catalog
+- the shards a search reads, in a module of their own
+
+### Fixed
+
+- a restore turns the blocks of an index on after its documents are in
+- placement settings wait for nodes from 7.7 on
+
+### Other
+
+- weigh each index from 7.9 on, the release this ships in
+- name the tests of the load
+- name the tests of the node limit
+
 ## [7.8.0](https://github.com/viljami/edgewit/compare/v7.7.0...v7.8.0) - 2026-12-23
 
 ### Added
