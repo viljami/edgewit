@@ -44,7 +44,7 @@ curl -s -XPOST 'localhost:9200/logs-*,edge-*:logs-*/_search' -H 'content-type: a
 - **Permissions:** each site checks the user with its own roles, mapped from the user's name and backend roles, so a
   site decides what the central cluster may read.
 - **`_count` and `_msearch`** reach remote clusters the same way: `GET logs-*,edge-*:logs-*/_count` counts every site.
-- **Not yet across clusters:** `collapse`, `top_hits`, `filters`, scroll and point in time.
+- **Not yet across clusters:** `collapse`, `top_hits`, scroll and point in time.
 
 ## Copy an index
 
