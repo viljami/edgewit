@@ -62,7 +62,9 @@ impl Node {
             _dir: dir,
         };
         let started = Instant::now();
-        while node.send(Method::GET, "/", "").await.is_err() {
+        // Documents are refused until the node has recovered, which is after it first answers.
+        while !matches!(node.send(Method::GET, "/_count", "").await, Ok((status, _)) if status.is_success())
+        {
             assert!(started.elapsed() < PATIENCE, "{}", node.logged());
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
