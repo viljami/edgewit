@@ -277,7 +277,7 @@ them with a hyper-util client; `plugins::layer` sits inside `security::protect` 
 | Feature | `edgewit-core` | `crates/edgewit` |
 |---|---|---|
 | Users, roles, audit log, API keys, tenants (ADR 0032, 0040, 0076, 0089, 0091) | `restrict` applies `dls`, `fls` and masks; the model is in `edgewit-security` | `security` and its modules |
-| Ingest pipelines (ADR 0042, 0043) | `ingest` | `ingest` |
+| Ingest pipelines (ADR 0042, 0043, 0153) | `ingest` | `ingest` |
 | SQL and PPL (ADR 0046 to 0050) | `sql`, `ppl` | `ql`, `sql`, `ppl` |
 | Snapshot policies (ADR 0072) | `sm` | `sm`, `sm_jobs` |
 | Tasks (ADR 0041, 0098) | `progress` | `tasks`, `cluster::background`, `cluster::tasks` |
