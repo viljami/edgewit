@@ -22,6 +22,9 @@ Edgewit is MIT-licensed and developed in the open at
   compatibility tests run against a real OpenSearch first.
 - **One subject per pull request, with tests.** There is no limit on its size; there is one on files: no `.rs` file over
   500 lines. `make lint test` must pass: formatting, clippy pedantic with no suppressions, and no `unsafe`.
+- **A test has to fail when the code is wrong.** Add, remove or edit a test, and run
+  `make mutants FILES="<the source files it covers>"`: [`cargo mutants`](https://mutants.rs) breaks the code in small
+  ways and lists the breaks no test notices. The same runs every night over new code and 1/28 of the rest.
 - **No version bumps in a PR.** A standing release PR, kept up to date by [release-plz](https://release-plz.dev),
   bumps the version and writes the [changelog](https://github.com/viljami/edgewit/blob/main/CHANGELOG.md), so pull
   requests never conflict on it. Say how big the change is with a `Semver: major`, `minor` or `patch` commit trailer

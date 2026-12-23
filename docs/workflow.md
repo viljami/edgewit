@@ -37,7 +37,13 @@ inbox issue ──► product owner (triage) ──► ready ──────�
 | 5 | Review | `reviewer` | `requesting-code-review`, `systematic-debugging` | Task, diff, CI | Review comment; verdict | Comment-only; the conductor acts on the verdict |
 | 6 | Merge | conductor, or GitHub auto-merge | — | Green PR | Merge into `main` | every check green, `ci-ok` included, + CODEOWNERS (see below) |
 
-The reviewer also does what the red team used to: it attacks the PR (durability, OpenSearch divergence, input edges, resource limits, `cargo mutants --in-diff`) and turns confirmed findings into change requests or inbox issues.
+The reviewer also does what the red team used to: it attacks the PR (durability, OpenSearch divergence, input edges, resource limits, mutants) and turns confirmed findings into change requests or inbox issues.
+
+**Mutants.** [`cargo mutants`](https://mutants.rs) breaks the code in small ways and runs the tests; a break that no test notices is a missing or weak test. Install it with `cargo install cargo-mutants --locked`.
+
+- **Whoever adds, removes or edits a test** runs `make mutants FILES="<the source files it covers>"`. A new test catches the breaks it is for. After a removal or an edit, no break that was caught before survives. `make mutants` alone breaks the code the branch changed.
+- **Every night** `.github/workflows/mutants.yml` breaks the code merged in the last day, then 1/28 of all of it, and posts the survivors as a comment on the issue "Mutants that no test notices". Six jobs stop after about five hours, and each takes its mutants in random order, so a day with many changes is sampled, not covered. The run gates nothing: a survivor may also be a break that changes nothing a user could see.
+- **Limits.** A mutant is tested with the tests of its own crate, and code of `edgewit` outside `src/cluster` without the cluster suite, which takes minutes for each mutant. So a survivor can still be caught by another crate's tests, the cluster suite or the image tests.
 
 **Versions.** PRs never change the workspace version: when every PR bumped it, every open PR conflicted with every other one on the same line of `Cargo.toml` and `Cargo.lock`. [release-plz](https://release-plz.dev) does it instead (`release-plz.toml`, `.github/workflows/release.yml`):
 

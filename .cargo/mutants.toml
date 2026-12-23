@@ -1,0 +1,5 @@
+# `cargo mutants` (docs/workflow.md, "Mutants"): shipped code only.
+exclude_globs = ["crates/edgewit-bench/**", "crates/edgewit-e2e/**", "crates/edgewit-testkit-*/**"]
+# A hung mutant is stopped after twice the time the tests take; the default is five times.
+timeout_multiplier = 2.0
+minimum_test_timeout = 120.0

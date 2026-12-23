@@ -1,0 +1,75 @@
+# Mutants every night (docs/workflow.md, "Mutants"): `cargo mutants` breaks the code in small ways, and a break that no
+# test notices shows a missing or weak test. The code merged in the last day goes first, then a share of all of it, so
+# that every part has its turn within 28 nights. Survivors are posted on one standing issue. It gates nothing.
+name: Mutants
+
+on:
+  schedule:
+    - cron: "17 0 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: mutants
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  # A mutant is built and thrown away: line numbers in its backtraces are not worth their build time.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  INSTA_UPDATE: "no"
+
+jobs:
+  mutants:
+    name: ${{ matrix.scope }} ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [libs, api, cluster]
+        part: [0, 1]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+        with:
+          cache: false
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
+        with:
+          tool: cargo-mutants
+      - run: cargo fetch --locked
+      - run: .github/scripts/mutants.sh night ${{ matrix.scope }} ${{ matrix.part }} 2 "$(($(date +%s) / 86400))" /tmp/mutants
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: mutants-${{ matrix.scope }}-${{ matrix.part }}
+          path: /tmp/mutants
+          retention-days: 14
+
+  report:
+    needs: mutants
+    # A job that failed keeps only its own part from the report.
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: /tmp/mutants
+          pattern: mutants-*
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 .github/scripts/mutants_report.py /tmp/mutants

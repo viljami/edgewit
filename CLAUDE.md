@@ -9,6 +9,7 @@ Edgewit is being rebuilt from scratch on `main`. Read `docs/spec.md` (what we bu
 - `make lint test` must pass: fmt, clippy pedantic (tests included), no lint suppressions, 500-line limit.
 - No `.rs` file over 500 lines. One module per file. Unit tests go in a sibling `tests.rs`.
 - `#![forbid(unsafe_code)]`.
+- **Run mutants when you add, remove or edit a test**: `make mutants FILES="<the source files it covers>"`. A new test must catch the breaks it is for, and removing or editing a test must let no new one survive (`docs/workflow.md`, "Mutants").
 - Stay inside your role's paths (`.github/roles.json`). Never modify human-owned files: `.github/`, `.claude/`, `CLAUDE.md`, `docs/workflow.md`, `deny.toml`, `clippy.toml`, `rust-toolchain.toml`.
 - Every agent commit carries the trailer `Agent-Role: <role>`.
 - **Never bump the version in a PR.** release-plz keeps one standing release PR (`chore: release vX.Y.Z`) that bumps the workspace version in the root `Cargo.toml` and `Cargo.lock` and writes `CHANGELOG.md`; merging it is the release. So open PRs never conflict on the version. Give the semver class with a `Semver: major|minor|patch` trailer in a commit, or a conventional commit title (`feat:` is minor, `fix!:` or any `type!:` is major); none means patch. Major breaks behavior, minor adds compatible behavior, patch is fixes, refactors, tests and docs. Where docs or the site name the version a change ships in, write `vNEXT`: the release PR replaces it with the released version. CI fails a PR that changes the version.

@@ -85,6 +85,16 @@ Tests are grouped by what they test, never by the task that asked for them. Task
 4. When you rename or remove a test, rename or delete its `.snap` files with it. Before committing, run `.github/scripts/check-snapshots.sh`: it lists snapshots whose test is gone without running any test, which matters in RED, where `cargo insta test --unreferenced=reject` never gets to check (it only checks after every test passes).
 5. Commit with the trailer `Agent-Role: test-writer`. When run by the conductor, do not push or open a PR: the conductor does. When run by hand, open a draft PR titled `T-NNN: <title>` with the task file path in the body.
 
+## Mutants
+
+A green test proves little until it has been seen to fail. When you add, remove or edit a test, run `make mutants FILES="<the source files it covers>"` ("Mutants" in `docs/workflow.md`), as soon as the code exists:
+
+- **Added:** the mutants of the behavior it tests are caught.
+- **Removed or edited:** run it before and after. No mutant that was caught may survive.
+- In RED there is no code to break yet: the failing test is the proof, and the reviewer runs the mutants.
+
+A survivor that changes nothing a user could see needs no test; name it in your final message.
+
 ## Later rounds (reviewer requests)
 
 Each request for you is either a **bug** (the code is wrong) or a **gap** (the code is right but untested, for example a surviving mutant).

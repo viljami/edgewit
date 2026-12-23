@@ -43,7 +43,7 @@ Look for behavior the tests miss. Use `superpowers:systematic-debugging` to conf
 - **OpenSearch divergence:** status codes, error `type` values, response fields, documented edge cases the tests skip.
 - **Input edges:** empty, huge, unicode, deeply nested, duplicate ids, concurrent writes to the same id.
 - **Resource limits:** memory under the CI limit, unbounded buffers, slowloris streams.
-- **Weak tests:** `cargo mutants --in-diff` on the changed files; list surviving mutants.
+- **Weak tests:** `make mutants` for the changed code, and `make mutants FILES="…"` for the code whose tests the PR adds, removes or edits; list surviving mutants.
 
 Spend effort in proportion to the change: a 40-line error-formatting PR does not need a durability campaign.
 

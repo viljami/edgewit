@@ -8,7 +8,7 @@
   - OpenSearch divergence: status codes, error `type` values, response fields, documented edge cases the tests skip;
   - input edges: empty, huge, unicode, deeply nested, duplicate ids, concurrent writes to the same id;
   - resource limits: memory under the CI limit, unbounded buffers, slowloris streams;
-  - weak tests: `cargo mutants --in-diff` on the changed files; surviving mutants in code a criterion covers are blocking.
+  - weak tests: `make mutants` for the changed code, and `make mutants FILES="…"` for the code whose tests the PR adds, removes or edits; surviving mutants in code a criterion covers are blocking.
 - **High risk**: the PR touches persistence or WAL durability, auth or secrets handling, the public API's shape, the Dockerfile, or adds a shipped dependency.
 - **Founder** (verdict `human`): the image size gate needs approval (post a `cargo tree` diff and a `cargo bloat --release --crates` comparison first), or the PR touches the spec or the Dockerfile.
 - Post your review with `gh pr review N --comment`; its first line is the verdict. Do not paste exploit code into issues.
