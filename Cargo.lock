@@ -890,10 +890,12 @@ version = "7.12.0"
 dependencies = [
  "base64 0.22.1",
  "crc32fast",
+ "edgewit-testkit-mmdb",
  "fancy-regex",
  "getrandom 0.4.4",
  "insta",
  "jiff",
+ "maxminddb",
  "md-5",
  "num-traits",
  "regex-automata",
@@ -977,6 +979,14 @@ dependencies = [
  "subtle",
  "tempfile",
  "zxcvbn",
+]
+
+[[package]]
+name = "edgewit-testkit-mmdb"
+version = "7.10.0"
+dependencies = [
+ "maxminddb",
+ "serde_json",
 ]
 
 [[package]]
@@ -1671,6 +1681,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 
 [[package]]
+name = "ipnetwork"
+version = "0.21.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cf370abdafd54d13e54a620e8c3e1145f28e46cc9d704bc6d94414559df41763"
+
+[[package]]
 name = "itertools"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1837,6 +1853,18 @@ name = "matchit"
 version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3"
+
+[[package]]
+name = "maxminddb"
+version = "0.34.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "50e2112ecc37812c977be0f9312bd570335b8b933497d2d6a1f35e51ffd63f0c"
+dependencies = [
+ "ipnetwork",
+ "memchr",
+ "serde",
+ "thiserror",
+]
 
 [[package]]
 name = "md-5"

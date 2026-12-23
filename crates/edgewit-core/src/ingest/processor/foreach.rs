@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::{Env, Flow, Processor, Step, run_all};
 use crate::{
     error::IndexError,
-    ingest::{config::Config, document::Document, java},
+    ingest::{config::Config, document::Document, geo::Databases, java},
 };
 
 #[derive(Debug)]
@@ -21,12 +21,12 @@ struct ForEach {
 /// # Errors
 ///
 /// OpenSearch's `parse_exception` for missing options or a processor that does not parse.
-pub fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
+pub fn parse(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>, IndexError> {
     let field = config.string("field")?;
     let processor = match config.take("processor") {
         Some(Value::Object(map)) if map.len() == 1 => map
             .iter()
-            .map(|(kind, options)| super::parse(kind, options))
+            .map(|(kind, options)| super::parse(kind, options, databases))
             .collect::<Result<_, _>>()?,
         Some(Value::Object(_)) => {
             return Err(config.error(

@@ -6,6 +6,7 @@
 pub mod config;
 pub mod dissect;
 pub mod document;
+pub mod geo;
 pub mod grok;
 pub mod index_name;
 pub mod java;
@@ -17,9 +18,10 @@ use serde_json::{Map, Value};
 
 use self::{
     document::Document,
+    geo::Databases,
     processor::{Env, Flow, Processor, handle, parse_list, run_all},
 };
-use crate::error::IndexError;
+use crate::error::{ErrorKind, IndexError};
 
 /// Now, as `_ingest.timestamp` holds it: `2026-01-02T03:04:05.123456789Z`.
 #[must_use]
@@ -32,21 +34,24 @@ pub fn timestamp() -> String {
 pub struct Pipeline {
     processors: Vec<Processor>,
     on_failure: Vec<Processor>,
+    /// Why it cannot run: a stored one whose body is refused now.
+    unloaded: Option<IndexError>,
 }
 
 impl Pipeline {
-    /// Parses the body of `PUT /_ingest/pipeline/{id}`: `processors`, and `description`, `version`, `on_failure`.
+    /// Parses the body of `PUT /_ingest/pipeline/{id}`: `processors`, and `description`, `version`, `on_failure`. Its
+    /// `geoip` processors read `databases`.
     ///
     /// # Errors
     ///
     /// OpenSearch's `parse_exception` for a body it refuses, and a 400 for what Edgewit does not support.
-    pub fn parse(id: &str, body: &Value) -> Result<Self, IndexError> {
+    pub fn parse(id: &str, body: &Value, databases: &Databases) -> Result<Self, IndexError> {
         let Value::Object(map) = body else {
             return Err(IndexError::parse("request body is required"));
         };
         let mut map: Map<String, Value> = map.clone();
         let processors = match map.remove("processors") {
-            Some(value) => parse_list(&value, "processors")?,
+            Some(value) => parse_list(&value, "processors", databases)?,
             None => {
                 return Err(
                     IndexError::parse("[processors] required property is missing")
@@ -55,7 +60,7 @@ impl Pipeline {
             }
         };
         let on_failure = match map.remove("on_failure") {
-            Some(value) => parse_list(&value, "on_failure")?,
+            Some(value) => parse_list(&value, "on_failure", databases)?,
             None => Vec::new(),
         };
         map.remove("description");
@@ -70,7 +75,24 @@ impl Pipeline {
         Ok(Self {
             processors,
             on_failure,
+            unloaded: None,
         })
+    }
+
+    /// The stored pipeline `id`, which `refused` keeps from running: every document fails with it, as in OpenSearch.
+    #[must_use]
+    pub fn unloaded(id: &str, refused: &IndexError) -> Self {
+        Self {
+            processors: Vec::new(),
+            on_failure: Vec::new(),
+            unloaded: Some(IndexError::of(
+                ErrorKind::IllegalStateException,
+                format!(
+                    "pipeline with id [{id}] could not be loaded, caused by [OpenSearchParseException[{}]]",
+                    refused.reason
+                ),
+            )),
+        }
     }
 
     /// Runs the pipeline, stored as `id`, on `doc`.
@@ -79,6 +101,9 @@ impl Pipeline {
     ///
     /// The failure no `ignore_failure` or `on_failure` handled.
     pub fn run(&self, id: &str, doc: &mut Document, env: &mut Env<'_>) -> Result<Flow, IndexError> {
+        if let Some(error) = &self.unloaded {
+            return Err(error.clone());
+        }
         env.running.push(id.to_owned());
         let previous = doc
             .ingest_mut()

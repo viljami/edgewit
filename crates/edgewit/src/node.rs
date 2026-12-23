@@ -12,7 +12,9 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::cluster;
+use edgewit_core::ingest::store::Pipelines;
+
+use crate::config::{Config, cluster};
 
 /// The file under `data_dir` that keeps the generated ids across restarts.
 const NODE_FILE: &str = "node.json";
@@ -39,7 +41,7 @@ pub struct Node {
     /// The cluster settings `PUT /_cluster/settings` keeps.
     pub settings: Arc<crate::cluster_settings::Store>,
     /// The ingest pipelines `PUT /_ingest/pipeline` keeps (ADR 0042).
-    pub pipelines: Arc<edgewit_core::ingest::store::Pipelines>,
+    pub pipelines: Arc<Pipelines>,
     /// `data_dir`, whose file system `_nodes/stats` reports as `fs`.
     pub data_dir: PathBuf,
     /// When this process started, in epoch milliseconds: an index created since then came from an empty store, as
@@ -82,6 +84,15 @@ impl Default for Node {
     }
 }
 
+/// The stored pipelines, with the databases of `geoip` processors where `config` says.
+fn pipelines(config: &Config) -> Pipelines {
+    let pipelines = Pipelines::new(&config.data_dir);
+    match &config.ingest.geoip.database_path {
+        Some(dir) => pipelines.with_databases(dir),
+        None => pipelines,
+    }
+}
+
 impl Node {
     /// The identity the config describes, with the ids from `data_dir/node.json`, generated and written on the first
     /// start.
@@ -114,9 +125,7 @@ impl Node {
                 crate::reindex::remote::Remotes::new(&config.reindex).map_err(io::Error::other)?,
             ),
             settings: Arc::new(crate::cluster_settings::Store::load(&config.data_dir)?),
-            pipelines: Arc::new(edgewit_core::ingest::store::Pipelines::new(
-                &config.data_dir,
-            )),
+            pipelines: Arc::new(pipelines(config)),
             data_dir: config.data_dir.clone(),
             started: now_millis(),
         })

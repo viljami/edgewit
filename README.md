@@ -82,7 +82,7 @@ make oracle      # the compatibility tests against a real OpenSearch
 | `crates/edgewit-objectstore` | Snapshot repositories in S3, Azure and Google Cloud |
 | `crates/edgewit-crypto` | The TLS provider |
 | `crates/edgewit-sidecar` | Example: NATS JetStream and Apache Iggy into `_bulk` |
-| `crates/edgewit-e2e`, `crates/edgewit-testkit-snapshot` | Compatibility and end-to-end tests, run against OpenSearch and Edgewit |
+| `crates/edgewit-e2e`, `crates/edgewit-testkit-snapshot`, `crates/edgewit-testkit-mmdb` | Compatibility and end-to-end tests, run against OpenSearch and Edgewit |
 | `crates/edgewit-bench` | Memory and comparison benchmarks ([`docs/benchmarks.md`](docs/benchmarks.md)) |
 | `docs/spec.md` | What Edgewit builds |
 | `docs/architecture.md`, `docs/adr/` | How the code is laid out, and why |

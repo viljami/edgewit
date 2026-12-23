@@ -50,6 +50,7 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
     ("transport.host", "transport.host"),
     ("transport.publish_host", "transport.publish_host"),
     ("path.repo", "path.repo"),
+    ("ingest.geoip.database_path", "ingest.geoip.database_path"),
     ("reindex.remote.allowlist", "reindex.remote.allowlist"),
     (
         "reindex.ssl.certificate_authorities",
