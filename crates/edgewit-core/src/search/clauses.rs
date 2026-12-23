@@ -133,7 +133,19 @@ impl Counter<'_> {
                 boosted: true,
                 ..self.shape(filter, false)?
             },
-            Query::DisMax { queries, .. } => self.any(queries, scores)?,
+            Query::DisMax { queries, boost, .. } => Shape {
+                boosted: boost.to_bits() != 1.0_f32.to_bits(),
+                ..self.any(queries, scores)?
+            },
+            Query::MatchNone => Shape::whole(Vec::new()),
+            Query::Boosting(query) => Shape {
+                form: Form::Whole,
+                ..self.shape(&query.positive, scores)?
+            },
+            Query::FunctionScore(query) => Shape {
+                form: Form::Whole,
+                ..self.shape(&query.query, scores)?
+            },
             Query::Fuzzy(query) => self.near(query)?,
             Query::Nested(query) => Shape {
                 form: Form::Whole,

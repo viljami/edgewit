@@ -74,6 +74,7 @@ pub(super) fn collect_target(
         limits: &meta.settings.limits,
         peers: plan.peers,
         nesting: Nesting::default(),
+        shard: shard.number(),
     };
     let narrow = &request.narrow;
     let hits_query = request.hits_query();

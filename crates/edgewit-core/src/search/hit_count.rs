@@ -83,6 +83,7 @@ pub fn count_filtered(
             limits: &meta.settings.limits,
             peers: &[],
             nesting: Nesting::default(),
+            shard: shard.number(),
         };
         let compiled = clauses::compile(query, &ctx).map_err(|err| err.on_shard(&meta.name))?;
         let found = searcher

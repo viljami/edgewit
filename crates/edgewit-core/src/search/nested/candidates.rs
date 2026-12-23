@@ -77,10 +77,14 @@ pub fn relaxed(ctx: &Context<'_>, query: &Query) -> Result<Query, IndexError> {
         Query::DisMax {
             queries,
             tie_breaker,
+            boost,
         } => Query::DisMax {
             queries: all(queries)?,
             tie_breaker: *tie_breaker,
+            boost: *boost,
         },
+        Query::Boosting(query) => relaxed(ctx, &query.positive)?,
+        Query::FunctionScore(query) => relaxed(ctx, &query.query)?,
         Query::ConstantScore { filter, .. } => relaxed(ctx, filter)?,
         Query::Nested(nested) => relaxed(ctx, &nested.query)?,
         Query::QueryString(query) => relaxed(ctx, &query_string::expand(ctx, query)?)?,
@@ -117,6 +121,8 @@ fn has_nested(query: &Query) -> bool {
             .flatten()
             .any(has_nested),
         Query::DisMax { queries, .. } => queries.iter().any(has_nested),
+        Query::Boosting(query) => has_nested(&query.positive) || has_nested(&query.negative),
+        Query::FunctionScore(query) => query.queries().any(has_nested),
         Query::ConstantScore { filter, .. } => has_nested(filter),
         _ => false,
     }
@@ -134,11 +140,14 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::Ids { .. }
         | Query::Geo { .. }
         | Query::TermPattern(_)
-        | Query::ConstantScore { .. } => false,
+        | Query::ConstantScore { .. }
+        | Query::MatchNone => false,
         Query::Term { field, .. } => is_weighed_field(mappings, field),
         Query::Match(query) => query.fuzzy.is_some() || is_weighed_field(mappings, &query.field),
         Query::Bool(bool) => any(&bool.must) || any(&bool.should),
         Query::DisMax { queries, .. } => any(queries),
+        Query::Boosting(query) => is_weighed(mappings, &query.positive),
+        Query::FunctionScore(query) => is_weighed(mappings, &query.query),
         Query::Nested(nested) => is_weighed(mappings, &nested.query),
         Query::MatchPhrase(_)
         | Query::MultiMatch(_)
@@ -161,7 +170,7 @@ fn is_weighed_field(mappings: &Mappings, field: &str) -> bool {
 #[must_use]
 pub fn reads(query: &Query) -> Option<Vec<&str>> {
     Some(match query {
-        Query::MatchAll { .. } | Query::Nested(_) => Vec::new(),
+        Query::MatchAll { .. } | Query::MatchNone | Query::Nested(_) => Vec::new(),
         Query::Ids { .. } => vec![ID],
         Query::Term { field, .. }
         | Query::Terms { field, .. }
@@ -174,6 +183,12 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         Query::TermPattern(query) => vec![&query.field],
         Query::ConstantScore { filter, .. } => reads(filter)?,
         Query::DisMax { queries, .. } => read_by(queries)?,
+        Query::Boosting(query) => read_by([&query.positive, &query.negative])?,
+        Query::FunctionScore(query) => {
+            let mut fields = read_by(query.queries())?;
+            fields.extend(query.fields());
+            fields
+        }
         Query::Bool(bool) => {
             let mut fields = read_by(&bool.must)?;
             for clauses in [&bool.filter, &bool.should, &bool.must_not] {
@@ -191,7 +206,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
     })
 }
 
-fn read_by(queries: &[Query]) -> Option<Vec<&str>> {
+fn read_by<'a>(queries: impl IntoIterator<Item = &'a Query>) -> Option<Vec<&'a str>> {
     let mut fields = Vec::new();
     for query in queries {
         fields.extend(reads(query)?);

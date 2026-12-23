@@ -9,28 +9,81 @@ use tantivy::{
 use super::{
     bm25::{Scored, f32_of},
     boolean::scores,
-    compile::{Compiled, Context},
-    query::Query as Parsed,
+    compile::{Compiled, Context, shard_error},
+    describe::java_float,
+    query::{self, Query as Parsed, float, object, unsupported},
 };
-use crate::error::IndexError;
 use crate::stop::Pace;
+use crate::{
+    error::IndexError,
+    json_tree::{Kind, Node},
+};
+
+/// Parses `{"dis_max": {"queries": [{…}, {…}], "tie_breaker": 0.7}}`.
+/// <https://docs.opensearch.org/3.10/query-dsl/compound/disjunction-max/>
+///
+/// # Errors
+///
+/// OpenSearch's `parsing_exception` for an unknown parameter or no queries, `number_format_exception` for a number that
+/// is none, and those of the queries.
+pub fn parse(body: &Node) -> Result<Parsed, IndexError> {
+    const NAME: &str = "dis_max";
+    let (mut queries, mut tie_breaker, mut boost) = (Vec::new(), 0.0, 1.0);
+    for param in object(NAME, body)? {
+        match param.name.as_str() {
+            "queries" => {
+                let items = match &param.value.kind {
+                    Kind::Array(items) if !items.is_empty() => items.as_slice(),
+                    // OpenSearch reads an empty list as a query, and refuses it.
+                    _ => std::slice::from_ref(&param.value),
+                };
+                for item in items {
+                    queries.push(query::parse(item)?);
+                }
+            }
+            "tie_breaker" => tie_breaker = float(NAME, param)?,
+            "boost" => boost = float(NAME, param)?,
+            "_name" => {}
+            _ => return Err(unsupported(NAME, param)),
+        }
+    }
+    if queries.is_empty() {
+        return Err(IndexError::parsing(
+            format!("[{NAME}] requires 'queries' field with at least one clause"),
+            body.end,
+        ));
+    }
+    Ok(Parsed::DisMax {
+        queries,
+        tie_breaker,
+        boost,
+    })
+}
 
 /// `queries` on a shard, combined by their best score.
 ///
 /// # Errors
 ///
-/// Those of `queries`.
+/// OpenSearch's `query_shard_exception` for a `tie_breaker` outside 0 to 1, and those of `queries`.
 pub fn compile(
     ctx: &Context<'_>,
     queries: &[Parsed],
     tie_breaker: f32,
+    boost: f32,
 ) -> Result<Compiled, IndexError> {
+    if !(0.0..=1.0).contains(&tie_breaker) {
+        return Err(shard_error(
+            ctx,
+            "failed to create query: tieBreakerMultiplier must be in [0, 1]".to_owned(),
+        ));
+    }
     Ok(Box::new(DisMax {
         queries: queries
             .iter()
             .map(|query| super::compile::compile(query, ctx))
             .collect::<Result<_, _>>()?,
         tie_breaker,
+        boost,
     }))
 }
 
@@ -38,6 +91,7 @@ pub fn compile(
 pub struct DisMax {
     pub queries: Vec<Compiled>,
     pub tie_breaker: f32,
+    pub boost: f32,
 }
 
 impl Clone for DisMax {
@@ -45,6 +99,7 @@ impl Clone for DisMax {
         Self {
             queries: self.queries.iter().map(|query| query.box_clone()).collect(),
             tie_breaker: self.tie_breaker,
+            boost: self.boost,
         }
     }
 }
@@ -54,6 +109,7 @@ impl std::fmt::Debug for DisMax {
         f.debug_struct("DisMax")
             .field("queries", &self.queries.len())
             .field("tie_breaker", &self.tie_breaker)
+            .field("boost", &self.boost)
             .finish()
     }
 }
@@ -67,6 +123,7 @@ impl Query for DisMax {
                 .map(|query| query.weight(scoring))
                 .collect::<tantivy::Result<_>>()?,
             tie_breaker: self.tie_breaker,
+            boost: self.boost,
         }))
     }
 }
@@ -74,11 +131,13 @@ impl Query for DisMax {
 struct DisMaxWeight {
     weights: Vec<Box<dyn Weight>>,
     tie_breaker: f32,
+    boost: f32,
 }
 
 impl DisMaxWeight {
     fn score_segment(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Scored> {
         // Every clause's (document, score) in clause order; a stable sort by document keeps that order per document.
+        let boost = boost * self.boost;
         let mut matches = Vec::new();
         for weight in &self.weights {
             matches.extend(scores(weight.as_ref(), reader, boost)?);
@@ -126,11 +185,15 @@ impl Weight for DisMaxWeight {
     ) -> tantivy::Result<()> {
         let mut live = Vec::with_capacity(self.weights.len());
         for weight in &self.weights {
-            if weight.scorer(reader, 1.0)?.doc() != TERMINATED {
+            // The boost may decide what matches: a `function_score` in a clause may have a `min_score`.
+            if weight.scorer(reader, self.boost)?.doc() != TERMINATED {
                 live.push(weight);
             }
         }
-        if let [only] = live.as_slice() {
+        // A clause cannot prune with a boost that is not its own.
+        if let [only] = live.as_slice()
+            && self.boost.to_bits() == 1.0_f32.to_bits()
+        {
             return only.for_each_pruning(threshold, reader, callback);
         }
         if live.is_empty() {
@@ -160,7 +223,18 @@ impl Weight for DisMaxWeight {
                 "document {doc} does not match"
             )));
         }
-        Ok(Explanation::new("dis_max", scorer.score()))
+        let description = if self.tie_breaker == 0.0 {
+            "max of:".to_owned()
+        } else {
+            format!("max plus {} times others of:", java_float(self.tie_breaker))
+        };
+        let mut best = Explanation::new_with_string(description, scorer.score());
+        for weight in &self.weights {
+            if let Ok(explained) = weight.explain(reader, doc) {
+                best.add_detail(explained);
+            }
+        }
+        Ok(best)
     }
 }
 

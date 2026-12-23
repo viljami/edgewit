@@ -40,6 +40,8 @@ pub enum ErrorKind {
     StatusException,
     /// OpenSearch's `status_exception` for a request it refuses, 400.
     RefusedStatusException,
+    /// [`ErrorKind::Exception`] for a request OpenSearch refuses, 400.
+    RefusedException,
     /// OpenSearch's `status_exception` with the status another cluster answered (a remote reindex).
     RemoteStatusException(u16),
     /// What another cluster answered instead of a success, as the cause of the one above.
@@ -175,7 +177,7 @@ impl ErrorKind {
             Self::RejectedExecutionException => "rejected_execution_exception",
             Self::IndexClosedException => "index_closed_exception",
             Self::FailProcessorException => "fail_processor_exception",
-            Self::Exception => "exception",
+            Self::Exception | Self::RefusedException => "exception",
             Self::PatternParse => "pattern_parse",
             Self::KeyParse => "key_parse",
             Self::FindMatch => "find_match",

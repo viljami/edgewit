@@ -40,14 +40,29 @@ impl Point {
         json!({"coordinates": [self.lon, self.lat], "type": "Point"})
     }
 
-    /// The great-circle distance to `other` in metres, by the haversine formula.
+    /// The point as Lucene's doc values hold it: each coordinate rounded down to one of 2^32 steps.
+    #[must_use]
+    pub fn stored(&self) -> Self {
+        const STEPS: f64 = 4_294_967_296.0;
+        let down = |degrees: f64, range: f64| {
+            let step = range / STEPS;
+            let most = range / 2.0 - step;
+            ((degrees / step).floor() * step).min(most)
+        };
+        Self {
+            lat: down(self.lat, 180.0),
+            lon: down(self.lon, 360.0),
+        }
+    }
+
+    /// The great-circle distance to `other` in metres, as Lucene's `SloppyMath` reckons it: 0 below some centimetres.
     #[must_use]
     pub fn distance(&self, other: &Self) -> f64 {
+        let (lat, lon) = (self.lat - other.lat, self.lon - other.lon);
         let (lat1, lat2) = (self.lat.to_radians(), other.lat.to_radians());
-        let dlat = lat2 - lat1;
-        let dlon = (other.lon - self.lon).to_radians();
-        let h = (dlat / 2.0).sin().powi(2) + lat1.cos() * lat2.cos() * (dlon / 2.0).sin().powi(2);
-        2.0 * EARTH_RADIUS * h.sqrt().min(1.0).asin()
+        let versed = |degrees: f64| 1.0 - degrees.to_radians().cos();
+        let h = versed(lat) + lat1.cos() * lat2.cos() * versed(lon);
+        2.0 * EARTH_RADIUS * (h * 0.5).sqrt().min(1.0).asin()
     }
 }
 

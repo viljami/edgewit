@@ -51,6 +51,7 @@ pub fn validate(
             limits: &meta.settings.limits,
             peers: &[],
             nesting: Nesting::default().within(&none),
+            shard: shard.number(),
         };
         let result =
             compile::compile(query, &ctx).map(|_| describe(&expanded(query, &ctx), &meta.mappings));
