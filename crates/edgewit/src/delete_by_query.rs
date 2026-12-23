@@ -18,7 +18,10 @@ use edgewit_core::{
 };
 use serde_json::{Value, json};
 
-use crate::{error::OpenSearchError, indices::reject_path, params, render, state::AppState, tasks};
+use crate::{
+    error::OpenSearchError, indices::reject_path, params, preference::Preference, render,
+    state::AppState, tasks,
+};
 
 /// The parameters besides the global ones. `slices`, `scroll_size`, `scroll`, `requests_per_second`,
 /// `wait_for_active_shards` and `timeout` are accepted and change nothing: one shard deletes in one pass.
@@ -34,6 +37,8 @@ const PARAMS: &[&str] = &[
     "wait_for_completion",
     "timeout",
     "expand_wildcards",
+    "routing",
+    "preference",
 ];
 
 /// Handles `POST /{index}/_delete_by_query`.
@@ -81,6 +86,7 @@ pub(crate) async fn by_query(
     let pretty = render::is_pretty(query)?;
     let refresh = params::boolean(query, "refresh")?.unwrap_or(false);
     let wait = tasks::api::waits(query)?;
+    let only = Preference::parse(query)?.only();
     let started = Instant::now();
     let request = parse(query, body, rewrite)?;
     let task = match rewrite {
@@ -95,7 +101,9 @@ pub(crate) async fn by_query(
     };
     let engine = state.engine;
     let work: tasks::api::Work = Box::new(move |progress| {
-        let done = delete_by_query::run(&engine, &index, &request, refresh, progress)?;
+        let (targets, filters) = engine.search_targets(&index)?;
+        let targets = (&only.keep(targets)[..], &filters);
+        let done = delete_by_query::run(targets, &request, refresh, progress)?;
         Ok(respond(&done, rewrite, started))
     });
     tasks::api::run(&state.tasks, (wait, headers), task, pretty, work).await

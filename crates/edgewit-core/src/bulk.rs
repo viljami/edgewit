@@ -168,6 +168,7 @@ pub fn execute(
                             decide,
                             generated: operation.id.is_none(),
                             routing: operation.routing.clone(),
+                            keeps_routing: false,
                         },
                     ));
                 // Filled in once the batch has run.

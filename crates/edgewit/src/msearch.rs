@@ -86,7 +86,6 @@ fn header_index(line: &str, default: &str) -> Result<(String, Option<String>), I
     let routing = header
         .get("routing")
         .and_then(Value::as_str)
-        .filter(|routing| !routing.is_empty())
         .map(str::to_owned);
     let given = header.get("index").or_else(|| header.get("indices"));
     let index = match given {

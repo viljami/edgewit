@@ -18,7 +18,8 @@ pub struct Preference {
     /// `_shards:<n>[,<n>…]`: the only shards searched.
     pub shards: Option<Vec<u32>>,
     pub copy: Pick,
-    /// The search's custom `routing` values, comma-separated: only their shards are searched (ADR 0097).
+    /// The search's custom `routing` values, comma-separated: only their shards are searched (ADR 0097), so none when
+    /// it names no value.
     pub routing: Option<String>,
 }
 
@@ -94,9 +95,7 @@ impl Preference {
     ///
     /// OpenSearch's `illegal_argument_exception` for a shard number that is not one, or an unknown `_` preference.
     pub fn parse(query: &[(String, String)]) -> Result<Self, OpenSearchError> {
-        let routing = params::last(query, "routing")
-            .filter(|routing| !routing.is_empty())
-            .map(str::to_owned);
+        let routing = params::last(query, "routing").map(str::to_owned);
         let Some(value) = params::last(query, "preference") else {
             return Ok(Self {
                 routing,

@@ -236,11 +236,11 @@ impl Shard {
 
     /// Writes several documents in order, as one WAL append and one fsync (group commit, D1). Each operation sees the
     /// state the earlier ones in the batch left. Returns one result per operation, in order; a refused operation
-    /// changes nothing and the others go on.
+    /// changes nothing and the others go on. Each document keeps the routing it has (ADR 0097).
     pub fn write_batch(&self, ops: Vec<(String, Decide<'_>)>) -> Vec<Result<Written, IndexError>> {
         self.write_all(
             ops.into_iter()
-                .map(|(id, decide)| Write::new(id, decide))
+                .map(|(id, decide)| Write::new(id, decide).keeping_routing())
                 .collect(),
         )
     }

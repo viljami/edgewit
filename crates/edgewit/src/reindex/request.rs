@@ -3,7 +3,7 @@
 use edgewit_core::{
     bulk,
     error::{ErrorKind, IndexError},
-    reindex::Request,
+    reindex::{Request, Routing},
     search,
 };
 use serde_json::{Map, Value};
@@ -78,7 +78,11 @@ pub(super) fn parse(query: &[(String, String)], body: &[u8]) -> Result<Copy, Ope
         return Err(validation(&errors));
     }
     let (search_body, size) = source_parts(&source, remote.is_some())?;
-    let (create, pipeline) = dest_parts(&dest)?;
+    let Dest {
+        create,
+        pipeline,
+        routing,
+    } = dest_parts(&dest)?;
     let max_docs = at_least_one(max_docs)?;
     if let Some(remote) = remote {
         params::time_value(query, "scroll")?;
@@ -95,6 +99,7 @@ pub(super) fn parse(query: &[(String, String)], body: &[u8]) -> Result<Copy, Ope
             dest: dest_index,
             create,
             pipeline,
+            routing,
         })));
     }
     let node = search::request::body(Value::Object(search_body).to_string().as_bytes())
@@ -109,6 +114,7 @@ pub(super) fn parse(query: &[(String, String)], body: &[u8]) -> Result<Copy, Ope
         dest: dest_index,
         create,
         pipeline,
+        routing,
     })))
 }
 
@@ -153,8 +159,16 @@ fn more_slices(query: &[(String, String)]) -> Result<Option<String>, OpenSearchE
     )))
 }
 
-/// `dest.op_type` (whether it is `create`) and `dest.pipeline`.
-fn dest_parts(dest: &Map<String, Value>) -> Result<(bool, Option<String>), OpenSearchError> {
+/// How `dest` writes the copies.
+struct Dest {
+    /// `op_type: create`.
+    create: bool,
+    pipeline: Option<String>,
+    routing: Routing,
+}
+
+/// `dest.op_type`, `dest.pipeline` and `dest.routing`.
+fn dest_parts(dest: &Map<String, Value>) -> Result<Dest, OpenSearchError> {
     let create = match dest.get("op_type").and_then(Value::as_str) {
         None | Some("index") => false,
         Some("create") => true,
@@ -164,32 +178,58 @@ fn dest_parts(dest: &Map<String, Value>) -> Result<(bool, Option<String>), OpenS
             )));
         }
     };
-    let pipeline = match dest.get("pipeline") {
-        None | Some(Value::Null) => None,
-        Some(Value::String(pipeline)) => Some(pipeline.clone()),
-        Some(other) => {
-            let cause = IndexError::of(
-                ErrorKind::XContentParseException,
-                format!(
-                    "[dest] pipeline doesn't support values of type: {}",
-                    bulk::token(other)
-                ),
-            );
-            return Err(IndexError::of(
-                ErrorKind::XContentParseException,
-                "[reindex] failed to parse field [dest]",
-            )
-            .with_caused_by(cause)
-            .into());
-        }
-    };
+    let pipeline = dest
+        .get("pipeline")
+        .filter(|pipeline| !pipeline.is_null())
+        .map(|pipeline| dest_text("pipeline", pipeline))
+        .transpose()?;
+    let routing = dest
+        .get("routing")
+        .map(|routing| dest_text("routing", routing))
+        .transpose()?;
+    let routing = dest_routing(routing.unwrap_or_default())?;
     if let Some(other) = dest
         .keys()
-        .find(|key| !matches!(key.as_str(), "index" | "op_type" | "pipeline"))
+        .find(|key| !matches!(key.as_str(), "index" | "op_type" | "pipeline" | "routing"))
     {
         return Err(unknown(&format!("dest.{other}")));
     }
-    Ok((create, pipeline))
+    Ok(Dest {
+        create,
+        pipeline: pipeline.map(str::to_owned),
+        routing,
+    })
+}
+
+/// The string `value` of the field `name` of `dest`.
+fn dest_text<'a>(name: &str, value: &'a Value) -> Result<&'a str, OpenSearchError> {
+    value.as_str().ok_or_else(|| {
+        let token = bulk::token(value);
+        let cause = IndexError::of(
+            ErrorKind::XContentParseException,
+            format!("[dest] {name} doesn't support values of type: {token}"),
+        );
+        IndexError::of(
+            ErrorKind::XContentParseException,
+            "[reindex] failed to parse field [dest]",
+        )
+        .with_caused_by(cause)
+        .into()
+    })
+}
+
+/// What `dest.routing` asks for: an empty new value is no routing.
+fn dest_routing(text: &str) -> Result<Routing, OpenSearchError> {
+    Ok(match (text, text.strip_prefix('=')) {
+        ("" | "keep", _) => Routing::Keep,
+        ("discard", _) | (_, Some("")) => Routing::Discard,
+        (_, Some(value)) => Routing::Set(value.to_owned()),
+        _ => {
+            return Err(validation(&[
+                "routing must be unset, [keep], [discard] or [=<some new value>]".to_owned(),
+            ]));
+        }
+    })
 }
 
 /// The search body (`query`, and `_source` for a remote) and the batch size of `source`.
