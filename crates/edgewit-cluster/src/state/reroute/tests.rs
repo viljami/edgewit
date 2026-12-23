@@ -1,7 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Refused, Reroute, run};
-use crate::state::{ClusterState, Command, Copies, IndexShards, Member, Metadata};
+use crate::state::{
+    ClusterState, Command, Copies, IndexShards, Member, Metadata, search::SearchCopies,
+};
 
 fn member(id: &str) -> Member {
     Member {
@@ -42,6 +44,7 @@ fn state() -> ClusterState {
             in_sync: BTreeSet::from(["b".to_owned()]),
             moving: None,
             restored: None,
+            search: SearchCopies::default(),
         }],
     )]);
     state
