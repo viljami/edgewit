@@ -1,5 +1,5 @@
 //! `split_document`: a document with a list becomes one document for each element, with the document's other fields
-//! (ADR 0172). Edgewit's own: in OpenSearch a pipeline gives one document for each it gets.
+//! (ADR 0184). Edgewit's own: in OpenSearch a pipeline gives one document for each it gets.
 
 use serde_json::{Map, Value};
 

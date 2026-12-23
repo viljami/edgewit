@@ -6,7 +6,7 @@ use super::Engine;
 use crate::{
     catalog::IndexMeta,
     error::IndexError,
-    remote::{Segments, log::Log},
+    remote::{Seen, Segments, log::Log},
     shard::{
         Shard,
         remote::{Backup, stats::BackupStats},
@@ -51,12 +51,50 @@ impl Engine {
         Ok(self.open_shard(meta, number)?.backup_stats()?)
     }
 
-    /// The open shards of remote-backed indices, to [`Shard::back_up`].
+    /// The open shards of remote-backed indices, to [`Shard::back_up`], each after its index's uuid.
     #[must_use]
-    pub fn backed_up(&self) -> Vec<Arc<Shard>> {
+    pub fn backed_up(&self) -> Vec<(String, Arc<Shard>)> {
         let shards = self.read_shards();
-        let backed_up = shards.values().filter(|shard| shard.has_backup());
-        backed_up.cloned().collect()
+        let backed_up = shards.iter().filter(|(_, shard)| shard.has_backup());
+        backed_up
+            .map(|((uuid, _), shard)| (uuid.clone(), Arc::clone(shard)))
+            .collect()
+    }
+
+    /// Commits and uploads everything this node's primaries of index `uuid` hold ([`Shard::back_up_all`]).
+    ///
+    /// # Errors
+    ///
+    /// No such index, a shard cannot be opened, or an upload failed.
+    pub fn back_up_all(&self, uuid: &str) -> Result<(), IndexError> {
+        let meta = self.index_of(uuid)?;
+        for number in 0..meta.settings.number_of_shards {
+            if self.is_local(uuid, number) {
+                self.open_shard(&meta, number)?.back_up_all()?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Makes the newest commit in the repository that of this node's copy of shard `number` of index `uuid`, which only
+    /// searches. `seen` and the answer are those of [`Shard::mirror`].
+    ///
+    /// # Errors
+    ///
+    /// No such copy here, or its repository cannot be read.
+    pub fn mirror(
+        &self,
+        (uuid, number): (&str, u32),
+        seen: Option<Seen>,
+    ) -> Result<Option<Seen>, IndexError> {
+        let meta = self.index_of(uuid)?;
+        let remote = meta.settings.remote_store.as_ref();
+        let name = remote
+            .map(|remote| remote.segments.as_str())
+            .unwrap_or_default();
+        let (_, store) = self.repositories.get(name)?;
+        let (_, shard) = self.copy_of(uuid, number)?;
+        Ok(shard.mirror(&Segments::new(store, uuid, number), seen)?)
     }
 }
 

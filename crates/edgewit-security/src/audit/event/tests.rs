@@ -34,7 +34,7 @@ fn rest_event_has_the_plugins_fields() {
     let rules = Rules::new(from_value(json!({})).unwrap());
     let mut event = Event::new(
         Category::FailedLogin,
-        Origin::Rest,
+        Some(Origin::Rest),
         Some(Origin::Rest),
         &node(),
         "2026-12-21T06:10:12.123+00:00".into(),
@@ -71,7 +71,7 @@ fn transport_event_names_privilege_indices_and_user() {
     let rules = Rules::new(from_value(json!({})).unwrap());
     let mut event = Event::new(
         Category::MissingPrivileges,
-        Origin::Rest,
+        Some(Origin::Rest),
         Some(Origin::Transport),
         &node(),
         "t".into(),
@@ -96,7 +96,7 @@ fn body_is_left_out_without_log_request_body() {
     let rules = Rules::new(from_value(json!({"audit": {"log_request_body": false}})).unwrap());
     let mut event = Event::new(
         Category::FailedLogin,
-        Origin::Rest,
+        Some(Origin::Rest),
         Some(Origin::Rest),
         &node(),
         "t".into(),

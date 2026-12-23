@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::{IndexSettings, REPLICATION_TYPE, boolean, flat};
 use crate::error::{ErrorKind, IndexError};
 
-pub(super) const ENABLED: &str = "index.remote_store.enabled";
+pub const ENABLED: &str = "index.remote_store.enabled";
 const SEGMENTS: &str = "index.remote_store.segment.repository";
 const TRANSLOG: &str = "index.remote_store.translog.repository";
 

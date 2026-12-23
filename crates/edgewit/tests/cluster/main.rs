@@ -45,6 +45,7 @@ mod resize;
 mod resumed_primary;
 mod rollups;
 mod routing;
+mod search_replicas;
 mod search_timeout;
 mod searchable;
 mod secured;
@@ -274,16 +275,19 @@ impl Cluster {
         .await
     }
 
-    /// The name of the elected cluster manager, as node `at` sees it. Waits for one: on a busy machine a heartbeat can
-    /// come so late that the nodes elect again.
+    /// The name of the elected cluster manager, once node `at` knows one: on a busy machine a manager can lose its
+    /// election right after the cluster formed.
     async fn manager(&self, at: usize) -> String {
         let path = "/_cat/nodes?format=json&h=name,cluster_manager";
-        let nodes = self
-            .wait(at, path, |nodes| manager_of(nodes).is_some())
-            .await;
-        manager_of(&nodes)
-            .expect("an elected cluster manager")
-            .to_owned()
+        let name = |nodes: &Value| {
+            let row = nodes
+                .as_array()?
+                .iter()
+                .find(|row| row["cluster_manager"] == "*")?;
+            row["name"].as_str().map(str::to_owned)
+        };
+        let nodes = self.wait(at, path, |nodes| name(nodes).is_some()).await;
+        name(&nodes).expect("an elected cluster manager")
     }
 
     async fn stop(&mut self, at: usize) {
@@ -318,13 +322,6 @@ impl Cluster {
         let child = spawn(&self.nodes[at], &self.seeds, &self.name, &self.env);
         self.nodes[at].child = Some(child);
     }
-}
-
-/// The name of the cluster manager in the rows of `_cat/nodes`.
-fn manager_of(nodes: &Value) -> Option<&str> {
-    let rows = nodes.as_array()?;
-    let manager = rows.iter().find(|row| row["cluster_manager"] == "*")?;
-    manager["name"].as_str()
 }
 
 /// Starts the binary for `node`, configured by the OpenSearch image's variables, security off as these tests run

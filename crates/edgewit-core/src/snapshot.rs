@@ -18,6 +18,7 @@ use crate::{
     engine::{Engine, remote::deleted::Deleted},
     error::{ErrorKind, IndexError},
     searchable::place::Place,
+    settings::blocks,
     vault::Vault,
 };
 
@@ -307,6 +308,9 @@ pub fn create_body(meta: &IndexMeta) -> Value {
             "store",
         ] {
             settings.remove(private);
+        }
+        if let Some(blocks) = settings.get_mut("blocks").and_then(Value::as_object_mut) {
+            blocks.remove(blocks::SEARCH_ONLY);
         }
     }
     body

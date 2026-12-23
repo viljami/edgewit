@@ -61,10 +61,11 @@ impl Engine {
             let dir = self.repositories.cache.builds().join(unique.to_string());
             let built =
                 searchable::build::build(&store, of, number, mappings, (&dir, self.writer_memory));
-            if built.is_err() && dir.exists() {
-                fs::remove_dir_all(&dir)?;
+            if let Err(err) = built {
+                // What was made of it may be nothing yet, and why it failed says more than why it cannot be removed.
+                let _ = fs::remove_dir_all(&dir);
+                return Err(err.into());
             }
-            built?;
         }
         Ok(())
     }

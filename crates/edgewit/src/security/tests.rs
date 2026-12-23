@@ -449,6 +449,7 @@ mod audit;
 mod changes;
 mod compliance;
 mod config_changes;
+mod external_config;
 mod fixture;
 mod hidden;
 mod lockout;

@@ -146,6 +146,8 @@
 
 | Remote-backed storage | replicas download from the repository; the log is uploaded every 650 ms (`translog.buffer_interval`); a node may join with other attributes in `mixed` mode | replicas copy from their primary and are not in `_remotestore/stats`; the log is uploaded at once, and writes that wait share the next upload; every node needs the same attributes; health is green while a restored shard downloads, and requests to it wait |
 
+| Search replicas | `index.auto_expand_search_replicas`; a lost copy waits a minute before it starts elsewhere; copies move to a search node that joins | that setting is refused; a lost copy starts elsewhere at once; copies stay where they are (vNEXT) |
+
 | Searchable snapshots | search the snapshot's own Lucene files; without a warm node the shards stay unassigned; the snapshots may be 5 times the size of the cache | the first restore of a snapshot makes its segments, kept beside it in the repository; without a warm node the restore is a 400; no limit relative to the cache |
 
 | Failed logins in a cluster | each node counts and blocks a client address on its own | every node counts the failures of all nodes, so a blocked client is blocked everywhere (8.2.0, see [Failed logins](../../guides/authentication/#failed-logins)) |

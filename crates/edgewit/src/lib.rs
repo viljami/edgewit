@@ -72,6 +72,7 @@ pub mod resolve;
 pub mod restore;
 pub mod rollover;
 pub mod rollups;
+pub mod scale;
 pub mod search;
 mod search_routes;
 pub mod searchable;

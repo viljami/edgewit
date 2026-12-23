@@ -206,8 +206,28 @@ They are off by default; take them out of `disabled_categories` to record them:
 
 A setting whose name holds `password`, `secret` or `token` shows its values as `***REDACTED***`.
 
+### What a node started with
+
+With `external_config: true` under `compliance`, each node records its settings and environment once per start as
+`COMPLIANCE_EXTERNAL_CONFIG` (vNEXT), so an auditor sees which node ran with what. `audit_request_body` holds:
+
+```json
+{
+  "external_configuration": {
+    "opensearch_yml": {"cluster": {"name": "site-1"}, "security": {"compliance": {"salt": "***REDACTED***"}}},
+    "os_environment": {"LANG": "C", "OPENSEARCH_INITIAL_ADMIN_PASSWORD": "***REDACTED***"},
+    "java_properties": {},
+    "sha256_checksum": "4be1…"
+  }
+}
+```
+
+OpenSearch writes passwords into this event as they are. Edgewit hides values that may be secrets: by name (`pass`,
+`secret`, `token`, `key`, `salt`, `credential`, `webhook`, `authorization`), and URLs with a login and private keys under any
+name. A secret under a name that says nothing (`FOO=changeme`) is shown, so look at one event before you ship the log
+elsewhere.
+
 ## Not recorded yet
 
-- `COMPLIANCE_EXTERNAL_CONFIG` events.
 - In a cluster, a watched document's write (`COMPLIANCE_DOC_WRITE`) when its primary shard is on another node than the
   one that got the request.

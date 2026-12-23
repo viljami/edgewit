@@ -8,7 +8,10 @@ use axum::{
     body::Body,
     http::{Method, Request, header},
 };
-use edgewit_cluster::{ClusterState, state::disk::Level};
+use edgewit_cluster::{
+    ClusterState,
+    state::{Copies, disk::Level},
+};
 
 use super::super::route::{self, Context};
 
@@ -31,7 +34,7 @@ pub fn changes(state: &ClusterState, blocked: &BTreeSet<String>) -> (Vec<String>
             .get(uuid)
             .into_iter()
             .flatten()
-            .flat_map(|copies| copies.primary.iter().chain(&copies.replicas))
+            .flat_map(Copies::holders)
             .collect();
         let level = |node: &&String| levels.get(*node).copied();
         let flooded = nodes

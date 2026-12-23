@@ -68,6 +68,8 @@ pub enum Pick {
     PrimaryFirst,
     Replica,
     ReplicaFirst,
+    /// One that only searches (ADR 0144).
+    Search,
     /// The coordinating node's own copy when it has one.
     Local,
     OnlyNodes(Vec<String>),
@@ -81,6 +83,8 @@ pub enum Pick {
 pub struct Candidate<'a> {
     pub node: &'a str,
     pub primary: bool,
+    /// It only searches (ADR 0144).
+    pub search: bool,
 }
 
 /// The turn of the next search without a preference.
@@ -164,6 +168,7 @@ impl Pick {
             "_primary_first" => Ok(Self::PrimaryFirst),
             "_replica" => Ok(Self::Replica),
             "_replica_first" => Ok(Self::ReplicaFirst),
+            "_search_replica" => Ok(Self::Search),
             "_local" => Ok(Self::Local),
             "_only_local" => Ok(Self::OnlyNodes(Vec::new())),
             "_only_nodes" => Ok(Self::OnlyNodes(nodes(list))),
@@ -174,7 +179,7 @@ impl Pick {
         }
     }
 
-    /// The copy of shard `shard` to read among `candidates` (the live primary and in-sync replicas), for a search
+    /// The copy of shard `shard` to read among `candidates` (the live copies that answer), for a search
     /// coordinated by node `local` on `turn`; `None` when this preference leaves none.
     #[must_use]
     pub fn pick<'a>(
@@ -193,6 +198,7 @@ impl Pick {
             Self::Any => among(&|_| true, at),
             Self::Primary => among(&|copy| copy.primary, 0),
             Self::Replica => among(&|copy| !copy.primary, at),
+            Self::Search => among(&|copy| copy.search, at),
             Self::PrimaryFirst => among(&|copy| copy.primary, 0).or_else(|| among(&|_| true, at)),
             Self::ReplicaFirst => among(&|copy| !copy.primary, at).or_else(|| among(&|_| true, at)),
             Self::Local => among(&|copy| copy.node == local, 0).or_else(|| among(&|_| true, at)),

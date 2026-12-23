@@ -24,7 +24,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Metrics straight from devices:** `/_otlp/v1/metrics` takes what an OpenTelemetry SDK or Collector sends, and
   `/_prometheus/api/v1/write` what a Prometheus does (vNEXT), with nothing in between.
 - **Index management:** aliases, also of data streams (8.1.0), templates, data streams (6.1.0), rollover, Index State Management with a disk budget, rollups and data retention.
-- **Clusters:** an elected manager (Raft), replicas with failover, disk watermarks, zones, rolling upgrades, and search
+- **Clusters:** an elected manager (Raft), replicas with failover, nodes that only search, disk watermarks, zones, rolling upgrades, and search
   and replication across clusters.
 - **Shards in object storage:** a write is acknowledged once S3, Azure, Google Cloud or a shared directory holds it, and
   the shards of a lost node come back from there (7.13.0).

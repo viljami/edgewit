@@ -81,7 +81,7 @@ fn each_commit_is_uploaded_once() {
     let dir = TempDir::new().unwrap();
     let (engine, meta, shard) = engine(dir.path());
     let back_up = || {
-        for shard in engine.backed_up() {
+        for (_, shard) in engine.backed_up() {
             shard.back_up().unwrap();
         }
         shard.backup_stats().unwrap().unwrap().commits

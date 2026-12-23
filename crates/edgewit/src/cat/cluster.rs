@@ -11,7 +11,7 @@ use axum::{
     http::Uri,
     response::{IntoResponse, Response},
 };
-use edgewit_cluster::state::ShardState;
+use edgewit_cluster::state::{Kind, ShardState};
 use edgewit_core::{catalog::IndexMeta, engine::Engine};
 
 use super::{
@@ -146,12 +146,13 @@ pub(crate) fn host_of(address: &str) -> String {
         .to_owned()
 }
 
-/// One copy of a shard: a primary or a replica, its state, its node when it has one, and its documents and size when
+/// One copy of a shard: what it is for, its state, its node when it has one, and its documents and size when
 /// that node reports them.
+#[derive(Clone)]
 struct ShardCopy {
     meta: IndexMeta,
     shard: u32,
-    primary: bool,
+    kind: Kind,
     state: &'static str,
     placed: Option<Placed>,
     figures: Option<Figures>,
@@ -232,13 +233,17 @@ async fn shards(
             engine.catalog().resolve_for(&expr, Level::MetadataRead)?;
             for (meta, shard) in engine.targets(&expr)? {
                 let stats = Figures::of(&shard);
-                for _ in 0..meta.settings.number_of_replicas {
-                    copies.push(copy(&meta, shard.number(), false, "UNASSIGNED", None, None));
-                }
+                let missing = |kind, count: u32| {
+                    let missing = copy(&meta, shard.number(), kind, "UNASSIGNED", None, None);
+                    (0..count).map(move |_| missing.clone())
+                };
+                copies.extend(missing(Kind::Replica, meta.settings.number_of_replicas));
+                let search = meta.settings.number_of_search_replicas();
+                copies.extend(missing(Kind::Search, search));
                 copies.push(copy(
                     &meta,
                     shard.number(),
-                    true,
+                    Kind::Primary,
                     "STARTED",
                     Some(here.clone()),
                     Some(stats),
@@ -249,14 +254,17 @@ async fn shards(
         .await?
     };
     // OpenSearch lists by index and shard, the primary before its replicas.
-    copies.sort_by(|a, b| {
-        (&a.meta.name, a.shard, !a.primary).cmp(&(&b.meta.name, b.shard, !b.primary))
-    });
+    copies.sort_by(|a, b| (&a.meta.name, a.shard, a.kind).cmp(&(&b.meta.name, b.shard, b.kind)));
     SHARDS.answer(query, &copies, |copy, column| {
         Some(match column {
             "index" => copy.meta.name.as_str().into(),
             "shard" => Cell::Number(copy.shard.into()),
-            "prirep" => if copy.primary { "p" } else { "r" }.into(),
+            "prirep" => match copy.kind {
+                Kind::Primary => "p",
+                Kind::Replica => "r",
+                Kind::Search => "s",
+            }
+            .into(),
             "state" => copy.state.into(),
             "docs" => Cell::Number(copy.figures?.docs),
             "store" => Cell::Bytes(copy.figures?.bytes),
@@ -267,8 +275,8 @@ async fn shards(
     })
 }
 
-/// The shard copies of a cluster's indices that `expr` resolves to: each primary and replica where the cluster
-/// state puts it, with the documents and size its node reports.
+/// The shard copies of a cluster's indices that `expr` resolves to: each where the cluster state puts it, with the
+/// documents and size its node reports.
 async fn cluster_copies(
     cluster: &Cluster,
     engine: Arc<Engine>,
@@ -291,14 +299,14 @@ async fn cluster_copies(
                 .copies(&meta.uuid, number)
                 .and_then(|copies| copies.moving.as_ref())
                 .and_then(|moving| Some((&moving.from, state.members.get(&moving.to)?)));
-            let mut add = |primary: bool, shard_state: ShardState<'_>| {
-                let (mut label, member) = match shard_state {
+            for listed in state.listed(&meta.uuid, number) {
+                let (mut label, member) = match listed.state {
                     ShardState::Started(member) => ("STARTED", Some(member)),
                     ShardState::Initializing(member) => ("INITIALIZING", Some(member)),
                     ShardState::Unassigned => ("UNASSIGNED", None),
                 };
                 if member.is_some_and(|member| moving.is_some_and(|(_, to)| to.id == member.id)) {
-                    return;
+                    continue;
                 }
                 let placed = member.map(|member| {
                     let mut node = member.name.clone();
@@ -317,18 +325,7 @@ async fn cluster_copies(
                         .get(&(meta.uuid.clone(), number, member.id.clone()))
                         .copied()
                 });
-                copies.push(copy(&meta, number, primary, label, placed, figures));
-            };
-            add(true, state.shard(&meta.uuid, number));
-            let replicas = state.replicas(&meta.uuid, number);
-            let missing = usize::try_from(meta.settings.number_of_replicas)
-                .unwrap_or(0)
-                .saturating_sub(replicas.len());
-            for replica in replicas {
-                add(false, replica);
-            }
-            for _ in 0..missing {
-                add(false, ShardState::Unassigned);
+                copies.push(copy(&meta, number, listed.kind, label, placed, figures));
             }
         }
     }
@@ -338,7 +335,7 @@ async fn cluster_copies(
 fn copy(
     meta: &IndexMeta,
     shard: u32,
-    primary: bool,
+    kind: Kind,
     state: &'static str,
     placed: Option<Placed>,
     figures: Option<Figures>,
@@ -346,7 +343,7 @@ fn copy(
     ShardCopy {
         meta: meta.clone(),
         shard,
-        primary,
+        kind,
         state,
         placed,
         figures,

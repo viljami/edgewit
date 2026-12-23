@@ -41,10 +41,10 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 /// How often a waiting request looks again.
 const POLL: Duration = Duration::from_millis(100);
 
-/// An index's health on one node: yellow when it asks for replicas, which one node cannot assign.
+/// An index's health on one node: yellow when it asks for more copies, which one node cannot assign.
 #[must_use]
 pub fn index_status(meta: &IndexMeta) -> &'static str {
-    if meta.settings.number_of_replicas > 0 {
+    if meta.settings.copies() > 1 {
         "yellow"
     } else {
         "green"

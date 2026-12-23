@@ -15,7 +15,7 @@ pub mod compliance;
 pub mod sink;
 
 use std::{
-    sync::{Arc, OnceLock, PoisonError, RwLock},
+    sync::{Arc, Mutex, OnceLock, PoisonError, RwLock},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -49,6 +49,8 @@ pub struct Auditor {
     sink: Option<mpsc::Sender<sink::Record>>,
     /// The index name pattern of the `internal_opensearch` sink.
     index: Option<String>,
+    /// The body of `COMPLIANCE_EXTERNAL_CONFIG`, until it is recorded.
+    external: Mutex<Option<serde_json::Value>>,
 }
 
 impl Auditor {
@@ -60,6 +62,7 @@ impl Auditor {
             node: Node::default(),
             sink: None,
             index: None,
+            external: Mutex::default(),
         }
     }
 
@@ -71,6 +74,7 @@ impl Auditor {
             node,
             sink,
             index: None,
+            external: Mutex::default(),
         }
     }
 
@@ -80,6 +84,30 @@ impl Auditor {
         Self {
             index: pattern,
             ..self
+        }
+    }
+
+    /// This auditor, recording `body` as `COMPLIANCE_EXTERNAL_CONFIG` once: now, or when a change of the configuration
+    /// turns the event on.
+    #[must_use]
+    pub fn with_external_config(self, body: serde_json::Value) -> Self {
+        let auditor = Self {
+            external: Mutex::new(Some(body)),
+            ..self
+        };
+        auditor.record_external_config();
+        auditor
+    }
+
+    fn record_external_config(&self) {
+        if self.sink.is_none() || !self.rules().external_config() {
+            return;
+        }
+        let mut external = self.external.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(body) = external.take() {
+            let mut event = self.event(Category::ComplianceExternalConfig, None, None);
+            event.0.set("audit_request_body", body.to_string());
+            self.record(event);
         }
     }
 
@@ -99,6 +127,7 @@ impl Auditor {
     /// Puts `config` in force, as the audit REST API changes it.
     pub fn replace(&self, config: AuditConfig) {
         *self.rules.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(Rules::new(config));
+        self.record_external_config();
     }
 
     /// Whether events go anywhere.
@@ -107,15 +136,20 @@ impl Auditor {
         self.sink.is_some() && self.rules().config().enabled
     }
 
-    /// A new event, stamped now; compliance events have no `layer`.
-    fn event(&self, category: Category, layer: Option<Origin>) -> (Event, i64) {
+    /// A new event, stamped now; compliance events have no `layer`, and one no request caused has no `origin`.
+    fn event(
+        &self,
+        category: Category,
+        origin: Option<Origin>,
+        layer: Option<Origin>,
+    ) -> (Event, i64) {
         let millis = now_millis();
         let timestamp = format!(
             "{}+00:00",
             date_render::render("yyyy-MM-dd'T'HH:mm:ss.SSS", millis)
         );
         (
-            Event::new(category, Origin::Rest, layer, &self.node, timestamp),
+            Event::new(category, origin, layer, &self.node, timestamp),
             millis,
         )
     }
@@ -153,19 +187,20 @@ impl Auditor {
     }
 }
 
-/// The auditor of `node` with `config`, writing to the sink `settings` name; `internal_opensearch` writes through
+/// The auditor of `node` with the audit configuration `audit`, writing to the sink that `config` names; `internal_opensearch` writes through
 /// `api`, this node's API without the security layer.
 ///
 /// # Errors
 ///
 /// The sink's TLS files cannot be read, or its webhook URL is not one.
 pub fn start(
-    settings: &crate::config::security::Audit,
-    config: AuditConfig,
+    config: &crate::config::Config,
+    audit: AuditConfig,
     node: &crate::node::Node,
     api: &axum::Router,
 ) -> Result<Auditor, String> {
     use crate::config::security::AuditType;
+    let settings = &config.security.audit;
     let address = node.publish_address().ip().to_string();
     let node = Node {
         id: node.id.clone(),
@@ -191,7 +226,9 @@ pub fn start(
             settings,
         )?)),
     };
-    Ok(Auditor::new(config, node, target.map(sink::spawn)).with_index(index))
+    Ok(Auditor::new(audit, node, target.map(sink::spawn))
+        .with_index(index)
+        .with_external_config(config.audited.clone()))
 }
 
 /// What one request's events show.
@@ -249,9 +286,11 @@ impl Scope {
         if !self.rules.rest(Category::FailedLogin, user, &self.path) {
             return;
         }
-        let mut event = self
-            .auditor
-            .event(Category::FailedLogin, Some(Origin::Rest));
+        let mut event = self.auditor.event(
+            Category::FailedLogin,
+            Some(Origin::Rest),
+            Some(Origin::Rest),
+        );
         event.0.add_rest_request(&self.request(), &self.rules);
         event.0.set("audit_request_effective_user", user);
         event.0.set("audit_request_effective_user_is_admin", false);
@@ -293,7 +332,9 @@ impl Scope {
         if !self.rules.transport(category, self.user(), action, kind) {
             return;
         }
-        let (mut event, millis) = self.auditor.event(category, Some(Origin::Transport));
+        let (mut event, millis) =
+            self.auditor
+                .event(category, Some(Origin::Rest), Some(Origin::Transport));
         event.add_transport_request(&self.request(), &self.rules);
         self.add_user(&mut event);
         event.add_privilege(action, kind);
@@ -333,7 +374,9 @@ impl Scope {
     }
 
     fn rest_event(&self, category: Category) -> (Event, i64) {
-        let (mut event, millis) = self.auditor.event(category, Some(Origin::Rest));
+        let (mut event, millis) =
+            self.auditor
+                .event(category, Some(Origin::Rest), Some(Origin::Rest));
         event.add_rest_request(&self.request(), &self.rules);
         self.add_user(&mut event);
         (event, millis)

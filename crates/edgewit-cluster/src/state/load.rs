@@ -41,7 +41,7 @@ impl Load {
         };
         for (uuid, shards) in &state.allocation {
             for copies in shards {
-                for node in copies.primary.iter().chain(&copies.replicas) {
+                for node in copies.holders() {
                     load.add(uuid, node);
                 }
             }

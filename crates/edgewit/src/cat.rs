@@ -23,13 +23,13 @@ use axum::{
     http::Uri,
     response::{IntoResponse, Response},
 };
-use edgewit_cluster::state::ShardState;
 use edgewit_core::{catalog::IndexMeta, date_render, engine::Engine};
 
 use self::{columns::INDICES, table::Cell};
 use crate::{
     cluster::{Cluster, shards::Figures},
     error::OpenSearchError,
+    health::Health,
     indices::blocking,
     params,
 };
@@ -154,8 +154,9 @@ async fn cluster_rows(
                     .clone()
                     .filter_map(|number| Some((number, state.copies(&meta.uuid, number)?)))
                     .flat_map(move |(number, copies)| {
-                        let replicas = copies.replicas.iter().filter(move |_| replicas);
-                        let nodes = copies.primary.iter().chain(replicas);
+                        let nodes = copies
+                            .holders()
+                            .filter(move |node| replicas || copies.primary.as_ref() == Some(*node));
                         nodes.map(move |node| (number, node.clone()))
                     })
                     .filter_map(|(number, node)| reported.get(&(meta.uuid.clone(), number, node)))
@@ -163,24 +164,9 @@ async fn cluster_rows(
                     .sum::<Figures>()
             };
             let (primaries, bytes) = (copies(false), copies(true).bytes);
-            let red = shards
-                .clone()
-                .any(|number| !matches!(state.shard(&meta.uuid, number), ShardState::Started(_)));
-            let yellow = shards.into_iter().any(|number| {
-                let replicas = state.replicas(&meta.uuid, number);
-                replicas.len() < usize::try_from(meta.settings.number_of_replicas).unwrap_or(0)
-                    || replicas
-                        .iter()
-                        .any(|copy| !matches!(copy, ShardState::Started(_)))
-            });
+            let health = Health::of_cluster_indices(&state, |uuid| uuid == meta.uuid);
             Row {
-                health: Some(if red {
-                    "red"
-                } else if yellow {
-                    "yellow"
-                } else {
-                    "green"
-                }),
+                health: Some(health.status.as_str()),
                 primaries,
                 bytes,
                 meta,

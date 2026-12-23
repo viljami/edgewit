@@ -101,3 +101,52 @@ fn a_block_is_named_as_the_api_names_it() {
     assert_eq!(refused("nope"), "No block found with name nope");
     assert!(refused("read_only_allow_delete").contains("for internal use only"));
 }
+
+/// The block of an index that is, or is about to be, left only the copies that search.
+#[test]
+fn a_scaled_index_refuses_writes_and_nothing_else() {
+    let mut meta = meta("logs", &json!({}));
+    let reason = |meta: &IndexMeta| {
+        let refused = meta.settings.allow("logs", Level::Write).unwrap_err();
+        assert_eq!(
+            meta.settings.allow("logs", Level::Delete),
+            Err(refused.clone())
+        );
+        for level in [Level::Read, Level::MetadataRead, Level::MetadataWrite] {
+            assert_eq!(meta.settings.allow("logs", level), Ok(()), "{level:?}");
+        }
+        refused.reason
+    };
+    meta.settings.blocks.scale(true);
+    assert!(meta.settings.blocks.is_scaling());
+    assert_eq!(meta.settings.render_blocks(), None);
+    assert_eq!(
+        reason(&meta),
+        "index [logs] blocked by: [FORBIDDEN/20/index preparing to scale down];"
+    );
+    meta.settings.blocks.search_only(true);
+    assert!(!meta.settings.blocks.is_scaling());
+    assert_eq!(
+        reason(&meta),
+        "index [logs] blocked by: [FORBIDDEN/20/index scaled down];"
+    );
+    assert_eq!(
+        meta.settings.render_blocks(),
+        Some(json!({"search_only": "true"}))
+    );
+    meta.settings.blocks.search_only(false);
+    assert_eq!(meta.settings.allow("logs", Level::Write), Ok(()));
+    assert_eq!(
+        meta.settings.render_blocks(),
+        Some(json!({"search_only": "false"}))
+    );
+}
+
+#[test]
+fn a_client_cannot_turn_the_block_of_a_scaled_index_on() {
+    let body = json!({"index.blocks.search_only": true});
+    let reason = "[index.blocks.search_only] is set by [POST /{index}/_scale]";
+    assert_eq!(IndexSettings::parse(&body).unwrap_err().reason, reason);
+    let refused = Update::from_body(body.to_string().as_bytes());
+    assert_eq!(refused.unwrap_err().reason, reason);
+}
