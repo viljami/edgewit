@@ -60,16 +60,13 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::NumberFormatException => IndexError::number_format("abc"),
         ErrorKind::AggregationExecutionException
         | ErrorKind::AggregationInitializationException
-        | ErrorKind::InputCoercionException
-        | ErrorKind::DateTimeParseException => IndexError::of(
-            kind,
-            "Aggregator [a] of type [avg] cannot accept sub-aggregations",
-        ),
-        ErrorKind::ScriptException
+        | ErrorKind::ScriptException
         | ErrorKind::ArithmeticException
         | ErrorKind::ClassCastException
         | ErrorKind::NullPointerException
-        | ErrorKind::QueryShardException => IndexError::of(kind, "failed to create query: x"),
+        | ErrorKind::QueryShardException
+        | ErrorKind::InputCoercionException
+        | ErrorKind::DateTimeParseException => IndexError::of(kind, "failed to create query: x"),
         ErrorKind::InvalidAliasNameException => {
             IndexError::invalid_alias("_a", ": must not start with '_', '-', or '+'")
         }
