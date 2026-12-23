@@ -35,6 +35,11 @@ breaker, and fails with a 429 `circuit_breaking_exception` once the breaker's to
   [<bytes>/<size>]`, with `bytes_wanted`, `bytes_limit` and `durability: TRANSIENT`. `<what>` is `aggregations`
   while documents are collected, `<reduce_aggs>` when shards are merged, the aggregation's name when its buckets are
   rendered, `composite` or `hits`.
+- **A rendered hit counts with its text.** It is kept as a value and then written out, to a buffer that doubles as it grows:
+  1,500 hits of 200 KB took three times what was counted before.
+- **`_msearch` and `_mget` count what they keep until they answer.** Their searches and reads run one after another, and each
+  gives back its own memory when it ends. 60 searches in less than 1 KB took more than 3 GB and stopped the node. An item
+  without room is a 429 in its place, and the others are answered.
 - **The limit is `indices.breaker.request.limit`,** a cluster setting as in OpenSearch: a percentage of the node's
   memory or a byte size, 60% by default. The node's memory is the machine's (`MemTotal`), or the lowest memory limit
   of the process's control groups (cgroup v2 `memory.max`, v1 `memory.limit_in_bytes`) when that is less, so a
