@@ -66,6 +66,10 @@ pub enum Node {
     },
 }
 
+/// Whether the analyzer leaves no words of a clause on its field, or on the default ones. Lucene's parsers go on as if such a
+/// clause were not there: `fox AND the` is `fox` on an `english` field.
+pub type IsGone<'a> = &'a dyn Fn(Option<&str>, &Node) -> bool;
+
 /// Whether bare clauses are `OR`ed or `AND`ed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Operator {

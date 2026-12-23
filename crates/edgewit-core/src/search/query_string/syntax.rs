@@ -3,7 +3,7 @@
 //! `+` and `-`, `AND`, `OR`, `NOT`, `&&`, `||`, `!`, `\` escapes, `/regular expressions/` (ADR 0079) and
 //! `fuzzy~` terms (ADR 0080).
 
-pub use super::ast::{Node, Occur, Operator};
+pub use super::ast::{IsGone, Node, Occur, Operator};
 use super::ast::{fuzzy, term, unescape, with_boost};
 
 mod words;
@@ -27,11 +27,17 @@ enum Modifier {
 /// # Errors
 ///
 /// Why the text does not parse, as Lucene's parser would say it.
-pub fn parse(text: &str, operator: Operator) -> Result<Vec<(Occur, Node)>, String> {
+pub fn parse(
+    text: &str,
+    operator: Operator,
+    is_gone: IsGone<'_>,
+) -> Result<Vec<(Occur, Node)>, String> {
     let mut parser = Parser {
         chars: text.chars().collect(),
         at: 0,
         operator,
+        is_gone,
+        field: None,
         depth: 0,
     };
     let clauses = parser.query(false)?;
@@ -49,10 +55,13 @@ pub fn parse(text: &str, operator: Operator) -> Result<Vec<(Occur, Node)>, Strin
 /// overflow the stack of a recursive parser.
 const MAX_DEPTH: usize = 200;
 
-struct Parser {
+struct Parser<'a> {
     chars: Vec<char>,
     at: usize,
     operator: Operator,
+    is_gone: IsGone<'a>,
+    /// The field that the open groups are written after.
+    field: Option<String>,
     /// How many groups are open.
     depth: usize,
 }
@@ -60,7 +69,7 @@ struct Parser {
 /// Characters that end a bare term.
 const SPECIAL: &[char] = &['(', ')', '[', ']', '{', '}', '"', '^', '~', ':', '/'];
 
-impl Parser {
+impl Parser<'_> {
     fn peek(&self) -> Option<char> {
         self.chars.get(self.at).copied()
     }
@@ -102,6 +111,7 @@ impl Parser {
     /// Clauses up to the end, or up to the `)` of a group.
     fn query(&mut self, nested: bool) -> Result<Vec<(Occur, Node)>, String> {
         let mut clauses: Vec<(Occur, Node)> = Vec::new();
+        let mut is_first = true;
         loop {
             self.skip_spaces();
             match self.peek() {
@@ -112,10 +122,11 @@ impl Parser {
             }
             if let Some(words) = self.words() {
                 self.add(&mut clauses, Conj::None, Modifier::None, words);
+                is_first = false;
                 continue;
             }
             let mut conj = Conj::None;
-            if !clauses.is_empty() {
+            if !is_first {
                 if self.keyword("AND") || self.eat("&&") {
                     if self.keyword("AND") {
                         self.at += 3;
@@ -147,6 +158,7 @@ impl Parser {
             }
             let node = self.clause()?;
             self.add(&mut clauses, conj, modifier, node);
+            is_first = false;
         }
         Ok(clauses)
     }
@@ -160,6 +172,9 @@ impl Parser {
             if self.operator == Operator::And && conj == Conj::Or && *last != Occur::MustNot {
                 *last = Occur::Should;
             }
+        }
+        if (self.is_gone)(self.field.as_deref(), &node) {
+            return;
         }
         let prohibited = modifier == Modifier::Not;
         let required = match self.operator {
@@ -206,10 +221,14 @@ impl Parser {
                 if self.depth > MAX_DEPTH {
                     return Err(too_deep(MAX_DEPTH, self.depth));
                 }
-                let clauses = self.query(true)?;
-                if clauses.is_empty() {
+                self.skip_spaces();
+                if self.peek() == Some(')') {
                     return Err("Encountered \")\": expected a clause".to_owned());
                 }
+                let inner = field.clone().or_else(|| self.field.clone());
+                let outer = std::mem::replace(&mut self.field, inner);
+                let clauses = self.query(true)?;
+                self.field = outer;
                 self.depth -= 1;
                 if !self.eat(")") {
                     return Err("Encountered \"<EOF>\": expected \")\"".to_owned());

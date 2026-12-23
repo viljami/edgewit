@@ -30,7 +30,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         let value = no_null("simple_query_string", param)?;
         match param.name.as_str() {
             "query" => query = Some(text(value)),
-            "fields" => parsed.fields = multi_match::field_list(value)?,
+            "fields" => parsed.fields = multi_match::field_list("simple_query_string", value)?,
             "default_operator" => parsed.default_operator = operator(&text(value))?,
             "analyzer" => parsed.analyzer = Some(text(value)),
             "lenient" => parsed.lenient = Some(value.to_value() == Value::Bool(true)),

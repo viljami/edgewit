@@ -1,7 +1,7 @@
 //! `match_none`: no document at all.
 //! <https://docs.opensearch.org/3.10/query-dsl/match-all/>
 
-use super::query::{Query, float, object, unsupported};
+use super::query::{Query, boost, object, unsupported};
 use crate::{error::IndexError, json_tree::Node};
 
 /// Why it finds nothing, as Lucene shows it.
@@ -16,7 +16,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
     for param in object("match_none", body)? {
         match param.name.as_str() {
             "boost" => {
-                float("match_none", param)?;
+                boost("match_none", &param.value)?;
             }
             "_name" => {}
             _ => return Err(unsupported("match_none", param)),
