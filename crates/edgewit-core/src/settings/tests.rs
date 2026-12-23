@@ -116,7 +116,7 @@ fn updated(
 ) -> Result<IndexSettings, crate::error::IndexError> {
     let mut settings = settings.clone();
     let mappings = mappings(&serde_json::json!({"@timestamp": {"type": "date"}}));
-    settings.update(&update(body)?, "logs", "uuid1", &mappings)?;
+    settings.update(&update(body)?, "logs", "uuid1", &mappings, false)?;
     Ok(settings)
 }
 
@@ -222,6 +222,7 @@ fn update_to_retention_needs_the_index_timestamp_field() {
             "logs",
             "uuid1",
             &mappings(&serde_json::json!({})),
+            false,
         )
         .unwrap_err();
     assert_eq!(err.kind, crate::error::ErrorKind::IllegalArgumentException);
@@ -362,6 +363,7 @@ fn null_removes_an_allocation_filter() {
             "logs",
             "uuid",
             &crate::mapping::Mappings::default(),
+            false,
         )
         .unwrap();
     assert!(settings.routing_allocation.is_empty());

@@ -8,6 +8,10 @@ use tantivy::{
 use super::{Positioned, encode, json_objects};
 use crate::{analysis::Analyzer, fields::Indexed};
 
+fn named(name: &str) -> Analyzer {
+    Analyzer::named(name).unwrap()
+}
+
 /// The tokens and positions the tokenizer reads from `encoded`.
 fn read_back(encoded: &str) -> Vec<(String, usize)> {
     let mut tokenizer = Positioned;
@@ -22,7 +26,7 @@ fn read_back(encoded: &str) -> Vec<(String, usize)> {
 
 #[test]
 fn one_value_keeps_its_positions_and_counts_its_tokens() {
-    let (encoded, length) = encode(&[("The quick fox", Analyzer::Standard)]);
+    let (encoded, length) = encode(&["The quick fox"], &named("standard"));
 
     assert_eq!(
         read_back(&encoded),
@@ -33,7 +37,7 @@ fn one_value_keeps_its_positions_and_counts_its_tokens() {
 
 #[test]
 fn later_values_start_a_position_gap_after_the_last_token() {
-    let (encoded, length) = encode(&[("a b", Analyzer::Standard), ("c", Analyzer::Standard)]);
+    let (encoded, length) = encode(&["a b", "c"], &named("standard"));
 
     assert_eq!(
         read_back(&encoded),
@@ -44,7 +48,7 @@ fn later_values_start_a_position_gap_after_the_last_token() {
 
 #[test]
 fn stop_words_leave_gaps_and_do_not_count() {
-    let (encoded, length) = encode(&[("the fox and dog", Analyzer::Stop)]);
+    let (encoded, length) = encode(&["the fox and dog"], &named("stop"));
 
     assert_eq!(read_back(&encoded), [("fox".into(), 1), ("dog".into(), 3)]);
     assert_eq!(length, 2);
@@ -52,7 +56,7 @@ fn stop_words_leave_gaps_and_do_not_count() {
 
 #[test]
 fn separator_chars_are_dropped_from_tokens() {
-    let (encoded, _) = encode(&[("a\u{1F}b\u{1E}c", Analyzer::Keyword)]);
+    let (encoded, _) = encode(&["a\u{1F}b\u{1E}c"], &named("keyword"));
 
     assert_eq!(read_back(&encoded), [("abc".into(), 0)]);
 }
@@ -63,11 +67,11 @@ fn only_text_values_make_objects() {
         ("k".to_owned(), Indexed::Keyword("x".into())),
         (
             "t".to_owned(),
-            Indexed::Text("Hello world".into(), Analyzer::Standard),
+            Indexed::Text("Hello world".into(), named("standard")),
         ),
         (
             "t".to_owned(),
-            Indexed::Text("again".into(), Analyzer::Standard),
+            Indexed::Text("again".into(), named("standard")),
         ),
     ];
 
@@ -90,11 +94,11 @@ fn values_without_tokens_have_length_zero() {
     let values = [
         (
             "empty".to_owned(),
-            Indexed::Text(String::new(), Analyzer::Standard),
+            Indexed::Text(String::new(), named("standard")),
         ),
         (
             "stop".to_owned(),
-            Indexed::Text("the a".into(), Analyzer::Stop),
+            Indexed::Text("the a".into(), named("stop")),
         ),
     ];
 

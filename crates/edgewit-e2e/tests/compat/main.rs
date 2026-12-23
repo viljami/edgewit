@@ -18,9 +18,16 @@ mod transcript;
 
 mod aggregations;
 mod aliases;
+mod analysis_char_filters;
+mod analysis_errors;
+mod analysis_filters;
+mod analysis_index;
+mod analysis_stemmers;
+mod analysis_tokenizers;
 mod analyze;
 mod analyze_cjk;
 mod analyze_languages;
+mod analyzed;
 mod auto_create;
 mod bulk;
 mod cardinality;

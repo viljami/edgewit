@@ -1,42 +1,80 @@
-//! Token filters against what OpenSearch 3.10.1's `_analyze` returned for the same tokens.
+//! Token filters against what OpenSearch 3.10.1's `_analyze` returned for the same tokens. What each filter does with its
+//! settings is in the compat tests (`analysis_filters.rs`).
 
 use rstest::rstest;
+use serde_json::{Value, json};
 
 use super::Filter;
-use crate::analysis::tokenizer::Tokenizer;
+use crate::analysis::{
+    chain::{Chain, Component},
+    params::Params,
+    refusal::Refusal,
+    tokenizer::Tokenizer,
+};
 
-fn after(filter: &Filter, text: &str) -> Vec<(String, u32)> {
-    filter
-        .apply(Tokenizer::Whitespace(255).tokenize(text))
+fn define(settings: &Value) -> Result<Option<Filter>, Refusal> {
+    let kind = settings["type"].as_str().unwrap();
+    Filter::define("it", kind, &Params::new(settings.as_object().unwrap()))
+}
+
+fn after(filter: Filter, text: &str) -> Vec<(String, u32)> {
+    let chain = Chain {
+        char_filters: Vec::new(),
+        tokenizer: Component::new("whitespace", Tokenizer::Whitespace(255)),
+        filters: vec![Component::new("it", filter)],
+    };
+    let tokens = chain.run(text).list;
+    tokens
         .into_iter()
         .map(|token| (token.text, token.position))
         .collect()
 }
 
 #[rstest]
-#[case::lowercase(Filter::Lowercase, "Ab İ", &[("ab", 0), ("i", 1)])]
-#[case::uppercase(Filter::Uppercase, "ab ß ŉ", &[("AB", 0), ("ß", 1), ("ŉ", 2)])]
-#[case::stop_keeps_gaps(Filter::english_stop(), "the fox and dog", &[("fox", 1), ("dog", 3)])]
-#[case::stop_is_case_sensitive(Filter::english_stop(), "The fox", &[("The", 0), ("fox", 1)])]
+#[case::lowercase(json!({"type": "lowercase"}), "Ab İ", &[("ab", 0), ("i", 1)])]
+#[case::uppercase(json!({"type": "uppercase"}), "ab ß ŉ", &[("AB", 0), ("ß", 1), ("ŉ", 2)])]
+#[case::stop_keeps_gaps(json!({"type": "stop"}), "the fox and dog", &[("fox", 1), ("dog", 3)])]
+#[case::stop_is_case_sensitive(json!({"type": "stop"}), "The fox", &[("The", 0), ("fox", 1)])]
 #[case::stop_ignore_case(
-    Filter::Stop { words: vec!["the".into(), "A".into()], ignore_case: true },
+    json!({"type": "stop", "stopwords": ["the", "A"], "ignore_case": true}),
     "The A an",
     &[("an", 2)]
 )]
-fn filters(#[case] filter: Filter, #[case] text: &str, #[case] expected: &[(&str, u32)]) {
+fn filters(#[case] settings: Value, #[case] text: &str, #[case] expected: &[(&str, u32)]) {
+    let filter = define(&settings).unwrap().unwrap();
     let expected: Vec<(String, u32)> = expected
         .iter()
         .map(|&(word, position)| (word.to_owned(), position))
         .collect();
-    assert_eq!(after(&filter, text), expected);
+
+    assert_eq!(after(filter, text), expected);
 }
 
-#[test]
-fn filters_by_name() {
-    assert_eq!(Filter::named("stop"), Some(Filter::english_stop()));
-    assert_eq!(
-        Filter::named("lowercase").map(|f| f.name()),
-        Some("lowercase")
-    );
-    assert_eq!(Filter::named("asciifolding"), None);
+#[rstest]
+#[case::builtin("lowercase", true)]
+#[case::with_defaults_of_its_own("truncate", true)]
+#[case::needs_settings("keep", false)]
+#[case::unknown("nope", false)]
+fn filters_by_name(#[case] name: &str, #[case] found: bool) {
+    assert_eq!(Filter::named(name).unwrap().is_some(), found);
+}
+
+/// OpenSearch cuts a pattern such as `internat*` only with a `truncate` that the index defines.
+#[rstest]
+#[case::defined(define(&json!({"type": "truncate", "length": 3})), true)]
+#[case::builtin(Filter::named("truncate"), false)]
+#[case::stemmer(Filter::named("porter_stem"), false)]
+#[case::folding(Filter::named("asciifolding"), true)]
+fn filters_of_patterns(#[case] filter: Result<Option<Filter>, Refusal>, #[case] normalizes: bool) {
+    assert_eq!(filter.unwrap().unwrap().normalizes(), normalizes);
+}
+
+/// What OpenSearch has and Edgewit does not is refused by name, never accepted and ignored.
+#[rstest]
+#[case(json!({"type": "synonym"}), "filter [synonym] is not supported by Edgewit: see the compatibility page")]
+#[case(json!({"type": "keep", "keep_words_path": "a.txt"}), "[keep_words_path] is not supported by Edgewit: see the compatibility page")]
+#[case(json!({"type": "asciifolding", "preserve_original": true}), "[preserve_original] is not supported by Edgewit: see the compatibility page")]
+#[case(json!({"type": "stemmer", "language": "kstem"}), "the stemmer [kstem] is not supported by Edgewit: see the compatibility page")]
+fn filters_that_edgewit_does_not_have(#[case] settings: Value, #[case] reason: &str) {
+    assert_eq!(define(&settings).unwrap_err().into_error().reason, reason);
 }

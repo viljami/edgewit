@@ -1,0 +1,133 @@
+---
+source: crates/edgewit-e2e/tests/compat/analysis_index.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "explanations": [
+        {
+          "explanation": "plain:the plain:foxes",
+          "index": "{index}",
+          "valid": true
+        }
+      ],
+      "valid": true
+    },
+    "location": null,
+    "request": "POST /{index}/_validate/query?explain=true {\"query\":{\"match\":{\"plain\":\"the FOXES\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "explanations": [
+        {
+          "explanation": "page:the page:foxes",
+          "index": "{index}",
+          "valid": true
+        }
+      ],
+      "valid": true
+    },
+    "location": null,
+    "request": "POST /{index}/_validate/query?explain=true {\"query\":{\"match\":{\"page\":\"the FOXES\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "explanations": [
+        {
+          "explanation": "start:the start:foxes",
+          "index": "{index}",
+          "valid": true
+        }
+      ],
+      "valid": true
+    },
+    "location": null,
+    "request": "POST /{index}/_validate/query?explain=true {\"query\":{\"match\":{\"start\":\"the FOXES\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "explanations": [
+        {
+          "explanation": "same:fox",
+          "index": "{index}",
+          "valid": true
+        }
+      ],
+      "valid": true
+    },
+    "location": null,
+    "request": "POST /{index}/_validate/query?explain=true {\"query\":{\"match\":{\"same\":\"the FOXES\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "code": {
+              "analyzer": "code",
+              "type": "text"
+            },
+            "page": {
+              "analyzer": "page",
+              "type": "text"
+            },
+            "plain": {
+              "analyzer": "default",
+              "type": "text"
+            },
+            "same": {
+              "analyzer": "page",
+              "search_analyzer": "page",
+              "type": "text"
+            },
+            "short": {
+              "analyzer": "short",
+              "type": "text"
+            },
+            "start": {
+              "analyzer": "starts",
+              "search_analyzer": "standard",
+              "type": "text"
+            },
+            "suomi": {
+              "analyzer": "stems",
+              "type": "text"
+            },
+            "tags": {
+              "analyzer": "tags",
+              "type": "text"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  }
+]

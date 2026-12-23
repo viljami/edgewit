@@ -108,6 +108,9 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::RejectedExecutionException => {
             IndexError::of(kind, "Trying to create too many scroll contexts.")
         }
+        ErrorKind::ClassNotFoundException => {
+            IndexError::of(kind, "org.tartarus.snowball.ext.ZzStemmer")
+        }
         ErrorKind::SearchException => {
             IndexError::of(kind, "`search_after` cannot be used in a scroll context.")
         }
@@ -131,6 +134,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::invalid_name(ErrorKind::InvalidIndexNameException, StatusCode::BAD_REQUEST)]
 #[case::already_exists(ErrorKind::ResourceAlreadyExistsException, StatusCode::BAD_REQUEST)]
 #[case::illegal_argument(ErrorKind::IllegalArgumentException, StatusCode::BAD_REQUEST)]
+#[case::class_not_found(ErrorKind::ClassNotFoundException, StatusCode::BAD_REQUEST)]
 #[case::parse(ErrorKind::ParseException, StatusCode::BAD_REQUEST)]
 #[case::mapper_parsing(ErrorKind::MapperParsingException, StatusCode::BAD_REQUEST)]
 #[case::settings(ErrorKind::SettingsException, StatusCode::BAD_REQUEST)]

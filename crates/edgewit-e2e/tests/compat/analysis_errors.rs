@@ -1,0 +1,119 @@
+//! The definitions in `index.analysis` that OpenSearch 3.10.1 refuses, with its words.
+//! <https://docs.opensearch.org/3.10/analyzers/custom-analyzer/>
+
+use reqwest::StatusCode;
+use rstest::rstest;
+use serde_json::{Value, json};
+
+use crate::{call::call, index::unique_name};
+
+/// The error of creating an index with `analysis`: `type: reason`, and after each ` | ` the reason of an analyzer that
+/// cannot be built.
+async fn refused_create(analysis: &Value) -> String {
+    let body = json!({"settings": {"analysis": analysis}});
+    let (status, answer) = call(
+        "PUT",
+        &format!("/{}", unique_name("analysis-refused")),
+        Some(&body.to_string()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    let error = &answer["error"];
+    let text = |value: &Value| value.as_str().unwrap().to_owned();
+    let mut reasons = vec![format!(
+        "{}: {}",
+        text(&error["type"]),
+        text(&error["reason"])
+    )];
+    if let Some(suppressed) = error["suppressed"].as_array() {
+        reasons.extend(suppressed.iter().map(|error| text(&error["reason"])));
+    }
+    reasons.join(" | ")
+}
+
+#[rstest]
+#[case::analyzer_without_a_tokenizer(json!({"analyzer": {"my": {"type": "custom"}}}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Custom Analyzer [my] must be configured with a tokenizer")]
+#[case::analyzer_with_an_unknown_tokenizer(json!({"analyzer": {"my": {"type": "custom", "tokenizer": "zz"}}}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Custom Analyzer [my] failed to find tokenizer under name [zz]")]
+#[case::analyzer_with_an_unknown_filter(json!({"analyzer": {"my": {"type": "custom", "tokenizer": "standard", "filter": "zz"}}}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Custom Analyzer [my] failed to find filter under name [zz]")]
+#[case::analyzer_with_an_unknown_char_filter(json!({"analyzer": {"my": {"type": "custom", "tokenizer": "standard", "char_filter": ["zz"]}}}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Custom Analyzer [my] failed to find char_filter under name [zz]")]
+#[case::analyzer_with_a_filter_that_needs_settings(json!({"analyzer": {"my": {"type": "custom", "tokenizer": "standard", "filter": ["lowercase", "keep"]}}}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Custom Analyzer [my] failed to find filter under name [keep]")]
+#[case::two_analyzers_that_fail(json!({"analyzer": {"a": {"type": "custom"}, "b": {"type": "custom", "tokenizer": "zz"}}}), "illegal_argument_exception: Failed to build analyzers: [a, b] | [a] Custom Analyzer [a] must be configured with a tokenizer | [b] Custom Analyzer [b] failed to find tokenizer under name [zz]")]
+#[case::analyzer_of_an_unknown_type(json!({"analyzer": {"my": {"type": "zz"}}}), "illegal_argument_exception: Unknown analyzer type [zz] for [my]")]
+#[case::analyzer_without_type_and_tokenizer(json!({"analyzer": {"my": {"filter": ["lowercase"]}}}), "illegal_argument_exception: analyzer [my] must specify either an analyzer type, or a tokenizer")]
+#[case::analyzer_with_an_underscore(json!({"analyzer": {"_my": {"type": "standard"}}}), "illegal_argument_exception: analyzer name must not start with '_'. got \"_my\"")]
+#[case::analyzer_that_is_no_object(json!({"analyzer": {"my": "x"}}), "settings_exception: Failed to get setting group for [index.analysis.analyzer.] setting prefix and setting [index.analysis.analyzer.my] because of a missing '.'")]
+#[case::gap_that_is_no_number(json!({"analyzer": {"my": {"type": "custom", "tokenizer": "standard", "position_increment_gap": "x"}}}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Failed to parse int setting [position_increment_gap] with value [x]")]
+#[case::standard_analyzer_with_length_0(json!({"analyzer": {"my": {"type": "standard", "max_token_length": 0}}}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] maxTokenLength must be greater than zero")]
+#[case::standard_analyzer_with_length_x(json!({"analyzer": {"my": {"type": "standard", "max_token_length": "x"}}}), "settings_exception: Failed to parse int setting [max_token_length] with value [x]")]
+#[case::unused_filter_of_an_unknown_type(json!({"filter": {"f": {"type": "zz"}}}), "illegal_argument_exception: Unknown filter type [zz] for [f]")]
+#[tokio::test]
+async fn analyzers(#[case] analysis: Value, #[case] expected: &str) {
+    assert_eq!(refused_create(&analysis).await, expected);
+}
+
+#[rstest]
+#[case::filter_of_an_unknown_type(json!({"type": "zz"}), "illegal_argument_exception: Unknown filter type [zz] for [it]")]
+#[case::filter_without_a_type(json!({"min": 1}), "illegal_argument_exception: filter [it] must specify either an analyzer type, or a tokenizer")]
+#[case::length_that_is_no_number(json!({"type": "length", "min": "x"}), "settings_exception: Failed to parse int setting [min] with value [x]")]
+#[case::length_below_0(json!({"type": "length", "min": -1}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] minimum length must be greater than or equal to zero")]
+#[case::length_max_below_min(json!({"type": "length", "min": 5, "max": 2}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] maximum length must not be greater than minimum length")]
+#[case::truncate_without_length(json!({"type": "truncate"}), "illegal_argument_exception: length parameter must be provided")]
+#[case::limit_of_0(json!({"type": "limit", "max_token_count": 0}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] maxTokenCount must be greater than zero")]
+#[case::keep_types_without_types(json!({"type": "keep_types"}), "illegal_argument_exception: keep_types requires `types` to be configured")]
+#[case::keep_types_mode(json!({"type": "keep_types", "types": ["a"], "mode": "x"}), "illegal_argument_exception: `keep_types` tokenfilter mode can only be [include] or [exclude] but was [x].")]
+#[case::keep_without_words(json!({"type": "keep"}), "illegal_argument_exception: keep requires either `keep_words` or `keep_words_path` to be configured")]
+#[case::stemmer_of_an_unknown_language(json!({"type": "stemmer", "language": "zz"}), "illegal_argument_exception: Invalid stemmer class specified: Zz")]
+#[case::snowball_of_an_unknown_language(json!({"type": "snowball", "language": "zz"}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Invalid stemmer class specified: Zz")]
+#[case::lowercase_of_an_unknown_language(json!({"type": "lowercase", "language": "zz"}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] language [zz] not support for lower case")]
+#[case::stop_flag_that_is_no_boolean(json!({"type": "stop", "ignore_case": "x"}), "illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.")]
+#[case::elision_without_articles(json!({"type": "elision"}), "illegal_argument_exception: elision filter requires [articles] or [articles_path] setting")]
+#[case::keyword_marker_without_words(json!({"type": "keyword_marker"}), "illegal_argument_exception: keyword filter requires either `keywords`, `keywords_path`, or `keywords_pattern` to be configured")]
+#[case::keyword_marker_with_both(json!({"type": "keyword_marker", "keywords": ["a"], "keywords_pattern": "b"}), "illegal_argument_exception: cannot specify both `keywords_pattern` and `keywords` or `keywords_path`")]
+#[case::stemmer_override_without_rules(json!({"type": "stemmer_override"}), "illegal_argument_exception: stemmer override filter requires either `rules` or `rules_path` to be configured")]
+#[case::fingerprint_separator(json!({"type": "fingerprint", "separator": "ab"}), "illegal_argument_exception: Setting [separator] must be a single, non-null character. [ab] was provided.")]
+#[case::pattern_replace_without_a_pattern(json!({"type": "pattern_replace"}), "illegal_argument_exception: pattern is missing for [it] token filter of type 'pattern_replace'")]
+#[tokio::test]
+async fn filters(#[case] filter: Value, #[case] expected: &str) {
+    let analysis = json!({
+        "filter": {"it": filter},
+        "analyzer": {"my": {"tokenizer": "standard", "filter": ["it"]}},
+    });
+
+    assert_eq!(refused_create(&analysis).await, expected);
+}
+
+#[rstest]
+#[case::tokenizer_of_an_unknown_type(json!({"type": "zz"}), "illegal_argument_exception: Unknown tokenizer type [zz] for [it]")]
+#[case::tokenizer_without_a_type(json!({"max": 1}), "illegal_argument_exception: tokenizer [it] must specify either an analyzer type, or a tokenizer")]
+#[case::ngram_too_far_apart(json!({"type": "ngram", "min_gram": 1, "max_gram": 5}), "illegal_argument_exception: The difference between max_gram and min_gram in NGram Tokenizer must be less than or equal to: [1] but was [4]. This limit can be set by changing the [index.max_ngram_diff] index level setting.")]
+#[case::ngram_min_above_max(json!({"type": "edge_ngram", "min_gram": 3, "max_gram": 2}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] minGram must not be greater than maxGram")]
+#[case::ngram_min_0(json!({"type": "ngram", "min_gram": 0, "max_gram": 1}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] minGram must be greater than zero")]
+#[case::ngram_token_chars(json!({"type": "ngram", "token_chars": ["zz"]}), "illegal_argument_exception: Unknown token type: 'zz', must be one of [symbol, private_use, paragraph_separator, start_punctuation, unassigned, enclosing_mark, connector_punctuation, letter_number, other_number, math_symbol, lowercase_letter, space_separator, surrogate, initial_quote_punctuation, decimal_digit_number, digit, other_punctuation, dash_punctuation, currency_symbol, non_spacing_mark, custom, format, modifier_letter, control, uppercase_letter, other_symbol, end_punctuation, modifier_symbol, other_letter, line_separator, titlecase_letter, letter, punctuation, combining_spacing_mark, final_quote_punctuation, whitespace]")]
+#[case::pattern_without_the_group(json!({"type": "pattern", "pattern": "a", "group": 2}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] invalid group specified: pattern only has: 0 capturing groups")]
+#[case::path_delimiter(json!({"type": "path_hierarchy", "delimiter": "ab"}), "illegal_argument_exception: delimiter must be a one char value")]
+#[case::ngram_old_name(json!({"type": "nGram"}), "illegal_argument_exception: The [nGram] tokenizer name was deprecated pre 1.0. Please change the tokenizer name to [ngram] for indices created in versions 3.0 or higher instead.")]
+#[tokio::test]
+async fn tokenizers(#[case] tokenizer: Value, #[case] expected: &str) {
+    let analysis = json!({
+        "tokenizer": {"it": tokenizer},
+        "analyzer": {"my": {"tokenizer": "it"}},
+    });
+
+    assert_eq!(refused_create(&analysis).await, expected);
+}
+
+#[rstest]
+#[case::char_filter_of_an_unknown_type(json!({"type": "zz"}), "illegal_argument_exception: Unknown char_filter type [zz] for [it]")]
+#[case::char_filter_without_a_type(json!({"a": 1}), "illegal_argument_exception: char_filter [it] must specify either an analyzer type, or a tokenizer")]
+#[case::mapping_without_mappings(json!({"type": "mapping"}), "illegal_argument_exception: mapping requires either `mappings` or `mappings_path` to be configured")]
+#[case::mapping_twice(json!({"type": "mapping", "mappings": ["a=>b", "a=>c"]}), "illegal_argument_exception: match \"a\" was already added")]
+#[case::char_filter_without_a_pattern(json!({"type": "pattern_replace"}), "illegal_argument_exception: pattern is missing for [it] char filter of type 'pattern_replace'")]
+#[tokio::test]
+async fn char_filters(#[case] char_filter: Value, #[case] expected: &str) {
+    let analysis = json!({
+        "char_filter": {"it": char_filter},
+        "analyzer": {"my": {"tokenizer": "standard", "char_filter": ["it"]}},
+    });
+
+    assert_eq!(refused_create(&analysis).await, expected);
+}
