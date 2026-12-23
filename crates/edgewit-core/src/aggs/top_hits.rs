@@ -5,15 +5,15 @@
 
 use serde_json::{Map, Value, json};
 
+use self::condition::condition;
 use super::{
-    calendar,
     filters::Filters,
     request::{Agg, AggKind},
 };
 use crate::{
     breaker::{self, Charge},
     error::IndexError,
-    json_tree::{self, Kind, Node},
+    json_tree::{Kind, Node},
     search::{
         self, Target,
         query::{Bool, Query},
@@ -21,6 +21,9 @@ use crate::{
     },
     stop,
 };
+
+mod condition;
+pub use condition::condition_dsl;
 
 /// OpenSearch's default `size` for `top_hits`.
 const DEFAULT_SIZE: i64 = 3;
@@ -214,72 +217,6 @@ pub fn in_order<'a>(filters: &Filters, buckets: &'a mut Map<String, Value>) -> V
         .collect();
     placed.sort_by_key(|(place, _)| *place);
     placed.into_iter().map(|(_, bucket)| bucket).collect()
-}
-
-/// The query that selects the documents of the bucket at `place`, from what made it or from its rendered key.
-fn condition(agg: &Agg, place: usize, bucket: &Value) -> Option<Query> {
-    match &agg.kind {
-        AggKind::Filter(query) => return Some((**query).clone()),
-        AggKind::Filters(filters) => return Some(filters.query(place)),
-        _ => {}
-    }
-    let dsl = condition_dsl(agg, bucket)?;
-    let node = json_tree::parse(&dsl.to_string()).ok()?;
-    search::query::parse(&node).ok()
-}
-
-/// The query, as query DSL, that selects a bucket's documents, from its rendered key: a `term` for a `terms`
-/// bucket, a `range` for a histogram or range bucket, no value for a `missing`.
-#[must_use]
-pub fn condition_dsl(agg: &Agg, bucket: &Value) -> Option<Value> {
-    let field = agg.source.field.as_deref()?;
-    if matches!(agg.kind, AggKind::Missing) {
-        return Some(if agg.source.missing.is_some() {
-            json!({"match_none": {}})
-        } else {
-            json!({"bool": {"must_not": [{"exists": {"field": field}}]}})
-        });
-    }
-    let key = bucket.get("key");
-    let range = |gte: Option<Value>, lt: Option<Value>, format: Option<&str>| {
-        let mut bounds = Map::new();
-        bounds.extend(gte.map(|gte| ("gte".to_owned(), gte)));
-        bounds.extend(lt.map(|lt| ("lt".to_owned(), lt)));
-        bounds.extend(format.map(|format| ("format".to_owned(), json!(format))));
-        json!({"range": {field: bounds}})
-    };
-    Some(match &agg.kind {
-        AggKind::Terms { .. } => {
-            let value = match (bucket.get("key_as_string"), key?) {
-                // Boolean keys show as 0 and 1, with the value as text.
-                (Some(Value::String(text)), Value::Number(_))
-                    if text == "true" || text == "false" =>
-                {
-                    json!(text == "true")
-                }
-                (_, key) => key.clone(),
-            };
-            json!({"term": {field: {"value": value}}})
-        }
-        AggKind::Histogram { interval, .. } => {
-            let start = key?.as_f64()?;
-            range(Some(json!(start)), Some(json!(start + interval)), None)
-        }
-        AggKind::DateHistogram { interval, zone, .. } => {
-            let start = key?.as_i64()?;
-            let end = interval.map_or(start, |interval| calendar::next_in(interval, zone, start));
-            range(Some(json!(start)), Some(json!(end)), Some("epoch_millis"))
-        }
-        AggKind::Range { .. } => range(
-            bucket.get("from").cloned(),
-            bucket.get("to").cloned(),
-            bucket
-                .get("from_as_string")
-                .or(bucket.get("to_as_string"))
-                .map(|_| "epoch_millis"),
-        ),
-        _ => return None,
-    })
 }
 
 fn run(

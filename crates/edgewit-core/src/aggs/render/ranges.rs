@@ -42,32 +42,47 @@ pub(super) fn range(
             .total_cmp(&bound(b.0, f64::NEG_INFINITY))
             .then(bound(a.1, f64::INFINITY).total_cmp(&bound(b.1, f64::INFINITY)))
     });
+    let rows = entries.into_iter().map(|(from, to, key, bucket)| {
+        let text = |x: Option<f64>| {
+            x.map_or_else(
+                || "*".into(),
+                |x| shown(x).unwrap_or_else(|| java_double(x)),
+            )
+        };
+        let key = key.unwrap_or_else(|| format!("{}-{}", text(from), text(to)));
+        let mut bounds = Map::new();
+        for (name, x) in [("from", from), ("to", to)] {
+            if let Some(x) = x {
+                bounds.insert(name.into(), number(x));
+                if let Some(text) = shown(x) {
+                    bounds.insert(format!("{name}_as_string"), text.into());
+                }
+            }
+        }
+        ((key, bounds), bucket)
+    });
+    listed(agg, plan, rows, keyed, charge)
+}
+
+/// The buckets of `rows`, each with its key and its bounds as they show.
+pub(super) fn listed(
+    agg: &Agg,
+    plan: &Plan,
+    rows: impl Iterator<Item = ((String, Map<String, Value>), Bucket)>,
+    keyed: bool,
+    charge: &Charge,
+) -> Result<Value, IndexError> {
     let mut list = Vec::new();
     let mut by_key = Map::new();
-    for (from, to, key, bucket) in entries {
+    for ((key, bounds), bucket) in rows {
         if stop::shown() {
             break;
         }
-        let text = |x: Option<f64>| x.map(|x| shown(x).unwrap_or_else(|| java_double(x)));
-        let key = key.unwrap_or_else(|| {
-            format!(
-                "{}-{}",
-                text(from).unwrap_or_else(|| "*".into()),
-                text(to).unwrap_or_else(|| "*".into())
-            )
-        });
         let mut out = Map::new();
         if !keyed {
             out.insert("key".into(), key.clone().into());
         }
-        for (name, x) in [("from", from), ("to", to)] {
-            if let Some(x) = x {
-                out.insert(name.into(), number(x));
-                if let Some(text) = shown(x) {
-                    out.insert(format!("{name}_as_string"), text.into());
-                }
-            }
-        }
+        out.extend(bounds);
         out.insert("doc_count".into(), bucket.count.into());
         out.extend(render(&agg.subs, &plan.subs, bucket.subs, charge)?);
         breaker::grew(breaker::bucket(&out));

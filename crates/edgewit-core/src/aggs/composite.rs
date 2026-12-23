@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 
 use super::{
     body,
+    pipeline::class,
     request::{Agg, AggKind, Order, Source},
 };
 use crate::{
@@ -271,7 +272,7 @@ fn below(aggs: &[Agg], barrier: Option<&AggKind>) -> Result<(), IndexError> {
             (AggKind::Composite(composite), Some(parent)) if composite.multi.is_none() => {
                 return Err(IndexError::illegal_argument(format!(
                     "[composite] aggregation cannot be used with a parent aggregation of type: [{}]",
-                    factory(parent)
+                    class::factory(parent)
                 )));
             }
             (AggKind::Nested(_) | AggKind::ReverseNested(_) | AggKind::Filter(_), barrier) => {
@@ -282,25 +283,6 @@ fn below(aggs: &[Agg], barrier: Option<&AggKind>) -> Result<(), IndexError> {
         below(subs_of(aggs, agg), own)?;
     }
     Ok(())
-}
-
-/// The Java factory OpenSearch names for a parent aggregation in its error.
-fn factory(kind: &AggKind) -> &'static str {
-    match kind {
-        AggKind::Terms { .. } => "TermsAggregatorFactory",
-        AggKind::Histogram { .. } => "HistogramAggregatorFactory",
-        AggKind::DateHistogram { .. } => "DateHistogramAggregatorFactory",
-        AggKind::Range { dates: None, .. } => "RangeAggregatorFactory",
-        AggKind::Range { .. } => "DateRangeAggregatorFactory",
-        AggKind::Filters(_) => "FiltersAggregatorFactory",
-        AggKind::Composite(composite) if composite.multi.is_some() => {
-            "MultiTermsAggregationFactory"
-        }
-        AggKind::Composite(_) => "CompositeAggregationFactory",
-        AggKind::Missing => "MissingAggregatorFactory",
-        AggKind::Global => "GlobalAggregatorFactory",
-        _ => "AggregatorFactory",
-    }
 }
 
 /// Whether a `composite` or `multi_terms` is among `aggs`, at any depth.

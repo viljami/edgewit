@@ -81,6 +81,12 @@ impl Node {
         }
     }
 
+    /// The value as text: a string as it is, anything else as JSON.
+    #[must_use]
+    pub fn as_text(&self) -> String {
+        self.as_str().map_or_else(|| self.to_text(), str::to_owned)
+    }
+
     /// The value as JSON without spaces, its fields in their order.
     #[must_use]
     pub fn to_text(&self) -> String {

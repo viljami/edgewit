@@ -129,9 +129,12 @@ impl State {
             AggKind::TopHits(_) => Self::Cardinality(Distinct::new(0)),
             // A composite collects through the chain beside it (`composite::expand`).
             AggKind::Pipeline(_) | AggKind::Composite(_) => Self::Empty,
-            AggKind::Terms { .. } | AggKind::Histogram { .. } | AggKind::DateHistogram { .. } => {
-                Self::Buckets(Keyed::default())
-            }
+            AggKind::Terms { .. }
+            | AggKind::Histogram { .. }
+            | AggKind::DateHistogram { .. }
+            | AggKind::Grid(_)
+            | AggKind::RareTerms(_)
+            | AggKind::Adjacency(_) => Self::Buckets(Keyed::default()),
             AggKind::Filter(_)
             | AggKind::Missing
             | AggKind::Global
@@ -142,6 +145,8 @@ impl State {
                 Self::ranges(buckets, agg, shard)
             }
             AggKind::Range { ranges, .. } => Self::ranges(ranges.len(), agg, shard),
+            AggKind::IpRange(ranges) => Self::ranges(ranges.ranges.len(), agg, shard),
+            AggKind::GeoDistance(rings) => Self::ranges(rings.rings.len(), agg, shard),
         }
     }
 
@@ -359,8 +364,8 @@ fn collect_one(
             }
         }
         State::Ranges(buckets) => {
-            for (bucket, range) in buckets.iter_mut().zip(&plan.ranges) {
-                if is_inside(values, *range) {
+            for (place, bucket) in buckets.iter_mut().enumerate() {
+                if reader.takes(agg, plan, place, values) {
                     bucket.count += 1;
                     collect(
                         &agg.subs,
@@ -373,15 +378,6 @@ fn collect_one(
             }
         }
     }
-}
-
-/// Whether one of `values` is in the range.
-#[must_use]
-pub fn is_inside(values: &[Val], (from, to): (Option<f64>, Option<f64>)) -> bool {
-    values
-        .iter()
-        .filter_map(Val::number)
-        .any(|x| from.is_none_or(|from| x >= from) && to.is_none_or(|to| x < to))
 }
 
 /// The bucket a value falls in.

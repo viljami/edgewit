@@ -8,7 +8,12 @@ use serde_json::Value;
 use super::query::{Query, boost, object};
 use crate::{
     error::IndexError,
-    geo::{self, Point, Shape},
+    geo::{
+        self, Point, Shape,
+        bounds::{CORNERS, Sides},
+        cell::Grid,
+        distance::Distance,
+    },
     json_tree::{Field, Kind, Node},
 };
 
@@ -40,35 +45,26 @@ pub fn bounding_box(body: &Node) -> Result<Query, IndexError> {
         )
     })?;
     let corners = field.value.fields().ok_or_else(|| malformed(NAME, field))?;
-    let (mut top, mut left, mut bottom, mut right) = (None, None, None, None);
+    let mut sides = Sides::default();
     for corner in corners {
-        let point = || point(NAME, corner);
-        match corner.name.as_str() {
-            "top_left" => (top, left) = point().map(|p| (Some(p.lat), Some(p.lon)))?,
-            "bottom_right" => (bottom, right) = point().map(|p| (Some(p.lat), Some(p.lon)))?,
-            "top_right" => (top, right) = point().map(|p| (Some(p.lat), Some(p.lon)))?,
-            "bottom_left" => (bottom, left) = point().map(|p| (Some(p.lat), Some(p.lon)))?,
-            "top" => top = Some(coordinate(NAME, corner)?),
-            "left" => left = Some(coordinate(NAME, corner)?),
-            "bottom" => bottom = Some(coordinate(NAME, corner)?),
-            "right" => right = Some(coordinate(NAME, corner)?),
-            _ => return Err(unexpected(NAME, corner)),
+        if let Some(side) = sides.side(&corner.name) {
+            *side = Some(coordinate(NAME, corner)?);
+        } else if CORNERS.contains(&corner.name.as_str()) {
+            let place = point(NAME, corner)?;
+            sides.corner(&corner.name, &corner.value.to_value(), place);
+        } else {
+            return Err(unexpected(NAME, corner));
         }
     }
-    let (Some(top), Some(left), Some(bottom), Some(right)) = (top, left, bottom, right) else {
-        return Err(IndexError::parsing(
+    let bounds = sides.bounds().ok_or_else(|| {
+        IndexError::parsing(
             format!("failed to parse [{NAME}] query. could not find all four corners"),
             field.value.pos,
-        ));
-    };
+        )
+    })?;
     Ok(Query::Geo {
         field: field.name.clone(),
-        shape: Shape::Box {
-            top,
-            left,
-            bottom,
-            right,
-        },
+        shape: Shape::Box(bounds),
         boost: weight,
     })
 }
@@ -112,6 +108,59 @@ pub fn distance(body: &Node) -> Result<Query, IndexError> {
             metres,
         },
         boost: weight,
+    })
+}
+
+/// Parses `_geo_bucket`, a query of Edgewit's own: the documents in one bucket of a `geo_distance`, `geohash_grid` or
+/// `geotile_grid` aggregation, for the `top_hits` inside it, which may run on another node.
+///
+/// # Errors
+///
+/// OpenSearch's `parsing_exception` for an unknown query when it is not as [`crate::aggs`] writes it.
+pub fn bucket(body: &Node) -> Result<Query, IndexError> {
+    let value = body.to_value();
+    let shape = ring(&value["ring"]).or_else(|| cell(&value["cell"]));
+    let (Some(field), Some(shape)) = (value["field"].as_str(), shape) else {
+        return Err(IndexError::parsing("unknown query [_geo_bucket]", body.pos));
+    };
+    Ok(Query::Geo {
+        field: field.to_owned(),
+        shape,
+        boost: 1.0,
+    })
+}
+
+fn ring(value: &Value) -> Option<Shape> {
+    let number = |name: &str| value[name].as_f64();
+    Some(Shape::Ring {
+        distance: Distance {
+            origin: geo::parse_any(&value["origin"]).ok()?,
+            is_plane: value["is_plane"].as_bool()?,
+            unit: number("unit")?,
+        },
+        from: number("from")?,
+        to: number("to").unwrap_or(f64::INFINITY),
+    })
+}
+
+fn cell(value: &Value) -> Option<Shape> {
+    let grid = match value["grid"].as_str()? {
+        "geohash_grid" => Grid::Geohash,
+        _ => Grid::Tile,
+    };
+    let (precision, cell) = grid.named(value["key"].as_str()?)?;
+    let bounds = value["bounds"].as_object().and_then(|given| {
+        let mut sides = Sides::default();
+        for (name, degrees) in given {
+            *sides.side(name)? = degrees.as_f64();
+        }
+        sides.bounds()
+    });
+    Some(Shape::Cell {
+        bounds,
+        grid,
+        precision,
+        cell,
     })
 }
 
