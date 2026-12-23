@@ -110,6 +110,9 @@ pub struct IndexSettings {
     /// [`REPLICATION_TYPE`] `SEGMENT`: replicas copy the primary's segments instead of indexing (ADR 0100).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub segment_replication: bool,
+    /// Where a remote-backed index keeps its segments and its write-ahead log (ADR 0142).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote_store: Option<remote_store::RemoteStore>,
     /// How large a query, the mappings and a document may be ([`Limits`]).
     #[serde(flatten)]
     pub limits: Limits,
@@ -144,6 +147,7 @@ impl Default for IndexSettings {
             shards_per_node: None,
             follower_of: None,
             segment_replication: false,
+            remote_store: None,
             limits: Limits::default(),
             without_effect: std::collections::BTreeMap::new(),
             analysis: Definitions::default(),
@@ -208,8 +212,14 @@ impl IndexSettings {
     /// `illegal_argument_exception` for what spec §4 refuses beyond OpenSearch.
     pub fn parse(value: &Value) -> Result<Self, IndexError> {
         let mut settings = Self::default();
-        for (key, value) in flat(value) {
+        let (private, own): (Vec<_>, Vec<_>) = flat(value)
+            .into_iter()
+            .partition(|(key, _)| remote_store::is_known(key));
+        for (key, value) in own {
             settings.set(&key, value.as_deref())?;
+        }
+        for (key, value) in private {
+            remote_store::refuse_at_creation(&key, value.as_deref(), settings.segment_replication)?;
         }
         for (key, value) in analysis(value) {
             settings.analysis.set(&key, &value);
@@ -280,6 +290,9 @@ impl IndexSettings {
             (SHARDS_PER_NODE, value) => {
                 let limit = value.map(|value| whole::<i32, i32>(SHARDS_PER_NODE, value, -1));
                 self.shards_per_node = limit.transpose()?;
+            }
+            (key, _) if remote_store::is_known(key) => {
+                return Err(remote_store::refused_update(key));
             }
             (key, value) if allocation_filter(key).is_some() => {
                 let filter = allocation_filter(key).unwrap_or_default().to_owned();
@@ -443,6 +456,7 @@ pub mod defaults;
 mod follower;
 mod limits;
 pub mod placement;
+pub mod remote_store;
 mod replicas;
 mod time;
 mod update;

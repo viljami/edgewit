@@ -137,6 +137,8 @@ pub enum Command {
     Exclude(BTreeSet<String>),
     /// `_cluster/reroute` commands (ADR 0060), run in order; one that may no longer run is skipped.
     Reroute(Vec<reroute::Reroute>),
+    /// Primaries start again from their repositories (ADR 0142).
+    Restore(restore::Restore),
 }
 
 /// One copy of a shard, as [`Command::InSync`] and [`Command::Stale`] name it.
@@ -175,6 +177,7 @@ impl std::fmt::Display for Command {
             Self::Remove(node) => write!(f, "remove {node}"),
             Self::Exclude(nodes) => write!(f, "exclude {} from voting", nodes.len()),
             Self::Reroute(commands) => write!(f, "reroute, {} commands", commands.len()),
+            Self::Restore(restore) => write!(f, "restore {} indices", restore.indices.len()),
         }
     }
 }
@@ -202,6 +205,9 @@ pub struct Copies {
     /// A copy being moved to balance the nodes (ADR 0024): its new node is among `replicas` until it is in sync.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub moving: Option<Move>,
+    /// The last primary term that started from the shard's repositories (ADR 0142).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restored: Option<u64>,
 }
 
 /// A copy of a shard moving from one node to another; the copy on `from` is the primary or a replica.
@@ -284,6 +290,7 @@ impl ClusterState {
                     self.allocation = allocation;
                 }
             }
+            Command::Restore(restore) => self.restore(restore),
         }
         self.version = version;
         allocation::allocate(self);
@@ -470,6 +477,7 @@ pub mod filter;
 pub mod limit;
 pub mod load;
 pub mod reroute;
+pub mod restore;
 #[cfg(test)]
 mod tests;
 pub mod transient;

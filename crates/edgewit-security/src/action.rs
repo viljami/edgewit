@@ -187,6 +187,8 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_cluster", "stats", ..] => cluster(&["cluster:monitor/stats"]),
         ["_cluster", "allocation", "explain"] => cluster(&["cluster:monitor/allocation/explain"]),
         ["_cluster", "reroute"] => cluster(&["cluster:admin/reroute"]),
+        ["_remotestore", "_restore"] => cluster(&["cluster:admin/remotestore/restore"]),
+        ["_remotestore", "stats", ..] => cluster(&["cluster:monitor/_remotestore/stats"]),
         ["_cluster", "pending_tasks"] => cluster(&["cluster:monitor/task"]),
         ["_remote", "info"] => cluster(&["cluster:monitor/remote/info"]),
         ["_cluster", "settings"] => cluster(&["cluster:admin/settings/update"]),

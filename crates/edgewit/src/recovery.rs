@@ -4,7 +4,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/recovery/>
 
 use edgewit_core::settings::Level;
-use std::sync::Arc;
+use std::{sync::Arc, time::SystemTime};
 
 use axum::{
     extract::{Path, Query, State},
@@ -38,6 +38,8 @@ pub enum Source {
     EmptyStore,
     /// The copy's own files.
     ExistingStore,
+    /// The index's repositories (ADR 0142).
+    RemoteStore,
     /// Another node's copy: the record of that recovery.
     Peer(PeerRecovery),
 }
@@ -62,7 +64,18 @@ impl Entry {
     pub fn done(&self) -> bool {
         match &self.source {
             Source::Peer(peer) => peer.done,
-            Source::EmptyStore | Source::ExistingStore => true,
+            Source::EmptyStore | Source::ExistingStore | Source::RemoteStore => true,
+        }
+    }
+
+    /// Makes this primary one brought back from its repositories `at` that moment, when that was since the node
+    /// `started`.
+    fn restored(&mut self, at: Option<SystemTime>, started: u64) {
+        let since = at.and_then(|at| at.duration_since(SystemTime::UNIX_EPOCH).ok());
+        let at = since.map_or(0, |at| u64::try_from(at.as_millis()).unwrap_or(u64::MAX));
+        if at >= started.max(1) {
+            self.source = Source::RemoteStore;
+            (self.start_ms, self.stop_ms) = (at, at);
         }
     }
 
@@ -131,8 +144,9 @@ async fn answer(
     let pretty = render::is_pretty(query)?;
     let active_only = params::boolean(query, "active_only")?.unwrap_or(false);
     params::boolean(query, "detailed")?;
+    let own = Arc::clone(&engine);
     let indices = blocking(move || {
-        let catalog = engine.catalog();
+        let catalog = own.catalog();
         Ok(catalog
             .resolve_for(&expr, Level::MetadataRead)?
             .iter()
@@ -147,9 +161,15 @@ async fn answer(
     };
     let mut body = Map::new();
     for meta in &indices {
-        let entries = match &cluster {
-            Some(cluster) => in_cluster(meta, &cluster.state(), &peers, node.started),
-            None => alone(meta, &local(node), node.started),
+        let entries = if let Some(cluster) = &cluster {
+            in_cluster(meta, &cluster.state(), &peers, node.started)
+        } else {
+            let mut entries = alone(meta, &local(node), node.started);
+            for entry in &mut entries {
+                let at = engine.restored_at(meta, entry.shard);
+                entry.restored(at, node.started);
+            }
+            entries
         };
         let shards: Vec<Value> = entries
             .iter()
@@ -229,13 +249,16 @@ pub fn in_cluster(
             let at = meta.creation_date.max(started);
             let (source, start_ms, stop_ms) = match (peer, &copies.primary) {
                 (Some(peer), _) => (Source::Peer(peer.clone()), peer.start_ms, peer.stop_ms),
+                (None, _) if is_primary && copies.restored == Some(copies.term) => {
+                    (Source::RemoteStore, at, at)
+                }
                 (None, _) if is_primary => (store(meta, started), at, at),
                 (None, Some(from)) => (Source::Peer(at_once(meta, shard, from, id)), at, at),
                 (None, None) => continue,
             };
             let from = match &source {
                 Source::Peer(peer) => state.members.get(&peer.source).cloned(),
-                Source::EmptyStore | Source::ExistingStore => None,
+                Source::EmptyStore | Source::ExistingStore | Source::RemoteStore => None,
             };
             entries.push(Entry {
                 shard,
@@ -298,6 +321,7 @@ pub fn render_entry(entry: &Entry) -> Value {
     let (kind, ops, bytes) = match &entry.source {
         Source::EmptyStore => ("EMPTY_STORE", 0, 0),
         Source::ExistingStore => ("EXISTING_STORE", 0, 0),
+        Source::RemoteStore => ("REMOTE_STORE", 0, 0),
         Source::Peer(peer) if peer.catch_up => ("PEER", peer.ops, 0),
         Source::Peer(peer) => ("PEER", 0, peer.bytes),
     };

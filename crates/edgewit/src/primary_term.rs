@@ -28,6 +28,11 @@ impl PrimaryTerms for ClusterTerms {
         let copies = state.copies(uuid, number)?;
         (copies.primary.as_deref() == Some(self.0.local.id.as_str())).then_some(copies.term)
     }
+
+    fn restores(&self, uuid: &str, number: u32) -> Option<u64> {
+        let restored = self.0.state().copies(uuid, number)?.restored?;
+        self.leads(uuid, number).filter(|term| *term == restored)
+    }
 }
 
 /// Makes the shards of `engine` show the primary terms of `cluster`; a single node's stay 1.

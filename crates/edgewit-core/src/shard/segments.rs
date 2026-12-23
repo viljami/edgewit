@@ -5,7 +5,7 @@
 
 use std::{
     io::{self, Write as _},
-    time::Instant,
+    time::{Instant, SystemTime},
 };
 
 use tantivy::directory::TerminatingWrite as _;
@@ -42,6 +42,11 @@ impl Shard {
     #[must_use]
     pub fn follows(&self) -> bool {
         self.lock().follows
+    }
+
+    /// When this shard last committed or, when it did not since it was opened, was opened.
+    pub(super) fn committed_at(&self) -> Option<SystemTime> {
+        SystemTime::now().checked_sub(self.lock().last_refresh.elapsed())
     }
 
     /// This shard's last commit as its files, for a replica to copy.

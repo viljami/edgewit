@@ -277,6 +277,7 @@ pub fn of_command(command: &Command) -> (Priority, String) {
         ),
         Command::Exclude(_) => (Priority::Urgent, "add-voting-config-exclusions".to_owned()),
         Command::Reroute(_) => (Priority::Immediate, "cluster_reroute (api)".to_owned()),
+        Command::Restore(_) => (Priority::Normal, "restore[remote_store]".to_owned()),
     }
 }
 
@@ -298,6 +299,7 @@ pub fn of_request(method: &str, path: &str) -> (Priority, String) {
             (Priority::Immediate, "cluster_update_settings".to_owned())
         }
         (_, ["_cluster", "reroute"]) => (Priority::Immediate, "cluster_reroute (api)".to_owned()),
+        (_, ["_remotestore", _]) => (Priority::Normal, "restore[remote_store]".to_owned()),
         (_, ["_aliases"] | [_, "_alias" | "_aliases", ..]) => {
             (Priority::Urgent, "index-aliases".to_owned())
         }

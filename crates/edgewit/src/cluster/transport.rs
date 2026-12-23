@@ -86,6 +86,10 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
             super::segments::lag::PATH,
             post(super::segments::lag::endpoint),
         )
+        .route(
+            crate::remote_store::stats::PATH,
+            post(crate::remote_store::stats::endpoint),
+        )
         .route(super::segments::FILE, post(super::segments::file))
         .route(
             super::replication::PROPOSE,
@@ -148,6 +152,10 @@ async fn join(State(context): State<Arc<Context>>, Json(request): Json<Join>) ->
     }
     if !cluster.is_leader() {
         return (StatusCode::CONFLICT, "not the cluster manager").into_response();
+    }
+    if let Err(reason) = crate::remote_store::members::check(&request.member, &cluster.local) {
+        tracing::warn!("{reason}");
+        return (StatusCode::BAD_REQUEST, reason).into_response();
     }
     match cluster.admit(request.member).await {
         Ok(()) => Json(()).into_response(),

@@ -13,6 +13,7 @@ mod lost;
 pub mod maintenance;
 mod outcome;
 mod reading;
+pub mod remote;
 mod repair;
 pub mod replica;
 mod segments;
@@ -73,6 +74,8 @@ pub struct Shard {
     watch: Option<watch::Watch>,
     /// Whom to ask for its primary term (ADR 0105).
     term: term::Term,
+    /// Where a remote-backed index's primary uploads to (ADR 0142).
+    remote: Option<remote::Backup>,
 }
 
 #[derive(Debug)]
@@ -161,6 +164,7 @@ impl Shard {
             order: Mutex::new(()),
             watch: None,
             term: term::Term::default(),
+            remote: None,
         })
     }
 
@@ -249,7 +253,7 @@ impl Shard {
     pub fn write_all(&self, ops: Vec<Write<'_>>) -> Vec<Result<Written, IndexError>> {
         let started = Instant::now();
         let mut seen = Vec::new();
-        let results = match &self.replication {
+        let (mut results, records) = match &self.replication {
             Some(replication) => self.exclusive(|| {
                 let (mut results, records) = self.write_locked(ops, &mut seen);
                 if !records.is_empty() {
@@ -268,10 +272,11 @@ impl Shard {
                         }
                     }
                 }
-                results
+                (results, records)
             }),
-            None => self.write_locked(ops, &mut seen).0,
+            None => self.write_locked(ops, &mut seen),
         };
+        self.log(&mut results, records);
         if let Some(watch) = &self.watch {
             watch.report(self.number, &seen, &results);
         }

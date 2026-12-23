@@ -4,7 +4,10 @@
 //! <https://docs.opensearch.org/3.10/api-reference/cat/cat-recovery/>
 
 use edgewit_core::settings::Level;
-use std::sync::Arc;
+use std::{
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
 
 use axum::{
     extract::{Path, Query, State},
@@ -192,7 +195,8 @@ async fn recovery(
         "master_timeout",
     ];
     params::check(uri, query, &[PARAMS, &accepted].concat())?;
-    let found = blocking(move || shards(&engine, &expr)).await?;
+    let own = Arc::clone(&engine);
+    let found = blocking(move || shards(&own, &expr)).await?;
     let ip = node.publish_address().ip().to_string();
     let shown = super::bytes(query);
     let times = super::times(query);
@@ -206,7 +210,12 @@ async fn recovery(
             // An index created since this process started came from an empty store and copied nothing; one it
             // opened at startup recovered every file of its own store.
             let fresh = meta.creation_date >= node.started;
-            let (kind, percent) = if fresh {
+            let restored = engine.restored_at(meta, *number).is_some_and(|at| {
+                at >= SystemTime::UNIX_EPOCH + Duration::from_millis(node.started)
+            });
+            let (kind, percent) = if restored {
+                ("remote_store", "100.0%")
+            } else if fresh {
                 ("empty_store", "0.0%")
             } else {
                 ("existing_store", "100.0%")
