@@ -35,7 +35,8 @@ running device, and someone who changes the disk and gives it back.
   `atomic_file`, `wal` and the index directory. The alternative, a key handed to everything that keeps a file, is easy to forget
   in a new one, and that file would be readable without anyone noticing. A test checks every file that a node leaves behind.
 - **Data that exists is encrypted at the first start with a key,** file by file, each replaced whole. Every file says whether it is
-  encrypted, so a start that was stopped goes on at the next. Until it is done, the node does not listen.
+  encrypted, so a start that was stopped goes on at the next. A link that Edgewit writes through, such as from `indices` to a
+  larger disk, is followed. Until it is done, the node does not listen.
 - **Some files stay plain:** `node.json`, so an older release still reads the version and stops, `encryption.json`, snapshot
   repositories, which other nodes read, the databases of the `geoip` processor, and whatever else
   people keep at the top of `data_dir`, such as certificates: Edgewit seals only what it made, and names the rest in a warning.
