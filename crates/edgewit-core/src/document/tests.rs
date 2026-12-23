@@ -312,3 +312,19 @@ fn values_fit_the_multi_fields(#[case] value: Value, #[case] refused: Option<&st
     let checked = check(&Rules::of(&meta), "1", document.as_object().unwrap());
     assert_eq!(checked.err().map(|error| error.reason).as_deref(), refused);
 }
+
+/// Two numbers are one point, and a `null` is a point only beside others, where it is none.
+#[rstest]
+#[case::null(json!(null), None)]
+#[case::numbers(json!([1, 2]), None)]
+#[case::points(json!([[1, 2], "3,4"]), None)]
+#[case::one_of_several(json!(["1,2", "a"]), Some("unsupported symbol [a] in geohash [a]"))]
+#[case::null_among_points(json!([[1, 2], null]), Some("geo_point expected"))]
+fn the_points_of_a_geo_point(#[case] value: Value, #[case] cause: Option<&str>) {
+    let mut meta = IndexMeta::new("points").unwrap();
+    meta.mappings = Mappings::parse(&json!({"properties": {"g": {"type": "geo_point"}}})).unwrap();
+    let document = json!({ "g": value });
+    let error = check(&Rules::of(&meta), "1", document.as_object().unwrap()).err();
+    let found = error.and_then(|error| error.detail?.caused_by);
+    assert_eq!(found.map(|cause| cause.reason).as_deref(), cause);
+}
