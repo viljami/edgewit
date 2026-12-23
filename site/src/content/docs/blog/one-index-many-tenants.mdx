@@ -1,0 +1,78 @@
+---
+title: 'One index, twenty tenants, and a search that reads one shard'
+description: 'Custom routing works everywhere OpenSearch has it: on aliases, in by-query requests and _reindex, in partitions, and as a field you can query.'
+date: 2026-12-23T12:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Give each tenant an alias with a routing. The application writes and searches by the alias’s name, and seven of eight shards stay idle.'
+---
+
+Twenty tenants share an index of 8 shards. One of them searches its orders. OpenSearch asks all 8 shards, and so did
+Edgewit, unless every request carried the tenant's `routing`.
+
+Now an alias can carry it.
+
+## The alias knows the way
+
+```sh
+curl -X PUT 'localhost:9200/orders/_alias/tenant-7' -H 'content-type: application/json' \
+  -d '{"routing": "tenant-7", "filter": {"term": {"tenant": "tenant-7"}}}'
+```
+
+The application uses `tenant-7` as if it were an index. We gave each of the 20 tenants 1000 orders and counted what a
+search reads:
+
+| Search | Shards read | Orders found |
+|---|---|---|
+| `/orders/_search?q=tenant:tenant-7` | 8 | 1000 |
+| `/tenant-7/_search` | 1 | 1000 |
+| `/tenant-7,tenant-8/_search` | 2 | 2000 |
+| `/orders/_search?routing=tenant-7` | 1 | 5000 |
+
+The last row is why the alias has a filter. Four other tenants live on the same shard, and a routing says where to look,
+not what to find.
+
+A write through the alias with another tenant's routing is refused with a 400, so no order ends up where its owner
+cannot find it.
+
+## Three empty shards
+
+Twenty names do not spread evenly over 8 shards. Of our 20,000 orders, shard 5 got 5000, and shards 1, 2 and 7 got none.
+
+`routing_partition_size` gives each tenant several neighbouring slots instead of one:
+
+```sh
+curl -X PUT 'localhost:9200/orders' -H 'content-type: application/json' -d '{
+  "settings": {"number_of_shards": 8, "number_of_routing_shards": 16, "routing_partition_size": 4},
+  "mappings": {"_routing": {"required": true}}
+}'
+```
+
+| | One shard per tenant | A partition of 4 |
+|---|---|---|
+| Orders on the largest shard | 5000 | 3719 |
+| Orders on the smallest shard | 0 | 1749 |
+| Shards a search through `tenant-7` reads | 1 | 3 |
+
+## The rest of the requests
+
+| Request | What `routing` does there |
+|---|---|
+| `_delete_by_query`, `_update_by_query` | `?routing=tenant-7` reads and changes only that tenant's shards |
+| `_reindex` | `dest.routing` keeps, drops or replaces the routing of each copy |
+| An ingest pipeline | reads, sets and removes `_routing`; in a cluster the request's routing decides |
+| A query | `{"term": {"_routing": "tenant-7"}}` finds the documents routed there |
+
+## Checked against OpenSearch
+
+CI runs the same tests against OpenSearch 3.10.1 and Edgewit: which shard each document is on, which shards each search
+reads, and the text of each refusal. The numbers in this post are the same on both.
+
+Two of its answers surprised us, and Edgewit gives them too. A pattern such as `tenant-*` finds the aliases but reads
+every shard. And a search through `tenant-7` with `?routing=tenant-8`, which have nothing in common, reads every shard
+instead of none.
+
+The writing of those tests also turned up a mistake of ours: `_update_by_query` dropped the routing of every document it
+wrote, so a `GET` with that routing could miss it. It keeps it now.
+
+The [clustering guide](../../guides/clustering/#keeping-related-documents-on-one-shard) has the commands.
