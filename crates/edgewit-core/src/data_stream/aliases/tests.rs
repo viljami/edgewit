@@ -39,6 +39,7 @@ fn indices() -> Indices {
 #[case::wildcard_for_streams("log-a*", "", "", "log-a")]
 #[case::everything("_all", "log-i", "", "log-a,log-b")]
 #[case::backing_index(".ds-log-a-000001", ".ds-log-a-000001", "", "")]
+#[case::backing_indices(".ds-log-a-*", ".ds-log-a-000001,.ds-log-a-000002", "", "")]
 fn names_reach_indices_and_streams(
     #[case] expr: &str,
     #[case] indices: &str,
@@ -69,4 +70,19 @@ fn a_stream_is_shown_when_it_has_aliases(#[case] expr: &str, #[case] expected: O
     let missing = |error: IndexError| assert_eq!(error.reason, format!("no such index [{expr}]"));
     let found = found.map(|names| names.join(",")).map_err(missing).ok();
     assert_eq!(found.as_deref(), expected);
+}
+
+#[test]
+fn the_next_backing_index_gets_the_aliases_of_its_stream() {
+    let indices = indices();
+    let mut next = indices[".ds-log-a-000001"].clone();
+    next.aliases.clear();
+    let backing = next.data_stream.as_mut().unwrap();
+    backing.aliases.clear();
+
+    hand_on(&indices, &mut next);
+
+    let given = BTreeMap::from([("log-all".to_owned(), Alias::default())]);
+    assert_eq!(next.data_stream.unwrap().aliases, given);
+    assert_eq!(next.aliases, given);
 }
