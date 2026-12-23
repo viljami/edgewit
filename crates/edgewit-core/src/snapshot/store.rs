@@ -241,7 +241,12 @@ impl Store for FsStore {
                 } else {
                     format!("{key}/{name}")
                 };
-                let metadata = entry.metadata()?;
+                let metadata = match entry.metadata() {
+                    Ok(metadata) => metadata,
+                    // A write renamed it, or a delete removed it, since the directory was read.
+                    Err(err) if err.kind() == io::ErrorKind::NotFound => continue,
+                    Err(err) => return Err(err),
+                };
                 if metadata.is_dir() {
                     pending.push((entry.path(), child));
                 } else if metadata.is_file() {
