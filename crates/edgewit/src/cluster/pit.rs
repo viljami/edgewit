@@ -89,7 +89,7 @@ pub async fn search(
         .is_some_and(|collapse| !collapse.inner_hits.is_empty());
     if partial::needs_one_node(&parsed) || expands {
         return Err(OpenSearchError::from(IndexError::illegal_argument(
-            "top_hits, filters and collapse inner_hits are not available in a point in time search in a cluster \
+            "top_hits and collapse inner_hits are not available in a point in time search in a cluster \
              yet",
         ))
         .into());

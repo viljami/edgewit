@@ -60,7 +60,7 @@ pub enum State {
     Cardinality(Distinct),
     /// `terms`, `histogram` and `date_histogram`.
     Buckets(Keyed),
-    /// The buckets of a `range`, or the one of a `nested` or `reverse_nested`.
+    /// The buckets of a `range` or `filters`, or the one of an aggregation that has one ([`AggKind::is_single`]).
     Ranges(Vec<Bucket>),
     /// A pipeline aggregation, which collects nothing: it is computed from its siblings when buckets render.
     Empty,
@@ -106,15 +106,25 @@ impl State {
                 Vec::new()
             }),
             AggKind::Cardinality { precision } => Self::Cardinality(Distinct::new(*precision)),
-            // `top_hits` and `filters` never reach the engine (`top_hits::strip`).
-            AggKind::TopHits(_) | AggKind::Filters(_) => Self::Cardinality(Distinct::new(0)),
+            // `top_hits` never reaches the engine (`top_hits::strip`).
+            AggKind::TopHits(_) => Self::Cardinality(Distinct::new(0)),
             // A composite collects through the chain beside it (`composite::expand`).
             AggKind::Pipeline(_) | AggKind::Composite(_) => Self::Empty,
             AggKind::Terms { .. } | AggKind::Histogram { .. } | AggKind::DateHistogram { .. } => {
                 Self::Buckets(Keyed::default())
             }
-            AggKind::Nested(_) | AggKind::ReverseNested(_) => {
-                Self::Ranges(vec![Bucket::new(&agg.subs, shard)])
+            AggKind::Filter(_)
+            | AggKind::Missing
+            | AggKind::Global
+            | AggKind::Nested(_)
+            | AggKind::ReverseNested(_) => Self::Ranges(vec![Bucket::new(&agg.subs, shard)]),
+            AggKind::Filters(filters) => {
+                let buckets = filters.filters.len() + usize::from(filters.other.is_some());
+                Self::Ranges(
+                    (0..buckets)
+                        .map(|_| Bucket::new(&agg.subs, shard))
+                        .collect(),
+                )
             }
             AggKind::Range { ranges, .. } => Self::Ranges(
                 ranges
@@ -123,6 +133,23 @@ impl State {
                     .collect(),
             ),
         }
+    }
+
+    /// Whether `states`, a shard's, hold one for each of `aggs`. A node of an older release leaves out those it knows
+    /// no state for.
+    #[must_use]
+    pub fn fit(states: &[Self], aggs: &[Agg]) -> bool {
+        states.len() == aggs.len()
+            && states.iter().zip(aggs).all(|(state, agg)| match state {
+                Self::Buckets(buckets) => {
+                    let mut buckets = buckets.iter().map(|(_, bucket)| bucket);
+                    buckets.all(|bucket| Self::fit(&bucket.subs, &agg.subs))
+                }
+                Self::Ranges(buckets) => buckets
+                    .iter()
+                    .all(|bucket| Self::fit(&bucket.subs, &agg.subs)),
+                _ => true,
+            })
     }
 
     /// Adds `other`, a shard's state of the same aggregation, as OpenSearch's reduce does.
@@ -198,11 +225,14 @@ pub fn collect(
 
 /// Adds document `doc` to the state of one aggregation.
 pub fn collect_doc(agg: &Agg, plan: &Plan, reader: &mut Reader, state: &mut State, doc: DocId) {
-    if breaker::tripped() || super::objects::collect(agg, plan, reader, state, &[doc]) {
+    if breaker::tripped()
+        || super::objects::collect(agg, plan, reader, state, &[doc])
+        || super::filter::collect(agg, plan, reader, state, &[doc])
+    {
         return;
     }
     if let State::Buckets(buckets) = state
-        && reader.read_slots(doc)
+        && reader.read_slots(plan, doc)
     {
         let slots = std::mem::take(&mut reader.slots);
         for &(slot, raw) in &slots {

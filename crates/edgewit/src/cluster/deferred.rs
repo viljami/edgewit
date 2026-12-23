@@ -1,4 +1,4 @@
-//! `top_hits` and `filters` aggregations over the nodes of a cluster (ADR 0093). The shards never run them
+//! `top_hits` aggregations over the nodes of a cluster (ADR 0093). The shards never run them
 //! ([`edgewit_core::aggs::top_hits::strip`]); once the buckets are reduced, the coordinating node runs each as a
 //! search over the cluster, as one node does over its shards: the request's query, limited to the bucket by its key
 //! ([`edgewit_core::aggs::top_hits::condition_dsl`]).
@@ -10,7 +10,7 @@ use edgewit_core::{
     aggs::{
         filters::Filters,
         request::{Agg, AggKind},
-        top_hits::{condition_dsl, has_deferred, keep_first},
+        top_hits::{condition_dsl, has_deferred, in_order, keep_first},
     },
     engine::Engine,
     search::request,
@@ -32,7 +32,7 @@ type Scope<'a> = (
     &'a Left,
 );
 
-/// Adds each `top_hits` and `filters` of `aggs` to the `aggregations` of `body`, the reduced answer of `raw`.
+/// Adds each `top_hits` of `aggs` to the `aggregations` of `body`, the reduced answer of `raw`.
 ///
 /// # Errors
 ///
@@ -78,26 +78,50 @@ async fn level(
                 let shown = top_hits(scope, conditions, &raw["top_hits"]).await?;
                 rendered.insert(agg.name.clone(), shown);
             }
-            AggKind::Filters(spec) => {
-                let shown = filters(scope, conditions, spec, raw).await?;
-                rendered.insert(agg.name.clone(), shown);
+            _ if !has_deferred(&agg.subs) => {}
+            AggKind::Global => {
+                let every = json!({});
+                let scope = (scope.0, scope.1, &every, scope.3);
+                if let Some(Value::Object(bucket)) = rendered.get_mut(&agg.name) {
+                    Box::pin(level(scope, &[], &agg.subs, subs(raw), bucket)).await?;
+                }
             }
-            _ if has_deferred(&agg.subs) => {
+            kind if kind.is_single() => {
+                let condition = match kind {
+                    AggKind::Filter(_) => Some(raw["filter"].clone()),
+                    _ => condition_dsl(agg, &Value::Null),
+                };
+                if let (Some(condition), Some(Value::Object(bucket))) =
+                    (condition, rendered.get_mut(&agg.name))
+                {
+                    let mut inner = conditions.to_vec();
+                    inner.push(condition);
+                    Box::pin(level(scope, &inner, &agg.subs, subs(raw), bucket)).await?;
+                }
+            }
+            kind => {
                 let buckets = match rendered
                     .get_mut(&agg.name)
                     .and_then(|value| value.get_mut("buckets"))
                 {
                     Some(Value::Array(buckets)) => buckets.iter_mut().collect::<Vec<_>>(),
-                    Some(Value::Object(buckets)) => buckets.values_mut().collect(),
+                    Some(Value::Object(buckets)) => match kind {
+                        AggKind::Filters(spec) => in_order(spec, buckets),
+                        _ => buckets.values_mut().collect(),
+                    },
                     _ => Vec::new(),
                 };
                 let mut filled = 0;
-                for bucket in buckets {
+                for (place, bucket) in buckets.into_iter().enumerate() {
                     if scope.3.over() {
                         break;
                     }
                     filled += 1;
-                    let Some(condition) = condition_dsl(agg, bucket) else {
+                    let condition = match kind {
+                        AggKind::Filters(spec) => filter_at(spec, raw, place),
+                        _ => condition_dsl(agg, bucket),
+                    };
+                    let Some(condition) = condition else {
                         continue;
                     };
                     let mut inner = conditions.to_vec();
@@ -108,7 +132,6 @@ async fn level(
                 }
                 keep_first(rendered.get_mut(&agg.name), filled);
             }
-            _ => {}
         }
     }
     Ok(())
@@ -129,61 +152,18 @@ async fn top_hits(
     )
 }
 
-/// A `filters`: each bucket counted, and its sub-aggregations run, by a search of its documents.
-async fn filters(
-    scope: Scope<'_>,
-    conditions: &[Value],
-    spec: &Filters,
-    raw: &Value,
-) -> Result<Value, Response> {
+/// The query, as the request spells it, of the documents in the bucket at `place` of a `filters`.
+fn filter_at(spec: &Filters, raw: &Value, place: usize) -> Option<Value> {
     let given = &raw["filters"]["filters"];
-    let query = |key: &str| match given {
-        Value::Array(items) => key
-            .parse()
-            .ok()
-            .and_then(|at: usize| items.get(at))
-            .cloned(),
+    let query = |(at, (key, _)): (usize, &(String, _))| match given {
+        Value::Array(items) => items.get(at).cloned(),
         _ => given.get(key).cloned(),
     };
-    let mut buckets: Vec<(String, Value)> = Vec::new();
-    let all: Vec<Value> = spec
-        .filters
-        .iter()
-        .filter_map(|(key, _)| query(key))
-        .collect();
-    let mut wanted: Vec<(String, Value)> = spec
-        .filters
-        .iter()
-        .filter_map(|(key, _)| Some((key.clone(), query(key)?)))
-        .collect();
-    if let Some(key) = &spec.other {
-        wanted.push((key.clone(), json!({"bool": {"must_not": all}})));
+    if let Some(filter) = spec.filters.get(place) {
+        return query((place, filter));
     }
-    for (key, filter) in wanted {
-        let mut inner = conditions.to_vec();
-        inner.push(filter);
-        let mut body = Map::new();
-        body.insert("size".to_owned(), json!(0));
-        if !subs(raw).is_empty() {
-            body.insert("aggs".to_owned(), Value::Object(subs(raw).clone()));
-        }
-        let found = search(scope, &inner, body).await?;
-        let mut bucket = Map::new();
-        bucket.insert(
-            "doc_count".to_owned(),
-            found["hits"]["total"]["value"].clone(),
-        );
-        if let Some(Value::Object(aggs)) = found.get("aggregations") {
-            bucket.extend(aggs.clone());
-        }
-        buckets.push((key, Value::Object(bucket)));
-    }
-    let shown = if spec.keyed {
-        Value::Object(buckets.into_iter().collect())
-    } else {
-        Value::Array(buckets.into_iter().map(|(_, bucket)| bucket).collect())
-    };
-    Ok(json!({"buckets": shown}))
+    let all: Vec<Value> = spec.filters.iter().enumerate().filter_map(query).collect();
+    Some(json!({"bool": {"must_not": all}}))
 }
 
 /// `body` searched over the cluster, with the request's query limited by `conditions` and every hit counted.

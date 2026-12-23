@@ -53,6 +53,7 @@ pub(super) fn collect_target(
     plan: &Plan<'_>,
 ) -> Result<(Collected, Option<ShardAggs>), IndexError> {
     aggs::composite::check_size(aggs.unwrap_or_default())?;
+    aggs::terms::check(aggs.unwrap_or_default(), &meta.settings.limits)?;
     let after = match &request.search_after {
         Some(values) => Some(Arc::new(
             plan.fields
@@ -119,7 +120,9 @@ pub(super) fn collect_target(
     let aggregation = aggs
         .map(|aggs| {
             let plans = aggs::plan::resolve(aggs, &meta.mappings)?;
-            let aggregating = aggs::Aggregating::new(aggs, &plans, plan.charge).on(meta, &ctx);
+            aggs::filter::check_globals(aggs)?;
+            aggs::composite::check_parents(aggs)?;
+            let aggregating = aggs::Aggregating::new(aggs, &plans, plan.charge).on(meta, &ctx)?;
             Ok::<_, IndexError>((plans, aggregating))
         })
         .transpose()?;
@@ -132,9 +135,24 @@ pub(super) fn collect_target(
     }
     .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
     collected.total = collected.total.saturating_sub(uncounted);
+    if let Some(globals) = aggregating.and_then(aggs::Aggregating::globals) {
+        let every = Query::MatchAll { boost: 1.0 };
+        let every = filtered(&every, &request.filters, &meta.name);
+        let query = clauses::compile(&every, &ctx)?;
+        let query = slice::restrict(query, request.slice.as_ref(), &ctx, place)?;
+        searcher
+            .search(&*query, &globals)
+            .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
+    }
     stop::check()?;
     let states = aggregation
-        .map(|(plans, aggregating)| Ok::<_, IndexError>((plans, aggregating.states()?)))
+        .map(|(plans, aggregating)| {
+            let mut states = aggregating.states()?;
+            let filter = request.filters.get(&meta.name);
+            aggs::empty_terms::fill(aggs.unwrap_or_default(), &plans, &mut states, &ctx, filter)?;
+            plan.charge.check("aggregations")?;
+            Ok::<_, IndexError>((plans, states))
+        })
         .transpose()?;
     Ok((collected, states))
 }

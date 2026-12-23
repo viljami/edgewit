@@ -10,8 +10,11 @@ pub mod calendar;
 pub mod collect;
 pub mod composite;
 pub mod distinct;
+pub mod empty_terms;
 pub mod extended;
+pub mod filter;
 pub mod filters;
+pub mod include;
 pub mod keyed;
 pub mod limit;
 pub mod meta;
@@ -27,6 +30,7 @@ pub mod request;
 pub mod script;
 pub mod state;
 pub mod tdigest;
+pub mod terms;
 pub mod top_hits;
 pub mod values;
 pub mod zone;
@@ -37,7 +41,11 @@ pub use collect::Aggregating;
 pub use render::fill::{max_buckets, set_max_buckets};
 pub use request::{Agg, parse};
 
-use crate::{breaker::Charge, error::IndexError, stop};
+use crate::{
+    breaker::Charge,
+    error::{ErrorKind, IndexError},
+    stop,
+};
 use plan::Plan;
 use state::State;
 
@@ -69,13 +77,20 @@ impl<'a> Reduction<'a> {
     ///
     /// # Errors
     ///
-    /// `circuit_breaking_exception` when the states pass the memory searches may use.
+    /// `circuit_breaking_exception` when the states pass the memory searches may use, and `illegal_state_exception` for
+    /// the states of a node of an older release, which left some out.
     pub fn add(
         &mut self,
         plans: Vec<Plan>,
         states: Vec<State>,
         charge: &Charge,
     ) -> Result<(), IndexError> {
+        if !State::fit(&states, self.aggs) {
+            return Err(IndexError::of(
+                ErrorKind::IllegalStateException,
+                "a node of an older release cannot run one of the aggregations; upgrade every node",
+            ));
+        }
         if !stop::shown() {
             for ((state, shard), agg) in self.states.iter_mut().zip(states).zip(self.aggs) {
                 state.merge(shard, agg);
@@ -91,11 +106,9 @@ impl<'a> Reduction<'a> {
     ///
     /// `too_many_buckets_exception` when the buckets pass `search.max_buckets`, `circuit_breaking_exception` when they
     /// pass the memory searches may use.
-    pub fn finish(mut self, charge: &Charge) -> Result<Map<String, Value>, IndexError> {
+    pub fn finish(self, charge: &Charge) -> Result<Map<String, Value>, IndexError> {
         let plans = self.plans.unwrap_or_default();
-        let others = composite::page::cut(self.aggs, &plans, &mut self.states);
         let mut rendered = render::render(self.aggs, &plans, self.states, charge)?;
-        composite::page::note(others, &mut rendered);
         limit::check(self.aggs, &rendered)?;
         meta::add(self.aggs, &mut rendered);
         Ok(rendered)
