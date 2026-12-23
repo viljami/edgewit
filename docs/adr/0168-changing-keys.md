@@ -1,6 +1,6 @@
-# 0162. Changing a key, and turning encryption off
+# 0168. Changing a key, and turning encryption off
 
-Status: accepted. Spec §6 (`encryption.*`). Builds on ADR 0160 (encryption on disk) and ADR 0161 (encrypted repositories).
+Status: accepted. Spec §6 (`encryption.*`). Builds on ADR 0160 (encryption on disk) and ADR 0167 (encrypted repositories).
 
 ## Context
 
