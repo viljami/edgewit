@@ -16,7 +16,7 @@ use edgewit_core::{
 };
 use serde_json::Value;
 
-use crate::error::OpenSearchError;
+use crate::{cluster::search::FailedShard, error::OpenSearchError};
 
 /// OpenSearch's `search.max_keep_alive` and `point_in_time.max_keep_alive`.
 pub const MAX_KEEP_ALIVE: Duration = Duration::from_secs(86_400);
@@ -52,7 +52,7 @@ pub struct Held {
     pub nodes: Vec<(String, u64)>,
     /// The searched indices by name, for the reduce, and the shards that had no copy to read.
     pub metas: BTreeMap<String, IndexMeta>,
-    pub failed: Vec<(String, u32)>,
+    pub failed: Vec<FailedShard>,
 }
 
 /// One open context: the shards it reads and how long it lives.

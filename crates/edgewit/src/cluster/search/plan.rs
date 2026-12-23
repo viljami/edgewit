@@ -12,7 +12,7 @@ use edgewit_cluster::{ClusterState, Member};
 use edgewit_core::{catalog::IndexMeta, engine::Engine, error::IndexError};
 use tokio::time::Instant;
 
-use super::is_elsewhere;
+use super::failed::{Elsewhere, FailedShard, Refusal, elsewhere};
 use crate::{
     cluster::Cluster,
     preference::{Candidate, Only, Pick, Preference},
@@ -31,11 +31,32 @@ pub(crate) type Shards = Vec<(String, u32)>;
 /// The nodes to ask, each with the shards to ask it for.
 type Round = Vec<(Member, Shards)>;
 
+/// What a node was asked for and another copy may answer.
+pub(crate) struct Lost {
+    node: String,
+    shards: Shards,
+    why: Elsewhere,
+}
+
+impl Lost {
+    /// The `shards` that `node` was asked for when it gave `response`.
+    ///
+    /// # Errors
+    ///
+    /// `response`, when no other copy would answer otherwise.
+    pub(crate) fn of(node: String, shards: Shards, response: Response) -> Result<Self, Response> {
+        match elsewhere(&response).cloned() {
+            Some(why) => Ok(Self { node, shards, why }),
+            None => Err(response),
+        }
+    }
+}
+
 /// The shards of a search, by the node of the copy each is read from, and the ones without a copy to read.
 pub(crate) struct Plan {
     /// Shards by the node to ask for them.
     pub(crate) by_node: BTreeMap<String, (Member, Shards)>,
-    pub(crate) failed: Vec<(String, u32)>,
+    pub(crate) failed: Vec<FailedShard>,
     pub(crate) metas: BTreeMap<String, IndexMeta>,
     /// Whether some shard is read from a replica.
     pub(super) replicas: bool,
@@ -48,6 +69,8 @@ struct Choice {
     turn: usize,
     /// The copies that were not there: node id, index uuid and shard number.
     missing: BTreeSet<(String, String, u32)>,
+    /// The last refusal of each shard, by index uuid and number.
+    refusals: BTreeMap<(String, u32), Refusal>,
     /// When the search stops looking for a copy, once one was not there.
     until: Option<Instant>,
 }
@@ -110,6 +133,7 @@ pub(crate) fn plan(
             pick: pick.clone(),
             turn: Preference::turn(),
             missing: BTreeSet::new(),
+            refusals: BTreeMap::new(),
             until: None,
         },
     };
@@ -127,7 +151,11 @@ pub(crate) fn plan(
                         .1
                         .push((meta.uuid.clone(), number));
                 }
-                None => plan.failed.push((meta.name.clone(), number)),
+                None => plan.failed.push(FailedShard {
+                    index: meta.name.clone(),
+                    number,
+                    refusal: None,
+                }),
             }
         }
         plan.metas.insert(meta.name.clone(), meta);
@@ -181,8 +209,7 @@ impl Plan {
             for ((member, shards), answer) in round.into_iter().zip(answered) {
                 match answer {
                     Ok(answer) => answers.push(answer),
-                    Err(response) if is_elsewhere(&response) => lost.push((member.id, shards)),
-                    Err(response) => return Err(response),
+                    Err(response) => lost.push(Lost::of(member.id, shards, response)?),
                 }
             }
             round = self.next(cluster, lost).await;
@@ -190,10 +217,11 @@ impl Plan {
         Ok(answers)
     }
 
-    /// The next copy of each shard of `lost`, which the node named with it does not hold. Once every copy of a shard was
-    /// asked, all are asked again until [`PATIENCE`] is over; the shard then joins `failed`. Each shard is asked for on
-    /// its own: a node refuses all the shards it is asked for when it lacks one.
-    pub(crate) async fn next(&mut self, cluster: &Cluster, lost: Vec<(String, Shards)>) -> Round {
+    /// The next copy of each shard of `lost`. Once every copy of a shard was asked, all are asked again until [`PATIENCE`]
+    /// is over; the shard then joins `failed`. One that a busy node refused joins it at once: asking a busy node again
+    /// makes it no less busy. Each shard is asked for on its own: a node refuses all the shards it is asked for when it
+    /// lacks one.
+    pub(crate) async fn next(&mut self, cluster: &Cluster, lost: Vec<Lost>) -> Round {
         let mut round = Round::new();
         if lost.is_empty() {
             return round;
@@ -203,8 +231,16 @@ impl Plan {
             .until
             .get_or_insert_with(|| Instant::now() + PATIENCE);
         let mut left = Vec::new();
-        for (node, shards) in lost {
+        for Lost { node, shards, why } in lost {
             for (uuid, number) in shards {
+                if let Elsewhere::Busy(reason) = &why {
+                    let refusal = Refusal {
+                        node: node.clone(),
+                        reason: reason.clone(),
+                    };
+                    let shard = (uuid.clone(), number);
+                    self.choice.refusals.insert(shard, refusal);
+                }
                 self.choice
                     .missing
                     .insert((node.clone(), uuid.clone(), number));
@@ -220,6 +256,11 @@ impl Plan {
                 }
                 copy.is_none()
             });
+            let (refused, others) = left
+                .into_iter()
+                .partition(|shard| self.choice.refusals.contains_key(shard));
+            left = others;
+            self.fail(refused);
             if left.is_empty() || Instant::now() >= until {
                 break;
             }
@@ -234,9 +275,13 @@ impl Plan {
 
     fn fail(&mut self, shards: Shards) {
         for (uuid, number) in shards {
+            let refusal = self.choice.refusals.remove(&(uuid.clone(), number));
             let name = self.metas.values().find(|meta| meta.uuid == uuid);
-            let name = name.map_or(uuid, |meta| meta.name.clone());
-            self.failed.push((name, number));
+            self.failed.push(FailedShard {
+                index: name.map_or(uuid, |meta| meta.name.clone()),
+                number,
+                refusal,
+            });
         }
     }
 }

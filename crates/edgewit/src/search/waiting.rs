@@ -36,6 +36,17 @@ pub(crate) async fn listening<T: Send + 'static>(
 pub(crate) async fn searching<T: Send + 'static>(
     search: impl FnOnce() -> Result<T, IndexError> + Send + 'static,
 ) -> Result<T, OpenSearchError> {
+    refusable(search).await?.map_err(OpenSearchError::from)
+}
+
+/// Runs `search`, a client's or a part of one that another node asks for, unless too many others wait already.
+///
+/// # Errors
+///
+/// OpenSearch's 429 when they do.
+pub(crate) async fn refusable<T: Send + 'static>(
+    search: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, OpenSearchError> {
     let search = crate::security::audit::carried(search);
     let slot = pool::node().enter().await.map_err(|Refused(reason)| {
         OpenSearchError::from(
@@ -43,7 +54,7 @@ pub(crate) async fn searching<T: Send + 'static>(
         )
     })?;
     match run(slot, search).await {
-        Ok(result) => result.map_err(OpenSearchError::from),
+        Ok(result) => Ok(result),
         Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
     }
 }

@@ -32,12 +32,12 @@ use serde_json::Value;
 use super::{
     Cluster,
     route::Context as Node,
-    search::{ShardSearch, failed, late},
+    search::{ShardSearch, failed, late, refused},
 };
 use crate::{
     contexts::{self, Context, Contexts, Scroll},
     error::OpenSearchError,
-    search::listening,
+    search::refusable,
     security::{identity::Identity, restrictions::Reader},
 };
 
@@ -104,9 +104,12 @@ pub async fn send(
     let (answer, late) = if member.id == cluster.local.id {
         let (engine, contexts) = (Arc::clone(engine), Arc::clone(&cluster.contexts));
         let layer = cluster.security.get().cloned();
-        listening(move || run(&engine, &contexts, layer.as_deref(), ask))
-            .await
-            .map_err(|_| failed(500, "a shard search panicked".to_owned()))?
+        admitted(
+            move |ask| run(&engine, &contexts, layer.as_deref(), ask),
+            ask,
+        )
+        .await
+        .map_err(refused)?
     } else {
         let body = postcard::to_allocvec(&ask).map_err(|err| failed(500, err.to_string()))?;
         let reply = cluster
@@ -144,9 +147,30 @@ pub async fn endpoint(State(node): State<Arc<Node>>, body: Bytes) -> Response {
     };
     let (engine, contexts) = (Arc::clone(&node.engine), Arc::clone(&node.cluster.contexts));
     let layer = node.cluster.security.get().cloned();
-    match listening(move || run(&engine, &contexts, layer.as_deref(), ask)).await {
+    match admitted(
+        move |ask| run(&engine, &contexts, layer.as_deref(), ask),
+        ask,
+    )
+    .await
+    {
         Ok((answer, late)) => late::respond(&answer, late),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        Err(refusal) => {
+            let status = refusal.status().as_u16();
+            let body = refusal.body().to_string();
+            late::respond(&Answer::Failed { status, body }, false)
+        }
+    }
+}
+
+/// Has `run` answer `ask` in the node's pool. Freeing contexts is never refused: it makes room.
+async fn admitted<T: Send + 'static>(
+    run: impl FnOnce(Ask) -> T + Send + 'static,
+    ask: Ask,
+) -> Result<T, OpenSearchError> {
+    if matches!(ask, Ask::Free(_)) {
+        Ok(crate::indices::blocking(move || Ok(run(ask))).await?)
+    } else {
+        refusable(move || run(ask)).await
     }
 }
 

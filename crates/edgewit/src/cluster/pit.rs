@@ -55,7 +55,7 @@ pub async fn create(
     let (held, _) = parts::open((cluster, engine), plan, opening).await?;
     let failed = held.failed.len();
     if failed == shards && failed > 0 {
-        return Err(all_shards_failed("create_pit"));
+        return Err(all_shards_failed("create_pit", &held.failed));
     }
     let mut context = Context::open(Vec::new(), BTreeMap::new(), keep, None);
     context.held = Some(held);

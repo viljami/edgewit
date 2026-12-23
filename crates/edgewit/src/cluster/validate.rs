@@ -105,8 +105,9 @@ pub async fn validate(
             ask_node(cluster, engine, member, ask)
         })
         .await?;
-    if let Some((name, number)) = plan.failed.first() {
-        return Err(OpenSearchError::from(IndexError::shard_unavailable(name, *number)).into());
+    if let Some(shard) = plan.failed.first() {
+        let error = IndexError::shard_unavailable(&shard.index, shard.number);
+        return Err(OpenSearchError::from(error).into());
     }
     let mut all: Vec<Shown> = answers.into_iter().flatten().collect();
     all.sort_by(|a, b| (&a.index, a.shard).cmp(&(&b.index, b.shard)));

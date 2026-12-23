@@ -26,7 +26,7 @@ use super::{
     Cluster,
     route::Context,
     search::{
-        Gathered, ShardSearch, failed, gather,
+        FailedShard, Gathered, ShardSearch, all_shards_failed, failed, gather,
         late::{self, Left},
         reduce,
     },
@@ -253,12 +253,11 @@ fn add_remote(all: &mut Gathered, alias: &str, gathered: Gathered) {
         meta.name = named(&name);
         all.metas.insert(meta.name.clone(), meta);
     }
-    all.failed.extend(
-        gathered
-            .failed
-            .into_iter()
-            .map(|(index, shard)| (named(&index), shard)),
-    );
+    all.failed
+        .extend(gathered.failed.into_iter().map(|shard| FailedShard {
+            index: named(&shard.index),
+            ..shard
+        }));
 }
 
 /// Asks the nodes of `remote` in turn until one runs `ask`.
@@ -277,7 +276,14 @@ async fn ask_remote(
         }) => Ok(Gathered {
             partials,
             metas: serde_json::from_str(&metas).map_err(|err| failed(500, err.to_string()))?,
-            failed: missing,
+            failed: missing
+                .into_iter()
+                .map(|(index, number)| FailedShard {
+                    index,
+                    number,
+                    refusal: None,
+                })
+                .collect(),
             late: late::stopped(&reply.headers),
         }),
         Ok(RemoteAnswer::Failed { status, body }) => Err(failed(status, body)),
@@ -340,29 +346,48 @@ pub async fn endpoint(State(context): State<Arc<Context>>, body: Bytes) -> Respo
     let found = run(&context, &ask).await;
     let late = found.as_ref().is_ok_and(|gathered| gathered.late);
     let answer = match found {
+        // The shards travel without the reason they failed for, so a search that every node refused is one error.
+        Ok(gathered) if refused_whole(&gathered) => {
+            as_answer(all_shards_failed("query", &gathered.failed)).await
+        }
         Ok(gathered) => match serde_json::to_string(&gathered.metas) {
             Ok(metas) => RemoteAnswer::Search {
                 partials: gathered.partials,
                 metas,
-                failed: gathered.failed,
+                failed: gathered
+                    .failed
+                    .into_iter()
+                    .map(|shard| (shard.index, shard.number))
+                    .collect(),
             },
             Err(err) => RemoteAnswer::Failed {
                 status: 500,
                 body: err.to_string(),
             },
         },
-        Err(response) => {
-            let status = response.status().as_u16();
-            let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
-                .await
-                .unwrap_or_default();
-            RemoteAnswer::Failed {
-                status,
-                body: String::from_utf8_lossy(&bytes).into_owned(),
-            }
-        }
+        Err(response) => as_answer(response).await,
     };
     late::respond(&answer, late)
+}
+
+/// Whether every shard of the search was refused by a busy node.
+fn refused_whole(gathered: &Gathered) -> bool {
+    let mut failed = gathered.failed.iter();
+    gathered.partials.is_empty()
+        && !gathered.failed.is_empty()
+        && failed.all(|shard| shard.refusal.is_some())
+}
+
+/// An error response, for the cluster that asked.
+async fn as_answer(response: Response) -> RemoteAnswer {
+    let status = response.status().as_u16();
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap_or_default();
+    RemoteAnswer::Failed {
+        status,
+        body: String::from_utf8_lossy(&bytes).into_owned(),
+    }
 }
 
 /// Checks the user's permission with this cluster's roles, then gathers the search's partials here.

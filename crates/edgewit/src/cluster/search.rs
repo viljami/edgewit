@@ -31,20 +31,23 @@ use edgewit_core::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use self::late::Left;
+pub(crate) use self::failed::FailedShard;
+pub(super) use self::failed::{all_shards_failed, failed, not_whole};
+use self::{failed::shards_with_failures, late::Left};
 use super::{Cluster, route::Context};
 use crate::{
     error::OpenSearchError,
     preference::{Only, Pick, Preference},
-    search::{listening, searching},
+    search::{listening, pool, refusable, searching},
     security::{identity::Identity, restrictions::Reader},
 };
 
+pub(super) mod failed;
 pub(super) mod late;
 mod plan;
 pub mod secured;
 
-pub(crate) use plan::{Plan, Shards, plan};
+pub(crate) use plan::{Lost, Plan, Shards, plan};
 
 /// How long a node may take for its shards.
 const SHARD_TIMEOUT: Duration = Duration::from_secs(120);
@@ -82,8 +85,8 @@ pub struct Gathered {
     pub partials: Vec<ShardPartial>,
     /// Each searched index by name, for its mappings.
     pub metas: BTreeMap<String, IndexMeta>,
-    /// The shards without a copy to read: index name and shard number.
-    pub failed: Vec<(String, u32)>,
+    /// The shards without a copy to read.
+    pub failed: Vec<FailedShard>,
     /// Whether a node stopped at the search's `timeout` with what it had found (ADR 0115).
     pub late: bool,
 }
@@ -169,7 +172,8 @@ pub async fn answer(
     };
     // The cluster state may name this node for a shard a moment before it holds it.
     let all_here = plan.is_held_by(engine, &cluster.local.id);
-    if all_here || one_node {
+    // Another copy may have room for what this node would refuse.
+    if (all_here && !pool::node().is_full()) || one_node {
         if !all_here {
             return Err(OpenSearchError::illegal_argument(
                 "rollup searches need every searched shard on the coordinating node in this \
@@ -225,17 +229,21 @@ pub async fn reduce(gathered: Gathered, parsed: SearchRequest) -> Result<Value, 
         late,
     } = gathered;
     if parsed.whole && !failed.is_empty() {
-        return Err(crate::search::whole::missing(&failed));
+        return Err(not_whole(&failed, partials.is_empty()));
     }
     if partials.is_empty() && !failed.is_empty() {
-        return Err(all_shards_failed("query"));
+        return Err(all_shards_failed("query", &failed));
     }
-    let mut body = searching(move || {
+    // The nodes have done their part, so this waits for its turn however many others do.
+    let reduced = listening(move || {
         let mut result = partial::reduce(partials, &metas, &parsed)?;
         result.timed_out |= late;
-        Ok(crate::search::render_result(result, parsed.size))
-    })
-    .await?;
+        Ok::<_, IndexError>(crate::search::render_result(result, parsed.size))
+    });
+    let mut body = match reduced.await {
+        Ok(body) => body.map_err(OpenSearchError::from)?,
+        Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
+    };
     body["_shards"] = shards_with_failures(&failed, body["_shards"]["total"].as_u64().unwrap_or(0));
     Ok(body)
 }
@@ -273,7 +281,7 @@ pub async fn count(
     }
     let searched = shards - plan.failed.len();
     if searched == 0 && !plan.failed.is_empty() {
-        return Err(all_shards_failed("query"));
+        return Err(all_shards_failed("query", &plan.failed));
     }
     Ok(json!({"count": total, "_shards": shards_with_failures(&plan.failed, searched as u64)}))
 }
@@ -314,9 +322,9 @@ async fn ask_node(
 ) -> Result<(ShardAnswer, bool), Response> {
     let (answer, late) = if member.id == cluster.local.id {
         let (engine, reader) = (Arc::clone(engine), reader.clone());
-        listening(move || run_shards(&engine, &request, &reader))
+        refusable(move || run_shards(&engine, &request, &reader))
             .await
-            .map_err(|_| failed(500, "a shard search panicked".to_owned()))?
+            .map_err(refused)?
     } else {
         let (path, body) = secured::encode(request, identity);
         let body = body.map_err(|err| failed(500, err.to_string()))?;
@@ -360,10 +368,19 @@ pub async fn shard_phase(State(context): State<Arc<Context>>, body: Bytes) -> Re
 
 /// A node's answer to the coordinating node, which `search` finds for as long as that node waits for it.
 async fn respond(search: impl FnOnce() -> (ShardAnswer, bool) + Send + 'static) -> Response {
-    match listening(search).await {
+    match refusable(search).await {
         Ok((answer, late)) => late::respond(&answer, late),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        Err(refusal) => {
+            let status = refusal.status().as_u16();
+            let body = refusal.body().to_string();
+            late::respond(&ShardAnswer::Failed { status, body }, false)
+        }
     }
+}
+
+/// This node's refusal, marked as another node's is.
+pub(super) fn refused(refusal: OpenSearchError) -> Response {
+    failed(refusal.status().as_u16(), refusal.body().to_string())
 }
 
 /// Searches (or counts on) the shards `request` names, on this node, as `reader` may read them: the answer, and
@@ -403,78 +420,3 @@ pub async fn error_body(response: Response) -> Value {
     body["status"] = json!(status);
     body
 }
-
-/// Marks an answer of a node that is gone or does not hold a shard it was asked for: another copy may answer.
-#[derive(Clone, Copy)]
-struct Elsewhere;
-
-/// Whether another copy of the shards may answer where a node gave `response`.
-pub(super) fn is_elsewhere(response: &Response) -> bool {
-    response.extensions().get::<Elsewhere>().is_some()
-}
-
-/// A node's error, as the client gets it.
-pub(super) fn failed(status: u16, body: String) -> Response {
-    let status = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-    // Without a JSON body the node was not reached, or is not ready.
-    let elsewhere = status == StatusCode::SERVICE_UNAVAILABLE
-        && serde_json::from_str::<Value>(&body).map_or(true, |body| {
-            body["error"]["type"] == "unavailable_shards_exception"
-        });
-    let headers = [(
-        axum::http::header::CONTENT_TYPE,
-        "application/json; charset=UTF-8",
-    )];
-    let mut response = (status, headers, body).into_response();
-    if elsewhere {
-        response.extensions_mut().insert(Elsewhere);
-    }
-    response
-}
-
-/// OpenSearch's answer when no copy of any searched shard could be read in `phase`.
-pub(super) fn all_shards_failed(phase: &str) -> Response {
-    let body = json!({
-        "error": {
-            "root_cause": [],
-            "type": "search_phase_execution_exception",
-            "reason": "all shards failed",
-            "phase": phase,
-            "grouped": true,
-            "failed_shards": [],
-        },
-        "status": 503,
-    });
-    failed(503, body.to_string())
-}
-
-/// `_shards` with the shards that had no live node as failures.
-fn shards_with_failures(failed: &[(String, u32)], successful: u64) -> Value {
-    let count = failed.len() as u64;
-    let mut shards = json!({
-        "total": successful + count,
-        "successful": successful,
-        "skipped": 0,
-        "failed": count,
-    });
-    if !failed.is_empty() {
-        shards["failures"] = failed
-            .iter()
-            .map(|(index, number)| {
-                json!({
-                    "shard": number,
-                    "index": index,
-                    "node": Value::Null,
-                    "reason": {
-                        "type": "no_shard_available_action_exception",
-                        "reason": format!("[{index}][{number}] primary shard is not active"),
-                    },
-                })
-            })
-            .collect();
-    }
-    shards
-}
-
-#[cfg(test)]
-mod tests;
