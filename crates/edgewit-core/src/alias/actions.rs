@@ -263,3 +263,6 @@ pub(crate) fn check_targets(indices: &Indices, targets: &Targets) -> Result<(), 
     names.extend(targets.indices.iter().cloned());
     check_blocks(indices, &names, Level::Placement)
 }
+
+#[cfg(test)]
+mod tests;
