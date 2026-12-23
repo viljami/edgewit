@@ -15,7 +15,7 @@ use axum::{
 use edgewit_core::{
     engine::Engine,
     error::{ErrorKind, IndexError},
-    search::{self, pinned, request::SearchRequest, request::SortSpec},
+    search::{self, pinned, request::Paging, request::SearchRequest, request::SortSpec},
 };
 use serde_json::{Value, json};
 
@@ -68,6 +68,29 @@ pub(super) fn keep_alive(
     Ok(duration)
 }
 
+/// What of `parsed` OpenSearch does not allow in a scroll, in its order.
+fn mistakes(parsed: &SearchRequest) -> Vec<String> {
+    [
+        (
+            parsed.track_total_hits != Some(u64::MAX),
+            "disabling [track_total_hits] is not allowed in a scroll context",
+        ),
+        (
+            parsed.from > 0,
+            "using [from] is not allowed in a scroll context",
+        ),
+        (parsed.size == 0, "[size] cannot be [0] in a scroll context"),
+        (
+            !parsed.rescore.is_empty(),
+            "using [rescore] is not allowed in a scroll context",
+        ),
+    ]
+    .into_iter()
+    .filter(|(wrong, _)| *wrong)
+    .map(|(_, mistake)| mistake.to_owned())
+    .collect()
+}
+
 /// Opens a scroll for `parsed` over `index`, owned by `owner` when security is on and restricted as `reader` may
 /// read, and answers its first page with `_scroll_id`. Later pages search the same restricted shards.
 pub(super) async fn start(
@@ -81,18 +104,9 @@ pub(super) async fn start(
     mut parsed: SearchRequest,
     (keep, preference): (&str, Preference),
 ) -> Result<Value, Response> {
-    let refused = if parsed.track_total_hits != Some(u64::MAX) {
-        Some(IndexError::validation(
-            "disabling [track_total_hits] is not allowed in a scroll context",
-        ))
-    } else if parsed.from > 0 {
-        Some(IndexError::validation(
-            "using [from] is not allowed in a scroll context",
-        ))
-    } else if parsed.size == 0 {
-        Some(IndexError::validation(
-            "[size] cannot be [0] in a scroll context",
-        ))
+    let mistakes = mistakes(&parsed);
+    let refused = if !mistakes.is_empty() {
+        Some(IndexError::validations(&mistakes))
     } else if parsed.search_after.is_some() {
         Some(
             IndexError::of(
@@ -112,6 +126,7 @@ pub(super) async fn start(
     })?;
     // As in OpenSearch, a scroll has no `timeout`: a page cut short would lose the hits after it.
     parsed.timeout = None;
+    parsed.paging = Paging::Scroll;
     if let Some(cluster) = cluster {
         let opened = (index.as_str(), raw.as_ref());
         return crate::cluster::scroll::open(

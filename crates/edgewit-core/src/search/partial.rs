@@ -14,7 +14,7 @@ use serde_json::Value;
 use tantivy::DocAddress;
 
 use super::{
-    Plan, SearchResult, Target,
+    Plan, SearchResult, Target, annotate,
     collect::{Hit, best},
     collect_target,
     highlight::Markers,
@@ -136,7 +136,7 @@ fn placed(
     let now = now();
     let window = request.from.saturating_add(request.size);
     let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
-    let specs = sort_specs(first, request, window)?;
+    let specs = sort_specs(first, request)?;
     let keep = usize::try_from(window).unwrap_or(usize::MAX);
     let field_sorted = !request.sort.is_empty() && !specs.iter().any(|spec| spec.field == "_score");
     let scoring = !field_sorted || request.track_scores;
@@ -176,6 +176,7 @@ fn placed(
             .map(|hit| render_hit(targets, request, &fields, hit, field_sorted, &mut markers))
             .collect::<Result<Vec<_>, IndexError>>()?;
         inner_hits::add(targets, &request.hits_query(), &hits, now, &mut shown)?;
+        annotate::add(targets, request, &hits, now, &mut shown)?;
         let hits = hits
             .iter()
             .zip(shown)
@@ -213,7 +214,7 @@ fn placed(
 ///
 /// # Errors
 ///
-/// Those of [`super::search`] that only the whole search can find, such as a result window over 10 000.
+/// Those of [`super::search`] that only the whole search can find.
 pub fn reduce(
     partials: Vec<ShardPartial>,
     metas: &BTreeMap<String, IndexMeta>,
@@ -237,7 +238,7 @@ fn reduced(
     let first = partials
         .first()
         .map_or("", |partial| partial.index.as_str());
-    let specs = sort_specs(first, request, window)?;
+    let specs = sort_specs(first, request)?;
     let keep = usize::try_from(window).unwrap_or(usize::MAX);
     let field_sorted = !request.sort.is_empty() && !specs.iter().any(|spec| spec.field == "_score");
     let scoring = !field_sorted || request.track_scores;
@@ -272,6 +273,7 @@ fn reduced(
                 address: DocAddress::new(0, 0),
                 global: hit.global,
                 target,
+                rescored: 0,
             });
         }
     }

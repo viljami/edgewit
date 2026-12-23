@@ -5,8 +5,14 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use super::compile::{Context, shard_error};
-use crate::error::IndexError;
+use super::{
+    compile::{Context, shard_error},
+    request::{Paging, SearchRequest},
+};
+use crate::{
+    aggs::{Agg, request::AggKind},
+    error::{ErrorKind, IndexError},
+};
 
 /// OpenSearch's `indices.query.bool.max_clause_count` default.
 pub const MAX_CLAUSES: usize = 1024;
@@ -70,6 +76,86 @@ pub fn check_tree(clauses: usize) -> Result<(), IndexError> {
     let limit = max_clauses();
     if clauses > limit.saturating_add(1) {
         return Err(IndexError::too_many_nested_clauses(limit));
+    }
+    Ok(())
+}
+
+/// Refuses a search that asks an index for more than its settings allow: hits (`max_result_window`) and
+/// `docvalue_fields` (`max_docvalue_fields_search`), the same of each `top_hits`, and slices.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception`.
+pub fn check_windows(request: &SearchRequest, ctx: &Context<'_>) -> Result<(), IndexError> {
+    let scrolls = request.paging == Paging::Scroll;
+    let (window, limit) = (
+        request.from.saturating_add(request.size),
+        ctx.limits.result_window(),
+    );
+    if window > limit {
+        if scrolls {
+            return Err(IndexError::illegal_argument(format!(
+                "Batch size is too large, size must be less than or equal to: [{limit}] but was [{window}]. Scroll batch \
+                 sizes cost as much memory as result windows so they are controlled by the \
+                 [index.max_result_window] index level setting."
+            )));
+        }
+        return Err(IndexError::illegal_argument(format!(
+            "Result window is too large, from + size must be less than or equal to: [{limit}] but was [{window}]. See \
+             the scroll api for a more efficient way to request large data sets. This limit can be set by changing \
+             the [index.max_result_window] index level setting."
+        )));
+    }
+    check_docvalue_fields(request, ctx)?;
+    check_top_hits(request.aggs.as_deref().unwrap_or_default(), ctx)?;
+    let Some(slices) = request.slice.as_ref().map(|slice| slice.max) else {
+        return Ok(());
+    };
+    let limit = ctx.limits.slices(scrolls);
+    if u64::try_from(slices).unwrap_or(0) <= limit {
+        return Ok(());
+    }
+    let (kind, setting) = if scrolls {
+        (ErrorKind::IllegalArgumentException, "max_slices_per_scroll")
+    } else {
+        (ErrorKind::RejectedExecutionException, "max_slices_per_pit")
+    };
+    Err(IndexError::of(
+        kind,
+        format!(
+            "The number of slices [{slices}] is too large. It must be less than [{limit}]. This limit can be set by \
+             changing the [index.{setting}] index level setting."
+        ),
+    ))
+}
+
+fn check_top_hits(aggs: &[Agg], ctx: &Context<'_>) -> Result<(), IndexError> {
+    let limit = ctx.limits.inner_result_window();
+    for agg in aggs {
+        if let AggKind::TopHits(request) = &agg.kind {
+            check_docvalue_fields(request, ctx)?;
+            let window = request.from.saturating_add(request.size);
+            if window > limit {
+                let name = &agg.name;
+                return Err(IndexError::illegal_argument(format!(
+                    "Top hits result window is too large, the top hits aggregator [{name}]'s from + size must be less \
+                     than or equal to: [{limit}] but was [{window}]. This limit can be set by changing the \
+                     [index.max_inner_result_window] index level setting."
+                )));
+            }
+        }
+        check_top_hits(&agg.subs, ctx)?;
+    }
+    Ok(())
+}
+
+fn check_docvalue_fields(request: &SearchRequest, ctx: &Context<'_>) -> Result<(), IndexError> {
+    let (fields, limit) = (request.docvalue_fields.len(), ctx.limits.docvalue_fields());
+    if fields > limit {
+        return Err(IndexError::illegal_argument(format!(
+            "Trying to retrieve too many docvalue_fields. Must be less than or equal to: [{limit}] but was [{fields}]. \
+             This limit can be set by changing the [index.max_docvalue_fields_search] index level setting."
+        )));
     }
     Ok(())
 }

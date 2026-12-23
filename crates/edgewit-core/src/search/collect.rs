@@ -40,6 +40,8 @@ pub struct Hit {
     pub global: u64,
     /// Which target (index) of the search it is from, for ties across indices.
     pub target: usize,
+    /// The rescorers whose window it was in, one bit each.
+    pub rescored: u32,
 }
 
 #[derive(Debug, Default)]
@@ -365,6 +367,7 @@ impl SegmentCollector for SegmentHits {
             address: DocAddress::new(self.ordinal, doc),
             global,
             target: self.target,
+            rescored: 0,
         });
         if self.collected.hits.len() >= self.keep.saturating_mul(2).max(64) {
             best(&self.fields, &mut self.collected.hits, self.keep);

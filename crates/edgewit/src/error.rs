@@ -366,6 +366,7 @@ fn status(error: &IndexError) -> StatusCode {
         | ErrorKind::ActionRequestValidationException
         | ErrorKind::ValidationException
         | ErrorKind::XContentParseException
+        | ErrorKind::NamedObjectNotFoundException
         | ErrorKind::JsonParseException
         | ErrorKind::ParsingException
         | ErrorKind::NumberFormatException

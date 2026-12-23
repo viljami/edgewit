@@ -304,7 +304,12 @@ impl IndexError {
         );
         match cause {
             // A plain Java exception to OpenSearch, which does not look into it for the root cause.
-            Some(cause) if cause.kind == ErrorKind::IllegalArgumentException => {
+            Some(cause)
+                if matches!(
+                    cause.kind,
+                    ErrorKind::IllegalArgumentException | ErrorKind::NumberFormatException
+                ) =>
+            {
                 error.with_caused_by(cause)
             }
             cause => Self {
