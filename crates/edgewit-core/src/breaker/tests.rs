@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::{Charge, bucket, grew, size_of};
+use super::{Charge, bucket, grew, size_of, size_sent};
 
 #[test]
 fn a_search_inside_another_counts_on_its_own() {
@@ -73,4 +73,11 @@ fn a_bucket_counts_itself_but_not_the_buckets_inside_it() {
         bucket(outer.as_object().unwrap()),
         own + 16 + value + 640 + 16
     );
+}
+
+#[test]
+fn an_answer_counts_itself_and_its_text_twice() {
+    let value = json!({"name": ["abc", 1]});
+    // `{"name":["abc",1]}` and a little more.
+    assert_eq!(size_sent(&value), size_of(&value) + 2 * 25);
 }
