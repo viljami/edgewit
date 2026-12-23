@@ -72,6 +72,7 @@ export default defineConfig({
 						{ label: 'Upgrading a cluster', slug: 'guides/upgrading-a-cluster' },
 						{ label: 'Connecting clusters', slug: 'guides/remote-clusters' },
 						{ label: 'Backups', slug: 'guides/backups' },
+						{ label: 'Tables in the terminal', slug: 'guides/cat' },
 						{ label: 'Using OpenSearch clients and tools', slug: 'guides/clients' },
 						{ label: 'Examples', link: '/blog/tags/example/' },
 					],
