@@ -127,7 +127,8 @@ edgewit --config edgewit.toml
   `cluster.initial_cluster_manager_nodes` (and its old name `cluster.initial_master_nodes`), `transport.port`,
   `transport.host`, `transport.publish_host`, `path.repo`, `ingest.geoip.database_path`, `indexing_pressure.memory.limit`, `thread_pool.search.*` and
   the [`plugins.security.*` settings](../users-and-roles/#settings) of audit logs and field masking. An `EDGEWIT_*`
-  variable for the same key wins.
+  variable for the same key wins. The `encryption.*` keys can be written with dots as well (since vNEXT; before, such a variable
+  did nothing, and the files stayed readable).
 - **`EDGEWIT_CONFIG`** names the config file.
 - **`OPENSEARCH_INITIAL_ADMIN_PASSWORD`** (or `EDGEWIT_INITIAL_ADMIN_PASSWORD`) creates the user `admin` on the first
   start. See [Authentication](../authentication/).
