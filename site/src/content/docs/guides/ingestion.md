@@ -197,6 +197,7 @@ refused when the pipeline is stored:
 - processors that are not in the table, such as `geoip` and `user_agent`.
 
 In a cluster a pipeline may not change `_index` or `_id`, so `date_index_name` works on a single node only.
+There, a pipeline that sets `_routing` chooses the document's shard (vNEXT); in a cluster the request's `routing` does.
 
 ### Parsing log lines
 

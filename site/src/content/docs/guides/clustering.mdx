@@ -317,6 +317,20 @@ curl 'localhost:9200/orders/_search?routing=tenant-7'
 Reads, updates and deletes of a routed document need its routing too. With `"_routing": {"required": true}` in the
 mappings, a write or read without one is refused, so a missing routing cannot put a document on the wrong shard.
 
+Remove one tenant's documents without reading the others' shards (vNEXT):
+
+```sh
+curl -X POST 'localhost:9200/orders/_delete_by_query?routing=tenant-7' -H 'content-type: application/json' \
+  -d '{"query": {"range": {"created": {"lt": "now-90d"}}}}'
+```
+
+| To | Send |
+|---|---|
+| Index a tenant's documents again with today's mappings | `_update_by_query?routing=tenant-7`; each document keeps its routing |
+| Copy documents with their routing | `_reindex`, which keeps it |
+| Copy them without | `"dest": {"index": "orders-2", "routing": "discard"}` |
+| Give every copy one routing | `"dest": {"index": "orders-2", "routing": "=tenant-7"}` |
+
 ## Long jobs in the background
 
 `_reindex`, `_delete_by_query` and `_update_by_query` with `wait_for_completion=false` (3.45.0) answer a task id at
