@@ -119,7 +119,7 @@
 
 | `_cluster/stats` | JVM, network and cache sections | left out, as Edgewit has neither a JVM nor those caches; `packaging_types` is `edgewit` (7.7.0) |
 
-| `_cat` text tables | numbers right-aligned | every column left-aligned; JVM gauges in `_cat/nodes` are `-` |
+| `_cat` APIs | dozens of cache, merge and JVM columns; a column in `h` that does not exist is left out | the columns `help` lists; any other in `h` is a 400; JVM gauges in `_cat/nodes` are `-` |
 
 | Scripts in pipeline aggregations | Painless | numbers, `params.name`, `+ - * / %`, comparisons, `&&`, `\|\|`, `!`, `?:`, `if`, `return`, `Math` and `MovingFunctions` (7.13.0); anything else is a 400 |
 
