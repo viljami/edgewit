@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "8.1.0"
+    "version": "8.4.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -621,6 +621,21 @@
           }
         },
         "summary": "Handles `GET /_cat/shards/{index}`: the shard copies of the indices an expression resolves to."
+      }
+    },
+    "/_cat/snapshots": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, and without `help`.",
+        "operationId": "snapshots_of_none",
+        "responses": {
+          "200": {
+            "description": "The columns, with `help`."
+          },
+          "400": {
+            "description": "The repository is missing."
+          }
+        },
+        "summary": "Handles `GET /_cat/snapshots`, which only has `help`: the snapshots are those of a repository."
       }
     },
     "/_cat/snapshots/{repository}": {
@@ -1528,6 +1543,24 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "description": "Whether a read that finds no change waits for one (default false).",
+            "in": "query",
+            "name": "wait_for_changes",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "How long it waits, up to `5m` (default `30s`), then answers without changes.",
+            "in": "query",
+            "name": "timeout",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1535,13 +1568,13 @@
             "content": {
               "application/json": {}
             },
-            "description": "`_index`, `changes` and `next`."
+            "description": "`_index`, `changes` and `next`; for a user with document-level security also `hidden`."
           },
           "410": {
             "description": "The cursor needs deletes the shard no longer keeps."
           }
         },
-        "summary": "Handles `GET /_edgewit/{index}/_changes`: each document last written since the cursor `since` and each delete\nsince, in `(_seq_no, _shard)` order, as the last refresh left the index, and `next`, the cursor to read from next."
+        "summary": "Handles `GET /_edgewit/{index}/_changes`: each document last written since the cursor `since` and each delete\nsince, in `(_seq_no, _shard)` order, as the last refresh left the index, and `next`, the cursor to read from next.\nWith `wait_for_changes=true` a read that finds nothing answers once there is a change, or after `timeout`."
       }
     },
     "/_field_caps": {
@@ -3026,6 +3059,34 @@
           }
         },
         "summary": "Handles `POST /_plugins/_sql/close`: frees a cursor's scroll."
+      }
+    },
+    "/_prometheus/api/v1/write": {
+      "post": {
+        "description": "# Errors\n\n400 when a sample cannot be stored, though the others are; 415 for remote write 2.0; and 503 when the request is to\nbe sent again.",
+        "operationId": "remote_write",
+        "requestBody": {
+          "content": {
+            "application/x-protobuf": {
+              "schema": {
+                "items": {
+                  "format": "int32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "description": "A `prometheus.WriteRequest` of Prometheus remote write 1.0, with `Content-Encoding: snappy`.",
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Every sample is stored."
+          }
+        },
+        "summary": "Handles `POST /_prometheus/api/v1/write`: stores the samples of a Prometheus in the data stream `metrics-otel-v1`."
       }
     },
     "/_prometheus/metrics": {
@@ -5475,6 +5536,45 @@
           }
         },
         "summary": "Handles `POST /{index}/_otlp/v1/metrics`: stores OpenTelemetry metrics in the index or data stream of the path."
+      }
+    },
+    "/{index}/_prometheus/api/v1/write": {
+      "post": {
+        "description": "# Errors\n\nThose of `POST /_prometheus/api/v1/write`.",
+        "operationId": "remote_write_into",
+        "parameters": [
+          {
+            "description": "The index, alias or data stream to write to. A missing one is created as a data stream.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-protobuf": {
+              "schema": {
+                "items": {
+                  "format": "int32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "description": "A `prometheus.WriteRequest` of Prometheus remote write 1.0, with `Content-Encoding: snappy`.",
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Every sample is stored."
+          }
+        },
+        "summary": "Handles `POST /{index}/_prometheus/api/v1/write`: stores the samples of a Prometheus in the index or data stream of\nthe path."
       }
     },
     "/{index}/_recovery": {

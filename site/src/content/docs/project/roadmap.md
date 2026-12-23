@@ -9,9 +9,6 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Prometheus remote write.** A Prometheus or an agent sends its samples straight to Edgewit, beside
-   [OpenTelemetry metrics](../../guides/metrics/).
-
 1. **The remaining field types.** `binary`, `match_only_text`, `wildcard`, `flat_object` and
    `geo_shape`, so that more templates and saved mappings work unchanged.
 

@@ -101,6 +101,8 @@
 
 | OpenTelemetry metrics | through Data Prepper, into `metrics-otel-v1` | `/_otlp/v1/metrics` takes them, into a data stream of that name with the same fields, without those that are empty; no gRPC, logs or traces (vNEXT) |
 
+| Prometheus remote write | through Data Prepper, which puts a histogram's series together per request | `/_prometheus/api/v1/write` takes it, a document for each sample; no PromQL (vNEXT) |
+
 | `cardinality` past `precision_threshold` | HyperLogLog++ with bias tables | a sketch of the same size read with Ertl's estimator: the same accuracy, a slightly different number |
 
 | `terms` across indices or shards | may report a count error bound | exact counts, `doc_count_error_upper_bound` is always 0 |

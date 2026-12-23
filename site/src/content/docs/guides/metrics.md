@@ -1,9 +1,10 @@
 ---
 title: Metrics from devices
-description: Send OpenTelemetry metrics straight to Edgewit, with no Collector, Data Prepper or Logstash in between.
+description: Send OpenTelemetry and Prometheus metrics straight to Edgewit, with no Data Prepper or Logstash in between.
 ---
 
-Edgewit takes metrics from anything that speaks [OpenTelemetry](https://opentelemetry.io/) (vNEXT). Each measurement
+Edgewit takes metrics from anything that speaks [OpenTelemetry](https://opentelemetry.io/) (vNEXT), and from a
+[Prometheus](#from-a-prometheus) (vNEXT). Each measurement
 becomes a document that you search, aggregate and chart like any other. OpenSearch needs Data Prepper for this, a service
 of its own.
 
@@ -43,6 +44,32 @@ service:
 ```
 
 `EDGEWIT_BASIC_AUTH` is `user:password` in Base64.
+
+## From a Prometheus
+
+Add this to `prometheus.yml` (vNEXT):
+
+```yaml
+remote_write:
+  - url: http://localhost:9200/_prometheus/api/v1/write
+    basic_auth:
+      username: sender
+      password_file: /etc/prometheus/edgewit-password
+```
+
+On a small device, `prometheus --agent` scrapes and sends, and keeps nothing itself. While Edgewit is away, a Prometheus
+holds the samples for about two hours and sends them when it is back.
+
+Every sample is a document, with its labels under `attributes`:
+
+- A name that ends in `_total`, `_bucket`, `_count` or `_sum` is a `SUM`, any other a `GAUGE`.
+- `serviceName` is the label `service_name`, or else `job`.
+- `NaN` and infinite values are left out.
+- Native histograms are not stored: keep the classic ones, which Prometheus scrapes by default.
+- Remote write 1.0 is what a Prometheus sends by default. 2.0 is refused with a 415.
+
+To send less, drop series with
+[`write_relabel_configs`](https://prometheus.io/docs/prometheus/latest/configuration/configuration/#remote_write).
 
 ## With curl
 
@@ -103,6 +130,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" localhost:9200/metrics-otel-v1/_search -H 'con
 
 - `/{index}/_otlp/v1/metrics` writes to that index, alias or data stream. For an SDK, that is
   `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:9200/greenhouse/_otlp`.
+- For a Prometheus it is `/{index}/_prometheus/api/v1/write`.
 - A name that does not exist becomes a data stream. Its mapping comes from your
   [index template](../ingestion/#data-streams) when one matches the name, and otherwise from one that Edgewit
   stores as `edgewit-metrics-<name>`.
@@ -147,6 +175,8 @@ Give the role to a user as in [Users and roles](../users-and-roles/).
 
 ## What an answer means
 
+For OpenTelemetry:
+
 | Answer | Meaning |
 |---|---|
 | 200 | Everything is stored and durable, but for the points that `partial_success` counts, with the reason of the first |
@@ -158,3 +188,6 @@ A request that is sent again stores nothing twice: a document's `_id` is made of
 
 `partial_success` counts points without a finite value (`NaN`), with buckets that do not match their bounds, and those the
 index refuses, as with a `strict` mapping.
+
+A Prometheus gets a 204 when everything is stored, a 503 when it should send the request again, and a 400 when some samples
+can never be stored. The others of that request are, and Prometheus logs the reason.
