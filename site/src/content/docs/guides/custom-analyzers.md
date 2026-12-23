@@ -131,7 +131,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/cities/_search -H 'cont
 ## Normalizers
 
 A `keyword` field keeps a value whole, which is what you want for sorting, aggregations and exact matches, but `Élan`,
-`élan` and `ELAN` are then three values. A normalizer makes them one (vNEXT):
+`élan` and `ELAN` are then three values. A normalizer makes them one (7.12.0):
 
 ```sh
 curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/brands -H 'content-type: application/json' -d '{

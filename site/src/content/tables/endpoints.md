@@ -68,7 +68,7 @@
 
 | `GET`, `POST /{index}/_explain/{id}` | Whether a document matches, and the explanation of its score (BM25 for text queries). In a cluster too, on the document's node (3.45.0) |
 
-| `GET`, `POST [/{index}]/_analyze` | The tokens of a text: the built-in analyzers, those of the index, a field's analyzer, a `normalizer` (vNEXT), or a `tokenizer` with `char_filter`s and `filter`s (7.7.0), with offsets, types, positions and `explain` |
+| `GET`, `POST [/{index}]/_analyze` | The tokens of a text: the built-in analyzers, those of the index, a field's analyzer, a `normalizer` (7.12.0), or a `tokenizer` with `char_filter`s and `filter`s (7.7.0), with offsets, types, positions and `explain` |
 
 | `GET`, `POST [/{index}]/_field_caps` | Field capabilities: type, `searchable` and `aggregatable` per field, with `fields` patterns, `include_unmapped` and `ignore_unavailable` |
 

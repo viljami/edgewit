@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 7.12.0
 ---
 
 [Normalizers](../../guides/custom-analyzers/#normalizers): `keyword` fields that ignore case or accents, and

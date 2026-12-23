@@ -166,7 +166,7 @@ These parameters decide what a field can be used for. They work as in OpenSearch
 | Parameter | Effect |
 |---|---|
 | `"ignore_above": 256` on a `keyword` | a longer value stays in `_source` but is not found, counted or sorted by; strings mapped dynamically get 256 |
-| `"normalizer": "lowercase"` on a `keyword` | `Foo` and `foo` are one value to queries, sorting and aggregations (vNEXT, see [Normalizers](../custom-analyzers/#normalizers)) |
+| `"normalizer": "lowercase"` on a `keyword` | `Foo` and `foo` are one value to queries, sorting and aggregations (7.12.0, see [Normalizers](../custom-analyzers/#normalizers)) |
 | `"index": false` | the field is searched through its doc values, which is slower on large indices; a `text` field cannot be searched at all |
 | `"doc_values": false` | no sorting or aggregating on the field |
 
