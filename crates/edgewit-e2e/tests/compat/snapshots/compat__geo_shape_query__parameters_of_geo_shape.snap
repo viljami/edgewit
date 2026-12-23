@@ -1,0 +1,110 @@
+---
+source: crates/edgewit-e2e/tests/compat/geo_shape_query.rs
+expression: shown
+---
+[
+  [
+    "{\"geo_shape\":{\"s\":{\"shape\":{\"coordinates\":[[0,10],[10,0]],\"type\":\"envelope\"}}}}",
+    "area area_over areas box line line_date line_through list mixed point points"
+  ],
+  [
+    "{\"geo_shape\":{\"s\":{\"relation\":\"WITHIN\",\"shape\":{\"coordinates\":[[0,10],[10,0]],\"type\":\"envelope\"}}}}",
+    "area box line list point"
+  ],
+  [
+    "{\"geo_shape\":{\"boost\":3,\"s\":{\"shape\":{\"coordinates\":[[0,10],[10,0]],\"type\":\"envelope\"}}}}",
+    "area^3 area_over^3 areas^3 box^3 line^3 line_date^3 line_through^3 list^3 mixed^3 point^3 points^3"
+  ],
+  [
+    "{\"geo_shape\":{\"boost\":3,\"p\":{\"shape\":{\"coordinates\":[[0,10],[10,0]],\"type\":\"envelope\"}}}}",
+    "p_both^3 p_in^3"
+  ],
+  [
+    "{\"geo_shape\":{\"p\":{\"shape\":{\"coordinates\":[[0,10],[10,0]],\"type\":\"envelope\"}}}}",
+    "p_both p_in"
+  ],
+  [
+    "{\"constant_score\":{\"boost\":2,\"filter\":{\"geo_shape\":{\"s\":{\"shape\":{\"coordinates\":[[0,10],[10,0]],\"type\":\"envelope\"}}}}}}",
+    "area^2 area_over^2 areas^2 box^2 line^2 line_date^2 line_through^2 list^2 mixed^2 point^2 points^2"
+  ],
+  [
+    "{\"bool\":{\"must_not\":{\"geo_shape\":{\"s\":{\"shape\":{\"coordinates\":[[0,10],[10,0]],\"type\":\"envelope\"}}}}}}",
+    "area_date box_date empty p_both p_date p_in p_out point_away point_edge ring"
+  ],
+  [
+    "{\"geo_shape\":{\"s\":{\"relation\":\"near\",\"shape\":{\"coordinates\":[[0,10],[10,0]],\"type\":\"envelope\"}}}}",
+    "400 Bad Request \"parsing_exception\": \"Unknown shape operation [near ]\""
+  ],
+  [
+    "{\"geo_shape\":{\"s\":{}}}",
+    "400 Bad Request \"illegal_argument_exception\": \"either shape or indexedShapeId is required\""
+  ],
+  [
+    "{\"geo_shape\":{}}",
+    "400 Bad Request \"illegal_argument_exception\": \"fieldName is required\""
+  ],
+  [
+    "{\"geo_shape\":{\"s\":{\"relation\":\"within\"}}}",
+    "400 Bad Request \"illegal_argument_exception\": \"either shape or indexedShapeId is required\""
+  ],
+  [
+    "{\"geo_shape\":{\"s\":{\"foo\":1,\"shape\":{\"coordinates\":[[0,10],[10,0]],\"type\":\"envelope\"}}}}",
+    "400 Bad Request \"parsing_exception\": \"query does not support [foo]\""
+  ],
+  [
+    "{\"geo_shape\":{\"foo\":1,\"s\":{\"shape\":{\"coordinates\":[[0,10],[10,0]],\"type\":\"envelope\"}}}}",
+    "400 Bad Request \"parsing_exception\": \"query does not support [foo]\""
+  ],
+  [
+    "{\"geo_shape\":{\"p\":{\"shape\":{\"coordinates\":[[0,10],[10,0]],\"type\":\"envelope\"}},\"s\":{\"shape\":{\"coordinates\":[[0,10],[10,0]],\"type\":\"envelope\"}}}}",
+    "400 Bad Request \"parsing_exception\": \"point specified twice. [s]\""
+  ],
+  [
+    "{\"geo_shape\":{\"none\":{\"shape\":{\"coordinates\":[[0,10],[10,0]],\"type\":\"envelope\"}}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to find type for field [none]\""
+  ],
+  [
+    "{\"geo_shape\":{\"ignore_unmapped\":true,\"none\":{\"shape\":{\"coordinates\":[[0,10],[10,0]],\"type\":\"envelope\"}}}}",
+    ""
+  ],
+  [
+    "{\"geo_shape\":{\"k\":{\"shape\":{\"coordinates\":[[0,10],[10,0]],\"type\":\"envelope\"}}}}",
+    "400 Bad Request \"query_shard_exception\": \"Field [k] is of unsupported type [keyword] for [geo_shape] query\""
+  ],
+  [
+    "{\"geo_shape\":{\"s\":{\"shape\":{\"coordinates\":[1,2],\"type\":\"foo\"}}}}",
+    "400 Bad Request \"illegal_argument_exception\": \"unknown geo_shape [foo]\""
+  ],
+  [
+    "{\"geo_shape\":{\"s\":{\"shape\":\"POINT (a b)\"}}}",
+    "400 Bad Request \"parse_exception\": \"invalid number found: a\""
+  ],
+  [
+    "{\"geo_shape\":{\"s\":{\"shape\":\"POINT EMPTY\"}}}",
+    "400 Bad Request \"illegal_argument_exception\": \"either shape or indexedShapeId is required\""
+  ],
+  [
+    "{\"geo_shape\":{\"s\":{\"shape\":{\"coordinates\":[[0,10],[10,0]],\"type\":\"envelope\"},\"strategy\":\"x\"}}}",
+    "400 Bad Request \"parsing_exception\": \"Unknown strategy [x ]\""
+  ],
+  [
+    "{\"geo_shape\":\"x\"}",
+    "400 Bad Request \"parsing_exception\": \"[geo_shape] query malformed, no start_object after query name\""
+  ],
+  [
+    "{\"geo_shape\":{\"s\":\"x\"}}",
+    "400 Bad Request \"parsing_exception\": \"query does not support [s]\""
+  ],
+  [
+    "{\"geo_distance\":{\"distance\":\"300km\",\"s\":[3,3]}}",
+    "area^1 area_over^1 box^1 line_date^1 line_through^1 point^1 points^1"
+  ],
+  [
+    "{\"geo_bounding_box\":{\"s\":{\"bottom_right\":[10,0],\"top_left\":[0,10]}}}",
+    "area^1 area_over^1 areas^1 box^1 line^1 line_date^1 line_through^1 list^1 mixed^1 point^1 points^1"
+  ],
+  [
+    "{\"geo_bounding_box\":{\"s\":{\"bottom_right\":[-170,0],\"top_left\":[170,10]}}}",
+    "area_date^1 box_date^1 line_date^1 point_edge^1"
+  ]
+]

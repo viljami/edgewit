@@ -10,6 +10,7 @@ mod decimals;
 mod nanos;
 mod narrowing;
 mod new_types;
+mod shapes;
 mod sorting;
 mod stopping;
 mod unsigned;

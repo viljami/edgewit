@@ -1,0 +1,92 @@
+---
+source: crates/edgewit-e2e/tests/compat/geo_shape.rs
+expression: shown
+---
+[
+  [
+    {
+      "type": "geo_shape"
+    },
+    "200 OK ",
+    {
+      "coerce": true,
+      "orientation": "LEFT",
+      "type": "geo_shape"
+    }
+  ],
+  [
+    {
+      "orientation": "right",
+      "type": "geo_shape"
+    },
+    "200 OK ",
+    {
+      "coerce": true,
+      "orientation": "RIGHT",
+      "type": "geo_shape"
+    }
+  ],
+  [
+    {
+      "ignore_malformed": true,
+      "type": "geo_shape"
+    },
+    "200 OK ",
+    {
+      "coerce": true,
+      "ignore_malformed": true,
+      "orientation": "RIGHT",
+      "type": "geo_shape"
+    }
+  ],
+  [
+    {
+      "doc_values": false,
+      "type": "geo_shape"
+    },
+    "400 Bad Request illegal_argument_exception: Mapper for [s] conflicts with existing mapping:\\n[mapper [s] has different [doc_values] values]",
+    {
+      "coerce": true,
+      "ignore_malformed": true,
+      "orientation": "RIGHT",
+      "type": "geo_shape"
+    }
+  ],
+  [
+    {
+      "store": true,
+      "type": "geo_shape"
+    },
+    "400 Bad Request illegal_argument_exception: Mapper for [s] conflicts with existing mapping:\\n[mapper [s] has different [store] values]",
+    {
+      "coerce": true,
+      "ignore_malformed": true,
+      "orientation": "RIGHT",
+      "type": "geo_shape"
+    }
+  ],
+  [
+    {
+      "type": "keyword"
+    },
+    "400 Bad Request illegal_argument_exception: mapper [s] cannot be changed from type [geo_shape] to [keyword]",
+    {
+      "coerce": true,
+      "ignore_malformed": true,
+      "orientation": "RIGHT",
+      "type": "geo_shape"
+    }
+  ],
+  [
+    {
+      "type": "geo_point"
+    },
+    "400 Bad Request illegal_argument_exception: mapper [s] cannot be changed from type [geo_shape] to [geo_point]",
+    {
+      "coerce": true,
+      "ignore_malformed": true,
+      "orientation": "RIGHT",
+      "type": "geo_shape"
+    }
+  ]
+]

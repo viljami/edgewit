@@ -98,6 +98,7 @@ pub fn fixture_with_tokens(
         layer = layer.with_auditor(auditor);
     }
     let protected = protect(crate::app(engine), Arc::new(layer));
+    let protected = crate::indexed_shapes::layer(protected);
     let server = TestServer::new(crate::wildcards::layer(
         protected.layer(middleware::map_request(connected)),
     ));
