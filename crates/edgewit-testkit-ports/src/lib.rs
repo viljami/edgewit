@@ -4,7 +4,7 @@
 #![forbid(unsafe_code)]
 
 use std::{
-    net::{Ipv4Addr, TcpListener},
+    net::{Ipv4Addr, TcpStream},
     sync::atomic::{AtomicU32, Ordering},
 };
 
@@ -14,6 +14,9 @@ const COUNT: u32 = 12_000;
 const APART: u32 = 60;
 
 /// A port that nothing listens on, and that this process hands out once.
+///
+/// It asks by connecting. To listen for a moment instead would leave the socket with every process that another test
+/// starts in that moment, until that process runs its program: a client that connects then is accepted, and reset.
 ///
 /// # Panics
 ///
@@ -25,7 +28,7 @@ pub fn free_port() -> u16 {
     (0..COUNT)
         .map(|_| FIRST + (own + NEXT.fetch_add(1, Ordering::Relaxed)) % COUNT)
         .filter_map(|port| u16::try_from(port).ok())
-        .find(|&port| TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok())
+        .find(|&port| TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_err())
         .expect("a free port")
 }
 
