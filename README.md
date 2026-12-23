@@ -28,7 +28,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   the shards of a lost node come back from there (7.13.0).
 - **Backups:** incremental snapshots to a directory, S3, Azure or Google Cloud, on a schedule. Old ones can be searched
   where they are, without restoring them (7.13.0).
-- **Security, on by default:** HTTPS, users, roles, sign-in with OpenID Connect, JSON Web Tokens, LDAP or Active Directory, document- and field-level security,
+- **Security, on by default:** HTTPS, users, roles, sign-in with OpenID Connect, SAML, JSON Web Tokens, LDAP or Active Directory, document- and field-level security,
   field masking, API keys, audit logs and Dashboards tenants, with the REST API of OpenSearch's security plugin.
 - **Encryption on disk:** with a key file, everything in the data directory is encrypted, so a stolen device shows nothing
   (7.14.0). A second key encrypts snapshots, which come back on any device that has it (8.2.0).

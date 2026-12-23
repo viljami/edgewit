@@ -819,7 +819,7 @@ dependencies = [
  "edgewit-crypto",
  "edgewit-objectstore",
  "edgewit-security",
- "edgewit-testkit-ports",
+ "edgewit-testkit-saml",
  "edgewit-testkit-snapshot",
  "fs4",
  "futures-util",
@@ -973,9 +973,12 @@ version = "8.4.0"
 dependencies = [
  "base64 0.22.1",
  "bcrypt",
+ "edgewit-testkit-saml",
  "md-5",
  "regex",
  "ring",
+ "roxmltree",
+ "rsa",
  "rstest",
  "serde",
  "serde-saphyr",
@@ -997,8 +1000,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "edgewit-testkit-ports"
-version = "8.4.0"
+name = "edgewit-testkit-saml"
+version = "8.2.0"
+dependencies = [
+ "base64 0.22.1",
+ "rcgen",
+ "ring",
+]
 
 [[package]]
 name = "edgewit-testkit-snapshot"
@@ -2729,6 +2737,15 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "roxmltree"
+version = "0.21.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]

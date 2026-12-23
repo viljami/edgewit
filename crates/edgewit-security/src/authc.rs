@@ -7,6 +7,7 @@
 mod env;
 mod jwt;
 pub mod ldap;
+pub mod saml;
 mod source;
 
 use std::{fs, io, path::Path};
@@ -18,6 +19,7 @@ pub use self::{
     env::Variables,
     jwt::Jwt,
     ldap::Ldap,
+    saml::Saml,
     source::{Address, KeySource, Tls},
 };
 use crate::files::{self, LoadError};
@@ -38,6 +40,8 @@ pub enum Method {
     /// HTTP Basic with the name and password of an internal user.
     Internal,
     Jwt(Box<Jwt>),
+    /// A SAML 2.0 identity provider.
+    Saml(Box<Saml>),
     /// HTTP Basic with the name and password of a user in a directory.
     Ldap(Box<Ldap>),
 }
@@ -264,6 +268,7 @@ fn domain(name: String, file: DomainFile, dir: &Path) -> Result<Domain, String> 
             config.unwrap_or_default(),
             dir,
         )?)),
+        ("saml", "noop") => Method::Saml(Box::new(Saml::new(config.unwrap_or_default(), dir)?)),
         _ => {
             return Err(format!(
                 "the http_authenticator [{kind}] with the authentication_backend [{backend}] is not supported: set \

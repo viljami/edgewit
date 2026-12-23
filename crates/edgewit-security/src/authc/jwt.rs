@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 
 use super::source::{KeySource, Tls};
 use crate::{
-    jwt::{Claims, Key, Refusal, Token},
+    jwt::{Claims, Key, Refusal, Token, bearer},
     user::User,
 };
 
@@ -148,13 +148,7 @@ impl Jwt {
         query: Option<&'a str>,
     ) -> Option<&'a str> {
         if let Some(value) = header(&self.header) {
-            return match value.trim().split_once(char::is_whitespace) {
-                None => Some(value.trim()),
-                Some((scheme, token)) if scheme.eq_ignore_ascii_case("bearer") => {
-                    Some(token.trim())
-                }
-                Some(_) => None,
-            };
+            return bearer(value);
         }
         let name = self.parameter.as_deref()?;
         query?

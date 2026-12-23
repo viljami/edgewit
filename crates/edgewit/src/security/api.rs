@@ -39,6 +39,15 @@ pub fn health(method: &Method) -> Response {
     })
 }
 
+/// The answer to `POST /_plugins/_security/api/authtoken`: the token that signs the user in from now on (ADR 0176).
+#[must_use]
+pub fn token(token: &str) -> Response {
+    reply(&Reply {
+        status: 200,
+        body: json!({"authorization": format!("bearer {token}")}),
+    })
+}
+
 /// Answers a security endpoint for an authenticated `subject`.
 pub async fn handle(
     layer: &Arc<Layer>,
@@ -61,7 +70,15 @@ pub async fn handle(
     .map(str::to_owned);
     match (parts.as_slice(), &method) {
         (["authinfo"], &Method::GET | &Method::POST) => {
-            authinfo(&layer.security.config(), subject, peer, tenant.as_deref())
+            let sign_out = layer.sign_out_address(subject).await;
+            let config = layer.security.config();
+            authinfo(
+                &config,
+                subject,
+                peer,
+                tenant.as_deref(),
+                sign_out.as_deref(),
+            )
         }
         (["dashboardsinfo"], &Method::GET | &Method::POST) => {
             super::dashboards_api::info(layer, subject)
@@ -74,6 +91,8 @@ pub async fn handle(
             let id = (*id).to_owned();
             tokens::handle(layer, subject, Some(&id), request).await
         }
+        // Whoever is signed in needs no token, and gets none.
+        (["api", "authtoken"], &Method::POST) => reply(&Reply::message(200, "")),
         (["api", "account"], &Method::GET) => reply(&rest::account::get(
             &layer.security.config(),
             subject,
@@ -253,12 +272,14 @@ where
     reply(&answer)
 }
 
-/// `GET|POST /_plugins/_security/authinfo`, for a request that asked for the tenant `tenant`.
+/// `GET|POST /_plugins/_security/authinfo`, for a request that asked for the tenant `tenant` by a user
+/// who signs out of its identity provider at `sign_out`.
 fn authinfo(
     config: &SecurityConfig,
     subject: &Subject,
     peer: Option<SocketAddr>,
     tenant: Option<&str>,
+    sign_out: Option<&str>,
 ) -> Response {
     let user = &subject.user;
     reply(&Reply {
@@ -274,7 +295,7 @@ fn authinfo(
             "tenants": edgewit_security::tenants::map(config, subject),
             "principal": null,
             "peer_certificates": "0",
-            "sso_logout_url": null,
+            "sso_logout_url": sign_out,
         }),
     })
 }

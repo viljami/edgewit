@@ -1,47 +1,21 @@
 //! The keys of the identity providers (ADR 0173): fetched when a token first needs them, and again when a token names a
-//! key that is not among them or they are [`LONGEST`] old. While a provider is away, its last keys count.
+//! key that is not among them or they are old ([`super::fetch`]).
 
-use std::{
-    collections::HashMap,
-    sync::{Arc, PoisonError, RwLock},
-    time::Duration,
-};
+use std::{collections::HashMap, sync::Arc};
 
-use axum::{
-    body::Bytes,
-    http::{HeaderMap, Method},
-};
-use edgewit_cluster::client::Client;
 use edgewit_security::{
     authc::{self, Address, Authc, KeySource},
     jwt::{Key, Token},
 };
 use serde_json::Value;
-use tokio::{sync::Mutex, time::Instant};
 
-use super::audit::sink::tls::{self, Verify};
-
-/// How long keys are used without asking the provider again: a key it took back stops working at the latest then.
-const LONGEST: Duration = Duration::from_secs(60 * 60);
-
-/// The least time between two requests for the same keys, whatever tokens clients send.
-const SHORTEST: Duration = Duration::from_secs(5);
-
-/// The keys of one provider, and when they were fetched.
-#[derive(Debug, Clone)]
-struct Keys {
-    list: Arc<Vec<Key>>,
-    at: Instant,
-}
+use super::fetch::{Fetcher, Kept};
 
 /// One provider.
 struct Provider {
     source: KeySource,
-    /// For `https://` and `http://` addresses.
-    clients: (Client, Client),
-    keys: RwLock<Option<Keys>>,
-    /// When it was last asked, by whom others wait for.
-    asked: Mutex<Option<Instant>>,
+    fetcher: Fetcher,
+    keys: Kept<Vec<Key>>,
 }
 
 /// The providers, by the name of their domain.
@@ -75,12 +49,10 @@ impl Providers {
                     domain.name
                 );
             }
-            let tls = client_tls(&source.tls).map_err(refused)?;
             let provider = Provider {
                 source: source.clone(),
-                clients: (Client::with_tls(None, Some(tls)), Client::new(None)),
-                keys: RwLock::new(None),
-                asked: Mutex::new(None),
+                fetcher: Fetcher::new(&source.tls, source.timeout).map_err(refused)?,
+                keys: Kept::default(),
             };
             providers.insert(domain.name.clone(), provider);
         }
@@ -96,78 +68,13 @@ impl Providers {
     }
 }
 
-/// The TLS client that the settings `tls` describe.
-///
-/// # Errors
-///
-/// A file that cannot be read, or client authentication without its files.
-pub fn client_tls(tls: &authc::Tls) -> Result<rustls::ClientConfig, String> {
-    let authorities = tls
-        .pemtrustedcas_filepath
-        .as_deref()
-        .map(|file| (file, "pemtrustedcas_filepath"));
-    let verify = if tls.verify_hostnames {
-        Verify::Full
-    } else {
-        Verify::Chain
-    };
-    let identity = match (&tls.pemcert_filepath, &tls.pemkey_filepath) {
-        _ if !tls.enable_ssl_client_auth => None,
-        (Some(cert), Some(key)) => Some((
-            (cert.as_path(), "pemcert_filepath"),
-            (key.as_path(), "pemkey_filepath"),
-        )),
-        _ => {
-            return Err(
-                "enable_ssl_client_auth needs pemcert_filepath and pemkey_filepath".to_owned(),
-            );
-        }
-    };
-    tls::config(authorities.as_slice(), verify, identity)
-}
-
 impl Provider {
     async fn keys(&self, domain: &str, token: &Token<'_>) -> Arc<Vec<Key>> {
-        if let Some(keys) = self.fresh(token) {
-            return keys;
-        }
-        // One request asks for all that wait here.
-        let mut asked = self.asked.lock().await;
-        if let Some(keys) = self.fresh(token) {
-            return keys;
-        }
-        if asked.is_none_or(|at| at.elapsed() >= SHORTEST) {
-            *asked = Some(Instant::now());
-            match self.fetch().await {
-                Ok(list) => {
-                    let keys = Keys {
-                        list: Arc::new(list),
-                        at: Instant::now(),
-                    };
-                    *self.keys.write().unwrap_or_else(PoisonError::into_inner) = Some(keys);
-                }
-                Err(why) => {
-                    tracing::warn!(
-                        "{domain}: the keys of the identity provider are not renewed: {why}"
-                    );
-                }
-            }
-        }
-        self.known().map(|keys| keys.list).unwrap_or_default()
-    }
-
-    fn known(&self) -> Option<Keys> {
-        self.keys
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
-    }
-
-    /// The known keys, if they are recent and hold the one that `token` names.
-    fn fresh(&self, token: &Token<'_>) -> Option<Arc<Vec<Key>>> {
-        let keys = self.known().filter(|keys| keys.at.elapsed() < LONGEST)?;
-        let holds = token.key_id.is_none() || keys.list.iter().any(|key| key.id == token.key_id);
-        holds.then_some(keys.list)
+        let holds = |keys: &Vec<Key>| {
+            token.key_id.is_none() || keys.iter().any(|key| key.id == token.key_id)
+        };
+        let keys = self.keys.get(domain, holds, self.fetch()).await;
+        keys.unwrap_or_default()
     }
 
     /// Asks the provider for its keys.
@@ -200,27 +107,8 @@ impl Provider {
     }
 
     async fn get(&self, address: &Address) -> Result<Value, String> {
-        let server = &address.server;
-        let client = if address.https {
-            &self.clients.0
-        } else {
-            &self.clients.1
-        };
-        let reply = client
-            .send(
-                server,
-                Method::GET,
-                &address.path,
-                &HeaderMap::new(),
-                Bytes::new(),
-                self.source.timeout,
-            )
-            .await
-            .map_err(|err| format!("{server}: {err}"))?;
-        if !reply.status.is_success() {
-            return Err(format!("{server} answered {}", reply.status));
-        }
-        serde_json::from_slice(&reply.body).map_err(|err| format!("{server}: no JSON: {err}"))
+        let body = self.fetcher.get(address).await?;
+        serde_json::from_slice(&body).map_err(|err| format!("{}: no JSON: {err}", address.server))
     }
 }
 

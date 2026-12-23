@@ -53,6 +53,17 @@ impl fmt::Display for Refusal {
     }
 }
 
+/// The token in the header `value`. `Bearer` in front of it is optional, and the credentials of another scheme are none.
+#[must_use]
+pub fn bearer(value: &str) -> Option<&str> {
+    match value.trim().split_once(char::is_whitespace) {
+        None => Some(value.trim()),
+        Some((scheme, token)) => scheme
+            .eq_ignore_ascii_case("bearer")
+            .then_some(token.trim()),
+    }
+}
+
 /// A token taken apart, its signature not checked yet.
 #[derive(Debug)]
 pub struct Token<'a> {

@@ -19,7 +19,7 @@ use ldap3::{LdapConnAsync, LdapConnSettings, Scope, SearchEntry};
 use rustls::ClientConfig;
 use tokio::{sync::Semaphore, time::Instant};
 
-use super::provider::client_tls;
+use super::fetch::client_tls;
 
 /// How long the roles of a user are used without asking again, as the plugin keeps its users
 /// (`plugins.security.cache.ttl_minutes`).
