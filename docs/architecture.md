@@ -142,7 +142,7 @@ and multi-fields. `store::text` writes analyzed tokens with positions to the `_t
 parses and compiles `multi_match` (with `dis_max`, and `cross_fields` for that type), `search::term_pattern` does `prefix` and `wildcard`;
 `search::text` compiles them per shard into a `bm25::TextQuery`, which scores as Lucene's BM25 (`sloppy` for
 phrases with `slop`); `search::boolean` combines clauses
-with Lucene's sums and rewrites; `search::hit_count` applies Lucene's `exists` count shortcut.
+with Lucene's sums and rewrites; `search::stacked` finds the ways through tokens that share a position (synonyms, ADR 0147), and `search::spans` a phrase over them; `search::hit_count` applies Lucene's `exists` count shortcut.
 `search::query_string` (ADR 0026) parses Lucene's classic syntax (`query_string::syntax`, tree in
 `query_string::ast`), and `simple_query_string::syntax` the simple one into the same tree, and expands it per shard into those same queries; `crates/edgewit` `search::url_query` turns
 the `q` URL parameter into a `query_string` body before `_search` or `_count` reads it.
