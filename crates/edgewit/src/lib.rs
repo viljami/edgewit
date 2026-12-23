@@ -89,6 +89,7 @@ pub mod snapshots;
 pub mod sql;
 pub mod state;
 pub mod stats;
+pub mod synonyms;
 pub mod tasks;
 pub mod templates;
 pub mod tls;

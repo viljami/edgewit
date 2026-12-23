@@ -84,7 +84,7 @@ impl IndexMeta {
     }
 
     /// Builds the analyzers from the settings again, whose limits may be lower now than when the analyzers were defined.
-    fn rebuild_analyzers(&mut self) -> Result<(), IndexError> {
+    pub(super) fn rebuild_analyzers(&mut self) -> Result<(), IndexError> {
         let limits = &self.settings.limits;
         self.mappings.bind(&Analyzers::rebuild(
             &self.settings.analysis,

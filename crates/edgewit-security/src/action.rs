@@ -229,6 +229,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
             cluster(&["cluster:admin/ingest/pipeline/delete"])
         }
         ["_ingest", "pipeline", ..] => cluster(&["cluster:admin/ingest/pipeline/put"]),
+        ["_synonyms", ..] => synonyms(method),
         ["_ingest", "processor", "grok"] => cluster(&["cluster:admin/ingest/processor/grok/get"]),
         ["_tasks"] => cluster(&["cluster:monitor/tasks/lists"]),
         ["_tasks", "_cancel"] | ["_tasks", _, "_cancel"] => {
@@ -315,6 +316,15 @@ fn cat(rest: &[&str]) -> Access {
         ["aliases", ..] => index("indices:admin/aliases/get", "*"),
         _ => cluster(&[UNCLASSIFIED]),
     }
+}
+
+/// `/_synonyms`, which only Edgewit has (ADR 0161).
+fn synonyms(method: &str) -> Access {
+    cluster(&[match method {
+        "GET" | "HEAD" => "cluster:admin/synonyms/get",
+        "DELETE" => "cluster:admin/synonyms/delete",
+        _ => "cluster:admin/synonyms/put",
+    }])
 }
 
 fn templates(method: &str, kind: &str) -> Access {

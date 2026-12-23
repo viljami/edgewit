@@ -51,6 +51,8 @@ const OF_THE_CLUSTER: &[&str] = &[
     "cluster:admin/repository/put",
     "cluster:admin/reroute",
     "cluster:admin/snapshot/restore",
+    "cluster:admin/synonyms/delete",
+    "cluster:admin/synonyms/put",
     "cluster:admin/voting_config/add_exclusions",
     "cluster:admin/voting_config/clear_exclusions",
     "indices:admin/data_stream/create",

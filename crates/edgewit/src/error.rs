@@ -344,6 +344,7 @@ fn status(error: &IndexError) -> StatusCode {
         | ErrorKind::SearchException
         | ErrorKind::FailProcessorException
         | ErrorKind::Exception
+        | ErrorKind::MapperException
         | ErrorKind::PatternParse
         | ErrorKind::KeyParse
         | ErrorKind::FindMatch => StatusCode::INTERNAL_SERVER_ERROR,

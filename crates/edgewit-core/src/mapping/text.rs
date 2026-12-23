@@ -144,6 +144,7 @@ impl TextField {
             })
         };
         let index = find(self.index_name())?;
+        index.check_mode("index time")?;
         let default_search = analyzers.default_search();
         self.bound.default_search = default_search.is_some();
         let search = match self.search_analyzer.as_deref() {

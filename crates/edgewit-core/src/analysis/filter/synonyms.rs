@@ -4,15 +4,19 @@
 use std::collections::HashMap;
 
 use super::growth::Size;
-use crate::analysis::{
-    chain::Chain,
-    params::{Params, not_supported},
-    refusal::Refusal,
-    token::{Step, Tokens},
+use crate::{
+    analysis::{
+        chain::Chain,
+        params::{Params, not_supported},
+        refusal::Refusal,
+        token::{Step, Tokens},
+    },
+    synonyms as sets,
 };
 
 mod graph;
 mod plain;
+pub mod rule;
 mod rules;
 
 pub use rules::Rules;
@@ -39,6 +43,9 @@ pub struct Synonyms {
     longest: HashMap<String, usize>,
     /// Whether tokens say which positions they span (`synonym_graph`).
     graph: bool,
+    /// Whether the rules may change (`updateable`), so that only searches can use them: what is indexed already would
+    /// not follow.
+    updateable: bool,
     /// The most bytes and the most tokens that take the place of one phrase.
     most: (usize, usize),
 }
@@ -81,6 +88,10 @@ impl Synonyms {
         self.graph
     }
 
+    pub fn is_updateable(&self) -> bool {
+        self.updateable
+    }
+
     /// The entry of the longest phrase that `steps` start with, and its number of words.
     fn find(&self, steps: &[Step]) -> Option<(&Entry, usize)> {
         let (_, first) = steps.first()?;
@@ -111,6 +122,7 @@ impl Synonyms {
 pub struct Unread {
     rules: Rules,
     graph: bool,
+    updateable: bool,
     /// The analyzer that reads the rules in the place of the filter's own.
     pub analyzer: Option<String>,
 }
@@ -122,17 +134,18 @@ impl Unread {
     ///
     /// Edgewit's `illegal_argument_exception` for what only OpenSearch has, and OpenSearch's for a flag it cannot read.
     pub fn define(params: &Params, graph: bool) -> Result<Self, Refusal> {
-        if params.flag("updateable", false)? {
+        params.refuse(&["synonyms_path"])?;
+        if params.has(sets::PARAM) {
             return Err(not_supported(
-                "[updateable] of [true]",
-                "it is for word lists in files, which Edgewit does not read",
+                &format!("[{}] here", sets::PARAM),
+                "only a filter in the settings of an index can name a synonyms set",
             )
             .into());
         }
-        params.refuse(&["synonyms_path"])?;
         Ok(Self {
             rules: Rules::define(params)?,
             graph,
+            updateable: params.flag("updateable", false)?,
             analyzer: params.string("synonym_analyzer"),
         })
     }
@@ -145,6 +158,7 @@ impl Unread {
     pub fn read(&self, chain: &Chain) -> Result<Synonyms, Refusal> {
         let mut synonyms = Synonyms {
             graph: self.graph,
+            updateable: self.updateable,
             ..Synonyms::default()
         };
         self.rules

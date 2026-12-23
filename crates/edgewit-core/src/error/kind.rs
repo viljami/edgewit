@@ -7,6 +7,8 @@ pub enum ErrorKind {
     IndexNotFoundException,
     InvalidIndexNameException,
     MapperParsingException,
+    /// An analyzer where a mapping cannot have it (500).
+    MapperException,
     ParseException,
     ResourceAlreadyExistsException,
     SettingsException,
@@ -134,6 +136,7 @@ impl ErrorKind {
             Self::IndexNotFoundException => "index_not_found_exception",
             Self::InvalidIndexNameException => "invalid_index_name_exception",
             Self::MapperParsingException => "mapper_parsing_exception",
+            Self::MapperException => "mapper_exception",
             Self::ParseException => "parse_exception",
             Self::ResourceAlreadyExistsException => "resource_already_exists_exception",
             Self::SettingsException => "settings_exception",

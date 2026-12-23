@@ -81,6 +81,7 @@ fn reads_state(method: &Method, path: &str) -> bool {
             | "_index_template"
             | "_component_template"
             | "_template"
+            | "_synonyms"
             | "_snapshot",
             ..,
         ] => true,

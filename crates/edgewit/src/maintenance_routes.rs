@@ -1,14 +1,15 @@
-//! The routes that keep indices in shape, and those of component templates and ingest pipelines.
+//! The routes that keep indices in shape, and those of component templates, ingest pipelines and synonyms sets.
 
 use axum::http::Method;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     component_templates, documented, index_blocks, ingest, maintenance, open_close, resize,
-    state::AppState,
+    state::AppState, synonyms,
 };
 
-/// `_flush`, `_forcemerge`, `_cache/clear`, `_close`, `_open`, `_block`, `_clone`, `_split`, `_shrink`, component templates and ingest pipelines.
+/// `_flush`, `_forcemerge`, `_cache/clear`, `_close`, `_open`, `_block`, `_clone`, `_split`, `_shrink`, component templates, ingest pipelines and synonyms
+/// sets.
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     router
         .routes(documented(
@@ -74,6 +75,19 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             routes!(ingest::put, ingest::get, ingest::delete),
         ))
         .routes(documented(&[Method::GET], routes!(ingest::get_all)))
+        .routes(documented(
+            &[Method::PUT, Method::GET, Method::DELETE],
+            routes!(synonyms::put, synonyms::get, synonyms::delete),
+        ))
+        .routes(documented(&[Method::GET], routes!(synonyms::get_all)))
+        .routes(documented(
+            &[Method::PUT, Method::GET, Method::DELETE],
+            routes!(
+                synonyms::put_rule,
+                synonyms::get_rule,
+                synonyms::delete_rule
+            ),
+        ))
         .routes(documented(&[Method::GET], routes!(ingest::grok_patterns)))
         .routes(documented(
             &[Method::POST, Method::GET],
