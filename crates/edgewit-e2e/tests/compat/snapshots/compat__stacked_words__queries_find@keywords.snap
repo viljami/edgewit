@@ -1,0 +1,49 @@
+---
+source: crates/edgewit-e2e/tests/compat/stacked_words.rs
+expression: answers
+---
+[
+  {
+    "hits": [
+      [
+        "8",
+        1.0,
+        [
+          "<em>pie</em>"
+        ]
+      ]
+    ],
+    "is": "ConstantScore(k:pie)",
+    "query": {
+      "match": {
+        "k": {
+          "analyzer": "words",
+          "query": "pie"
+        }
+      }
+    }
+  },
+  {
+    "error": "failed to create query: field:[k] was indexed without position data; cannot run PhraseQuery",
+    "query": {
+      "match_phrase": {
+        "k": {
+          "analyzer": "words",
+          "query": "a pie"
+        }
+      }
+    }
+  },
+  {
+    "hits": [],
+    "is": "spanNear([k:to, spanOr([spanNear([k:new, k:york], 0, true), spanNear([k:big, k:apple, k:pie], 0, true), k:ny])], 0, true)",
+    "query": {
+      "match_phrase": {
+        "k": {
+          "analyzer": "graph",
+          "query": "to ny"
+        }
+      }
+    }
+  }
+]

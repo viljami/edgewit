@@ -10,16 +10,21 @@ async fn tokens(path: &str, body: &Value) -> Vec<Value> {
 }
 
 fn place(token: &Value) -> String {
-    format!(
+    let place = format!(
         "{} {}-{} @{}",
         token["token"].as_str().unwrap(),
         token["start_offset"],
         token["end_offset"],
         token["position"]
-    )
+    );
+    match token.get("positionLength") {
+        Some(length) => format!("{place} x{length}"),
+        None => place,
+    }
 }
 
-/// `fox 4-7 @1` for the token `fox` from offset 4 to 7 at position 1.
+/// `fox 4-7 @1` for the token `fox` from offset 4 to 7 at position 1, and `new york 0-8 @0 x2` for one that spans two
+/// positions.
 pub async fn places(path: &str, body: &Value) -> Vec<String> {
     tokens(path, body).await.iter().map(place).collect()
 }

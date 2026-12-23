@@ -9,8 +9,8 @@ use crate::{node::Node, rejection::refused_create};
 /// Each definition OpenSearch takes and Edgewit does not is refused by name, never accepted and ignored.
 #[rstest]
 #[case::filter(
-    json!({"filter": {"f": {"type": "synonym", "synonyms": ["a, b"]}}}),
-    "filter [synonym] is not supported by Edgewit: see the compatibility page"
+    json!({"filter": {"f": {"type": "hunspell", "locale": "en_US"}}}),
+    "filter [hunspell] is not supported by Edgewit: see the compatibility page"
 )]
 #[case::tokenizer(
     json!({"tokenizer": {"t": {"type": "uax_url_email"}}}),
@@ -23,6 +23,14 @@ use crate::{node::Node, rejection::refused_create};
 #[case::file(
     json!({"filter": {"f": {"type": "stop", "stopwords_path": "stop.txt"}}}),
     "[stopwords_path] is not supported by Edgewit: see the compatibility page"
+)]
+#[case::synonyms_in_a_file(
+    json!({"filter": {"f": {"type": "synonym_graph", "synonyms_path": "synonyms.txt"}}}),
+    "[synonyms_path] is not supported by Edgewit: see the compatibility page"
+)]
+#[case::synonyms_read_again(
+    json!({"filter": {"f": {"type": "synonym", "synonyms": ["a, b"], "updateable": true}}}),
+    "[updateable] of [true] is not supported by Edgewit: it is for word lists in files, which Edgewit does not read"
 )]
 #[case::normalizer(
     json!({"normalizer": {"n": {"type": "custom", "filter": ["lowercase"]}}}),
@@ -48,16 +56,36 @@ async fn index(node: &Node, id: &str, document: &Value) {
     assert_eq!(status, StatusCode::CREATED, "{answer}");
 }
 
-/// Analyzers, and an `ngram` tokenizer wider than the present `index.max_ngram_diff`.
+#[tokio::test]
+async fn a_field_with_a_gap_below_0_is_refused() {
+    let field = json!({"type": "text", "position_increment_gap": -5});
+    let body = json!({"mappings": {"properties": {"t": field}}}).to_string();
+
+    let refusal = refused_create("analysis-refused", &body).await;
+
+    assert_eq!(refusal.error_type, "mapper_parsing_exception");
+    assert_eq!(
+        refusal.reason,
+        "Failed to parse mapping [_doc]: [position_increment_gap] on field [t] must be 0 or more in Edgewit, got [-5]"
+    );
+}
+
+/// Analyzers, and an `ngram` tokenizer and a `shingle` filter wider than the index allows now.
 #[tokio::test]
 async fn analyzers_survive_a_restart() {
     let mut node = Node::start("analysis-restart").await;
     let body = json!({
         "settings": {
-            "number_of_replicas": 0, "max_ngram_diff": 4,
+            "number_of_replicas": 0, "max_ngram_diff": 4, "max_shingle_diff": 6,
             "analysis": {
                 "tokenizer": {"parts": {"type": "ngram", "min_gram": 2, "max_gram": 5}},
+                "filter": {
+                    "pairs": {"type": "shingle", "max_shingle_size": 6},
+                    "cities": {"type": "synonym_graph", "synonyms": ["ny, new york"]},
+                },
                 "analyzer": {
+                    "pairs": {"tokenizer": "standard", "filter": ["pairs"]},
+                    "cities": {"tokenizer": "standard", "filter": ["cities"]},
                     "parts": {"tokenizer": "parts", "filter": ["lowercase"]},
                     "page": {"tokenizer": "standard", "char_filter": ["html_strip"], "filter": ["porter_stem"]},
                 },
@@ -65,13 +93,15 @@ async fn analyzers_survive_a_restart() {
         },
         "mappings": {"properties": {
             "code": {"type": "text", "analyzer": "parts", "search_analyzer": "whitespace"},
-            "page": {"type": "text", "analyzer": "page"},
+            "page": {"type": "text", "analyzer": "page", "search_quote_analyzer": "standard", "position_increment_gap": 2},
+            "pairs": {"type": "text", "analyzer": "pairs", "search_analyzer": "keyword"},
+            "city": {"type": "text", "search_analyzer": "cities"},
         }},
     });
     node.ok(Method::PUT, "/a", Some(&body)).await;
-    let limit = json!({"index.max_ngram_diff": 1});
+    let limit = json!({"index.max_ngram_diff": 1, "index.max_shingle_diff": 1});
     node.ok(Method::PUT, "/a/_settings", Some(&limit)).await;
-    let document = json!({"code": "ABCDEF", "page": "<b>jumping</b>"});
+    let document = json!({"code": "ABCDEF", "page": "<b>jumping</b>", "pairs": "a b c d e f", "city": "in ny"});
     index(&node, "1", &document).await;
     let before = node.ok(Method::GET, "/a", None).await;
 
@@ -79,7 +109,12 @@ async fn analyzers_survive_a_restart() {
 
     assert_eq!(node.ok(Method::GET, "/a", None).await, before);
     index(&node, "2", &document).await;
-    for query in [json!({"code": "bcde"}), json!({"page": "jumps"})] {
+    for query in [
+        json!({"code": "bcde"}),
+        json!({"page": "jumps"}),
+        json!({"pairs": "a b c d e f"}),
+        json!({"city": "new york"}),
+    ] {
         let search = json!({"query": {"match": query}});
         let found = node.ok(Method::POST, "/a/_search", Some(&search)).await;
         assert_eq!(found["hits"]["total"]["value"], 2, "{search}");

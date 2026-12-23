@@ -1,0 +1,398 @@
+---
+source: crates/edgewit-e2e/tests/compat/stacked_words.rs
+expression: answers
+---
+[
+  {
+    "hits": [
+      [
+        "3",
+        4.8159933,
+        [
+          "<em>big</em> <em>apple</em> <em>pie</em> and a <em>quick</em> coffee",
+          "<em>big</em> <em>apple</em> <em>pie</em> and a <em>quick</em> coffee"
+        ]
+      ],
+      [
+        "0",
+        2.8688843,
+        [
+          "a <em>fast</em> train to <em>ny</em>",
+          "a <em>fast</em> train to <em>ny</em>"
+        ]
+      ],
+      [
+        "1",
+        2.8688843,
+        [
+          "the <em>quick</em> train to <em>new york</em>",
+          "the <em>quick</em> train to <em>new</em> <em>york</em>"
+        ]
+      ],
+      [
+        "7",
+        2.822723,
+        [
+          "<em>ny</em> <em>ny</em>",
+          "<em>ny</em> <em>ny</em>"
+        ]
+      ],
+      [
+        "9",
+        2.2111554,
+        [
+          "the wi fi of <em>new york</em> <em>new york</em>",
+          "the wi fi of <em>new</em> <em>york</em> <em>new</em> <em>york</em>"
+        ]
+      ],
+      [
+        "5",
+        1.1673548,
+        [
+          "wifi on the <em>fast</em> train",
+          "wifi on the <em>fast</em> train"
+        ]
+      ]
+    ],
+    "is": null,
+    "query": {
+      "multi_match": {
+        "analyzer": "graph",
+        "fields": [
+          "t",
+          "syn^2"
+        ],
+        "query": "fast ny"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "3",
+        4.6279902,
+        [
+          "<em>big</em> <em>apple</em> <em>pie</em> and a <em>quick</em> coffee",
+          "<em>big</em> <em>apple</em> <em>pie</em> and a <em>quick</em> coffee"
+        ]
+      ],
+      [
+        "1",
+        2.7559278,
+        [
+          "the <em>quick</em> train to <em>new york</em>",
+          "the <em>quick</em> train to <em>new</em> <em>york</em>"
+        ]
+      ],
+      [
+        "0",
+        2.7350874,
+        [
+          "a <em>fast</em> train to <em>ny</em>",
+          "a <em>fast</em> train to <em>ny</em>"
+        ]
+      ]
+    ],
+    "is": null,
+    "query": {
+      "multi_match": {
+        "analyzer": "graph",
+        "fields": [
+          "t",
+          "syn"
+        ],
+        "operator": "and",
+        "query": "fast ny",
+        "type": "most_fields"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.6073315,
+        [
+          "a <em>fast</em> train to <em>ny</em>",
+          "a <em>fast</em> train to <em>ny</em>"
+        ]
+      ],
+      [
+        "1",
+        1.6073315,
+        [
+          "the <em>quick</em> train to <em>new york</em>",
+          "the <em>quick</em> train to <em>new</em> <em>york</em>"
+        ]
+      ]
+    ],
+    "is": null,
+    "query": {
+      "multi_match": {
+        "analyzer": "graph",
+        "fields": [
+          "t",
+          "syn"
+        ],
+        "query": "fast ny",
+        "slop": 3,
+        "type": "phrase"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "5",
+        3.2162337,
+        [
+          "wifi on the <em>fast</em> <em>train</em>",
+          "wifi on the <em>fast</em> <em>train</em>"
+        ]
+      ],
+      [
+        "0",
+        3.063645,
+        [
+          "a <em>fast</em> <em>train</em> to ny",
+          "a <em>fast</em> <em>train</em> to ny"
+        ]
+      ],
+      [
+        "1",
+        3.063645,
+        [
+          "the <em>quick</em> <em>train</em> to new york",
+          "the <em>quick</em> <em>train</em> to new york"
+        ]
+      ]
+    ],
+    "is": null,
+    "query": {
+      "multi_match": {
+        "analyzer": "flat",
+        "fields": [
+          "t",
+          "syn"
+        ],
+        "query": "fast tr",
+        "type": "phrase_prefix"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "5",
+        3.234,
+        [
+          "wifi on the <em>fast</em> <em>train</em>",
+          "wifi on the <em>fast</em> <em>train</em>"
+        ]
+      ],
+      [
+        "0",
+        3.2063084,
+        [
+          "a <em>fast</em> <em>train</em> to ny",
+          "a <em>fast</em> <em>train</em> to ny"
+        ]
+      ],
+      [
+        "1",
+        3.154877,
+        [
+          "the <em>quick</em> <em>train</em> to new york",
+          "the <em>quick</em> <em>train</em> to new york"
+        ]
+      ],
+      [
+        "2",
+        2.0,
+        [
+          "new <em>trains</em> in york",
+          "new <em>trains</em> in york"
+        ]
+      ],
+      [
+        "3",
+        1.0858011,
+        [
+          "big apple pie and a <em>quick</em> coffee",
+          "big apple pie and a <em>quick</em> coffee"
+        ]
+      ]
+    ],
+    "is": null,
+    "query": {
+      "multi_match": {
+        "analyzer": "flat",
+        "fields": [
+          "t",
+          "syn"
+        ],
+        "query": "fast tr",
+        "type": "bool_prefix"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "5",
+        0.9884803,
+        null
+      ],
+      [
+        "0",
+        0.9204137,
+        null
+      ],
+      [
+        "1",
+        0.9204137,
+        null
+      ],
+      [
+        "3",
+        0.37748933,
+        null
+      ]
+    ],
+    "is": null,
+    "query": {
+      "multi_match": {
+        "analyzer": "flat",
+        "fields": [
+          "t",
+          "syn"
+        ],
+        "query": "fast train",
+        "type": "cross_fields"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "5",
+        2.965441,
+        null
+      ],
+      [
+        "0",
+        2.761241,
+        null
+      ],
+      [
+        "1",
+        2.761241,
+        null
+      ]
+    ],
+    "is": null,
+    "query": {
+      "multi_match": {
+        "analyzer": "flat",
+        "fields": [
+          "t",
+          "syn^3"
+        ],
+        "operator": "and",
+        "query": "fast train",
+        "type": "cross_fields"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "1",
+        1.7948968,
+        null
+      ],
+      [
+        "0",
+        1.5472755,
+        null
+      ]
+    ],
+    "is": null,
+    "query": {
+      "multi_match": {
+        "analyzer": "graph",
+        "fields": [
+          "t",
+          "syn"
+        ],
+        "operator": "and",
+        "query": "to ny",
+        "type": "cross_fields"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "3",
+        1.6649952,
+        [
+          "<em>big</em> <em>apple</em> <em>pie</em> and a quick coffee"
+        ]
+      ],
+      [
+        "1",
+        1.3214856,
+        [
+          "the quick train <em>to</em> <em>new</em> <em>york</em>"
+        ]
+      ],
+      [
+        "0",
+        1.3006452,
+        [
+          "a fast train <em>to</em> <em>ny</em>"
+        ]
+      ],
+      [
+        "7",
+        1.1010308,
+        [
+          "<em>ny</em> <em>ny</em>"
+        ]
+      ],
+      [
+        "6",
+        0.94736457,
+        [
+          "<em>york</em> is <em>new</em>"
+        ]
+      ],
+      [
+        "9",
+        0.9249858,
+        [
+          "the wi fi of <em>new</em> <em>york</em> <em>new</em> <em>york</em>"
+        ]
+      ],
+      [
+        "2",
+        0.8583637,
+        [
+          "<em>new</em> trains in <em>york</em>"
+        ]
+      ]
+    ],
+    "is": null,
+    "query": {
+      "multi_match": {
+        "analyzer": "graph",
+        "auto_generate_synonyms_phrase_query": false,
+        "fields": [
+          "t"
+        ],
+        "query": "to ny"
+      }
+    }
+  }
+]

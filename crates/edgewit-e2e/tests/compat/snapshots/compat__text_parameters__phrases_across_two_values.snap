@@ -1,0 +1,238 @@
+---
+source: crates/edgewit-e2e/tests/compat/text_parameters.rs
+expression: found
+---
+[
+  {
+    "hits": [
+      [
+        "1",
+        0.3754473,
+        {
+          "tags": [
+            "<em>two</em> <em>three</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "tags:\"two three\"",
+    "query": {
+      "match_phrase": {
+        "tags": {
+          "query": "two three",
+          "slop": 0
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "1",
+        0.3754473,
+        {
+          "tags": [
+            "<em>two</em> <em>three</em>"
+          ]
+        }
+      ],
+      [
+        "2",
+        0.20980877,
+        {
+          "tags": [
+            "<em>two</em>",
+            "<em>three</em>"
+          ]
+        }
+      ],
+      [
+        "0",
+        0.17833751,
+        {
+          "tags": [
+            "one <em>two</em>",
+            "<em>three</em> four"
+          ]
+        }
+      ]
+    ],
+    "is": "tags:\"two three\"~1",
+    "query": {
+      "match_phrase": {
+        "tags": {
+          "query": "two three",
+          "slop": 1
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "1",
+        0.3754473,
+        {
+          "tags": [
+            "<em>two</em> <em>three</em>"
+          ]
+        }
+      ],
+      [
+        "2",
+        0.20980877,
+        {
+          "tags": [
+            "<em>two</em>",
+            "<em>three</em>"
+          ]
+        }
+      ],
+      [
+        "0",
+        0.17833751,
+        {
+          "tags": [
+            "one <em>two</em>",
+            "<em>three</em> four"
+          ]
+        }
+      ]
+    ],
+    "is": "tags:\"two three\"~2",
+    "query": {
+      "match_phrase": {
+        "tags": {
+          "query": "two three",
+          "slop": 2
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "1",
+        0.3754473,
+        {
+          "tags.joined": [
+            "<em>two</em> <em>three</em>"
+          ]
+        }
+      ],
+      [
+        "2",
+        0.32424992,
+        {
+          "tags.joined": [
+            "<em>two</em>",
+            "<em>three</em>"
+          ]
+        }
+      ],
+      [
+        "0",
+        0.28533998,
+        {
+          "tags.joined": [
+            "one <em>two</em>",
+            "<em>three</em> four"
+          ]
+        }
+      ]
+    ],
+    "is": "tags.joined:\"two three\"",
+    "query": {
+      "match_phrase": {
+        "tags.joined": {
+          "query": "two three",
+          "slop": 0
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "1",
+        0.3754473,
+        {
+          "tags.joined": [
+            "<em>two</em> <em>three</em>"
+          ]
+        }
+      ],
+      [
+        "2",
+        0.32424992,
+        {
+          "tags.joined": [
+            "<em>two</em>",
+            "<em>three</em>"
+          ]
+        }
+      ],
+      [
+        "0",
+        0.28533998,
+        {
+          "tags.joined": [
+            "one <em>two</em>",
+            "<em>three</em> four"
+          ]
+        }
+      ]
+    ],
+    "is": "tags.joined:\"two three\"~1",
+    "query": {
+      "match_phrase": {
+        "tags.joined": {
+          "query": "two three",
+          "slop": 1
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "1",
+        0.3754473,
+        {
+          "tags.joined": [
+            "<em>two</em> <em>three</em>"
+          ]
+        }
+      ],
+      [
+        "2",
+        0.32424992,
+        {
+          "tags.joined": [
+            "<em>two</em>",
+            "<em>three</em>"
+          ]
+        }
+      ],
+      [
+        "0",
+        0.28533998,
+        {
+          "tags.joined": [
+            "one <em>two</em>",
+            "<em>three</em> four"
+          ]
+        }
+      ]
+    ],
+    "is": "tags.joined:\"two three\"~2",
+    "query": {
+      "match_phrase": {
+        "tags.joined": {
+          "query": "two three",
+          "slop": 2
+        }
+      }
+    }
+  }
+]

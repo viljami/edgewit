@@ -117,3 +117,93 @@ async fn char_filters(#[case] char_filter: Value, #[case] expected: &str) {
 
     assert_eq!(refused_create(&analysis).await, expected);
 }
+
+#[rstest]
+#[case::ngram_too_far_apart(json!({"type": "ngram", "min_gram": 1, "max_gram": 3}), "illegal_argument_exception: The difference between max_gram and min_gram in NGram Tokenizer must be less than or equal to: [1] but was [2]. This limit can be set by changing the [index.max_ngram_diff] index level setting.")]
+#[case::ngram_min_0(json!({"type": "ngram", "min_gram": 0, "max_gram": 1}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] minGram must be greater than zero")]
+#[case::edge_ngram_min_above_max(json!({"type": "edge_ngram", "min_gram": 3, "max_gram": 2}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] minGram must not be greater than maxGram")]
+#[case::edge_ngram_side(json!({"type": "edge_ngram", "side": "zz"}), "illegal_argument_exception: invalid side: zz")]
+#[case::edge_ngram_old_name(json!({"type": "edgeNGram"}), "illegal_argument_exception: The [edgeNGram] tokenizer name was deprecated pre 1.0. Please change the tokenizer name to [edge_ngram] for indices created in versions 3.0 or higher instead.")]
+#[case::shingle_too_far_apart(json!({"type": "shingle", "min_shingle_size": 2, "max_shingle_size": 6}), "illegal_argument_exception: In Shingle TokenFilter the difference between max_shingle_size and min_shingle_size (and +1 if outputting unigrams) must be less than or equal to: [3] but was [5]. This limit can be set by changing the [index.max_shingle_diff] index level setting.")]
+#[case::shingle_max_below_min(json!({"type": "shingle", "min_shingle_size": 5, "max_shingle_size": 4}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Min shingle size must be <= max shingle size")]
+#[case::shingle_max_1(json!({"type": "shingle", "max_shingle_size": 1}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Max shingle size must be >= 2")]
+#[case::shingle_min_1(json!({"type": "shingle", "min_shingle_size": 1}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Min shingle size must be >= 2")]
+#[case::pattern_capture_without_patterns(json!({"type": "pattern_capture"}), "illegal_argument_exception: required setting 'patterns' is missing for token filter [it]")]
+#[case::common_grams_without_words(json!({"type": "common_grams"}), "illegal_argument_exception: missing or empty [common_words] or [common_words_path] configuration for common_grams token filter")]
+#[case::word_delimiter_flag(json!({"type": "word_delimiter", "catenate_all": "x"}), "illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.")]
+#[case::synonym_without_rules(json!({"type": "synonym"}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] synonym requires either `synonyms` or `synonyms_path` to be configured")]
+#[case::synonym_graph_without_rules(json!({"type": "synonym_graph"}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] synonym requires either `synonyms` or `synonyms_path` to be configured")]
+#[case::synonym_two_arrows(json!({"type": "synonym", "synonyms": ["a => b => c"]}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Failed to build synonyms")]
+#[case::synonym_of_nothing(json!({"type": "synonym", "synonyms": ["a, ."]}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Failed to build synonyms")]
+#[case::synonym_wordnet(json!({"type": "synonym", "format": "wordnet", "synonyms": ["a, b"]}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Failed to build synonyms")]
+#[case::synonym_expand(json!({"type": "synonym", "synonyms": ["a, b"], "expand": "x"}), "illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.")]
+#[case::multiplexer_unknown_filter(json!({"type": "multiplexer", "filters": ["zz"]}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Multiplexing filter [it] refers to undefined tokenfilter [zz]")]
+#[case::keyword_repeat_needs_no_definition(json!({"type": "keyword_repeat"}), "illegal_argument_exception: Unknown filter type [keyword_repeat] for [it]")]
+#[tokio::test]
+async fn filters_that_give_several_tokens(#[case] filter: Value, #[case] expected: &str) {
+    let analysis = json!({
+        "filter": {"it": filter},
+        "analyzer": {"my": {"tokenizer": "standard", "filter": ["it"]}},
+    });
+
+    assert_eq!(refused_create(&analysis).await, expected);
+}
+
+/// The rules of `synonym` are read with the filters before it, which must give one token for each word.
+#[rstest]
+#[case::synonyms_after_grams(
+    "grams",
+    "illegal_argument_exception: Failed to build analyzers: [my] | [my] Token filter [grams] cannot be used to parse synonyms"
+)]
+#[case::synonyms_after_shingles(
+    "shingles",
+    "illegal_argument_exception: Failed to build analyzers: [my] | [my] Token filter [shingles] cannot be used to parse synonyms"
+)]
+#[case::synonyms_after_parts(
+    "parts",
+    "illegal_argument_exception: Failed to build analyzers: [my] | [my] Token filter [parts] cannot be used to parse synonyms"
+)]
+#[case::synonyms_after_a_graph(
+    "graph",
+    "illegal_argument_exception: Failed to build analyzers: [my] | [my] Token filter [graph] cannot be used to parse synonyms"
+)]
+#[case::synonyms_after_several(
+    "several",
+    "illegal_argument_exception: Failed to build analyzers: [my] | [my] Token filter [several] cannot be used to parse synonyms"
+)]
+#[case::synonyms_after_repeat(
+    "keyword_repeat",
+    "illegal_argument_exception: Failed to build analyzers: [my] | [my] Token filter [keyword_repeat] cannot be used to parse synonyms"
+)]
+#[case::synonyms_after_common(
+    "common",
+    "illegal_argument_exception: Failed to build analyzers: [my] | [my] Token filter [common] cannot be used to parse synonyms"
+)]
+#[case::synonyms_after_stop(
+    "stops",
+    "illegal_argument_exception: Failed to build analyzers: [my] | [my] Failed to build synonyms"
+)]
+#[case::synonyms_after_fingerprint(
+    "fingerprint",
+    "illegal_argument_exception: Failed to build analyzers: [my] | [my] Token filter [fingerprint] cannot be used to parse synonyms"
+)]
+#[tokio::test]
+async fn synonyms_after_another_filter(#[case] before: &str, #[case] expected: &str) {
+    let analysis = json!({
+        "filter": {
+            "grams": {"type": "edge_ngram", "max_gram": 2},
+            "shingles": {"type": "shingle"},
+            "parts": {"type": "word_delimiter"},
+            "graph": {"type": "word_delimiter_graph"},
+            "several": {"type": "multiplexer", "filters": ["lowercase"]},
+            "common": {"type": "common_grams", "common_words": ["a"]},
+            "stops": {"type": "stop", "stopwords": ["a"]},
+            "captures": {"type": "pattern_capture", "patterns": ["a"]},
+            "ascii": {"type": "asciifolding", "preserve_original": true},
+            "syn": {"type": "synonym", "synonyms": ["a, b"]},
+        },
+        "analyzer": {"my": {"tokenizer": "standard", "filter": [before, "syn"]}},
+    });
+
+    assert_eq!(refused_create(&analysis).await, expected);
+}

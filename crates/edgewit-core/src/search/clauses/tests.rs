@@ -11,7 +11,7 @@ use crate::{
     engine::Engine,
     json_tree,
     mapping::Mappings,
-    search::{compile::Context, nested::Nesting, query},
+    search::{compile::Context, nested::Nesting, query, stacked},
     shard::Change,
 };
 
@@ -37,14 +37,18 @@ fn index() -> Index {
 }
 
 fn count(index: &Index, body: &Value) -> usize {
-    let (meta, shard) = index.engine.index_for("a", "0").unwrap();
+    leaves(&index.engine, "a", body)
+}
+
+fn leaves(engine: &Engine, name: &str, body: &Value) -> usize {
+    let (meta, shard) = engine.index_for(name, "0").unwrap();
     let searcher = shard.searcher();
     let ctx = Context {
         mappings: &meta.mappings,
         searcher: &searcher,
         schema: shard.schema_fields(),
         now: 0,
-        index: "a",
+        index: name,
         uuid: "u",
         limits: &meta.settings.limits,
         peers: &[],
@@ -74,6 +78,8 @@ fn k(value: &str) -> Value {
 #[case::no_such_field(json!({"term": {"x": 1}}), 0)]
 #[case::words(json!({"match": {"t": "a b c a"}}), 3)]
 #[case::phrase(json!({"match_phrase": {"t": "a b c"}}), 1)]
+#[case::phrase_on_a_number(json!({"match_phrase": {"n": 1}}), 2)]
+#[case::phrase_without_words(json!({"match_phrase": {"t": ""}}), 0)]
 #[case::match_on_a_number(json!({"match": {"n": 1}}), 2)]
 #[case::best_field(json!({"multi_match": {"query": "a b", "fields": ["t", "u", "k"]}}), 5)]
 #[case::summed_fields(json!({"multi_match": {"query": "a b", "fields": ["t", "u"], "type": "most_fields"}}), 4)]
@@ -131,4 +137,39 @@ fn a_fuzzy_word_counts_the_terms_it_finds(
     shard.write("0", |_| Ok(Change::Index(source))).unwrap();
     index.engine.refresh("a").unwrap();
     assert_eq!(count(&index, &query), expected);
+}
+
+/// On the index of [`stacked::tests`]. OpenSearch takes a query whose `max_clause_count` is one below its leaves, unless
+/// one `bool` has them all.
+#[rstest]
+#[case::places(json!({"match": {"t": {"query": "fast train", "analyzer": "flat"}}}), 2)]
+#[case::ways(json!({"match": {"t": {"query": "fast ny", "analyzer": "graph"}}}), 4)]
+#[case::ways_of_words(json!({"match": {"t": {"query": "fast ny", "analyzer": "graph", "auto_generate_synonyms_phrase_query": false}}}), 7)]
+#[case::phrase(json!({"match_phrase": {"t": "fast train to"}}), 1)]
+#[case::phrase_of_places(json!({"match_phrase": {"t": {"query": "fast train to", "analyzer": "flat"}}}), 3)]
+#[case::phrase_of_ways(json!({"match_phrase": {"t": {"query": "to ny", "analyzer": "graph"}}}), 7)]
+#[case::phrase_of_ways_with_a_gap(json!({"match_phrase": {"t": {"query": "ny the to", "analyzer": "graph_stop"}}}), 7)]
+#[case::phrase_of_ways_sloppy(json!({"match_phrase": {"t": {"query": "to ny", "analyzer": "graph", "slop": 1}}}), 3)]
+#[case::phrase_with_the_analyzer_of_the_field(json!({"match_phrase": {"q": "to ny"}}), 7)]
+#[case::phrase_start(json!({"match_phrase_prefix": {"t": "quick tr"}}), 2)]
+#[case::phrase_start_of_places(json!({"match_phrase_prefix": {"t": {"query": "fast tr", "analyzer": "flat"}}}), 2)]
+#[case::phrase_start_of_ways(json!({"match_phrase_prefix": {"t": {"query": "to ny", "analyzer": "graph"}}}), 7)]
+#[case::equal_phrases_of_places(json!({"bool": {"should": [
+    {"match_phrase": {"t": {"query": "fast train", "analyzer": "flat"}}},
+    {"match_phrase": {"t": {"query": "fast train", "analyzer": "flat", "boost": 2}}},
+]}}), 2)]
+#[case::equal_phrases_of_ways(json!({"bool": {"should": [
+    {"match_phrase": {"t": {"query": "to ny", "analyzer": "graph"}}},
+    {"match_phrase": {"t": {"query": "to ny", "analyzer": "graph", "boost": 2}}},
+]}}), 7)]
+#[case::start_of_a_word(json!({"prefix": {"t": "tr"}}), 1)]
+#[case::start_of_a_word_in_no_field(json!({"prefix": {"x": "tr"}}), 0)]
+#[case::fields(json!({"multi_match": {"query": "fast ny", "analyzer": "graph", "fields": ["t", "u"]}}), 8)]
+#[case::as_one_field(json!({"multi_match": {"query": "fast train", "fields": ["t", "u", "q"], "type": "cross_fields"}}), 6)]
+#[case::as_one_field_ways(json!({"multi_match": {"query": "fast ny", "analyzer": "graph", "fields": ["t", "u"], "type": "cross_fields"}}), 10)]
+fn words_that_share_a_place_count_too(#[case] query: Value, #[case] expected: usize) {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = stacked::tests::index(&dir);
+
+    assert_eq!(leaves(&engine, "i", &query), expected);
 }

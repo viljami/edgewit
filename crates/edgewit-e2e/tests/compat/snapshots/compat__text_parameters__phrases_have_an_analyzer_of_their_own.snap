@@ -1,0 +1,267 @@
+---
+source: crates/edgewit-e2e/tests/compat/text_parameters.rs
+expression: found
+---
+[
+  {
+    "hits": [
+      [
+        "3",
+        0.055452906,
+        {
+          "text": [
+            "<em>Quick</em> fox"
+          ]
+        }
+      ],
+      [
+        "1",
+        0.04789114,
+        {
+          "text": [
+            "<em>quick</em> brown foxes"
+          ]
+        }
+      ],
+      [
+        "2",
+        0.04789114,
+        {
+          "text": [
+            "brown the <em>quick</em>"
+          ]
+        }
+      ],
+      [
+        "0",
+        0.04214421,
+        {
+          "text": [
+            "The <em>quick</em> brown fox"
+          ]
+        }
+      ]
+    ],
+    "is": "text:quick",
+    "query": {
+      "match": {
+        "text": "the quick"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "2",
+        0.362958,
+        {
+          "text": [
+            "brown <em>the</em> <em>quick</em>"
+          ]
+        }
+      ],
+      [
+        "0",
+        0.3194031,
+        {
+          "text": [
+            "<em>The</em> <em>quick</em> brown fox"
+          ]
+        }
+      ]
+    ],
+    "is": "text:\"the quick\"",
+    "query": {
+      "match_phrase": {
+        "text": "the quick"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "3",
+        0.055452906,
+        {
+          "text": [
+            "<em>Quick</em> fox"
+          ]
+        }
+      ],
+      [
+        "1",
+        0.04789114,
+        {
+          "text": [
+            "<em>quick</em> brown foxes"
+          ]
+        }
+      ],
+      [
+        "2",
+        0.04789114,
+        {
+          "text": [
+            "brown the <em>quick</em>"
+          ]
+        }
+      ],
+      [
+        "0",
+        0.04214421,
+        {
+          "text": [
+            "The <em>quick</em> brown fox"
+          ]
+        }
+      ]
+    ],
+    "is": "text:quick",
+    "query": {
+      "match_phrase": {
+        "text": {
+          "analyzer": "stop",
+          "query": "the quick"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "2",
+        0.362958,
+        {
+          "text": [
+            "brown <em>the</em> <em>quick</em>"
+          ]
+        }
+      ],
+      [
+        "0",
+        0.3194031,
+        {
+          "text": [
+            "<em>The</em> <em>quick</em> brown fox"
+          ]
+        }
+      ]
+    ],
+    "is": "text:\"the qui*\"",
+    "query": {
+      "match_phrase_prefix": {
+        "text": "the qui"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        {
+          "text": [
+            "The <em>quick</em> brown fox"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "text": [
+            "<em>quick</em> brown foxes"
+          ]
+        }
+      ],
+      [
+        "2",
+        1.0,
+        {
+          "text": [
+            "brown the <em>quick</em>"
+          ]
+        }
+      ],
+      [
+        "3",
+        1.0,
+        {
+          "text": [
+            "<em>Quick</em> fox"
+          ]
+        }
+      ]
+    ],
+    "is": "text:qui*",
+    "query": {
+      "match_bool_prefix": {
+        "text": "the qui"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "3",
+        1.641781,
+        {
+          "tags.joined": [
+            "<em>quick</em>",
+            "<em>brown</em>",
+            "<em>fox</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "spanNear([tags.joined:quick, spanOr([spanNear([tags.joined:brown, tags.joined:fox], 0, true), tags.joined:fox])], 0, true)",
+    "query": {
+      "match_phrase": {
+        "tags.joined": "fast fox"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "3",
+        0.54726034,
+        {
+          "tags.joined": [
+            "<em>fox</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "tags.joined:fast tags.joined:fox",
+    "query": {
+      "match": {
+        "tags.joined": "fast fox"
+      }
+    }
+  },
+  {
+    "hits": [],
+    "is": "tags.joined:\"quick fo*\"",
+    "query": {
+      "match_phrase_prefix": {
+        "tags.joined": "fast fo"
+      }
+    }
+  },
+  {
+    "hits": [],
+    "is": "+text:\"the fox\"",
+    "query": {
+      "bool": {
+        "must": [
+          {
+            "match_phrase": {
+              "text": "the fox"
+            }
+          }
+        ]
+      }
+    }
+  }
+]

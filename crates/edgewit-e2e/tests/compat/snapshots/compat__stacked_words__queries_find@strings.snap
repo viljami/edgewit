@@ -1,0 +1,347 @@
+---
+source: crates/edgewit-e2e/tests/compat/stacked_words.rs
+expression: answers
+---
+[
+  {
+    "hits": [
+      [
+        "3",
+        2.2199936,
+        [
+          "<em>big</em> <em>apple</em> <em>pie</em> and a <em>quick</em> coffee"
+        ]
+      ],
+      [
+        "1",
+        1.3214856,
+        [
+          "the <em>quick</em> train to <em>new</em> <em>york</em>"
+        ]
+      ],
+      [
+        "0",
+        1.3006452,
+        [
+          "a <em>fast</em> train to <em>ny</em>"
+        ]
+      ],
+      [
+        "7",
+        1.1010308,
+        [
+          "<em>ny</em> <em>ny</em>"
+        ]
+      ],
+      [
+        "9",
+        0.9249858,
+        [
+          "the wi fi of <em>new</em> <em>york</em> <em>new</em> <em>york</em>"
+        ]
+      ],
+      [
+        "5",
+        0.6503226,
+        [
+          "wifi on the <em>fast</em> train"
+        ]
+      ]
+    ],
+    "is": null,
+    "query": {
+      "query_string": {
+        "analyzer": "graph",
+        "fields": [
+          "t"
+        ],
+        "query": "fast ny"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "3",
+        2.2199936,
+        [
+          "<em>big</em> <em>apple</em> <em>pie</em> and a <em>quick</em> coffee"
+        ]
+      ],
+      [
+        "1",
+        1.3214856,
+        [
+          "the <em>quick</em> train to <em>new</em> <em>york</em>"
+        ]
+      ],
+      [
+        "0",
+        1.3006452,
+        [
+          "a <em>fast</em> train to <em>ny</em>"
+        ]
+      ]
+    ],
+    "is": null,
+    "query": {
+      "query_string": {
+        "analyzer": "graph",
+        "fields": [
+          "t"
+        ],
+        "query": "fast AND ny"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        4.036262,
+        [
+          "a fast train <em>to</em> <em>ny</em>",
+          "a fast train <em>to</em> <em>ny</em>"
+        ]
+      ],
+      [
+        "1",
+        3.71705,
+        [
+          "the quick train <em>to</em> <em>new york</em>",
+          "the quick train <em>to</em> <em>new</em> <em>york</em>"
+        ]
+      ]
+    ],
+    "is": null,
+    "query": {
+      "query_string": {
+        "analyzer": "graph",
+        "fields": [
+          "t",
+          "syn"
+        ],
+        "query": "\"to ny\""
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        0.6128938,
+        [
+          "a <em>fast</em> train to <em>ny</em>"
+        ]
+      ],
+      [
+        "1",
+        0.6029875,
+        [
+          "the <em>quick</em> train to <em>new</em> <em>york</em>"
+        ]
+      ]
+    ],
+    "is": null,
+    "query": {
+      "query_string": {
+        "analyzer": "graph",
+        "fields": [
+          "t"
+        ],
+        "query": "\"quick ny\"~3 -coffee"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "3",
+        1.6649952,
+        [
+          "<em>big</em> <em>apple</em> <em>pie</em> and a quick coffee"
+        ]
+      ],
+      [
+        "7",
+        1.1010308,
+        [
+          "<em>ny</em> <em>ny</em>"
+        ]
+      ],
+      [
+        "6",
+        0.94736457,
+        [
+          "<em>york</em> is <em>new</em>"
+        ]
+      ],
+      [
+        "9",
+        0.9249858,
+        [
+          "the wi fi of <em>new</em> <em>york</em> <em>new</em> <em>york</em>"
+        ]
+      ],
+      [
+        "2",
+        0.8583637,
+        [
+          "<em>new</em> trains in <em>york</em>"
+        ]
+      ],
+      [
+        "1",
+        0.7225945,
+        [
+          "the quick train to <em>new</em> <em>york</em>"
+        ]
+      ],
+      [
+        "0",
+        0.6503226,
+        [
+          "a fast train to <em>ny</em>"
+        ]
+      ]
+    ],
+    "is": null,
+    "query": {
+      "query_string": {
+        "analyzer": "graph",
+        "auto_generate_synonyms_phrase_query": false,
+        "fields": [
+          "t"
+        ],
+        "query": "ny"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "3",
+        2.2199936,
+        [
+          "<em>big</em> <em>apple</em> <em>pie</em> and a <em>quick</em> coffee"
+        ]
+      ],
+      [
+        "1",
+        1.3214856,
+        [
+          "the <em>quick</em> train to <em>new</em> <em>york</em>"
+        ]
+      ],
+      [
+        "0",
+        1.3006452,
+        [
+          "a <em>fast</em> train to <em>ny</em>"
+        ]
+      ]
+    ],
+    "is": null,
+    "query": {
+      "simple_query_string": {
+        "analyzer": "graph",
+        "fields": [
+          "t"
+        ],
+        "query": "fast + ny"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        4.036262,
+        [
+          "a fast train <em>to</em> <em>ny</em>"
+        ]
+      ],
+      [
+        "1",
+        3.71705,
+        [
+          "the quick train <em>to</em> <em>new</em> <em>york</em>"
+        ]
+      ]
+    ],
+    "is": null,
+    "query": {
+      "simple_query_string": {
+        "analyzer": "graph",
+        "fields": [
+          "t"
+        ],
+        "query": "\"to ny\""
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "3",
+        1.6649952,
+        [
+          "<em>big</em> <em>apple</em> <em>pie</em> and a quick coffee"
+        ]
+      ],
+      [
+        "7",
+        1.1010308,
+        [
+          "<em>ny</em> <em>ny</em>"
+        ]
+      ],
+      [
+        "6",
+        0.94736457,
+        [
+          "<em>york</em> is <em>new</em>"
+        ]
+      ],
+      [
+        "9",
+        0.9249858,
+        [
+          "the wi fi of <em>new</em> <em>york</em> <em>new</em> <em>york</em>"
+        ]
+      ],
+      [
+        "2",
+        0.8583637,
+        [
+          "<em>new</em> trains in <em>york</em>"
+        ]
+      ],
+      [
+        "1",
+        0.7225945,
+        [
+          "the quick train to <em>new</em> <em>york</em>"
+        ]
+      ],
+      [
+        "0",
+        0.6503226,
+        [
+          "a fast train to <em>ny</em>"
+        ]
+      ]
+    ],
+    "is": null,
+    "query": {
+      "simple_query_string": {
+        "analyzer": "graph",
+        "auto_generate_synonyms_phrase_query": false,
+        "fields": [
+          "t"
+        ],
+        "query": "ny"
+      }
+    }
+  }
+]

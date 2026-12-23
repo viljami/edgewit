@@ -1,0 +1,249 @@
+---
+source: crates/edgewit-e2e/tests/compat/stacked_words.rs
+expression: answers
+---
+[
+  {
+    "hits": [
+      [
+        "3",
+        2.2199936,
+        [
+          "<em>big</em> <em>apple</em> <em>pie</em> and a <em>quick</em> coffee"
+        ]
+      ],
+      [
+        "1",
+        1.3214856,
+        [
+          "the <em>quick</em> train to <em>new</em> <em>york</em>"
+        ]
+      ],
+      [
+        "0",
+        1.3006452,
+        [
+          "a <em>fast</em> train to <em>ny</em>"
+        ]
+      ],
+      [
+        "7",
+        1.1010308,
+        [
+          "<em>ny</em> <em>ny</em>"
+        ]
+      ],
+      [
+        "9",
+        0.9249858,
+        [
+          "the wi fi of <em>new</em> <em>york</em> <em>new</em> <em>york</em>"
+        ]
+      ]
+    ],
+    "is": "+(Synonym(t:fast t:quick) (t:\"new york\" t:\"big apple pie\" t:ny)) -t:wifi",
+    "query": {
+      "bool": {
+        "must": [
+          {
+            "match": {
+              "t": {
+                "analyzer": "graph",
+                "query": "fast ny"
+              }
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "match": {
+              "t": {
+                "analyzer": "graph",
+                "query": "wi fi"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.3006452,
+        [
+          "a <em>fast</em> train to ny"
+        ]
+      ],
+      [
+        "5",
+        1.3006452,
+        [
+          "wifi on the <em>fast</em> train"
+        ]
+      ],
+      [
+        "1",
+        1.1977823,
+        [
+          "the <em>quick</em> train to new york"
+        ]
+      ],
+      [
+        "3",
+        1.1099968,
+        [
+          "big apple pie and a <em>quick</em> coffee"
+        ]
+      ]
+    ],
+    "is": "Synonym(t:fast t:quick) Synonym(t:fast t:quick)",
+    "query": {
+      "bool": {
+        "should": [
+          {
+            "match": {
+              "t": {
+                "analyzer": "flat",
+                "query": "fast"
+              }
+            }
+          },
+          {
+            "match": {
+              "t": {
+                "analyzer": "flat",
+                "query": "fast"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        4.6865845,
+        [
+          "a fast train <em>to</em> <em>ny</em>"
+        ]
+      ],
+      [
+        "1",
+        4.3159413,
+        [
+          "the quick train <em>to</em> <em>new</em> <em>york</em>"
+        ]
+      ]
+    ],
+    "is": "(spanNear([t:to, spanOr([spanNear([t:new, t:york], 0, true), spanNear([t:big, t:apple, t:pie], 0, true), t:ny])], 0, true) t:to)~2",
+    "query": {
+      "bool": {
+        "minimum_should_match": 2,
+        "should": [
+          {
+            "match_phrase": {
+              "t": {
+                "analyzer": "graph",
+                "query": "to ny"
+              }
+            }
+          },
+          {
+            "term": {
+              "t": "to"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        0.0,
+        [
+          "a fast train <em>to</em> <em>ny</em>"
+        ]
+      ],
+      [
+        "1",
+        0.0,
+        [
+          "the quick train <em>to</em> <em>new</em> <em>york</em>"
+        ]
+      ]
+    ],
+    "is": "#spanNear([t:to, spanOr([spanNear([t:new, t:york], 0, true), spanNear([t:big, t:apple, t:pie], 0, true), t:ny])], 0, true)",
+    "query": {
+      "bool": {
+        "filter": [
+          {
+            "match_phrase": {
+              "t": {
+                "analyzer": "graph",
+                "query": "to ny"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        [
+          "a fast train to <em>ny</em>"
+        ]
+      ],
+      [
+        "1",
+        1.0,
+        [
+          "the quick train to <em>new</em> <em>york</em>"
+        ]
+      ],
+      [
+        "3",
+        1.0,
+        [
+          "<em>big</em> <em>apple</em> <em>pie</em> and a quick coffee"
+        ]
+      ],
+      [
+        "7",
+        1.0,
+        [
+          "<em>ny</em> <em>ny</em>"
+        ]
+      ],
+      [
+        "9",
+        1.0,
+        [
+          "the wi fi of <em>new</em> <em>york</em> <em>new</em> <em>york</em>"
+        ]
+      ]
+    ],
+    "is": "ConstantScore((t:\"new york\" t:\"big apple pie\" t:ny))",
+    "query": {
+      "constant_score": {
+        "filter": {
+          "match": {
+            "t": {
+              "analyzer": "graph",
+              "query": "ny"
+            }
+          }
+        }
+      }
+    }
+  }
+]

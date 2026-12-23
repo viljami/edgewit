@@ -1,0 +1,519 @@
+---
+source: crates/edgewit-e2e/tests/compat/text_parameters.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"tags\":{\"position_increment_gap\":1,\"search_quote_analyzer\":\"stems\",\"type\":\"text\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "plain": {
+              "type": "text"
+            },
+            "tags": {
+              "analyzer": "default",
+              "fields": {
+                "joined": {
+                  "analyzer": "default",
+                  "position_increment_gap": 0,
+                  "search_analyzer": "default",
+                  "search_quote_analyzer": "cars",
+                  "type": "text"
+                }
+              },
+              "position_increment_gap": 1,
+              "search_analyzer": "default",
+              "search_quote_analyzer": "stems",
+              "type": "text"
+            },
+            "text": {
+              "analyzer": "default",
+              "search_analyzer": "stop",
+              "search_quote_analyzer": "standard",
+              "type": "text"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"tags\":{\"position_increment_gap\":1,\"type\":\"text\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "plain": {
+              "type": "text"
+            },
+            "tags": {
+              "fields": {
+                "joined": {
+                  "analyzer": "default",
+                  "position_increment_gap": 0,
+                  "search_analyzer": "default",
+                  "search_quote_analyzer": "cars",
+                  "type": "text"
+                }
+              },
+              "position_increment_gap": 1,
+              "type": "text"
+            },
+            "text": {
+              "analyzer": "default",
+              "search_analyzer": "stop",
+              "search_quote_analyzer": "standard",
+              "type": "text"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapper for [tags] conflicts with existing mapper:\n\tCannot update parameter [position_increment_gap] from [1] to [2]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [tags] conflicts with existing mapper:\n\tCannot update parameter [position_increment_gap] from [1] to [2]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"tags\":{\"position_increment_gap\":2,\"type\":\"text\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "plain": {
+              "type": "text"
+            },
+            "tags": {
+              "fields": {
+                "joined": {
+                  "analyzer": "default",
+                  "position_increment_gap": 0,
+                  "search_analyzer": "default",
+                  "search_quote_analyzer": "cars",
+                  "type": "text"
+                }
+              },
+              "position_increment_gap": 1,
+              "type": "text"
+            },
+            "text": {
+              "analyzer": "default",
+              "search_analyzer": "stop",
+              "search_quote_analyzer": "standard",
+              "type": "text"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapper for [tags] conflicts with existing mapper:\n\tCannot update parameter [position_increment_gap] from [1] to [-1]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [tags] conflicts with existing mapper:\n\tCannot update parameter [position_increment_gap] from [1] to [-1]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"tags\":{\"type\":\"text\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "plain": {
+              "type": "text"
+            },
+            "tags": {
+              "fields": {
+                "joined": {
+                  "analyzer": "default",
+                  "position_increment_gap": 0,
+                  "search_analyzer": "default",
+                  "search_quote_analyzer": "cars",
+                  "type": "text"
+                }
+              },
+              "position_increment_gap": 1,
+              "type": "text"
+            },
+            "text": {
+              "analyzer": "default",
+              "search_analyzer": "stop",
+              "search_quote_analyzer": "standard",
+              "type": "text"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapper for [plain] conflicts with existing mapper:\n\tCannot update parameter [analyzer] from [default] to [stems]\n\tCannot update parameter [position_increment_gap] from [-1] to [5]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [plain] conflicts with existing mapper:\n\tCannot update parameter [analyzer] from [default] to [stems]\n\tCannot update parameter [position_increment_gap] from [-1] to [5]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"plain\":{\"analyzer\":\"stems\",\"position_increment_gap\":5,\"type\":\"text\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "plain": {
+              "type": "text"
+            },
+            "tags": {
+              "fields": {
+                "joined": {
+                  "analyzer": "default",
+                  "position_increment_gap": 0,
+                  "search_analyzer": "default",
+                  "search_quote_analyzer": "cars",
+                  "type": "text"
+                }
+              },
+              "position_increment_gap": 1,
+              "type": "text"
+            },
+            "text": {
+              "analyzer": "default",
+              "search_analyzer": "stop",
+              "search_quote_analyzer": "standard",
+              "type": "text"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "analyzer [nope] has not been configured in mappings",
+        "root_cause": [
+          {
+            "reason": "analyzer [nope] has not been configured in mappings",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"plain\":{\"search_quote_analyzer\":\"nope\",\"type\":\"text\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "plain": {
+              "type": "text"
+            },
+            "tags": {
+              "fields": {
+                "joined": {
+                  "analyzer": "default",
+                  "position_increment_gap": 0,
+                  "search_analyzer": "default",
+                  "search_quote_analyzer": "cars",
+                  "type": "text"
+                }
+              },
+              "position_increment_gap": 1,
+              "type": "text"
+            },
+            "text": {
+              "analyzer": "default",
+              "search_analyzer": "stop",
+              "search_quote_analyzer": "standard",
+              "type": "text"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "For input string: \"x\"",
+        "root_cause": [
+          {
+            "reason": "For input string: \"x\"",
+            "type": "number_format_exception"
+          }
+        ],
+        "type": "number_format_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"o\":{\"properties\":{\"new\":{\"position_increment_gap\":\"x\",\"type\":\"text\"}}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "plain": {
+              "type": "text"
+            },
+            "tags": {
+              "fields": {
+                "joined": {
+                  "analyzer": "default",
+                  "position_increment_gap": 0,
+                  "search_analyzer": "default",
+                  "search_quote_analyzer": "cars",
+                  "type": "text"
+                }
+              },
+              "position_increment_gap": 1,
+              "type": "text"
+            },
+            "text": {
+              "analyzer": "default",
+              "search_analyzer": "stop",
+              "search_quote_analyzer": "standard",
+              "type": "text"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "1.5 is not an integer value",
+        "root_cause": [
+          {
+            "reason": "1.5 is not an integer value",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"o\":{\"properties\":{\"new\":{\"position_increment_gap\":1.5,\"type\":\"text\"}}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "plain": {
+              "type": "text"
+            },
+            "tags": {
+              "fields": {
+                "joined": {
+                  "analyzer": "default",
+                  "position_increment_gap": 0,
+                  "search_analyzer": "default",
+                  "search_quote_analyzer": "cars",
+                  "type": "text"
+                }
+              },
+              "position_increment_gap": 1,
+              "type": "text"
+            },
+            "text": {
+              "analyzer": "default",
+              "search_analyzer": "stop",
+              "search_quote_analyzer": "standard",
+              "type": "text"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Cannot set position_increment_gap on field [new] without positions enabled",
+        "root_cause": [
+          {
+            "reason": "Cannot set position_increment_gap on field [new] without positions enabled",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"o\":{\"properties\":{\"new\":{\"index\":false,\"position_increment_gap\":1,\"type\":\"text\"}}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "plain": {
+              "type": "text"
+            },
+            "tags": {
+              "fields": {
+                "joined": {
+                  "analyzer": "default",
+                  "position_increment_gap": 0,
+                  "search_analyzer": "default",
+                  "search_quote_analyzer": "cars",
+                  "type": "text"
+                }
+              },
+              "position_increment_gap": 1,
+              "type": "text"
+            },
+            "text": {
+              "analyzer": "default",
+              "search_analyzer": "stop",
+              "search_quote_analyzer": "standard",
+              "type": "text"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[search_analyzer] on mapper [new] of type [text] must not have a [null] value",
+        "root_cause": [
+          {
+            "reason": "[search_analyzer] on mapper [new] of type [text] must not have a [null] value",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"o\":{\"properties\":{\"new\":{\"search_analyzer\":null,\"type\":\"text\"}}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "plain": {
+              "type": "text"
+            },
+            "tags": {
+              "fields": {
+                "joined": {
+                  "analyzer": "default",
+                  "position_increment_gap": 0,
+                  "search_analyzer": "default",
+                  "search_quote_analyzer": "cars",
+                  "type": "text"
+                }
+              },
+              "position_increment_gap": 1,
+              "type": "text"
+            },
+            "text": {
+              "analyzer": "default",
+              "search_analyzer": "stop",
+              "search_quote_analyzer": "standard",
+              "type": "text"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  }
+]
