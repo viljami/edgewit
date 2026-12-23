@@ -13,7 +13,7 @@ use axum::{
 use edgewit_core::{
     error::IndexError,
     ingest::{
-        self, Pipeline,
+        self,
         document::Document,
         java,
         processor::{Env, Flow, Status, Trace},
@@ -102,7 +102,7 @@ fn simulate(
         let config = body.get("pipeline").ok_or_else(|| missing("pipeline"))?;
         (
             INLINE.to_owned(),
-            Arc::new(Pipeline::parse(INLINE, config)?),
+            Arc::new(ingest.pipelines.parse(INLINE, config)?),
         )
     };
     let docs = match body.get("docs") {

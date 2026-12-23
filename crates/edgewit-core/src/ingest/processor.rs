@@ -14,6 +14,7 @@ mod fields;
 mod fingerprint;
 mod flow;
 mod foreach;
+mod geoip;
 mod grok;
 mod html;
 mod json;
@@ -27,7 +28,7 @@ use std::{fmt::Debug, sync::Arc};
 
 use serde_json::{Map, Value};
 
-use super::{Pipeline, config::Config, document::Document, java};
+use super::{Pipeline, config::Config, document::Document, geo::Databases, java};
 use crate::error::IndexError;
 
 /// What a document does after a processor.
@@ -210,7 +211,11 @@ pub fn handle(
 /// # Errors
 ///
 /// OpenSearch's `parse_exception` for anything that is not a list of processors.
-pub fn parse_list(value: &Value, name: &str) -> Result<Vec<Processor>, IndexError> {
+pub fn parse_list(
+    value: &Value,
+    name: &str,
+    databases: &Databases,
+) -> Result<Vec<Processor>, IndexError> {
     let Value::Array(items) = value else {
         return Err(IndexError::parse(format!(
             "[{name}] property isn't a list, but of type [{}]",
@@ -228,7 +233,7 @@ pub fn parse_list(value: &Value, name: &str) -> Result<Vec<Processor>, IndexErro
             .with_metadata("property_name", name));
         };
         for (kind, options) in map {
-            processors.push(parse(kind, options)?);
+            processors.push(parse(kind, options, databases)?);
         }
     }
     Ok(processors)
@@ -239,7 +244,7 @@ pub fn parse_list(value: &Value, name: &str) -> Result<Vec<Processor>, IndexErro
 /// # Errors
 ///
 /// OpenSearch's `parse_exception` for an unknown type or wrong options, and a 400 for what Edgewit does not support.
-pub fn parse(kind: &str, options: &Value) -> Result<Processor, IndexError> {
+pub fn parse(kind: &str, options: &Value, databases: &Databases) -> Result<Processor, IndexError> {
     let map: Map<String, Value> = match options {
         Value::Object(map) => map.clone(),
         // `{"drop": null}` and the like have no options.
@@ -266,7 +271,7 @@ pub fn parse(kind: &str, options: &Value) -> Result<Processor, IndexError> {
     let on_failure = match config.take("on_failure") {
         None => Vec::new(),
         Some(value) => {
-            let handlers = parse_list(&value, "on_failure")?;
+            let handlers = parse_list(&value, "on_failure", databases)?;
             if handlers.is_empty() {
                 return Err(config.error(
                     Some("on_failure"),
@@ -276,7 +281,7 @@ pub fn parse(kind: &str, options: &Value) -> Result<Processor, IndexError> {
             handlers
         }
     };
-    let step = step(&mut config)?;
+    let step = step(&mut config, databases)?;
     config.finish()?;
     Ok(Processor {
         kind: kind.to_owned(),
@@ -289,7 +294,7 @@ pub fn parse(kind: &str, options: &Value) -> Result<Processor, IndexError> {
 }
 
 /// The step of the processor type `config.kind()`, from its own options.
-fn step(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
+fn step(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>, IndexError> {
     Ok(match config.kind() {
         "set" => set::set(config)?,
         "append" => set::append(config)?,
@@ -310,7 +315,7 @@ fn step(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
         "drop" => flow::drop(config),
         "fail" => flow::fail(config)?,
         "pipeline" => flow::pipeline(config)?,
-        "foreach" => foreach::parse(config)?,
+        "foreach" => foreach::parse(config, databases)?,
         "grok" => grok::parse(config)?,
         "dissect" => dissect::parse(config)?,
         "kv" => kv::parse(config)?,
@@ -320,6 +325,7 @@ fn step(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
         "community_id" => community::parse(config)?,
         "date_index_name" => date_index::parse(config)?,
         "user_agent" => user_agent::parse(config)?,
+        "geoip" => geoip::parse(config, databases)?,
         "script" => {
             return Err(config.error(
                 None,
@@ -341,7 +347,6 @@ fn step(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
 /// Processor types OpenSearch 3.10 has that Edgewit does not run.
 const SUPPORTED_ELSEWHERE: &[&str] = &[
     "acl_routing",
-    "geoip",
     "geojson-feature",
     "hierarchical_routing",
     "ip2geo",

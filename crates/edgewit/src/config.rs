@@ -47,6 +47,7 @@ const KEYS: &[&str] = &[
     "transport.tls.key_file",
     "transport.tls.ca_file",
     "path.repo",
+    "ingest.geoip.database_path",
     "reindex.remote.allowlist",
     "reindex.ssl.certificate_authorities",
     "security.enabled",
@@ -129,6 +130,8 @@ pub struct Config {
     #[serde(default)]
     pub path: Paths,
     #[serde(default)]
+    pub ingest: Ingest,
+    #[serde(default)]
     pub security: security::Security,
     #[serde(default)]
     pub plugins: plugins::Plugins,
@@ -145,6 +148,21 @@ pub struct Paths {
     /// `path.repo`: the directories snapshot repositories may live in (ADR 0025). None by default, so no
     /// repository can be registered until it is set, as in OpenSearch.
     pub repo: Vec<PathBuf>,
+}
+
+/// `ingest.*`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Ingest {
+    pub geoip: GeoIp,
+}
+
+/// `ingest.geoip.*` (ADR 0154).
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct GeoIp {
+    /// The directory of the `geoip` processor's databases; `ingest-geoip` in the data directory by default.
+    pub database_path: Option<PathBuf>,
 }
 
 /// `ism.*` (ADR 0016).

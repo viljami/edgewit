@@ -10,7 +10,10 @@ use std::{
 
 use serde_json::Value;
 
-use super::Pipeline;
+use super::{
+    Pipeline,
+    geo::{self, Databases},
+};
 use crate::{
     atomic_file,
     catalog::glob_matches,
@@ -33,16 +36,36 @@ pub struct Pipelines {
     /// `None` keeps them in memory only, for tests.
     dir: Option<PathBuf>,
     map: Mutex<Option<BTreeMap<String, Stored>>>,
+    databases: Databases,
 }
 
 impl Pipelines {
-    /// The pipelines in `data_dir`.
+    /// The pipelines in `data_dir`, whose `geoip` processors read the databases in its [`geo::DIR`].
     #[must_use]
     pub fn new(data_dir: &Path) -> Self {
         Self {
             dir: Some(data_dir.to_owned()),
             map: Mutex::new(None),
+            databases: Databases::new(&data_dir.join(geo::DIR)),
         }
+    }
+
+    /// The pipelines, with the databases of `geoip` processors in `dir`.
+    #[must_use]
+    pub fn with_databases(self, dir: &Path) -> Self {
+        Self {
+            databases: Databases::new(dir),
+            ..self
+        }
+    }
+
+    /// Parses `body` as the pipeline `id`, without storing it.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Pipeline::parse`].
+    pub fn parse(&self, id: &str, body: &Value) -> Result<Pipeline, IndexError> {
+        Pipeline::parse(id, body, &self.databases)
     }
 
     /// Stores `body` as the pipeline `id`, replacing one of that id.
@@ -51,7 +74,7 @@ impl Pipelines {
     ///
     /// Those of [`Pipeline::parse`]; `i_o_exception`.
     pub fn put(&self, id: &str, body: Value) -> Result<(), IndexError> {
-        let pipeline = Arc::new(Pipeline::parse(id, &body)?);
+        let pipeline = Arc::new(self.parse(id, &body)?);
         self.change(|map| {
             map.insert(id.to_owned(), Stored { body, pipeline });
             Ok(())
@@ -147,21 +170,13 @@ impl Pipelines {
                 };
             let mut map = BTreeMap::new();
             for (id, body) in bodies {
-                match Pipeline::parse(&id, &body) {
-                    Ok(pipeline) => {
-                        map.insert(
-                            id,
-                            Stored {
-                                body,
-                                pipeline: Arc::new(pipeline),
-                            },
-                        );
-                    }
-                    // A pipeline an older Edgewit stored and this one refuses stays out, and says why.
-                    Err(error) => {
-                        tracing::warn!("cannot load ingest pipeline [{id}]: {}", error.reason);
-                    }
-                }
+                // One that is refused now, such as for a database that is gone, stays: its documents say why they fail.
+                let pipeline = self.parse(&id, &body).unwrap_or_else(|refused| {
+                    tracing::warn!("cannot load ingest pipeline [{id}]: {}", refused.reason);
+                    Pipeline::unloaded(&id, &refused)
+                });
+                let pipeline = Arc::new(pipeline);
+                map.insert(id, Stored { body, pipeline });
             }
             **guard = Some(map);
         }
