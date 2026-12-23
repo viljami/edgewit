@@ -168,7 +168,7 @@ Three parameters decide what a field can be used for. They work as in OpenSearch
 
 For large strings that you only read back, such as an original log line, set both to `false`: the value then costs no
 more than its place in `_source`. Without them, a refresh of 2,000 values of 10 KB takes 2.7 s instead of 0.02 s, and
-writes wait for it (vNEXT).
+writes wait for it (7.4.0).
 
 With both `index` and `doc_values` off, a field is only kept: a search on it answers `Cannot search on field [f] since it
 is both not indexed, and does not have doc_values enabled.` `index` and `doc_values` are fixed once the field is mapped.

@@ -20,7 +20,7 @@ Search your clients' code for `match_phrase_prefix`, `case_insensitive` and `que
 | `simple_query_string` with an unknown name in `flags` | ignored the parameter | 400, `Unknown simple_query_string flag` |
 
 The types `cross_fields`, `phrase_prefix` and `bool_prefix` of a `query_string`, which 6.x ignored, are a 400 in 7.0.0.
-They work since vNEXT.
+They work since 7.4.0.
 
 On a `keyword`, send a `prefix` query instead, which finds the same documents:
 
