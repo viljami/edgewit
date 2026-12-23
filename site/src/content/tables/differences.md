@@ -131,6 +131,10 @@
 
 | `variable_width_histogram` | puts metrics into the wrong buckets when a shard's first numbers are not sorted | the metrics of a bucket are those of its documents; `top_hits` inside is a 400 (vNEXT) |
 
+| `significant_terms`, `significant_text` | `bg_count` also counts the hidden documents of `nested` objects; values with equal scores come in no set order; a 500 for a date with a `format`, for `missing` on a `keyword` and for the words of a field that no index maps | `bg_count` counts documents, those the user may see; equal scores in the order of the values; a result in place of the 500 (vNEXT) |
+
+| `sampler` under `terms` | on each shard, buckets past the first `size * 1.5 + 10` are left out, their documents too | every bucket is counted; those past the first `size * 10`, at least 1,000, have no sample (vNEXT) |
+
 | `auto_date_histogram` with `minimum_interval: year` | a 500 | works (vNEXT) |
 
 | `bucket_sort` in a keyed aggregation | the buckets of the JSON object in the order of the sort | in the order of their keys; `from` and `size` cut as in OpenSearch (7.13.0) |
