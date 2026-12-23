@@ -245,7 +245,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_plugins/_ism/policies/b
 | `"min_free_disk": "10%"` or `"20gb"` | The oldest indices of the policy on a disk with less free, as many as it takes |
 
 - The index that takes the writes stays, and so does the newest index of the policy. An alias of one index takes writes:
-  give an alias that you only read from `"is_write_index": false`, or its index stays too. (Before vNEXT, such an index
+  give an alias that you only read from `"is_write_index": false`, or its index stays too. (Before 9.0.0, such an index
   went unless its alias had `"is_write_index": true`.)
 - One index goes at a time, so roll over at about a tenth of the budget: 5 GB for 50 GB.
 - The policy looks every `ism.job_interval_secs` (5 minutes by default). Leave room for what arrives in between.

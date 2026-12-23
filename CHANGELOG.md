@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- a disk budget keeps the only index of an alias, which clients write to
 - unsigned sort keys come last, so older nodes read the others
 - nodes that share a repository directory write the same file at once
 
