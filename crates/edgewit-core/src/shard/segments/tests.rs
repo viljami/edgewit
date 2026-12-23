@@ -1,7 +1,11 @@
 use std::path::Path;
 
+use super::super::repair::Repair;
 use super::super::{Change, Checkpoint, Shard};
-use crate::wal::{Op, Record};
+use crate::{
+    remote::is_deletes,
+    wal::{Op, Record},
+};
 
 const MEMORY: usize = 15 << 20;
 
@@ -32,8 +36,13 @@ fn follower(dir: &Path) -> Shard {
 
 /// Copies `primary`'s last commit to `replica` as segment replication does; returns the files copied.
 fn copy(primary: &Shard, replica: &Shard) -> Vec<String> {
+    copy_in(primary, replica, 1)
+}
+
+/// [`copy`] from the primary of `term`.
+fn copy_in(primary: &Shard, replica: &Shard, term: u64) -> Vec<String> {
     let point = primary.commit_point().unwrap();
-    let Some(missing) = replica.missing_files(&point, 1) else {
+    let Some(missing) = replica.missing_files(&point, term) else {
         return Vec::new();
     };
     for name in &missing {
@@ -42,7 +51,7 @@ fn copy(primary: &Shard, replica: &Shard) -> Vec<String> {
             .copy_segment_file(name, || Ok(bytes.take()))
             .unwrap();
     }
-    replica.install(&point, 1).unwrap();
+    replica.install(&point, term).unwrap();
     missing
 }
 
@@ -288,4 +297,48 @@ fn a_replica_of_another_term_takes_no_segments() {
     assert_eq!(replica.missing_files(&point, 2), None);
     replica.install(&point, 2).unwrap();
     assert_eq!(searched(&replica), 0);
+}
+
+/// The names of the files of deletes in `files`.
+fn deletes(files: &[String]) -> Vec<&String> {
+    files.iter().filter(|name| is_deletes(name)).collect()
+}
+
+/// Two copies that write to one segment may name their deletes alike.
+#[test]
+fn deletes_are_taken_again_from_another_primary_and_after_a_repair() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let primary = open(a.path());
+    let replica = follower(b.path());
+    let mut records = vec![index(&primary, "a", "{}"), index(&primary, "b", "{}")];
+    primary.refresh().unwrap();
+    let written = primary.write("a", |_| Ok(Change::Delete)).unwrap();
+    records.push(Record {
+        seq_no: written.seq_no,
+        op: Op::Delete,
+        version: written.version,
+        source: None,
+        ..records[0].clone()
+    });
+    primary.refresh().unwrap();
+    replica.apply_replicated(&records, 1).unwrap();
+    let first = copy(&primary, &replica);
+    let named = deletes(&first);
+    assert_eq!(named.len(), 1);
+
+    index(&primary, "c", "{}");
+    primary.refresh().unwrap();
+    assert_eq!(deletes(&copy(&primary, &replica)).len(), 0);
+
+    let repair = Repair {
+        id: "r".to_owned(),
+        from: Some(replica.checkpoint()),
+        last: true,
+        ..Repair::default()
+    };
+    replica.catch_up(&[], Some(4), 2, Some(repair)).unwrap();
+    index(&primary, "d", "{}");
+    primary.refresh().unwrap();
+    assert_eq!(deletes(&copy_in(&primary, &replica, 2)), named);
+    assert_eq!(searched(&replica), 3);
 }
