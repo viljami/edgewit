@@ -1,0 +1,182 @@
+---
+source: crates/edgewit-e2e/tests/compat/width_aggs.rs
+expression: shown.await
+---
+{
+  "in a filter": {
+    "x": {
+      "doc_count": 34,
+      "widths": {
+        "buckets": [
+          {
+            "doc_count": 18,
+            "key": 111.5625,
+            "max": 325.125,
+            "min": 0.0
+          },
+          {
+            "doc_count": 11,
+            "key": 606.375,
+            "max": 882.0,
+            "min": 364.5
+          },
+          {
+            "doc_count": 5,
+            "key": 1083.375,
+            "max": 1225.125,
+            "min": 946.125
+          }
+        ]
+      }
+    }
+  },
+  "in one range": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 64,
+          "key": "*-500.0",
+          "to": 500.0,
+          "widths": {
+            "buckets": [
+              {
+                "doc_count": 41,
+                "key": 67.5,
+                "max": 200.0,
+                "min": 0.0
+              },
+              {
+                "doc_count": 13,
+                "key": 277.875,
+                "max": 351.125,
+                "min": 210.125
+              },
+              {
+                "doc_count": 10,
+                "key": 428.8125,
+                "max": 496.125,
+                "min": 364.5
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "in terms": "400 illegal_argument_exception: [variable_width_histogram] cannot be nested inside an aggregation that collects more than a single bucket.",
+  "in two ranges": "400 illegal_argument_exception: [variable_width_histogram] cannot be nested inside an aggregation that collects more than a single bucket.",
+  "metrics and buckets": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 57,
+          "key": 136.7171052631579,
+          "kinds": {
+            "buckets": [
+              {
+                "doc_count": 20,
+                "key": "k1"
+              },
+              {
+                "doc_count": 19,
+                "key": "k2"
+              },
+              {
+                "doc_count": 18,
+                "key": "k0"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "max": 438.25,
+          "min": 0.0,
+          "sum": {
+            "value": 7792.875
+          }
+        },
+        {
+          "doc_count": 28,
+          "key": 623.8883928571429,
+          "kinds": {
+            "buckets": [
+              {
+                "doc_count": 11,
+                "key": "k0"
+              },
+              {
+                "doc_count": 9,
+                "key": "k2"
+              },
+              {
+                "doc_count": 8,
+                "key": "k1"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "max": 841.625,
+          "min": 438.25,
+          "sum": {
+            "value": 17468.875
+          }
+        },
+        {
+          "doc_count": 15,
+          "key": 1052.1333333333334,
+          "kinds": {
+            "buckets": [
+              {
+                "doc_count": 5,
+                "key": "k0"
+              },
+              {
+                "doc_count": 5,
+                "key": "k1"
+              },
+              {
+                "doc_count": 5,
+                "key": "k2"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "max": 1225.125,
+          "min": 841.625,
+          "sum": {
+            "value": 15782.0
+          }
+        }
+      ]
+    }
+  },
+  "of objects": {
+    "x": {
+      "doc_count": 200,
+      "widths": {
+        "buckets": [
+          {
+            "doc_count": 149,
+            "key": 56.939597315436245,
+            "max": 147.0,
+            "min": 0.0
+          },
+          {
+            "doc_count": 19,
+            "key": 173.8421052631579,
+            "max": 202.5,
+            "min": 147.0
+          },
+          {
+            "doc_count": 32,
+            "key": 250.40625,
+            "max": 297.0,
+            "min": 202.5
+          }
+        ]
+      }
+    }
+  }
+}

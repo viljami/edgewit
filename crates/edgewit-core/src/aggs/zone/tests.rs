@@ -1,6 +1,6 @@
 use rstest::rstest;
 
-use super::Zone;
+use super::*;
 
 const HOUR: i64 = 3_600_000;
 /// 2026-01-15T00:00:00Z and 2026-07-15T00:00:00Z.
@@ -69,4 +69,32 @@ fn a_local_time_names_an_instant(
 )]
 fn an_unknown_zone_fails_as_java_does(#[case] id: &str, #[case] reason: &str) {
     assert_eq!(Zone::of_query(id).unwrap_err().reason, reason);
+}
+
+/// The zone that an aggregation takes from its `time_zone`, or its error's class and reason in Java.
+#[rstest]
+#[case::id(r#""Europe/Helsinki""#, Ok(Zone::parse("Europe/Helsinki").unwrap()))]
+#[case::hours("3", Ok(Zone::Fixed(3 * HOUR)))]
+#[case::hours_behind("-3.9", Ok(Zone::Fixed(-3 * HOUR)))]
+#[case::unknown(r#""Nope""#, Err((ErrorKind::ZoneRulesException, "Unknown time-zone ID: Nope")))]
+#[case::too_far(r#""+25:00""#, Err((ErrorKind::DateTimeException, "Zone offset hours not in valid range: value 25 is not in the range -18 to 18")))]
+fn an_aggregation_takes_an_id_or_hours(
+    #[case] zone: &str,
+    #[case] expected: Result<Zone, (ErrorKind, &str)>,
+) {
+    let body = crate::json_tree::parse(&format!(r#"{{"time_zone": {zone}}}"#)).unwrap();
+    let Kind::Object(fields) = &body.kind else {
+        panic!("{body:?}");
+    };
+
+    let taken = Zone::of_agg("date_histogram", &fields[0]);
+
+    let taken = taken.map_err(|error| {
+        let java = error.detail.unwrap().caused_by.unwrap();
+        (java.kind, java.reason)
+    });
+    assert_eq!(
+        taken,
+        expected.map_err(|(kind, why)| (kind, why.to_owned()))
+    );
 }

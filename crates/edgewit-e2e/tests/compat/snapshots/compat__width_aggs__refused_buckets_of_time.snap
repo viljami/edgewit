@@ -1,0 +1,18 @@
+---
+source: crates/edgewit-e2e/tests/compat/width_aggs.rs
+expression: shown.await
+---
+{
+  "a list": "400 x_content_parse_exception: [1:48] [auto_date_histogram] buckets doesn't support values of type: START_ARRAY",
+  "a list of zones": "400 x_content_parse_exception: [1:63] [auto_date_histogram] time_zone doesn't support values of type: START_ARRAY",
+  "a number for an interval": "400 x_content_parse_exception: [1:70] [auto_date_histogram] minimum_interval doesn't support values of type: VALUE_NUMBER",
+  "a text": "400 x_content_parse_exception: [1:48] [auto_date_histogram] failed to parse field [buckets]",
+  "a zone that is not there": "400 x_content_parse_exception: [1:63] [auto_date_histogram] failed to parse field [time_zone]",
+  "a zone too far": "400 x_content_parse_exception: [1:63] [auto_date_histogram] failed to parse field [time_zone]",
+  "an unknown option": "400 x_content_parse_exception: [1:51] [auto_date_histogram] unknown field [keyed]",
+  "no field": "400 illegal_argument_exception: Required one of fields [field, script], but none were specified. ",
+  "none": "400 x_content_parse_exception: [1:48] [auto_date_histogram] failed to parse field [buckets]",
+  "too many": "400 illegal_argument_exception: buckets must be less than 2184",
+  "too many months": "400 illegal_argument_exception: buckets must be less than 21845",
+  "words": "400 illegal_argument_exception: Field [k] of type [keyword] is not supported for aggregation [auto_date_histogram]"
+}

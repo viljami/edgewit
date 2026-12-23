@@ -1,0 +1,15 @@
+---
+source: crates/edgewit-e2e/tests/compat/width_aggs.rs
+expression: shown.await
+---
+{
+  "an unknown option": "400 x_content_parse_exception: [1:55] [variable_width_histogram] unknown field [keyed]",
+  "dates": "400 illegal_argument_exception: Field [at] of type [date] is not supported for aggregation [variable_width_histogram]",
+  "fewer clusters than buckets": "400 illegal_argument_exception: 3/4 of shard_size must be at least buckets but was [9<10] for [x]",
+  "fewer numbers than buckets": "400 illegal_argument_exception: initial_buffer must be at least buckets but was [5<10] for [x]",
+  "no number at first": "400 x_content_parse_exception: [1:72] [variable_width_histogram] failed to parse field [initial_buffer]",
+  "none": "400 x_content_parse_exception: [1:53] [variable_width_histogram] failed to parse field [buckets]",
+  "one cluster": "400 x_content_parse_exception: [1:68] [variable_width_histogram] failed to parse field [shard_size]",
+  "too many": "400 illegal_argument_exception: buckets must be less than 65535",
+  "words": "400 illegal_argument_exception: Field [k] of type [keyword] is not supported for aggregation [variable_width_histogram]"
+}
