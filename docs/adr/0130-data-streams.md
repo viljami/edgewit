@@ -17,8 +17,8 @@ the last one takes the writes, and its number is the stream's generation. There 
 to an index that is gone, and creating or deleting a stream is one catalog commit. The newest backing index cannot be
 deleted or closed alone, as in OpenSearch, so a stream never loses its generation.
 
-**A name resolves like an alias of all backing indices** in searches, counts and most index APIs. Aliases, closing and
-single-document reads leave streams out, with OpenSearch's odd errors for them. A write goes to the newest index, and
+**A name resolves like an alias of all backing indices** in searches, counts and most index APIs. Aliases (until
+ADR 0159), closing and single-document reads leave streams out, with OpenSearch's odd errors for them. A write goes to the newest index, and
 the answer names that index.
 
 **What may be written is decided in one place** (`data_stream::check_write`): new documents through the stream, changes
