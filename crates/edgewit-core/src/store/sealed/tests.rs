@@ -45,17 +45,18 @@ fn a_range_of_a_file_is_read(#[case] range: Range<usize>) {
 fn what_is_read_is_kept_decrypted() {
     let dir = unlocked();
     let directory = open(dir.path()).unwrap();
-    write(directory.as_ref(), "a.store", &text(CHUNK));
+    write(directory.as_ref(), "a.store", &text(2 * CHUNK));
     let vault = vault::of(dir.path()).unwrap();
     let bytes = directory.atomic_read(Path::new("a.store"));
-    assert_eq!(bytes.unwrap(), text(CHUNK));
+    assert_eq!(bytes.unwrap(), text(2 * CHUNK));
     let file = std::fs::read(dir.path().join("a.store")).unwrap();
     let part = (Header::read(&file).unwrap().unwrap().salt, 0, 0);
     assert!(vault.cache.get(&part).is_none());
 
     let handle = directory.get_file_handle(Path::new("a.store")).unwrap();
-    handle.read_bytes(3..4).unwrap();
+    handle.read_bytes(CHUNK - 1..CHUNK).unwrap();
 
+    // Only the chunk that holds it.
     assert_eq!(vault.cache.get(&part).unwrap().as_slice(), text(CHUNK));
 }
 

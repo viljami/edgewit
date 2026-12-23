@@ -72,6 +72,17 @@ fn a_file_with_parts_missing_or_moved_does_not_open() {
     ] {
         open(&sealed[..len]).expect_err(&format!("cut at {len}"));
     }
+    // Its size alone tells, where nothing is decrypted.
+    for len in [
+        0,
+        HEADER - 1,
+        HEADER + TAG - 1,
+        HEADER + SEALED_CHUNK + 1,
+        HEADER + SEALED_CHUNK + TAG,
+        HEADER + 2 * SEALED_CHUNK + TAG,
+    ] {
+        content_len(len as u64).expect_err(&format!("size {len}"));
+    }
     let mut moved = sealed[..HEADER].to_vec();
     moved.extend_from_slice(&sealed[HEADER + SEALED_CHUNK..HEADER + 2 * SEALED_CHUNK]);
     moved.extend_from_slice(&sealed[HEADER..HEADER + SEALED_CHUNK]);
