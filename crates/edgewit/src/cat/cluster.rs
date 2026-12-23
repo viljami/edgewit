@@ -14,7 +14,11 @@ use axum::{
 use edgewit_cluster::state::ShardState;
 use edgewit_core::{catalog::IndexMeta, engine::Engine};
 
-use super::{PARAMS, answer, epoch_and_time};
+use super::{
+    columns::{HEALTH, NODES, SHARDS},
+    epoch_and_time,
+    table::Cell,
+};
 use crate::{
     cluster::{Cluster, shards::Figures},
     health::Health,
@@ -22,45 +26,6 @@ use crate::{
     node::Node,
     params,
 };
-
-/// `_cat/health`'s columns, in OpenSearch's order.
-const HEALTH: [&str; 15] = [
-    "epoch",
-    "timestamp",
-    "cluster",
-    "status",
-    "node.total",
-    "node.data",
-    "discovered_cluster_manager",
-    "shards",
-    "pri",
-    "relo",
-    "init",
-    "unassign",
-    "pending_tasks",
-    "max_task_wait_time",
-    "active_shards_percent",
-];
-
-/// `_cat/nodes`' columns, in OpenSearch's order. The JVM and OS gauges are `-`: Edgewit has no JVM heap to report.
-const NODES: [&str; 11] = [
-    "ip",
-    "heap.percent",
-    "ram.percent",
-    "cpu",
-    "load_1m",
-    "load_5m",
-    "load_15m",
-    "node.role",
-    "node.roles",
-    "cluster_manager",
-    "name",
-];
-
-/// `_cat/shards`' columns, in OpenSearch's order.
-const SHARDS: [&str; 8] = [
-    "index", "shard", "prirep", "state", "docs", "store", "ip", "node",
-];
 
 /// Handles `GET /_cat/health`.
 ///
@@ -79,26 +44,28 @@ pub async fn health(
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    params::check(&uri, &query, PARAMS)?;
+    if let Some(help) = HEALTH.check(&uri, &query, &[])? {
+        return Ok(help);
+    }
     let health = Health::current(engine, cluster.as_deref()).await?;
     let (epoch, timestamp) = epoch_and_time();
-    answer(&query, "health", &HEALTH, &[health], |health, column| {
+    HEALTH.answer(&query, &[health], |health, column| {
         Some(match column {
-            "epoch" => epoch.clone(),
-            "timestamp" => timestamp.clone(),
-            "cluster" => node.cluster_name.clone(),
-            "status" => health.status.as_str().to_owned(),
-            "node.total" => health.nodes.to_string(),
-            "node.data" => health.data_nodes.to_string(),
-            "discovered_cluster_manager" => "true".to_owned(),
-            "shards" => health.active.to_string(),
-            "pri" => health.primaries.to_string(),
-            "init" => health.initializing.to_string(),
-            "relo" => health.relocating.to_string(),
-            "unassign" => health.unassigned.to_string(),
-            "max_task_wait_time" => "-".to_owned(),
-            "active_shards_percent" => format!("{:.1}%", health.active_percent()),
-            _ => "0".to_owned(),
+            "epoch" => Cell::Number(epoch),
+            "timestamp" => timestamp.as_str().into(),
+            "cluster" => node.cluster_name.as_str().into(),
+            "status" => health.status.as_str().into(),
+            "node.total" => Cell::Number(health.nodes),
+            "node.data" => Cell::Number(health.data_nodes),
+            "discovered_cluster_manager" => "true".into(),
+            "shards" => Cell::Number(health.active),
+            "pri" => Cell::Number(health.primaries),
+            "init" => Cell::Number(health.initializing),
+            "relo" => Cell::Number(health.relocating),
+            "unassign" => Cell::Number(health.unassigned),
+            "max_task_wait_time" => "-".into(),
+            "active_shards_percent" => format!("{:.1}%", health.active_percent()).into(),
+            _ => Cell::Number(0),
         })
     })
 }
@@ -119,8 +86,10 @@ pub async fn nodes(
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    params::check(&uri, &query, &[PARAMS, &["full_id"]].concat())?;
-    params::boolean(&query, "full_id")?;
+    if let Some(help) = NODES.check(&uri, &query, &["full_id"])? {
+        return Ok(help);
+    }
+    let full_id = params::boolean(&query, "full_id")?.unwrap_or(false);
     let rows: Vec<NodeRow> = match &cluster {
         Some(cluster) => {
             let manager = cluster.manager().map(|member| member.id);
@@ -128,6 +97,7 @@ pub async fn nodes(
                 .state()
                 .live_members()
                 .map(|member| NodeRow {
+                    id: member.id.clone(),
                     ip: host_of(&member.http),
                     roles: member.roles.clone(),
                     manager: manager.as_ref() == Some(&member.id),
@@ -136,26 +106,31 @@ pub async fn nodes(
                 .collect()
         }
         None => vec![NodeRow {
+            id: node.id.clone(),
             ip: node.publish_address().ip().to_string(),
             roles: node.sorted_roles(),
             manager: true,
             name: node.name.clone(),
         }],
     };
-    answer(&query, "nodes", &NODES, &rows, |row, column| {
+    NODES.answer(&query, &rows, |row, column| {
         Some(match column {
-            "ip" => row.ip.clone(),
-            "node.role" => crate::node::role_letters(&row.roles),
-            "node.roles" => row.roles.join(","),
-            "cluster_manager" => if row.manager { "*" } else { "-" }.to_owned(),
-            "name" => row.name.clone(),
-            _ => "-".to_owned(),
+            "id" if full_id => row.id.as_str().into(),
+            // Shortened, as OpenSearch does without `full_id`.
+            "id" => row.id.chars().take(4).collect::<String>().into(),
+            "ip" => row.ip.as_str().into(),
+            "node.role" => crate::node::role_letters(&row.roles).into(),
+            "node.roles" => row.roles.join(",").into(),
+            "cluster_manager" => if row.manager { "*" } else { "-" }.into(),
+            "name" => row.name.as_str().into(),
+            _ => "-".into(),
         })
     })
 }
 
 /// One row of `_cat/nodes`.
 struct NodeRow {
+    id: String,
     ip: String,
     roles: Vec<String>,
     manager: bool,
@@ -185,6 +160,7 @@ struct ShardCopy {
 /// The node a shard copy is on.
 #[derive(Clone)]
 struct Placed {
+    id: String,
     ip: String,
     node: String,
 }
@@ -240,11 +216,14 @@ async fn shards(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    params::check(uri, query, &[PARAMS, &["bytes"]].concat())?;
+    if let Some(help) = SHARDS.check(uri, query, &["bytes"])? {
+        return Ok(help);
+    }
     let mut copies = if let Some(cluster) = cluster {
         cluster_copies(&cluster, engine, &expr).await?
     } else {
         let here = Placed {
+            id: node.id.clone(),
             ip: node.publish_address().ip().to_string(),
             node: node.name.clone(),
         };
@@ -273,24 +252,19 @@ async fn shards(
     copies.sort_by(|a, b| {
         (&a.meta.name, a.shard, !a.primary).cmp(&(&b.meta.name, b.shard, !b.primary))
     });
-    let bytes = super::bytes(query);
-    answer(
-        query,
-        "shards",
-        &SHARDS,
-        &copies,
-        |copy, column| match column {
-            "index" => Some(copy.meta.name.clone()),
-            "shard" => Some(copy.shard.to_string()),
-            "prirep" => Some(if copy.primary { "p" } else { "r" }.to_owned()),
-            "state" => Some(copy.state.to_owned()),
-            "docs" => copy.figures.map(|figures| figures.docs.to_string()),
-            "store" => copy.figures.map(|figures| bytes(figures.bytes)),
-            "ip" => copy.placed.as_ref().map(|placed| placed.ip.clone()),
-            "node" => copy.placed.as_ref().map(|placed| placed.node.clone()),
-            _ => None,
-        },
-    )
+    SHARDS.answer(query, &copies, |copy, column| {
+        Some(match column {
+            "index" => copy.meta.name.as_str().into(),
+            "shard" => Cell::Number(copy.shard.into()),
+            "prirep" => if copy.primary { "p" } else { "r" }.into(),
+            "state" => copy.state.into(),
+            "docs" => Cell::Number(copy.figures?.docs),
+            "store" => Cell::Bytes(copy.figures?.bytes),
+            "ip" => copy.placed.as_ref()?.ip.as_str().into(),
+            "id" => copy.placed.as_ref()?.id.as_str().into(),
+            _ => copy.placed.as_ref()?.node.as_str().into(),
+        })
+    })
 }
 
 /// The shard copies of a cluster's indices that `expr` resolves to: each primary and replica where the cluster
@@ -333,6 +307,7 @@ async fn cluster_copies(
                         node = format!("{node} -> {} {} {}", host_of(&to.http), to.id, to.name);
                     }
                     Placed {
+                        id: member.id.clone(),
                         ip: host_of(&member.http),
                         node,
                     }

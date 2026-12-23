@@ -11,7 +11,7 @@ use axum::{
 use edgewit_cluster::Member;
 use edgewit_core::engine::Engine;
 
-use super::{PARAMS, answer, bytes, cluster::host_of};
+use super::{cluster::host_of, columns::ALLOCATION, table::Cell};
 use crate::{
     cluster::{
         Cluster,
@@ -19,20 +19,7 @@ use crate::{
     },
     health::Health,
     node::Node,
-    params,
 };
-
-const COLUMNS: [&str; 9] = [
-    "shards",
-    "disk.indices",
-    "disk.used",
-    "disk.avail",
-    "disk.total",
-    "disk.percent",
-    "host",
-    "ip",
-    "node",
-];
 
 type Params = Query<Vec<(String, String)>>;
 type States = (
@@ -93,7 +80,9 @@ async fn rows(
         "cluster_manager_timeout",
         "master_timeout",
     ];
-    params::check(uri, query, &[PARAMS, &ALLOWED].concat())?;
+    if let Some(help) = ALLOCATION.check(uri, query, &ALLOWED)? {
+        return Ok(help);
+    }
     let cluster = cluster.as_deref();
     let reports = gather(&engine, &node, cluster, nodes).await;
     let placed = placed(&node, cluster, &engine.catalog().list());
@@ -110,14 +99,13 @@ async fn rows(
     if unassigned > 0 {
         rows.push(Row::Unassigned(unassigned));
     }
-    let bytes = bytes(query);
-    answer(query, "allocation", &COLUMNS, &rows, |row, column| {
+    ALLOCATION.answer(query, &rows, |row, column| {
         let (member, shards, report) = match row {
             Row::Node(member, shards, report) => (member, shards, report),
             Row::Unassigned(shards) => {
                 return match column {
-                    "shards" => Some(shards.to_string()),
-                    "node" => Some("UNASSIGNED".to_owned()),
+                    "shards" => Some(Cell::Number(*shards)),
+                    "node" => Some("UNASSIGNED".into()),
                     _ => None,
                 };
             }
@@ -126,17 +114,17 @@ async fn rows(
         let total = || disk("total_in_bytes");
         let used = || Some(total()?.saturating_sub(disk("available_in_bytes")?));
         Some(match column {
-            "shards" => shards.to_string(),
+            "shards" => Cell::Number(u64::try_from(*shards).unwrap_or(u64::MAX)),
             "disk.indices" => {
                 let copies = &report.as_ref()?.copies;
-                bytes(copies.iter().map(|copy| copy.figures.bytes).sum())
+                Cell::Bytes(copies.iter().map(|copy| copy.figures.bytes).sum())
             }
-            "disk.used" => bytes(used()?),
-            "disk.avail" => bytes(disk("available_in_bytes")?),
-            "disk.total" => bytes(total()?),
-            "disk.percent" => (used()? * 100).checked_div(total()?)?.to_string(),
-            "node" => member.name.clone(),
-            _ => host_of(&member.http),
+            "disk.used" => Cell::Bytes(used()?),
+            "disk.avail" => Cell::Bytes(disk("available_in_bytes")?),
+            "disk.total" => Cell::Bytes(total()?),
+            "disk.percent" => Cell::Number((used()? * 100).checked_div(total()?)?),
+            "node" => member.name.clone().into(),
+            _ => host_of(&member.http).into(),
         })
     })
 }

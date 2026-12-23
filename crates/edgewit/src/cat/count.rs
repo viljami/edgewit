@@ -13,29 +13,19 @@ use axum::{
 };
 use edgewit_core::{alias::Alias, engine::Engine, search};
 
-use super::{PARAMS, answer, epoch_and_time};
+use super::{
+    columns::{ALIASES, COUNT},
+    epoch_and_time,
+    table::Cell,
+};
 use crate::{
     indices::blocking,
-    params,
     security::{
         Caller,
         restrictions::{self, Reader},
     },
     state::AppState,
 };
-
-/// `_cat/count`'s columns.
-const COUNT: [&str; 3] = ["epoch", "timestamp", "count"];
-
-/// `_cat/aliases`' columns, in OpenSearch's order.
-const ALIASES: [&str; 6] = [
-    "alias",
-    "index",
-    "filter",
-    "routing.index",
-    "routing.search",
-    "is_write_index",
-];
 
 /// Handles `GET /_cat/count`: the searchable documents of every index.
 ///
@@ -87,7 +77,9 @@ async fn count(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    params::check(uri, query, PARAMS)?;
+    if let Some(help) = COUNT.check(uri, query, &[])? {
+        return Ok(help);
+    }
     let engine = state.engine;
     if let Some(cluster) = state.cluster {
         // In a cluster the count fans out as `_count` does; the shards no node holds are left out.
@@ -114,11 +106,11 @@ async fn count(
 /// The `_cat/count` row for `total` documents.
 fn reply(query: &[(String, String)], total: u64) -> Result<Response, Response> {
     let (epoch, timestamp) = epoch_and_time();
-    answer(query, "count", &COUNT, &[total], |total, column| {
+    COUNT.answer(query, &[total], |total, column| {
         Some(match column {
-            "epoch" => epoch.clone(),
-            "timestamp" => timestamp.clone(),
-            _ => total.to_string(),
+            "epoch" => Cell::Number(epoch),
+            "timestamp" => timestamp.as_str().into(),
+            _ => Cell::Number(*total),
         })
     })
 }
@@ -174,7 +166,9 @@ async fn aliases(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    params::check(uri, query, PARAMS)?;
+    if let Some(help) = ALIASES.check(uri, query, &[])? {
+        return Ok(help);
+    }
     let patterns: Vec<String> = names
         .filter(|names| names != "_all")
         .map(|names| names.split(',').map(str::to_owned).collect())
@@ -201,8 +195,8 @@ async fn aliases(
                 .any(|pattern| edgewit_core::catalog::glob_matches(pattern, &row.alias))
     });
     rows.sort_by(|a, b| (&a.alias, &a.index).cmp(&(&b.alias, &b.index)));
-    answer(query, "aliases", &ALIASES, &rows, |row, column| {
-        Some(match column {
+    ALIASES.answer(query, &rows, |row, column| {
+        let text = match column {
             "alias" => row.alias.clone(),
             "index" => row.index.clone(),
             "filter" if row.config.filter.is_some() => "*".to_owned(),
@@ -213,7 +207,8 @@ async fn aliases(
                 .is_write_index
                 .map_or_else(|| "-".to_owned(), |write| write.to_string()),
             _ => "-".to_owned(),
-        })
+        };
+        Some(text.into())
     })
 }
 
