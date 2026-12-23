@@ -1,0 +1,294 @@
+---
+source: crates/edgewit-e2e/tests/compat/normalizer_queries.rs
+expression: all_found(queries).await
+---
+[
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        {
+          "t": [
+            "<em>Foo</em>"
+          ],
+          "words": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "t": [
+            "<em>foo</em>"
+          ],
+          "words": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        {
+          "t": [
+            "<em>Zed</em>"
+          ],
+          "words": [
+            "<em>zed</em>"
+          ]
+        }
+      ],
+      [
+        "2",
+        0.41231686,
+        {
+          "t": [
+            "<em>FOO</em> Bar"
+          ]
+        }
+      ]
+    ],
+    "is": null,
+    "query": {
+      "multi_match": {
+        "fields": [
+          "n",
+          "words",
+          "t"
+        ],
+        "query": "FOO zed"
+      }
+    }
+  },
+  {
+    "hits": [],
+    "is": null,
+    "query": {
+      "multi_match": {
+        "fields": [
+          "n",
+          "words"
+        ],
+        "operator": "and",
+        "query": "FOO bar",
+        "type": "cross_fields"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ],
+          "words": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ],
+          "words": [
+            "<em>foo</em>"
+          ]
+        }
+      ]
+    ],
+    "is": null,
+    "query": {
+      "multi_match": {
+        "fields": [
+          "words",
+          "n"
+        ],
+        "query": "FOO bar",
+        "type": "cross_fields"
+      }
+    }
+  },
+  {
+    "hits": [],
+    "is": null,
+    "query": {
+      "multi_match": {
+        "fields": [
+          "split",
+          "twice"
+        ],
+        "query": "zed zed",
+        "type": "cross_fields"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        {
+          "words": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "words": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        {
+          "words": [
+            "<em>zed</em>"
+          ]
+        }
+      ]
+    ],
+    "is": null,
+    "query": {
+      "multi_match": {
+        "fields": [
+          "split",
+          "words"
+        ],
+        "query": "FOO zed",
+        "type": "most_fields"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "2",
+        1.0,
+        {
+          "n": [
+            "<em>foo bar</em>"
+          ]
+        }
+      ],
+      [
+        "3",
+        1.0,
+        {
+          "words": [
+            "<em>elan</em>"
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        {
+          "words": [
+            "<em>zed</em>"
+          ]
+        }
+      ]
+    ],
+    "is": null,
+    "query": {
+      "query_string": {
+        "query": "n:FOO* OR words:(ZED Élan)"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "2",
+        1.0,
+        {
+          "n": [
+            "<em>foo bar</em>"
+          ]
+        }
+      ]
+    ],
+    "is": null,
+    "query": {
+      "query_string": {
+        "fields": [
+          "n",
+          "up"
+        ],
+        "query": "\"foo bar\""
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        {
+          "n": [
+            "<em>zed</em>"
+          ]
+        }
+      ]
+    ],
+    "is": null,
+    "query": {
+      "simple_query_string": {
+        "fields": [
+          "n"
+        ],
+        "query": "FOO | Zed"
+      }
+    }
+  }
+]

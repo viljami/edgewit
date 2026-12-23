@@ -1,0 +1,223 @@
+---
+source: crates/edgewit-e2e/tests/compat/normalizer_queries.rs
+expression: all_found(queries).await
+---
+[
+  {
+    "hits": [
+      [
+        "3",
+        1.0,
+        {
+          "n": [
+            "<em>elan</em>"
+          ]
+        }
+      ],
+      [
+        "8",
+        1.0,
+        {
+          "n": [
+            "<em>banana</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "IndexOrDocValuesQuery(indexQuery=n:[b TO foo}, dvQuery=n:[b TO foo})",
+    "query": {
+      "range": {
+        "n": {
+          "gte": "B",
+          "lt": "FOO"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "3",
+        1.0,
+        {
+          "up": [
+            "<em>ÉLAN</em>"
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        {
+          "up": [
+            "<em>ZED</em>"
+          ]
+        }
+      ],
+      [
+        "7",
+        1.0,
+        {
+          "up": [
+            "<em>TRUE</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "IndexOrDocValuesQuery(indexQuery=up:{FOO TO *], dvQuery=up:{FOO TO *])",
+    "query": {
+      "range": {
+        "up": {
+          "gt": "foo"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "4",
+        1.0,
+        {
+          "n": [
+            "<em>aandb</em>"
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        {
+          "n": [
+            "<em>aandb</em>"
+          ]
+        }
+      ],
+      [
+        "6",
+        1.0,
+        {
+          "n": [
+            "<em>a*b</em>"
+          ]
+        }
+      ],
+      [
+        "8",
+        1.0,
+        {
+          "n": [
+            "<em>banana</em>"
+          ]
+        }
+      ],
+      [
+        "9",
+        1.0,
+        null
+      ]
+    ],
+    "is": "IndexOrDocValuesQuery(indexQuery=n:[* TO e], dvQuery=n:[* TO e])",
+    "query": {
+      "range": {
+        "n": {
+          "lte": "É"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "2",
+        1.0,
+        {
+          "n": [
+            "<em>foo bar</em>"
+          ]
+        }
+      ],
+      [
+        "3",
+        1.0,
+        {
+          "n": [
+            "<em>elan</em>"
+          ]
+        }
+      ],
+      [
+        "4",
+        1.0,
+        {
+          "n": [
+            "<em>aandb</em>"
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        {
+          "n": [
+            "<em>aandb</em>",
+            "<em>zed</em>"
+          ]
+        }
+      ],
+      [
+        "6",
+        1.0,
+        {
+          "n": [
+            "<em>a*b</em>"
+          ]
+        }
+      ],
+      [
+        "7",
+        1.0,
+        {
+          "n": [
+            "<em>true</em>"
+          ]
+        }
+      ],
+      [
+        "8",
+        1.0,
+        {
+          "n": [
+            "<em>banana</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "IndexOrDocValuesQuery(indexQuery=n:{ TO *], dvQuery=n:{ TO *])",
+    "query": {
+      "range": {
+        "n": {
+          "gt": ""
+        }
+      }
+    }
+  }
+]

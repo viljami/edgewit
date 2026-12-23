@@ -62,13 +62,18 @@ fn default_analyzers(
     assert_eq!(analyzers.default_search().is_some(), search);
 }
 
+/// OpenSearch builds the normalizers before it says which analyzers failed.
 #[test]
-fn a_normalizer_is_refused() {
-    let error = build(&[("normalizer.n.type", json!("custom"))]).unwrap_err();
+fn a_wrong_normalizer_is_named_before_a_wrong_analyzer() {
+    let error = build(&[
+        ("analyzer.a.tokenizer", json!("zz")),
+        ("normalizer.n.filter", json!("stop")),
+    ])
+    .unwrap_err();
 
     assert_eq!(
         error.reason,
-        "the normalizer [n] is not supported by Edgewit: Edgewit has no normalizers"
+        "Custom normalizer [n] may not use filter [stop]"
     );
 }
 

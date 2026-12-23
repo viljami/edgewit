@@ -1,0 +1,119 @@
+---
+source: crates/edgewit-e2e/tests/compat/normalizer_queries.rs
+expression: all_found(queries).await
+---
+[
+  {
+    "hits": [
+      [
+        "0",
+        0.4663133,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        0.4663133,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "n:foe~1",
+    "query": {
+      "fuzzy": {
+        "n": "FOE"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "9",
+        0.9406322,
+        null
+      ]
+    ],
+    "is": "n:~1",
+    "query": {
+      "fuzzy": {
+        "n": {
+          "fuzziness": 1,
+          "value": ""
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        0.349735,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        0.349735,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "9",
+        0.0,
+        null
+      ]
+    ],
+    "is": "n:fo~2",
+    "query": {
+      "fuzzy": {
+        "n": {
+          "fuzziness": 2,
+          "value": "fo"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        0.40664566,
+        {
+          "up": [
+            "<em>FOO</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        0.40664566,
+        {
+          "up": [
+            "<em>FOO</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "up:FOB~1",
+    "query": {
+      "match": {
+        "up": {
+          "fuzziness": 1,
+          "query": "fob"
+        }
+      }
+    }
+  }
+]

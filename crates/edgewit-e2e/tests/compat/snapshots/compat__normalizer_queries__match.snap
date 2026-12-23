@@ -1,0 +1,345 @@
+---
+source: crates/edgewit-e2e/tests/compat/normalizer_queries.rs
+expression: all_found(queries).await
+---
+[
+  {
+    "hits": [
+      [
+        "2",
+        1.0,
+        {
+          "n": [
+            "<em>foo bar</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "ConstantScore(n:foo bar)",
+    "query": {
+      "match": {
+        "n": "FOO BAR"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        {
+          "split": [
+            "<em>Foo</em>"
+          ]
+        }
+      ],
+      [
+        "4",
+        1.0,
+        {
+          "split": [
+            "<em>A&B</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "ConstantScore(split:Foo) ConstantScore(split:A&B) ConstantScore(split:zz)",
+    "query": {
+      "match": {
+        "split": "Foo A&B zz"
+      }
+    }
+  },
+  {
+    "hits": [],
+    "is": "+ConstantScore(split:Foo) +ConstantScore(split:Zed)",
+    "query": {
+      "match": {
+        "split": {
+          "operator": "and",
+          "query": "Foo Zed"
+        }
+      }
+    }
+  },
+  {
+    "hits": [],
+    "is": "ConstantScore(split:FOO) ConstantScore(split:Bar)",
+    "query": {
+      "match": {
+        "split": "FOO Bar"
+      }
+    }
+  },
+  {
+    "hits": [],
+    "is": "MatchNoDocsQuery(\"Matching no documents because no terms present\")",
+    "query": {
+      "match": {
+        "split": " "
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        null
+      ],
+      [
+        "1",
+        1.0,
+        null
+      ],
+      [
+        "2",
+        1.0,
+        null
+      ],
+      [
+        "3",
+        1.0,
+        null
+      ],
+      [
+        "4",
+        1.0,
+        null
+      ],
+      [
+        "5",
+        1.0,
+        null
+      ],
+      [
+        "6",
+        1.0,
+        null
+      ],
+      [
+        "7",
+        1.0,
+        null
+      ],
+      [
+        "8",
+        1.0,
+        null
+      ],
+      [
+        "9",
+        1.0,
+        null
+      ]
+    ],
+    "is": "*:*",
+    "query": {
+      "match": {
+        "split": {
+          "query": " ",
+          "zero_terms_query": "all"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "5",
+        2.0,
+        {
+          "words": [
+            "<em>aandb</em>",
+            "<em>zed</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "+ConstantScore(words:aandb) +ConstantScore(words:zed)",
+    "query": {
+      "match": {
+        "words": {
+          "operator": "and",
+          "query": "A&B ZED"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        3.0,
+        {
+          "words": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        3.0,
+        {
+          "words": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "3",
+        3.0,
+        {
+          "words": [
+            "<em>elan</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "((ConstantScore(words:elan) ConstantScore(words:foo))~1)^3.0",
+    "query": {
+      "match": {
+        "words": {
+          "boost": 3,
+          "minimum_should_match": 1,
+          "query": "ÉLAN foo"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "2",
+        1.0,
+        {
+          "words": [
+            "<em>foo bar</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "ConstantScore(words:foo bar)",
+    "query": {
+      "match": {
+        "words": {
+          "analyzer": "keyword",
+          "query": "FOO Bar"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        {
+          "n": [
+            "<em>zed</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "ConstantScore(n:foo) ConstantScore(n:zed)",
+    "query": {
+      "match": {
+        "n": {
+          "analyzer": "whitespace",
+          "query": "Foo Zed"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        {
+          "words": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "words": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "2",
+        1.0,
+        {
+          "words": [
+            "<em>foo bar</em>"
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        {
+          "words": [
+            "<em>zed</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "ConstantScore(words:zed) words:fo*",
+    "query": {
+      "match_bool_prefix": {
+        "words": "ZED FO"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "2",
+        1.0,
+        {
+          "n": [
+            "<em>foo bar</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "ConstantScore(n:foo bar)",
+    "query": {
+      "match_phrase": {
+        "n": "FOO BAR"
+      }
+    }
+  },
+  {
+    "error": "failed to create query: Can only use phrase prefix queries on text fields - not on [n] which is of type [keyword]",
+    "query": {
+      "match_phrase_prefix": {
+        "n": "FOO"
+      }
+    }
+  }
+]

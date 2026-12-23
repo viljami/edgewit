@@ -1,8 +1,9 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{blend, rewrite};
+use super::{MultiMatch, blend, rewrite};
 use crate::{
+    create_body::CreateBody,
     json_tree,
     mapping::Mappings,
     search::query::{self, Query},
@@ -14,6 +15,10 @@ fn stands_for(options: &Value) -> Query {
         "named": {"type": "text", "analyzer": "standard"},
     }}))
     .unwrap();
+    rewrite(&mappings, &parsed(options))
+}
+
+fn parsed(options: &Value) -> MultiMatch {
     let mut body = json!({"type": "cross_fields"});
     body.as_object_mut()
         .unwrap()
@@ -22,7 +27,7 @@ fn stands_for(options: &Value) -> Query {
     let Query::MultiMatch(query) = query::parse(&node).unwrap() else {
         panic!("not a multi_match: {body}")
     };
-    rewrite(&mappings, &query)
+    query
 }
 
 fn fields_of(query: &Query) -> Vec<(&str, f32)> {
@@ -72,7 +77,35 @@ fn fields_with_other_analyzers_are_searched_apart() {
 
     assert_eq!(tie_breaker.to_bits(), 0.5_f32.to_bits());
     assert_eq!(queries.len(), 3);
-    assert_eq!(fields_of(&queries[0]), [("t", 1.0), ("u", 1.0)]);
+    assert_eq!(fields_of(&queries[1]), [("t", 1.0), ("u", 1.0)]);
+}
+
+/// As in OpenSearch, fields with one normalizer are one group, whether or not they split words: the first one says.
+#[rstest]
+#[case::whole_first(["b", "a"], 1)]
+#[case::words_first(["d", "c"], 2)]
+fn fields_with_one_normalizer_are_searched_together(
+    #[case] fields: [&str; 2],
+    #[case] clauses: usize,
+) {
+    let whole = json!({"type": "keyword", "normalizer": "up"});
+    let words = json!({"type": "keyword", "normalizer": "up", "split_queries_on_whitespace": true});
+    let body = json!({
+        "settings": {"analysis": {"normalizer": {"up": {"filter": "uppercase"}}}},
+        "mappings": {"properties": {"a": whole, "b": words, "c": words, "d": whole}},
+    });
+    let mappings = CreateBody::parse(body.to_string().as_bytes())
+        .unwrap()
+        .mappings;
+    let query = parsed(&json!({"query": "x y", "fields": fields, "operator": "and"}));
+
+    let found = match rewrite(&mappings, &query) {
+        Query::Bool(found) => found.must.len(),
+        Query::DisMax { .. } => 1,
+        other => panic!("neither words nor a word: {other:?}"),
+    };
+
+    assert_eq!(found, clauses);
 }
 
 #[rstest]

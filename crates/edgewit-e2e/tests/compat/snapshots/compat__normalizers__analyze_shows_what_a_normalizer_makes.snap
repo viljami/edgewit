@@ -1,0 +1,254 @@
+---
+source: crates/edgewit-e2e/tests/compat/normalizers.rs
+expression: answers
+---
+[
+  [
+    {
+      "normalizer": "n",
+      "text": "A&É b"
+    },
+    {
+      "tokens": [
+        {
+          "end_offset": 5,
+          "position": 0,
+          "start_offset": 0,
+          "token": "aande b",
+          "type": "word"
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "normalizer": "n",
+      "text": [
+        "A B",
+        "C"
+      ]
+    },
+    {
+      "tokens": [
+        {
+          "end_offset": 3,
+          "position": 0,
+          "start_offset": 0,
+          "token": "a b",
+          "type": "word"
+        },
+        {
+          "end_offset": 5,
+          "position": 1,
+          "start_offset": 4,
+          "token": "c",
+          "type": "word"
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "normalizer": "n",
+      "text": ""
+    },
+    {
+      "tokens": [
+        {
+          "end_offset": 0,
+          "position": 0,
+          "start_offset": 0,
+          "token": "",
+          "type": "word"
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "normalizer": "start",
+      "text": " Ab"
+    },
+    {
+      "tokens": [
+        {
+          "end_offset": 3,
+          "position": 0,
+          "start_offset": 0,
+          "token": "A",
+          "type": "word"
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "normalizer": "lc",
+      "text": "ÅB C"
+    },
+    {
+      "tokens": [
+        {
+          "end_offset": 4,
+          "position": 0,
+          "start_offset": 0,
+          "token": "åb c",
+          "type": "word"
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "normalizer": "lowercase",
+      "text": "ÅB C"
+    },
+    {
+      "tokens": [
+        {
+          "end_offset": 4,
+          "position": 0,
+          "start_offset": 0,
+          "token": "åb c",
+          "type": "word"
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "field": "g",
+      "normalizer": "n",
+      "text": "AB"
+    },
+    {
+      "tokens": [
+        {
+          "end_offset": 2,
+          "position": 0,
+          "start_offset": 0,
+          "token": "ab",
+          "type": "word"
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "field": "f",
+      "text": "A&É b"
+    },
+    {
+      "tokens": [
+        {
+          "end_offset": 5,
+          "position": 0,
+          "start_offset": 0,
+          "token": "aande b",
+          "type": "word"
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "field": "g",
+      "text": "A&É b"
+    },
+    {
+      "tokens": [
+        {
+          "end_offset": 5,
+          "position": 0,
+          "start_offset": 0,
+          "token": "A&É b",
+          "type": "word"
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "explain": true,
+      "field": "f",
+      "text": "A&É b"
+    },
+    {
+      "detail": {
+        "charfilters": [
+          {
+            "filtered_text": [
+              "AandÉ b"
+            ],
+            "name": "and"
+          }
+        ],
+        "custom_analyzer": true,
+        "tokenfilters": [
+          {
+            "name": "lowercase",
+            "tokens": [
+              {
+                "bytes": "[61 61 6e 64 c3 a9 20 62]",
+                "end_offset": 5,
+                "position": 0,
+                "positionLength": 1,
+                "start_offset": 0,
+                "termFrequency": 1,
+                "token": "aandé b",
+                "type": "word"
+              }
+            ]
+          },
+          {
+            "name": "asciifolding",
+            "tokens": [
+              {
+                "bytes": "[61 61 6e 64 65 20 62]",
+                "end_offset": 5,
+                "position": 0,
+                "positionLength": 1,
+                "start_offset": 0,
+                "termFrequency": 1,
+                "token": "aande b",
+                "type": "word"
+              }
+            ]
+          }
+        ],
+        "tokenizer": {
+          "name": "keyword",
+          "tokens": [
+            {
+              "bytes": "[41 61 6e 64 c3 89 20 62]",
+              "end_offset": 5,
+              "position": 0,
+              "positionLength": 1,
+              "start_offset": 0,
+              "termFrequency": 1,
+              "token": "AandÉ b",
+              "type": "word"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  [
+    {
+      "normalizer": "zz",
+      "text": "a"
+    },
+    "failed to find normalizer under [zz]"
+  ],
+  [
+    {
+      "filter": [
+        "uppercase"
+      ],
+      "normalizer": "n",
+      "text": "a"
+    },
+    "Validation Failed: 1: cannot define extra components on a named normalizer;"
+  ]
+]

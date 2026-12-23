@@ -1,0 +1,448 @@
+---
+source: crates/edgewit-e2e/tests/compat/normalizer_queries.rs
+expression: answers
+---
+[
+  {
+    "aggregations": {
+      "different": {
+        "value": 9
+      },
+      "n": {
+        "buckets": [
+          {
+            "doc_count": 2,
+            "key": "aandb"
+          },
+          {
+            "doc_count": 2,
+            "key": "foo"
+          },
+          {
+            "doc_count": 1,
+            "key": ""
+          },
+          {
+            "doc_count": 1,
+            "key": "a*b"
+          },
+          {
+            "doc_count": 1,
+            "key": "banana"
+          },
+          {
+            "doc_count": 1,
+            "key": "elan"
+          },
+          {
+            "doc_count": 1,
+            "key": "foo bar"
+          },
+          {
+            "doc_count": 1,
+            "key": "true"
+          },
+          {
+            "doc_count": 1,
+            "key": "zed"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "pages": {
+        "after_key": {
+          "k": "foo bar"
+        },
+        "buckets": [
+          {
+            "doc_count": 1,
+            "key": {
+              "k": "elan"
+            }
+          },
+          {
+            "doc_count": 2,
+            "key": {
+              "k": "foo"
+            }
+          },
+          {
+            "doc_count": 1,
+            "key": {
+              "k": "foo bar"
+            }
+          }
+        ]
+      },
+      "up": {
+        "buckets": [
+          {
+            "doc_count": 1,
+            "key": "ÉLAN"
+          },
+          {
+            "doc_count": 1,
+            "key": "ZED"
+          },
+          {
+            "doc_count": 1,
+            "key": "TRUE"
+          },
+          {
+            "doc_count": 2,
+            "key": "None"
+          },
+          {
+            "doc_count": 2,
+            "key": "FOO"
+          },
+          {
+            "doc_count": 1,
+            "key": "AANDB"
+          },
+          {
+            "doc_count": 1,
+            "key": "A*B"
+          },
+          {
+            "doc_count": 1,
+            "key": "A&B"
+          },
+          {
+            "doc_count": 1,
+            "key": ""
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      }
+    },
+    "body": {
+      "aggs": {
+        "different": {
+          "cardinality": {
+            "field": "n"
+          }
+        },
+        "n": {
+          "terms": {
+            "field": "n",
+            "size": 20
+          }
+        },
+        "pages": {
+          "composite": {
+            "after": {
+              "k": "banana"
+            },
+            "size": 3,
+            "sources": [
+              {
+                "k": {
+                  "terms": {
+                    "field": "n"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "up": {
+          "terms": {
+            "field": "up",
+            "missing": "None",
+            "order": {
+              "_key": "desc"
+            },
+            "size": 20
+          }
+        }
+      },
+      "size": 0
+    },
+    "error": null,
+    "hits": []
+  },
+  {
+    "aggregations": null,
+    "body": {
+      "_source": [
+        "n"
+      ],
+      "docvalue_fields": [
+        "up"
+      ],
+      "fields": [
+        "*"
+      ],
+      "size": 4,
+      "sort": [
+        {
+          "n": "desc"
+        },
+        "_doc"
+      ]
+    },
+    "error": null,
+    "hits": [
+      {
+        "_id": "5",
+        "_index": "{index}",
+        "_score": null,
+        "_source": {
+          "n": [
+            "aandb",
+            "Zed"
+          ]
+        },
+        "fields": {
+          "n": [
+            "aandb",
+            "zed"
+          ],
+          "split": [
+            "aandb",
+            "Zed"
+          ],
+          "t": [
+            "aandb",
+            "Zed"
+          ],
+          "t.raw": [
+            "aandb",
+            "zed"
+          ],
+          "twice": [
+            "aaaandb",
+            "Zed"
+          ],
+          "up": [
+            "AANDB",
+            "ZED"
+          ],
+          "words": [
+            "aandb",
+            "zed"
+          ]
+        },
+        "sort": [
+          "zed",
+          5
+        ]
+      },
+      {
+        "_id": "7",
+        "_index": "{index}",
+        "_score": null,
+        "_source": {
+          "n": true
+        },
+        "fields": {
+          "n": [
+            "true"
+          ],
+          "split": [
+            "true"
+          ],
+          "t": [
+            "true"
+          ],
+          "t.raw": [
+            "true"
+          ],
+          "twice": [
+            "true"
+          ],
+          "up": [
+            "TRUE"
+          ],
+          "words": [
+            "true"
+          ]
+        },
+        "sort": [
+          "true",
+          7
+        ]
+      },
+      {
+        "_id": "2",
+        "_index": "{index}",
+        "_score": null,
+        "_source": {
+          "n": "FOO Bar"
+        },
+        "fields": {
+          "n": [
+            "foo bar"
+          ],
+          "split": [
+            "FOO Bar"
+          ],
+          "t": [
+            "FOO Bar"
+          ],
+          "t.raw": [
+            "foo bar"
+          ],
+          "twice": [
+            "FOO Baar"
+          ],
+          "words": [
+            "foo bar"
+          ]
+        },
+        "sort": [
+          "foo bar",
+          2
+        ]
+      },
+      {
+        "_id": "0",
+        "_index": "{index}",
+        "_score": null,
+        "_source": {
+          "n": "Foo"
+        },
+        "fields": {
+          "n": [
+            "foo"
+          ],
+          "split": [
+            "Foo"
+          ],
+          "t": [
+            "Foo"
+          ],
+          "t.raw": [
+            "foo"
+          ],
+          "twice": [
+            "Foo"
+          ],
+          "up": [
+            "FOO"
+          ],
+          "words": [
+            "foo"
+          ]
+        },
+        "sort": [
+          "foo",
+          0
+        ]
+      }
+    ]
+  },
+  {
+    "aggregations": null,
+    "body": {
+      "_source": false,
+      "search_after": [
+        "FOO",
+        0
+      ],
+      "size": 3,
+      "sort": [
+        {
+          "up": "asc"
+        },
+        "_doc"
+      ]
+    },
+    "error": null,
+    "hits": [
+      {
+        "_id": "1",
+        "_index": "{index}",
+        "_score": null,
+        "sort": [
+          "FOO",
+          1
+        ]
+      },
+      {
+        "_id": "7",
+        "_index": "{index}",
+        "_score": null,
+        "sort": [
+          "TRUE",
+          7
+        ]
+      },
+      {
+        "_id": "3",
+        "_index": "{index}",
+        "_score": null,
+        "sort": [
+          "ÉLAN",
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "aggregations": null,
+    "body": {
+      "_source": false,
+      "collapse": {
+        "field": "up"
+      },
+      "query": {
+        "terms": {
+          "up": [
+            "foo",
+            "a&b",
+            "true"
+          ]
+        }
+      },
+      "sort": [
+        "_doc"
+      ]
+    },
+    "error": null,
+    "hits": [
+      {
+        "_id": "0",
+        "_index": "{index}",
+        "_score": null,
+        "fields": {
+          "up": [
+            "FOO"
+          ]
+        },
+        "sort": [
+          0
+        ]
+      },
+      {
+        "_id": "4",
+        "_index": "{index}",
+        "_score": null,
+        "fields": {
+          "up": [
+            "A&B"
+          ]
+        },
+        "sort": [
+          4
+        ]
+      },
+      {
+        "_id": "7",
+        "_index": "{index}",
+        "_score": null,
+        "fields": {
+          "up": [
+            "TRUE"
+          ]
+        },
+        "sort": [
+          7
+        ]
+      }
+    ]
+  }
+]

@@ -31,6 +31,9 @@ fn pattern(kind: Kind, value: &str, case_insensitive: bool) -> Matcher {
 #[case::any_run_empty(Kind::Wildcard, "dog*", false, "dog", true)]
 #[case::escaped(Kind::Wildcard, "f\\*", false, "f*", true)]
 #[case::escaped_is_literal(Kind::Wildcard, "f\\*", false, "fox", false)]
+#[case::escaped_has_its_case(Kind::Wildcard, "F\\OX", true, "fOx", true)]
+#[case::escaped_has_no_other_case(Kind::Wildcard, "F\\OX", true, "fox", false)]
+#[case::escaped_after_any_run(Kind::Wildcard, "*\\O", true, "ooO", true)]
 #[case::whole_value(Kind::Wildcard, "o", false, "dog", false)]
 #[case::unicode(Kind::Wildcard, "caf?", true, "CAFÉ", true)]
 #[case::any_case_is_ascii(Kind::Prefix, "É", true, "é", false)]
@@ -100,7 +103,7 @@ fn simple_patterns_compare_bytes(#[case] value: &str, #[case] expected: Option<S
         _ => None,
     };
     assert_eq!(shape, expected);
-    let pieces = glob(value, |c| c);
+    let pieces = glob(value, false);
     for text in [
         "GET /images/a.gif HTTP/1.0",
         "GET /",

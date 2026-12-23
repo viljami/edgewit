@@ -35,10 +35,6 @@ use crate::{
     json!({"filter": {"f": {"type": "synonym", "synonyms": ["a, b"], "updateable": true}}}),
     "[updateable] of [true] is not supported by Edgewit: it is for word lists in files, which Edgewit does not read"
 )]
-#[case::normalizer(
-    json!({"normalizer": {"n": {"type": "custom", "filter": ["lowercase"]}}}),
-    "the normalizer [n] is not supported by Edgewit: Edgewit has no normalizers"
-)]
 #[case::gap_below_0(
     json!({"analyzer": {"a": {"tokenizer": "standard", "position_increment_gap": -1}}}),
     "[position_increment_gap] of [a] must be 0 or more in Edgewit, got [-1]"

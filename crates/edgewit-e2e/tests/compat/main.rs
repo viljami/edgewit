@@ -99,6 +99,8 @@ mod multi_terms;
 mod nested_aggs;
 mod nested_query;
 mod nodes_stats;
+mod normalizer_queries;
+mod normalizers;
 mod occ;
 mod open_close;
 mod params;
