@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.9.1](https://github.com/viljami/edgewit/compare/v7.9.0...v7.9.1) - 2026-12-23
+
+### Fixed
+
+- ask a remote cluster before taking the metadata lock
+
 ## [7.9.0](https://github.com/viljami/edgewit/compare/v7.8.0...v7.9.0) - 2026-12-23
 
 ### Added
