@@ -45,6 +45,15 @@ class MutantsReportTest(unittest.TestCase):
         self.job("libs-0", "share", 2, caught=["a"], timeout=["b"])
         self.assertIsNone(self.comment())
 
+    def test_a_mutant_the_comparison_with_opensearch_noticed_is_caught(self):
+        self.job("libs-0", "share", 4, caught=["a"], missed=["slice.rs:1", "wal.rs:2"], compat=["slice.rs:1"])
+
+        text = self.comment()
+
+        self.assertNotIn("slice.rs:1", text)
+        self.assertIn("- `wal.rs:2`", text)
+        self.assertIn("1 of 3 mutants survived; no time for 1 more.", text)
+
     def test_a_long_list_is_cut_at_a_line_and_links_the_run(self):
         missed = [f"crates/edgewit-core/src/wal.rs:{n}: replace + with -" for n in range(3000)]
         self.job("libs-0", "share", 3000, missed=missed)

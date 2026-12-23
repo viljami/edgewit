@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Post the mutants no test noticed last night as a comment on one standing issue (mutants.yml).
 
-Usage: mutants_report.py <directory>, holding <job>/{changed,share}/mutants.out of every job (mutants.sh).
+Usage: mutants_report.py <directory>, holding <job>/{changed,share}/mutants.out of every job (mutants.sh). A mutant
+that the comparison with OpenSearch noticed (mutants_confirm.py) counts as caught.
 
 A night without survivors posts nothing. Needs `gh` with GH_TOKEN (issues: write), GITHUB_REPOSITORY and RUN_URL.
 """
@@ -40,6 +41,9 @@ def collect(directory: Path, part: str) -> tuple[dict[str, list[str]], int]:
         planned += len(json.loads(mutants.read_text())) if mutants.is_file() else 0
         for outcome in OUTCOMES:
             found[outcome] += lines(out / f"{outcome}.txt")
+        for mutant in lines(out / "compat.txt"):
+            found["missed"].remove(mutant)
+            found["caught"].append(mutant)
     return found, planned - sum(map(len, found.values()))
 
 
