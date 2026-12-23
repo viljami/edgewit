@@ -13,7 +13,7 @@ use super::{
     query::{Query, boost, object, unsupported},
     simple_query_string::{flags::Flags, syntax as simple},
 };
-use crate::{error::IndexError, json_tree::Node as JsonNode, mapping::Mappings};
+use crate::{aggs::zone::Zone, error::IndexError, json_tree::Node as JsonNode, mapping::Mappings};
 
 pub mod ast;
 mod expand;
@@ -28,6 +28,8 @@ pub struct QueryString {
     pub query: String,
     /// `default_field` or `fields`, with boosts; empty for every field (`*`).
     pub fields: Vec<(String, f32)>,
+    /// Whether they are listed in `fields`: OpenSearch does not read their words, only their ranges, in `time_zone`.
+    pub listed: bool,
     pub default_operator: Operator,
     pub analyzer: Option<String>,
     pub lenient: Option<bool>,
@@ -40,6 +42,8 @@ pub struct QueryString {
     pub boost: f32,
     /// How its operators are read if it is a `simple_query_string`, whose fields each add to the score of a word.
     pub simple: Option<Flags>,
+    /// Of its dates without an offset.
+    pub zone: Option<Zone>,
     /// How the fields of a text are searched and combined.
     pub kind: Type,
 }
@@ -53,6 +57,7 @@ impl QueryString {
             fields: default_field
                 .map(|field| vec![(field.to_owned(), 1.0)])
                 .unwrap_or_default(),
+            listed: false,
             default_operator: operator,
             analyzer: None,
             lenient: None,
@@ -63,6 +68,7 @@ impl QueryString {
             fuzzy: fuzzy::Options::default(),
             boost: 1.0,
             simple: None,
+            zone: None,
             kind: Type::BestFields,
         }
     }
@@ -98,7 +104,10 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
         match param.name.as_str() {
             "query" => query = Some(text(value)),
             "default_field" => parsed.fields = vec![(text(value), 1.0)],
-            "fields" => parsed.fields = multi_match::field_list(value)?,
+            "fields" => {
+                parsed.fields = multi_match::field_list(value)?;
+                parsed.listed = true;
+            }
             "default_operator" => parsed.default_operator = operator(&text(value))?,
             "analyzer" => parsed.analyzer = Some(text(value)),
             "lenient" => parsed.lenient = Some(value.to_value() == Value::Bool(true)),
@@ -126,8 +135,8 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             | "max_determinized_states"
             | "quote_analyzer"
             | "quote_field_suffix"
-            | "rewrite"
-            | "time_zone" => {}
+            | "rewrite" => {}
+            "time_zone" => parsed.zone = Some(Zone::of_query(&text(value))?),
             _ => return Err(unsupported("query_string", param)),
         }
     }

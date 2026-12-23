@@ -178,12 +178,7 @@ fn date_bound(
         .map_or(0, |elapsed| {
             i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
         });
-    let millis = crate::date_math::resolve(text, format, now, false)?;
-    let millis = if text.starts_with("now") {
-        millis
-    } else {
-        zone.to_utc(millis)
-    };
+    let millis = crate::date_math::resolve(text, format, now, false, zone)?;
     Ok(Some(super::values::to_f64(millis)))
 }
 

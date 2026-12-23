@@ -5,7 +5,7 @@
 
 use serde_json::Value;
 
-use crate::java_time::{Names, Pattern, PatternError};
+use crate::java_time::{Names, Parsed, Pattern, PatternError};
 
 const MILLIS_PER_DAY: i64 = 86_400_000;
 
@@ -61,8 +61,9 @@ pub fn check(format: &str) -> Result<(), FormatError> {
     Ok(())
 }
 
-/// Which end of a partial date fills its missing parts: the start (`2026-01` is January 1st, 00:00) or, for the
-/// upper bound of `lte` and `gt`, the last millisecond it covers (January 31st, 23:59:59.999).
+/// Which end of a partial date fills its missing parts: the start (`2026-01-02` is 00:00) or, for the upper bound of
+/// `lte` and `gt`, the last millisecond (23:59:59.999). A missing month or day is the first at both ends, as in
+/// OpenSearch: `2026` ends with January 1st.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Fill {
     Start,
@@ -90,18 +91,25 @@ pub fn millis(format: &str, value: &Value) -> Option<i64> {
 /// asks.
 #[must_use]
 pub fn parse(format: &str, text: &str, fill: Fill) -> Option<i64> {
+    read(format, text, fill).map(Parsed::utc)
+}
+
+/// As [`parse`], telling a time whose offset the text gives from a local one. Epoch milliseconds and seconds are local
+/// times too: OpenSearch moves them into a query's `time_zone`.
+#[must_use]
+pub fn read(format: &str, text: &str, fill: Fill) -> Option<Parsed> {
     let format = format.strip_prefix('8').unwrap_or(format);
     format
         .split("||")
         .find_map(|name| parse_as(name, text, fill))
 }
 
-fn parse_as(format: &str, text: &str, fill: Fill) -> Option<i64> {
+fn parse_as(format: &str, text: &str, fill: Fill) -> Option<Parsed> {
     match format {
         "strict_date_optional_time" | "date_optional_time" => date_optional_time(text, fill),
         "strict_date_time" => strict_date_time(text),
-        "epoch_millis" => epoch(text, 1),
-        "epoch_second" => epoch(text, 1000),
+        "epoch_millis" => epoch(text, 1).map(Parsed::Local),
+        "epoch_second" => epoch(text, 1000).map(Parsed::Local),
         pattern => self::pattern(pattern, text, fill),
     }
 }
@@ -123,7 +131,7 @@ fn epoch(text: &str, unit: i64) -> Option<i64> {
 }
 
 /// `yyyy[-MM[-dd]]`, then optionally `T` and a time with an optional zone.
-fn date_optional_time(text: &str, fill: Fill) -> Option<i64> {
+fn date_optional_time(text: &str, fill: Fill) -> Option<Parsed> {
     let (date, time) = text.split_once('T').unwrap_or((text, ""));
     let mut parts = date.split('-');
     let year = number(parts.next()?, 4)?;
@@ -142,24 +150,28 @@ fn date_optional_time(text: &str, fill: Fill) -> Option<i64> {
     };
     let start = days_from_civil(i64::from(year), month, day) * MILLIS_PER_DAY;
     if !text.contains('T') {
-        return Some(filled(start, last, fill));
+        return Some(Parsed::Local(filled(start, last, fill)));
     }
     if last != Unit::Day {
         return None;
     }
-    let (offset, unit) = time_with_zone(time, false)?;
-    Some(filled(start + offset, unit, fill))
+    let (in_day, offset, unit) = time_with_zone(time, false)?;
+    let local = filled(start + in_day, unit, fill);
+    Some(offset.map_or(Parsed::Local(local), |offset| {
+        Parsed::Offset(local - offset, offset)
+    }))
 }
 
 /// `yyyy-MM-ddTHH:mm:ss.SSS` and a zone.
-fn strict_date_time(text: &str) -> Option<i64> {
+fn strict_date_time(text: &str) -> Option<Parsed> {
     let (date, time) = text.split_once('T')?;
     if date.len() != 10 {
         return None;
     }
-    let day = date_optional_time(date, Fill::Start)?;
-    let (offset, _) = time_with_zone(time, true)?;
-    Some(day + offset)
+    let day = date_optional_time(date, Fill::Start)?.utc();
+    let (in_day, offset, _) = time_with_zone(time, true)?;
+    let offset = offset?;
+    Some(Parsed::Offset(day + in_day - offset, offset))
 }
 
 /// The smallest part a date gives, which a partial date's [`Fill::End`] completes.
@@ -174,27 +186,14 @@ pub(crate) enum Unit {
     Milli,
 }
 
-/// `start` or, for [`Fill::End`], the last millisecond of the `unit` that starts there.
+/// `start` or, for [`Fill::End`], the last millisecond of the `unit` that starts there; of a year or a month, of its
+/// first day.
 fn filled(start: i64, unit: Unit, fill: Fill) -> i64 {
     if fill == Fill::Start {
         return start;
     }
     let length = match unit {
-        Unit::Year => {
-            let (year, _, _) = civil_from_days(start.div_euclid(MILLIS_PER_DAY));
-            (days_from_civil(year + 1, 1, 1) - days_from_civil(year, 1, 1)) * MILLIS_PER_DAY
-        }
-        Unit::Month => {
-            let (year, month, _) = civil_from_days(start.div_euclid(MILLIS_PER_DAY));
-            let (next_year, next_month) = if month == 12 {
-                (year + 1, 1)
-            } else {
-                (year, month + 1)
-            };
-            (days_from_civil(next_year, next_month, 1) - days_from_civil(year, month, 1))
-                * MILLIS_PER_DAY
-        }
-        Unit::Day => MILLIS_PER_DAY,
+        Unit::Year | Unit::Month | Unit::Day => MILLIS_PER_DAY,
         Unit::Hour => 3_600_000,
         Unit::Minute => 60_000,
         Unit::Second => 1000,
@@ -203,9 +202,9 @@ fn filled(start: i64, unit: Unit, fill: Fill) -> i64 {
     start + length - 1
 }
 
-/// `HH[:mm[:ss[.fraction]]]` and an optional zone (`Z`, `±HH`, `±HHmm` or `±HH:mm`): the milliseconds after
-/// midnight UTC, and the smallest part given. `full` asks for every part and the zone.
-fn time_with_zone(text: &str, full: bool) -> Option<(i64, Unit)> {
+/// `HH[:mm[:ss[.fraction]]]` and an optional zone (`Z`, `±HH`, `±HHmm` or `±HH:mm`): the milliseconds after local
+/// midnight, the zone's offset, and the smallest part given. `full` asks for every part and the zone.
+fn time_with_zone(text: &str, full: bool) -> Option<(i64, Option<i64>, Unit)> {
     let zone_at = text.find(['Z', '+', '-']).unwrap_or(text.len());
     let (time, zone) = text.split_at(zone_at);
     let (clock, fraction) = match time.split_once('.') {
@@ -239,12 +238,17 @@ fn time_with_zone(text: &str, full: bool) -> Option<(i64, Unit)> {
         _ => Unit::Second,
     };
     let local = ((part(0) * 60 + part(1)) * 60 + part(2)) * 1000 + millis;
-    Some((local - zone_offset(zone)?, unit))
+    let offset = if zone.is_empty() {
+        None
+    } else {
+        Some(zone_offset(zone)?)
+    };
+    Some((local, offset, unit))
 }
 
 /// The zone's offset from UTC in milliseconds.
 fn zone_offset(zone: &str) -> Option<i64> {
-    if zone.is_empty() || zone == "Z" {
+    if zone == "Z" {
         return Some(0);
     }
     let sign = if zone.starts_with('-') { -1 } else { 1 };
@@ -260,10 +264,13 @@ fn zone_offset(zone: &str) -> Option<i64> {
     Some(sign * i64::from(hours * 60 + minutes) * 60_000)
 }
 
-/// `text` read with a Java pattern ([`crate::java_time`]); a local time is UTC.
-fn pattern(pattern: &str, text: &str, fill: Fill) -> Option<i64> {
+/// `text` read with a Java pattern ([`crate::java_time`]).
+fn pattern(pattern: &str, text: &str, fill: Fill) -> Option<Parsed> {
     let (parsed, unit) = Pattern::compile(pattern, Names::Root).ok()?.read(text)?;
-    Some(filled(parsed.utc(), unit, fill))
+    Some(match parsed {
+        Parsed::Offset(at, offset) => Parsed::Offset(filled(at, unit, fill), offset),
+        Parsed::Instant(at) | Parsed::Local(at) => Parsed::Local(filled(at, unit, fill)),
+    })
 }
 
 pub(crate) fn valid_day(year: u32, month: u32, day: u32) -> bool {

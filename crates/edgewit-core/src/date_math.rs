@@ -2,33 +2,45 @@
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/date/#date-math>
 
 use crate::{
+    aggs::zone::Zone,
     date_format::{self, Fill, civil_from_days, days_from_civil, month_length},
     error::IndexError,
+    java_time::Parsed,
 };
 
 const DAY: i64 = 86_400_000;
 
 /// `expr` in epoch milliseconds: an anchor (`now`, or a date in `format` followed by `||`) and then operations
 /// (`+1d`, `-2h`, `/M`). With `round_up`, a rounding goes to the last millisecond of its unit, and a partial date to
-/// the last millisecond it covers, as OpenSearch does for `gt` and `lte`.
+/// the last millisecond it covers, as OpenSearch does for `gt` and `lte`. A date without an offset is a local time in
+/// `zone`, whose days the operations count.
 ///
 /// # Errors
 ///
 /// OpenSearch's `parse_exception` when the anchor or an operation does not parse.
-pub fn resolve(expr: &str, format: &str, now: i64, round_up: bool) -> Result<i64, IndexError> {
-    let fill = if round_up { Fill::End } else { Fill::Start };
+pub fn resolve(
+    expr: &str,
+    format: &str,
+    now: i64,
+    round_up: bool,
+    zone: &Zone,
+) -> Result<i64, IndexError> {
+    let instant = |text: &str, fill| {
+        date_format::read(format, text, fill)
+            .map(|parsed| match parsed {
+                Parsed::Offset(at, _) => at,
+                Parsed::Local(local) | Parsed::Instant(local) => zone.instant(local, 0),
+            })
+            .ok_or_else(|| unparsable(text, format))
+    };
     let (anchor, math) = if let Some(math) = expr.strip_prefix("now") {
         (now, math)
     } else if let Some((date, math)) = expr.split_once("||") {
-        (
-            date_format::parse(format, date, Fill::Start)
-                .ok_or_else(|| unparsable(date, format))?,
-            math,
-        )
+        (instant(date, Fill::Start)?, math)
     } else {
-        return date_format::parse(format, expr, fill).ok_or_else(|| unparsable(expr, format));
+        return instant(expr, if round_up { Fill::End } else { Fill::Start });
     };
-    apply(anchor, math, round_up)
+    apply(anchor, math, round_up, zone)
         .ok_or_else(|| IndexError::parse(format!("operator not supported for date math [{math}]")))
 }
 
@@ -39,16 +51,17 @@ pub fn unparsable(text: &str, format: &str) -> IndexError {
     IndexError::parse(format!("{reason}: [{reason}]"))
 }
 
-/// `time` after the operations `math` (`+1d`, `/M`); `None` when one does not parse.
+/// The instant `time` after the operations `math` (`+1d`, `/M`) on its local time in `zone`; `None` when one does not
+/// parse.
 #[must_use]
-pub fn apply(mut time: i64, math: &str, round_up: bool) -> Option<i64> {
+pub fn apply(mut time: i64, math: &str, round_up: bool, zone: &Zone) -> Option<i64> {
     let mut rest = math;
     while let Some(op) = rest.chars().next() {
         rest = &rest[1..];
         if op == '/' {
             let unit = rest.chars().next()?;
             rest = &rest[1..];
-            time = round(time, unit, round_up)?;
+            time = round(time, unit, round_up, zone)?;
             continue;
         }
         let sign = match op {
@@ -65,23 +78,26 @@ pub fn apply(mut time: i64, math: &str, round_up: bool) -> Option<i64> {
         rest = &rest[digits..];
         let unit = rest.chars().next()?;
         rest = &rest[1..];
-        time = add(time, sign * amount, unit)?;
+        time = add(time, sign * amount, unit, zone)?;
     }
     Some(time)
 }
 
-fn add(time: i64, amount: i64, unit: char) -> Option<i64> {
-    let fixed = match unit {
-        'w' => 7 * DAY,
-        'd' => DAY,
-        'h' | 'H' => 3_600_000,
-        'm' => 60_000,
-        's' => 1000,
-        'M' => return Some(add_months(time, amount)),
-        'y' => return Some(add_months(time, amount * 12)),
+/// Hours and less are added to the instant, days and more to the local time.
+fn add(time: i64, amount: i64, unit: char, zone: &Zone) -> Option<i64> {
+    let offset = zone.offset_at(time);
+    let local = time + offset;
+    let moved = match unit {
+        'h' | 'H' => return time.checked_add(amount.checked_mul(3_600_000)?),
+        'm' => return time.checked_add(amount.checked_mul(60_000)?),
+        's' => return time.checked_add(amount.checked_mul(1000)?),
+        'w' => local.checked_add(amount.checked_mul(7 * DAY)?)?,
+        'd' => local.checked_add(amount.checked_mul(DAY)?)?,
+        'M' => add_months(local, amount),
+        'y' => add_months(local, amount * 12),
         _ => return None,
     };
-    time.checked_add(amount.checked_mul(fixed)?)
+    Some(zone.instant(moved, offset))
 }
 
 /// `time` moved by `months`, keeping the time of day and clamping the day to the new month's length.
@@ -97,43 +113,30 @@ fn add_months(time: i64, months: i64) -> i64 {
     days_from_civil(year, month, day) * DAY + in_day
 }
 
-/// `time` rounded down to its `unit`, or with `round_up` to the unit's last millisecond.
-fn round(time: i64, unit: char, round_up: bool) -> Option<i64> {
-    let (days, in_day) = (time.div_euclid(DAY), time.rem_euclid(DAY));
-    let (start, next) = match unit {
-        'y' => {
-            let (year, _, _) = civil_from_days(days);
-            (
-                days_from_civil(year, 1, 1) * DAY,
-                days_from_civil(year + 1, 1, 1) * DAY,
-            )
-        }
+/// `time` rounded down to its `unit` in `zone`, or with `round_up` to the unit's last millisecond.
+fn round(time: i64, unit: char, round_up: bool, zone: &Zone) -> Option<i64> {
+    let offset = zone.offset_at(time);
+    let local = time + offset;
+    let days = local.div_euclid(DAY);
+    let start = match unit {
+        'y' => days_from_civil(civil_from_days(days).0, 1, 1) * DAY,
         'M' => {
             let (year, month, _) = civil_from_days(days);
-            let start = days_from_civil(year, month, 1) * DAY;
-            (start, add_months(start, 1))
+            days_from_civil(year, month, 1) * DAY
         }
-        'w' => {
-            // Weeks start on Monday; 1970-01-01 was a Thursday.
-            let monday = days - (days + 3).rem_euclid(7);
-            (monday * DAY, (monday + 7) * DAY)
-        }
-        'd' => (days * DAY, (days + 1) * DAY),
-        'h' | 'H' => {
-            let start = days * DAY + in_day - in_day % 3_600_000;
-            (start, start + 3_600_000)
-        }
-        'm' => {
-            let start = days * DAY + in_day - in_day % 60_000;
-            (start, start + 60_000)
-        }
-        's' => {
-            let start = days * DAY + in_day - in_day % 1000;
-            (start, start + 1000)
-        }
+        // Weeks start on Monday; 1970-01-01 was a Thursday.
+        'w' => (days - (days + 3).rem_euclid(7)) * DAY,
+        'd' => days * DAY,
+        'h' | 'H' => local - local.rem_euclid(3_600_000),
+        'm' => local - local.rem_euclid(60_000),
+        's' => local - local.rem_euclid(1000),
         _ => return None,
     };
-    Some(if round_up { next - 1 } else { start })
+    let start = zone.instant(start, offset);
+    if round_up {
+        return Some(add(start, 1, unit, zone)? - 1);
+    }
+    Some(start)
 }
 
 #[cfg(test)]

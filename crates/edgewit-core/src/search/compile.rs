@@ -16,9 +16,10 @@ use tantivy::{
 
 use super::{
     column::{ColumnQuery, Columns, Num, Test},
-    query::{Query, Range},
+    query::Query,
 };
 use crate::{
+    aggs::zone::Zone,
     date_math,
     error::{ErrorKind, IndexError},
     fields::{self, Indexed},
@@ -190,16 +191,15 @@ fn number(ctx: &Context<'_>, field: &FieldType, value: &Value) -> Result<Num, In
     }
 }
 
-/// A query value as epoch milliseconds of a date field (`format` overrides the field's own).
+/// A query value as epoch milliseconds of a date field.
 fn date(
     ctx: &Context<'_>,
     field: &FieldType,
     value: &Value,
-    format: Option<&str>,
     round_up: bool,
 ) -> Result<i64, IndexError> {
-    let format = format.unwrap_or_else(|| fields::date_format(field));
-    date_math::resolve(&text(value), format, ctx.now, round_up)
+    let format = fields::date_format(field);
+    date_math::resolve(&text(value), format, ctx.now, round_up, &Zone::UTC)
 }
 
 fn boolean_value(ctx: &Context<'_>, value: &Value) -> Result<bool, IndexError> {
@@ -245,8 +245,8 @@ pub(super) fn term(
             column(path, Test::Bool(flag), score * boost)
         }
         FieldType::Date(_) => {
-            let lower = date(ctx, field, value, None, false)?;
-            let upper = date(ctx, field, value, None, true)?;
+            let lower = date(ctx, field, value, false)?;
+            let upper = date(ctx, field, value, true)?;
             column(
                 path,
                 Test::Between(
@@ -375,105 +375,15 @@ fn terms(
     })
 }
 
-fn is_date(ctx: &Context<'_>, path: &str) -> bool {
-    matches!(fields::lookup(ctx.mappings, path), Some(FieldType::Date(_)))
-}
-
-fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexError> {
-    let field = match searched(ctx, &range.field) {
-        // A range without bounds is an `exists` query, and one of dates is first compared with the dates the index
-        // has: both find nothing.
-        Err(_) if range.is_unbounded() || is_date(ctx, &range.field) => {
-            return Ok(Box::new(EmptyQuery));
-        }
-        field => field?,
-    };
-    let Some(field) = field else {
-        return Ok(Box::new(EmptyQuery));
-    };
-    let (lower, upper) = match field {
-        FieldType::Text(_) if range.is_unbounded() => {
-            return Ok(exists(ctx, &range.field, range.boost));
-        }
-        FieldType::Text(_) => return Ok(super::term_pattern::between(ctx, range)),
-        FieldType::Keyword => {
-            let (lower, upper) = range.texts();
-            return Ok(column(&range.field, Test::Text(lower, upper), range.boost));
-        }
-        FieldType::Ip => {
-            let bound = |value: &Value, excluded: bool| {
-                let indexed =
-                    crate::ip::encode(&text(value)).ok_or_else(|| not_an_ip(ctx, value))?;
-                Ok::<_, IndexError>(if excluded {
-                    Bound::Excluded(indexed)
-                } else {
-                    Bound::Included(indexed)
-                })
-            };
-            let side =
-                |included: &Option<Value>, excluded: &Option<Value>| match (included, excluded) {
-                    (_, Some(value)) => bound(value, true),
-                    (Some(value), None) => bound(value, false),
-                    (None, None) => Ok(Bound::Unbounded),
-                };
-            let test = Test::Text(side(&range.gte, &range.gt)?, side(&range.lte, &range.lt)?);
-            return Ok(column(&range.field, test, range.boost));
-        }
-        FieldType::Object(_) | FieldType::Boolean => return Ok(Box::new(EmptyQuery)),
-        FieldType::GeoPoint => {
-            return Err(shard_error(
-                ctx,
-                format!(
-                    "failed to create query: Field [{}] of type [geo_point] does not support range queries",
-                    range.field
-                ),
-            ));
-        }
-        FieldType::Date(_) => {
-            let format = range.format.as_deref();
-            let at =
-                |value: &Value, round_up| date(ctx, field, value, format, round_up).map(Num::Int);
-            let lower = match (&range.gt, &range.gte) {
-                (Some(value), _) => Bound::Excluded(at(value, true)?),
-                (None, Some(value)) => Bound::Included(at(value, false)?),
-                (None, None) => Bound::Unbounded,
-            };
-            let upper = match (&range.lt, &range.lte) {
-                (Some(value), _) => Bound::Excluded(at(value, false)?),
-                (None, Some(value)) => Bound::Included(at(value, true)?),
-                (None, None) => Bound::Unbounded,
-            };
-            (lower, upper)
-        }
-        _ => {
-            let at = |value: &Value| number(ctx, field, value);
-            let lower = match (&range.gt, &range.gte) {
-                (Some(value), _) => Bound::Excluded(at(value)?),
-                (None, Some(value)) => Bound::Included(at(value)?),
-                (None, None) => Bound::Unbounded,
-            };
-            let upper = match (&range.lt, &range.lte) {
-                (Some(value), _) => Bound::Excluded(at(value)?),
-                (None, Some(value)) => Bound::Included(at(value)?),
-                (None, None) => Bound::Unbounded,
-            };
-            (lower, upper)
-        }
-    };
-    Ok(column(
-        &range.field,
-        Test::Between(lower, upper),
-        range.boost,
-    ))
-}
-
 pub mod access;
 mod context;
 mod exists;
+mod range;
 
 use access::searched;
 pub use context::Context;
 use exists::exists;
+use range::range;
 
 #[cfg(test)]
 mod tests;

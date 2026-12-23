@@ -1,12 +1,13 @@
-//! A `date_histogram`'s `time_zone`: buckets start at local midnight (or the local hour, week, month) in that zone,
+//! A `time_zone`, of a query, a `date_range` or a `date_histogram`, in which buckets start at local midnight (or the local hour, week, month) in that zone,
 //! and `key_as_string` shows the local time with its offset, as OpenSearch rounds with `java.time`. A zone is a
 //! fixed offset (`UTC`, `Z`, `+02:00`, `-0530`) or an IANA name such as `Europe/Helsinki`.
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/date-histogram/>
 
+use crate::error::IndexError;
 use jiff::{
     Timestamp,
     civil::DateTime,
-    tz::{AmbiguousOffset, TimeZone},
+    tz::{AmbiguousOffset, Offset, TimeZone},
 };
 
 /// A time zone.
@@ -43,6 +44,16 @@ impl Zone {
         jiff::tz::db().get(id).ok().map(Self::Named)
     }
 
+    /// As [`Zone::parse`], for a query's `time_zone`.
+    ///
+    /// # Errors
+    ///
+    /// `illegal_argument_exception` with Java's reason when `id` names no zone.
+    pub fn of_query(id: &str) -> Result<Self, IndexError> {
+        Self::parse(id)
+            .ok_or_else(|| IndexError::illegal_argument(format!("java.time.{}", java_reason(id))))
+    }
+
     /// The offset from UTC, in milliseconds, at the instant `utc`.
     #[must_use]
     pub fn offset_at(&self, utc: i64) -> i64 {
@@ -71,6 +82,29 @@ impl Zone {
         }
     }
 
+    /// The instant a local time names, as `ZonedDateTime.ofLocal` has it: of a time that clocks repeat, the one with
+    /// the offset `preferred` or else the earlier one, and a time that they skip moves on by what they skip.
+    #[must_use]
+    pub fn instant(&self, local: i64, preferred: i64) -> i64 {
+        let tz = match self {
+            Self::Fixed(offset) => return local - offset,
+            Self::Named(tz) => tz,
+        };
+        let Ok(at) = Timestamp::from_millisecond(local) else {
+            return local;
+        };
+        let millis = |offset: Offset| i64::from(offset.seconds()) * 1000;
+        let ambiguous = tz.to_ambiguous_timestamp(TimeZone::UTC.to_datetime(at));
+        local
+            - match ambiguous.offset() {
+                AmbiguousOffset::Unambiguous { offset } => millis(offset),
+                AmbiguousOffset::Fold { after, .. } if millis(after) == preferred => preferred,
+                AmbiguousOffset::Fold { before, .. } | AmbiguousOffset::Gap { before, .. } => {
+                    millis(before)
+                }
+            }
+    }
+
     /// Whether the zone's offset never changes.
     #[must_use]
     pub fn fixed(&self) -> Option<i64> {
@@ -79,6 +113,24 @@ impl Zone {
             Self::Named(_) => None,
         }
     }
+}
+
+/// The exception `java.time.ZoneId.of` throws for an `id` that names no zone.
+fn java_reason(id: &str) -> String {
+    let hours = id
+        .strip_prefix(['+', '-'])
+        .and_then(|rest| rest.get(..2)?.parse::<i64>().ok())
+        .filter(|hours| *hours > 18);
+    if let Some(hours) = hours {
+        let hours = if id.starts_with('-') { -hours } else { hours };
+        return format!(
+            "DateTimeException: Zone offset hours not in valid range: value {hours} is not in the range -18 to 18"
+        );
+    }
+    if id.len() < 2 || id.starts_with(['+', '-']) {
+        return format!("DateTimeException: Invalid ID for ZoneOffset, invalid format: {id}");
+    }
+    format!("zone.ZoneRulesException: Unknown time-zone ID: {id}")
 }
 
 /// The earlier instant a local time names, or `None` when it falls in a gap.

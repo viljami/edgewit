@@ -1,0 +1,106 @@
+//! `range` on each type of field.
+//! <https://docs.opensearch.org/3.10/query-dsl/term/range/>
+
+use std::ops::{Bound, RangeBounds};
+
+use serde_json::Value;
+use tantivy::query::EmptyQuery;
+
+use super::{
+    Compiled, Context, access::searched, boolean_value, column, exists, not_an_ip, number,
+    shard_error, text,
+};
+use crate::{
+    date_math,
+    error::IndexError,
+    fields,
+    mapping::FieldType,
+    search::{
+        column::{Num, Test},
+        query::Range,
+        term_pattern,
+    },
+};
+
+/// The bounds of `range`, whose values `read` gives; its second argument is whether a partial date stands for its end.
+fn bounds<T>(
+    range: &Range,
+    read: impl Fn(&Value, bool) -> Result<T, IndexError>,
+) -> Result<(Bound<T>, Bound<T>), IndexError> {
+    let lower = match (&range.gt, &range.gte) {
+        (Some(value), _) => Bound::Excluded(read(value, true)?),
+        (None, Some(value)) => Bound::Included(read(value, false)?),
+        (None, None) => Bound::Unbounded,
+    };
+    let upper = match (&range.lt, &range.lte) {
+        (Some(value), _) => Bound::Excluded(read(value, false)?),
+        (None, Some(value)) => Bound::Included(read(value, true)?),
+        (None, None) => Bound::Unbounded,
+    };
+    Ok((lower, upper))
+}
+
+pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexError> {
+    let path = &range.field;
+    let is_date = matches!(fields::lookup(ctx.mappings, path), Some(FieldType::Date(_)));
+    let field = match searched(ctx, path) {
+        // A range without bounds is an `exists` query, and one of dates is first compared with the dates the index
+        // has: both find nothing.
+        Err(_) if range.is_unbounded() || is_date => return Ok(Box::new(EmptyQuery)),
+        field => field?,
+    };
+    let Some(field) = field else {
+        return Ok(Box::new(EmptyQuery));
+    };
+    let test = match field {
+        FieldType::Text(_) if range.is_unbounded() => {
+            return Ok(exists(ctx, path, range.boost));
+        }
+        FieldType::Text(_) => return Ok(term_pattern::between(ctx, range)),
+        FieldType::Keyword => {
+            let (lower, upper) = range.texts();
+            Test::Text(lower, upper)
+        }
+        FieldType::Ip => {
+            let (lower, upper) = bounds(range, |value, _| {
+                crate::ip::encode(&text(value)).ok_or_else(|| not_an_ip(ctx, value))
+            })?;
+            Test::Text(lower, upper)
+        }
+        FieldType::Boolean => {
+            let within = bounds(range, |value, _| boolean_value(ctx, value))?;
+            let flags: Vec<bool> = [false, true]
+                .into_iter()
+                .filter(|flag| within.contains(flag))
+                .collect();
+            match flags[..] {
+                [] => return Ok(Box::new(EmptyQuery)),
+                [flag] => Test::Bool(flag),
+                _ => return Ok(exists(ctx, path, range.boost)),
+            }
+        }
+        FieldType::Object(_) => return Ok(Box::new(EmptyQuery)),
+        FieldType::GeoPoint => {
+            return Err(shard_error(
+                ctx,
+                format!(
+                    "failed to create query: Field [{path}] of type [geo_point] does not support range queries"
+                ),
+            ));
+        }
+        FieldType::Date(_) => {
+            let format = range.format.as_deref();
+            let format = format.unwrap_or_else(|| fields::date_format(field));
+            let (lower, upper) = bounds(range, |value, round_up| {
+                date_math::resolve(&text(value), format, ctx.now, round_up, &range.zone)
+                    .map(Num::Int)
+            })?;
+            Test::Between(lower, upper)
+        }
+        _ => {
+            let (lower, upper) = bounds(range, |value, _| number(ctx, field, value))?;
+            Test::Between(lower, upper)
+        }
+    };
+    Ok(column(path, test, range.boost))
+}
