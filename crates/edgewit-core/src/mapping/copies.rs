@@ -127,7 +127,7 @@ impl Mappings {
             }
             (Some(leaf), None) => {
                 for target in self.copied_to(&full) {
-                    each_value(leaf, value, &mut |value| {
+                    each_value(leaf.main(), value, &mut |value| {
                         found.push((target.to_owned(), value.clone()));
                     });
                 }
