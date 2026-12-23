@@ -1,0 +1,84 @@
+---
+title: 'Will Smith in two fields'
+description: 'multi_match in Edgewit now has all six of OpenSearch''s types. cross_fields finds each word in any field, phrase_prefix and bool_prefix complete the last word. 9,529 of 9,540 test queries gave the same documents and scores as OpenSearch.'
+date: 2026-12-23T09:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Search for will smith in a first and a last name, and Smith Jones comes out on top. cross_fields fixes that, and Edgewit now has it, together with the two types that search as you type.'
+---
+
+Four people, with a first and a last name in two fields:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/people -H 'content-type: application/json' -d '{
+  "settings": {"number_of_shards": 1}
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/people/_bulk?refresh=true' -H 'content-type: application/x-ndjson' --data-binary '{"index":{"_id":"1"}}
+{"first":"Will","last":"Smith","city":"New York"}
+{"index":{"_id":"2"}}
+{"first":"Smith","last":"Jones","city":"York"}
+{"index":{"_id":"3"}}
+{"first":"Anna","last":"Smith","city":"Newport"}
+{"index":{"_id":"4"}}
+{"first":"Will","last":"Young","city":"Yorktown"}
+'
+```
+
+Now look for Will Smith:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/people/_search -H 'content-type: application/json' -d '{
+  "query": {"multi_match": {"query": "will smith", "fields": ["first", "last"]}}
+}'
+```
+
+| Hit | Score |
+|---|---|
+| Smith Jones | 0.547 |
+| Will Smith | 0.315 |
+| Anna Smith | 0.315 |
+| Will Young | 0.315 |
+
+Smith Jones wins. The default type, `best_fields`, scores each field by itself, and `Smith` is rare as a first name:
+one in four. `"operator": "and"` finds nobody at all, because no single field holds both words.
+
+## One name, two fields
+
+Add `"type": "cross_fields"`, and the two fields are searched as one:
+
+| Hit | Score |
+|---|---|
+| Will Smith | 0.630 |
+| Anna Smith | 0.315 |
+| Will Young | 0.315 |
+| Smith Jones | 0.162 |
+
+A word now weighs the same in both fields, as common as it is in the field that has it most. `"operator": "and"` asks
+for each word in any field, and finds Will Smith alone.
+
+Fields are searched as one only when they share an analyzer. With an `english` field beside a `standard` one, each is a
+group of its own, as in OpenSearch.
+
+## Before the word is finished
+
+Two more types take the last word as the start of one. On `city`, `new yor` finds:
+
+- **`phrase_prefix`:** New York. The words must stand side by side.
+- **`bool_prefix`:** New York, then York and Yorktown. Any word will do.
+
+All three also work as the `type` of a `query_string`.
+
+## The same scores as OpenSearch
+
+`multi_match` now has all six types: `best_fields`, `most_fields`, `cross_fields`, `phrase`, `phrase_prefix` and
+`bool_prefix`. The tables above are what OpenSearch 3.10.1 answers too, to the last digit.
+
+We sent 9,540 queries to both servers: five types, over text, keywords, numbers and dates, with every parameter. 9,529
+gave the same documents with the same scores. The other 11 name an `analyzer` for a field without word positions. Most
+look for a phrase there, which OpenSearch refuses and Edgewit answers with no hits.
+
+On the way we found that `match_phrase_prefix`, which Edgewit has had for longer, scored lower than OpenSearch. It
+counted a phrase once for each word the ending could become. Now it counts once, and the scores match.
+
+One parameter stays without effect: `cutoff_frequency`, which OpenSearch has deprecated.
+[Compatibility](../../reference/compatibility/) lists the rest.
