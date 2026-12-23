@@ -133,5 +133,25 @@ it once more, and compare `_count` on both sides.
 | 500 `socket_timeout_exception` | An answer took longer than `socket_timeout` |
 | 500 with `failures` | A shard of the old index could not be searched. The copy stopped there |
 
-The remote can be OpenSearch, Elasticsearch 7 or later, or another Edgewit. The tests use OpenSearch 3.10.1. To send
-documents the other way, from Edgewit to OpenSearch, use a [forwarding rule](../forwarding/).
+The remote can be OpenSearch, Elasticsearch 7 or later, or another Edgewit. The tests use OpenSearch 3.10.1.
+
+## Copy back to OpenSearch
+
+The same request works the other way (vNEXT). List Edgewit in the `opensearch.yml` of the OpenSearch node:
+
+```yaml
+reindex.remote.allowlist: ["edge.example.com:9200"]
+```
+
+Then ask OpenSearch for the copy:
+
+```bash
+curl -X POST 'https://central.example.com:9200/_reindex?wait_for_completion=false' \
+  -H 'content-type: application/json' -d '{
+  "source": { "remote": { "host": "http://edge.example.com:9200" }, "index": "shop-1" },
+  "dest": { "index": "shop-1" }
+}'
+```
+
+Ids and routing are kept. If a shard of the Edgewit index is missing, the copy fails instead of leaving documents out.
+To send new documents all the time, use a [forwarding rule](../forwarding/).
