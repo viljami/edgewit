@@ -117,12 +117,12 @@ fn variables_do_not_make_a_script_larger_than_allowed() {
 #[test]
 fn many_variables_fit_when_each_is_small() {
     let names = 'a'..='t';
-    let made: String = names
+    let made: Vec<String> = names
         .clone()
         .map(|name| format!("def {name} = 1 + 1;"))
         .collect();
     let read: Vec<String> = names.map(|name| name.to_string()).collect();
-    let source = format!("{made}return {} == 40", read.join(" + "));
+    let source = format!("{}return {} == 40", made.concat(), read.join(" + "));
     let condition = Condition::parse(&source).expect("a condition");
     assert_eq!(condition.holds(&ctx()), Ok(true));
 }
