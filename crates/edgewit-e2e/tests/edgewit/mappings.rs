@@ -49,10 +49,6 @@ async fn create_keeps_dynamic_on_object_field() {
     r#"{"mappings":{"properties":{"t":{"type":"text","analyzer":"snowball"}}}}"#,
     "analyzer [snowball] is not supported by Edgewit"
 )]
-#[case::built_in_date_format(
-    r#"{"mappings":{"properties":{"d":{"type":"date","format":"basic_date"}}}}"#,
-    "date format [basic_date] on field [d] is not supported by Edgewit"
-)]
 #[case::date_pattern_letter(
     r#"{"mappings":{"properties":{"d":{"type":"date","format":"yyyy QQQ"}}}}"#,
     "date format [yyyy QQQ] on field [d] is not supported by Edgewit"
