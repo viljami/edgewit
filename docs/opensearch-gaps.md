@@ -50,7 +50,7 @@ Still missing:
 | Queries: `match_none`, `boosting`, `dis_max`, `terms_set`, `function_score`, `script_score`, `more_like_this`, `geo_shape`, `geo_polygon`, `span_*`, `intervals`, `distance_feature`, `rank_feature`, `hybrid`, `neural`, `knn` | |
 | Aggregations: `filter`, `global`, `missing`, `significant_terms`, `rare_terms`, `auto_date_histogram`, `variable_width_histogram`, `ip_range`, `geo_*`, `children`, `sampler`, `diversified_sampler`, `percentile_ranks`, `median_absolute_deviation`, `weighted_avg`, `scripted_metric`, `adjacency_matrix`, `bucket_selector`, `bucket_sort`, `serial_diff`, `stats_bucket` family | `composite` with `missing_bucket` leaves documents without a value out |
 | `routing` on `_delete_by_query`, `_update_by_query` and point in time, `dest.routing` other than `keep`, `routing_partition_size`, queries on `_routing` | Custom `routing` for documents, `_bulk`, `_mget` and searches is done (3.45.0, ADR 0097) |
-| Search body: `post_filter`, `rescore`, `suggest`, `min_score`, `terminate_after`, `indices_boost`, `profile`, `ext` | Refused with a 400 |
+| Search body: `rescore`, `suggest`, `profile`, `ext` | Refused with a 400 |
 | Painless and every `script` | A non-goal; a few `bucket_script` arithmetic forms are taken |
 
 ## 5. Other plugins

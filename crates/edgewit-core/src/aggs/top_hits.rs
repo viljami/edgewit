@@ -243,6 +243,7 @@ fn run(
     let request = SearchRequest {
         query: scoped(base, filters),
         filters: base.filters.clone(),
+        narrow: base.narrow.of_bucket(),
         track_total_hits: Some(u64::MAX),
         aggs: None,
         ..request.clone()

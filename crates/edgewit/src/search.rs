@@ -52,19 +52,6 @@ const SEARCH_PARAMS: &[&str] = &[
     "scroll",
 ];
 
-/// The URL parameters `_count` takes besides the global ones.
-const COUNT_PARAMS: &[&str] = &[
-    "preference",
-    "routing",
-    "q",
-    "df",
-    "default_operator",
-    "analyzer",
-    "analyze_wildcard",
-    "lenient",
-    "expand_wildcards",
-];
-
 /// `search_type`: `query_then_fetch`, or `dfs_query_then_fetch` (ADR 0019), with OpenSearch's error otherwise.
 fn search_type(query: &[(String, String)]) -> Result<bool, OpenSearchError> {
     match params::last(query, "search_type") {
@@ -165,78 +152,6 @@ pub async fn get(
     .await
 }
 
-/// Handles `POST /{index}/_count`.
-///
-/// # Errors
-///
-/// As `POST /{index}/_search`.
-#[utoipa::path(
-    post,
-    path = "/{index}/_count",
-    params(("index" = String, Path, description = "An index expression: names, `*` wildcards, commas or `_all`.")),
-    responses((status = 200, description = "`count`: the documents the query matches."))
-)]
-pub async fn count_post(
-    State(state): State<AppState>,
-    caller: Option<Extension<Caller>>,
-    Path(index): Path<String>,
-    uri: Uri,
-    Query(query): Query<Vec<(String, String)>>,
-    body: Bytes,
-) -> Result<Response, Response> {
-    run_count(
-        state.engine,
-        state.cluster,
-        Request {
-            method: Method::POST,
-            index,
-            indexless: false,
-            uri,
-            query,
-            body,
-            user: None,
-            reader: Reader::new(caller.as_deref()),
-        },
-    )
-    .await
-}
-
-/// Handles `GET /{index}/_count`, the same as `POST`.
-///
-/// # Errors
-///
-/// As `POST /{index}/_count`.
-#[utoipa::path(
-    get,
-    path = "/{index}/_count",
-    params(("index" = String, Path, description = "An index expression: names, `*` wildcards, commas or `_all`.")),
-    responses((status = 200, description = "`count`: the documents the query matches."))
-)]
-pub async fn count_get(
-    State(state): State<AppState>,
-    caller: Option<Extension<Caller>>,
-    Path(index): Path<String>,
-    uri: Uri,
-    Query(query): Query<Vec<(String, String)>>,
-    body: Bytes,
-) -> Result<Response, Response> {
-    run_count(
-        state.engine,
-        state.cluster,
-        Request {
-            method: Method::GET,
-            index,
-            indexless: false,
-            uri,
-            query,
-            body,
-            user: None,
-            reader: Reader::new(caller.as_deref()),
-        },
-    )
-    .await
-}
-
 /// A URL parameter as a whole number, with OpenSearch's error otherwise.
 fn number(query: &[(String, String)], name: &str) -> Result<Option<i64>, OpenSearchError> {
     params::last(query, name)
@@ -320,40 +235,71 @@ async fn run_search(
     }
     let remote = cluster
         .as_ref()
-        .filter(|cluster| ccs::names_remote(cluster, &request.index));
-    let body = if let Some(cluster) = remote {
-        let ask = ccs::ask(&request.index, &request.body, from, size, dfs);
-        ccs::search(cluster, &engine, ask, parsed, request.reader.user()).await?
+        .is_some_and(|cluster| ccs::names_remote(cluster, &request.index));
+    let index = if remote {
+        request.index
     } else {
         let Some(index) = options::available(&engine, &request.query, &request.index)? else {
-            return Ok(options::no_indices(parsed.size, as_int, pretty));
+            return Ok(options::no_indices(as_int, pretty));
         };
-        let raw = request.body;
-        if let Some(cluster) = cluster {
-            crate::cluster::search::answer(
-                (&cluster, &engine, &request.reader),
-                &index,
-                parsed,
-                &raw,
-                size,
-                preference,
-            )
-            .await?
-        } else {
-            let only = preference.only();
-            let reader = request.reader;
-            searching(move || {
-                let searched = Searched {
-                    index: &index,
-                    reader: &reader,
-                    only: &only,
-                };
-                answer(&engine, &searched, &mut parsed, &raw, size)
-            })
-            .await?
-        }
+        index
     };
-    done(body)
+    let sent = Sent {
+        index,
+        raw: request.body,
+        from,
+        size,
+        reader: request.reader,
+        preference,
+    };
+    done(run(&engine, cluster.as_ref(), parsed, sent).await?)
+}
+
+/// A search as it was sent: its index expression, its body with what the URL says in it, and the URL's `from` and
+/// `size`, for whom, and on which copies.
+struct Sent {
+    index: String,
+    raw: Bytes,
+    from: Option<i64>,
+    size: Option<i64>,
+    reader: Reader,
+    preference: Preference,
+}
+
+/// Runs `parsed`, the search `sent`, across clusters, over the nodes of `cluster`, or here: its answer without `took`.
+async fn run(
+    engine: &Arc<Engine>,
+    cluster: Option<&Arc<Cluster>>,
+    mut parsed: search::request::SearchRequest,
+    sent: Sent,
+) -> Result<Value, Response> {
+    let Sent {
+        index,
+        raw,
+        from,
+        size,
+        reader,
+        preference,
+    } = sent;
+    if let Some(cluster) = cluster {
+        if ccs::names_remote(cluster, &index) {
+            let ask = ccs::ask(&index, &raw, from, size, parsed.dfs);
+            return ccs::search(cluster, engine, ask, parsed, reader.user()).await;
+        }
+        let at = (cluster, engine, &reader);
+        return crate::cluster::search::answer(at, &index, parsed, &raw, size, preference).await;
+    }
+    let engine = Arc::clone(engine);
+    let only = preference.only();
+    let answered = searching(move || {
+        let searched = Searched {
+            index: &index,
+            reader: &reader,
+            only: &only,
+        };
+        answer(&engine, &searched, &mut parsed, &raw, size)
+    });
+    Ok(answered.await?)
 }
 
 /// What a search runs on: the indices `index` names, as `reader` may read them, and only the shards `only` names
@@ -382,6 +328,7 @@ pub(crate) fn answer(
     restrictions::refuse_masked(targets.iter().map(|(meta, _)| meta), raw)?;
     let targets = searched.only.keep(targets);
     parsed.filters = filters;
+    parsed.narrow.resolve(engine.catalog())?;
     let jobs: Vec<Job> = if targets.iter().any(|(meta, _)| meta.settings.rollup_index) {
         engine
             .rollups()
@@ -405,12 +352,11 @@ pub(crate) fn answer(
     } else {
         result
     };
-    Ok(render_result(result, parsed.size))
+    Ok(render_result(result))
 }
 
-/// A search's result as `_search` answers it, without `took`. `size` is the request's: OpenSearch says it stopped
-/// early when it needs no hits.
-pub(crate) fn render_result(result: search::SearchResult, size: u64) -> Value {
+/// A search's result as `_search` answers it, without `took`.
+pub(crate) fn render_result(result: search::SearchResult) -> Value {
     let mut hits = Map::new();
     if let Some((value, exact)) = result.total {
         hits.insert(
@@ -426,55 +372,17 @@ pub(crate) fn render_result(result: search::SearchResult, size: u64) -> Value {
         "_shards": shards(result.shards),
         "hits": hits,
     });
+    if let Some(early) = result.terminated_early {
+        body["terminated_early"] = early.into();
+    }
     if let Some(aggregations) = result.aggregations {
-        // OpenSearch's query phase stops collecting hits early when it needs none, and says so.
-        if size == 0 {
-            body["terminated_early"] = Value::Bool(true);
-        }
         body["aggregations"] = Value::Object(aggregations);
     }
     body
 }
 
-async fn run_count(
-    engine: Arc<Engine>,
-    cluster: Option<Arc<Cluster>>,
-    mut request: Request,
-) -> Result<Response, Response> {
-    reject_path(&request.method, request.uri.path(), &request.index)?;
-    params::check(&request.uri, &request.query, COUNT_PARAMS)?;
-    request.body = url_query::apply(&request.query, request.body)?;
-    let pretty = render::is_pretty(&request.query)?;
-    let preference = Preference::parse(&request.query)?;
-    let body = search::request::body(&request.body).map_err(OpenSearchError::from)?;
-    let query = search::request::count(body.as_ref()).map_err(OpenSearchError::from)?;
-    let index = request.index;
-    let reader = request.reader;
-    if let Some(cluster) = cluster {
-        let body = if ccs::names_remote(&cluster, &index) {
-            ccs::count(&cluster, &engine, &index, &request.body, reader.user()).await?
-        } else {
-            let at = (&cluster, &engine, &reader);
-            crate::cluster::search::count(at, &index, &request.body, preference).await?
-        };
-        return Ok(render::json(&body, pretty));
-    }
-    let (count, targets) = searching(move || {
-        let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
-        let targets = preference.only().keep(targets);
-        Ok((
-            search::count_filtered(&targets, &query, &filters)?,
-            targets.len(),
-        ))
-    })
-    .await?;
-    Ok(render::json(
-        &json!({"count": count, "_shards": shards(targets)}),
-        pretty,
-    ))
-}
-
 pub mod all;
+pub mod count;
 pub mod explain;
 mod in_body;
 mod options;

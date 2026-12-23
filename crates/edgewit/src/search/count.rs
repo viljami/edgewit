@@ -1,0 +1,214 @@
+//! `GET|POST /{index}/_count` (spec §5, ADR 0008): the documents a query matches. With `min_score` or `terminate_after`
+//! it is the total of a search that shows no hits, as in OpenSearch.
+//! <https://docs.opensearch.org/3.10/api-reference/search-apis/count/>
+
+use std::sync::Arc;
+
+use axum::{
+    Extension,
+    body::Bytes,
+    extract::{Path, Query, State},
+    http::{Method, Uri},
+    response::Response,
+};
+use edgewit_core::{engine::Engine, search};
+use serde_json::{Value, json};
+
+use super::{Request, Sent, in_body, run, searching, shards, timeout::with, url_query};
+use crate::{
+    cluster::{Cluster, ccs},
+    error::OpenSearchError,
+    indices::reject_path,
+    params,
+    preference::Preference,
+    render,
+    security::{
+        Caller,
+        restrictions::{self, Reader},
+    },
+    state::AppState,
+};
+
+/// The URL parameters `_count` takes besides the global ones.
+const PARAMS: &[&str] = &[
+    "preference",
+    "routing",
+    "q",
+    "df",
+    "default_operator",
+    "analyzer",
+    "analyze_wildcard",
+    "lenient",
+    "expand_wildcards",
+    "min_score",
+    "terminate_after",
+];
+
+/// Handles `POST /{index}/_count`.
+///
+/// # Errors
+///
+/// As `POST /{index}/_search`.
+#[utoipa::path(
+    post,
+    path = "/{index}/_count",
+    params(("index" = String, Path, description = "An index expression: names, `*` wildcards, commas or `_all`.")),
+    responses((status = 200, description = "`count`: the documents the query matches."))
+)]
+pub async fn count_post(
+    State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    count(
+        state.engine,
+        state.cluster,
+        Request {
+            method: Method::POST,
+            index,
+            indexless: false,
+            uri,
+            query,
+            body,
+            user: None,
+            reader: Reader::new(caller.as_deref()),
+        },
+    )
+    .await
+}
+
+/// Handles `GET /{index}/_count`, the same as `POST`.
+///
+/// # Errors
+///
+/// As `POST /{index}/_count`.
+#[utoipa::path(
+    get,
+    path = "/{index}/_count",
+    params(("index" = String, Path, description = "An index expression: names, `*` wildcards, commas or `_all`.")),
+    responses((status = 200, description = "`count`: the documents the query matches."))
+)]
+pub async fn count_get(
+    State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    count(
+        state.engine,
+        state.cluster,
+        Request {
+            method: Method::GET,
+            index,
+            indexless: false,
+            uri,
+            query,
+            body,
+            user: None,
+            reader: Reader::new(caller.as_deref()),
+        },
+    )
+    .await
+}
+
+/// Counts what `request` matches, on this node or over the cluster.
+pub(super) async fn count(
+    engine: Arc<Engine>,
+    cluster: Option<Arc<Cluster>>,
+    mut request: Request,
+) -> Result<Response, Response> {
+    reject_path(&request.method, request.uri.path(), &request.index)?;
+    params::check(&request.uri, &request.query, PARAMS)?;
+    request.body = url_query::apply(&request.query, request.body)?;
+    let pretty = render::is_pretty(&request.query)?;
+    let preference = Preference::parse(&request.query)?;
+    let body = search::request::body(&request.body).map_err(OpenSearchError::from)?;
+    let query = search::request::count(body.as_ref()).map_err(OpenSearchError::from)?;
+    if let Some(body) = as_search(&request.query, &request.body)? {
+        let sent = Sent {
+            index: request.index,
+            raw: body,
+            from: None,
+            size: None,
+            reader: request.reader,
+            preference,
+        };
+        let found = searched(&engine, cluster.as_ref(), sent).await?;
+        return Ok(render::json(&found, pretty));
+    }
+    let index = request.index;
+    let reader = request.reader;
+    if let Some(cluster) = cluster {
+        let body = if ccs::names_remote(&cluster, &index) {
+            ccs::count(&cluster, &engine, &index, &request.body, reader.user()).await?
+        } else {
+            let at = (&cluster, &engine, &reader);
+            crate::cluster::search::count(at, &index, &request.body, preference).await?
+        };
+        return Ok(render::json(&body, pretty));
+    }
+    let (count, targets) = searching(move || {
+        let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
+        let targets = preference.only().keep(targets);
+        Ok((
+            search::count_filtered(&targets, &query, &filters)?,
+            targets.len(),
+        ))
+    })
+    .await?;
+    Ok(render::json(
+        &json!({"count": count, "_shards": shards(targets)}),
+        pretty,
+    ))
+}
+
+/// The body of the search whose total is the count, when the URL has `min_score` or `terminate_after`.
+fn as_search(query: &[(String, String)], body: &[u8]) -> Result<Option<Bytes>, OpenSearchError> {
+    let limit = in_body::terminate_after(query)?;
+    let least = params::last(query, "min_score")
+        .map(|value| {
+            value.trim().parse::<f32>().map_err(|_| {
+                OpenSearchError::illegal_argument(format!(
+                    "Failed to parse float parameter [min_score] with value [{value}]"
+                ))
+            })
+        })
+        .transpose()?;
+    if limit.is_none() && least.is_none() {
+        return Ok(None);
+    }
+    let mut body = with(body, "size", &json!(0));
+    body = with(&body, "track_total_hits", &json!(true));
+    if let Some(least) = least {
+        body = with(&body, "min_score", &json!(least));
+    }
+    if let Some(limit) = limit {
+        body = with(&body, "terminate_after", &json!(limit));
+    }
+    Ok(Some(body.into()))
+}
+
+/// The count that the search `sent` finds.
+async fn searched(
+    engine: &Arc<Engine>,
+    cluster: Option<&Arc<Cluster>>,
+    sent: Sent,
+) -> Result<Value, Response> {
+    let body = search::request::body(&sent.raw).map_err(OpenSearchError::from)?;
+    let parsed =
+        search::request::search(body.as_ref(), None, None).map_err(OpenSearchError::from)?;
+    let found = run(engine, cluster, parsed, sent).await?;
+    let mut answer = json!({
+        "count": found["hits"]["total"]["value"],
+        "_shards": found["_shards"],
+    });
+    if let Some(early) = found.get("terminated_early") {
+        answer["terminated_early"] = early.clone();
+    }
+    Ok(answer)
+}

@@ -1,0 +1,186 @@
+//! The query phase on one shard: its matches collected by the sort, counted, and aggregated.
+
+use std::sync::Arc;
+
+use tantivy::Searcher;
+
+use super::{
+    boolean, clauses,
+    collect::{
+        Collected, TopHits,
+        gate::{Gate, is_counted},
+    },
+    compile::{Compiled, Context},
+    filtered, hit_count,
+    nested::{Nesting, inner_hits},
+    query::Query,
+    request::SearchRequest,
+    slice,
+    sort::{Key, SortField},
+};
+use crate::{
+    aggs::{self, state::State},
+    breaker::Charge,
+    catalog::IndexMeta,
+    error::IndexError,
+    shard::Shard,
+    stop,
+};
+
+/// How one shard's hits are collected.
+pub(super) struct Plan<'a> {
+    pub fields: &'a [SortField],
+    pub keep: usize,
+    pub scoring: bool,
+    pub now: i64,
+    pub target: usize,
+    /// The shard's place for `_shard_doc` ([`collect::TopHits::place`]).
+    pub place: usize,
+    pub peers: &'a [tantivy::Searcher],
+    /// What the whole search keeps in memory.
+    pub charge: &'a Arc<Charge>,
+}
+
+/// One shard's aggregation plans and states.
+pub(super) type ShardAggs = (Vec<aggs::plan::Plan>, Vec<State>);
+
+/// One shard's matches: its count, best score and best hits, and its aggregations when the request has any.
+pub(super) fn collect_target(
+    meta: &IndexMeta,
+    shard: &Shard,
+    request: &SearchRequest,
+    aggs: Option<&[aggs::Agg]>,
+    plan: &Plan<'_>,
+) -> Result<(Collected, Option<ShardAggs>), IndexError> {
+    aggs::composite::check_size(aggs.unwrap_or_default())?;
+    let after = match &request.search_after {
+        Some(values) => Some(Arc::new(
+            plan.fields
+                .iter()
+                .zip(values)
+                .map(|(field, value)| field.after(value))
+                .collect::<Result<Vec<Key>, _>>()?,
+        )),
+        None => None,
+    };
+    let searcher = shard.searcher();
+    let ctx = Context {
+        mappings: &meta.mappings,
+        searcher: &searcher,
+        schema: shard.schema_fields(),
+        now: plan.now,
+        index: &meta.name,
+        uuid: &meta.uuid,
+        limits: &meta.settings.limits,
+        peers: plan.peers,
+        nesting: Nesting::default(),
+    };
+    let narrow = &request.narrow;
+    let hits_query = request.hits_query();
+    inner_hits::named(&hits_query)?;
+    // With no one else to see the matches it leaves out, `post_filter` is a filter of the query.
+    let alone = aggs.is_none() && narrow.min_score.is_none() && narrow.terminate_after.is_none();
+    let asked = if alone { &*hits_query } else { &request.query };
+    let boosted = narrow.boosted(asked, &meta.name)?;
+    let effective = filtered(&boosted, &request.filters, &meta.name);
+    let query = clauses::compile(&effective, &ctx)?;
+    let gate = if alone {
+        None
+    } else {
+        gate(request, plan, &ctx, is_counted(&effective, &query))?
+    };
+    let place = (shard.number(), meta.settings.number_of_shards);
+    let query = slice::restrict(query, request.slice.as_ref(), &ctx, place)?;
+    let bases = shard.bases(&searcher)?;
+    // A total of collected documents has them all.
+    let uncounted = if gate.as_ref().is_some_and(|gate| !gate.counted) {
+        0
+    } else {
+        hit_count::uncounted(&effective, &meta.mappings, &searcher)
+    };
+    let collector = TopHits {
+        fields: Arc::new(plan.fields.to_vec()),
+        keep: plan.keep,
+        after,
+        scoring: plan.scoring,
+        index: Arc::from(meta.name.as_str()),
+        target: plan.target,
+        place: plan.place,
+        bases: Arc::new(bases),
+        constant: boolean::constant_score(&*query),
+        // Past `track_total_hits` (plus the matches the count leaves out) the total shows only a lower bound.
+        count: request
+            .track_total_hits
+            .unwrap_or(0)
+            .saturating_add(uncounted),
+        counted: Arc::default(),
+    };
+    let aggregation = aggs
+        .map(|aggs| {
+            let plans = aggs::plan::resolve(aggs, &meta.mappings)?;
+            let aggregating = aggs::Aggregating::new(aggs, &plans, plan.charge).on(meta, &ctx);
+            Ok::<_, IndexError>((plans, aggregating))
+        })
+        .transpose()?;
+    let aggregating = aggregation.as_ref().map(|(_, aggregating)| aggregating);
+    let mut collected = if let Some(gate) = gate {
+        gate.search(&searcher, &query, &collector, aggregating)
+    } else {
+        let every = request.slice.is_none() && matches!(*effective, Query::MatchAll { .. });
+        run(&searcher, (&query, every), collector, aggregating)
+    }
+    .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
+    collected.total = collected.total.saturating_sub(uncounted);
+    stop::check()?;
+    let states = aggregation
+        .map(|(plans, aggregating)| Ok::<_, IndexError>((plans, aggregating.states()?)))
+        .transpose()?;
+    Ok((collected, states))
+}
+
+/// Every match of `query`, which matches `every` document or not, for the hits and the aggregations.
+fn run(
+    searcher: &Searcher,
+    (query, every): (&Compiled, bool),
+    hits: TopHits,
+    aggs: Option<&aggs::Aggregating>,
+) -> tantivy::Result<Collected> {
+    let Some(aggs) = aggs.cloned() else {
+        return searcher.search(&**query, &hits);
+    };
+    if hits.keep > 0 {
+        let (collected, _) = searcher.search(&**query, &(hits, aggs))?;
+        return Ok(collected);
+    }
+    // No hits to keep: the matches the aggregations collect anyway are the count.
+    let total = searcher.search(&**query, &if every { aggs.every() } else { aggs })?;
+    Ok(Collected {
+        total,
+        ..Collected::default()
+    })
+}
+
+/// What `request` takes from its query's matches; `None` when it takes them all. `counted` is whether Lucene counts
+/// them without collecting.
+fn gate(
+    request: &SearchRequest,
+    plan: &Plan<'_>,
+    ctx: &Context<'_>,
+    counted: bool,
+) -> Result<Option<Gate>, IndexError> {
+    let narrow = &request.narrow;
+    let filters = narrow.post_filter.is_some() || narrow.min_score.is_some();
+    if !filters && narrow.terminate_after.is_none() {
+        return Ok(None);
+    }
+    Ok(Some(Gate {
+        post_filter: narrow
+            .post_filter
+            .as_ref()
+            .map(|filter| clauses::compile(filter, ctx))
+            .transpose()?,
+        min_score: narrow.min_score,
+        terminate_after: narrow.terminate_after,
+        counted: counted && !filters && plan.keep == 0,
+    }))
+}

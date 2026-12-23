@@ -33,12 +33,16 @@ use crate::{
     stop,
 };
 
+pub mod matched;
+
+pub use matched::Matched;
+
 /// One shard's part of a search.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ShardPartial {
     pub index: String,
     pub shard: u32,
-    pub total: u64,
+    pub total: Matched,
     pub max_score: Option<f32>,
     pub hits: Vec<PartialHit>,
     /// The aggregation states, when the request has aggregations.
@@ -51,7 +55,7 @@ impl ShardPartial {
         Self {
             index: meta.name.clone(),
             shard: shard.number(),
-            total: 0,
+            total: Matched::default(),
             max_score: None,
             hits: Vec::new(),
             aggs: None,
@@ -171,7 +175,7 @@ fn placed(
             .iter()
             .map(|hit| render_hit(targets, request, &fields, hit, field_sorted, &mut markers))
             .collect::<Result<Vec<_>, IndexError>>()?;
-        inner_hits::add(targets, &request.query, &hits, now, &mut shown)?;
+        inner_hits::add(targets, &request.hits_query(), &hits, now, &mut shown)?;
         let hits = hits
             .iter()
             .zip(shown)
@@ -192,7 +196,10 @@ fn placed(
         partials.push(ShardPartial {
             index: meta.name.clone(),
             shard: shard.number(),
-            total: collected.total,
+            total: Matched {
+                count: collected.total,
+                stopped: collected.stopped,
+            },
             max_score: collected.max_score,
             hits,
             aggs: shard_aggs.map(|(_, states)| states),
@@ -239,7 +246,7 @@ fn reduced(
     let mut fields = Vec::new();
     let mut hits = Vec::new();
     let mut rendered: HashMap<(usize, u64), String> = HashMap::new();
-    let (mut total, mut max_score) = (0, None);
+    let (mut total, mut stopped, mut max_score) = (0, false, None);
     for (target, partial) in partials.iter_mut().enumerate() {
         let meta = metas
             .get(&partial.index)
@@ -251,7 +258,8 @@ fn reduced(
         {
             reduction.add(aggs::plan::resolve(aggs, &meta.mappings)?, states, &charge)?;
         }
-        total += partial.total;
+        total += partial.total.count;
+        stopped |= partial.total.stopped;
         max_score = match (max_score, partial.max_score) {
             (Some(a), Some(b)) => Some(f32::max(a, b)),
             (a, b) => a.or(b),
@@ -293,13 +301,6 @@ fn reduced(
             serde_json::from_str(&text).unwrap_or(Value::Null)
         })
         .collect();
-    let total = request.track_total_hits.map(|limit| {
-        if total > limit {
-            (limit, false)
-        } else {
-            (total, true)
-        }
-    });
     let show_max = request.size > 0 && scoring;
     let mut aggregations = aggregated
         .map(|reduction| reduction.finish(&charge))
@@ -313,7 +314,7 @@ fn reduced(
         aggs::limit::check(aggs, rendered)?;
     }
     Ok(SearchResult {
-        total,
+        total: request.shown_total(total),
         max_score: if show_max {
             max_score.map(score_value)
         } else {
@@ -323,5 +324,6 @@ fn reduced(
         shards: partials.len(),
         aggregations,
         timed_out: false,
+        terminated_early: request.terminated_early(stopped),
     })
 }

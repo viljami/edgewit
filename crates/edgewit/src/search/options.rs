@@ -184,7 +184,7 @@ fn flag(query: &[(String, String)], name: &str) -> Result<Option<bool>, OpenSear
 }
 
 /// The answer of a search whose expression names no available index.
-pub fn no_indices(size: u64, as_int: bool, pretty: bool) -> Response {
+pub fn no_indices(as_int: bool, pretty: bool) -> Response {
     let nothing = edgewit_core::search::SearchResult {
         total: Some((0, true)),
         max_score: Some(json!(0.0)),
@@ -192,8 +192,9 @@ pub fn no_indices(size: u64, as_int: bool, pretty: bool) -> Response {
         shards: 0,
         aggregations: None,
         timed_out: false,
+        terminated_early: None,
     };
-    let mut body = super::render_result(nothing, size);
+    let mut body = super::render_result(nothing);
     if as_int {
         plain_total(&mut body);
     }

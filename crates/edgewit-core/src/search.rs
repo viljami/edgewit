@@ -25,12 +25,15 @@ pub mod hit_count;
 pub mod limits;
 pub mod lucene_regex;
 pub mod multi_match;
+pub mod narrow;
 pub mod nested;
+mod one_shard;
 pub mod partial;
 pub mod phrase_prefix;
 pub mod pinned;
 pub mod query;
 pub mod query_string;
+mod render_hit;
 pub mod request;
 pub mod simple_query_string;
 pub mod slice;
@@ -49,22 +52,22 @@ use std::{
 };
 
 use serde_json::{Map, Value};
-use tantivy::{TantivyDocument, schema::Value as _};
 
 pub use self::hit_count::{count, count_filtered};
 
 use self::{
-    collect::{Collected, Hit, TopHits, best},
-    compile::Context,
+    collect::{Hit, best},
     finish::finish,
     highlight::Markers,
-    nested::{Nesting, inner_hits},
+    nested::inner_hits,
+    one_shard::{Plan, collect_target},
     query::Query,
+    render_hit::render_hit,
     request::{MAX_RESULT_WINDOW, SearchRequest, SortSpec},
-    sort::{Key, SortField, SortKind, score_value},
+    sort::{SortField, score_value},
 };
 use crate::{
-    aggs::{self, Reduction, state::State},
+    aggs::{self, Reduction},
     breaker::{self, Charge},
     catalog::IndexMeta,
     error::IndexError,
@@ -104,6 +107,8 @@ pub struct SearchResult {
     pub aggregations: Option<Map<String, Value>>,
     /// Whether the search stopped at its `timeout` with what it had found (ADR 0115).
     pub timed_out: bool,
+    /// Whether a shard stopped at `terminate_after`; `None` when the answer does not say.
+    pub terminated_early: Option<bool>,
 }
 
 /// Epoch milliseconds now, for date math.
@@ -145,7 +150,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
     let field_sorted = !request.sort.is_empty() && !specs.iter().any(|spec| spec.field == "_score");
     let scoring = !field_sorted || request.track_scores;
     let mut hits = Vec::new();
-    let mut total = 0;
+    let (mut total, mut stopped) = (0, false);
     let mut max_score = None;
     let mut fields = Vec::new();
     // `top_hits` runs after the buckets are known (T-153); the engine gets the rest.
@@ -190,6 +195,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
             }
         }
         total += collected.total;
+        stopped |= collected.stopped;
         max_score = match (max_score, collected.max_score) {
             (Some(a), Some(b)) => Some(f32::max(a, b)),
             (a, b) => a.or(b),
@@ -211,18 +217,11 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
             Ok(shown)
         })
         .collect::<Result<Vec<_>, IndexError>>()?;
-    inner_hits::add(targets, &request.query, &page, now, &mut rendered)?;
+    inner_hits::add(targets, &request.hits_query(), &page, now, &mut rendered)?;
     charge.check("inner_hits")?;
-    let total = request.track_total_hits.map(|limit| {
-        if total > limit {
-            (limit, false)
-        } else {
-            (total, true)
-        }
-    });
     let show_max = request.size > 0 && scoring;
     Ok(SearchResult {
-        total,
+        total: request.shown_total(total),
         max_score: if show_max {
             max_score.map(score_value)
         } else {
@@ -232,6 +231,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         shards: targets.len(),
         aggregations: finish(targets, request, aggregated, &charge)?,
         timed_out: false,
+        terminated_early: request.terminated_early(stopped),
     })
 }
 
@@ -276,212 +276,6 @@ fn sort_specs(
         .on_shard(first));
     }
     Ok(specs)
-}
-
-/// How one shard's hits are collected.
-struct Plan<'a> {
-    fields: &'a [SortField],
-    keep: usize,
-    scoring: bool,
-    now: i64,
-    target: usize,
-    /// The shard's place for `_shard_doc` ([`collect::TopHits::place`]).
-    place: usize,
-    peers: &'a [tantivy::Searcher],
-    /// What the whole search keeps in memory.
-    charge: &'a Arc<Charge>,
-}
-
-/// One shard's aggregation plans and states.
-type ShardAggs = (Vec<aggs::plan::Plan>, Vec<State>);
-
-/// One shard's matches: its count, best score and best hits, and its aggregations when the request has any.
-fn collect_target(
-    meta: &IndexMeta,
-    shard: &Shard,
-    request: &SearchRequest,
-    aggs: Option<&[aggs::Agg]>,
-    plan: &Plan<'_>,
-) -> Result<(Collected, Option<ShardAggs>), IndexError> {
-    aggs::composite::check_size(aggs.unwrap_or_default())?;
-    let after = match &request.search_after {
-        Some(values) => Some(Arc::new(
-            plan.fields
-                .iter()
-                .zip(values)
-                .map(|(field, value)| field.after(value))
-                .collect::<Result<Vec<Key>, _>>()?,
-        )),
-        None => None,
-    };
-    let searcher = shard.searcher();
-    let ctx = Context {
-        mappings: &meta.mappings,
-        searcher: &searcher,
-        schema: shard.schema_fields(),
-        now: plan.now,
-        index: &meta.name,
-        uuid: &meta.uuid,
-        limits: &meta.settings.limits,
-        peers: plan.peers,
-        nesting: Nesting::default(),
-    };
-    inner_hits::named(&request.query)?;
-    let effective = filtered(&request.query, &request.filters, &meta.name);
-    let query = clauses::compile(&effective, &ctx)?;
-    let place = (shard.number(), meta.settings.number_of_shards);
-    let query = slice::restrict(query, request.slice.as_ref(), &ctx, place)?;
-    let bases = shard.bases(&searcher)?;
-    let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
-    let uncounted = hit_count::uncounted(&effective, &meta.mappings, &searcher);
-    let collector = TopHits {
-        fields: Arc::new(plan.fields.to_vec()),
-        keep: plan.keep,
-        after,
-        scoring: plan.scoring,
-        index: Arc::from(meta.name.as_str()),
-        target: plan.target,
-        place: plan.place,
-        bases: Arc::new(bases),
-        constant: boolean::constant_score(&*query),
-        // Past `track_total_hits` (plus the matches the count leaves out) the total shows only a lower bound.
-        count: request
-            .track_total_hits
-            .unwrap_or(0)
-            .saturating_add(uncounted),
-        counted: Arc::default(),
-    };
-    let Some(aggs) = aggs else {
-        let mut collected = searcher.search(&*query, &collector).map_err(io)?;
-        stop::check()?;
-        collected.total = collected.total.saturating_sub(uncounted);
-        return Ok((collected, None));
-    };
-    let plans = aggs::plan::resolve(aggs, &meta.mappings)?;
-    let aggregating = aggs::Aggregating::new(aggs, &plans, plan.charge).on(meta, &ctx);
-    let mut collected = if plan.keep == 0 {
-        // No hits to keep: the matches the aggregations collect anyway are the count.
-        let every = matches!(*effective, Query::MatchAll { .. });
-        let total = if every {
-            searcher.search(&*query, &aggregating.clone().every())
-        } else {
-            searcher.search(&*query, &aggregating)
-        }
-        .map_err(io)?;
-        Collected {
-            total,
-            ..Collected::default()
-        }
-    } else {
-        searcher
-            .search(&*query, &(collector, aggregating.clone()))
-            .map_err(io)?
-            .0
-    };
-    collected.total = collected.total.saturating_sub(uncounted);
-    stop::check()?;
-    let states = aggregating.states()?;
-    Ok((collected, Some((plans, states))))
-}
-
-fn render_hit<'a>(
-    targets: &'a [Target],
-    request: &SearchRequest,
-    fields: &[SortField],
-    hit: &Hit,
-    field_sorted: bool,
-    markers: &mut Markers<'a>,
-) -> Result<Value, IndexError> {
-    let (meta, shard) = &targets[hit.target];
-    let searcher = shard.searcher();
-    let schema = shard.schema_fields();
-    let (id_field, source_field) = (schema.id, schema.source);
-    let doc: TantivyDocument = searcher
-        .doc(hit.address)
-        .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
-    let id = doc
-        .get_first(id_field)
-        .and_then(|value| value.as_str())
-        .unwrap_or_default();
-    let mut out = Map::new();
-    out.insert("_index".into(), Value::String(meta.name.clone()));
-    if !request.hit_meta.no_stored_fields {
-        out.insert("_id".into(), Value::String(id.to_owned()));
-    }
-    let stored_number = |name: &str| {
-        searcher
-            .schema()
-            .get_field(name)
-            .ok()
-            .and_then(|field| doc.get_first(field))
-            .and_then(|value| value.as_u64())
-    };
-    if request.hit_meta.version {
-        out.insert("_version".into(), stored_number("_version").into());
-    }
-    if request.hit_meta.seq_no_primary_term {
-        out.insert("_seq_no".into(), stored_number("_seq_no").into());
-        out.insert("_primary_term".into(), shard.primary_term().into());
-    }
-    let scored = !field_sorted || request.track_scores;
-    out.insert(
-        "_score".into(),
-        if scored {
-            score_value(hit.score)
-        } else {
-            Value::Null
-        },
-    );
-    let mut sources = doc
-        .get_all(source_field)
-        .filter_map(|value| value.as_bytes());
-    let raw_source = sources.next().unwrap_or_default();
-    // A custom routing is kept as a second `_source` value (ADR 0097).
-    if let Some(routing) = sources.next() {
-        out.insert(
-            "_routing".into(),
-            String::from_utf8_lossy(routing).into_owned().into(),
-        );
-    }
-    let bytes = &*crate::restrict::source(meta, raw_source);
-    if request.source.enabled {
-        let source: Value = serde_json::from_slice(bytes).unwrap_or(Value::Null);
-        let source = match source {
-            Value::Object(object) if !request.source.is_identity() => {
-                Value::Object(request.source.apply(object))
-            }
-            other => other,
-        };
-        out.insert("_source".into(), source);
-    }
-    if !(request.fields.is_empty() && request.docvalue_fields.is_empty()) {
-        let text = String::from_utf8_lossy(bytes);
-        let shown = fetch_fields::render(
-            &meta.mappings,
-            &text,
-            &request.fields,
-            &request.docvalue_fields,
-        )
-        .map_err(|err| err.on_shard(&meta.name))?;
-        if !shown.is_empty() {
-            out.insert("fields".into(), Value::Object(shown));
-        }
-    }
-    if let Some(marked) = markers.on(hit.target, &meta.mappings).and_then(|marker| {
-        let source = serde_json::from_slice(bytes).unwrap_or(Value::Null);
-        marker.render(&source)
-    }) {
-        out.insert("highlight".into(), Value::Object(marked));
-    }
-    if !(request.sort.is_empty() || fields.len() == 1 && fields[0].kind == SortKind::Score) {
-        let sort = fields
-            .iter()
-            .zip(&hit.keys)
-            .map(|(field, key)| field.render(key))
-            .collect();
-        out.insert("sort".into(), Value::Array(sort));
-    }
-    Ok(Value::Object(out))
 }
 
 #[cfg(test)]

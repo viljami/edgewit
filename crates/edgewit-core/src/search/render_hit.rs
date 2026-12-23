@@ -1,0 +1,114 @@
+//! A hit as the response shows it: its metadata, `_source`, `fields`, `highlight` and `sort`.
+
+use serde_json::{Map, Value};
+use tantivy::{TantivyDocument, schema::Value as _};
+
+use super::{
+    Target,
+    collect::Hit,
+    fetch_fields,
+    highlight::Markers,
+    request::SearchRequest,
+    sort::{SortField, SortKind, score_value},
+};
+use crate::error::IndexError;
+
+pub(super) fn render_hit<'a>(
+    targets: &'a [Target],
+    request: &SearchRequest,
+    fields: &[SortField],
+    hit: &Hit,
+    field_sorted: bool,
+    markers: &mut Markers<'a>,
+) -> Result<Value, IndexError> {
+    let (meta, shard) = &targets[hit.target];
+    let searcher = shard.searcher();
+    let schema = shard.schema_fields();
+    let (id_field, source_field) = (schema.id, schema.source);
+    let doc: TantivyDocument = searcher
+        .doc(hit.address)
+        .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
+    let id = doc
+        .get_first(id_field)
+        .and_then(|value| value.as_str())
+        .unwrap_or_default();
+    let mut out = Map::new();
+    out.insert("_index".into(), Value::String(meta.name.clone()));
+    if !request.hit_meta.no_stored_fields {
+        out.insert("_id".into(), Value::String(id.to_owned()));
+    }
+    let stored_number = |name: &str| {
+        searcher
+            .schema()
+            .get_field(name)
+            .ok()
+            .and_then(|field| doc.get_first(field))
+            .and_then(|value| value.as_u64())
+    };
+    if request.hit_meta.version {
+        out.insert("_version".into(), stored_number("_version").into());
+    }
+    if request.hit_meta.seq_no_primary_term {
+        out.insert("_seq_no".into(), stored_number("_seq_no").into());
+        out.insert("_primary_term".into(), shard.primary_term().into());
+    }
+    let scored = !field_sorted || request.track_scores;
+    out.insert(
+        "_score".into(),
+        if scored {
+            score_value(hit.score)
+        } else {
+            Value::Null
+        },
+    );
+    let mut sources = doc
+        .get_all(source_field)
+        .filter_map(|value| value.as_bytes());
+    let raw_source = sources.next().unwrap_or_default();
+    // A custom routing is kept as a second `_source` value (ADR 0097).
+    if let Some(routing) = sources.next() {
+        out.insert(
+            "_routing".into(),
+            String::from_utf8_lossy(routing).into_owned().into(),
+        );
+    }
+    let bytes = &*crate::restrict::source(meta, raw_source);
+    if request.source.enabled {
+        let source: Value = serde_json::from_slice(bytes).unwrap_or(Value::Null);
+        let source = match source {
+            Value::Object(object) if !request.source.is_identity() => {
+                Value::Object(request.source.apply(object))
+            }
+            other => other,
+        };
+        out.insert("_source".into(), source);
+    }
+    if !(request.fields.is_empty() && request.docvalue_fields.is_empty()) {
+        let text = String::from_utf8_lossy(bytes);
+        let shown = fetch_fields::render(
+            &meta.mappings,
+            &text,
+            &request.fields,
+            &request.docvalue_fields,
+        )
+        .map_err(|err| err.on_shard(&meta.name))?;
+        if !shown.is_empty() {
+            out.insert("fields".into(), Value::Object(shown));
+        }
+    }
+    if let Some(marked) = markers.on(hit.target, &meta.mappings).and_then(|marker| {
+        let source = serde_json::from_slice(bytes).unwrap_or(Value::Null);
+        marker.render(&source)
+    }) {
+        out.insert("highlight".into(), Value::Object(marked));
+    }
+    if !(request.sort.is_empty() || fields.len() == 1 && fields[0].kind == SortKind::Score) {
+        let sort = fields
+            .iter()
+            .zip(&hit.keys)
+            .map(|(field, key)| field.render(key))
+            .collect();
+        out.insert("sort".into(), Value::Array(sort));
+    }
+    Ok(Value::Object(out))
+}

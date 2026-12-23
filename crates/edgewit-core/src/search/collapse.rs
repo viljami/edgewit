@@ -9,6 +9,7 @@ use serde_json::{Map, Value, json};
 
 use super::{
     SearchResult, Target,
+    partial::Matched,
     query::{Bool, Query},
     request::SearchRequest,
 };
@@ -117,12 +118,16 @@ fn with_filter(query: &Query, filter: Query) -> Query {
 }
 
 fn sub(request: &SearchRequest, query: Query) -> SearchRequest {
-    SearchRequest {
+    let mut sub = SearchRequest {
         query,
         collapse: None,
         aggs: None,
         ..request.clone()
-    }
+    };
+    // Its `post_filter` is in the query already, and the groups alone stop at its `terminate_after`.
+    sub.narrow.post_filter = None;
+    sub.narrow.terminate_after = None;
+    sub
 }
 
 /// Runs `request`, collapsed on `collapse.field`, on `targets`.
@@ -137,9 +142,10 @@ pub fn search(
     collapse: &Collapse,
 ) -> Result<SearchResult, IndexError> {
     let field = &collapse.field;
-    let (total, heads) = heads(targets, request, collapse)?;
-    let mut result = super::search(targets, &narrowed(request, &heads))?;
+    let ((total, stopped), heads) = heads(targets, request, collapse)?;
+    let mut result = super::search(targets, &narrowed(targets, request, &heads))?;
     result.total = total;
+    result.terminated_early = stopped;
     for hit in &mut result.hits {
         if stop::shown() {
             break;
@@ -181,10 +187,13 @@ pub fn shard_phase(
             continue;
         }
         let one = std::slice::from_ref(target);
-        let (total, heads) = heads(one, request, collapse)?;
-        let (found, _) = super::partial::shard_phase(one, &narrowed(request, &heads))?;
+        let ((total, stopped), heads) = heads(one, request, collapse)?;
+        let (found, _) = super::partial::shard_phase(one, &narrowed(one, request, &heads))?;
         for mut partial in found {
-            partial.total = total.map_or(0, |(value, _)| value);
+            partial.total = Matched {
+                count: total.map_or(0, |(value, _)| value),
+                stopped: stopped == Some(true),
+            };
             for hit in &mut partial.hits {
                 let mut rendered: Value =
                     serde_json::from_str(&hit.rendered).unwrap_or(Value::Null);
@@ -201,13 +210,29 @@ pub fn shard_phase(
 }
 
 /// `request` over the best documents `heads` names, without collapsing or aggregations.
-fn narrowed(request: &SearchRequest, heads: &Heads) -> SearchRequest {
-    let ids = Query::Ids {
-        values: heads.keys().map(|(_, id)| id.clone()).collect(),
-        boost: 1.0,
-    };
-    sub(request, with_filter(&request.query, ids))
+fn narrowed(targets: &[Target], request: &SearchRequest, heads: &Heads) -> SearchRequest {
+    let mut narrowed = sub(request, request.hits_query().into_owned());
+    for (meta, _) in targets {
+        // Other indices may hold a document with the same id.
+        let ids = Query::Ids {
+            values: heads
+                .keys()
+                .filter(|(index, _)| *index == meta.name)
+                .map(|(_, id)| id.clone())
+                .collect(),
+            boost: 1.0,
+        };
+        let filter = match request.filters.get(&meta.name) {
+            Some(filter) => with_filter(filter, ids),
+            None => ids,
+        };
+        narrowed.filters.insert(meta.name.clone(), filter);
+    }
+    narrowed
 }
+
+/// The total, and whether a shard stopped at `terminate_after` when the request has one.
+type Counted = (Option<(u64, bool)>, Option<bool>);
 
 /// The best document of each value, by index and id.
 type Heads = BTreeMap<(String, String), Value>;
@@ -217,7 +242,7 @@ fn heads(
     targets: &[Target],
     request: &SearchRequest,
     collapse: &Collapse,
-) -> Result<(Option<(u64, bool)>, Heads), IndexError> {
+) -> Result<(Counted, Heads), IndexError> {
     let field = &collapse.field;
     check_field(targets, field)?;
     if request.search_after.is_some() {
@@ -235,12 +260,15 @@ fn heads(
         .and_then(<[Field]>::first)
         .map(aggs::parse)
         .transpose()?;
-    let groups = SearchRequest {
-        size: 0,
+    let limit = request.narrow.terminate_after;
+    let mut groups = SearchRequest {
+        // Without hits, the total would be that of every match.
+        size: u64::from(limit.is_some()),
         from: 0,
         aggs: terms,
-        ..sub(request, request.query.clone())
+        ..sub(request, request.hits_query().into_owned())
     };
+    groups.narrow.terminate_after = limit;
     let grouped = super::search(targets, &groups)?;
     let values: Vec<Value> = grouped
         .aggregations
@@ -269,13 +297,14 @@ fn heads(
         let best = SearchRequest {
             from: 0,
             size: 1,
-            ..sub(request, with_filter(&request.query, term))
+            ..sub(request, with_filter(&request.hits_query(), term))
         };
         if let Some(hit) = super::search(targets, &best)?.hits.first() {
             heads.insert((text(&hit["_index"]), text(&hit["_id"])), value.clone());
         }
     }
-    Ok((grouped.total, heads))
+    let stopped = limit.and(grouped.terminated_early);
+    Ok(((grouped.total, stopped), heads))
 }
 
 /// Refuses a collapse on a field a target does not map as a `keyword` or a number, with OpenSearch's reasons.
@@ -320,7 +349,10 @@ fn inner_hits_of(
             value: value.clone(),
             boost: 1.0,
         };
-        let found = super::search(targets, &sub(options, with_filter(&request.query, term)))?;
+        let found = super::search(
+            targets,
+            &sub(options, with_filter(&request.hits_query(), term)),
+        )?;
         inner.insert(
             name.clone(),
             json!({"hits": {

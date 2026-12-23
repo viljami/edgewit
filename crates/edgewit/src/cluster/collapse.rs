@@ -37,6 +37,10 @@ pub async fn expand(
         .get("query")
         .cloned()
         .unwrap_or_else(|| json!({"match_all": {}}));
+    let query = match raw.get("post_filter") {
+        Some(filter) => json!({"bool": {"must": [query], "filter": [filter]}}),
+        None => query,
+    };
     let options = inner_hits(&raw["collapse"]["inner_hits"], field);
     let Some(hits) = body["hits"]["hits"].as_array_mut() else {
         return Ok(());

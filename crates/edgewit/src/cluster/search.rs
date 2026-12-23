@@ -238,7 +238,7 @@ pub async fn reduce(gathered: Gathered, parsed: SearchRequest) -> Result<Value, 
     let reduced = listening(move || {
         let mut result = partial::reduce(partials, &metas, &parsed)?;
         result.timed_out |= late;
-        Ok::<_, IndexError>(crate::search::render_result(result, parsed.size))
+        Ok::<_, IndexError>(crate::search::render_result(result))
     });
     let mut body = match reduced.await {
         Ok(body) => body.map_err(OpenSearchError::from)?,
@@ -400,6 +400,7 @@ fn run_shards(engine: &Engine, request: &ShardSearch, reader: &Reader) -> (Shard
         let mut parsed = search::request::search(body.as_ref(), request.from, request.size)?;
         parsed.dfs = request.dfs;
         parsed.filters = filters;
+        parsed.narrow.resolve(engine.catalog())?;
         let (partials, late) = partial::shard_phase(&targets, &parsed)?;
         Ok((ShardAnswer::Search(partials), late))
     };
