@@ -2,6 +2,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/get-mapping/>
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/put-mapping/>
 
+use edgewit_core::settings::Level;
 use std::sync::Arc;
 
 use axum::{
@@ -68,7 +69,7 @@ async fn show(
     params::check(uri, query, &[params::EXPAND_WILDCARDS])?;
     let pretty = render::is_pretty(query)?;
     let indices = blocking(move || {
-        let names = catalog.resolve(&index)?;
+        let names = catalog.resolve_for(&index, Level::MetadataRead)?;
         Ok(names
             .iter()
             .filter_map(|name| catalog.get(name))
@@ -114,6 +115,11 @@ pub async fn put(
     params::check(&uri, &query, &[params::EXPAND_WILDCARDS])?;
     let pretty = render::is_pretty(&query)?;
     let update = MappingUpdate::from_body(&body).map_err(OpenSearchError::from)?;
-    blocking(move || catalog.update_resolved(&index, |meta| meta.merge_mappings(&update))).await?;
+    blocking(move || {
+        catalog.update_resolved(&index, Some(Level::MetadataWrite), |meta| {
+            meta.merge_mappings(&update)
+        })
+    })
+    .await?;
     Ok(render::json(&json!({ "acknowledged": true }), pretty))
 }

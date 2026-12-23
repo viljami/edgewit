@@ -2,6 +2,7 @@
 //! streamed, and executed in batches with one WAL fsync per index and batch.
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/bulk/>
 
+use crate::settings::Level;
 use std::{collections::HashMap, sync::Arc};
 
 use serde_json::{Map, Value};
@@ -31,6 +32,13 @@ pub enum Action {
 }
 
 impl Action {
+    fn level(self) -> Level {
+        match self {
+            Self::Index | Self::Create | Self::Update => Level::Write,
+            Self::Delete => Level::Delete,
+        }
+    }
+
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
@@ -128,8 +136,7 @@ pub fn execute(
             }
         };
         if let Ok(meta) = target
-            && operation.action != Action::Delete
-            && let Err(error) = meta.settings.writable(&meta.name)
+            && let Err(error) = meta.settings.allow(&meta.name, operation.action.level())
         {
             items.push(item(&operation, id, 0, Err(error)));
             continue;

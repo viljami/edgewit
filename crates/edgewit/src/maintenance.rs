@@ -7,6 +7,7 @@
 //! flush is a refresh. Edgewit keeps no query, request or fielddata cache to clear: `_cache/clear` checks the indices
 //! and answers.
 
+use edgewit_core::settings::Level;
 use std::sync::Arc;
 
 use axum::{
@@ -78,7 +79,10 @@ async fn run(
     let done = blocking(move || match operation {
         Operation::Flush => engine.refresh(&index),
         Operation::ForceMerge => engine.force_merge(&index, max_segments),
-        Operation::ClearCache => engine.on_copies(&index, |_| Ok(())),
+        Operation::ClearCache => {
+            engine.catalog().resolve_for(&index, Level::MetadataRead)?;
+            engine.on_copies(&index, |_| Ok(()))
+        }
     })
     .await?;
     Ok(copies::answer(done, false, pretty))

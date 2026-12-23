@@ -4,6 +4,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/exists/>
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/delete-index/>
 
+use edgewit_core::settings::Level;
 use std::sync::Arc;
 
 use axum::{
@@ -94,7 +95,7 @@ pub async fn get(
     params::check(&uri, &query, &[EXPAND_WILDCARDS])?;
     let pretty = render::is_pretty(&query)?;
     let indices = blocking(move || {
-        let names = catalog.resolve(&index)?;
+        let names = catalog.resolve_for(&index, Level::MetadataRead)?;
         Ok(names
             .iter()
             .filter_map(|name| catalog.get(name))
@@ -170,7 +171,7 @@ pub async fn head(
     {
         return Err(bodiless(StatusCode::BAD_REQUEST, "application/json"));
     }
-    match blocking(move || catalog.resolve(&index)).await {
+    match blocking(move || catalog.resolve_for(&index, Level::MetadataRead)).await {
         Ok(_) => Ok(bodiless(StatusCode::OK, "application/json; charset=UTF-8")),
         Err(error) => Err(bodiless(error.status(), "application/json")),
     }

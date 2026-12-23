@@ -3,6 +3,7 @@
 //! replica recovered from its primary, as a whole copy or as a catch-up of the operations it missed (ADR 0052).
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/recovery/>
 
+use edgewit_core::settings::Level;
 use std::sync::Arc;
 
 use axum::{
@@ -133,7 +134,7 @@ async fn answer(
     let indices = blocking(move || {
         let catalog = engine.catalog();
         Ok(catalog
-            .resolve(&expr)?
+            .resolve_for(&expr, Level::MetadataRead)?
             .iter()
             .filter_map(|name| catalog.get(name))
             .filter(|meta| !meta.closed)

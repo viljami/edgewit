@@ -1,5 +1,6 @@
 //! Which index and shard a single document lives in: by its `_id`, or by a custom `routing` (ADR 0019, ADR 0097).
 
+use crate::settings::Level;
 use std::sync::Arc;
 
 use super::Engine;
@@ -61,6 +62,7 @@ impl Engine {
             return Err(IndexError::recovering());
         }
         let meta = self.exact(&self.catalog.single_index(name)?)?;
+        meta.settings.allow(&meta.name, Level::Read)?;
         let routing = of_document(&meta, name, routing)?;
         let shard = self.shard_routed(&meta, id, routing.as_deref())?;
         Ok((meta, shard))

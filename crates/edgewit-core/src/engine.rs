@@ -19,6 +19,7 @@ use crate::{
     catalog::{Catalog, IndexMeta},
     error::IndexError,
     rollup::jobs::Jobs,
+    settings::Level,
     shard::{Shard, WAL_DIR},
     template::IndexTemplate,
     wal,
@@ -306,8 +307,8 @@ impl Engine {
     }
 
     /// Deletes the expired documents of every index with `index.data.retention` (ADR 0012), as of `now_ms` (epoch
-    /// milliseconds). Returns each index that lost documents, with how many. Does nothing before recovery ends. An
-    /// index that fails is logged and skipped: the next sweep tries again.
+    /// milliseconds), unless a block keeps them. Returns each index that lost documents, with how many. Does nothing
+    /// before recovery ends. An index that fails is logged and skipped: the next sweep tries again.
     pub fn expire(&self, now_ms: i64) -> Vec<(String, u64)> {
         const DAY_MS: i64 = 86_400_000;
         let mut expired = Vec::new();
@@ -315,7 +316,9 @@ impl Engine {
             return expired;
         }
         for meta in self.catalog.list() {
-            let Some(days) = meta.settings.retention_days.filter(|_| !meta.closed) else {
+            let blocked = meta.settings.allow(&meta.name, Level::Delete).is_err();
+            let Some(days) = (meta.settings.retention_days).filter(|_| !meta.closed && !blocked)
+            else {
                 continue;
             };
             let cutoff = now_ms.saturating_sub(i64::from(days) * DAY_MS);

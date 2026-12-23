@@ -4,6 +4,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/delete-by-query/>
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/update-by-query/>
 
+use crate::settings::Level;
 use tantivy::{TantivyDocument, collector::DocSetCollector, schema::Value as _};
 
 use crate::{
@@ -55,6 +56,15 @@ pub enum Rewrite {
     Update,
 }
 
+impl Rewrite {
+    fn level(self) -> Level {
+        match self {
+            Self::Delete => Level::Delete,
+            Self::Update => Level::Write,
+        }
+    }
+}
+
 /// The parts of a delete or update by query request.
 #[derive(Debug, Clone)]
 pub struct Request {
@@ -86,12 +96,12 @@ pub fn run(
         if left == 0 {
             break;
         }
-        if request.rewrite == Rewrite::Update {
-            meta.settings.writable(&meta.name)?;
-        }
         meta.settings.followed(&meta.name)?;
         let ids = matching_ids(meta, shard, &request.query, filters, left)?;
         let found = ids.len() as u64;
+        if found > 0 {
+            meta.settings.allow(&meta.name, request.rewrite.level())?;
+        }
         left -= found;
         outcome.total += found;
         progress.set(outcome.status(batches));

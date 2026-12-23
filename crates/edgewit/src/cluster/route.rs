@@ -139,7 +139,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         [
             name,
             "_mapping" | "_mappings" | "_settings" | "_alias" | "_aliases" | "_rollover" | "_close"
-            | "_open",
+            | "_open" | "_block",
             ..,
         ] if !name.starts_with('_') && write => Kind::Metadata,
         [index, "_doc"] if method == Method::POST => Kind::AutoId {

@@ -27,6 +27,7 @@ pub mod forward;
 pub mod global_state;
 pub mod guards;
 pub mod health;
+pub mod index_blocks;
 pub mod indices;
 pub mod info;
 pub mod ingest;

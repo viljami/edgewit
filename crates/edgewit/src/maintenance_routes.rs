@@ -3,9 +3,11 @@
 use axum::http::Method;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{component_templates, documented, ingest, maintenance, open_close, state::AppState};
+use crate::{
+    component_templates, documented, index_blocks, ingest, maintenance, open_close, state::AppState,
+};
 
-/// `_flush`, `_forcemerge`, `_cache/clear`, `_close`, `_open`, component templates and ingest pipelines.
+/// `_flush`, `_forcemerge`, `_cache/clear`, `_close`, `_open`, `_block`, component templates and ingest pipelines.
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     router
         .routes(documented(
@@ -34,6 +36,7 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         ))
         .routes(documented(&[Method::POST], routes!(open_close::close)))
         .routes(documented(&[Method::POST], routes!(open_close::open)))
+        .routes(documented(&[Method::PUT], routes!(index_blocks::put)))
         .routes(documented(
             &[
                 Method::PUT,

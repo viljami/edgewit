@@ -2,6 +2,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/cat/cat-count/>
 //! <https://docs.opensearch.org/3.10/api-reference/cat/cat-aliases/>
 
+use edgewit_core::settings::{Level, blocks};
 use std::sync::Arc;
 
 use axum::{
@@ -179,9 +180,9 @@ async fn aliases(
         .map(|names| names.split(',').map(str::to_owned).collect())
         .unwrap_or_default();
     let mut rows: Vec<Row> = blocking(move || {
-        Ok(engine
-            .catalog()
-            .list()
+        let metas = engine.catalog().list();
+        blocks::check(&metas, Level::MetadataRead)?;
+        Ok(metas
             .into_iter()
             .flat_map(|meta| {
                 meta.aliases.into_iter().map(move |(alias, config)| Row {

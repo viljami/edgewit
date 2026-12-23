@@ -8,6 +8,7 @@ use crate::{
     catalog::IndexMeta,
     document::{self, Rules},
     error::IndexError,
+    settings::Level,
 };
 
 impl Engine {
@@ -28,6 +29,7 @@ impl Engine {
         let Some(update) = meta.mappings.dynamic_fields(document)? else {
             return Ok(None);
         };
+        meta.settings.allow(&meta.name, Level::MetadataWrite)?;
         let mut mapped = meta.clone();
         // A document's own refusal comes before the mappings', as in OpenSearch.
         mapped.mappings.merge(&update)?;

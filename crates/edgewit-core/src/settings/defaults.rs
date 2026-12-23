@@ -7,7 +7,11 @@ use serde_json::{Map, Value};
 const DEFAULTS: &[(&str, &str)] = &[
     ("index.append_only.enabled", "false"),
     ("index.auto_expand_replicas", "false"),
+    ("index.blocks.metadata", "false"),
+    ("index.blocks.read", "false"),
+    ("index.blocks.read_only", "false"),
     ("index.blocks.read_only_allow_delete", "false"),
+    ("index.blocks.write", "false"),
     ("index.codec", "default"),
     ("index.default_pipeline", "_none"),
     ("index.final_pipeline", "_none"),

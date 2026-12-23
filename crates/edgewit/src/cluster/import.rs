@@ -60,9 +60,7 @@ pub fn prepare(engine: &Engine, data_dir: &Path) -> io::Result<bool> {
     layout::write_info(&store, &info)?;
     let names: Vec<&String> = info.indices.keys().collect();
     write_plan(&dir, &names)?;
-    engine
-        .delete_indices(&edgewit_core::catalog::with_hidden("_all"))
-        .map_err(failed)?;
+    engine.remove_indices(&indices).map_err(failed)?;
     tracing::info!(
         "data_dir held {} indices of a single node; they are moved into the cluster once this node joins it",
         names.len()

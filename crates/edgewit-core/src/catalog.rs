@@ -18,6 +18,7 @@ use crate::{
     atomic_file, data_stream,
     error::IndexError,
     search::query::Query,
+    settings::Level,
 };
 
 const CATALOG_FILE: &str = "catalog.json";
@@ -198,6 +199,7 @@ impl Catalog {
     pub fn remove_aliases(&self, expr: &str, patterns: &str) -> Result<(), IndexError> {
         let mut indices = self.lock();
         let names = resolve_in(&indices, expr, Reach::Aliases)?;
+        check_blocks(&indices, &names, Level::MetadataWrite)?;
         let mut next = indices.clone();
         let patterns: Vec<String> = patterns.split(',').map(str::to_owned).collect();
         if !actions::remove(&mut next, &names, &patterns) {
@@ -224,6 +226,7 @@ impl Catalog {
             }
         }
         let names = resolve_in(&indices, expr, Reach::Indices)?;
+        check_blocks(&indices, &names, Level::MetadataWrite)?;
         self.check_deletable(&names)?;
         data_stream::check_deletable(&indices, &names)?;
         let mut next = indices.clone();
@@ -252,18 +255,22 @@ impl Catalog {
     }
 
     /// Resolves `expr` like [`Catalog::resolve`] and applies `change` to every result in one commit, or to none of
-    /// them, under one lock. Returns the changed names.
+    /// them, under one lock, unless a block of one refuses `level`. Returns the changed names.
     ///
     /// # Errors
     ///
-    /// Those of [`Catalog::resolve`], the first error `change` returns, or `i_o_exception`; nothing is changed.
+    /// Those of [`Catalog::resolve_for`], the first error `change` returns, or `i_o_exception`; nothing is changed.
     pub fn update_resolved(
         &self,
         expr: &str,
+        level: Option<Level>,
         change: impl Fn(&mut IndexMeta) -> Result<(), IndexError>,
     ) -> Result<Vec<String>, IndexError> {
         let mut indices = self.lock();
         let names = resolve_in(&indices, expr, Reach::Streams)?;
+        if let Some(level) = level {
+            check_blocks(&indices, &names, level)?;
+        }
         let mut next = indices.clone();
         for name in &names {
             if let Some(meta) = next.get_mut(name) {
@@ -400,11 +407,13 @@ fn commit(dir: &Path, indices: &Indices) -> io::Result<()> {
     atomic_file::write(dir, CATALOG_FILE, &serde_json::to_vec(&file)?)
 }
 
+mod blocks;
 mod limit;
 mod meta;
 mod resolve;
 mod streams;
 
+pub(crate) use blocks::check_blocks;
 use limit::Limit;
 
 pub use meta::IndexMeta;

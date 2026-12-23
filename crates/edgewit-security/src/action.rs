@@ -129,6 +129,7 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
         ("_refresh", []) => index("indices:admin/refresh", target),
         ("_flush", []) => index("indices:admin/flush", target),
         ("_close", []) => index("indices:admin/close", target),
+        ("_block", [_]) => index("indices:admin/block/add", target),
         ("_open", []) => index("indices:admin/open", target),
         ("_forcemerge", []) => index("indices:admin/forcemerge", target),
         ("_cache", ["clear"]) => index("indices:admin/cache/clear", target),
