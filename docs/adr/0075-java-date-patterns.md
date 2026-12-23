@@ -1,6 +1,6 @@
 # 0075. Java date patterns in mappings
 
-Status: accepted. Spec §4 (mappings). Builds on ADR 0008 (range `format`) and ADR 0042 (the ingest `date`
+Status: accepted; every built-in name is read since ADR 0179. Spec §4 (mappings). Builds on ADR 0008 (range `format`) and ADR 0042 (the ingest `date`
 processor). First milestone of "mappings that tune themselves": date patterns, then `date_detection`,
 `dynamic_date_formats` and `numeric_detection`, then dynamic templates.
 
