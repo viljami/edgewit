@@ -1,6 +1,8 @@
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::{Mask, in_use, source};
+use crate::mapping::Mappings;
 
 /// Masks `ssn` and everything under `card`, as `#` and its length.
 #[derive(Debug)]
@@ -28,7 +30,7 @@ fn string_values_of_masked_fields_are_masked_at_any_depth() {
         unreachable!()
     };
     assert_eq!(
-        Value::Object(source(&Hashes, document)),
+        Value::Object(source(&Hashes, &Mappings::default(), document)),
         json!({
             "name": "Jo",
             "ssn": "#11",
@@ -36,6 +38,38 @@ fn string_values_of_masked_fields_are_masked_at_any_depth() {
             "tags": ["ssn"],
         })
     );
+}
+
+/// An index with `ignore_conflicts` takes a document with an object where a masked value belongs.
+#[test]
+fn everything_in_a_masked_value_is_masked() {
+    let properties = json!({"properties": {
+        "ssn": {"type": "keyword"},
+        "name": {"type": "keyword"},
+    }});
+    let mappings = Mappings::parse(&properties).unwrap();
+    let ssn = json!([{"id": "123-45", "old": [{"id": "6789"}], "year": 1970}, "12"]);
+    let masked = json!([{"id": "#6", "old": [{"id": "#4"}], "year": 1970}, "#2"]);
+    let document = |ssn: Value| match json!({"name": {"first": "Jo"}, "ssn": ssn}) {
+        Value::Object(document) => document,
+        _ => unreachable!(),
+    };
+
+    let shown = source(&Hashes, &mappings, document(ssn));
+
+    assert_eq!(shown, document(masked));
+}
+
+/// As in OpenSearch, an entry that names an object masks nothing in it.
+#[rstest]
+#[case::object(json!({"ssn": {"properties": {"id": {"type": "keyword"}}}}))]
+#[case::unmapped(json!({}))]
+fn an_object_is_not_masked_by_its_name(#[case] properties: Value) {
+    let mappings = Mappings::parse(&json!({"properties": properties})).unwrap();
+    let Value::Object(document) = json!({"ssn": {"id": "123-45"}}) else {
+        unreachable!()
+    };
+    assert_eq!(source(&Hashes, &mappings, document.clone()), document);
 }
 
 #[test]
